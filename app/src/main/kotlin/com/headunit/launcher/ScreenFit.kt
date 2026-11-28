@@ -144,6 +144,10 @@ internal object ScreenFit {
         else -> HeightClass.NORMAL
     }
 
+    /** A landscape screen as short as a phone held sideways (or a split-screen half), in dp as Android reports the window: under 480. A
+     *  7-inch head unit (600) isn't. */
+    fun landscapeShort(windowHeightDp: Int): Boolean = windowHeightDp in 1..479
+
     /**
      * Small text is never drawn smaller than [floorSp] as the user sees it. The app draws everything at 85% of Android's size or less,
      * so a 12 sp label came out near 10 sp, and about 9 sp on a small phone. [density] is the app's own density, [systemDensity]

@@ -314,9 +314,12 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // and at most 125% of the 380 dp they always were), so a big screen gets bigger cards and a phone's are a little smaller. The
         // width slider and the card size slider still work on top. On a short screen (under 640 dp tall) the trip card is slim, as the
         // upright sheet is, and the buttons are at the bottom right.
-        val landK = if (narrow) 1f else (0.30f * maxWidth.value / 380f).coerceIn(0.9f, 1.25f)
-        val slimLand = !narrow && hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT
         val isPhone = remember { engine.onPhone() }
+        // (only a phone's cards get smaller: a 7-inch head unit's stayed as they were, never below the old size)
+        val landK = if (narrow) 1f else (0.30f * maxWidth.value / 380f).coerceIn(if (isPhone) 0.9f else 1f, 1.25f)
+        // (short as a phone held sideways is, under 480 dp: under 640 took in most 7-inch head units, 1024 x 600, which have the room
+        // for the full trip card and every notice)
+        val slimLand = !narrow && com.headunit.launcher.ScreenFit.landscapeShort(heightDp)
         val landReach = !narrow && !previewing && isPhone && engine.prefs.b(PreferenceKeys.RAIL_REACH, false)
         val dens = androidx.compose.ui.platform.LocalDensity.current
         var tripPx by remember { mutableStateOf(0) }
@@ -852,8 +855,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     onOptions = { quickReportOpen = false; sheet = true }, onReport = { sheet = false; quickReportOpen = true })
             } else if (searchAtBottom) {
                 // the results sit just above the search bar (not counted as covered map: they come and go as you type)
+                // (kept below the top of the screen with the keyboard up: the list is up to 420 dp, more than a phone has left over it)
+                val imeDp = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
                 if (engine.results.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth()
-                    .imePadding().padding(start = 16.dp, end = 16.dp, bottom = tripH + 8.dp)) { ImmResults(engine, q) { q = "" } }
+                    .imePadding().padding(start = 16.dp, end = 16.dp, bottom = tripH + 8.dp)
+                    .heightIn(max = (screenH - imeDp - tripH - 56.dp).coerceAtLeast(140.dp))) { ImmResults(engine, q) { q = "" } }
                 val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 val sheetBelow = homeSheetUp && !searchFocused
                 Column(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().imePadding()

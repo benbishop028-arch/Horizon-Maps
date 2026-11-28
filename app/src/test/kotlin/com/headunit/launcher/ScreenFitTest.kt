@@ -157,6 +157,14 @@ class ScreenFitTest {
         assertEquals(ScreenFit.Room.NARROW, ScreenFit.phoneRoom(941f, 1506f))
     }
 
+    @Test fun shortLandscapeIsAPhoneHeldSidewaysNotAHeadUnit() {
+        assertTrue(ScreenFit.landscapeShort(390))    // a phone held sideways
+        assertTrue(ScreenFit.landscapeShort(300))    // a split-screen half
+        assertTrue(!ScreenFit.landscapeShort(600))   // a 7-inch 1024 x 600 head unit
+        assertTrue(!ScreenFit.landscapeShort(720))
+        assertTrue(!ScreenFit.landscapeShort(0))     // not known
+    }
+
     @Test fun heightClasses() {
         assertEquals(ScreenFit.HeightClass.SHORT, ScreenFit.heightClass(400))   // a split-screen half
         assertEquals(ScreenFit.HeightClass.SHORT, ScreenFit.heightClass(639))
