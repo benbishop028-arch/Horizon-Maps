@@ -27,6 +27,11 @@ import androidx.compose.ui.graphics.asImageBitmap
  * home screen launchers use for their media widget); with it the bar follows the app's own media session and controls it directly.
  * Without it the bar shows only while something is playing (Android says whether music is playing; that's all it says).
  *
+ * Where notification access can't be given (the GitHub edition: Play Protect blocks apps from a file that ask for it), the song comes
+ * from the "now playing" broadcasts that some music apps send to every app, with no permission: the phone's own music app and many
+ * local players, and Spotify with "Device broadcast status" switched on in its settings. Apps that send none (YouTube Music and most
+ * streaming apps) still show just "Media". It's only used while the bar is showing, and never when notification access is given.
+ *
  * Light on purpose for 2 GB head units: nothing runs while the driving screen isn't showing, with access it only listens (no
  * polling), without it it asks Android once every 3 seconds, and the artwork is kept small (96 px).
  */
@@ -96,10 +101,84 @@ object MediaNow {
 
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list -> main.post { pick(list) } }
 
+    // ---- the song without notification access: the broadcasts some music apps send ----
+    private var bcast: android.content.BroadcastReceiver? = null
+    /** The player that sent the last broadcast said it was paused: a later playing sound with no new broadcast isn't its song. */
+    private var bPaused = false
+    /** When the broadcast song ends (uptime ms, 0 = not known): past it with nothing new, it's no longer shown. */
+    private var bUntil = 0L
+
+    /** The music apps whose "now playing" broadcasts are listened for, and what the bar calls them (no name when it isn't known). */
+    private val bcastApps = linkedMapOf(
+        "com.android.music" to "", "com.sec.android.app.music" to "Samsung Music", "com.miui.player" to "Mi Music", "com.htc.music" to "",
+        "com.spotify.music" to "Spotify", "com.amazon.mp3" to "Amazon Music", "com.andrew.apollo" to "Apollo", "com.android.mediacenter" to "",
+        "com.nullsoft.winamp" to "Winamp", "fm.last.android" to "", "com.rdio.android" to "Rdio",
+    )
+
+    private fun listen() {
+        val c = ctx ?: return
+        if (bcast != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: android.content.Intent?) { try { onBroadcast(intent) } catch (e: Throwable) { } }
+        }
+        val f = android.content.IntentFilter()
+        for (app in bcastApps.keys) for (what in listOf("metachanged", "metadatachanged", "playstatechanged", "playbackstatechanged")) f.addAction("$app.$what")
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) c.registerReceiver(r, f, null, main, Context.RECEIVER_EXPORTED) else c.registerReceiver(r, f, null, main)
+            bcast = r
+        } catch (e: Throwable) { }
+    }
+
+    private fun unlisten() {
+        val r = bcast ?: return
+        bcast = null
+        try { ctx?.unregisterReceiver(r) } catch (e: Throwable) { }
+    }
+
+    private fun onBroadcast(i: android.content.Intent?) {
+        if (hasAccess || i == null) return
+        val action = i.action ?: return
+        val appKey = bcastApps.keys.firstOrNull { action.startsWith("$it.") } ?: return
+        val now = SystemClock.uptimeMillis()
+        val track = i.getStringExtra("track")?.trim().orEmpty()
+        if (track.isNotEmpty() && (action.endsWith("metachanged") || action.endsWith("metadatachanged"))) {
+            title = track
+            artist = (i.getStringExtra("artist")?.trim()?.takeIf { it.isNotEmpty() } ?: i.getStringExtra("album")?.trim()?.takeIf { it.isNotEmpty() }).orEmpty()
+            app = bcastApps[appKey].orEmpty()
+            art = null; artFrom = null
+            // (the song's length, where the player says: Spotify's "length", others' "duration", in milliseconds)
+            val len = maxOf(millis(i, "length"), millis(i, "duration"))
+            bUntil = if (len in 10_000L..3_600_000L) now + len + 15_000L else 0L
+            bPaused = false
+            lastPlayAt = now
+        }
+        if (i.hasExtra("playing")) {
+            val p = i.getBooleanExtra("playing", false)
+            bPaused = !p
+            if (p) lastPlayAt = now
+        }
+    }
+
+    /** A number of milliseconds in a broadcast, whether the player sent it as an int or a long (0 when there isn't one). */
+    private fun millis(i: android.content.Intent, key: String): Long {
+        if (!i.hasExtra(key)) return 0L
+        val v = try { i.extras?.get(key) } catch (e: Throwable) { null }
+        return (v as? Number)?.toLong() ?: 0L
+    }
+
+    /** Without access: drops a broadcast song that can't be the one playing now (see [bPaused], [bUntil]). */
+    private fun checkBroadcastSong(active: Boolean) {
+        if (title.isEmpty()) return
+        val now = SystemClock.uptimeMillis()
+        val stale = active && ((bPaused) || (bUntil > 0L && now > bUntil))
+        if (stale || lastPlayAt == 0L) { title = ""; artist = ""; app = ""; bPaused = false; bUntil = 0L }
+    }
+
     private fun connect() {
         val c = ctx ?: return
         hasAccess = accessGranted(c)
-        if (!hasAccess) return
+        if (!hasAccess) { listen(); return }
+        unlisten()
         try {
             val m = c.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             val who = ComponentName(c, MediaListener::class.java)
@@ -113,6 +192,7 @@ object MediaNow {
     }
 
     private fun disconnect() {
+        unlisten()
         try { mgr?.removeOnActiveSessionsChangedListener(sessionsChanged) } catch (e: Throwable) { }
         mgr = null
         follow(null)
@@ -194,6 +274,7 @@ object MediaNow {
                 val now = activeHits >= 2
                 if (now || playing) lastPlayAt = SystemClock.uptimeMillis()
                 playing = now
+                checkBroadcastSong(active)
             }
             main.postDelayed(this, 3000L)
         }
