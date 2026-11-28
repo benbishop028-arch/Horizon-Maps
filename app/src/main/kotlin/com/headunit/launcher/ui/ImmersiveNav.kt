@@ -310,6 +310,14 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val hClass = com.headunit.launcher.ScreenFit.heightClass(heightDp)
         // the trip sheet pulled up (also steps the turn card down to one line)
         var tripOpen by remember { mutableStateOf(false) }
+        // Landscape (a phone held sideways, a head unit, a tablet): the cards are sized as a share of the width (about 30%, at least 90%
+        // and at most 125% of the 380 dp they always were), so a big screen gets bigger cards and a phone's are a little smaller. The
+        // width slider and the card size slider still work on top. On a short screen (under 640 dp tall) the trip card is slim, as the
+        // upright sheet is, and the buttons are at the bottom right.
+        val landK = if (narrow) 1f else (0.30f * maxWidth.value / 380f).coerceIn(0.9f, 1.25f)
+        val slimLand = !narrow && hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT
+        val isPhone = remember { engine.onPhone() }
+        val landReach = !narrow && routing && !previewing && isPhone && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
         val dens = androidx.compose.ui.platform.LocalDensity.current
         var tripPx by remember { mutableStateOf(0) }
         androidx.compose.runtime.SideEffect { engine.portraitLayout = narrow }
@@ -427,7 +435,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         Box(Modifier.matchParentSize().onGloballyPositioned { boxTopPx = it.positionInRoot().y })
         // Settings › sizes › Turn card width (ZarulOfficial #317): the card size slider scales what's in the cards, this how wide they are
         val turnWK = engine.prefs.i(PreferenceKeys.TURN_WIDTH, 100).coerceIn(60, 130) / 100f
-        if (engine.chain == null && !engine.chainBusy) Column(Modifier.align(if (routeSheet) Alignment.TopCenter else side(Alignment.TopStart)).padding(16.dp).then(if (compact) Modifier else if (narrow) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth(if (routeSheet) 1f else turnWK.coerceAtMost(1f)).sides(end = if (railBelow) 0.dp else 52.dp * mainButtonScale + 10.dp) else Modifier.width(380.dp * turnWK))
+        if (engine.chain == null && !engine.chainBusy) Column(Modifier.align(if (routeSheet) Alignment.TopCenter else side(Alignment.TopStart)).padding(16.dp).then(if (compact) Modifier else if (narrow) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth(if (routeSheet) 1f else turnWK.coerceAtMost(1f)).sides(end = if (railBelow) 0.dp else 52.dp * mainButtonScale + 10.dp) else Modifier.width(380.dp * landK * turnWK))
             .onGloballyPositioned { report(0, it.boundsInParent()) }
             // the turn list opens over the trip card below it
             // (also while choosing a route with a list of places open: the route panels along the bottom covered the list, Dixet #454)
@@ -483,7 +491,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                                 CompositionLocalProvider(LocalDensity provides Density(itineraryDensity.density * itineraryScale, itineraryDensity.fontScale)) { ItineraryCard(engine) }
                             } else {
                                 val turnDensity = LocalDensity.current
-                                val cardSize = mainCard0 / 100f * (if (phoneTight) com.headunit.launcher.ScreenFit.TIGHT_SCALE else 1f)
+                                val cardSize = mainCard0 / 100f * landK * (if (phoneTight) com.headunit.launcher.ScreenFit.TIGHT_SCALE else 1f)
                                 // (judged once laid out: the turn card's column, and the trip card under it, as a share of the screen)
                                 LaunchedEffect(turnBottomPx, tripPx, narrow) {
                                     if (phoneTight || narrow || turnBottomPx <= 0f) return@LaunchedEffect
@@ -524,7 +532,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                                             }
                                         } else {
                                             ImmTurnCard(engine, t, slim = altFocus || slimHold[0], footer = {
-                                                if (!altFocus && !hudMin) TurnCardExtras(engine, turnExtraMax, advice = true, parking = false)
+                                                // (a short landscape screen: one line under the card, unless services and weather are kept showing)
+                                                if (!altFocus && !hudMin) TurnCardExtras(engine, if (slimLand && !engine.prefs.b(PreferenceKeys.SHEET_CHIPS, false)) minOf(turnExtraMax, 1) else turnExtraMax, advice = true, parking = false)
                                             })
                                         }
                                         // In portrait, services and live alerts live in the bottom trip sheet, not over the map.
@@ -564,9 +573,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             if ("compass" !in railHidden) railItems.add(@Composable { ImmCompass(engine) })
             if (!routeSheet) {
             // #275: keep one-tap reports on the map itself, rather than making drivers open Map options first.
-            if ("report" !in railHidden) railItems.add(@Composable { ImmIcon(Icons.Rounded.Campaign, { sheet = false; quickReportOpen = !quickReportOpen }, active = quickReportOpen, desc = L.t("Report")) })
+            if ("report" !in railHidden) {
+                // (it stays on the map with map options and sound when the rest fold under More: one-tap reports, #275)
+                val reportBtn = @Composable { ImmIcon(Icons.Rounded.Campaign, { sheet = false; quickReportOpen = !quickReportOpen }, active = quickReportOpen, desc = L.t("Report")) }
+                railItems.add(reportBtn); if (landReach) railPrimary.add(reportBtn)
+            }
             val mapOptionsIdle = @Composable { ImmIcon(Icons.Rounded.Layers, { quickReportOpen = false; sheet = !sheet }, active = sheet, desc = L.t("Map options")) }
-            railItems.add(mapOptionsIdle); if (sheetMode) railPrimary.add(mapOptionsIdle)
+            railItems.add(mapOptionsIdle); if (sheetMode || landReach) railPrimary.add(mapOptionsIdle)
             }
             // (the portrait route layout: map options stays, above sound)
             if (routeSheet) {
@@ -612,8 +625,10 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // (also with no route, on the upright home screen: the same place, so they don't move when you set off; there they're only
             // folded on a short screen, where the compass, report and zoom go under More and map options stays. On a route a normal
             // screen folds all but sound and map options)
-            val railReach = (routeSheet || sheetMode) && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
-            val railFolds = railReach && (hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT || (routeSheet && hClass != com.headunit.launcher.ScreenFit.HeightClass.TALL))
+            // (a phone held sideways on a route, too: the same bottom-right place, with the speed beside them, and sound and map options
+            // stay with the rest under More. Head units and tablets keep them at the top, where they're tapped from the dash)
+            val railReach = (routeSheet || sheetMode || landReach) && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
+            val railFolds = railReach && (landReach || hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT || (routeSheet && hClass != com.headunit.launcher.ScreenFit.HeightClass.TALL))
             var railMore by remember { mutableStateOf(false) }
             LaunchedEffect(railMore) { if (railMore) { delay(8_000L); railMore = false } }
             val railFolded = railFolds && !railMore
@@ -621,7 +636,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val shownRail: List<@Composable () -> Unit> = when {
                 !railFolds -> railItems
                 railMore -> railItems + moreBtn
-                hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT -> listOf(moreBtn)
+                hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT && narrow -> listOf(moreBtn)
                 else -> railPrimary + moreBtn
             }
             var stopped by remember { mutableStateOf(true) }
@@ -632,7 +647,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val unit = 52.dp * mainButtonScale
             // the top of the speedometer (measured; a fair guess until it has been laid out)
             // (only in the way at the bottom: in the middle or at the top it sits beside the buttons instead)
-            val speedTop = if (speedPos != "bottom") maxHeight else if (speedTopPx >= 0) with(dens) { speedTopPx.toDp() } else maxHeight - 190.dp
+            val speedTop = if (speedPos != "bottom" || landReach) maxHeight else if (speedTopPx >= 0) with(dens) { speedTopPx.toDp() } else maxHeight - 190.dp
             // landscape: Settings sits to the left of the panel (to the right when mirrored) so the panel starts at the very top, with
             // zoom straight under it. Portrait: Settings above the panel, as there's no room beside it next to the search bar.
             val settingsAbove = narrow && showSettings
@@ -714,7 +729,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     settings(); panelAndZoom()
                 }
                 // (the same with no Settings button above the panel: the panel itself goes under the turn card, Duddon Close)
-                else Row(Modifier.align(side(Alignment.TopEnd)).padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = railTop).onGloballyPositioned { report(2, it.boundsInParent()); buttonsWPx = it.size.width; railHPx = it.size.height }.graphicsLayer {
+                else Row(Modifier.align(side(if (landReach) Alignment.BottomEnd else Alignment.TopEnd)).padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (landReach) 0.dp else railTop).onGloballyPositioned { report(2, it.boundsInParent()); buttonsWPx = it.size.width; railHPx = it.size.height }.graphicsLayer {
                      if (routeSheet || sheetMode) { scaleX = 0.90f; scaleY = 0.90f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f) }
                  }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     if (mir) { panelAndZoom(); settings() } else { settings(); panelAndZoom() }
@@ -726,8 +741,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // The compact panel opens inward from the report button, keeping the zoom controls and screen edge clear.
                 AnimatedVisibility(
                     visible = quickReportOpen,
-                    modifier = Modifier.align(side(Alignment.TopEnd))
-                        .padding(top = railTop + 8.dp, start = if (mir) 76.dp else 12.dp, end = if (mir) 12.dp else 76.dp)
+                    modifier = Modifier.align(side(if (landReach) Alignment.BottomEnd else Alignment.TopEnd))
+                        .padding(top = if (landReach) 0.dp else railTop + 8.dp, bottom = if (landReach) 16.dp else 0.dp, start = if (mir) 76.dp else 12.dp, end = if (mir) 12.dp else 76.dp)
                         .zIndex(10f),
                     enter = fadeIn(tween(140)) + androidx.compose.animation.slideInHorizontally(tween(180), initialOffsetX = { if (mir) -it / 5 else it / 5 }),
                     exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutHorizontally(tween(140), targetOffsetX = { if (mir) -it / 5 else it / 5 }),
@@ -793,7 +808,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     .padding(start = 16.dp, end = 16.dp, bottom = if (speedShareTrip) tripH + 8.dp else 16.dp)
                 speedPos == "top" -> Modifier.align(side(Alignment.TopEnd)).sides(end = besideButtons, top = 16.dp)
                 speedPos == "middle" -> Modifier.align(side(Alignment.CenterEnd)).sides(end = besideButtons)
-                else -> Modifier.align(side(Alignment.BottomEnd)).sides(end = 16.dp, bottom = if ((narrow || speedShareTrip) && tripPx > 0) tripH + if (narrow) 4.dp else 8.dp else 16.dp)
+                else -> Modifier.align(side(Alignment.BottomEnd)).sides(end = if (landReach) besideButtons else 16.dp, bottom = if ((narrow || speedShareTrip) && tripPx > 0) tripH + if (narrow) 4.dp else 8.dp else 16.dp)
             }
                 .onGloballyPositioned { val t = it.boundsInParent().top.toInt(); if (it.size.height > 0 && t != speedTopPx) speedTopPx = t; if (it.size.width != speedWPx) speedWPx = it.size.width; if (it.size.height != speedHPx) speedHPx = it.size.height }
         ) {
@@ -811,7 +826,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // corner and the panel lets the map show through, so the trip card's figures showed through it)
         if (!previewing && !altFocus && !hudOff && engine.arrival == null && engine.chain == null && !engine.chainBusy) {
             val tripBaseDensity = LocalDensity.current
-            val tripCardScale = engine.prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100).coerceIn(70, 150) / 100f
+            val tripCardScale = engine.prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100).coerceIn(70, 150) / 100f * landK
             val tripAlign = when (tripAt) { "centre" -> Alignment.BottomCenter; "right" -> Alignment.BottomEnd; "left" -> Alignment.BottomStart; else -> side(Alignment.BottomStart) }
             // (the cards across the top and bottom stay a comfortable width on a wide upright screen, a tablet or an opened-out foldable)
             if (routeSheet) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
@@ -840,7 +855,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             Box(Modifier.align(tripAlign).then(if (narrow) Modifier.fillMaxWidth().sides(end = 16.dp) else Modifier).onSizeChanged { tripPx = it.height; tripWPx = it.width }
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
                 CompositionLocalProvider(LocalDensity provides Density(tripBaseDensity.density * tripCardScale, tripBaseDensity.fontScale)) {
-                    TripArea(engine, shareEta, narrow, voice, alignEnd = if (narrow || tripAt.isEmpty()) mir else tripAt == "right", centred = tripAt == "centre")
+                    TripArea(engine, shareEta, narrow, voice, alignEnd = if (narrow || tripAt.isEmpty()) mir else tripAt == "right", centred = tripAt == "centre", slim = slimLand)
                 }
             }
         }
@@ -926,7 +941,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // in the gap between the turn card and the map buttons, when it fits there; otherwise just above the trip card
         var trafficPillWPx by remember { mutableStateOf(0) }
         val trafficPillW = with(dens) { trafficPillWPx.toDp() }
-        val topLeftEdge = 16.dp + 380.dp + 12.dp
+        val topLeftEdge = 16.dp + 380.dp * landK + 12.dp
         val topRightEdge = with(dens) { buttonsWPx.toDp() } + 16.dp + 12.dp + (if (speedPos == "top") 110.dp else 0.dp)
         val topGap = maxWidth - topLeftEdge - topRightEdge
         val trafficOnTop = !narrow && trafficPillWPx > 0 && trafficPillW <= topGap
@@ -1251,7 +1266,7 @@ private fun NextStopLine(engine: NavEngine, modifier: Modifier) {
 
 /** Bottom left: hazard badges, then the trip card with the route bar, arrival, time and distance left, and the trip buttons. */
 @Composable
-private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = false, voice: () -> Unit = {}, alignEnd: Boolean = engine.layoutMirrored, centred: Boolean = false) {
+private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = false, voice: () -> Unit = {}, alignEnd: Boolean = engine.layoutMirrored, centred: Boolean = false, slim: Boolean = false) {
     val c = LocalVw.current
     val inc = engine.incidentAhead
     val cam = engine.cameraDist
@@ -1284,21 +1299,24 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 // "Faster route found" across the top of the card (it was a box of its own floating above it)
                 if (narrow || rowPx > 0) FasterStrip(engine, barMod)
                 // the route bar across the top of the card, with room to breathe
+                // (slim, on a short landscape screen: the thinner bar, and the next stop and fuel cost only where Settings › On an upright
+                // screen says to keep them showing, as on the upright sheet)
                 if (engine.showRouteBar && (narrow || rowPx > 0)) {
-                    RouteBar(engine, barMod.padding(start = if (narrow) 16.dp else 18.dp, end = if (narrow) 16.dp else 18.dp, top = if (narrow) 7.dp else 9.dp, bottom = if (narrow) 2.dp else 4.dp))
+                    RouteBar(engine, barMod.padding(start = if (narrow) 16.dp else 18.dp, end = if (narrow) 16.dp else 18.dp, top = if (narrow) 7.dp else 9.dp, bottom = if (narrow) 2.dp else 4.dp),
+                        thin = slim && !engine.prefs.b(PreferenceKeys.SHEET_BAR_FULL, false))
                     Box(barMod.padding(horizontal = 18.dp).height(1.dp).background(c.line))
                 }
                 // the next stop, when there is one: its name, when you'll get there and how far (d3stiny999, #437)
-                if (narrow || rowPx > 0) NextStopLine(engine, barMod.padding(start = if (narrow) 12.dp else 14.dp, end = if (narrow) 12.dp else 14.dp, top = 6.dp))
+                if ((narrow || rowPx > 0) && (!slim || engine.prefs.b(PreferenceKeys.SHEET_NEXT_STOP, false))) NextStopLine(engine, barMod.padding(start = if (narrow) 12.dp else 14.dp, end = if (narrow) 12.dp else 14.dp, top = 6.dp))
                 // electric: roughly how much battery you'll arrive with (amber under 20%, red under 10%)
                 val evPct = engine.evArrivalPct()
                 val evStat = evPct != null && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
-                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc)
-                    ImmStat(e.arrive, "arrival", c.text)
-                    ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text)
-                    if (evStat) ImmStat("$evPct%", L.t("battery at arrival"), evCol)
+                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, compact = slim, readable = slim)
+                    ImmStat(e.arrive, "arrival", c.text, compact = slim, readable = slim)
+                    ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim)
+                    if (evStat) ImmStat("$evPct%", L.t("battery at arrival"), evCol, compact = slim, readable = slim)
                 }
                 // send your arrival time (WhatsApp, a text...): only while stopped, so nobody picks a contact while driving (#213)
                 val shareCtx = androidx.compose.ui.platform.LocalContext.current
@@ -1369,7 +1387,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                     }
                 }
                 // what the trip has cost so far (#316)
-                LiveFuelLine(engine, Modifier.padding(start = if (narrow) 14.dp else 18.dp, end = 12.dp, bottom = 8.dp))
+                if (!slim || engine.prefs.b(PreferenceKeys.SHEET_FUEL, false)) LiveFuelLine(engine, Modifier.padding(start = if (narrow) 14.dp else 18.dp, end = 12.dp, bottom = 8.dp))
             } }
         }
     }
