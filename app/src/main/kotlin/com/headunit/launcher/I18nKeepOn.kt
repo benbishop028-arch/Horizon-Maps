@@ -37,7 +37,7 @@ internal object I18nKeepOn {
         "da" to listOf("Hold skærmen tændt uden rute", "På en telefon er skærmen kun tændt under navigation. Slå til for at holde den tændt, mens du blot ser på kortet og trafikken. Bruger mere batteri"),
         "hr" to listOf("Ostavi zaslon uključen bez rute", "Na telefonu zaslon ostaje uključen samo tijekom navigacije. Uključite da ostane uključen dok samo gledate kartu i promet. Troši više baterije"),
         "bs" to listOf("Ostavi ekran uključen bez rute", "Na telefonu ekran ostaje uključen samo tokom navigacije. Uključite da ostane uključen dok samo gledate kartu i saobraćaj. Troši više baterije"),
-        "sr" to listOf("Остави екран укључен без руте", "На телефону екран остаје укључен само током навигације. Укључите да остане укључен док само гледате мапу и саобраћај. Троши више батерије"),
+        "sr" to listOf("Ostavi ekran uključen bez rute", "Na telefonu ekran ostaje uključen samo tokom navigacije. Uključite da ostane uključen dok samo gledate mapu i saobraćaj. Troši više baterije"),
         "ms" to listOf("Kekalkan skrin hidup tanpa laluan", "Pada telefon, skrin hanya kekal hidup semasa navigasi. Hidupkan untuk mengekalkannya hidup semasa anda hanya melihat peta dan trafik. Menggunakan lebih banyak bateri"),
         "hu" to listOf("Képernyő bekapcsolva tartása útvonal nélkül", "Telefonon a képernyő csak navigáció közben marad bekapcsolva. Kapcsolja be, hogy akkor is bekapcsolva maradjon, amikor csak a térképet és a forgalmat nézi. Több akkumulátort használ"),
         "tr" to listOf("Rota yokken ekranı açık tut", "Telefonda ekran yalnızca navigasyon sırasında açık kalır. Yalnızca haritaya ve trafiğe bakarken de açık kalması için bunu açın. Daha fazla pil kullanır"),

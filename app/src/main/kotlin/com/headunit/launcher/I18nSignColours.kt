@@ -32,7 +32,7 @@ internal object I18nSignColours {
         "da" to listOf("Som vejskiltene", "Kortet får farven fra skiltene, hvor du kører: motorvejsfarve på motorvejen, den sædvanlige ellers"),
         "hr" to listOf("Kao prometni znakovi", "Kartica poprima boju znakova gdje vozite: boju autoceste na autocesti, uobičajenu drugdje"),
         "bs" to listOf("Kao saobraćajni znakovi", "Kartica poprima boju znakova gdje vozite: boju autoputa na autoputu, uobičajenu drugdje"),
-        "sr" to listOf("Као саобраћајни знакови", "Картица добија боју знакова где возите: боју аутопута на аутопуту, уобичајену другде"),
+        "sr" to listOf("Kao saobraćajni znakovi", "Kartica dobija boju znakova gde vozite: boju autoputa na autoputu, uobičajenu drugde"),
         "ms" to listOf("Ikut papan tanda jalan", "Kad mengikut warna papan tanda di tempat anda memandu: warna lebuh raya di lebuh raya, warna biasa di tempat lain"),
         "hu" to listOf("Mint a közúti táblák", "A kártya felveszi az út tábláinak színét: autópályán az autópálya színét, máshol a szokásosat"),
         "tr" to listOf("Yol tabelalarına göre", "Kart, sürdüğünüz yerdeki tabelaların rengini alır: otoyolda otoyol rengi, diğer yerlerde olağan renk"),

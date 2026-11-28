@@ -37,7 +37,7 @@ internal object I18nSpeedBg {
         "da" to listOf("Fartadvarsel i baggrunden", "Holder fartadvarslen i gang, mens en anden app er forrest, også uden rute. Bruger mere batteri og viser en notifikation"),
         "hr" to listOf("Upozorenje o brzini u pozadini", "Održava upozorenje o brzini dok je druga aplikacija ispred, čak i bez rute. Troši više baterije i prikazuje obavijest"),
         "bs" to listOf("Upozorenje o brzini u pozadini", "Održava upozorenje o brzini dok je druga aplikacija ispred, čak i bez rute. Troši više baterije i prikazuje obavijest"),
-        "sr" to listOf("Упозорење о брзини у позадини", "Одржава упозорење о брзини док је друга апликација испред, чак и без руте. Троши више батерије и приказује обавештење"),
+        "sr" to listOf("Upozorenje o brzini u pozadini", "Održava upozorenje o brzini dok je druga aplikacija ispred, čak i bez rute. Troši više baterije i prikazuje obaveštenje"),
         "ms" to listOf("Amaran kelajuan di latar belakang", "Mengekalkan amaran kelajuan semasa apl lain di hadapan, walaupun tanpa laluan. Menggunakan lebih banyak bateri dan menunjukkan pemberitahuan"),
         "hu" to listOf("Sebességfigyelmeztetés a háttérben", "Működésben tartja a sebességfigyelmeztetést, amíg másik alkalmazás van elöl, útvonal nélkül is. Több akkumulátort használ, és értesítést mutat"),
         "tr" to listOf("Arka planda hız uyarısı", "Başka bir uygulama öndeyken, rota olmasa bile hız uyarısını sürdürür. Daha fazla pil kullanır ve bir bildirim gösterir"),

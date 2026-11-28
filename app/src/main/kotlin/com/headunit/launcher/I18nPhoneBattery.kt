@@ -32,7 +32,7 @@ internal object I18nPhoneBattery {
         "da" to listOf("Telefonens batteri", "Telefonens batteri på bilens skærm", "Telefonens batteriniveau ved speedometeret"),
         "hr" to listOf("Baterija mobitela", "Baterija mobitela na zaslonu automobila", "Razina baterije mobitela uz brzinomjer"),
         "bs" to listOf("Baterija telefona", "Baterija telefona na ekranu automobila", "Nivo baterije telefona pored brzinomjera"),
-        "sr" to listOf("Батерија телефона", "Батерија телефона на екрану аутомобила", "Ниво батерије телефона поред брзиномера"),
+        "sr" to listOf("Baterija telefona", "Baterija telefona na ekranu automobila", "Nivo baterije telefona pored brzinomera"),
         "ms" to listOf("Bateri telefon", "Bateri telefon pada skrin kereta", "Paras bateri telefon di sebelah meter laju"),
         "hu" to listOf("Telefon akkumulátora", "Telefon akkumulátora az autó kijelzőjén", "A telefon töltöttsége a sebességmérő mellett"),
         "tr" to listOf("Telefon pili", "Araç ekranında telefon pili", "Hız göstergesinin yanında telefonun pil seviyesi"),

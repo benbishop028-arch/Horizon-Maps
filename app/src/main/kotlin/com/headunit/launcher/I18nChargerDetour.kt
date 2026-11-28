@@ -38,7 +38,7 @@ internal object I18nChargerDetour {
         "da" to listOf("Omvej til ladere", "Sædvanlig", "På en rute: hvor mange minutter fra den en lader må ligge og stadig vises. Højere finder ladere længere fra vejen"),
         "hr" to listOf("Zaobilazak do punionica", "Uobičajeno", "Na ruti: koliko minuta od nje punionica smije biti da bude na popisu. Veće pronalazi punionice dalje od ceste"),
         "bs" to listOf("Zaobilazak do punionica", "Uobičajeno", "Na ruti: koliko minuta od nje punionica smije biti da bude na listi. Veće pronalazi punionice dalje od puta"),
-        "sr" to listOf("Заобилазак до пуњача", "Уобичајено", "На рути: колико минута од ње пуњач сме бити да буде на листи. Веће налази пуњаче даље од пута"),
+        "sr" to listOf("Zaobilazak do punjača", "Uobičajeno", "Na ruti: koliko minuta od nje punjač sme biti da bude na listi. Veće nalazi punjače dalje od puta"),
         "ms" to listOf("Lencongan ke pengecas", "Biasa", "Pada laluan, berapa minit dari laluan sesebuah pengecas boleh berada dan masih disenaraikan. Lebih besar menemui pengecas yang lebih jauh dari jalan"),
         "hu" to listOf("Kerülő a töltőkhöz", "Szokásos", "Útvonalon: hány percnyire lehet a töltő az útvonaltól, hogy még szerepeljen a listán. Nagyobb érték az úttól távolabbi töltőket is megtalálja"),
         "tr" to listOf("Şarj istasyonu sapması", "Olağan", "Rotada, bir şarj istasyonunun listede kalması için rotadan en fazla kaç dakika uzakta olabileceği. Büyük değer yoldan daha uzaktaki istasyonları bulur"),

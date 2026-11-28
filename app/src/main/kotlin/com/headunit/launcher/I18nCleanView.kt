@@ -34,7 +34,7 @@ internal object I18nCleanView {
         "da" to listOf("Fuld visning", "Minimal visning", "Kun kort"),
         "hr" to listOf("Puni prikaz", "Minimalni prikaz", "Samo karta"),
         "bs" to listOf("Puni prikaz", "Minimalni prikaz", "Samo karta"),
-        "sr" to listOf("Пун приказ", "Минимални приказ", "Само мапа"),
+        "sr" to listOf("Pun prikaz", "Minimalni prikaz", "Samo mapa"),
         "ms" to listOf("Paparan penuh", "Paparan minimum", "Peta sahaja"),
         "hu" to listOf("Teljes nézet", "Minimális nézet", "Csak a térkép"),
         "tr" to listOf("Tam görünüm", "Asgari görünüm", "Yalnızca harita"),

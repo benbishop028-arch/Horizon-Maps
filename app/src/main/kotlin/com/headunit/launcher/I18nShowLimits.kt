@@ -38,7 +38,7 @@ internal object I18nShowLimits {
         "da" to listOf("Vis hastighedsgrænser", "Slået fra skjuler grænseskiltet, advarslerne om at køre for stærkt og skiltene på kortet"),
         "hr" to listOf("Prikaži ograničenja brzine", "Isključeno skriva znak ograničenja, upozorenja o prekoračenju i znakove na karti"),
         "bs" to listOf("Prikaži ograničenja brzine", "Isključeno skriva znak ograničenja, upozorenja o prekoračenju i znakove na mapi"),
-        "sr" to listOf("Прикажи ограничења брзине", "Искључено крије знак ограничења, упозорења о прекорачењу и знакове на мапи"),
+        "sr" to listOf("Prikaži ograničenja brzine", "Isključeno krije znak ograničenja, upozorenja o prekoračenju i znakove na mapi"),
         "ms" to listOf("Tunjukkan had laju", "Jika dimatikan, tanda had, amaran melebihi had dan tanda di peta disembunyikan"),
         "hu" to listOf("Sebességkorlátozások mutatása", "Kikapcsolva elrejti a korlátozó táblát, a túllépési figyelmeztetéseket és a térképen lévő táblákat"),
         "tr" to listOf("Hız sınırlarını göster", "Kapalıyken sınır tabelasını, aşım uyarılarını ve haritadaki tabelaları gizler"),

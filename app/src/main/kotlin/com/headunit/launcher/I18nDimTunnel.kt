@@ -38,7 +38,7 @@ internal object I18nDimTunnel {
         "da" to listOf("Dæmp skærmen i tunneler", "Mens ruten går gennem en tunnel, dag eller nat, så skærmen ikke blænder"),
         "hr" to listOf("Zatamni zaslon u tunelima", "Dok ruta prolazi kroz tunel, danju i noću, da zaslon ne zasljepljuje"),
         "bs" to listOf("Zatamni ekran u tunelima", "Dok ruta prolazi kroz tunel, danju i noću, da ekran ne zasljepljuje"),
-        "sr" to listOf("Затамни екран у тунелима", "Док рута пролази кроз тунел, дању и ноћу, да екран не заслепљује"),
+        "sr" to listOf("Zatamni ekran u tunelima", "Dok ruta prolazi kroz tunel, danju i noću, da ekran ne zaslepljuje"),
         "ms" to listOf("Malapkan skrin dalam terowong", "Semasa laluan melalui terowong, siang atau malam, supaya skrin tidak menyilaukan"),
         "hu" to listOf("Képernyő tompítása alagútban", "Amíg az útvonal alagúton halad át, nappal és éjjel is, hogy a képernyő ne vakítson"),
         "tr" to listOf("Tünellerde ekranı karart", "Rota bir tünelden geçerken, gece gündüz, ekran gözü almasın diye"),

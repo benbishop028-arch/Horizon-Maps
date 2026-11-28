@@ -37,7 +37,7 @@ internal object I18nCoolRunning {
         "da" to listOf("Til telefoner, der bliver varme: 30 billeder i sekundet, et fladere kort, ingen regn- eller lygteeffekter. Automatisk slår det til, når telefonen melder, at den bliver varm"),
         "hr" to listOf("Za telefone koji se zagrijavaju: 30 sličica u sekundi, plosnatija karta, bez efekata kiše i svjetiljki. Automatski se uključuje kad telefon javi da se zagrijava"),
         "bs" to listOf("Za telefone koji se zagrijavaju: 30 sličica u sekundi, ravnija karta, bez efekata kiše i lampi. Automatski se uključuje kad telefon javi da se zagrijava"),
-        "sr" to listOf("За телефоне који се загревају: 30 сличица у секунди, равнија мапа, без ефеката кише и лампи. Аутоматски се укључује када телефон јави да се загрева"),
+        "sr" to listOf("Za telefone koji se zagrevaju: 30 sličica u sekundi, ravnija mapa, bez efekata kiše i lampi. Automatski se uključuje kada telefon javi da se zagreva"),
         "ms" to listOf("Untuk telefon yang cepat panas: 30 bingkai sesaat, peta lebih rata, tiada kesan hujan atau lampu jalan. Automatik menghidupkannya apabila telefon melaporkan ia semakin panas"),
         "hu" to listOf("Melegedő telefonokhoz: 30 képkocka másodpercenként, laposabb térkép, eső- és lámpaeffektek nélkül. Az Automatikus akkor kapcsolja be, amikor a telefon jelzi, hogy melegszik"),
         "tr" to listOf("Isınan telefonlar için: saniyede 30 kare, daha düz bir harita, yağmur veya sokak lambası efekti yok. Otomatik, telefon ısındığını bildirdiğinde açar"),

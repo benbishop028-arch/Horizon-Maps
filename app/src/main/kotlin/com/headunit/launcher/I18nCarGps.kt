@@ -38,7 +38,7 @@ internal object I18nCarGps {
         "da" to listOf("Brug bilens GPS", "Slået fra bruger kun telefonens GPS til position og retning. Prøv det, hvis pilen drejer sidelæns eller hænger bagefter"),
         "hr" to listOf("Koristi GPS automobila", "Isključeno koristi samo GPS telefona za položaj i smjer. Isprobaj ako se strelica okreće postrance ili kasni"),
         "bs" to listOf("Koristi GPS automobila", "Isključeno koristi samo GPS telefona za poziciju i smjer. Probaj ako se strelica okreće bočno ili kasni"),
-        "sr" to listOf("Користи GPS аутомобила", "Искључено користи само GPS телефона за положај и смер. Пробај ако се стрелица окреће постранце или касни"),
+        "sr" to listOf("Koristi GPS automobila", "Isključeno koristi samo GPS telefona za položaj i smer. Probaj ako se strelica okreće postrance ili kasni"),
         "ms" to listOf("Guna GPS kereta", "Jika dimatikan, hanya GPS telefon digunakan untuk kedudukan dan arah. Cuba matikan jika anak panah berputar ke sisi atau ketinggalan"),
         "hu" to listOf("Az autó GPS-ének használata", "Kikapcsolva csak a telefon GPS-ét használja a helyzethez és az irányhoz. Próbáld ki, ha a nyíl oldalra fordul vagy késik"),
         "tr" to listOf("Aracın GPS'ini kullan", "Kapalıyken konum ve yön için yalnızca telefonun GPS'i kullanılır. Ok yana dönüyor veya geride kalıyorsa kapatmayı deneyin"),

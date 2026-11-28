@@ -32,7 +32,7 @@ internal object I18nRouteLimit {
         "da" to listOf("Størrelse på fartgrænseskilte på ruten", "Fartgrænseskiltene på din rute, hvor grænsen skifter"),
         "hr" to listOf("Veličina znakova ograničenja na ruti", "Znakovi ograničenja brzine na ruti, gdje se ograničenje mijenja"),
         "bs" to listOf("Veličina znakova ograničenja na ruti", "Znakovi ograničenja brzine na ruti, gdje se ograničenje mijenja"),
-        "sr" to listOf("Величина знакова ограничења на рути", "Знакови ограничења брзине на рути, где се ограничење мења"),
+        "sr" to listOf("Veličina znakova ograničenja na ruti", "Znakovi ograničenja brzine na ruti, gde se ograničenje menja"),
         "ms" to listOf("Saiz papan had di laluan", "Papan had laju di laluan anda di tempat had berubah"),
         "hu" to listOf("Korlátozó táblák mérete az útvonalon", "A sebességkorlátozó táblák az útvonaladon, ahol a korlátozás változik"),
         "tr" to listOf("Rotadaki hız limiti tabelası boyutu", "Rotanızda limitin değiştiği yerlerdeki hız limiti tabelaları"),

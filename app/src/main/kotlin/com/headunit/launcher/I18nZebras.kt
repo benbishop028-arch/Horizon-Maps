@@ -32,7 +32,7 @@ internal object I18nZebras {
         "da" to "Fodgængerovergange malet på vejen, med blinklygter ved zebrastriber (tæt på): på din rute, og uden rute omkring dig i byer",
         "hr" to "Pješački prijelazi oslikani na cesti, sa svjetlima kod zebri (izbliza): na ruti, a bez rute oko vas u naselju",
         "bs" to "Pješački prelazi oslikani na putu, sa svjetlima kod zebri (izbliza): na ruti, a bez rute oko vas u naselju",
-        "sr" to "Пешачки прелази исцртани на путу, са светлима код зебри (изблиза): на рути, а без руте око вас у насељу",
+        "sr" to "Pešački prelazi iscrtani na putu, sa svetlima kod zebri (izbliza): na ruti, a bez rute oko vas u naselju",
         "ms" to "Lintasan yang dicat di jalan, dengan lampu suar di lintasan zebra (dari dekat): di laluan anda, dan di sekeliling anda di bandar apabila tiada laluan",
         "hu" to "Az útra festett gyalogátkelők, zebráknál villogó lámpákkal (közelről): az útvonaladon, útvonal nélkül pedig körülötted lakott területen",
         "tr" to "Yola boyanmış yaya geçitleri, zebra geçitlerde yanıp sönen ışıklarla (yakından): rotanızda, rota yokken de şehir içinde çevrenizde",

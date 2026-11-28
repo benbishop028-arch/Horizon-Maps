@@ -32,7 +32,7 @@ internal object I18nTomTomMap {
         "da" to "TomToms kort er et andet produkt end ruter og søgning: tjek på developer.tomtom.com, at det er slået til for din nøgle",
         "hr" to "TomTomova karta zaseban je proizvod od ruta i pretraživanja: na developer.tomtom.com provjerite je li uključena za vaš ključ",
         "bs" to "TomTomova karta je zaseban proizvod od ruta i pretrage: na developer.tomtom.com provjerite je li uključena za vaš ključ",
-        "sr" to "TomTom мапа је засебан производ од рута и претраге: на developer.tomtom.com проверите да ли је укључена за ваш кључ",
+        "sr" to "TomTom mapa je zaseban proizvod od ruta i pretrage: na developer.tomtom.com proverite da li je uključena za vaš ključ",
         "ms" to "Peta TomTom ialah produk berasingan daripada laluan dan carian: semak di developer.tomtom.com bahawa ia dihidupkan untuk kunci anda",
         "hu" to "A TomTom térképe az útvonalaktól és a kereséstől külön termék: a developer.tomtom.com oldalon ellenőrizd, hogy be van-e kapcsolva a kulcsodhoz",
         "tr" to "TomTom haritası rotalar ve aramadan ayrı bir üründür: developer.tomtom.com adresinde anahtarınız için açık olduğunu kontrol edin",

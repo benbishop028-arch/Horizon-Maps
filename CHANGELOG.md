@@ -7,6 +7,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### New
 
 ### Improved
+- Use where I am now for any saved place: Add a place (Settings › Places, and the Save this place sheet) has the same one-tap "Use where I am now" as Set Home and Set Work, which fills in the address from where you are (thanks to yordaniel3men2-bit, #477)
 - Media bar shows the song where notification access can't be given: for music apps that announce what's playing to other apps (the phone's own music app, many local players, and Spotify with "Device broadcast status" switched on in its settings) the bar now shows the title and artist on the GitHub edition too, with no permission. It's dropped if something else starts playing, and apps that announce nothing (such as YouTube Music) still show just "Media" (thanks to SmackedRS)
 - Upright screen, a slimmer trip sheet: on a phone held upright the bottom sheet now shows just the thin route bar and the figures with Add stop and End, so more of the map shows. Pull it up for the next stop, services and weather, fuel cost and the actions (a faster route and arriving still show by themselves), and it puts the turn card to one line while it's up. Settings › Trip card › On an upright screen has switches to keep any of those showing all the time
 - Upright screen, buttons within reach: the map buttons sit at the bottom right, above the speed, where a thumb reaches them, instead of at the top. Sound and map options stay, with the rest (and zoom) under a More button; on a short screen (under 640 dp, or a split-screen half) the turn card and trip sheet are one line each and only More is left. It's one switch in Settings to put them back at the top
@@ -14,6 +15,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Small text: the trip sheet's small labels (the captions under the figures, the next stop, services and weather, the faster route line) are never drawn smaller than 11 sp as you see it. On a small phone they were about 9 sp
 
 ### Fixed
+- Serbian in Latin script throughout: a number of lines added in recent updates were in Cyrillic, mixed in with the rest of the Latin text (thanks to Dzambas, #479)
 
 ## 1.0.1056 — 28 Nov 2026
 

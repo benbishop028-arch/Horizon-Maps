@@ -38,7 +38,7 @@ internal object I18nClusterText {
         "da" to listOf("Tekststørrelse på førerens display", "Størst"),
         "hr" to listOf("Veličina teksta na zaslonu vozača", "Najveća"),
         "bs" to listOf("Veličina teksta na ekranu vozača", "Najveća"),
-        "sr" to listOf("Величина текста на екрану возача", "Највећа"),
+        "sr" to listOf("Veličina teksta na ekranu vozača", "Najveća"),
         "ms" to listOf("Saiz teks pada paparan pemandu", "Terbesar"),
         "hu" to listOf("Szövegméret a sofőr kijelzőjén", "Legnagyobb"),
         "tr" to listOf("Sürücü ekranında yazı boyutu", "En büyük"),

@@ -32,7 +32,7 @@ internal object I18nDataAuto {
         "da" to listOf("Opdater automatisk", "Nyere kortdata, fartgrænser, fartkameraer og bynavne hentes af sig selv, når du ikke kører. Fra spørger først"),
         "hr" to listOf("Automatsko ažuriranje", "Noviji podaci karte, ograničenja, kamere i nazivi mjesta preuzimaju se sami kad ne vozite. Isključeno najprije pita"),
         "bs" to listOf("Automatsko ažuriranje", "Noviji podaci karte, ograničenja, kamere i nazivi mjesta preuzimaju se sami kad ne vozite. Isključeno prvo pita"),
-        "sr" to listOf("Аутоматско ажурирање", "Новији подаци мапе, ограничења, камере и називи места преузимају се сами када не возите. Искључено прво пита"),
+        "sr" to listOf("Automatsko ažuriranje", "Noviji podaci mape, ograničenja, kamere i nazivi mesta preuzimaju se sami kada ne vozite. Isključeno prvo pita"),
         "ms" to listOf("Kemas kini automatik", "Data peta, had laju, kamera dan nama bandar yang lebih baharu dimuat turun sendiri apabila anda tidak memandu. Mati akan bertanya dahulu"),
         "hu" to listOf("Automatikus frissítés", "Az újabb térképadatok, sebességkorlátok, traffipaxok és településnevek maguktól letöltődnek, amikor nem vezetsz. Kikapcsolva előbb rákérdez"),
         "tr" to listOf("Otomatik güncelle", "Daha yeni harita verileri, hız limitleri, kameralar ve yerleşim adları siz araç kullanmıyorken kendiliğinden iner. Kapalı önce sorar"),

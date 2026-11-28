@@ -37,7 +37,7 @@ internal object I18nSpeedAlert {
         "da" to listOf("Lyd til fartadvarsel", "Dobbelt bip", "Sirene", "Lav summen", "Lyden ved overskridelse af hastighedsgrænsen eller topfarten, så den ikke forveksles med bip for fotokasser og farer"),
         "hr" to listOf("Zvuk upozorenja o brzini", "Dvostruki zvuk", "Sirena", "Duboko zujanje", "Zvuk za prekoračenje ograničenja ili najveće brzine, da se ne zamijeni sa zvukovima za kamere i opasnosti"),
         "bs" to listOf("Zvuk upozorenja o brzini", "Dvostruki zvuk", "Sirena", "Duboko zujanje", "Zvuk za prekoračenje ograničenja ili najveće brzine, da se ne zamijeni sa zvukovima za kamere i opasnosti"),
-        "sr" to listOf("Звук упозорења о брзини", "Двоструки звук", "Сирена", "Дубоко зујање", "Звук за прекорачење ограничења или највеће брзине, да се не помеша са звуцима за камере и опасности"),
+        "sr" to listOf("Zvuk upozorenja o brzini", "Dvostruki zvuk", "Sirena", "Duboko zujanje", "Zvuk za prekoračenje ograničenja ili najveće brzine, da se ne pomeša sa zvucima za kamere i opasnosti"),
         "ms" to listOf("Bunyi amaran kelajuan", "Bip berganda", "Siren", "Dengung rendah", "Bunyi apabila melebihi had atau kelajuan tertinggi, supaya tidak keliru dengan bip kamera dan bahaya"),
         "hu" to listOf("Sebességfigyelmeztetés hangja", "Dupla sípszó", "Sziréna", "Mély búgás", "A sebességhatár vagy a végsebesség túllépésekor megszólaló hang, hogy ne lehessen összetéveszteni a traffipax és veszélyjelzések hangjával"),
         "tr" to listOf("Hız uyarısı sesi", "Çift bip", "Siren", "Alçak uğultu", "Limiti veya azami hızı aşınca çalan ses; kamera ve tehlike bipleriyle karışmaz"),

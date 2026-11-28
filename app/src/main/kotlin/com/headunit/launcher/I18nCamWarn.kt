@@ -38,7 +38,7 @@ internal object I18nCamWarn {
         "da" to listOf("Kun skærm", "Fartkamera-pop op", "Banneret på skærmen, når du nærmer dig et. Fartkameraets mærke på kortet vises under alle omstændigheder", "Motorvejsrastepladser med service", "Ankomst {0}"),
         "hr" to listOf("Samo zaslon", "Skočni prozor za kameru", "Natpis na zaslonu kad se približavate kameri. Oznaka kamere na karti prikazuje se u svakom slučaju", "Autocestni uslužni objekti", "Dolazak {0}"),
         "bs" to listOf("Samo ekran", "Iskačući prozor za kameru", "Natpis na ekranu kad se približavate kameri. Oznaka kamere na mapi prikazuje se u svakom slučaju", "Uslužni objekti na autoputu", "Dolazak {0}"),
-        "sr" to listOf("Само екран", "Искачући прозор за камеру", "Натпис на екрану када се приближавате камери. Ознака камере на мапи приказује се у сваком случају", "Услужни објекти на аутопуту", "Долазак {0}"),
+        "sr" to listOf("Samo ekran", "Iskačući prozor za kameru", "Natpis na ekranu kada se približavate kameri. Oznaka kamere na mapi prikazuje se u svakom slučaju", "Uslužni objekti na autoputu", "Dolazak {0}"),
         "ms" to listOf("Skrin sahaja", "Timbulan kamera", "Sepanduk pada skrin semasa anda menghampiri kamera. Lencana kamera pada peta tetap dipaparkan", "Kawasan rehat lebuh raya", "Tiba {0}"),
         "hu" to listOf("Csak képernyő", "Traffipax felugró ablak", "A képernyőn megjelenő sáv, amikor egy traffipaxhoz közeledsz. A traffipax jele a térképen mindenképp látszik", "Autópálya-pihenők szolgáltatásokkal", "Érkezés {0}"),
         "tr" to listOf("Yalnızca ekran", "Radar açılır penceresi", "Bir radara yaklaşırken ekrandaki bildirim. Haritadaki radar simgesi her durumda görünür", "Otoyol dinlenme tesisleri", "Varış {0}"),

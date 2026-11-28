@@ -914,8 +914,9 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                 }
                 if (preset == null) Text(L.t("Change"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { picked = null; q = "" })
             } else {
-                // Home or Work: one tap to use where you are now (GitHub #263), looked up as the dialog opens so the address shows
-                if (slot != null && preset == null) {
+                // Home or Work, and now any place you add: one tap to use where you are now (GitHub #263, #477), looked up as the
+                // dialog opens so the address shows
+                if (preset == null) {
                     val fixNow = engine.fix
                     var hereNow by remember { mutableStateOf<Place?>(null) }
                     LaunchedEffect(fixNow != null) { if (fixNow != null && hereNow == null) hereNow = try { engine.placeHereNow() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } }
@@ -930,6 +931,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                         .clickable(enabled = fixNow != null) {
                             val f = engine.fix ?: return@clickable
                             picked = hereNow?.takeIf { Geo.dist(it.pos, f.pos) < 100.0 } ?: Place(L.t("Your location"), "", f.pos)
+                            if (slot == null && label.isBlank()) label = picked?.name.orEmpty().take(24)
                         }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(36.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.MyLocation, null, tint = c.accent, modifier = Modifier.size(20.dp))

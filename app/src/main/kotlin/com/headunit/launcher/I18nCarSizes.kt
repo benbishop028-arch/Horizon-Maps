@@ -38,7 +38,7 @@ internal object I18nCarSizes {
         "da" to listOf("Vis {0} mere", "Når du har sat svingkortets egne størrelser, ændrer Samlet størrelse det ikke længere. Sæt dem tilbage til 100 % for at følge Samlet størrelse igen"),
         "hr" to listOf("Prikaži još {0}", "Kad postavite vlastite veličine kartice skretanja, Ukupna veličina je više ne mijenja. Vratite ih na 100 % da opet prati Ukupnu veličinu"),
         "bs" to listOf("Prikaži još {0}", "Kad postavite vlastite veličine kartice skretanja, Ukupna veličina je više ne mijenja. Vratite ih na 100 % da opet prati Ukupnu veličinu"),
-        "sr" to listOf("Прикажи још {0}", "Кад подесите сопствене величине картице скретања, Укупна величина је више не мења. Вратите их на 100 % да опет прати Укупну величину"),
+        "sr" to listOf("Prikaži još {0}", "Kad podesite sopstvene veličine kartice skretanja, Ukupna veličina je više ne menja. Vratite ih na 100 % da opet prati Ukupnu veličinu"),
         "ms" to listOf("Tunjukkan {0} lagi", "Selepas saiz kad belok sendiri ditetapkan, Saiz keseluruhan tidak lagi mengubahnya. Kembalikan kepada 100% untuk mengikut Saiz keseluruhan semula"),
         "hu" to listOf("Még {0} megjelenítése", "Ha beállítottad a kanyarkártya saját méreteit, a Teljes méret már nem változtatja. Állítsd vissza őket 100%-ra, hogy újra a Teljes méretet kövesse"),
         "tr" to listOf("{0} tane daha göster", "Dönüş kartının kendi boyutlarını ayarladıktan sonra Genel boyut onu artık değiştirmez. Yeniden Genel boyutu izlemesi için %100'e geri alın"),

@@ -41,7 +41,7 @@ internal object I18nNoToll {
         "da" to listOf("Afgifter", "Uden afgifter", "Uden afgifter · +{0} min", "Tilbyd en rute uden afgifter", "Når den hurtigste rute bruger betalingsveje, vis også en uden, med hvor meget længere den tager"),
         "hr" to listOf("Cestarina", "Bez cestarine", "Bez cestarine · +{0} min", "Ponudi rutu bez cestarine", "Kad najbrža ruta ide cestama s naplatom, prikaži i rutu bez njih, s dodatnim vremenom"),
         "bs" to listOf("Putarina", "Bez putarine", "Bez putarine · +{0} min", "Ponudi rutu bez putarine", "Kad najbrža ruta ide cestama s naplatom, prikaži i rutu bez njih, s dodatnim vremenom"),
-        "sr" to listOf("Путарина", "Без путарине", "Без путарине · +{0} мин", "Понуди руту без путарине", "Када најбржа рута користи путеве са наплатом, прикажи и руту без њих, са додатним временом"),
+        "sr" to listOf("Putarina", "Bez putarine", "Bez putarine · +{0} min", "Ponudi rutu bez putarine", "Kada najbrža ruta koristi puteve sa naplatom, prikaži i rutu bez njih, sa dodatnim vremenom"),
         "ms" to listOf("Tol", "Tanpa tol", "Tanpa tol · +{0} min", "Tawarkan laluan tanpa tol", "Apabila laluan terpantas menggunakan jalan bertol, paparkan juga laluan tanpa tol dengan tambahan masa"),
         "hu" to listOf("Útdíj", "Útdíj nélkül", "Útdíj nélkül · +{0} perc", "Útdíjmentes útvonal felkínálása", "Ha a leggyorsabb útvonal fizetős utat használ, mutasson egy díjmentest is, a többletidővel"),
         "tr" to listOf("Ücretli", "Ücretsiz", "Ücretsiz · +{0} dk", "Ücretsiz rota öner", "En hızlı rota ücretli yollar kullanıyorsa, onlarsız bir rotayı da ne kadar uzun sürdüğüyle göster"),
