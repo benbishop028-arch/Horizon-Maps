@@ -524,15 +524,18 @@ object TomTomRest {
         val attempts = ArrayList<String>()
         if (quick) {
             // rerouting: only two quick tries, so a weak signal does not leave you waiting through ten slow requests
+            attempts += "$classic$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
             attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
             attempts += classic
         } else {
         if (dep.isNotEmpty()) {
+            attempts += "$classic$dep$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
             attempts += "$classic$dep$lang&sectionType=traffic&sectionType=lanes"
             attempts += "$classic$dep&sectionType=traffic&sectionType=lanes"
             attempts += "$classic$dep"
         }
         if (evParams.isNotEmpty()) attempts += "$classic$lang&sectionType=traffic&sectionType=lanes$evParams"
+        attempts += "$classic$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
         attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic"
@@ -863,9 +866,22 @@ object TomTomRest {
             }
             limits.sortBy { it.off }
         } catch (e: Exception) { /* speed limits are optional */ }
+        // the tunnels (TomTom's own sections), so the arrow carries on through one to its far end when the GPS goes (desko1973, #480)
+        val tunnelSecs = ArrayList<Pair<Double, Double>>()
+        try {
+            val secs = r.optJSONArray("sections") ?: JSONArray()
+            for (n in 0 until secs.length()) {
+                val sec = secs.getJSONObject(n)
+                if (!sec.optString("sectionType").equals("TUNNEL", true) || pts.isEmpty()) continue
+                val a = sec.optInt("startPointIndex", 0).coerceIn(0, pts.size - 1)
+                val b = sec.optInt("endPointIndex", a).coerceIn(0, pts.size - 1)
+                if (b > a && cum[b] - cum[a] >= 60.0) tunnelSecs += cum[a] to cum[b]
+            }
+            tunnelSecs.sortBy { it.first }
+        } catch (e: Exception) { /* tunnels are optional */ }
         val s = r.optJSONObject("summary")
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.delays = delays; it.limits = limits }
+        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.limits = limits }
     }
 }
 
