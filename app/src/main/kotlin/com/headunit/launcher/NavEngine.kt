@@ -7090,8 +7090,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 speak(L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)))
             if (d <= fFrom && d > 200 && said.add("${sk}f"))
                 speak(if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane)
+            // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
+            // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
+            val finalPhrase = if (said.contains("${sk}f") || said.contains("${sk}e")) smartPhrase(cur, null, word, "", brief = true) else phrase
             if (d <= 120 && said.add("${sk}n"))
-                speak(if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else phrase.replaceFirstChar { it.uppercase() })
+                speak(if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() })
         }
         // a route that stops short of the destination (the downloaded map ran out): at its end, plan on from here instead
         if (shortRoute && rem < 200) {
@@ -7397,7 +7400,29 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Place names on a sign, without the road numbers ("Winchester", "Basingstoke"). */
     private fun signDests(sign: String): List<String> =
-        sign.split(',', '/', ';', '|').map { refRx.replace(it, "").replace(Regex("[()]"), "").trim() }.filter { it.length >= 3 && it.any { ch -> ch.isLetter() } }.distinct()
+        sameNamesOnce(sign.split(',', '/', ';', '|').map { refRx.replace(it, "").replace(Regex("[()]"), "").trim() }.filter { it.length >= 3 && it.any { ch -> ch.isLetter() } })
+
+    /**
+     * The same name once: a sign can list "Josep Street", "Josep Street" and "Jose Street" (the same road in two spellings), and all
+     * three were spoken. Names that match when case, accents and spacing are ignored, or that differ by a letter or two, or where one
+     * begins with the other, count as the same; the first is kept.
+     */
+    private fun sameNamesOnce(names: List<String>): List<String> {
+        fun key(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        fun close(a: String, b: String): Boolean {
+            if (a == b || a.startsWith(b) || b.startsWith(a)) return true
+            if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 2) return false
+            // (at most two letters different)
+            val d = Array(a.length + 1) { IntArray(b.length + 1) }
+            for (i in 0..a.length) d[i][0] = i
+            for (j in 0..b.length) d[0][j] = j
+            for (i in 1..a.length) for (j in 1..b.length) d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (if (a[i - 1] == b[j - 1]) 0 else 1))
+            return d[a.length][b.length] <= 2
+        }
+        val out = ArrayList<String>(); val keys = ArrayList<String>()
+        for (n in names) { val k = key(n); if (k.isEmpty() || keys.any { close(it, k) }) continue; out += n; keys += k }
+        return out
+    }
 
     /** "take junction 9 towards Winchester, then keep left for the A34", from the route's step and sign data. */
     /**
@@ -7435,7 +7460,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var lmKey = ""
     private var lmVal = 0
 
-    private fun smartPhrase(cur: Step, nxt: Step?, word: String, tail: String): String {
+    private fun smartPhrase(cur: Step, nxt: Step?, word: String, tail: String, brief: Boolean = false): String {
+        if (brief) {
+            // (just the move, with the junction or exit number where there is one)
+            val m0 = cur.maneuver.uppercase()
+            val exitLike0 = m0.contains("EXIT") || m0.contains("KEEP") || m0.contains("BEAR") || m0.contains("RAMP")
+            val jw = if (detectedCountry.ifBlank { "GB" }.uppercase() in setOf("GB", "IE", "IM", "JE", "GG")) "junction" else "exit"
+            return if (cur.exitNo.isNotBlank() && exitLike0 && prefs.b(PreferenceKeys.SMARTVOICE, true)) L.t("take $jw {0}", cur.exitNo) else word
+        }
         if (!prefs.b(PreferenceKeys.SMARTVOICE, true)) return word + tail
         val sayRoads = prefs.b(PreferenceKeys.VOICE_ROADS, true)
         val m = cur.maneuver.uppercase()

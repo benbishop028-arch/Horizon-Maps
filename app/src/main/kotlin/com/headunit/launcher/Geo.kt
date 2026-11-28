@@ -770,7 +770,9 @@ object TomTomRest {
         val cum = DoubleArray(pts.size)
         for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
         val insArr = r.optJSONObject("guidance")?.optJSONArray("instructions") ?: r.optJSONArray("instructions") ?: JSONArray()
-        val steps = (0 until insArr.length()).map {
+        // (where each step came from an exit instruction inside a roundabout rather than the roundabout's own: see below)
+        val fromExit = HashSet<Int>()
+        val steps0 = (0 until insArr.length()).map {
             val i = insArr.getJSONObject(it)
             val street = i.optString("street").ifBlank {
                 i.optJSONObject("nextRoadInformation")?.optJSONObject("streetName")?.optString("text").orEmpty()
@@ -778,6 +780,7 @@ object TomTomRest {
             var man = snake(i.optString("maneuver", "STRAIGHT"))
             val rx = i.optInt("roundaboutExitNumber", 0)
             if (i.optString("junctionType").equals("ROUNDABOUT", true) && !man.startsWith("ROUNDABOUT") && !man.startsWith("ARRIVE")) {
+                if (rx == 0) fromExit += it
                 // These are all drawn as a roundabout (never a plain turn arrow): the angle just says which way the exit points
                 val ang = i.optDouble("turnAngleInDecimalDegrees", 0.0)
                 man = if (ang > 135 || ang < -135) "ROUNDABOUT_BACK" else if (ang > 25) "ROUNDABOUT_RIGHT" else if (ang < -25) "ROUNDABOUT_LEFT" else "ROUNDABOUT_CROSS"
@@ -790,6 +793,15 @@ object TomTomRest {
                 // the road number (E39, 169) beside the name, as on Mapbox's routes (desko1973, #371)
                 ref = i.optJSONArray("roadNumbers")?.optString(0).orEmpty().trim().let { n -> if (street.isNotBlank() && !n.equals(street, true) && n.length <= 8) n else "" },
             )
+        }
+        // A roundabout can come as two instructions, one entering it (with the exit number) and one for leaving it, a few metres on, which
+        // was said and shown as a second roundabout: "at the roundabout, take the second exit", then again after 50 m. The leaving one,
+        // with no exit number of its own and close behind a roundabout step, is folded into it, as Mapbox's are.
+        val steps = ArrayList<Step>()
+        for ((n, s) in steps0.withIndex()) {
+            val prev = steps.lastOrNull()
+            if (n in fromExit && prev != null && prev.maneuver.startsWith("ROUNDABOUT") && s.off - prev.off < 200.0) continue
+            steps += s
         }
         val laneSecs = ArrayList<LaneSec>()
         val sev = IntArray(max(0, pts.size - 1))

@@ -317,7 +317,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val landK = if (narrow) 1f else (0.30f * maxWidth.value / 380f).coerceIn(0.9f, 1.25f)
         val slimLand = !narrow && hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT
         val isPhone = remember { engine.onPhone() }
-        val landReach = !narrow && routing && !previewing && isPhone && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
+        val landReach = !narrow && !previewing && isPhone && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
         val dens = androidx.compose.ui.platform.LocalDensity.current
         var tripPx by remember { mutableStateOf(0) }
         androidx.compose.runtime.SideEffect { engine.portraitLayout = narrow }
@@ -464,6 +464,22 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                         // resume cards stay too and the rest folds away
                         val cruising = engine.cruising
                         ImmChips(engine) { try { focus.requestFocus() } catch (_: Exception) {} }
+                        if (slimLand) {
+                            // A short landscape screen (a phone held sideways): Home, Work and your places, then the two most important notices
+                            // and a line saying how many more there are; the recent places are behind "Recent places". Tapping either opens
+                            // the column (it scrolls, as it does today) and moving the map or driving folds it again. "Show every notice" in
+                            // Settings keeps them all showing.
+                            var landOpen by rememberSaveable { mutableStateOf(false) }
+                            LaunchedEffect(engine.homeTucked, cruising) { if (engine.homeTucked || cruising) landOpen = false }
+                            val all = landOpen || engine.prefs.b(PreferenceKeys.SHEET_ALL_NOTICES, false)
+                            if (!cruising) NoticeStack(if (all) Int.MAX_VALUE else 2, { n -> L.t("{0} more", n) }, onMore = { landOpen = true },
+                                notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { AppUpdateCard(engine) },
+                                    { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
+                            ImmQuick(engine, showSaved = !cruising && all, parked = false)
+                            if (!cruising && !all) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { landOpen = true }.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                                Text(L.t("Recent places") + " ›", color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        } else {
                         AnimatedVisibility(!cruising, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PlannedCard(engine)
@@ -474,6 +490,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                         }
                         // (your saved places are also in the row with Home and Work, so they're still a tap away once this folds, #143)
                         ImmQuick(engine, showSaved = !cruising)
+                        }
                     }
                 }
               }

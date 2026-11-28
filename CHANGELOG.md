@@ -7,6 +7,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### New
 
 ### Improved
+- Landscape home screen on a short screen (a phone held sideways, or a small head unit): the left column shows Home, Work and your places, then the two most important notices, a line saying how many more there are, and "Recent places ›" for the rest; tapping either opens it as before, and moving the map folds it again. On a phone the map buttons are at the bottom right with no route too. "Show every notice" keeps everything showing
+- Android Auto text size goes up to 200% (it stopped at 150%), for cars where even the largest setting left the text small (thanks to a Reddit tester)
 - Landscape, cards sized to the screen: the turn card and trip card are sized as a share of the screen's width (about 30%, never under 90% or over 125% of the old fixed size), so a wide head unit or tablet gets bigger cards and a phone held sideways gets slightly smaller ones. The card size and width sliders still work on top
 - Landscape on a short screen (under 640 dp tall, such as a phone held sideways): the trip card is slim, as on the upright sheet: the thinner route bar and the figures with Add stop and End, with the next stop and fuel cost only where Settings › On an upright screen says to keep them showing, and one line under the turn card unless "Always show services and weather" is on
 - Landscape on a phone: the map buttons are at the bottom right, with the speed beside them. Report, map options and sound stay there and the rest (and zoom) go under More. Head units and tablets keep them at the top. "Map buttons within reach" in Settings puts them back at the top
@@ -22,6 +24,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Small text: the trip sheet's small labels (the captions under the figures, the next stop, services and weather, the faster route line) are never drawn smaller than 11 sp as you see it. On a small phone they were about 9 sp
 
 ### Fixed
+- Directions said the street names two or three times: a sign listing "Josep Street", "Josep Street" and "Jose Street" (one road, spelled differently) had every spelling read out; the same name is now said once. The call right before the junction is now just what to do ("take the second exit"), not the road names again after they were said earlier in the approach
+- A roundabout announced twice on TomTom routes: the instruction for leaving the roundabout, a few metres after the one for entering it, was read out and shown as a second roundabout ("at the roundabout, take the second exit" again after 50 m); it's now folded into the first, as Mapbox's are
 - Serbian in Latin script throughout: a number of lines added in recent updates were in Cyrillic, mixed in with the rest of the Latin text (thanks to Dzambas, #479)
 
 ## 1.0.1056 — 28 Nov 2026
