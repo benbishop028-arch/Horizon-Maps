@@ -354,6 +354,7 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 - **Trip card**, **Trip card in split screen**, **Speedometer**, **Speedometer style on the car screen** (*Compact* is a small dark pill with the limit and your speed side by side).
 
 **Sizes on the car screen**
+- **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the Overall size.
 - **Overall size on the car screen**, **Speedometer and speed-limit sign size**, **Speed-limit sign size** (also the upcoming limit and the limit pop-up), and **Advanced car-screen sizes** (card, turn arrow, turn card width and height, buttons, bar height, text, navigation arrow, road name). Once the turn card's own sizes are set, Overall size no longer changes the turn card; back at 100% it follows Overall size again.
 
 **Setting it up**

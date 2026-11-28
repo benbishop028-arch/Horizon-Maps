@@ -174,6 +174,17 @@ internal object ScreenFit {
     /** How much smaller the cards are drawn while making room. */
     const val TIGHT_SCALE = 0.9f
 
+    /**
+     * Whether the dpi a car reports looks wrong for its resolution: its screen would be under 5 or over 20 inches across the corners
+     * (real car screens are about 6 to 16). "small": it says it's tiny, so its dpi is too high; "large": the other way; "" when it
+     * looks right (or isn't known). Used to ask the person once whether the text on the car screen is the right size.
+     */
+    fun dpiDoubt(wPx: Int, hPx: Int, dpi: Int): String {
+        if (wPx <= 0 || hPx <= 0 || dpi <= 0) return ""
+        val inches = Math.sqrt(wPx.toDouble() * wPx + hPx.toDouble() * hPx) / dpi
+        return if (inches < 5.0) "small" else if (inches > 20.0) "large" else ""
+    }
+
     // ---- For checking against real screens (ScreenFitTest) ----
 
     /** A screen: its size in pixels and the dpi it reports. */

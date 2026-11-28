@@ -29,6 +29,8 @@ class ScreenFitTest {
         S("Renault upright", 1024, 1200, 200),
         S("tall 9:16", 1080, 1920, 320),
         S("split-screen tile", 640, 720, 160),
+        // a screen from a report (its size, as the problem report gives it; the dpi is assumed): add more as they come in
+        S("reported wide 1801x809", 1801, 809, 240),
     )
 
     /** The rule before it moved here: unchanged for the common screens. */
@@ -177,6 +179,17 @@ class ScreenFitTest {
         // never smaller than asked, and safe with a missing density
         assertTrue(ScreenFit.legibleSp(13f, 3f, 3f) >= 13f)
         assertEquals(12f, ScreenFit.legibleSp(12f, 0f, 3f), 0.0001f)
+    }
+
+    @Test fun aCarScreenWithADpiThatDoesNotFitItsSizeIsAskedAbout() {
+        // real car screens: nothing to ask
+        for (s in cars) if (s.name != "small screen, high dpi") assertEquals(s.name, "", ScreenFit.dpiDoubt(s.wPx, s.hPx, s.dpi))
+        // 800 x 480 saying it's 240 dpi would make it under 4 inches across: asked
+        assertEquals("small", ScreenFit.dpiDoubt(800, 480, 240))
+        // a 1080p screen saying 60 dpi would be 37 inches: asked
+        assertEquals("large", ScreenFit.dpiDoubt(1920, 1080, 60))
+        // not known: nothing
+        assertEquals("", ScreenFit.dpiDoubt(0, 0, 0))
     }
 
     @Test fun makingRoomOnlyOnLandscapeScreensThatAreReallyCovered() {

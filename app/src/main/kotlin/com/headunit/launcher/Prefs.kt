@@ -117,6 +117,12 @@ internal object PreferenceKeys {
     const val SHEET_ALL_NOTICES = "sheetallnotices"
     /** Upright screen, not on a route: the search bar at the bottom, within reach, instead of at the top (off to start with). */
     const val SEARCH_BOTTOM = "searchbottom"
+    /** The car screen as last reported ("1801x809@240") and whether its dpi looks wrong for its size ("small", "large" or ""), written by the
+     *  car's session and read by the phone, which asks once whether the text there is the right size. */
+    const val CAR_SCREEN_KEY = "carscreenkey"
+    const val CAR_DPI_DOUBT = "cardpidoubt"
+    /** The car screen (its key) the question was last answered for. */
+    const val CAR_DPI_ANSWERED = "cardpianswered"
     /** Upright screen: the map buttons at the bottom right, above the speed, where a thumb reaches (on to start with). */
     const val RAIL_REACH = "railreach"
     /** Say a new speed limit when it goes up too (off: only when it goes down). */

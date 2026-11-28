@@ -7,6 +7,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### New
 
 ### Improved
+- Android Auto, quick screen sizes: Settings › Android Auto has Car screen size: Compact, Standard, Large and Extra large, as quick choices for the Overall size (the slider still sets any size)
+- Android Auto, a car with an odd screen size: when a car reports a screen size that doesn't match its resolution (so its text can come out too small or too big), the phone asks once, while the car is connected, whether the text is the right size: Too small makes it a third bigger, Too big a quarter smaller, It's fine leaves it. The problem report also names the car screen's size and layout, so each new screen can be checked automatically
 - Landscape home screen on a short screen (a phone held sideways, or a small head unit): the left column shows Home, Work and your places, then the two most important notices, a line saying how many more there are, and "Recent places ›" for the rest; tapping either opens it as before, and moving the map folds it again. On a phone the map buttons are at the bottom right with no route too. "Show every notice" keeps everything showing
 - Android Auto text size goes up to 200% (it stopped at 150%), for cars where even the largest setting left the text small (thanks to a Reddit tester)
 - Landscape, cards sized to the screen: the turn card and trip card are sized as a share of the screen's width (about 30%, never under 90% or over 125% of the old fixed size), so a wide head unit or tablet gets bigger cards and a phone held sideways gets slightly smaller ones. The card size and width sliders still work on top

@@ -126,6 +126,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun setCarViewport(widthPx: Int, heightPx: Int, dpi: Int) {
         if (!isCar || widthPx <= 0 || heightPx <= 0 || dpi <= 0) return
         carScreen = Triple(widthPx, heightPx, dpi)
+        // (for the phone, which asks once whether the text on a car screen with an odd dpi is the right size)
+        try {
+            val key = "${widthPx}x${heightPx}@$dpi"
+            if (prefs.s(PreferenceKeys.CAR_SCREEN_KEY, "") != key) {
+                prefs.put(PreferenceKeys.CAR_SCREEN_KEY, key)
+                prefs.put(PreferenceKeys.CAR_DPI_DOUBT, ScreenFit.dpiDoubt(widthPx, heightPx, dpi))
+            }
+        } catch (e: Throwable) { }
         // Keep viewport sizing as a pure policy so its boundaries can be unit-tested without a map SDK.
         carViewportZoomOffset = NavigationPolicy.carViewportZoomOffset(widthPx, heightPx, dpi)
     }
