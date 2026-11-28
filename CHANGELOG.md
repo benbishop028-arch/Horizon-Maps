@@ -4,7 +4,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
-### New
+## 1.0.1075 — 28 Nov 2026
 
 ### Improved
 - Recent places easy to see: on a phone held sideways with no route, "Recent places" and "3 more notices" are now card rows with an icon and an arrow, so they show over the map (they were blue text straight on the map and blended in)
