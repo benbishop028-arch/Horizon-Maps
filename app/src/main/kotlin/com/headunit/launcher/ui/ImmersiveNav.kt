@@ -85,6 +85,8 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.ZoomIn
@@ -479,9 +481,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                                 notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { AppUpdateCard(engine) },
                                     { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
                             ImmQuick(engine, showSaved = !cruising && all, parked = false)
-                            if (!cruising && !all) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { landOpen = true }.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                                Text(L.t("Recent places") + " ›", color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            if (!cruising && !all) SheetMoreRow(Icons.Rounded.History, L.t("Recent places")) { landOpen = true }
                         } else {
                         AnimatedVisibility(!cruising, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3000,9 +3000,7 @@ private fun NoticeStack(budget: Int, moreText: (Int) -> String, onMore: () -> Un
         val dropped = applicable.size - shown.size
         val gap = 10.dp.roundToPx()
         val more = if (dropped > 0) subcompose("more") {
-            Row(Modifier.fillMaxWidth().clickable { onMore() }.padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(moreText(dropped) + " ›", color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
+            SheetMoreRow(Icons.Rounded.Notifications, moreText(dropped)) { onMore() }
         }.map { it.measure(loose) } else emptyList()
         val moreH = more.sumOf { it.height }
         var total = 0
@@ -3015,5 +3013,23 @@ private fun NoticeStack(budget: Int, moreText: (Int) -> String, onMore: () -> Un
             for (i in shown) { for (p in measured[i]) { p.placeRelative(0, y); y += p.height }; y += gap }
             for (p in more) { p.placeRelative(0, y); y += p.height }
         }
+    }
+}
+
+/**
+ * A row that opens more: "Recent places" and "3 more notices" on the home screen. A card of its own with an icon and an arrow, so it
+ * shows over the map (as plain blue text on the map it blended in, and was hard to find in landscape), and a big target to tap.
+ */
+@Composable
+private fun SheetMoreRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+    val c = LocalVw.current
+    Row(Modifier.fillMaxWidth().panel(6.dp, RoundedCornerShape(16.dp), c.surface).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(30.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
+        }
+        Text(text, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 10.dp).weight(1f))
+        Icon(Icons.Rounded.ChevronRight, null, tint = c.sub, modifier = Modifier.size(22.dp))
     }
 }
