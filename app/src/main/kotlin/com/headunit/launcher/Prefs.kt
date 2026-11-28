@@ -123,7 +123,7 @@ internal object PreferenceKeys {
     const val CAR_DPI_DOUBT = "cardpidoubt"
     /** The car screen (its key) the question was last answered for. */
     const val CAR_DPI_ANSWERED = "cardpianswered"
-    /** Upright screen: the map buttons at the bottom right, above the speed, where a thumb reaches (on to start with). */
+    /** The map buttons at the bottom right, above or beside the speed, where a thumb reaches, instead of at the side or top (off to start with). */
     const val RAIL_REACH = "railreach"
     /** Say a new speed limit when it goes up too (off: only when it goes down). */
     const val LIMIT_UP_TOO = "limituptoo"

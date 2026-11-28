@@ -317,7 +317,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val landK = if (narrow) 1f else (0.30f * maxWidth.value / 380f).coerceIn(0.9f, 1.25f)
         val slimLand = !narrow && hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT
         val isPhone = remember { engine.onPhone() }
-        val landReach = !narrow && !previewing && isPhone && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
+        val landReach = !narrow && !previewing && isPhone && engine.prefs.b(PreferenceKeys.RAIL_REACH, false)
         val dens = androidx.compose.ui.platform.LocalDensity.current
         var tripPx by remember { mutableStateOf(0) }
         androidx.compose.runtime.SideEffect { engine.portraitLayout = narrow }
@@ -644,7 +644,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // screen folds all but sound and map options)
             // (a phone held sideways on a route, too: the same bottom-right place, with the speed beside them, and sound and map options
             // stay with the rest under More. Head units and tablets keep them at the top, where they're tapped from the dash)
-            val railReach = (routeSheet || sheetMode || landReach) && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
+            val railReach = (routeSheet || sheetMode || landReach) && engine.prefs.b(PreferenceKeys.RAIL_REACH, false)
             val railFolds = railReach && (landReach || hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT || (routeSheet && hClass != com.headunit.launcher.ScreenFit.HeightClass.TALL))
             var railMore by remember { mutableStateOf(false) }
             LaunchedEffect(railMore) { if (railMore) { delay(8_000L); railMore = false } }
@@ -811,7 +811,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // The upright route screen, buttons within reach: the buttons and the speed share the right-hand edge, above the sheet. On a small
         // screen there isn't room for both between the turn card and the sheet, so the speed goes to the other side (and the pop-ups
         // with it) rather than the buttons running over it. Judged from the buttons' measured height, so it follows More opening.
-        val speedCrowded = routeSheet && engine.prefs.b(PreferenceKeys.RAIL_REACH, true) && railHPx > 0 && speedHPx > 0 && turnBottomPx > 0f &&
+        val speedCrowded = routeSheet && engine.prefs.b(PreferenceKeys.RAIL_REACH, false) && railHPx > 0 && speedHPx > 0 && turnBottomPx > 0f &&
             (railHPx * 0.9f + speedHPx + with(dens) { 30.dp.toPx() }) > (boxH - (turnBottomPx - boxTopPx) - tripPx)
         val speedAtEff = if (speedCrowded) (if (speedAt == "left") "right" else "left") else speedAt
         // (Card positions: on the other side if chosen, and lifted above the trip card when they share a corner)
