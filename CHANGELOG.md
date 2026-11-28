@@ -4,7 +4,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
-### New
+## 1.0.1075 — 28 Nov 2026
 
 ### Improved
 - Belisha beacons shorter and apart: both beacons of a zebra crossing are now drawn together, short, with one pole on each side of the road; drawn separately they stood on top of each other at driving zoom and looked tall (thanks to karthikeyansr-lgtm, #481)
