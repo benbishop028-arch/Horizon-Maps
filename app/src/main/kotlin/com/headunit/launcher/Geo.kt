@@ -461,6 +461,9 @@ object TomTomRest {
 
     /** False once TomTom has refused a request for speed limit sections (then routes are asked for without them). */
     @Volatile private var speedSecOk = true
+    /** TomTom answers the request for tunnel sections (if it ever refuses them, they're not asked for again, and that refusal isn't taken
+     *  for one of the speed limits, which would have stopped those being asked for too). */
+    @Volatile private var tunnelSecOk = true
 
     /**
      * TomTom's live traffic along a road already chosen (another service's route): TomTom is given the line itself and times
@@ -555,6 +558,7 @@ object TomTomRest {
             for (u in attempts) { if (u.contains("sectionType=lanes")) withLimits += "$u&sectionType=speedLimit"; withLimits += u }
             attempts.clear(); attempts.addAll(withLimits)
         }
+        if (!tunnelSecOk) attempts.removeAll { it.contains("sectionType=tunnel") }
         var body: String? = null
         var last: IOException? = null
         departApplied = false
@@ -567,7 +571,8 @@ object TomTomRest {
             catch (e: IOException) {
                 last = e
                 val m = e.message ?: ""
-                if (m.startsWith("HTTP 400") && u.contains("sectionType=speedLimit")) speedSecOk = false
+                if (m.startsWith("HTTP 400") && u.contains("sectionType=tunnel")) tunnelSecOk = false
+                else if (m.startsWith("HTTP 400") && u.contains("sectionType=speedLimit")) speedSecOk = false
                 // no signal, a bad key or too many requests: trying the other request variants cannot help (and only uses up the quota)
                 if (!m.startsWith("HTTP") || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) break
             }

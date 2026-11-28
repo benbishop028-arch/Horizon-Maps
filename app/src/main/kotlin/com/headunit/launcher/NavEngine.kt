@@ -264,6 +264,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var routeZones by mutableStateOf<List<String>>(emptyList())
     /** True while the GPS has dropped out (a tunnel) and the position is being estimated along the route. */
     var deadReckoning by mutableStateOf(false)
+    /** Carrying on without a fix past two minutes, and not in a tunnel the route knows about (a fast road): the map isn't dimmed for it. */
+    var deadReckoningLong by mutableStateOf(false)
     /** Text shared from another app, to be put in the search box. */
     var externalQuery by mutableStateOf<String?>(null)
     /** Goes up each time another app hands over a destination (closes the settings screen). */
@@ -4846,6 +4848,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val age = (rawAge + lead).coerceIn(0.0, if (drOk) drMax else 2.5)
         val dr = drOk && rawAge > 3.0 && rawAge < drMax
         if (dr != deadReckoning) deadReckoning = dr
+        val drLong = dr && tunHere == null && rawAge > 120.0
+        if (drLong != deadReckoningLong) deadReckoningLong = drLong
         if (dr) camTargetAt = now
         // slowing down is followed faster than speeding up: the slow ease kept the arrow rolling on after you'd braked, so stopping at
         // a junction left it out in the middle of the road you were turning into (GitHub #167)
