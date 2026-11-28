@@ -4,7 +4,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
-## 1.0.1056 — 28 Nov 2026
+### New
 
 ### Improved
 - Media bar shows the song where notification access can't be given: for music apps that announce what's playing to other apps (the phone's own music app, many local players, and Spotify with "Device broadcast status" switched on in its settings) the bar now shows the title and artist on the GitHub edition too, with no permission. It's dropped if something else starts playing, and apps that announce nothing (such as YouTube Music) still show just "Media" (thanks to SmackedRS)
@@ -12,6 +12,12 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Upright screen, buttons within reach: the map buttons sit at the bottom right, above the speed, where a thumb reaches them, instead of at the top. Sound and map options stay, with the rest (and zoom) under a More button; on a short screen (under 640 dp, or a split-screen half) the turn card and trip sheet are one line each and only More is left. It's one switch in Settings to put them back at the top
 - Upright tablets and foldables: a tablet held upright, a foldable opened out or an upright head unit now gets the upright layout, with the cards kept to a comfortable width in the middle, instead of small cards in the corners of a tall screen
 - Small text: the trip sheet's small labels (the captions under the figures, the next stop, services and weather, the faster route line) are never drawn smaller than 11 sp as you see it. On a small phone they were about 9 sp
+
+### Fixed
+
+## 1.0.1056 — 28 Nov 2026
+
+### Improved
 - Sizes that suit every screen: the rules for how big things are and which layout a screen gets are now in one place, and checked automatically against 20-odd real car screens, phones and head units on every build, so a fix for one screen can't quietly break another. On Android Auto, the signs on the map now follow the same size as the cards (they were worked out separately and didn't always agree), and a small screen that reports a very sharp picture no longer gets cards made for a big one
 - Room for the map: when the cards beside the map would cover too much of it (a large Overall size, or a small landscape screen), they're drawn a size smaller and the services and car park cards are left off, on Android Auto and in the app. The problem report now says the car screen's size and which layout it got
 - Android Auto trip card with several buttons: with three or more buttons on it, the figures go on top and the buttons in a row underneath, so the card stays narrow and the road and the street name under your arrow stay clear
