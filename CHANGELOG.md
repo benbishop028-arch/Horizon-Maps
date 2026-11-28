@@ -4,12 +4,20 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+
+### Improved
+- Recent places easy to see: on a phone held sideways with no route, "Recent places" and "3 more notices" are now card rows with an icon and an arrow, so they show over the map (they were blue text straight on the map and blended in)
+
+### Fixed
+- Your arrow off to the wrong side with no route on a phone held sideways: it sat towards the search bar and your places instead of slightly away from them, as the map buttons down the other edge pushed it over
+
 ## 1.0.1071 — 28 Nov 2026
 
 ### Improved
 - Android Auto, quick screen sizes: Settings › Android Auto has Car screen size: Compact, Standard, Large and Extra large, as quick choices for the Overall size (the slider still sets any size)
 - Android Auto, a car with an odd screen size: when a car reports a screen size that doesn't match its resolution (so its text can come out too small or too big), the phone asks once, while the car is connected, whether the text is the right size: Too small makes it a third bigger, Too big a quarter smaller, It's fine leaves it. The problem report also names the car screen's size and layout, so each new screen can be checked automatically
-- Landscape home screen on a phone held sideways (under 480 dp tall): the left column shows Home, Work and your places, then the two most important notices, a line saying how many more there are, and a "Recent places" row (a card of its own, so it shows over the map) for the rest; tapping either opens it as before, and moving the map folds it again. On a phone the map buttons are at the bottom right with no route too. "Show every notice" keeps everything showing
+- Landscape home screen on a phone held sideways (under 480 dp tall): the left column shows Home, Work and your places, then the two most important notices, a line saying how many more there are, and "Recent places ›" for the rest; tapping either opens it as before, and moving the map folds it again. On a phone the map buttons are at the bottom right with no route too. "Show every notice" keeps everything showing
 - Android Auto text size goes up to 200% (it stopped at 150%), for cars where even the largest setting left the text small (thanks to a Reddit tester)
 - Landscape, cards sized to the screen: the turn card and trip card are sized as a share of the screen's width (about 30%, never under 90% or over 125% of the old fixed size), so a wide head unit or tablet gets bigger cards and a phone held sideways gets slightly smaller ones (a head unit's are never smaller than before). The card size and width sliders still work on top
 - Landscape on a phone held sideways (a screen under 480 dp tall; 7-inch head units keep the full card): the trip card is slim, as on the upright sheet: the thinner route bar and the figures with Add stop and End, with the next stop and fuel cost only where Settings › On an upright screen says to keep them showing, and one line under the turn card unless "Always show services and weather" is on
@@ -26,7 +34,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Small text: the trip sheet's small labels (the captions under the figures, the next stop, services and weather, the faster route line) are never drawn smaller than 11 sp as you see it. On a small phone they were about 9 sp
 
 ### Fixed
-- Your arrow off to the wrong side with no route on a phone held sideways: it sat towards the search bar and your places instead of slightly away from them, as the map buttons down the other edge pushed it over
 - Long tunnels: when the GPS goes in a tunnel, the arrow now carries on along the route for as long as the rest of the tunnel takes at your speed (kept to the tunnel's speed limit) and stops at its far end, instead of stopping after two minutes and turning on the spot while the car drove on. TomTom routes now say where their tunnels are (Mapbox's already did); where a route doesn't, it carries on for five minutes on a fast road instead of two (thanks to desko1973, #480)
 - Directions said the street names two or three times: a sign listing "Josep Street", "Josep Street" and "Jose Street" (one road, spelled differently) had every spelling read out; the same name is now said once. The call right before the junction is now just what to do ("take the second exit"), not the road names again after they were said earlier in the approach
 - A roundabout announced twice on TomTom routes: the instruction for leaving the roundabout, a few metres after the one for entering it, was read out and shown as a second roundabout ("at the roundabout, take the second exit" again after 50 m); it's now folded into the first, as Mapbox's are
