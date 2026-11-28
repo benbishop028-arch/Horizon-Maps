@@ -172,6 +172,8 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 - The trip sheet along the bottom is slim: the thin route bar, the figures, Add stop and End. Pull it up for the next stop, services and weather, fuel cost and the trip actions.
 - **Full-size route bar**, **Always show the next stop**, **Always show services and weather**, **Always show fuel cost**: keep that part showing all the time (all off to start with).
 - **Map buttons within reach**: at the bottom right, above the speed, with the less used ones (and zoom) under a *More* button (on a short screen, only *More*). Off puts them back at the top.
+- **Show every notice**: with no route, the folded home sheet shows the two most important notices and how many more; this keeps them all showing.
+- **Search bar at the bottom**: with no route, the search sits just above the home sheet within reach, with the results above it and the keyboard under it (off to start with).
 
 **Arriving**
 - **Arrival moment**: the camera swoops to your destination and shows the nearest parking.

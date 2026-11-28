@@ -135,6 +135,8 @@ private val allSettingsIndex = listOf(
     SettingRef("Always show the next stop", "On the trip sheet, without pulling it up", "On an upright screen", 6),
     SettingRef("Always show services and weather", "On the trip sheet, without pulling it up", "On an upright screen", 6),
     SettingRef("Always show fuel cost", "On the trip sheet, without pulling it up", "On an upright screen", 6),
+    SettingRef("Show every notice", "On the folded home sheet, instead of the two most important and how many more", "On an upright screen", 6),
+    SettingRef("Search bar at the bottom", "Just above the home sheet, within reach, with the results above it", "On an upright screen", 6),
     SettingRef("Map buttons within reach", "On an upright screen: at the bottom right, above the speed", "On an upright screen", 6),
     SettingRef("Hazard radar", "The next 2 miles: bends, crossings, schools, bumps, cameras and checks", "Trip card", 6),
     SettingRef("Arrival moment", "The camera swoops to your destination and shows the nearest parking", "Arriving", 6),

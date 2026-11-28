@@ -113,6 +113,10 @@ internal object PreferenceKeys {
     const val SHEET_NEXT_STOP = "sheetnextstop"
     const val SHEET_CHIPS = "sheetchips"
     const val SHEET_FUEL = "sheetfuel"
+    /** Upright screen, home sheet: every notice shows when it's folded (off: the two most important, and how many more). */
+    const val SHEET_ALL_NOTICES = "sheetallnotices"
+    /** Upright screen, not on a route: the search bar at the bottom, within reach, instead of at the top (off to start with). */
+    const val SEARCH_BOTTOM = "searchbottom"
     /** Upright screen: the map buttons at the bottom right, above the speed, where a thumb reaches (on to start with). */
     const val RAIL_REACH = "railreach"
     /** Say a new speed limit when it goes up too (off: only when it goes down). */

@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -314,6 +316,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // the trip card's and speedometer's widths, and the media bar's height (for fitting the media bar between them)
         var tripWPx by remember { mutableStateOf(0) }
         var speedWPx by remember { mutableStateOf(0) }
+        var speedHPx by remember { mutableStateOf(0) }
         var mediaHPx by remember { mutableStateOf(0) }
         // where the speedometer starts (in pixels), so zoom only moves beside the panel when it would really touch it
         var speedTopPx by remember { mutableStateOf(-1) }
@@ -400,6 +403,14 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         androidx.compose.runtime.SideEffect { if (engine.alertsUnderTurn != routeSheet) engine.alertsUnderTurn = routeSheet }
         // (out of the way while you search, look at a place, or browse places of a kind nearby)
         val homeSheetUp = sheetMode && q.isEmpty() && engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy
+        // Settings › Trip card › On an upright screen › Search bar at the bottom: the search is a bar just above the home sheet, within
+        // reach, with its results above it and the keyboard under it. While a place's card, a list of places nearby or "all locations"
+        // is up it goes back to the top, where those leave it.
+        val searchAtBottom = sheetMode && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, false) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
+        val searchBar: @Composable () -> Unit = {
+            ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
+                onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis() })
+        }
         LaunchedEffect(searchOpen, searchBusy) { if (searchOpen && !searchBusy) { delay(20_000); searchOpen = false } }
         LaunchedEffect(routing) { if (routing) { searchOpen = false; engine.homeTucked = false } }
         LaunchedEffect(searchOpen) { if (searchOpen && !typingLocked) { delay(350); try { focus.requestFocus() } catch (_: Exception) {} } }
@@ -427,8 +438,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             }
             AnimatedVisibility(!routing && !previewing && !compact, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(220))) {
               Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
-                    onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis() })
+                if (!searchAtBottom) searchBar()
                 // (moving the map tucks everything under the search bar away, apart from search results: [NavEngine.homeTucked])
                 val tucked = engine.homeTucked
                 if (!tucked && !sheetMode) engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
@@ -437,7 +447,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 val showResults = engine.results.isNotEmpty()
                 // (fading in and out without growing: a list growing under the search field while you type moved things under the keyboard,
                 // and the field could lose it, desko1973 #442)
-                AnimatedVisibility(showResults, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+                AnimatedVisibility(showResults && !searchAtBottom, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
                     ImmResults(engine, q) { q = "" }
                 }
                 AnimatedVisibility(!sheetMode && !showResults && q.isEmpty() && engine.nearbyKind == null && !tucked, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
@@ -555,7 +565,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             if (!routeSheet) {
             // #275: keep one-tap reports on the map itself, rather than making drivers open Map options first.
             if ("report" !in railHidden) railItems.add(@Composable { ImmIcon(Icons.Rounded.Campaign, { sheet = false; quickReportOpen = !quickReportOpen }, active = quickReportOpen, desc = L.t("Report")) })
-            railItems.add(@Composable { ImmIcon(Icons.Rounded.Layers, { quickReportOpen = false; sheet = !sheet }, active = sheet, desc = L.t("Map options")) })
+            val mapOptionsIdle = @Composable { ImmIcon(Icons.Rounded.Layers, { quickReportOpen = false; sheet = !sheet }, active = sheet, desc = L.t("Map options")) }
+            railItems.add(mapOptionsIdle); if (sheetMode) railPrimary.add(mapOptionsIdle)
             }
             // (the portrait route layout: map options stays, above sound)
             if (routeSheet) {
@@ -598,8 +609,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // The upright screen, Settings › Screen › On an upright screen › Map buttons within reach: the buttons sit at the bottom right
             // above the speed, and unless the screen is tall the less used ones (and zoom) are folded under a More button: sound and map
             // options stay, and on a short screen only More does. It folds again by itself after a few seconds.
-            val railReach = routeSheet && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
-            val railFolds = railReach && hClass != com.headunit.launcher.ScreenFit.HeightClass.TALL
+            // (also with no route, on the upright home screen: the same place, so they don't move when you set off; there they're only
+            // folded on a short screen, where the compass, report and zoom go under More and map options stays. On a route a normal
+            // screen folds all but sound and map options)
+            val railReach = (routeSheet || sheetMode) && engine.prefs.b(PreferenceKeys.RAIL_REACH, true)
+            val railFolds = railReach && (hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT || (routeSheet && hClass != com.headunit.launcher.ScreenFit.HeightClass.TALL))
             var railMore by remember { mutableStateOf(false) }
             LaunchedEffect(railMore) { if (railMore) { delay(8_000L); railMore = false } }
             val railFolded = railFolds && !railMore
@@ -667,7 +681,14 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // (just past halfway down the space between the turn card and the trip card, and never down into the speed sign)
                 // (the portrait sheet: under the search bar, which has the whole width)
                 // (the portrait sheet: half-way down the clear map between the search bar and the sheet, or the speed above the sheet)
-                val railTop = if (sheetMode) with(LocalDensity.current) {
+                val railTop = if (sheetMode && railReach) with(LocalDensity.current) {
+                    // (not on a route, within reach: just above the sheet or the speed, at the bottom right; drawn at 90% from its top)
+                    val px1 = 1.dp.toPx() / mainButtonScale
+                    val gapTop = (if (searchAtBottom) 16f else 16f + 60f + 16f) * px1
+                    val sheetTop = boxH - tripPx - 12f * px1
+                    val gapBottom = (if (speedTopPx > 0) minOf(sheetTop, speedTopPx.toFloat()) else sheetTop) - 10f * px1
+                    (gapBottom - railHPx * 0.9f).coerceAtLeast(gapTop).toDp()
+                } else if (sheetMode) with(LocalDensity.current) {
                     // (in real pixels: this density has the buttons' size in it, which the search bar and the sheet don't)
                     val px1 = 1.dp.toPx() / mainButtonScale
                     val gapTop = (16f + 60f + 16f) * px1
@@ -755,12 +776,18 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // ---- speed limit and speedometer: bottom right, or bottom left when mirrored for left-hand drive (the cards are on the
         // right then; keeping the speed on the right too put it under the turn card on shorter screens)
         val besideButtons = with(dens) { buttonsWPx.toDp() } + 26.dp
+        // The upright route screen, buttons within reach: the buttons and the speed share the right-hand edge, above the sheet. On a small
+        // screen there isn't room for both between the turn card and the sheet, so the speed goes to the other side (and the pop-ups
+        // with it) rather than the buttons running over it. Judged from the buttons' measured height, so it follows More opening.
+        val speedCrowded = routeSheet && engine.prefs.b(PreferenceKeys.RAIL_REACH, true) && railHPx > 0 && speedHPx > 0 && turnBottomPx > 0f &&
+            (railHPx * 0.9f + speedHPx + with(dens) { 30.dp.toPx() }) > (boxH - (turnBottomPx - boxTopPx) - tripPx)
+        val speedAtEff = if (speedCrowded) (if (speedAt == "left") "right" else "left") else speedAt
         // (Card positions: on the other side if chosen, and lifted above the trip card when they share a corner)
         val speedShareTrip = !narrow && tripPx > 0 && tripAt == speedAt
         if (!previewing && !altFocus && !hudOff) Box(
             when {
                 // Right by default for right-hand drive; left by default for left-hand drive.
-                routeSheet -> Modifier.align(if (speedAt == "left") Alignment.BottomStart else Alignment.BottomEnd)
+                routeSheet -> Modifier.align(if (speedAtEff == "left") Alignment.BottomStart else Alignment.BottomEnd)
                     .padding(start = 16.dp, end = 16.dp, bottom = if (tripPx > 0) tripH + 8.dp else 16.dp)
                 speedOnCardSide -> Modifier.align(if (speedAt == "left") Alignment.BottomStart else Alignment.BottomEnd)
                     .padding(start = 16.dp, end = 16.dp, bottom = if (speedShareTrip) tripH + 8.dp else 16.dp)
@@ -768,7 +795,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 speedPos == "middle" -> Modifier.align(side(Alignment.CenterEnd)).sides(end = besideButtons)
                 else -> Modifier.align(side(Alignment.BottomEnd)).sides(end = 16.dp, bottom = if ((narrow || speedShareTrip) && tripPx > 0) tripH + if (narrow) 4.dp else 8.dp else 16.dp)
             }
-                .onGloballyPositioned { val t = it.boundsInParent().top.toInt(); if (it.size.height > 0 && t != speedTopPx) speedTopPx = t; if (it.size.width != speedWPx) speedWPx = it.size.width }
+                .onGloballyPositioned { val t = it.boundsInParent().top.toInt(); if (it.size.height > 0 && t != speedTopPx) speedTopPx = t; if (it.size.width != speedWPx) speedWPx = it.size.width; if (it.size.height != speedHPx) speedHPx = it.size.height }
         ) {
             val baseSpeedDensity = LocalDensity.current
             // (sized by Settings > Screen & sizes > Speed limit and speedometer size, inside ImmSpeed)
@@ -791,6 +818,19 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
                 TripSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH, hClass, tripOpen, { tripOpen = it },
                     onOptions = { quickReportOpen = false; sheet = true }, onReport = { sheet = false; quickReportOpen = true })
+            } else if (searchAtBottom) {
+                // the results sit just above the search bar (not counted as covered map: they come and go as you type)
+                if (engine.results.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth()
+                    .imePadding().padding(start = 16.dp, end = 16.dp, bottom = tripH + 8.dp)) { ImmResults(engine, q) { q = "" } }
+                val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                val sheetBelow = homeSheetUp && !searchFocused
+                Column(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().imePadding()
+                    .onSizeChanged { tripPx = it.height; tripWPx = it.width }.onGloballyPositioned { report(1, it.boundsInParent()) }) {
+                    // (the sheet has the navigation bar's room itself; without it, and with no keyboard, the bar keeps clear of it)
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).then(if (sheetBelow || imeUp) Modifier else Modifier.navigationBarsPadding())) { searchBar() }
+                    if (sheetBelow) HomeSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH,
+                        { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { try { focus.requestFocus() } catch (_: Exception) { } }
+                }
             } else if (homeSheetUp) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
                 // (in the trip card's place: everything that keeps clear of the trip card, the speed, re-centre and your arrow, keeps
@@ -814,11 +854,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // (on a short screen, such as a phone in landscape, the pop-up above the trip card reached up over the turn card and its lanes:
         // then it goes to the other side, above the speedometer, by email)
         var popFlip by remember { mutableStateOf(false) }
-        val popStart = speedAt != "left"
+        val popStart = speedAtEff != "left"
         val popOnStart = if (popFlip) !popStart else popStart
         if (!previewing && !altFocus && !hudOff) AlertPopup(engine,
             Modifier.align(if (popOnStart) Alignment.BottomStart else Alignment.BottomEnd).zIndex(9f)
-                .padding(start = if (popFlip) 16.dp else if (speedAt == "right") 16.dp else keepClear, end = if (popFlip) 16.dp else if (speedAt == "left") 16.dp else keepClear,
+                .padding(start = if (popFlip) 16.dp else if (speedAtEff == "right") 16.dp else keepClear, end = if (popFlip) 16.dp else if (speedAtEff == "left") 16.dp else keepClear,
                     bottom = if (popFlip) (if (speedCorner > 0) speedCorner.dp + 28.dp else 16.dp) else tripH + 12.dp)
                 .onGloballyPositioned { lc ->
                     if (popFlip || lc.size.height == 0) return@onGloballyPositioned
@@ -2170,20 +2210,28 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         }
         if (engine.cruisePillWanted) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }
         if (media) MediaBar()
-        // around the time you usually set off for Home or Work: when to leave today, with the traffic
-        DepartureNudge(engine)
-        // at a glance: the weather now and the cheapest fuel near you
-        SheetGlance(engine)
+        // Home, Work and your saved places always; then the notices, most important first: a planned trip, where you left the car,
+        // when to leave, the weather and fuel, the offline map, updates. Folded, only the first two show on a normal screen (none on
+        // a short one: just how many there are), and a line says how many more there are: pull the sheet up, or tap it, for the rest.
+        // Settings › Trip card › On an upright screen › Show every notice keeps them all showing, as before.
         ImmChips(engine, focusSearch)
-        // where you left the car, while you're away from it
-        if (!cruising) ParkedCard(engine)
-        // outside every map you've downloaded (only when you have some): a line to get this area
-        if (!cruising) OfflineHealth(engine, onOffline)
-        if (!cruising) {
-            PlannedCard(engine)
-            AppUpdateCard(engine)
-            if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine)
+        val noticeLevel = com.headunit.launcher.ScreenFit.heightClass(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
+        val noticeBudget = when {
+            open || engine.prefs.b(PreferenceKeys.SHEET_ALL_NOTICES, false) || noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.TALL -> Int.MAX_VALUE
+            noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.SHORT -> 0
+            else -> 2
         }
+        NoticeStack(noticeBudget, { n -> if (noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.SHORT) L.t("{0} notices", n) else L.t("{0} more", n) },
+            onMore = { if (!cruising) { open = true; engine.homeTucked = false } },
+            notices = buildList<@Composable () -> Unit> {
+                if (!cruising) add { PlannedCard(engine) }
+                if (!cruising) add { ParkedCard(engine) }
+                add { DepartureNudge(engine) }
+                add { SheetGlance(engine) }
+                if (!cruising) add { OfflineHealth(engine, onOffline) }
+                if (!cruising) add { AppUpdateCard(engine) }
+                if (!cruising) add { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }
+            })
         AnimatedVisibility(open && !cruising, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
             exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
             Column(Modifier.fillMaxWidth().heightIn(max = screenH * 0.42f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2892,5 +2940,39 @@ private fun MapBrightRow(p: com.headunit.launcher.Prefs, night: Boolean) {
         Icon(Icons.Rounded.BrightnessHigh, null, tint = c.text, modifier = Modifier.size(22.dp))
         Text((if (night) L.t("Night") else L.t("Day")) + " · " + (Math.round(v / 5f) * 5) + "%", color = c.sub, fontSize = 14.sp, maxLines = 1,
             modifier = Modifier.padding(start = 10.dp).widthIn(min = 92.dp))
+    }
+}
+
+/**
+ * The notices on the folded home sheet, at most [budget] of them (in the order given, most important first; ones that show nothing
+ * don't count), and a line saying how many more there are. Each is composed and measured as before: it only decides which are placed.
+ */
+@Composable
+private fun NoticeStack(budget: Int, moreText: (Int) -> String, onMore: () -> Unit, notices: List<@Composable () -> Unit>) {
+    val c = LocalVw.current
+    androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        val measured = notices.mapIndexed { i, n -> subcompose(i, n).map { it.measure(loose) } }
+        val heights = measured.map { ps -> ps.sumOf { it.height } }
+        val applicable = heights.indices.filter { heights[it] > 0 }
+        val shown = applicable.take(budget)
+        val dropped = applicable.size - shown.size
+        val gap = 10.dp.roundToPx()
+        val more = if (dropped > 0) subcompose("more") {
+            Row(Modifier.fillMaxWidth().clickable { onMore() }.padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(moreText(dropped) + " ›", color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }.map { it.measure(loose) } else emptyList()
+        val moreH = more.sumOf { it.height }
+        var total = 0
+        for (i in shown) total += heights[i] + gap
+        total += moreH
+        if (shown.isNotEmpty() && moreH == 0) total -= gap
+        val width = constraints.maxWidth
+        layout(width, total.coerceAtLeast(0)) {
+            var y = 0
+            for (i in shown) { for (p in measured[i]) { p.placeRelative(0, y); y += p.height }; y += gap }
+            for (p in more) { p.placeRelative(0, y); y += p.height }
+        }
     }
 }
