@@ -518,3 +518,15 @@ fun Switch(checked: Boolean, onChange: (Boolean) -> Unit) {
         ),
     )
 }
+
+/**
+ * Small text that is never drawn smaller than 11 sp as the user sees it ([ScreenFit.legibleSp]): the app draws everything at 85% of
+ * Android's size or less, so a 12 sp label came out near 10 sp, and about 9 sp on a small phone. For the trip sheet's labels; not for
+ * the car screen, whose units are its own.
+ */
+@androidx.compose.runtime.Composable
+internal fun legible(sp: Float): androidx.compose.ui.unit.TextUnit {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val sys = android.content.res.Resources.getSystem().displayMetrics.density
+    return com.headunit.launcher.ScreenFit.legibleSp(sp, d.density, sys).sp
+}

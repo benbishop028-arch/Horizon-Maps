@@ -104,7 +104,7 @@ internal object ScreenFit {
     fun phoneRoom(w: Float, h: Float): Room = when {
         h < 330f -> Room.TILE
         h < 460f && w > h -> Room.SHORT
-        phoneNarrow(w) -> Room.NARROW
+        phoneNarrow(w, h) -> Room.NARROW
         w >= 1200f && h >= 640f -> Room.WIDE
         else -> Room.NORMAL
     }
@@ -120,8 +120,39 @@ internal object ScreenFit {
         return (Math.round(fit * 100f / 5f) * 5).coerceIn(85, 100)
     }
 
-    /** Too narrow for the turn card and the search beside the map buttons: they take the screen's width (the phone's "narrow"). */
-    fun phoneNarrow(w: Float): Boolean = w < 720f
+    /**
+     * The upright layout (the turn card across the top, the trip sheet along the bottom, the map buttons down the side): picked by
+     * the screen's width and its shape. Under 720 units wide it's always used; wider, when the screen is clearly taller than it is
+     * wide (an upright tablet, a foldable opened out, a head unit turned upright: 800 dp wide used to get the side-by-side layout,
+     * with small cards in the corners of a tall screen), up to [UPRIGHT_MAX_W] units wide, past which a screen is a big monitor.
+     * [h] is 0 when not known: then width alone, as before.
+     */
+    fun phoneNarrow(w: Float, h: Float = 0f): Boolean = w < 720f || (h > w * 1.15f && w < UPRIGHT_MAX_W)
+    const val UPRIGHT_MAX_W = 1100f
+    /** The most the cards across the top and bottom of the upright layout reach, in units: on a wide upright screen they stay in the middle. */
+    const val UPRIGHT_CARD_W = 600f
+
+    /**
+     * How tall the screen is, in dp as Android reports the window (not the app's own units, so a split-screen half or a small phone
+     * is short whatever the app's size setting): SHORT (under 640: a one-line turn card, a one-line sheet and one map button),
+     * NORMAL (the slim sheet), TALL (900 and over, a tablet or foldable: room for everything, as it was).
+     */
+    enum class HeightClass { SHORT, NORMAL, TALL }
+    fun heightClass(windowHeightDp: Int): HeightClass = when {
+        windowHeightDp in 1..639 -> HeightClass.SHORT
+        windowHeightDp >= 900 -> HeightClass.TALL
+        else -> HeightClass.NORMAL
+    }
+
+    /**
+     * Small text is never drawn smaller than [floorSp] as the user sees it. The app draws everything at 85% of Android's size or less,
+     * so a 12 sp label came out near 10 sp, and about 9 sp on a small phone. [density] is the app's own density, [systemDensity]
+     * Android's: returns the size to use in the app's units (the same when it's already big enough).
+     */
+    fun legibleSp(sp: Float, density: Float, systemDensity: Float, floorSp: Float = 11f): Float {
+        if (density <= 0f || systemDensity <= 0f) return sp
+        return max(sp, floorSp * systemDensity / density)
+    }
 
     /** The car screen's layout and whether it's making room, for the problem report. */
     fun carNote(wPx: Int, hPx: Int, dpi: Int, user: Float): String {

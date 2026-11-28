@@ -108,6 +108,13 @@ internal object PreferenceKeys {
     const val CAM_HOW = "camhow"
     /** The camera banner on screen as you come up to one (#436). */
     const val CAM_POPUP = "campopup"
+    /** Upright screen: the trip sheet is slim; these keep a part of it showing all the time (all off to start with). */
+    const val SHEET_BAR_FULL = "sheetbarfull"
+    const val SHEET_NEXT_STOP = "sheetnextstop"
+    const val SHEET_CHIPS = "sheetchips"
+    const val SHEET_FUEL = "sheetfuel"
+    /** Upright screen: the map buttons at the bottom right, above the speed, where a thumb reaches (on to start with). */
+    const val RAIL_REACH = "railreach"
     /** Say a new speed limit when it goes up too (off: only when it goes down). */
     const val LIMIT_UP_TOO = "limituptoo"
     /** Pop-ups for every warning (schools, bumps, weather…); off (the default) only cameras, sharp bends and traffic jams pop up. */

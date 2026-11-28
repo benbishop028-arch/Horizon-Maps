@@ -168,6 +168,11 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 - **Next services card**.
 - **Hazard radar**: bends, crossings, schools, bumps, cameras and checks ahead.
 
+**On an upright screen** (a phone held upright, a tablet, a foldable opened out)
+- The trip sheet along the bottom is slim: the thin route bar, the figures, Add stop and End. Pull it up for the next stop, services and weather, fuel cost and the trip actions.
+- **Full-size route bar**, **Always show the next stop**, **Always show services and weather**, **Always show fuel cost**: keep that part showing all the time (all off to start with).
+- **Map buttons within reach**: at the bottom right, above the speed, with the less used ones (and zoom) under a *More* button (on a short screen, only *More*). Off puts them back at the top.
+
 **Arriving**
 - **Arrival moment**: the camera swoops to your destination and shows the nearest parking.
 - **Light up your destination**: the building glows, its entrance is marked and a dotted line shows the walk from the parking.

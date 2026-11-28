@@ -141,6 +141,44 @@ class ScreenFitTest {
         assertEquals(85, ScreenFit.phoneScalePercent(300, 600))
     }
 
+    @Test fun uprightLayoutByWidthAndShape() {
+        // phones, as before
+        assertTrue(ScreenFit.phoneNarrow(460f, 990f))
+        assertTrue(ScreenFit.phoneNarrow(700f))
+        // a tablet held upright and a foldable opened out are upright too; the same tablet sideways is not
+        assertTrue(ScreenFit.phoneNarrow(941f, 1506f))
+        assertTrue(!ScreenFit.phoneNarrow(1506f, 941f))
+        // nearly square: not upright (a foldable's inner screen), so it keeps the side-by-side layout
+        assertTrue(!ScreenFit.phoneNarrow(900f, 960f))
+        // a big monitor turned upright is past the limit
+        assertTrue(!ScreenFit.phoneNarrow(1300f, 2000f))
+        assertEquals(ScreenFit.Room.NARROW, ScreenFit.phoneRoom(941f, 1506f))
+    }
+
+    @Test fun heightClasses() {
+        assertEquals(ScreenFit.HeightClass.SHORT, ScreenFit.heightClass(400))   // a split-screen half
+        assertEquals(ScreenFit.HeightClass.SHORT, ScreenFit.heightClass(639))
+        assertEquals(ScreenFit.HeightClass.NORMAL, ScreenFit.heightClass(640))
+        assertEquals(ScreenFit.HeightClass.NORMAL, ScreenFit.heightClass(840))  // a modern phone
+        assertEquals(ScreenFit.HeightClass.TALL, ScreenFit.heightClass(900))
+        assertEquals(ScreenFit.HeightClass.TALL, ScreenFit.heightClass(1280))  // a tablet
+        assertEquals(ScreenFit.HeightClass.NORMAL, ScreenFit.heightClass(0))   // unknown
+    }
+
+    @Test fun smallTextIsNeverBelowTheFloorAsTheUserSeesIt() {
+        // at the app's 85% a 12 sp label is drawn at 10.2 sp: raised so it's 11
+        val up = ScreenFit.legibleSp(12f, 0.85f * 3f, 3f)
+        assertEquals(11f, up * 0.85f, 0.01f)
+        // on a small phone (77%) more so
+        assertEquals(11f, ScreenFit.legibleSp(11f, 0.765f * 3f, 3f) * 0.765f, 0.01f)
+        // already big enough: unchanged
+        assertEquals(19f, ScreenFit.legibleSp(19f, 0.85f * 3f, 3f), 0.0001f)
+        assertEquals(15f, ScreenFit.legibleSp(15f, 1f * 3f, 3f), 0.0001f)
+        // never smaller than asked, and safe with a missing density
+        assertTrue(ScreenFit.legibleSp(13f, 3f, 3f) >= 13f)
+        assertEquals(12f, ScreenFit.legibleSp(12f, 0f, 3f), 0.0001f)
+    }
+
     @Test fun makingRoomOnlyOnLandscapeScreensThatAreReallyCovered() {
         assertTrue(ScreenFit.needsRoom(0.4f, false))
         assertTrue(!ScreenFit.needsRoom(0.2f, false))
