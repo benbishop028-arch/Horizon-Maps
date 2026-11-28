@@ -7429,13 +7429,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /**
      * The same name once: a sign can list "Josep Street", "Josep Street" and "Jose Street" (the same road in two spellings), and all
-     * three were spoken. Names that match when case, accents and spacing are ignored, or that differ by a letter or two, or where one
-     * begins with the other, count as the same; the first is kept.
+     * three were spoken. Names that match when case, accents and spacing are ignored, or that differ by a letter or two, count as the
+     * same; the first is kept. ("Southampton" and "Southampton Airport" are different places: one beginning with the other isn't enough.)
      */
     private fun sameNamesOnce(names: List<String>): List<String> {
         fun key(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
         fun close(a: String, b: String): Boolean {
-            if (a == b || a.startsWith(b) || b.startsWith(a)) return true
+            if (a == b) return true
             if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 2) return false
             // (at most two letters different)
             val d = Array(a.length + 1) { IntArray(b.length + 1) }
