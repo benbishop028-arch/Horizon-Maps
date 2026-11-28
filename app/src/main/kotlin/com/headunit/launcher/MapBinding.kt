@@ -1312,9 +1312,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("r", b) }
     }
 
-    private fun beaconFeats(): List<Feature> = crossings.filter { it.third }.flatMap { (p, b, _) ->
-        listOf(-1.0, 1.0).map { side -> val at = Furniture.offset(p, b + 90.0 * side, 5.0); Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)) }
-    }
+    // (one picture with both beacons, at the crossing itself: see beaconBitmap)
+    private fun beaconFeats(): List<Feature> = crossings.filter { it.third }.map { (p, _, _) -> Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)) }
 
     /** Stop signs on the route (from OpenStreetMap), drawn as small red octagon badges standing at the junction. */
     private var stopSigns: List<LL> = emptyList()
@@ -1407,17 +1406,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** A Belisha beacon: a black and white pole with an amber globe on top, its foot at the bottom of the picture. */
     private fun beaconBitmap(): Bitmap {
-        val w = 40; val h = 120
+        // Both beacons of a crossing in one picture, one pole at each side, short (the pole twice the globe's height): drawn as two pictures
+        // 5 m either side of the crossing they stood on top of each other at driving zoom, and were tall (karthikeyansr-lgtm, #481).
+        // They stand upright, so they're either side of the road you're driving, whatever way the map is turned.
+        val w = 120; val h = 64
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val cx = w / 2f
-        for (k in 0 until 6) {
-            val y0 = 34f + k * 14f
-            c.drawRect(cx - 3.5f, y0, cx + 3.5f, y0 + 14f, Paint().apply { color = if (k % 2 == 0) 0xFF111111.toInt() else 0xFFFFFFFF.toInt() })
+        val globe = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(-3f, -4f, 13f, intArrayOf(0xFFFFE08A.toInt(), 0xFFFFA000.toInt(), 0xFFE07B00.toInt()), floatArrayOf(0f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
         }
-        c.drawCircle(cx, 20f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.RadialGradient(cx - 5f, 14f, 20f, intArrayOf(0xFFFFE08A.toInt(), 0xFFFFA000.toInt(), 0xFFE07B00.toInt()), floatArrayOf(0f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
-        })
+        for (cx in listOf(12f, 108f)) {
+            for (k in 0 until 4) {
+                val y0 = 24f + k * 10f
+                c.drawRect(cx - 3f, y0, cx + 3f, y0 + 10f, Paint().apply { color = if (k % 2 == 0) 0xFF111111.toInt() else 0xFFFFFFFF.toInt() })
+            }
+            c.save(); c.translate(cx, 12f); c.drawCircle(0f, 0f, 11f, globe); c.restore()
+        }
         return bmp
     }
 
@@ -2759,9 +2763,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, SymbolLayer("dl-beacon", "dl-beacons").inSlot(TOP).iconImage("dl-beacon").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             // (sized like the stop signs, from the app's own screen scale: a fixed size left them a few pixels across on a sharp
-            // phone screen, where the picture is shrunk to the screen's density, so they seemed to be missing, #427. The globe is
-            // about two thirds the width of a stop sign, the pole three times its height.)
-            .iconSize(sized("dl-beacon") { signSize("dl-beacon", SIGN_BEACON, fallbackW = 40f, routeMin = false) }).iconEmissiveStrength(1.0).minZoom(14.0))
+            // phone screen, where the picture is shrunk to the screen's density, so they seemed to be missing, #427. Both poles in one
+            // picture, short and set apart, #481.)
+            .iconSize(sized("dl-beacon") { signSize("dl-beacon", SIGN_BEACON, fallbackW = 120f, routeMin = false) }).iconEmissiveStrength(1.0).minZoom(14.0))
         // speed bumps and raised tables on the active route, from the same OpenStreetMap data as the warnings
         addImg(st, "dl-bump", speedBumpBitmap())
         addS(st, GeoJsonSource.Builder("dl-bumps").featureCollection(FeatureCollection.fromFeatures(speedBumpFeats())).build())
@@ -3276,7 +3280,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val SIGN_CAM = 40.0
     private val SIGN_HAZ = 34.0
     private val SIGN_SMALL = 28.0
-    private val SIGN_BEACON = 26.0
+    /** The beacon pair's width (both poles), in the app's units: the globes about 9 units across, the poles about 45 apart. */
+    private val SIGN_BEACON = 56.0
     private val SIGN_FAV = 36.0
     /** Each sign layer and how its size is worked out, so they can all be resized when the screen's scale changes. */
     private val signLayers = LinkedHashMap<String, () -> Expression>()

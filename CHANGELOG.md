@@ -7,6 +7,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### New
 
 ### Improved
+- Belisha beacons shorter and apart: both beacons of a zebra crossing are now drawn together, short, with one pole on each side of the road; drawn separately they stood on top of each other at driving zoom and looked tall (thanks to karthikeyansr-lgtm, #481)
 - Recent places easy to see: on a phone held sideways with no route, "Recent places" and "3 more notices" are now card rows with an icon and an arrow, so they show over the map (they were blue text straight on the map and blended in)
 
 ### Fixed
