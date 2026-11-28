@@ -5551,6 +5551,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (p[2] - p[0] < 0.02 || p[3] - p[1] < 0.02) continue
             if (i == 1) continue                                   // the trip card isn't up when you're not navigating
             if (i == 0 && (portrait || p[2] - p[0] > 0.6f)) continue // full-width in portrait: it's above the arrow, not beside it
+            // the map buttons, a thin column against the edge, don't push it: with the column of search and places ending above the
+            // arrow (a phone held sideways, where it's kept short), the buttons alone pushed it over towards the search, the wrong way
+            if (i == 2 && p[2] - p[0] < 0.12f) continue
             // only along the top (the search bar on its own, with Home / Work and the rest folded away): it's above the arrow, not
             // beside it, so the arrow stays in the middle, as in Waze (GitHub #79: it stayed off to the side)
             // That's judged against where the arrow actually is (low on the screen when tilted): a folded-away recents panel, the
