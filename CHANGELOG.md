@@ -4,7 +4,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
-### New
+## 1.0.1071 — 28 Nov 2026
 
 ### Improved
 - Android Auto, quick screen sizes: Settings › Android Auto has Car screen size: Compact, Standard, Large and Extra large, as quick choices for the Overall size (the slider still sets any size)
