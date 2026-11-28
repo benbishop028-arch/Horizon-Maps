@@ -96,6 +96,57 @@ object RouteExtras {
         return out
     }
 
+    /**
+     * The route from [from] to [to] metres as a line that keeps to the road within about [tol] metres: points only where the road bends
+     * (a straight road needs two, a winding one many), at most [maxPts] (the tolerance is loosened until it fits). For searches that
+     * look a few metres either side of the route: [line]'s point every 250 m cut the corners of a winding town road by more than the
+     * 10 m that zebra crossings, speed bumps and stop signs were looked for within, so on some roads they were missed and on others
+     * not (karthikeyansr-lgtm, #481).
+     */
+    fun lineTight(r: Route, from: Double, to: Double, tol: Double, maxPts: Int): List<LL> {
+        val a = max(0.0, from); val b = min(r.len, to)
+        if (r.pts.size < 2 || b <= a) return emptyList()
+        val pts = ArrayList<LL>()
+        for (i in r.pts.indices) {
+            val c = r.cum[i]
+            if (c < a) { if (i + 1 < r.pts.size && r.cum[i + 1] >= a) pts += r.pts[i]; continue }
+            pts += r.pts[i]
+            if (c > b) break
+        }
+        if (pts.size < 2) return line(r, from, to, 250.0, maxPts)
+        var t = tol
+        repeat(6) {
+            val s = simplify(pts, t)
+            if (s.size <= maxPts) return s
+            t *= 2.0
+        }
+        return line(r, from, to, 250.0, maxPts)
+    }
+
+    /** Douglas–Peucker: the points of [pts] needed to keep within [tol] metres of it (flat metres round the first point). */
+    private fun simplify(pts: List<LL>, tol: Double): List<LL> {
+        val n = pts.size
+        if (n < 3) return pts
+        val lat0 = pts[0].lat
+        val kx = cos(Math.toRadians(lat0)) * 111320.0; val ky = 110574.0
+        val xs = DoubleArray(n) { (pts[it].lon - pts[0].lon) * kx }; val ys = DoubleArray(n) { (pts[it].lat - lat0) * ky }
+        val keep = BooleanArray(n); keep[0] = true; keep[n - 1] = true
+        val stack = ArrayDeque<Pair<Int, Int>>(); stack.addLast(0 to n - 1)
+        while (stack.isNotEmpty()) {
+            val (s, e) = stack.removeLast()
+            if (e - s < 2) continue
+            val dx = xs[e] - xs[s]; val dy = ys[e] - ys[s]; val len2 = dx * dx + dy * dy
+            var worst = -1.0; var wi = -1
+            for (i in s + 1 until e) {
+                val px = xs[i] - xs[s]; val py = ys[i] - ys[s]
+                val d = if (len2 < 1e-9) Math.hypot(px, py) else Math.abs(px * dy - py * dx) / Math.sqrt(len2)
+                if (d > worst) { worst = d; wi = i }
+            }
+            if (worst > tol && wi > 0) { keep[wi] = true; stack.addLast(s to wi); stack.addLast(wi to e) }
+        }
+        return pts.filterIndexed { i, _ -> keep[i] }
+    }
+
     /** Distance along the route of the closest point to [p], and how far [p] is from the route. Null when it is further than [maxOff]. */
     fun project(r: Route, p: LL, maxOff: Double, fromOff: Double = 0.0): Pair<Double, Double>? {
         val pts = r.pts
@@ -199,10 +250,10 @@ object RouteExtras {
         val bbox = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", minLat - 0.01, minLon - 0.015, maxLat + 0.01, maxLon + 0.015)
         val pl = poly(line)
         val q = "[out:json][timeout:30];" +
-            "(node(around:14,$pl)[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"];" +
+            "(node(around:18,$pl)[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"];" +
             "node(around:90,$pl)[\"amenity\"=\"school\"];way(around:90,$pl)[\"amenity\"=\"school\"];)->.a;.a out center tags 300;" +
-            "(node(around:10,$pl)[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|traffic_signals|uncontrolled|pelican|toucan|puffin|pegasus)$\"];node(around:10,$pl)[\"highway\"=\"crossing\"][\"crossing:markings\"=\"zebra\"];node(around:10,$pl)[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"];)->.c;.c out body 400;" +
-            "node(around:12,$pl)[\"highway\"~\"^(stop|give_way)$\"]->.s;.s out body 300;way(bn.s)[\"highway\"]->.sw;.sw out body geom 600;" +
+            "(node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|traffic_signals|uncontrolled|pelican|toucan|puffin|pegasus)$\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing:markings\"=\"zebra\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"];)->.c;.c out body 400;" +
+            "node(around:15,$pl)[\"highway\"~\"^(stop|give_way)$\"]->.s;.s out body 300;way(bn.s)[\"highway\"]->.sw;.sw out body geom 600;" +
             "(node(around:12,$pl)[\"railway\"=\"level_crossing\"];node(around:12,$pl)[\"ford\"=\"yes\"];way(around:12,$pl)[\"ford\"=\"yes\"];)->.f;.f out center tags 200;"
         // (average speed checks are no longer part of this big request: they have their own, see avgZones, so a slow or failed
         // search for bumps and schools can't take them down with it, GitHub #135)

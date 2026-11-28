@@ -7973,10 +7973,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (wantHz && !hzBusy && (progress + 6000.0 > hzWinEnd || (hzWinRoute !== r && now - hzLastAt > 45_000L)) && now > hzRetryAt && online()) {
             hzBusy = true; hzLastAt = now
             val to = progress + 20_000.0
-            val line = RouteExtras.line(r, progress - 300.0, to, 250.0, 90)
             scope.launch {
                 try {
-                    val (p, _) = withContext(Dispatchers.IO) { RouteExtras.hazards(line) }
+                    // (the route's line kept within 6 m of the road, so a winding road's crossings, bumps and stop signs are all found, #481)
+                    val (p, _) = withContext(Dispatchers.IO) { RouteExtras.hazards(RouteExtras.lineTight(r, progress - 300.0, to, 6.0, 200)) }
                     // #280: an Overpass reply can arrive after a reroute; never attach its old-route signs to the new route.
                     if (route === r && !previewing && hzWinRoute === r) {
                         rawHz = p.distinctBy { "${it.kind}${Math.round(it.pos.lat * 1e5)},${Math.round(it.pos.lon * 1e5)}" }.takeLast(1500)

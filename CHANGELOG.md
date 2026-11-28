@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Recent places easy to see: on a phone held sideways with no route, "Recent places" and "3 more notices" are now card rows with an icon and an arrow, so they show over the map (they were blue text straight on the map and blended in)
 
 ### Fixed
+- Zebra crossings, Belisha beacons, speed bumps and stop signs missing on some roads: the route was sent to the map data as a line with a point every 250 m, which on a winding town road ran well clear of the road itself, so things on the road were missed there and found elsewhere. The line now follows the road within a few metres (thanks to karthikeyansr-lgtm, #481)
 - Your arrow off to the wrong side with no route on a phone held sideways: it sat towards the search bar and your places instead of slightly away from them, as the map buttons down the other edge pushed it over
 
 ## 1.0.1071 — 28 Nov 2026
