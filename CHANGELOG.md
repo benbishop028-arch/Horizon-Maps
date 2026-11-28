@@ -4,7 +4,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
-### New
+## 1.0.1056 — 28 Nov 2026
 
 ### Improved
 - Sizes that suit every screen: the rules for how big things are and which layout a screen gets are now in one place, and checked automatically against 20-odd real car screens, phones and head units on every build, so a fix for one screen can't quietly break another. On Android Auto, the signs on the map now follow the same size as the cards (they were worked out separately and didn't always agree), and a small screen that reports a very sharp picture no longer gets cards made for a big one
