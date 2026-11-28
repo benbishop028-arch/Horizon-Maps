@@ -4,7 +4,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
-### New
+## 1.0.1056 — 28 Nov 2026
 
 ### Improved
 - Media bar shows the song where notification access can't be given: for music apps that announce what's playing to other apps (the phone's own music app, many local players, and Spotify with "Device broadcast status" switched on in its settings) the bar now shows the title and artist on the GitHub edition too, with no permission. It's dropped if something else starts playing, and apps that announce nothing (such as YouTube Music) still show just "Media" (thanks to SmackedRS)
