@@ -406,7 +406,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     var mapDetail = "full"
         private set
     /** "mapbox", "horizon" (the app's own soft colours, slate blue at night), "twilight" (the same, with the original purple night), "faded" or "grey". Settings > Map. */
-    private var colours = "mapbox"
+    private var colours = "horizon"
     /** Whether the style has Standard's slots (classic styles don't: the app's layers then simply go on top). */
     private var slotsOn = true
     /** Mapbox's own map is showing, whose light the app can set (the brightness slider is only offered then). */

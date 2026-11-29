@@ -170,7 +170,7 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     val roadName = prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200)
     OnChange(roadName) { map.setRoadNameScale(roadName / 100f) }
     // the map theme (Custom: the theme it starts from, with its own colours on top)
-    val mapCols = prefs.s(PreferenceKeys.MAP_COLOURS, "mapbox")
+    val mapCols = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
     val customOn = mapCols == "custom"
     val baseCols = if (customOn) prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapCols
     OnChange(baseCols) { map.setColours(baseCols) }

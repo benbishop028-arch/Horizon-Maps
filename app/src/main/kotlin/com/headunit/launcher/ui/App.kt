@@ -199,7 +199,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // Settings > Map: how much detail, which colours, and where Mapbox's logo goes
     val mapDetail = prefs.mapDetail()
     LaunchedEffect(mapDetail) { map.setMapDetail(mapDetail) }
-    val mapColours = prefs.s(PreferenceKeys.MAP_COLOURS, "mapbox")
+    val mapColours = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
     // (anyone who'd picked the short-lived Custom colours keeps the theme it started from)
     // Custom: the theme it starts from, with its own colours on top
     val customOn = mapColours == "custom"

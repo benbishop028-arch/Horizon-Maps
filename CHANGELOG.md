@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Horizon colours are now the starting look on Mapbox's map: until you pick something else in Settings › Map › Colours, the map uses the app's own soft Horizon colours (slate blue at night) instead of Mapbox's plain ones. Mapbox's own colours are still one tap away in the same place, and anyone who has already picked a look keeps it
 - Save as my route from the Trip log: each of your last 8 trips in Settings › Places & trips › Trip log now has a Save as my route button, for when you missed the one at the end of the drive or the pin wasn't where you parked. It keeps the roads you really drove, and shows Saved once it has been. The phone now keeps the road of each of those 8 trips (a small file each); trips made before this update don't have the button (thanks to d3stiny999, #468)
 - Android Auto, turn card keeps growing with Overall size: the turn card (and the trip card under it) stopped getting wider part-way up while its writing kept growing, so it got cramped even with room on the screen. It may now take up to half the screen's width at the largest sizes (thanks to magnazan, #487)
 

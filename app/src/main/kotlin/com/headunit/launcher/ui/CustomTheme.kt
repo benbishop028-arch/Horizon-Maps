@@ -81,7 +81,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             try {
-                val on = prefs.s(PreferenceKeys.MAP_COLOURS, "mapbox") == "custom"
+                val on = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom"
                 if (on) map.setColours(prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox"))
                 map.setCustom(on, prefs.s(PreferenceKeys.CUSTOM_DAY, ""), prefs.s(PreferenceKeys.CUSTOM_NIGHT, ""), prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
             } catch (e: Exception) { }

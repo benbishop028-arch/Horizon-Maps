@@ -395,7 +395,7 @@ class CarNavSession : Session() {
         map.setBlendTraffic(prefs.b(PreferenceKeys.BLEND_TRAFFIC, true))
         map.setCarModel(prefs.s(PreferenceKeys.CAR_MODEL, "saloon"))
         map.setRoadNameScale(prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f)
-        val mapCols = prefs.s(PreferenceKeys.MAP_COLOURS, "mapbox")
+        val mapCols = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
         map.setColours(if (mapCols == "custom") prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapCols)
         map.setFont(prefs.s(PreferenceKeys.MAP_FONT, ""))
         map.setCustom(mapCols == "custom", prefs.s(PreferenceKeys.CUSTOM_DAY, ""), prefs.s(PreferenceKeys.CUSTOM_NIGHT, ""), prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100))

@@ -345,7 +345,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
     val mapboxMap = prefs.mapSource() == "mapbox"
     SGroup(L.t("Colours and lettering")) {
         // TomTom and OpenStreetMap: Horizon, Twilight or your own colours
-        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "mapbox").let { if (!mapboxMap && it !in setOf("horizon", "twilight", "custom")) "horizon" else it }
+        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (!mapboxMap && it !in setOf("horizon", "twilight", "custom")) "horizon" else it }
         MapColoursPicker(shown, only = if (mapboxMap) null else setOf("horizon", "twilight", "custom")) { picked ->
             val now = shown
             // Custom starts as exactly the theme you had (nothing changes until you change something)
@@ -355,7 +355,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
             }
             prefs.put(PreferenceKeys.MAP_COLOURS, picked)
         }
-        if (prefs.s(PreferenceKeys.MAP_COLOURS, "mapbox") == "car") {
+        if (prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "car") {
             SItem(L.t("Car's lighting colour"), L.t("The map, mostly at night, takes a hint of it"))
             val cur = prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0")
             Row(Modifier.padding(start = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -372,7 +372,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         if (mapboxMap) SChoice(L.t("Font"), listOf("" to L.t("Standard")) + com.headunit.launcher.MAP_FONTS.map { it to it }, prefs.s(PreferenceKeys.MAP_FONT, ""),
             L.t("The lettering for road and place names on the map"), wrap = true) { prefs.put(PreferenceKeys.MAP_FONT, it) }
     }
-    if (prefs.s(PreferenceKeys.MAP_COLOURS, "mapbox") == "custom") CustomThemeGroup(prefs, engine)
+    if (prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom") CustomThemeGroup(prefs, engine)
     if (prefs.mapSource() == "mapbox") SavedThemesGroup(prefs)
     SGroup(L.t("The map")) {
         // only the choices that work here: the free Play version is always OpenStreetMap (no choice at all), Plus can't show
