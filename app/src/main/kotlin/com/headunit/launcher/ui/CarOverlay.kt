@@ -410,7 +410,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val turnPin = engine.prefs.i(PreferenceKeys.CAR_TURN_AT_SCALE, 0)
         val turnK = if (turnPin in 40..300) turnPin / engine.prefs.i(PreferenceKeys.CARSCALE, 100).coerceIn(40, 300).toFloat() else 1f
         val turnWK = engine.prefs.i(PreferenceKeys.CAR_TURN_WIDTH, 100).coerceIn(60, 130) / 100f * turnK
-        val turnCardW = (if (portrait) topW else if (small) minOf(340.dp, maxWidth * 0.42f) else minOf(420.dp, maxWidth * 0.36f)).let { (it * turnWK).coerceAtMost(maxWidth * (if (portrait) 1f else 0.55f)) }
+        // (the share of the screen it may take grows with Overall size, from 36% (42% on a small screen) at 100% to 50% at 250%: at a fixed
+        // share the card stopped growing while its writing kept on, and got cramped, magnazan #487)
+        val ovr = ((engine.prefs.i(PreferenceKeys.CARSCALE, 100).coerceIn(40, 300) - 100) / 150f).coerceIn(0f, 1f)
+        val turnCardW = (if (portrait) topW else if (small) minOf(340.dp, maxWidth * (0.42f + 0.08f * ovr)) else minOf(420.dp, maxWidth * (0.36f + 0.14f * ovr))).let { (it * turnWK).coerceAtMost(maxWidth * (if (portrait) 1f else 0.55f)) }
         var turnH by remember { mutableStateOf(0) }
         var turnW by remember { mutableStateOf(0) }
         // the turn card and what's under it, without the lane picture, and the cards along the bottom on the same side: the lane
