@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1094 — 29 Nov 2026
+
 ### Fixed
 - Polish, sharp bend warning: it now says "Zwolnij do 40 km/h" (slow down to 40 km/h) instead of "Pokonaj go z prędkością 40 km/h" (thanks to desko1973, #491)
 
