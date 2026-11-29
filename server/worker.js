@@ -24,6 +24,7 @@ export default {
     try {
       if (url.pathname === "/session" && req.method === "POST") return await session(req, env);
       if (url.pathname.startsWith("/tomtom/")) return await tomtom(req, env, url, ctx);
+      if (url.pathname === "/health") return await health(env);
       if (url.pathname === "/") return new Response("Horizon Maps key server", { status: 200 });
       return new Response("Not found", { status: 404 });
     } catch (e) {
@@ -34,6 +35,34 @@ export default {
 
 function json(o, status = 200) {
   return new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+
+// ------------------------------------------------------------------ set-up check
+// Open /health to see whether each key works. It never shows a key or a token, only "ok" or a short reason, and the answer is kept
+// for a minute so nobody can use this page to run up Mapbox, TomTom or Google requests.
+let healthCache = { at: 0, body: null };
+async function health(env) {
+  if (healthCache.body && Date.now() - healthCache.at < 60000) return json(healthCache.body);
+  const safe = (e, prefix, fallback) => { const m = String(e && e.message || e); return m.startsWith(prefix) ? m : fallback; };
+  const out = {};
+  for (const k of ["MAPBOX_USER", "MAPBOX_SECRET", "TOMTOM_KEY", "SESSION_SECRET", "GOOGLE_SERVICE_ACCOUNT"]) if (!env[k]) out[k] = "missing";
+  out.mapbox = "not checked"; out.tomtom = "not checked"; out.google = "not checked";
+  if (env.MAPBOX_USER && env.MAPBOX_SECRET) {
+    try { await newMapboxToken(env, PLUS_SCOPES); out.mapbox = "ok"; }
+    catch (e) { out.mapbox = safe(e, "Mapbox token: HTTP", "could not reach Mapbox"); }
+  }
+  if (env.TOMTOM_KEY) {
+    try {
+      const r = await fetch(`https://api.tomtom.com/search/2/geocode/london.json?limit=1&key=${encodeURIComponent(env.TOMTOM_KEY)}`);
+      out.tomtom = r.ok ? "ok" : "TomTom: HTTP " + r.status;
+    } catch (e) { out.tomtom = "could not reach TomTom"; }
+  }
+  if (env.GOOGLE_SERVICE_ACCOUNT) {
+    try { await googleAccessToken(env); out.google = "ok (signed in; Play permission is checked at the first purchase)"; }
+    catch (e) { out.google = safe(e, "Google sign-in: HTTP", "the Google file could not be read: check it was pasted whole, from { to }"); }
+  }
+  healthCache = { at: Date.now(), body: out };
+  return json(out);
 }
 
 // ------------------------------------------------------------------ the app's session
