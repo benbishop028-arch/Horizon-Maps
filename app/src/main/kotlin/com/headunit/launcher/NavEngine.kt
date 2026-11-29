@@ -1506,13 +1506,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val now = System.currentTimeMillis()
             // (with Plus set up, the token comes from the key server: nothing to add, it's just on its way)
             if (Plus.offered) { KeyServer.refreshSoon(); return }
-            if (refusedMb != mbToken && now - noTokenToldAt > 60_000L) {
-                noTokenToldAt = now
-                toast(L.t("Add your Mapbox access token (it starts pk.) in Settings > Keys & accounts to show the map"), 8000)
-            }
-            return
-        }
-        map.setToken(mapToken)
+            // (no Mapbox token: the OpenStreetMap map is shown, which needs none, instead of a blank screen: [Prefs.mapSource])
+            noTokenToldAt = now
+        } else map.setToken(mapToken)
         watchMapLoad()
         map.keepBaseLook = false
         map.recolourBase = false
@@ -1529,9 +1525,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // Mapbox's own map: kept off the network again in Offline mode (it draws what it has stored)
         mapboxOffline(Net.offline)
         OfflineServer.stop()
-        val src = prefs.mapSource()
+        // (a Mapbox token that Mapbox turned down counts as none: OpenStreetMap's map shows instead of a blank one)
+        val src0 = prefs.mapSource()
+        val src = if (src0 == "mapbox" && !hasMapToken && !Plus.offered) "osm" else src0
         when {
-            map.isSatellite || src == "mapbox" -> map.setStyleUrl(map.baseStyle())
+            (map.isSatellite && hasMapToken) || src == "mapbox" -> map.setStyleUrl(map.baseStyle())
             src == "tomtom" -> {
                 if (hasKey && refusedKey != apiKey && ttMapRefusedKey != apiKey) {
                     // TomTom's map in the Horizon colours, as in Horizon Nav

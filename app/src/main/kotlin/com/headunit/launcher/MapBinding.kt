@@ -772,8 +772,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     val styleShown: Boolean get() = style != null
 
     private fun loadStyle(url: String) {
-        // no real token yet: nothing to load (the engine shows a note asking for one)
-        if (MapboxOptions.accessToken == NO_TOKEN) return
+        // no real token yet: Mapbox's own maps can't load, but OpenStreetMap's and TomTom's (which come from elsewhere) can, so the
+        // map is never left blank
+        if (MapboxOptions.accessToken == NO_TOKEN && isMapboxStyle(url)) return
         loadedStyle = url
         style = null
         val token = ++styleToken

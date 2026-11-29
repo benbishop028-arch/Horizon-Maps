@@ -627,7 +627,18 @@ fun Prefs.mapSource(): String = when {
     // server, so a TomTom choice shows Mapbox's)
     Plus.free -> "osm"
     Plus.offered -> s(PreferenceKeys.MAP_STYLE, BuildConfig.DEFAULT_MAP).let { if (it == "osm") "osm" else "mapbox" }
-    else -> s(PreferenceKeys.MAP_STYLE, BuildConfig.DEFAULT_MAP).let { if (it == "google") "mapbox" else it }
+    else -> {
+        val pick = s(PreferenceKeys.MAP_STYLE, BuildConfig.DEFAULT_MAP).let { if (it == "google") "mapbox" else it }
+        // a map that needs a key you haven't entered would be blank: with no Mapbox token (and no TomTom key for TomTom's map) it's
+        // OpenStreetMap's, which needs none, until a key is added. The map is never left empty
+        val hasToken = MapboxRest.looksValid(MapboxRest.clean(s(PreferenceKeys.MAPBOX_TOKEN, "")))
+        val hasTomTom = s(PreferenceKeys.API_KEY, "").ifBlank { BuildConfig.TOMTOM_API_KEY }.trim().let { it.isNotEmpty() && !it.startsWith("YOUR_") }
+        when (pick) {
+            "mapbox" -> if (hasToken) "mapbox" else "osm"
+            "tomtom" -> if (hasTomTom) "tomtom" else if (hasToken) "mapbox" else "osm"
+            else -> pick
+        }
+    }
 }
 
 /**
