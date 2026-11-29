@@ -5002,6 +5002,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             val t = if (android.os.Build.VERSION.SDK_INT >= 29) pm.currentThermalStatus else -1
             heatLevel = t
+            if (t >= 2) DeviceClass.noteHeat(ctx, t)
             when {
                 t >= android.os.PowerManager.THERMAL_STATUS_SEVERE -> 20
                 t >= android.os.PowerManager.THERMAL_STATUS_MODERATE || pm.isPowerSaveMode -> 30
