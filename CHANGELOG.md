@@ -4,13 +4,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Fixed
+- Update said "Verification failed": when a new version has only just been published, GitHub can briefly hold the new app file next to the old checksum (or the other way round), so the downloaded file failed its check. The app now asks again for the matching checksum, and tries the download once more a little later, before giving up
+
 ## 1.0.1096 — 29 Nov 2026
 
 ### Improved
 - Voice assistant destinations wait for a tap: when Gemini or Google Assistant sends a destination ("navigate to …"), the route choice no longer counts down and starts the first route by itself, so you can look at the other routes first; it shows Tap to start. Destinations you pick yourself still use the countdown in Settings (Berk, by email)
-
-### Fixed
-- Update said "Verification failed": when a new version has only just been published, GitHub can briefly hold the new app file next to the old checksum (or the other way round), so the downloaded file failed its check. The app now asks again for the matching checksum, and tries the download once more a little later, before giving up
 
 ## 1.0.1094 — 29 Nov 2026
 
