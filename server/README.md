@@ -6,6 +6,10 @@ any key inside the app.
 - `POST /session`: the app asks for access. Plus subscribers (checked with Google Play) get a Mapbox token that lasts one
   hour and a session for TomTom. Everyone else (the free OpenStreetMap version) gets a token for Mapbox's map engine only.
 - `/tomtom/...`: TomTom requests from Plus subscribers, passed on with the real TomTom key added here.
+  Traffic incident requests (`maps/orbis/traffic/incidents/details`) are shared: the box is moved to a 0.1 degree grid
+  (and made a little larger, so every phone in the square gets what it asked for) and the answer is kept for 90 seconds
+  in Cloudflare's cache, so most phones never reach TomTom. Nothing is logged. To change the time or grid, see
+  `INCIDENT_TTL`, `GRID` and `MARGIN` at the top of that part of `worker.js`. Check TomTom's terms before raising the time.
 
 The keys never leave the server. The app only ever holds tokens that stop working within an hour.
 

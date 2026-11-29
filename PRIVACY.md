@@ -1,6 +1,6 @@
 # Horizon Maps privacy policy
 
-Last updated: 17 November 2026
+Last updated: 29 November 2026
 
 Horizon Maps is a navigation app for phones, car head units and Android Auto. This policy explains what information the app uses, where it goes, and the choices you have. It also applies to Horizon Nav, the same app published on GitHub.
 
@@ -22,6 +22,7 @@ To work, the app sends requests to these services. A request contains only what 
 
 - **Mapbox:** map images, search and routes. The map engine may also send Mapbox anonymous usage information; you can turn this off from the (i) button in the corner of the map. [Mapbox privacy policy](https://www.mapbox.com/legal/privacy)
 - **TomTom:** routes, traffic and search. [TomTom privacy notice](https://www.tomtom.com/privacy/)
+- **The Horizon Maps Plus server (Plus subscribers on Google Play only):** Plus passes your TomTom requests through a small relay run by the developer, which adds the developer's own TomTom key so no key is in the app. It does not log or store your position, searches or trips, and it does not pass your device's IP address on to TomTom. To save TomTom traffic, the incidents round you are asked for as a slightly larger box on a coarse grid (about 10 km squares), and the answer for that square is kept for 90 seconds and shared with other Plus users in the same square. The kept answer holds only the incidents, nothing about who asked.
 - **DGT (Spain):** when you are in Spain, the app downloads the DGT's public file of live traffic incidents (nap.dgt.es). It is the same file for everyone: no position or other information about you is sent.
 - **OpenStreetMap services (Nominatim, Photon, Overpass):** place search, addresses, speed limits and road details near you.
 - **Open-Meteo and RainViewer:** the weather and rain radar for your area.
