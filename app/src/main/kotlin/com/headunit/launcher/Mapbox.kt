@@ -498,15 +498,19 @@ object MapboxRest {
     }
 
     /**
-     * The route goes right past where it ends (within 40 m) and then carries on for 250 m or more before coming back to it: a
+     * The route goes right past where it ends (within 40 m) and then carries on for 100 m or more before coming back to it: a
      * detour just to arrive on your side of the road (Nubber99 was taken past his own front door, round a roundabout and back,
      * nearly 2 km; that was too long and had no plain turns, so the check below missed it).
      */
     private fun drivesPastEnd(r: Route): Boolean {
         val end = r.pts.lastOrNull() ?: return false
         val n = minOf(r.pts.size, r.cum.size)
+        // (250 m for a long route; less for a short one, such as a re-plan near the end, and never over 100 m for a detour like going
+        // up the road to turn round at the top: the check wanted 250 m and missed a turn-round only 130 m on, so the route carried
+        // on past the door and made a U-turn although the destination was alongside)
+        val carry = minOf(100.0, maxOf(50.0, r.len * 0.4))
         for (i in 0 until n) {
-            if (r.cum[i] > r.len - 250.0) break
+            if (r.cum[i] > r.len - carry) break
             if (Geo.dist(r.pts[i], end) < 40.0) return true
         }
         return false
@@ -519,7 +523,9 @@ object MapboxRest {
             val m = st.maneuver
             st.off > end - 700.0 && st.off < end - 5.0 && (m.startsWith("TURN_") || m.startsWith("SHARP_") || m == "MAKE_UTURN")
         }
-        return turns >= 2
+        // (a U-turn just before arriving is a loop on its own: the route carries on past the door only to turn round and come back)
+        val uturn = r.steps.any { st -> st.maneuver == "MAKE_UTURN" && st.off > end - 400.0 && st.off < end - 5.0 }
+        return turns >= 2 || uturn
     }
 
     /**
