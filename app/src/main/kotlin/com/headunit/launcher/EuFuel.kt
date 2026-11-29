@@ -12,6 +12,10 @@ import java.net.URLEncoder
  *  - Austria: E-Control's Spritpreisrechner, no key needed (it gives the cheapest few stations round a point).
  *  - Germany: Tankerkönig (Markttransparenzstelle data), with a free key pasted in Settings.
  *  - Australia (New South Wales and Tasmania): the NSW government's FuelCheck, with a free API key and secret pasted in Settings.
+ *  - United States: GasBuddy's prices through the Apify scraper s-r/gasbuddy-fuel-prices, with the user's own Apify token
+ *    pasted in Settings. It's paid (about $2 per 1,000 stations, from the user's Apify credit), so answers are kept for
+ *    30 minutes round each spot, a route's points go in one run, and a search asks about 4 spots at most (see UsFuel). Prices come back in dollars a gallon and are kept
+ *    here in cents a litre like the others, so the "best value" sums work the same; they're shown in dollars a gallon.
  *  - Italy: the ministry's (MIMIT) open price files, no key needed (TheDMAI). Two files for the whole country, fetched at most
  *    once a day and kept on the device as one small list, so a search there is just a look through that list.
  * Prices come back in cents a litre. Everything here is network work: call it off the main thread. Any failure gives an empty
@@ -25,11 +29,12 @@ object EuFuel {
         "FR", "AT", "IT", "ES" -> true
         "DE" -> prefs.s(PreferenceKeys.TANKERKOENIG_KEY, "").isNotBlank()
         "AU" -> prefs.s(PreferenceKeys.NSW_FUEL_KEY, "").isNotBlank() && prefs.s(PreferenceKeys.NSW_FUEL_SECRET, "").isNotBlank()
+        "US" -> prefs.s(PreferenceKeys.APIFY_TOKEN, "").isNotBlank()
         else -> false
     }
 
-    /** How the price is written: euros ("€1.789") in Europe, cents a litre ("189.9c") in Australia. */
-    fun unit(country: String): String = if (country.uppercase() == "AU") "c" else "€"
+    /** How the price is written: euros ("€1.789") in Europe, cents a litre ("189.9c") in Australia, dollars a gallon ("$3.29") in the US. */
+    fun unit(country: String): String = when (country.uppercase()) { "AU" -> "c"; "US" -> "$"; else -> "€" }
 
     /** Whether the country's service has prices for this fuel at all ("E10", "E5", "B7" or "E85"). */
     fun hasFuel(country: String, fuel: String): Boolean = when (country.uppercase()) {
@@ -39,6 +44,8 @@ object EuFuel {
         // (Italy's petrol is all one "Benzina", so Unleaded and Super both get it)
         "IT" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "ES" -> fuel in setOf("E10", "E5", "B7", "LPG")
+        // (Unleaded is regular, Super is premium)
+        "US" -> fuel in setOf("E10", "E5", "B7", "E85")
         else -> false
     }
 
@@ -51,6 +58,7 @@ object EuFuel {
             "AU" -> nsw(prefs, c, radiusKm.coerceIn(1, 25), fuel)
             "IT" -> italy(c, radiusKm.coerceIn(1, 25), fuel)
             "ES" -> spain(c, radiusKm.coerceIn(1, 25), fuel)
+            "US" -> UsFuel.near(prefs.s(PreferenceKeys.APIFY_TOKEN, "").trim(), listOf(c), fuel).filter { Geo.dist(c, it.pos) <= radiusKm.coerceIn(1, 25) * 1000.0 }
             else -> emptyList()
         }
     } catch (e: Exception) { emptyList() }
@@ -61,6 +69,8 @@ object EuFuel {
         val pts = ArrayList<LL>()
         var last: LL? = null
         for (p in line) if (last == null || Geo.dist(last, p) > 12_000.0) { pts += p; last = p }
+        // the US service is paid and slow to start, so the points go in one run (UsFuel keeps it to the first few, to limit the cost)
+        if (country.uppercase() == "US") return try { UsFuel.near(prefs.s(PreferenceKeys.APIFY_TOKEN, "").trim(), pts.take(maxAsks), fuel) } catch (e: Exception) { emptyList() }
         val out = LinkedHashMap<String, Station>()
         for (p in pts.take(maxAsks)) for (s in near(country, prefs, p, 8, fuel)) out["%.4f,%.4f".format(java.util.Locale.US, s.pos.lat, s.pos.lon)] = s
         return out.values.toList()

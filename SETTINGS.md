@@ -298,7 +298,10 @@ The things most people look for first.
 - **Your fuel**: unleaded, super, diesel, bioethanol (E85), LPG or electric.
 - **Suggest a fuel stop on long trips**: over about 95 miles (150 km), the best-value station along the way, or for an EV the charging point with the shortest detour.
 - **Prices**: UK prices need your own fuel-price **Client ID** and **Client secret**. **Spotted a wrong price?** reports one.
-- **Fuel prices outside the UK**: **Tankerkönig key** (Germany), **FuelCheck API key** and **secret** (New South Wales and Tasmania).
+- **Fuel prices outside the UK**: **Tankerkönig key** (Germany), **FuelCheck API key** and **secret** (New South Wales and Tasmania), **Apify token** (United States: GasBuddy prices, paid from your own Apify credit, about 2 cents for every 10 stations; up to about 8 cents for a search along a route or a fuel stop suggestion on a long trip). Get the token at apify.com, under Settings › API & Integrations.
+  - **Free Apify account:** $5 of credit a month, and at most 10 priced stations a search (a search along the route counts as one search, so it gets 10 stations in all). Each search then costs about 2 cents, so $5 lasts roughly 250 searches a month. Prices are kept for 30 minutes, so searching the same area again in that time costs nothing.
+  - **Paid Apify plan:** up to about 10 stations for each of 4 areas along the route, so a route search costs up to about 8 cents.
+  - When the credit runs out, the fuel list still works, just without prices.
 
 **Your electric car**
 - **Battery estimate on the trip card**: roughly how much battery you'll arrive with, worked out from your settings (not read from the car).

@@ -508,6 +508,8 @@ internal object PreferenceKeys {
     const val TANKERKOENIG_KEY = "tkkey"
     /** NSW FuelCheck (Australia: New South Wales and Tasmania): the API key and secret from api.nsw.gov.au. */
     const val NSW_FUEL_KEY = "nswkey"
+    /** United States fuel prices: the user's own Apify API token (GasBuddy prices through the s-r/gasbuddy-fuel-prices scraper). */
+    const val APIFY_TOKEN = "apifytoken"
     /** The 3D view's tilt in degrees on a wide screen, a tall screen and Android Auto (0 = Auto, as the app chooses). */
     const val TILT_WIDE = "tiltwide"
     const val TILT_TALL = "tilttall"
@@ -515,6 +517,11 @@ internal object PreferenceKeys {
     /** Full screen: the status and navigation bars hidden (off keeps a head unit's own bars showing). */
     const val FULLSCREEN = "fullscreen"
     const val NSW_FUEL_SECRET = "nswsecret"
+    /**
+     * The keys, tokens and secrets: left out of a backup unless "Include API keys" is on (the file is plain text). Any new key
+     * a user pastes in Settings belongs here, above all one that can spend money (the Apify token).
+     */
+    val SECRETS: Set<String> = setOf(API_KEY, MAPBOX_TOKEN, GOOGLE_API_KEY, METOFFICE_KEY, TANKERKOENIG_KEY, NSW_FUEL_KEY, NSW_FUEL_SECRET, APIFY_TOKEN)
     const val VOICE_ROADS = "voiceroads"
     /** Directions that name the traffic lights or stop sign at the turn ("At the traffic lights, turn right"), on the card and in the voice. */
     const val LANDMARK_DIRS = "landmarkdirs"
@@ -558,10 +565,10 @@ class Prefs(ctx: Context) {
 
     private companion object {
         val LOCK = Any()
-        /** The API keys: only in a backup when asked for. */
         /** Kept in the small, often-written file (see spOften). */
         val OFTEN_KEYS = setOf(PreferenceKeys.RESUME)
-        val SECRET_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY)
+        /** The API keys: only in a backup when asked for. */
+        val SECRET_KEYS = PreferenceKeys.SECRETS
         var RAW: HashMap<String, String>? = null
         val STATES = HashMap<String, MutableState<String?>>()
     }

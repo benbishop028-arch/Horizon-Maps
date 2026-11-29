@@ -28,6 +28,7 @@ To work, the app sends requests to these services. A request contains only what 
 - **Open-Meteo and RainViewer:** the weather and rain radar for your area.
 - **Postcodes.io:** looking up UK postcodes you search for.
 - **Fuel price services** (the UK government's Fuel Finder and similar official services in other countries): fuel prices near you or along your route, only when you use fuel features.
+- **Apify** (United States only, and only if you paste your own Apify token): your position, or a few points along your route, go to Apify, which runs a GasBuddy price lookup in your own Apify account and charges it to your Apify credit. The lookup and its input stay in your Apify account's run history. Apify's own privacy policy applies.
 - **GeoNames:** town names for offline use, downloaded only when you choose offline maps.
 
 ## Optional features

@@ -202,6 +202,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Prices", "", "Fuel prices", 11),
     SettingRef("Spotted a wrong price?", "", "Fuel prices", 11),
     SettingRef("Tankerkönig key (Germany)", "Fuel prices in Germany", "Fuel prices outside the UK", 11),
+    SettingRef("Apify token (United States)", "Fuel prices in the US, from GasBuddy", "Fuel prices outside the UK", 11),
     SettingRef("Efficiency (miles per kWh)", "", "Your electric car", 11),
     SettingRef("Battery estimate on the trip card", "Electric car: hide or show the battery % at arrival", "Your electric car", 11),
     SettingRef("Show petrol stations too", "Electric car: the Fuel button on the map page too", "Your electric car", 11),

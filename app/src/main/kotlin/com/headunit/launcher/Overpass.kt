@@ -8,7 +8,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** A place found nearby or along the route. [price] is pence per litre (fuel), [detourMin] the rough extra time to call there (-1 when not known). */
-/** [price] is in pence or cents a litre; [unit] says which ("p" or "€"), so it can be shown the local way (139.9p, €1.789). */
+/** [price] is in pence or cents a litre; [unit] says which ("p", "€", "c", or "$" for US cents a litre shown as dollars a gallon), so it can be shown the local way (139.9p, €1.789). */
 data class Nearby(val place: Place, val dist: Double, val extra: String, val price: Double? = null, val detourMin: Int = -1, val ahead: Boolean = false, val unit: String = "p",
                   /** A charger's id for TomTom's live availability (empty when not known). */
                   val chargeId: String = "",
@@ -19,6 +19,8 @@ data class Nearby(val place: Place, val dist: Double, val extra: String, val pri
 fun fmtFuelPrice(price: Double, unit: String): String = when (unit) {
     "€" -> String.format(java.util.Locale.UK, "€%.3f", price / 100.0)
     "c" -> String.format(java.util.Locale.UK, "%.1fc", price)
+    // (US prices are kept in cents a litre like the rest, and shown in dollars a gallon)
+    "$" -> String.format(java.util.Locale.US, "$%.2f", price * UsFuel.LITRES_PER_GALLON / 100.0)
     else -> String.format(java.util.Locale.UK, "%.1fp", price)
 }
 
