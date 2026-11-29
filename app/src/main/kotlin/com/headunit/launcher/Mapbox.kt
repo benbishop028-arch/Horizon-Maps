@@ -478,10 +478,13 @@ object MapboxRest {
         // when going straight on and turning across into the drive is the obvious way. When the end of the route looks like such a
         // loop, it's asked again without that: if that's clearly quicker or shorter, it's used instead
         val r0 = got.firstOrNull()
-        val pastIt = r0 != null && drivesPastEnd(r0)
+        // "arrive on your side" is for roads you can't just cross: on a quiet street a turn-round or a loop to get the door on the
+        // kerb side is never worth it, so there the shorter turn-rounds are caught too and the plain route is wanted
+        val quiet = r0 != null && quietEnd(r0)
+        val pastIt = r0 != null && drivesPastEnd(r0, if (quiet) minOf(100.0, maxOf(50.0, r0.len * 0.4)) else 250.0)
         // (re-planned routes too, with a shorter wait: a re-plan near the end took a driver right past the door and 800 m round
         // the block to come back to it, Srikanth1022v #474. The extra request is only made when the end looks like such a loop.)
-        if (curbSide && r0 != null && usedUrl.contains("&approaches=") && (pastIt || looksLikeLoop(r0))) {
+        if (curbSide && r0 != null && usedUrl.contains("&approaches=") && (pastIt || looksLikeLoop(r0, quiet))) {
             try {
                 val plain = usedUrl.replace(Regex("&approaches=[^&]*"), "")
                 val o3 = JSONObject(if (quick) get(plain, 4000, 6000) else get(plain, 8000, 15000))
@@ -490,7 +493,7 @@ object MapboxRest {
                     val alt = (0 until a3.length()).mapNotNull { try { parseT(a3.getJSONObject(it), leftHand) } catch (e: Exception) { null } }
                     val p0 = alt.firstOrNull()
                     // (going right past the door and round to come back: the plain way is used unless it's actually slower)
-                    if (p0 != null && (p0.time <= r0.time - 40.0 || p0.len <= r0.len - 300.0 || (pastIt && p0.time <= r0.time + 15.0))) return alt
+                    if (p0 != null && (p0.time <= r0.time - 40.0 || p0.len <= r0.len - 300.0 || ((pastIt || quiet) && p0.time <= r0.time + 15.0))) return alt
                 }
             } catch (e: Exception) { /* keep the kerb-side route */ }
         }
@@ -498,17 +501,13 @@ object MapboxRest {
     }
 
     /**
-     * The route goes right past where it ends (within 40 m) and then carries on for 100 m or more before coming back to it: a
+     * The route goes right past where it ends (within 40 m) and then carries on for [carry] m or more before coming back to it: a
      * detour just to arrive on your side of the road (Nubber99 was taken past his own front door, round a roundabout and back,
      * nearly 2 km; that was too long and had no plain turns, so the check below missed it).
      */
-    private fun drivesPastEnd(r: Route): Boolean {
+    private fun drivesPastEnd(r: Route, carry: Double = 250.0): Boolean {
         val end = r.pts.lastOrNull() ?: return false
         val n = minOf(r.pts.size, r.cum.size)
-        // (250 m for a long route; less for a short one, such as a re-plan near the end, and never over 100 m for a detour like going
-        // up the road to turn round at the top: the check wanted 250 m and missed a turn-round only 130 m on, so the route carried
-        // on past the door and made a U-turn although the destination was alongside)
-        val carry = minOf(100.0, maxOf(50.0, r.len * 0.4))
         for (i in 0 until n) {
             if (r.cum[i] > r.len - carry) break
             if (Geo.dist(r.pts[i], end) < 40.0) return true
@@ -517,7 +516,7 @@ object MapboxRest {
     }
 
     /** Two or more turns in the last 700 m before arriving: perhaps a loop round the block just to arrive on the kerb side. */
-    private fun looksLikeLoop(r: Route): Boolean {
+    private fun looksLikeLoop(r: Route, quiet: Boolean = false): Boolean {
         val end = r.len
         val turns = r.steps.count { st ->
             val m = st.maneuver
@@ -525,7 +524,19 @@ object MapboxRest {
         }
         // (a U-turn just before arriving is a loop on its own: the route carries on past the door only to turn round and come back)
         val uturn = r.steps.any { st -> st.maneuver == "MAKE_UTURN" && st.off > end - 400.0 && st.off < end - 5.0 }
-        return turns >= 2 || uturn
+        return turns >= 2 || (quiet && uturn)
+    }
+
+    /**
+     * The road the route ends on is a quiet one (a residential street, not a main road, motorway or dual carriageway): the last 200 m
+     * are signed under about 40 mph (63 km/h) and the road has no route number. Only then is "arrive on your side of the road" given up
+     * for a plain route: on a road you can't just walk across it still matters. False when the limits aren't known.
+     */
+    fun quietEnd(r: Route): Boolean {
+        val near = r.limits.filter { it.end > r.len - 200.0 }
+        if (near.isEmpty() || near.maxOf { it.ms } >= 17.5) return false
+        val road = r.steps.lastOrNull { it.off < r.len - 5.0 }?.street.orEmpty()
+        return !Regex("\\b[A-Z]{1,2}\\s?\\d{1,4}\\b").containsMatchIn(road)
     }
 
     /**

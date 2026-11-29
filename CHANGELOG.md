@@ -9,7 +9,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Next services card: tap it to add the services as a stop on your way (it goes in its place among your other stops, and a small + shows it can be tapped)
 
 ### Fixed
-- Route going past your destination to make a U-turn: when your destination was alongside, the route sometimes carried on up the road and turned round at the top just to arrive on the right side of the road. Short turn-rounds, and a U-turn just before the end, are now spotted and the route is planned plainly to the door instead; and if you are level with your destination while the route still goes on past it, the route is planned again once from there so it ends where you are
+- Arrive on your side of the road only where it matters: on a quiet street (a residential road, signed under about 40 mph and with no route number) the route no longer goes up the road to turn round just to put your destination on the kerb side. It is planned plainly to the door, and if you are level with the destination while the route still goes on past it, it is planned again once from there. Main roads, motorways and dual carriageways keep arriving on your side, as before
 - Walk back to your car opened as a drive: on some phones Horizon Nav itself answered the walking request and started driving there. Now it walks you there itself, or opens another maps app and never Horizon Nav
 
 ## 1.0.1088 — 29 Nov 2026

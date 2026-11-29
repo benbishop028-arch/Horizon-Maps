@@ -7365,9 +7365,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // stopped right by the destination (within 40 m for 15 s), however much of the route is left: the route may go on past it
         // and round to come back (Nubber99 was outside his own house with the route still saying 1.9 km)
         val dNow = dest
-        // level with the destination (within 35 m) while the route still goes on well past it, such as up the road to turn round and come
-        // back on the kerb side: planned again once from here without that rule, so the route ends where you are
-        if (dNow != null && f0 != null && simMode == 0 && !rerouting && plainEndFor == null && r.from == "mapbox" && prefs.b(PreferenceKeys.ARRIVE_SIDE, true) && f0.speed < 12.0) {
+        // level with the destination (within 35 m) on a quiet street while the route still goes on well past it, such as up the road to
+        // turn round and come back on the kerb side: planned again once from here without that rule, so the route ends where you are
+        // (not on a main road, motorway or dual carriageway, where arriving on your side still matters)
+        if (dNow != null && f0 != null && simMode == 0 && !rerouting && plainEndFor == null && r.from == "mapbox" && prefs.b(PreferenceKeys.ARRIVE_SIDE, true) && f0.speed < 12.0 && MapboxRest.quietEnd(r)) {
             val straight = Geo.dist(f0.pos, dNow.pos)
             if (straight < 35.0 && rem > 120.0 && rem > 2.5 * straight + 60.0) { plainEndFor = dNow.pos; reroute() }
         }
