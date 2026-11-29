@@ -90,6 +90,7 @@ import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.carSpeedSpot
 import com.headunit.launcher.setCarSpeedSpot
+import com.headunit.launcher.locatorStyle
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.mapDetail
 import com.headunit.launcher.setApiKey
