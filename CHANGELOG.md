@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1100 — 29 Nov 2026
+
 ### Fixed
 - A phone that runs hot stops starting with the heavy drawing: if the phone reaches "severe" heat once, or "moderate" on three different days, the app counts it as a weaker device from the next start, so Moonlight at night, Sun in its real place, rain and snow, shadows and the other extras stop starting on. Anything you have set yourself is kept (thanks to Dotancom, #489)
 - Roundabout picture in the "Then at the roundabout…" line pointed the wrong way: the small picture for a roundabout coming straight after a turn was drawn from the general left/right/ahead of the manoeuvre. It now points where that exit really leaves the roundabout, as the big arrow does
