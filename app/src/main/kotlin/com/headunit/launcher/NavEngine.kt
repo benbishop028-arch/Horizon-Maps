@@ -85,9 +85,19 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Degrees a second the camera circles at (+ clockwise), read when it starts. */
     private var orbitRate = 6.0
     private var lastDrivingAt = 0L
-    /** Driven in the last 30 minutes and stopped now: when "Park here" is worth offering (it showed all the time before). */
-    fun justParked(): Boolean = lastDrivingAt > 0L && android.os.SystemClock.elapsedRealtime() - lastDrivingAt < 30 * 60_000L &&
-        (fix?.speed ?: 0.0) < 2.0
+    /** When [lastDrivingAt] was last written to the phone's settings, so it's kept if the app is closed (at most once a minute). */
+    private var drivingSavedAt = 0L
+    /**
+     * Driven in the last 30 minutes and stopped now: when "Park here" is worth offering (it showed all the time before). The time
+     * is kept in the settings too: a phone's cleaner closing the app just after you park (Xiaomi's OneKeyClean, #485) took the
+     * button away with it.
+     */
+    fun justParked(): Boolean {
+        if ((fix?.speed ?: 0.0) >= 2.0) return false
+        if (lastDrivingAt > 0L && android.os.SystemClock.elapsedRealtime() - lastDrivingAt < 30 * 60_000L) return true
+        val saved = prefs.s(PreferenceKeys.LAST_DRIVING, "").toLongOrNull() ?: return false
+        return System.currentTimeMillis() - saved in 0L until 30 * 60_000L
+    }
     private var overviewDismissed = false
 
     /** Tapped the "Traffic round you" note: back to the normal view until you've moved off and stopped again. */
@@ -1564,12 +1574,26 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Location supplied by the Android Auto host's vehicle GPS (Car App API 3). */
     @Volatile private var carLocationAt = 0L
+    /** The usual time between the car's positions (smoothed, ms; 0 until two have come). */
+    @Volatile private var carGapMs = 0L
+    /** When the phone's own GPS last gave a position. */
+    @Volatile private var phoneGpsAt = 0L
+    /**
+     * The car sends its position less than about once every 2 seconds. Some cars send one only every 5 seconds or so, and each
+     * one held the phone's once-a-second GPS back for 5 seconds, so the arrow jumped along every 5 seconds on Android Auto
+     * (nazfalas, #483). Then the phone's GPS is used while it's coming in, and the car's only when the phone's stops.
+     */
+    private fun carFeedSlow() = carGapMs > 2000L
     fun onCarLocation(location: Location) {
         if (!isCar) return
         // Settings › Android Auto › Use the car's GPS: off, only the phone's GPS is used (some cars give a slow feed or a wrong
         // direction, the 3D car turning sideways, AlixzanderDB)
         if (!prefs.b(PreferenceKeys.CAR_GPS, true)) return
-        carLocationAt = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        // (a long gap, such as a tunnel, counts as 10 s, so the average comes back down soon after)
+        if (carLocationAt > 0L) { val g = (now - carLocationAt).coerceIn(0L, 10_000L); carGapMs = if (carGapMs == 0L) g else (carGapMs * 3 + g) / 4 }
+        carLocationAt = now
+        if (carFeedSlow() && now - phoneGpsAt < 3000L) return
         val copy = Location(location).apply { provider = LocationManager.GPS_PROVIDER }
         handleLocation(copy, false)
     }
@@ -1581,8 +1605,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun onCarSpeed(mps: Double?) { carSpeedMs = mps }
 
     override fun onLocationChanged(l: Location) {
-        // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix.
-        if (isCar && System.currentTimeMillis() - carLocationAt < 5000L) return
+        // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix (unless the car's are slow:
+        // then the phone's GPS positions are used, never its rough network ones)
+        val now = System.currentTimeMillis()
+        val phoneGps = l.provider == LocationManager.GPS_PROVIDER
+        if (phoneGps) phoneGpsAt = now
+        if (isCar && now - carLocationAt < 5000L && !(phoneGps && carFeedSlow())) return
         handleLocation(l, false)
     }
     // Android 10 and older have no built-in versions of these: without them the app crashed as soon as GPS was switched off or on
@@ -5378,7 +5406,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         run {
             val nowMs = android.os.SystemClock.elapsedRealtime()
             if (sp < 0.8) { if (stoppedSince == 0L) stoppedSince = nowMs } else if (sp > 2.5) { stoppedSince = 0L; overviewDismissed = false }
-            if (sp > 4.0) lastDrivingAt = nowMs
+            if (sp > 4.0) {
+                lastDrivingAt = nowMs
+                if (nowMs - drivingSavedAt > 60_000L) { drivingSavedAt = nowMs; prefs.put(PreferenceKeys.LAST_DRIVING, System.currentTimeMillis().toString()) }
+            }
             // (nor waiting at a turn: the close-up of the junction matters more then)
             val nearEnd = navigating && ((eta?.dist ?: Double.MAX_VALUE) < 400.0 || (turn?.dist ?: Double.MAX_VALUE) < 200.0)
             // only stopped in traffic: you were driving within the last 10 minutes (not the phone lying still at home, which brought

@@ -4,6 +4,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Fixed
+- Android Auto, arrow moving in jumps: on cars that send their own position only every few seconds, the arrow moved about once every 5 seconds once a route started. The phone's GPS is now used while the car's comes in slowly, so the arrow moves smoothly again (thanks to nazfalas, #483)
+- "Park here" missing after the app was closed: if the phone closed the app just after you stopped (some phones' cleaners do), the button to save where you parked didn't come back when you opened it again. The app now remembers you were driving (thanks to joel941703-hash, #485)
+
 ## 1.0.1079 — 28 Nov 2026
 
 ### Improved

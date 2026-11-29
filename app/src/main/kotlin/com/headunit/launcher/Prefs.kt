@@ -450,6 +450,8 @@ internal object PreferenceKeys {
     const val ORBIT_DIR = "orbitdir"
     /** Where you left the car, "lat,lon,time" (saved on the phone when Android Auto disconnects). */
     const val PARKED_SPOT = "parkedspot"
+    /** When you were last driving (wall-clock ms), so "Park here" still shows if the app was closed just after you stopped (#485). */
+    const val LAST_DRIVING = "lastdriving"
     /** Phone-to-car link: the pairing code, this device's part ("car" receives, "phone" sends), and the last message taken. */
     const val LINK_CODE = "linkcode"
     const val LINK_ROLE = "linkrole"
