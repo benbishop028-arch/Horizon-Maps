@@ -328,6 +328,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The check being driven through (by its id, and the route it was entered on): a new set of objects made when the route's extras are placed again isn't a new check (#486). */
     private var avgInId = 0L
     private var avgInRoute: Route? = null
+    /** How far along the route you were at the last look inside the check (to carry the average across a reroute). */
+    private var avgLastProg = 0.0
     private var avgEnterAt = 0L
     private var avgEnterProg = 0.0
     private var avgOverWarned = false
@@ -8136,7 +8138,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (prefs.b(PreferenceKeys.AVGZONES, true)) {
             val cur = pl.avg.firstOrNull { progress >= it.start && progress < it.end }
             if (cur != null) {
-                if (avgInId != cur.def.id || avgInRoute !== r) {
+                if (avgInId == cur.def.id && avgInRoute != null && avgInRoute !== r) {
+                    // rerouted inside the same check: the time and the distance driven in it carry on (the entry point moves back by
+                    // what's been driven since, on the new route's own measure), so the average and safe speed don't start again
+                    avgEnterProg = progress - (avgLastProg - avgEnterProg).coerceAtLeast(0.0)
+                    avgInRoute = r; avgIn = cur
+                } else if (avgInId != cur.def.id || avgInRoute !== r) {
                     avgInId = cur.def.id; avgInRoute = r
                     avgIn = cur; avgEnterAt = now; avgEnterProg = progress; avgOverWarned = false
                     if (avgAlerted.add(cur.def.id)) {
@@ -8145,6 +8152,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         speak(L.t("Average speed check for {0}", Geo.spoken(cur.end - progress, imperial)), true)
                     }
                 }
+                avgLastProg = progress
                 val secs = (now - avgEnterAt) / 1000.0
                 val avg = if (secs > 4.0) (progress - avgEnterProg) / secs else sp
                 // the check's own limit, unless the road you're on has a lower one signed (a mapping slip shouldn't ever tell you

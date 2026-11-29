@@ -530,7 +530,9 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             val step = with(dens) { 48.dp.toPx() }
             val need = if (grownH[0] > aboveH) (grownH[0] - aboveH) + with(dens) { 8.dp.toPx() } else step
             // (inside an average speed check its line stays, whatever the room: it went just before the end camera, magnazan #486)
-            val keep = if (engine.avgInfo?.let { !it.ahead } == true) 1 else 0
+            // (two with a lorry's limit showing too: that one comes first and must stay as well)
+            val inCheck = engine.avgInfo?.let { !it.ahead } == true
+            val keep = if (inCheck) (if (engine.lorryWarn != null) 2 else 1) else 0
             if (extraMax > extraCap) extraMax = extraCap
             else if (extraMax < keep) extraMax = minOf(keep, extraCap)
             else if (extraFreePx < 0f && extraMax > keep) { grownH[0] = maxOf(grownH[0], aboveH); extraMax -= 1 }
