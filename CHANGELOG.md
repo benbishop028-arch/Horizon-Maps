@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1088 — 29 Nov 2026
+
 ### Improved
 - Walk mode on the phone: when you drive to a car park near your destination, the arrival card has Walk to <destination>, and the Your car card's Walk back now walks you back to where you parked. Both stay in the app: a walking route with a line on the map, the next turn and how far it is, the minutes and distance left, and an End button; the map moves in closer, and it finishes by itself with "You've reached ..." when you get there (with Walk back from the destination). Walking routes come from your Mapbox token or TomTom key; with neither, or no signal, walking directions open in another maps app
 - Next services card: tap it to add the services as a stop on your way (it goes in its place among your other stops, and a small + shows it can be tapped)
