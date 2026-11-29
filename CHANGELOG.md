@@ -7,6 +7,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Voice assistant destinations wait for a tap: when Gemini or Google Assistant sends a destination ("navigate to …"), the route choice no longer counts down and starts the first route by itself, so you can look at the other routes first; it shows Tap to start. Destinations you pick yourself still use the countdown in Settings (Berk, by email)
 
+## 1.0.1094 — 29 Nov 2026
+
 ### Fixed
 - Polish, sharp bend warning: it now says "Zwolnij do 40 km/h" (slow down to 40 km/h) instead of "Pokonaj go z prędkością 40 km/h" (thanks to desko1973, #491)
 
