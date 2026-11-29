@@ -92,6 +92,7 @@ import com.headunit.launcher.carSpeedSpot
 import com.headunit.launcher.setCarSpeedSpot
 import com.headunit.launcher.locatorStyle
 import com.headunit.launcher.mapSource
+import com.headunit.launcher.setMapboxToken
 import com.headunit.launcher.mapDetail
 import com.headunit.launcher.setApiKey
 import com.headunit.launcher.Zones
@@ -1713,7 +1714,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         SFieldItem(L.t("TomTom API key"), prefs.s(PreferenceKeys.API_KEY, ""), if (BuildConfig.TOMTOM_API_KEY.isNotBlank() && prefs.s(PreferenceKeys.API_KEY, "").isBlank()) L.t("Using the key built into this app unless you paste another") else L.t("Optional: gives the most accurate address search, and a backup for routes and traffic. Free from developer.tomtom.com"),
             placeholder = L.t("Paste a key")) { prefs.setApiKey(it) }
         SFieldItem(L.t("Mapbox access token"), prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""), L.t("Use an active public token starting pk. (never sk.). If the map reports 401, open account.mapbox.com > Tokens, copy an active token, and check it has styles:read and fonts:read permissions."),
-            placeholder = L.t("Paste a token")) { prefs.put(PreferenceKeys.MAPBOX_TOKEN, com.headunit.launcher.MapboxRest.clean(it)) }
+            placeholder = L.t("Paste a token")) { prefs.setMapboxToken(it) }
     }
     if (engine.hasKey && engine.hasMapbox) SGroup(L.t("Routes, search and traffic"), footer = L.t("Auto uses Mapbox while the Mapbox map is showing, and TomTom otherwise. If the one in use stops working (its daily limit, a refused key, an outage), the other takes over by itself for a while.")) {
         SChoice(L.t("Use"), listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"), "mapbox" to L.t("Mapbox")), prefs.s(PreferenceKeys.DATAPROV, "auto")) { prefs.put(PreferenceKeys.DATAPROV, it) }

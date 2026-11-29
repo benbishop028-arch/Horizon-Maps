@@ -107,6 +107,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.headunit.launcher.Geo
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Place
+import com.headunit.launcher.setMapboxToken
 import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.min
@@ -995,7 +996,7 @@ fun MapboxKeyDialog(prefs: com.headunit.launcher.Prefs, refused: Boolean = false
                 t.isEmpty() -> Text(L.t("Without it the map stays blank, but routes and search still work from your offline pack."), color = c.sub, fontSize = 13.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(L.t("Save"), true, { if (t.isNotEmpty() && !t.startsWith("sk.")) { prefs.put(PreferenceKeys.MAPBOX_TOKEN, t); onClose() } })
+                Pill(L.t("Save"), true, { if (t.isNotEmpty() && !t.startsWith("sk.")) { prefs.setMapboxToken(t); onClose() } })
                 Pill(L.t("Later"), false, onClose)
             }
         }

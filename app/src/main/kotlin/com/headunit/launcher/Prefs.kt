@@ -628,17 +628,31 @@ fun Prefs.mapSource(): String = when {
     Plus.free -> "osm"
     Plus.offered -> s(PreferenceKeys.MAP_STYLE, BuildConfig.DEFAULT_MAP).let { if (it == "osm") "osm" else "mapbox" }
     else -> {
-        val pick = s(PreferenceKeys.MAP_STYLE, BuildConfig.DEFAULT_MAP).let { if (it == "google") "mapbox" else it }
-        // a map that needs a key you haven't entered would be blank: with no Mapbox token (and no TomTom key for TomTom's map) it's
-        // OpenStreetMap's, which needs none, until a key is added. The map is never left empty
+        // Left on automatic, the map follows the keys: Mapbox's when a Mapbox token is entered (whatever else is), TomTom's when
+        // there is only a TomTom key, and OpenStreetMap's, which needs no key, when there is neither. Something picked in Settings
+        // is used while it can work; a map whose key isn't there falls back the same way, so the map is never left empty
         val hasToken = MapboxRest.looksValid(MapboxRest.clean(s(PreferenceKeys.MAPBOX_TOKEN, "")))
         val hasTomTom = s(PreferenceKeys.API_KEY, "").ifBlank { BuildConfig.TOMTOM_API_KEY }.trim().let { it.isNotEmpty() && !it.startsWith("YOUR_") }
-        when (pick) {
-            "mapbox" -> if (hasToken) "mapbox" else "osm"
-            "tomtom" -> if (hasTomTom) "tomtom" else if (hasToken) "mapbox" else "osm"
-            else -> pick
+        val auto = if (hasToken) "mapbox" else if (hasTomTom) "tomtom" else "osm"
+        when (s(PreferenceKeys.MAP_STYLE, "").let { if (it == "google") "mapbox" else it }) {
+            "" -> auto
+            "osm" -> "osm"
+            "mapbox" -> if (hasToken) "mapbox" else auto
+            "tomtom" -> if (hasTomTom) "tomtom" else auto
+            else -> auto
         }
     }
+}
+
+/**
+ * Saves the Mapbox token. When a token that works has just been added (there wasn't one), the map goes back to automatic, which is
+ * Mapbox's map whatever other key is entered, even if OpenStreetMap or TomTom's had been picked while there was no key.
+ */
+fun Prefs.setMapboxToken(raw: String) {
+    val t = MapboxRest.clean(raw)
+    val had = MapboxRest.looksValid(MapboxRest.clean(s(PreferenceKeys.MAPBOX_TOKEN, "")))
+    put(PreferenceKeys.MAPBOX_TOKEN, t)
+    if (!had && MapboxRest.looksValid(t)) put(PreferenceKeys.MAP_STYLE, "")
 }
 
 /**

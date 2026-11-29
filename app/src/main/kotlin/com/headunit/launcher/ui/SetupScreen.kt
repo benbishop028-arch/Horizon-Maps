@@ -63,6 +63,7 @@ import com.headunit.launcher.OfflineRouter
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.mapSource
+import com.headunit.launcher.setMapboxToken
 import com.headunit.launcher.setApiKey
 import kotlinx.coroutines.delay
 
@@ -170,7 +171,7 @@ private fun KeyStep(prefs: Prefs, engine: NavEngine) {
     Text(L.t("Horizon Nav uses Mapbox for the map, live traffic, search and routes. It needs your own free Mapbox access token, so the map runs on your Mapbox account (it's free for personal use)."), color = c.text, fontSize = 15.sp)
     Text(L.t("1. Go to account.mapbox.com and sign up or log in\n2. Open Tokens and copy your Default public token (it starts pk.)\n3. Paste it here"), color = c.sub, fontSize = 14.sp)
     var k by remember { mutableStateOf(prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")) }
-    SField(k, { k = it; prefs.put(PreferenceKeys.MAPBOX_TOKEN, com.headunit.launcher.MapboxRest.clean(it)) }, placeholder = L.t("Mapbox access token (pk.…)"), width = 560.dp, fill = true)
+    SField(k, { k = it; prefs.setMapboxToken(it) }, placeholder = L.t("Mapbox access token (pk.…)"), width = 560.dp, fill = true)
     val t = k.trim()
     when {
         t.isEmpty() -> Text(L.t("Without a token the map stays blank; routes can still come from the offline pack."), color = c.sub, fontSize = 13.sp)
