@@ -357,6 +357,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var beepLim: Double? = null
     private var breakNext = 7200L
     private var tripPts = ArrayList<LL>()
+    /** How far apart (m) the points of the trip's road are kept. */
+    private var tripGap = 25.0
 
     val route: Route? get() = routes.getOrNull(active)
     val imperial: Boolean get() = prefs.s(PreferenceKeys.DISTANCE_UNIT, if (defaultUnits() == "imperial") "mi" else "km") == "mi"
@@ -3170,6 +3172,36 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
+    /** The name suggested for saving a trip from the Trip log as one of your routes: "Home → Work", or just where it went. */
+    suspend fun tripRouteName(t: Trip): String {
+        val home = places.slot("home"); val work = places.slot("work")
+        val homeW = L.t("Home"); val workW = L.t("Work")
+        return withContext(Dispatchers.IO) {
+            val from = TripRoutes.read(ctx, t.start).firstOrNull()
+            val fromName = when {
+                from != null && home != null && Geo.dist(from, home.pos) < 300.0 -> homeW
+                from != null && work != null && Geo.dist(from, work.pos) < 300.0 -> workW
+                else -> ""
+            }
+            if (fromName.isNotBlank() && fromName != t.to) "$fromName → ${t.to}" else t.to.ifBlank { "My route" }
+        }
+    }
+
+    /** Saves a trip from the Trip log as one of your routes, called [name] ([done] when it has been, to refresh the list). */
+    fun saveTripRoute(t: Trip, name: String, done: () -> Unit) {
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                try {
+                    val cal = java.util.Calendar.getInstance().apply { timeInMillis = t.start }
+                    MyRoutes.save(ctx, name, t.to, TripRoutes.read(ctx, t.start), cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE))
+                        ?.also { TripRoutes.markSaved(ctx, t.start) }
+                } catch (e: Exception) { null }
+            }
+            toast(if (r != null) L.t("Saved to My routes: offered next time you go there") else L.t("Couldn't save that route"), 4000)
+            done()
+        }
+    }
+
     /** Shows one of your saved routes on the map (Settings › My routes › Show). */
     fun showMyRoute(id: String) {
         scope.launch {
@@ -4121,7 +4153,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (p.speed > 1.0) tripMoveSec += 1
             if (p.speed > tripTop) tripTop = p.speed
             val lp = tripPts.lastOrNull()
-            if ((lp == null || Geo.dist(lp, p.pos) > 80) && tripPts.size < 3000) tripPts.add(p.pos)
+            if (lp == null || Geo.dist(lp, p.pos) > tripGap) {
+                tripPts.add(p.pos)
+                // a very long trip: every other point goes and they're kept twice as far apart, so the whole road still fits
+                if (tripPts.size >= 4000) { tripPts = ArrayList(tripPts.filterIndexed { i, _ -> i % 2 == 0 }); tripGap *= 2.0 }
+            }
             if (tripMoveSec >= breakNext && prefs.b(PreferenceKeys.BREAKREMIND, true)) {
                 val hrs = breakNext / 3600
                 breakNext += 7200
@@ -4131,7 +4167,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         } else if (p.speed > 3.0) {
             tripOn = true; tripT0 = now; tripDistance = 0.0; tripMoveSec = 0; tripTop = p.speed; tripLast = p.pos
-            breakNext = 7200L; tripPts = arrayListOf(p.pos)
+            breakNext = 7200L; tripPts = arrayListOf(p.pos); tripGap = 25.0
         }
         // ---- end of trip (stopped for two minutes) ----
         if (p.speed > 4.0) { drove = true; stillSince = 0L }
@@ -4140,6 +4176,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             else if (now - stillSince > 120_000) {
                 if (tripOn && tripDistance > 300) {
                     trips.add(Trip(tripT0, stillSince, tripDistance, tripMoveSec, tripTop, tripDest))
+                    // the road of this trip is kept for "Save as my route" in the Trip log (the last 8 trips)
+                    val road = ArrayList(tripPts).apply { tripLast?.let { add(it) } }; val startedAt = tripT0
+                    scope.launch(Dispatchers.IO) { try { TripRoutes.write(ctx, startedAt, road) } catch (e: Exception) { } }
                 }
                 // on a phone (not a head unit, which stays in the car): remember where the car is, for "Your car" once you've walked
                 // off (it used to be only when Android Auto disconnected)

@@ -85,6 +85,7 @@ import com.headunit.launcher.NavEngine
 import com.headunit.launcher.OfflinePlaces
 import com.headunit.launcher.OwnModel
 import com.headunit.launcher.Place
+import com.headunit.launcher.Trip
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.carSpeedSpot
@@ -1161,6 +1162,18 @@ private fun TripsGroup(engine: NavEngine) {
     val fmt = com.headunit.launcher.Clock.format("EEE d MMM, ")
     val k = if (engine.imperial) 2.23694 else 3.6
     val unit = if (engine.imperial) "mph" else "km/h"
+    // the road of each of the last 8 trips is kept: 1 = can be saved as one of your routes, 2 = has been (#468)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+    var roads by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
+    var naming by remember { mutableStateOf<Pair<Trip, String>?>(null) }
+    var refresh by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(shown, refresh) {
+        roads = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.TripRoutes.state(ctx, shown.take(com.headunit.launcher.TripRoutes.KEEP).map { it.start }) }
+    }
+    naming?.let { (t, suggested) ->
+        SaveMyRouteDialog(suggested, onSave = { n -> naming = null; engine.saveTripRoute(t, n) { refresh++ } }, onClose = { naming = null })
+    }
     SGroup(L.t("Trip log")) {
         if (shown.isEmpty()) SNote(L.t("No trips yet. Every drive is recorded here when you park."))
         else SItem("${shown.size} trips", Geo.fmtDist(shown.sumOf { it.dist }, engine.imperial) + L.t(" in all")) { SButton(L.t("Clear"), danger = true) { engine.trips.clear(); shown = emptyList() } }
@@ -1170,6 +1183,10 @@ private fun TripsGroup(engine: NavEngine) {
                 fmt.format(java.util.Date(t.start)) + (if (t.to.isNotBlank()) " → ${t.to}" else ""),
                 L.t("{0} · moving {1} · top {2} {3}", Geo.fmtDur(mins * 60.0), Geo.fmtDur(t.moving.toDouble()), Math.round(t.maxSpeed * k), unit),
             ) { Text(Geo.fmtDist(t.dist, engine.imperial), color = LocalVw.current.text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            when (roads[t.start]) {
+                1 -> Row(Modifier.padding(bottom = 6.dp)) { SButton(L.t("Save as my route"), primary = true) { uiScope.launch { naming = t to engine.tripRouteName(t) } } }
+                2 -> Text(L.t("Saved") + " ✓", color = LocalVw.current.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+            }
         }
     }
 }

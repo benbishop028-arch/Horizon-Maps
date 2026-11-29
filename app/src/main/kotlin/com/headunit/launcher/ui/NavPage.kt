@@ -540,7 +540,7 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
 
 /** Names a route before it's saved to My routes (#321), with the name it suggests filled in. */
 @Composable
-private fun SaveMyRouteDialog(suggested: String, onSave: (String) -> Unit, onClose: () -> Unit) {
+internal fun SaveMyRouteDialog(suggested: String, onSave: (String) -> Unit, onClose: () -> Unit) {
     val c = LocalVw.current
     var name by remember { mutableStateOf(suggested) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
