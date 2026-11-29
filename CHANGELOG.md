@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1109 — 29 Nov 2026
+
 ### Improved
 - The map follows your keys and is never blank: left on automatic, it is Mapbox's map when a Mapbox token is entered (whatever other key there is), TomTom's map when there is only a TomTom key, and OpenStreetMap's, which needs no key, when there is neither. Adding a Mapbox token switches the map to Mapbox's straight away, and a map you picked yourself is used while its key is there
 
