@@ -8,7 +8,7 @@ Horizon Maps is a navigation app for phones, car head units and Android Auto. Th
 
 - There is no account and no sign-in.
 - There are no adverts, and no advertising or tracking libraries.
-- The developer does not run a server that stores your location, searches or trips.
+- The developer runs one small server for the Google Play edition (see below). It does not store your location, searches or trips.
 - Your saved places, recent places, trip log, GPX tracks and settings are stored only on your device.
 - To show maps and work out routes, the app sends your location and searches to the map and data services listed below.
 
@@ -22,7 +22,7 @@ To work, the app sends requests to these services. A request contains only what 
 
 - **Mapbox:** map images, search and routes. The map engine may also send Mapbox anonymous usage information; you can turn this off from the (i) button in the corner of the map. [Mapbox privacy policy](https://www.mapbox.com/legal/privacy)
 - **TomTom:** routes, traffic and search. [TomTom privacy notice](https://www.tomtom.com/privacy/)
-- **The Horizon Maps Plus server (Plus subscribers on Google Play only):** Plus passes your TomTom requests through a small relay run by the developer, which adds the developer's own TomTom key so no key is in the app. It does not log or store your position, searches or trips, and it does not pass your device's IP address on to TomTom. To save TomTom traffic, the incidents round you are asked for as a slightly larger box on a coarse grid (about 10 km squares), and the answer for that square is kept for 90 seconds and shared with other Plus users in the same square. The kept answer holds only the incidents, nothing about who asked.
+- **The Horizon Maps key server (Google Play edition only):** a small server run by the developer, hosted on Cloudflare. About once an hour while the app is open, the app tells it a random ID made when you installed the app, plus the app's version, and gets back a short-lived access token for the map engine. If you have Plus, the app also sends your Google Play purchase token, and the server asks Google Play whether your subscription is active. Plus then passes your TomTom requests through the same server, which adds the developer's own TomTom key so no key is in the app. It does not log or store your position, searches or trips, and it does not pass your device's IP address on to TomTom. Like any web server, it has to receive your IP address to answer you, but it does not keep it. The random ID and the purchase token are used for those checks and are not saved. To save TomTom traffic, the incidents round you are asked for as a slightly larger box on a coarse grid (about 10 km squares), and the answer for that square is kept for 90 seconds and shared with other Plus users in the same square. The kept answer holds only the incidents, nothing about who asked.
 - **DGT (Spain):** when you are in Spain, the app downloads the DGT's public file of live traffic incidents (nap.dgt.es). It is the same file for everyone: no position or other information about you is sent.
 - **OpenStreetMap services (Nominatim, Photon, Overpass):** place search, addresses, speed limits and road details near you.
 - **Open-Meteo and RainViewer:** the weather and rain radar for your area.
@@ -44,7 +44,7 @@ The app uses your precise location to show where you are, give directions and fi
 
 ## Purchases
 
-If you subscribe, Google Play handles the payment. The developer does not receive your card details. The app checks with Google Play whether your subscription is active.
+If you subscribe, Google Play handles the payment. The developer does not receive your card details. The app checks with Google Play whether your subscription is active, and the key server checks the same thing using your purchase token.
 
 ## Children
 
