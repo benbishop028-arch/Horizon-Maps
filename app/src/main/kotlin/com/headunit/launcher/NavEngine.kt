@@ -1632,6 +1632,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun handleLocation(l: Location, first: Boolean) {
         if (!isCar) try { BgLog.fix(route != null && !previewing) } catch (e: Throwable) { }
         try { handleLocationInner(l, first) } catch (e: Exception) { android.util.Log.w("NavEngine", "location handling failed", e) }
+        if (walk != null && !isCar) try { walkTick(LL(l.latitude, l.longitude)) } catch (e: Exception) { }
     }
 
     private fun handleLocationInner(l: Location, first: Boolean) {
@@ -2053,9 +2054,114 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var walkOn by mutableStateOf<Place?>(null)
     var walkOnPark: LL? = null
 
-    /** Walking directions to [pos] in another maps app (Horizon Nav plans driving routes), never in Horizon Nav itself. */
-    fun walkTo(pos: LL, name: String) {
+    // ---- walk mode: on foot from a car park to where you were going, or back to your car (phone only) ----
+
+    /** The walk you're on: where to ([car]: back to your car), and its route, with how far along the line each point is (m). */
+    class Walk(val name: String, val to: LL, val car: Boolean, val route: WalkRoute) {
+        val cum: DoubleArray = DoubleArray(route.pts.size).also { c -> for (i in 1 until route.pts.size) c[i] = c[i - 1] + Geo.dist(route.pts[i - 1], route.pts[i]) }
+        val len: Double get() = if (cum.isEmpty()) 0.0 else cum[cum.size - 1]
+    }
+    /** What the walking screen shows: the next turn (which way, the service's own words for it, how far) and how far is left (m). */
+    class WalkNow(val turn: String, val text: String, val toTurn: Double, val left: Double)
+    /** Reached on foot: where, whether it was your car, and the minutes it took. */
+    class WalkDone(val name: String, val car: Boolean, val mins: Int)
+
+    var walk by mutableStateOf<Walk?>(null)
+        private set
+    var walkNow by mutableStateOf<WalkNow?>(null)
+        private set
+    var walkDone by mutableStateOf<WalkDone?>(null)
+    private var walkIdx = 0
+    private var walkOffSince = 0L
+    private var walkPlanAt = 0L
+    private var walkStartMs = 0L
+    private var walkZoom = 0.0
+
+    /**
+     * Walks to [pos] in the app: a walking route from Mapbox or TomTom, shown as a line with the next turn and the distance left, ending
+     * by itself when you get there. With no key for a walking route, or no GPS yet, or if none can be found, walking directions open in
+     * another maps app instead (never Horizon Nav itself, which would start a drive).
+     */
+    fun walkTo(pos: LL, name: String, car: Boolean = false) {
+        val here = fix?.pos
+        if (here == null || !(hasMapbox || hasKey)) { walkElsewhere(pos, name); return }
+        if (Geo.dist(here, pos) < 25.0) { walkDone = WalkDone(name, car, 0); return }
+        walkPlan(here, pos, name, car, first = true)
+    }
+
+    private fun walkElsewhere(pos: LL, name: String) {
         if (!WalkHandoff.open(ctx, pos, name)) toast(L.t("No walking maps app on this phone"), 3500)
+    }
+
+    private fun walkPlan(from: LL, to: LL, name: String, car: Boolean, first: Boolean) {
+        walkPlanAt = android.os.SystemClock.elapsedRealtime()
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                val mb = hasMapbox; val tt = hasKey; val tok = mbToken; val key = apiKey
+                try { if (mb) WalkRoutes.mapbox(tok, from, to) else WalkRoutes.tomtom(key, from, to) }
+                catch (e: Exception) { if (mb && tt) try { WalkRoutes.tomtom(key, from, to) } catch (x: Exception) { null } else null }
+            }
+            if (r == null || r.pts.size < 2) { if (first) walkElsewhere(to, name); return@launch }
+            // (a new route asked for on the way: only if the walk is still on)
+            if (!first && walk == null) return@launch
+            if (first) {
+                if (route != null) endRoute()
+                walkStartMs = System.currentTimeMillis(); walkDone = null
+                if (walkZoom == 0.0) { walkZoom = 1.5; zoomOffset = (try { savedFreeZoom() } catch (e: Exception) { 0.0 }) + walkZoom }
+            }
+            walk = Walk(name, to, car, r); walkIdx = 0; walkOffSince = 0L
+            map.setTrack(r.pts)
+            following = true
+            fix?.pos?.let { walkTick(it) }
+        }
+    }
+
+    /** Stops the walk (the End button, a new destination, or getting there). */
+    fun endWalk() {
+        if (walk == null && walkZoom == 0.0) return
+        walk = null; walkNow = null
+        // (back to your usual zoom with no route, as when a route ends)
+        if (walkZoom != 0.0) zoomOffset = try { savedFreeZoom() } catch (e: Exception) { 0.0 }
+        walkZoom = 0.0
+        map.setTrack(shownTrack?.pts ?: emptyList())
+    }
+
+    /** Each new position while walking: how far along the line you are, the next turn, getting there, and a new route if you leave it. */
+    private fun walkTick(p: LL) {
+        val w = walk ?: return
+        val pts = w.route.pts
+        if (pts.size < 2) return
+        val kx = cos(Math.toRadians(p.lat)) * 111320.0; val ky = 110540.0
+        var best = Double.MAX_VALUE; var bi = walkIdx; var bt = 0.0
+        // (round where you were last: a walk back the same way never jumps to the far side of the line)
+        for (i in maxOf(0, walkIdx - 3)..minOf(pts.size - 2, walkIdx + 60)) {
+            val a = pts[i]; val b = pts[i + 1]
+            val dx = (b.lon - a.lon) * kx; val dy = (b.lat - a.lat) * ky
+            val px = (p.lon - a.lon) * kx; val py = (p.lat - a.lat) * ky
+            val l2 = dx * dx + dy * dy
+            val t = if (l2 > 0.01) ((px * dx + py * dy) / l2).coerceIn(0.0, 1.0) else 0.0
+            val d = hypot(px - dx * t, py - dy * t)
+            if (d < best) { best = d; bi = i; bt = t }
+        }
+        walkIdx = bi
+        val prog = w.cum[bi] + (w.cum[bi + 1] - w.cum[bi]) * bt
+        val left = (w.len - prog).coerceAtLeast(0.0)
+        if (Geo.dist(p, w.to) < 25.0 || left < 12.0) {
+            val mins = ((System.currentTimeMillis() - walkStartMs) / 60_000L).toInt().coerceAtLeast(1)
+            val done = WalkDone(w.name, w.car, mins)
+            endWalk()
+            walkDone = done
+            chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+            return
+        }
+        // off the line for 8 seconds: a new walking route from here (at most every 30 seconds)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (best > 45.0) {
+            if (walkOffSince == 0L) walkOffSince = now
+            else if (now - walkOffSince > 8_000L && now - walkPlanAt > 30_000L) walkPlan(p, w.to, w.name, w.car, first = false)
+        } else walkOffSince = 0L
+        val next = w.route.steps.firstOrNull { it.off > prog + 2.0 && it.turn != "depart" }
+        walkNow = WalkNow(next?.turn ?: "arrive", next?.text.orEmpty(), ((next?.off ?: w.len) - prog).coerceAtLeast(0.0), left)
     }
 
     /** The next services' card tapped: they become a stop on the way, in their place among the stops already there. */
@@ -3282,6 +3388,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var lastPlanTiming = ""
 
     fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false) {
+        // (a drive somewhere ends any walk you're on)
+        endWalk(); walkDone = null
         // a GPX track picked from the search (on the car screen, say): drive it rather than to its start
         if (to.web.startsWith("gpx:")) { driveTrack(to.web.removePrefix("gpx:")); return }
         // Changing stops during a live trip keeps its completed share; a genuinely new destination starts at zero.
@@ -3732,6 +3840,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         glideRoute = null; glideOnRoute = false
         // back to the zoom you use when not on a route
         zoomOffset = try { savedFreeZoom() } catch (e: Exception) { 0.0 }
+        // (the route ending just after you've set off on foot, as it does a few seconds after arriving: the walk keeps its line and zoom)
+        walk?.let { w -> zoomOffset += walkZoom; map.setTrack(w.route.pts) }
         refreshRoad()
         map.setTilt(if (tilt3d) 55.0 else 0.0)
     }

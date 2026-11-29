@@ -1,0 +1,111 @@
+package com.headunit.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsWalk
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.headunit.launcher.Geo
+import com.headunit.launcher.L
+import com.headunit.launcher.LL
+import com.headunit.launcher.NavEngine
+import com.headunit.launcher.PreferenceKeys
+
+/**
+ * Walk mode on the phone (the walk on from a car park, and back to your car): the next turn at the top, the minutes and distance
+ * left with End at the bottom, and a card when you get there. Drawn over the map screen; the home cards step aside meanwhile.
+ * (Only these small parts read the walk as it changes, never the whole screen.)
+ */
+@Composable
+internal fun BoxScope.WalkLayer(engine: NavEngine) {
+    if (engine.walk != null) {
+        WalkTurnCard(engine, Modifier.align(Alignment.TopCenter))
+        WalkBar(engine, Modifier.align(Alignment.BottomCenter))
+    } else engine.walkDone?.let { d -> WalkDoneCard(engine, d, Modifier.align(Alignment.BottomCenter)) }
+}
+
+/** The arrow for a turn ("left", "slight right", "uturn", "arrive"...). */
+private fun walkArrow(turn: String): String = when (turn) {
+    "left", "sharp left" -> "↰"; "right", "sharp right" -> "↱"; "slight left" -> "↖"; "slight right" -> "↗"
+    "uturn" -> "↶"; "arrive" -> "●"; else -> "↑"
+}
+
+@Composable
+private fun WalkTurnCard(engine: NavEngine, modifier: Modifier) {
+    val n = engine.walkNow ?: return
+    val c = LocalVw.current
+    Row(modifier.statusBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(20.dp), c.surface)
+        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(c.accent), contentAlignment = Alignment.Center) {
+            Text(walkArrow(n.turn), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(Geo.fmtDist(n.toTurn, engine.imperial), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (n.text.isNotBlank()) Text(n.text, color = c.sub, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun WalkBar(engine: NavEngine, modifier: Modifier) {
+    val w = engine.walk ?: return
+    val n = engine.walkNow
+    val c = LocalVw.current
+    val left = n?.left ?: w.len
+    // (an easy walking pace, about 4.7 km/h)
+    val mins = Math.round(left / 1.3 / 60.0).toInt().coerceAtLeast(1)
+    Row(modifier.navigationBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface)
+        .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(Icons.Rounded.DirectionsWalk, null, tint = c.accent, modifier = Modifier.size(26.dp))
+        Column(Modifier.weight(1f)) {
+            Text(L.t("{0} min walk", mins) + " · " + Geo.fmtDist(left, engine.imperial), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Walking to {0}", if (w.car) L.t("Your car") else w.name), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        ImmPill(L.t("End"), { engine.endWalk() })
+    }
+}
+
+/** Where you parked, if it's known (the saved spot, for two days), for "Walk back" once you've got there. */
+private fun carSpot(engine: NavEngine): LL? {
+    val q = engine.prefs.s(PreferenceKeys.PARKED_SPOT, "").split(',')
+    val la = q.getOrNull(0)?.toDoubleOrNull(); val lo = q.getOrNull(1)?.toDoubleOrNull(); val at = q.getOrNull(2)?.toLongOrNull()
+    if (la != null && lo != null && at != null && System.currentTimeMillis() - at < 48 * 3600_000L) return LL(la, lo)
+    return engine.walkOnPark
+}
+
+@Composable
+private fun WalkDoneCard(engine: NavEngine, d: NavEngine.WalkDone, modifier: Modifier) {
+    val c = LocalVw.current
+    val back = if (d.car) null else carSpot(engine)
+    Column(modifier.navigationBarsPadding().padding(12.dp).widthIn(max = 460.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(26.dp), c.surface).padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (d.car) L.t("You've reached your car") else L.t("You've reached {0}", d.name), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (d.mins > 0) Text(L.t("{0} min walk", d.mins), color = c.sub, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ImmPill(L.t("Done"), { engine.walkDone = null }, filled = true)
+            if (back != null) ImmPill(L.t("Walk back"), { engine.walkDone = null; engine.walkTo(back, L.t("Your car"), car = true) })
+        }
+    }
+}

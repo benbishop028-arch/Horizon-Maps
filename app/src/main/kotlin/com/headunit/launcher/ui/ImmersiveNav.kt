@@ -173,7 +173,7 @@ fun ImmersiveNav(engine: NavEngine, onSettings: () -> Unit) {
     val base = LocalVw.current
     val glass = engine.prefs.b(PreferenceKeys.GLASS, true)
     val v = remember(base, glass) { navVw(base).let { if (glass) glassVw(it) else it } }
-    CompositionLocalProvider(LocalVw provides v) { FixedSides { MapScreen(engine, onSettings) } }
+    CompositionLocalProvider(LocalVw provides v) { FixedSides { Box(Modifier.fillMaxSize()) { MapScreen(engine, onSettings); WalkLayer(engine) } } }
 }
 
 // ------------------------------------------------------------------ small building blocks
@@ -415,7 +415,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val routeSheet = narrow && routing && engine.prefs.b(PreferenceKeys.PORTRAIT_SHEET, true)
         androidx.compose.runtime.SideEffect { if (engine.alertsUnderTurn != routeSheet) engine.alertsUnderTurn = routeSheet }
         // (out of the way while you search, look at a place, or browse places of a kind nearby)
-        val homeSheetUp = sheetMode && q.isEmpty() && engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy
+        val walking = engine.walk != null
+        val homeSheetUp = !walking && sheetMode && q.isEmpty() && engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy
         // Settings › Trip card › On an upright screen › Search bar at the bottom: the search is a bar just above the home sheet, within
         // reach, with its results above it and the keyboard under it. While a place's card, a list of places nearby or "all locations"
         // is up it goes back to the top, where those leave it.
@@ -463,7 +464,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 AnimatedVisibility(showResults && !searchAtBottom, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
                     ImmResults(engine, q) { q = "" }
                 }
-                AnimatedVisibility(!sheetMode && !showResults && q.isEmpty() && engine.nearbyKind == null && !tucked, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
+                AnimatedVisibility(engine.walk == null && !sheetMode && !showResults && q.isEmpty() && engine.nearbyKind == null && !tucked, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // your places (Home, Work...) always stay under the search bar; while you drive with no route, the suggestion and
                         // resume cards stay too and the rest folds away
@@ -2558,7 +2559,7 @@ private fun ParkedCard(engine: NavEngine) {
             Text(L.t("Parked {0}", ago) + (if (here != null) " · " + Geo.fmtDist(Geo.dist(here, spot), engine.imperial) else ""), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // walking directions in another maps app (Horizon Nav plans driving routes, and its own links would have started a drive)
-        ImmPill(L.t("Walk back"), { engine.walkTo(spot, L.t("Your car")) }, filled = true)
+        ImmPill(L.t("Walk back"), { engine.walkTo(spot, L.t("Your car"), car = true) }, filled = true)
         Box(Modifier.size(40.dp).clip(CircleShape).clickable { engine.prefs.put(PreferenceKeys.PARKED_SPOT, "") }, contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Close, L.t("Forget where you parked"), tint = c.sub, modifier = Modifier.size(22.dp))
         }

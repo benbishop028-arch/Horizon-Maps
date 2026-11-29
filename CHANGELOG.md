@@ -5,12 +5,12 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
-- Walk to where you were really going: when you drive to a car park near your destination, the arrival card now has Walk to <destination>, which opens walking directions from the car park in another maps app on your phone
+- Walk mode on the phone: when you drive to a car park near your destination, the arrival card has Walk to <destination>, and the Your car card's Walk back now walks you back to where you parked. Both stay in the app: a walking route with a line on the map, the next turn and how far it is, the minutes and distance left, and an End button; the map moves in closer, and it finishes by itself with "You've reached ..." when you get there (with Walk back from the destination). Walking routes come from your Mapbox token or TomTom key; with neither, or no signal, walking directions open in another maps app
 - Next services card: tap it to add the services as a stop on your way (it goes in its place among your other stops, and a small + shows it can be tapped)
 - New starting settings: Night brightness starts at 50%, the turn card colour is Match road signs, and the default zoom starts 4 steps further out (Settings › Map style › Default zoom). The heavier drawing now starts to suit the device: on a stronger one (about 4 GB of memory and six or more processor cores) Moonlight at night, Sun in its real place, rain and snow on the map and the real 3D model arrow start on; on a weaker one shadows, street lamps, 3D street furniture, building facades, 3D landmarks and 3D trees start off, the map starts in Lite detail and the arrow is the 3D arrow. Anything you have already set yourself stays as it is, and Reset in Default zoom goes back to the new starting zoom
 
 ### Fixed
-- Walk back to your car opened as a drive: on some phones Horizon Nav itself answered the walking request and started driving there. It now leaves itself out and opens the walking directions in another maps app, or says there is none on the phone
+- Walk back to your car opened as a drive: on some phones Horizon Nav itself answered the walking request and started driving there. Now it walks you there itself, or opens another maps app and never Horizon Nav
 
 ## 1.0.1085 — 29 Nov 2026
 
