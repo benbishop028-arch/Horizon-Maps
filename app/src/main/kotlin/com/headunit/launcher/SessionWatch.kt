@@ -100,7 +100,7 @@ object SessionWatch {
         prefs.put(PreferenceKeys.MAP_FPS, "30")
         for (k in listOf(PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.TERRAIN, PreferenceKeys.RAIN_EFFECTS,
             PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D, PreferenceKeys.MOONLIT, PreferenceKeys.SUN_REAL)) prefs.put(k, false)
-        if (prefs.s(PreferenceKeys.LOCATOR, "arrow") == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
+        if (prefs.locatorStyle() == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
         if (level >= 2) {
             if (prefs.s(PreferenceKeys.MAP_DETAIL, "full") == "full") prefs.put(PreferenceKeys.MAP_DETAIL, "lite")
             prefs.put(PreferenceKeys.MAP_RESOLUTION, "65")

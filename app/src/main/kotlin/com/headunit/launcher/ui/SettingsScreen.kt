@@ -406,7 +406,7 @@ private fun LightSection(prefs: Prefs) {
         SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong(), L.t("Like dusk, but from the moon: a low blue light with long soft shadows, in place of Mapbox's flat night light. The night sky and your colours stay"))
         if (prefs.b(PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()))
             SPercent(L.t("Moon strength"), L.t("How strongly the moon lights walls and casts shadows"), prefs, PreferenceKeys.MOON_STR, 0, 200, 100)
-        SToggle(prefs, L.t("Shadows"), PreferenceKeys.SHADOWS, true, L.t("Buildings and trees cast shadows. Off is also lighter work for a slow head unit"))
+        SToggle(prefs, L.t("Shadows"), PreferenceKeys.SHADOWS, com.headunit.launcher.DeviceClass.strong(), L.t("Buildings and trees cast shadows. Off is also lighter work for a slow head unit"))
         SToggle(prefs, L.t("Sun in its real place"), PreferenceKeys.SUN_REAL, com.headunit.launcher.DeviceClass.strong(), L.t("Light and shadows come from where the sun really is right now, and at night from the moon"))
         // (Overcast light is in Settings > Weather, with everything else the weather changes)
     }
@@ -463,12 +463,12 @@ private fun LightSection(prefs: Prefs) {
 /** Everything the weather changes, in one place: live weather and what it shows on the map, the light, advice, forecasts, radar. */
 @Composable
 private fun WeatherSection(prefs: Prefs) {
-    val live = prefs.b(PreferenceKeys.RAIN_EFFECTS, false)
+    val live = prefs.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong())
     val metKey = prefs.s(PreferenceKeys.METOFFICE_KEY, "").isNotBlank()
     SGroup(L.t("Live weather"), footer = if (metKey) L.t("Source: Met Office (key in Keys & accounts), Open-Meteo if it fails.")
         else L.t("Source: Open-Meteo. In the UK, a free Met Office key (Keys & accounts) is usually more accurate.")) {
         // (the key is still "rainfx": switching it on is what fetches the weather where you are, every 10 minutes)
-        SToggle(prefs, L.t("Live weather"), PreferenceKeys.RAIN_EFFECTS, false, L.t("Checks the weather where you are every 10 minutes, for everything below"))
+        SToggle(prefs, L.t("Live weather"), PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong(), L.t("Checks the weather where you are every 10 minutes, for everything below"))
         if (live) {
             SToggle(prefs, L.t("Rain on the map"), PreferenceKeys.WX_RAIN, true, L.t("Rain falling on the map, heavier in a downpour or storm"))
             SToggle(prefs, L.t("Snow on the map"), PreferenceKeys.WX_SNOW, true, L.t("Snow falling on the map"))
@@ -529,8 +529,8 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("3D street furniture")) {
         SToggle(prefs, L.t("3D street lamps, traffic lights and cameras"), "furniture3d", true, L.t("Real-size 3D models with lit lamps and lights (Full 3D). Off: the simpler badges and blocks"))
-        SToggle(prefs, L.t("Street lamps"), "lamps", true, if (prefs.b(PreferenceKeys.LAMPS, true)) L.t("Now: ") + engine.map.lampInfo() else null)
-        if (prefs.b(PreferenceKeys.LAMPS, true)) SSlider(L.t("Street lamp spacing"), prefs.s(PreferenceKeys.LAMPGAP, "40").toFloatOrNull() ?: 40f, 15f..120f, " m", reset = 40f) { prefs.put(PreferenceKeys.LAMPGAP, it.toString()) }
+        SToggle(prefs, L.t("Street lamps"), "lamps", com.headunit.launcher.DeviceClass.strong(), if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) L.t("Now: ") + engine.map.lampInfo() else null)
+        if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) SSlider(L.t("Street lamp spacing"), prefs.s(PreferenceKeys.LAMPGAP, "40").toFloatOrNull() ?: 40f, 15f..120f, " m", reset = 40f) { prefs.put(PreferenceKeys.LAMPGAP, it.toString()) }
     }
 }
 
@@ -539,7 +539,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
 @Composable
 private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Your arrow"), footer = L.t("Real 3D model: drawn in the map itself, lit and shadowed like the buildings (Full 3D only; otherwise the picture of the same shape is used). The 3D arrow and car are pictures of 3D shapes. The flat arrow is the lightest to draw on a slow unit.")) {
-        val loc = prefs.s(PreferenceKeys.LOCATOR, "arrow")
+        val loc = prefs.locatorStyle()
         val ctx = LocalContext.current
         val hasPic = prefs.s(PreferenceKeys.LOCATOR_IMAGE, "").isNotBlank() && java.io.File(ctx.filesDir, "locator.png").exists()
         val pickPic = rememberLocatorImagePicker { ok ->

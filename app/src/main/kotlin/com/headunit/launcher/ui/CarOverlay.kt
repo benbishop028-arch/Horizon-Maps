@@ -196,8 +196,8 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     OnChange(light.nightBright, light.dayBright, light.moon, light.moonStr, light.shadows, light.sunReal, light.overcast, light.weatherLight) { map.setLightOpts(light) }
     val logoCorner = prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr")
     OnChange(logoCorner) { map.setLogoCorner(logoCorner) }
-    val xFacades = prefs.b(PreferenceKeys.FACADES, true); val xLand = prefs.b(PreferenceKeys.LANDMARKS3D, true); val xPaths = prefs.b(PreferenceKeys.PATHS, true)
-    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, true); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
+    val xFacades = prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()); val xLand = prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()); val xPaths = prefs.b(PreferenceKeys.PATHS, true)
+    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, com.headunit.launcher.DeviceClass.strong()); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
     // (tap-to-select stays off on the car, as when the map is made)
     OnChange(xFacades, xLand, xPaths, xTerrain, xFurn, xClear) { map.setExtras(xFacades, xLand, xPaths, xTerrain, false, xFurn, xClear) }
     val xHd = hdRoadsWanted(prefs, prefs.s(PreferenceKeys.COUNTRYDETECTED, ""))
@@ -207,7 +207,7 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     // satellite didn't work)
     val satOn = prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free
     OnChange(b3d, satOn) { map.setView(satOn, b3d) }
-    val treesOn = prefs.b(PreferenceKeys.TREES, true)
+    val treesOn = prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong())
     OnChange(treesOn) { map.treesEnabled(treesOn) }
     val signalsOn = prefs.b(PreferenceKeys.SIGNALS, true)
     OnChange(signalsOn) { map.signalsEnabled(signalsOn) }

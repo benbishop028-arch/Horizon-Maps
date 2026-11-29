@@ -1693,7 +1693,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (every 10 minutes: showers come and go quicker than the 20 it used to be)
         // (a different key, or none any more: fetched again now, not in up to 10 minutes)
         val wxKey = prefs.s(PreferenceKeys.METOFFICE_KEY, "").trim()
-        if (prefs.b(PreferenceKeys.RAIN_EFFECTS, false) && (now - Weather.sharedAt > 10 * 60 * 1000L || wxKey != Weather.sharedKey)) {
+        if (prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong()) && (now - Weather.sharedAt > 10 * 60 * 1000L || wxKey != Weather.sharedKey)) {
             refreshWeather(cur)
         }
     }
@@ -4855,7 +4855,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch {
             try {
                 map.setMapDetail(if (want) (if (prefs.mapDetail() == "lightest") "lightest" else "lite") else prefs.mapDetail())
-                map.lampsEnabled(!want && prefs.b(PreferenceKeys.LAMPS, true))
+                map.lampsEnabled(!want && prefs.b(PreferenceKeys.LAMPS, DeviceClass.strong()))
                 map.setNoEffects(want)
             } catch (e: Exception) { }
         }

@@ -408,12 +408,12 @@ class CarNavSession : Session() {
         map.setLightOpts(com.headunit.launcher.lightOptsFrom(prefs))
         // (3D buildings and trees as set on the phone: the car's map used to keep them on whatever the setting, GitHub)
         map.setView(prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free, prefs.b(PreferenceKeys.BUILDINGS_3D, true))
-        map.treesEnabled(prefs.b(PreferenceKeys.TREES, true))
-        map.lampsEnabled(prefs.b(PreferenceKeys.LAMPS, true))
+        map.treesEnabled(prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong()))
+        map.lampsEnabled(prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong()))
         map.applyLampGap(prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0)
         map.setLogoCorner(prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr"))
-        map.setExtras(prefs.b(PreferenceKeys.FACADES, true), prefs.b(PreferenceKeys.LANDMARKS3D, true), prefs.b(PreferenceKeys.PATHS, true), prefs.b(PreferenceKeys.TERRAIN, false),
-            false, prefs.b(PreferenceKeys.FURNITURE3D, true), prefs.b(PreferenceKeys.CLEARVIEW, true))
+        map.setExtras(prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.PATHS, true), prefs.b(PreferenceKeys.TERRAIN, com.headunit.launcher.DeviceClass.strong()),
+            false, prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.CLEARVIEW, true))
         map.setHdRoads(com.headunit.launcher.hdRoadsWanted(prefs, prefs.s(PreferenceKeys.COUNTRYDETECTED, "")))
         val engine = NavEngine(app, prefs, map)
         // the car screen does the talking while it's connected, and shares the trip with the phone
@@ -439,7 +439,7 @@ class CarNavSession : Session() {
                 val p = Prefs(carContext.applicationContext)
                 holder.map?.setWeatherCode(code)
                 val shown = p.mapWeather(code)
-                holder.map?.setWeather(if (p.b(PreferenceKeys.RAIN_EFFECTS, false)) shown else null)
+                holder.map?.setWeather(if (p.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong())) shown else null)
                 holder.map?.setSky(if (p.b(PreferenceKeys.SKYWEATHER, true)) shown else null)
             } catch (e: Exception) { }
         }
