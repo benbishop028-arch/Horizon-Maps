@@ -99,7 +99,7 @@ object SessionWatch {
         prefs.put(PreferenceKeys.MAPFAST, false)
         prefs.put(PreferenceKeys.MAP_FPS, "30")
         for (k in listOf(PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.TERRAIN, PreferenceKeys.RAIN_EFFECTS,
-            PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D)) prefs.put(k, false)
+            PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D, PreferenceKeys.MOONLIT, PreferenceKeys.SUN_REAL)) prefs.put(k, false)
         if (prefs.s(PreferenceKeys.LOCATOR, "arrow") == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
         if (level >= 2) {
             if (prefs.s(PreferenceKeys.MAP_DETAIL, "full") == "full") prefs.put(PreferenceKeys.MAP_DETAIL, "lite")
@@ -250,7 +250,7 @@ object SessionWatch {
     fun report(ctx: Context): String {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         return buildString {
-            appendLine("Chip: ${Build.HARDWARE} / ${Build.BOARD}${if (Build.VERSION.SDK_INT >= 31) " / " + Build.SOC_MODEL else ""} · safer drawing step ${p.getInt(LEVEL, 0)} · fast map drawing: ${if (Prefs(ctx).b(PreferenceKeys.MAPFAST, true)) "on" else "off"}")
+            appendLine("Chip: ${Build.HARDWARE} / ${Build.BOARD}${if (Build.VERSION.SDK_INT >= 31) " / " + Build.SOC_MODEL else ""} · safer drawing step ${p.getInt(LEVEL, 0)} · ${if (DeviceClass.strong()) "strong" else "weaker"} device · fast map drawing: ${if (Prefs(ctx).b(PreferenceKeys.MAPFAST, true)) "on" else "off"}")
             p.getString(REPORT, null)?.let { appendLine(it) }
         }
     }

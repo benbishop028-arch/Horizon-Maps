@@ -403,11 +403,11 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
 private fun LightSection(prefs: Prefs) {
     if (prefs.mapSource() == "mapbox") SGroup(L.t("Light")) {
         SPercent(L.t("Night brightness"), L.t("How bright the whole night map is. 100% is Mapbox's own night light"), prefs, PreferenceKeys.NIGHT_BRIGHT, 30, 200, 50)
-        SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, true, L.t("Like dusk, but from the moon: a low blue light with long soft shadows, in place of Mapbox's flat night light. The night sky and your colours stay"))
-        if (prefs.b(PreferenceKeys.MOONLIT, true))
+        SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong(), L.t("Like dusk, but from the moon: a low blue light with long soft shadows, in place of Mapbox's flat night light. The night sky and your colours stay"))
+        if (prefs.b(PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()))
             SPercent(L.t("Moon strength"), L.t("How strongly the moon lights walls and casts shadows"), prefs, PreferenceKeys.MOON_STR, 0, 200, 100)
         SToggle(prefs, L.t("Shadows"), PreferenceKeys.SHADOWS, true, L.t("Buildings and trees cast shadows. Off is also lighter work for a slow head unit"))
-        SToggle(prefs, L.t("Sun in its real place"), PreferenceKeys.SUN_REAL, true, L.t("Light and shadows come from where the sun really is right now, and at night from the moon"))
+        SToggle(prefs, L.t("Sun in its real place"), PreferenceKeys.SUN_REAL, com.headunit.launcher.DeviceClass.strong(), L.t("Light and shadows come from where the sun really is right now, and at night from the moon"))
         // (Overcast light is in Settings > Weather, with everything else the weather changes)
     }
     SGroup(L.t("Map buttons"), footer = L.t("Map options is always there. Overview shows the whole route for a few seconds, then goes back to following you")) {

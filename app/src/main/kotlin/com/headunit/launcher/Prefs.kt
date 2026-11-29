@@ -554,6 +554,7 @@ class Prefs(ctx: Context) {
         }.also { RAW = it }
     }
     private val states get() = STATES
+    init { DeviceClass.init(ctx) }
 
     private companion object {
         val LOCK = Any()
