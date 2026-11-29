@@ -3403,7 +3403,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** How long the last route took to plan, for the problem report: "street 0.0 s, routes 1.8 s". */
     @Volatile private var lastPlanTiming = ""
 
+    /**
+     * The route choice for a destination a voice assistant sent ("Hey Google, navigate to …"): it waits for a tap on Start instead of
+     * counting down, so the other routes can be looked at (hands-free there's no time to tap before the countdown ended and the first
+     * route started by itself). Set by [voiceAsked] for the next route planned, cleared when navigation begins or the route ends.
+     */
+    var voiceHold by mutableStateOf(false)
+        private set
+    private var voiceAskedAt = 0L
+    /** A voice assistant has just sent a destination: the route planned for it next is held for a tap. */
+    fun voiceAsked() { voiceAskedAt = android.os.SystemClock.elapsedRealtime() }
+
     fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false) {
+        // (a re-plan of the same trip keeps what it was; a new destination is held only when it came from an assistant a moment ago)
+        if (!keepVia) { voiceHold = voiceAskedAt > 0L && android.os.SystemClock.elapsedRealtime() - voiceAskedAt < 60_000L && !startNow; voiceAskedAt = 0L }
         // (a drive somewhere ends any walk you're on)
         endWalk(); walkDone = null
         if (!keepVia) plainEndFor = null
@@ -3543,6 +3556,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun beginNavigation() {
         if (!previewing) return
+        voiceHold = false
         map.stopFly()
         previewing = false
         // where this trip started, for "Route back" when you arrive
@@ -3828,6 +3842,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     fun endRoute() {
+        voiceHold = false
         // (what ended a trip under way, for the problem report: a route that ends by itself, as on carlb051's Home button, #226)
         if (route != null && !previewing) try { RouteEnds.note(ctx, if (isCar) "car" else "phone", dest?.let { d ->
             // (which kind of place only: the report never carries places)

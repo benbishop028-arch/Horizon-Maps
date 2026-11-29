@@ -215,6 +215,8 @@ class CarNavSession : Session() {
                 // stop / Go here instead) rather than throwing the trip away. The Assistant offers to add it as a stop, and
                 // then sends the same plain "navigate" as for a new destination, so the app can't tell which was meant
                 val ask = !asStop && e.driving() && e.prefs.b(PreferenceKeys.CAR_TAPS_SEEN, false)
+                // (the route choice waits for a tap: hands-free there is no time to pick before a countdown starts the first route)
+                if (!asStop) e.voiceAsked()
                 android.util.Log.i("CarNav", "navigate intent: $raw stop=${t?.addStop} driving=${e.driving()} ask=$ask coords=${p != null}")
                 when {
                     // "add a stop at …" while driving (intent=add_a_stop): the next stop, keeping where you're going. It used to

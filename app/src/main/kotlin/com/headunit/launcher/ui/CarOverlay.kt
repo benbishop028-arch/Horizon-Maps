@@ -1123,9 +1123,9 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
     val progress = remember { Animatable(0f) }
     val autoStart = engine.prefs.b(PreferenceKeys.AUTO_START_ROUTE, true)
     val countdownSeconds = engine.prefs.i(PreferenceKeys.AUTO_START_SECONDS, 10).coerceIn(3, 30)
-    LaunchedEffect(engine.active, engine.routes, autoStart, countdownSeconds) {
+    LaunchedEffect(engine.active, engine.routes, autoStart, countdownSeconds, engine.voiceHold) {
         progress.snapTo(0f)
-        if (!autoStart) return@LaunchedEffect
+        if (!autoStart || engine.voiceHold) return@LaunchedEffect
         progress.animateTo(1f, tween(countdownSeconds * 1000, easing = LinearEasing))
         if (engine.previewing) engine.beginNavigation()
     }
@@ -1174,7 +1174,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(L.t(if (engine.demoNext) "Start demo drive" else if (side) "Start" else "Start navigation"), color = Color.White, fontSize = if (side) 15.sp else 17.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (autoStart) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * countdownSeconds).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+                Text(if (autoStart && !engine.voiceHold) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * countdownSeconds).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
             }
         }
