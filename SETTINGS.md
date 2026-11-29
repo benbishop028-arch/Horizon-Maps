@@ -1,16 +1,32 @@
 # Horizon Nav settings
 
-Every setting in the app, in the order it appears in **Settings**, with what it does. Names are the app's English names. You can
+Every setting in the app, in the order it appears in **Settings** (Basics first), with what it does. Names are the app's English names. You can
 also find any of them with the search box at the top of Settings.
 
 Some settings appear only in one edition: the Google Play edition (Horizon Maps) has no updater, donations or "Not showing in
 Android Auto?" help; the GitHub edition has no "Song and artwork".
 
-Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weather) · [On the map](#on-the-map) ·
+Contents: [Basics](#basics) · [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weather) · [On the map](#on-the-map) ·
 [Your arrow & route line](#your-arrow--route-line) · [Routes](#routes) · [Turn card & lanes](#turn-card--lanes) ·
 [Alerts](#alerts) · [Sound & voice](#sound--voice) · [While driving](#while-driving) · [Places & trips](#places--trips) ·
 [Fuel & charging](#fuel--charging) · [Offline maps](#offline-maps) · [Screen & sizes](#screen--sizes) ·
 [Android Auto](#android-auto) · [Performance](#performance) · [Keys & accounts](#keys--accounts) · [About & backup](#about--backup)
+
+---
+
+## Basics
+*Language and units*
+
+The things most people look for first.
+
+**Language**
+- **Language**: the whole app, directions and Android Auto. *Phone's language* uses English when the phone's isn't one of these. **Missing your language?** asks for it on GitHub.
+
+**Units**
+- **Distance and speed** (miles or km), **Clock** (12 / 24-hour, or follow the device), **Temperature**.
+- **Driving side**: right-hand drive (UK, cards on the left) or left-hand drive (US, Europe, screen mirrored).
+
+**Jump to**: shortcuts to *Day and night* (Map style), *Sound & voice*, *Offline maps*, *Keys & accounts* and *Android Auto*. They only open that page.
 
 ---
 
@@ -35,6 +51,7 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 **The map**
 - **Map source**: *Mapbox* (the 3D map), *TomTom* (TomTom's map in Horizon colours, needs a TomTom key) or *OpenStreetMap*. All need the Mapbox token, as Mapbox's engine draws them.
 - **Map detail**: *Full 3D* (buildings, landmarks, trees and shadows), *Lite* (flat buildings, no landmarks or shadows) or *Lightest* (Mapbox's simpler 2D map, for slow head units).
+- **Satellite** (not in the free Google Play edition): satellite pictures instead of the drawn map.
 - **Default zoom**: your zoom when not on a route. Or zoom with + and − on the map and tap *Make this my default*.
 - **Auto zoom**: zooms out at speed and in at junctions. Off keeps one steady zoom, which + and − still change.
 - **Footpaths and trails**: turn off for a cleaner driving map.
@@ -49,15 +66,12 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 - **Shadows**: buildings and trees cast shadows. Off is also lighter work for a slow head unit.
 - **Sun in its real place**: light and shadows come from where the sun really is right now (and the moon at night).
 
-**Map buttons**: which buttons show on the map (Compass, Report, and while navigating Sound, Other routes, Clean view and Overview). Map options is always there.
-
 **Map view**
 - **Tilt on a wide screen** / **on a tall screen** / **on Android Auto**: how steep the 3D view is on each kind of screen. Higher shows further ahead (more for a slow unit to draw).
 - **Flatten the map to 2D at turns**: the view eases down to a flat map at junctions and roundabouts, then tilts back up.
 - **Tilt with speed**: flatter when slow, a longer view at speed.
 - **Traffic overview when stopped**: after 30 seconds stopped, the map pulls back to a top-down view of the traffic round you.
 - **Circle the car when stopped**: instead, the camera slowly circles your car after you've been stopped a while (**Start after** 15 s, 30 s or 1 min; **Circling speed** slow or medium; **Direction**), and comes back round when you move off. More work for a slow head unit.
-- **Turn card colour**: the colour behind the next turn (the writing stays white), or *Match road signs*: the colour of the country's signs for the road you're on, motorway colour on motorways.
 
 **3D**
 - **Hill shading**: soft shading on hillsides, even on a flat map. Lighter work than 3D hills.
@@ -65,8 +79,6 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
 - **Tap to highlight**: tap a building to light it up; tap a shop or place, then hold on it to go there.
 
-**Sky and satellite**
-- **Satellite**: satellite pictures instead of the drawn map.
 - **Night sky in 3D**: twinkling stars above the horizon after dark.
 
 ## Weather
@@ -103,6 +115,8 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 **3D street furniture**
 - **3D street lamps, traffic lights and cameras**: real-size 3D models with lit lamps (Full 3D). Off shows simpler badges.
 - **Street lamps** and **Street lamp spacing**.
+
+**Map buttons**: which buttons show on the map (Compass, Report, and while navigating Sound, Other routes, Clean view and Overview). Map options is always there.
 
 ## Your arrow & route line
 *Arrow or car, colours, route look*
@@ -151,6 +165,7 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 *Signs, lanes, trip card, arriving*
 
 **Turn card**
+- **Turn card colour**: the colour behind the next turn (the writing stays white), or *Match road signs*: the colour of the country's signs for the road you're on, motorway colour on motorways.
 - **Road signs on the turn card**: the road number and the exit number as small signs.
 - **Living turn card**: grows and glows as the turn gets close.
 - **Lane guidance on the turn card**, and **Lane guidance style**: a big lane picture before junctions with two or more lanes, or the small lane strip at every junction.
@@ -223,19 +238,20 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 *Spoken directions and volume*
 
 **Directions**
-- **Language**: the whole app, directions and Android Auto. *Phone's language* uses English when the phone's isn't one of these. **Missing your language?** asks for it on GitHub.
 - **Spoken guidance**: all, or alerts only (cameras, limits and hazards, no turn-by-turn), or off.
 - **Say road names**: off gives just "In 200 metres, turn left".
 - **Landmarks in directions**: "At the traffic lights, turn right" when the turn is at lights or a stop sign.
 - **Smarter directions**: junction numbers and sign destinations, the next move when it follows straight after, and fewer early prompts on roads you drive a lot.
 
 **Voice and volume**
+- **Voice and language**: the system text-to-speech voice.
+- **Volume**, **Chime volume** (beeps compared with the voice), **Voice boost** (louder than the music; turn it up a little at a time).
+
+**Voice not working?**
 - **Voice channel**: if you hear the beeps but not the voice, choose *Media* (some head units don't play the navigation channel). If the voice shares the music's volume, try *Notification*, *Alarm* or *Ringtone*.
 - **Voice comes out of**: *Phone speaker* keeps directions on the phone while music plays over Bluetooth (not for Android Auto).
 - **Pause the music for the voice**: stops the music instead of lowering it.
 - **Play the voice like the chimes**: turn on if the music is lowered for the beeps but not for the voice.
-- **Voice and language**: the system text-to-speech voice.
-- **Volume**, **Chime volume** (beeps compared with the voice), **Voice boost** (louder than the music; turn it up a little at a time).
 
 ## While driving
 *Road name, tunnels, media, locking*
@@ -313,7 +329,7 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 - **Towns and villages**: place names for searching offline.
 
 ## Screen & sizes
-*Brightness, sizes, speed, card positions, units*
+*Brightness, sizes, speed, card positions*
 
 **Screen**
 - **Full screen**: hides the status and navigation bars. Turn off if your head unit's own bar (climate, home button) gets covered.
@@ -334,12 +350,13 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 **Card positions**
 - Where the **Turn card**, **Trip card** and **Speedometer** go.
 
-**Units**
-- **Distance and speed** (miles or km), **Clock** (12 / 24-hour, or follow the device), **Temperature**.
-- **Driving side**: right-hand drive (UK, cards on the left) or left-hand drive (US, Europe, screen mirrored). *Automatic* follows the country you're in.
 
 ## Android Auto
 *Car-screen sizes and setting it up*
+
+**Setting it up**
+- **Android Auto settings** and **Android Auto app info** (to force stop it after changing its settings).
+- **Not showing in Android Auto?** (GitHub edition): turn on *Unknown sources* in Android Auto's Developer settings, force stop Android Auto and reconnect, or install with the free AAEnabler app. Android Auto's own microphone may not reach apps from outside Google Play: use the app's search button instead.
 
 - **Button size**: the buttons on the trip card.
 - **Cool running**: for phones that get hot. 30 frames a second, a flatter map and no rain or lamp effects. *Automatic* turns it on when the phone reports it's getting hot.
@@ -357,12 +374,11 @@ Contents: [Map style](#map-style) · [Light & 3D](#light--3d) · [Weather](#weat
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the Overall size.
 - **Overall size on the car screen**, **Speedometer and speed-limit sign size**, **Speed-limit sign size** (also the upcoming limit and the limit pop-up), and **Advanced car-screen sizes** (card, turn arrow, turn card width and height, buttons, bar height, text, navigation arrow, road name). Once the turn card's own sizes are set, Overall size no longer changes the turn card; back at 100% it follows Overall size again.
 
-**Setting it up**
-- **Android Auto settings** and **Android Auto app info** (to force stop it after changing its settings).
-- **Not showing in Android Auto?** (GitHub edition): turn on *Unknown sources* in Android Auto's Developer settings, force stop Android Auto and reconnect, or install with the free AAEnabler app. Android Auto's own microphone may not reach apps from outside Google Play: use the app's search button instead.
 
 ## Performance
 *Smoothness on slower head units, demo*
+
+**Slow head unit? Try these** (Mapbox map): jumps to *Map detail*, *Shadows* and *3D hills and valleys*, the three settings that help most.
 
 - **Map sharpness**: *Full*, *Balanced*, *Light* or *Lowest*. Lower draws fewer pixels, for a slow head unit.
 - **Frame rate**: *Auto* starts at 30 and steps down when the head unit can't keep up, so the map moves evenly.
