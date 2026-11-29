@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Fixed
+- Roundabout picture in the "Then at the roundabout…" line pointed the wrong way: the small picture for a roundabout coming straight after a turn was drawn from the general left/right/ahead of the manoeuvre. It now points where that exit really leaves the roundabout, as the big arrow does
 - Update said "Verification failed": when a new version has only just been published, GitHub can briefly hold the new app file next to the old checksum (or the other way round), so the downloaded file failed its check. The app now asks again for the matching checksum, and tries the download once more a little later, before giving up
 
 ## 1.0.1096 — 29 Nov 2026
