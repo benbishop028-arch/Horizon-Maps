@@ -412,7 +412,7 @@ class CarNavSession : Session() {
         map.lampsEnabled(prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong()))
         map.applyLampGap(prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0)
         map.setLogoCorner(prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr"))
-        map.setExtras(prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.PATHS, true), prefs.b(PreferenceKeys.TERRAIN, com.headunit.launcher.DeviceClass.strong()),
+        map.setExtras(prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.PATHS, true), prefs.b(PreferenceKeys.TERRAIN, false),
             false, prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.CLEARVIEW, true))
         map.setHdRoads(com.headunit.launcher.hdRoadsWanted(prefs, prefs.s(PreferenceKeys.COUNTRYDETECTED, "")))
         val engine = NavEngine(app, prefs, map)

@@ -197,7 +197,7 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     val logoCorner = prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr")
     OnChange(logoCorner) { map.setLogoCorner(logoCorner) }
     val xFacades = prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()); val xLand = prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()); val xPaths = prefs.b(PreferenceKeys.PATHS, true)
-    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, com.headunit.launcher.DeviceClass.strong()); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
+    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
     // (tap-to-select stays off on the car, as when the map is made)
     OnChange(xFacades, xLand, xPaths, xTerrain, xFurn, xClear) { map.setExtras(xFacades, xLand, xPaths, xTerrain, false, xFurn, xClear) }
     val xHd = hdRoadsWanted(prefs, prefs.s(PreferenceKeys.COUNTRYDETECTED, ""))
