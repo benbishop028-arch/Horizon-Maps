@@ -48,14 +48,27 @@ async function session(req, env) {
     plus = await subscriptionActive(env, token);
     checked = true;
   }
-  const mapbox = await mapboxToken(env, plus ? PLUS_SCOPES : FREE_SCOPES);
-  const out = { mapbox, expiresIn: HOUR, plus, checked };
+  const { token: mapbox, expiresIn } = await mapboxToken(env, plus ? PLUS_SCOPES : FREE_SCOPES);
+  const out = { mapbox, expiresIn, plus, checked };
   if (plus) out.session = await sign(env, install, Math.floor(Date.now() / 1000) + HOUR);
   return json(out);
 }
 
 // an hour-long public token, made from the account's secret token (Mapbox's temporary tokens can't last longer than an hour)
+// Everyone with the same scopes can share one: it is made once and handed out for 20 minutes (so thousands of phones asking cost
+// Mapbox a few token requests an hour, not one each), and the app is told how long that copy has left.
+const mapboxCache = new Map();
 async function mapboxToken(env, scopes) {
+  const key = scopes.join(",");
+  const now = Math.floor(Date.now() / 1000);
+  const hit = mapboxCache.get(key);
+  if (hit && hit.reuseUntil > now) return { token: hit.token, expiresIn: Math.max(300, hit.expires - now) };
+  const made = await newMapboxToken(env, scopes);
+  mapboxCache.set(key, { token: made.token, expires: now + HOUR, reuseUntil: now + 20 * 60 });
+  return { token: made.token, expiresIn: HOUR };
+}
+
+async function newMapboxToken(env, scopes) {
   const expires = new Date(Date.now() + HOUR * 1000).toISOString();
   const r = await fetch(`https://api.mapbox.com/tokens/v2/${env.MAPBOX_USER}?access_token=${env.MAPBOX_SECRET}`, {
     method: "POST",
@@ -63,7 +76,7 @@ async function mapboxToken(env, scopes) {
     body: JSON.stringify({ expires, scopes }),
   });
   if (!r.ok) throw new Error("Mapbox token: HTTP " + r.status);
-  return (await r.json()).token;
+  return { token: (await r.json()).token };
 }
 
 // ------------------------------------------------------------------ Google Play: is this subscription paid up?
@@ -72,10 +85,14 @@ async function subscriptionActive(env, purchaseToken) {
   const access = await googleAccessToken(env);
   const r = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`,
     { headers: { authorization: "Bearer " + access } });
-  if (!r.ok) return false;
+  // Only a token Google says it doesn't know means "no subscription". Any other problem (Google busy, the service account not set
+  // up yet) is an error, so the app keeps what it had instead of switching a paying person's Plus off.
+  if (r.status === 400 || r.status === 404 || r.status === 410) return false;
+  if (!r.ok) throw new Error("Google Play check: HTTP " + r.status);
   const s = await r.json();
-  const okState = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"].includes(s.subscriptionState);
-  const okProduct = (s.lineItems || []).some(li => li.productId === PRODUCT && (!li.expiryTime || Date.parse(li.expiryTime) > Date.now()));
+  // (a subscription that has been cancelled, so it won't renew, still works until the end of what was paid for: the expiry check below)
+  const okState = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"].includes(s.subscriptionState);
+  const okProduct = (s.lineItems || []).some(li => li.productId === PRODUCT && (li.expiryTime ? Date.parse(li.expiryTime) > Date.now() : s.subscriptionState !== "SUBSCRIPTION_STATE_CANCELED"));
   return okState && okProduct;
 }
 

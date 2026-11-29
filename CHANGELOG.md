@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1083 — 29 Nov 2026
+
 ### Improved
 - All the map colour sets on the TomTom and OpenStreetMap maps: besides Horizon, Twilight and Custom, Settings › Map › Colours now also offers Faded, Grey, Ember, Mono Night, Forest, Arctic, High Contrast, Sepia, Neon, Pastel and Match my car there, as on Mapbox's map. Each one recolours the map's ground, water, parks, roads, buildings and names; the route, warnings and your car keep their own colours
 - Horizon colours on the TomTom and OpenStreetMap maps now match Mapbox's: at night Horizon is slate blue there too, as on Mapbox's map, where it used to be the same deep purple-blue as Twilight. The day colours are unchanged, and Twilight stays as it was on every map
