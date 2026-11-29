@@ -167,6 +167,17 @@ class NavService : Service() {
          */
         fun update(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean) {
             if (!running) return
+            // (posted on a thread of its own, and skipped while the last post is still going: the system's notification service can
+            // stall for seconds on a hot phone, and called from the car screen's tick that froze the whole screen, Dotancom #489)
+            if (!posting.compareAndSet(false, true)) return
+            try { postExec.execute { try { updateNow(ctx, t, eta, imperial, left, roundaboutClockwise, on) } finally { posting.set(false) } } }
+            catch (e: Throwable) { posting.set(false) }
+        }
+
+        private val postExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nav-notify").apply { isDaemon = true } }
+        private val posting = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        private fun updateNow(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean) {
             try {
                 val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (!on || t == null) {

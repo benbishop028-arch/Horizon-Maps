@@ -1586,11 +1586,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** When the phone's own GPS last gave a position. */
     @Volatile private var phoneGpsAt = 0L
     /**
-     * The car sends its position less than about once every 2 seconds. Some cars send one only every 5 seconds or so, and each
+     * The car sends its position less than about once every 3.5 seconds. Some cars send one only every 5 seconds or so, and each
      * one held the phone's once-a-second GPS back for 5 seconds, so the arrow jumped along every 5 seconds on Android Auto
      * (nazfalas, #483). Then the phone's GPS is used while it's coming in, and the car's only when the phone's stops.
      */
-    private fun carFeedSlow() = carGapMs > 2000L
+    private fun carFeedSlow() = carGapMs > 3500L
+    /** The car's last position, to check the phone's against (the two must agree before the phone's is used instead). */
+    @Volatile private var lastCarPos: LL? = null
     fun onCarLocation(location: Location) {
         if (!isCar) return
         // Settings › Android Auto › Use the car's GPS: off, only the phone's GPS is used (some cars give a slow feed or a wrong
@@ -1600,6 +1602,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (a long gap, such as a tunnel, counts as 10 s, so the average comes back down soon after)
         if (carLocationAt > 0L) { val g = (now - carLocationAt).coerceIn(0L, 10_000L); carGapMs = if (carGapMs == 0L) g else (carGapMs * 3 + g) / 4 }
         carLocationAt = now
+        lastCarPos = LL(location.latitude, location.longitude)
         if (carFeedSlow() && now - phoneGpsAt < 3000L) return
         val copy = Location(location).apply { provider = LocationManager.GPS_PROVIDER }
         handleLocation(copy, false)
@@ -1615,9 +1618,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix (unless the car's are slow:
         // then the phone's GPS positions are used, never its rough network ones)
         val now = System.currentTimeMillis()
-        val phoneGps = l.provider == LocationManager.GPS_PROVIDER
-        if (phoneGps) phoneGpsAt = now
-        if (isCar && now - carLocationAt < 5000L && !(phoneGps && carFeedSlow())) return
+        // the phone's GPS stands in for a slow car feed only when it's a good fix that agrees with where the car says it is (a phone on
+        // a hot dashboard, or one with a rough fix, used to pull the arrow off the road, Dotancom #489)
+        val phoneGps = l.provider == LocationManager.GPS_PROVIDER && l.hasAccuracy() && l.accuracy <= 25f &&
+            (lastCarPos?.let { Geo.dist(it, LL(l.latitude, l.longitude)) < 60.0 } ?: true)
+        val usePhone = phoneGps && carFeedSlow()
+        if (usePhone) phoneGpsAt = now
+        if (isCar && now - carLocationAt < 5000L && !usePhone) return
         handleLocation(l, false)
     }
     // Android 10 and older have no built-in versions of these: without them the app crashed as soon as GPS was switched off or on
@@ -2028,8 +2035,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val list = withContext(Dispatchers.IO) {
                 // OpenStreetMap first: it has the prices, opening hours and spaces where they're mapped; TomTom or Mapbox if it finds none
                 val osm = try { if (online()) Overpass.nearby("parking", d.pos, 700) else emptyList() } catch (e: Exception) { emptyList() }
-                (osm.takeIf { it.isNotEmpty() } ?: (if (hasOnline && online()) try { netPoiNearby("parking", d.pos, 700) } catch (e: Exception) { null } else null) ?: emptyList())
-                    .map { it.copy(dist = Geo.dist(d.pos, it.place.pos)) }.filter { it.dist < 800.0 }.sortedBy { it.dist }.take(3)
+                // (car parks with no name in OpenStreetMap showed as just "Car park", three times over, Dotancom #490: when some have no
+                // name, TomTom's or Mapbox's list is asked too and its named ones are used first)
+                val bare = L.t("Car park")
+                fun unnamed(n: Nearby) = n.place.name.isBlank() || n.place.name == "Car park" || n.place.name == bare
+                val net = if (hasOnline && (osm.isEmpty() || osm.any { unnamed(it) })) try { if (online()) netPoiNearby("parking", d.pos, 700) else null } catch (e: Exception) { null } else null
+                val all = (osm + (net ?: emptyList())).map { it.copy(dist = Geo.dist(d.pos, it.place.pos)) }.filter { it.dist < 800.0 }.sortedBy { it.dist }
+                val out = ArrayList<Nearby>()
+                // (one car park mapped by both: the named one, not both)
+                for (n in all.filter { !unnamed(it) } + all.filter { unnamed(it) }) if (out.none { o -> Geo.dist(o.place.pos, n.place.pos) < 40.0 }) out += n
+                out.sortedWith(compareBy<Nearby>({ unnamed(it) }, { it.dist })).take(3)
             }
             if (route === r && dest === d) {
                 parkingNear = list

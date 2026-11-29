@@ -9,6 +9,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Next services card: tap it to add the services as a stop on your way (it goes in its place among your other stops, and a small + shows it can be tapped)
 
 ### Fixed
+- Arrow off the road on Android Auto after the last update: the phone's own GPS now stands in for a slow car feed only when the car sends a position less often than every 3.5 seconds, the phone's fix is a good one (within 25 m), and it agrees with where the car says it is; otherwise the car's position is used, as before (thanks to Dotancom, #489)
+- Screen freezes on Android Auto: the turn notification is now posted on a thread of its own, so a slow phone no longer freezes the car screen while the system catches up (thanks to Dotancom, #489)
+- Car parks shown only as "Car park": when OpenStreetMap has no name for some of the car parks near your destination, TomTom's or Mapbox's list is asked too, and the named ones come first (thanks to Dotancom, #490)
 - Arrive on your side of the road only where it matters: on a quiet street (a residential road, signed under about 40 mph and with no route number) the route no longer goes up the road to turn round just to put your destination on the kerb side. It is planned plainly to the door, and if you are level with the destination while the route still goes on past it, it is planned again once from there. Main roads, motorways and dual carriageways keep arriving on your side, as before
 - Walk back to your car opened as a drive: on some phones Horizon Nav itself answered the walking request and started driving there. Now it walks you there itself, or opens another maps app and never Horizon Nav
 
