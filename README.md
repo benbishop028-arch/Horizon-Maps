@@ -8,6 +8,8 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 
 🔌 **[Using Horizon from other apps](INTEGRATION.md)**: for launcher and app developers: starting navigation and showing the next turn.
 
+📘 **[Follow Horizon on Facebook](https://www.facebook.com/share/1A3uRerwsQ/)**: news, updates and questions.
+
 💙 **[Support development](https://www.paypal.me/BBishop462)**: totally optional. The app stays free.
 
 ---
