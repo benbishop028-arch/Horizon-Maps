@@ -2957,13 +2957,15 @@ internal fun BadgedLine(text: String, badges: Boolean, size: androidx.compose.ui
 private fun MapBrightRow(p: com.headunit.launcher.Prefs, night: Boolean) {
     val c = LocalVw.current
     val key = if (night) PreferenceKeys.NIGHT_BRIGHT else PreferenceKeys.DAY_BRIGHT
-    val lo = if (night) 30f else 50f; val hi = if (night) 200f else 150f
-    var v by remember(key) { mutableStateOf(p.i(key, if (night) 50 else 100).toFloat().coerceIn(lo, hi)) }
+    // (night: the stored 80 is shown as 100%, so the figures here are in those percentages, 40 to 250)
+    val ref = if (night) 80f else 100f
+    val lo = if (night) 40f else 50f; val hi = if (night) 250f else 150f
+    var v by remember(key) { mutableStateOf((p.i(key, if (night) 80 else 100) * 100f / ref).coerceIn(lo, hi)) }
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.BrightnessLow, null, tint = c.sub, modifier = Modifier.size(22.dp))
         androidx.compose.material3.Slider(
             value = v, onValueChange = { v = it }, valueRange = lo..hi,
-            onValueChangeFinished = { p.put(key, (Math.round(v / 5f) * 5).coerceIn(lo.toInt(), hi.toInt())) },
+            onValueChangeFinished = { p.put(key, Math.round((Math.round(v / 5f) * 5) * ref / 100f).coerceIn(if (night) 30 else 50, if (night) 200 else 150)) },
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = c.accent, inactiveTrackColor = c.tile),
         )

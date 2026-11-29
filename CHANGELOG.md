@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Night brightness: it now starts a little brighter, and the slider's 100% is that new normal night light (what used to be 80%), so the slider goes from 40% to 250%. If you had set your own night brightness, the map looks exactly as it did; only the percentage shown for it is different (Settings › Light & 3D, the map's brightness control and the custom colours)
+
 ### Fixed
 - Demo drive time left and arrival time: when you skip ahead or play at 2x or 4x, the time left now follows the distance left straight away instead of lagging behind by minutes (it said 7 minutes with 0.3 miles to go)
 - Speed limit changing late on the car screen: on Android Auto the new limit is now looked for further ahead (about 1.5 to 3 seconds at your speed, up to 45 m), so the sign changes as you reach the new limit instead of after it (thanks to timblr1989, #494)
