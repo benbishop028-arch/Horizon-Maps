@@ -4089,8 +4089,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!limitsOn()) return
         val secs = r.limits
         if (secs.isEmpty()) { clearRouteLimitIfNeeded(); return }
-        // a few metres ahead, to make up for the GPS being about a second behind
-        val at = prog + min(max(p.speed, 0.0) * 0.8, 20.0)
+        // a few metres ahead, to make up for the GPS being about a second behind. On the car screen more: the car's position comes
+        // every second or two and the picture is a moment late reaching the screen, so the new limit showed well after the sign (timblr1989, #494)
+        val lead = if (isCar) 1.5 + min(carGapMs / 2000.0, 1.5) else 0.8
+        val at = prog + min(max(p.speed, 0.0) * lead, if (isCar) 45.0 else 20.0)
         var lo = 0; var hi = secs.size - 1; var hit: LimitSec? = null
         while (lo <= hi) {
             val m = (lo + hi) ushr 1

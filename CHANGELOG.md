@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Fixed
+- Speed limit changing late on the car screen: on Android Auto the new limit is now looked for further ahead (about 1.5 to 3 seconds at your speed, up to 45 m), so the sign changes as you reach the new limit instead of after it (thanks to timblr1989, #494)
+
 ## 1.0.1100 — 29 Nov 2026
 
 ### Fixed
