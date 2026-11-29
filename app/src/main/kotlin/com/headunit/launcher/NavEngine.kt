@@ -3744,7 +3744,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     private var plainEndFor: LL? = null
 
-    private fun reroute() {
+    /** [silent]: no "Rerouting…" message (the re-plan from beside a destination on a quiet street, which should just tidy the end). */
+    private fun reroute(silent: Boolean = false) {
         val d = dest ?: return
         if (rerouting || fix == null) return
         if (System.currentTimeMillis() - lastReroute < 4000) return
@@ -3753,7 +3754,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         syncRoutePrefs(fix?.pos, d.pos); faster = null
         // the new route's alternatives are looked for half a minute after it's found, not the usual couple of minutes
         lastFasterCheck = System.currentTimeMillis() - 90_000L
-        toast(L.t("Rerouting…"), 2500)
+        if (!silent) toast(L.t("Rerouting…"), 2500)
         // the one asked for a moment ago, as you started to leave the route, if it's recent and from near here
         val pre = preReroute?.takeIf { System.currentTimeMillis() - preRerouteAt < 10_000L && preRerouteFrom?.let { p -> fix?.let { Geo.dist(p, it.pos) < 120.0 } } == true }
         if (pre == null) preReroute?.cancel()
@@ -7370,7 +7371,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (not on a main road, motorway or dual carriageway, where arriving on your side still matters)
         if (dNow != null && f0 != null && simMode == 0 && !rerouting && plainEndFor == null && r.from == "mapbox" && prefs.b(PreferenceKeys.ARRIVE_SIDE, true) && f0.speed < 12.0 && MapboxRest.quietEnd(r)) {
             val straight = Geo.dist(f0.pos, dNow.pos)
-            if (straight < 35.0 && rem > 120.0 && rem > 2.5 * straight + 60.0) { plainEndFor = dNow.pos; reroute() }
+            if (straight < 35.0 && rem > 120.0 && rem > 2.5 * straight + 60.0) { plainEndFor = dNow.pos; reroute(silent = true) }
         }
         val atDoor = f0 != null && dNow != null && Geo.dist(f0.pos, dNow.pos) < 40.0 && f0.speed <= 1.5 && simMode == 0
         if (!atDoor) atDoorSince = 0L else if (atDoorSince == 0L) atDoorSince = nowP
