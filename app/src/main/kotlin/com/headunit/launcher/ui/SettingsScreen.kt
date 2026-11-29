@@ -344,9 +344,10 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
     }
     val mapboxMap = prefs.mapSource() == "mapbox"
     SGroup(L.t("Colours and lettering")) {
-        // TomTom and OpenStreetMap: Horizon, Twilight or your own colours
-        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (!mapboxMap && it !in setOf("horizon", "twilight", "custom")) "horizon" else it }
-        MapColoursPicker(shown, only = if (mapboxMap) null else setOf("horizon", "twilight", "custom")) { picked ->
+        // TomTom and OpenStreetMap: every set but Mapbox's own colours (which are Mapbox's map as it comes)
+        val otherMaps = setOf("horizon", "twilight", "faded", "grey", "ember", "mono", "forest", "arctic", "contrast", "sepia", "neon", "pastel", "car", "custom")
+        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (!mapboxMap && it !in otherMaps) "horizon" else it }
+        MapColoursPicker(shown, only = if (mapboxMap) null else otherMaps) { picked ->
             val now = shown
             // Custom starts as exactly the theme you had (nothing changes until you change something)
             if (picked == "custom" && now != "custom") {

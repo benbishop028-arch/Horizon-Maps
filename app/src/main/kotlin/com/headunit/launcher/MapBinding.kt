@@ -566,7 +566,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setCarTint(hex: String, pct: Int) {
         if (hex == carTint && pct == carTintStr) return
         carTint = hex; carTintStr = pct.coerceIn(0, 100)
-        if (colours == "car" && !satellite) ThemeLut.lut("car", carTint, carTintStr)?.let { setBase("theme-data", Value.valueOf(it)) }
+        if (colours == "car" && !satellite && !slotsOn) style?.let { st -> try { recolourClassic(st) } catch (e: Throwable) { } }
+        else if (colours == "car" && !satellite) ThemeLut.lut("car", carTint, carTintStr)?.let { setBase("theme-data", Value.valueOf(it)) }
     }
 
     // ---- Light and weather (Settings > Map look > Light and weather) ----
@@ -697,6 +698,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Horizon or Twilight: the two sets of the app's own colours (they differ only in the night tint). */
     private fun hzFamily() = colours == "horizon" || colours == "twilight"
     private fun twilight() = colours == "twilight"
+    /** The other colour themes, painted colour by colour on the TomTom and OpenStreetMap maps. */
+    private fun classicThemed() = colours in ThemeLut.classicIds
     /** The ground's two ends: Twilight from a deep violet-blue to a pale lavender; Horizon the same brightness in slate blue with a touch of purple. */
     private fun landDark() = if (twilight()) 0x3F3A66 else 0x37475F
     private fun landLight() = if (twilight()) 0xEAE4FF else 0xE4EDFB
@@ -2673,7 +2676,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val dayLook = !nightStyle
         bubImgs.clear(); laneImgs.clear()
         // the classic map in the Horizon colours
-        if (!slotsOn && (hzFamily() || recolourBase || (customOn && !isMapboxStyle(wantedStyle)))) try { recolourClassic(st) } catch (e: Throwable) { }
+        if (!slotsOn && (hzFamily() || classicThemed() || recolourBase || (customOn && !isMapboxStyle(wantedStyle)))) try { recolourClassic(st) } catch (e: Throwable) { }
         // Standard's newer settings are set once it's loaded (so a style that doesn't know one can't stop the map loading)
         if (!satellite) {
             setBase("show3dObjects", Value.valueOf(buildings3d && MapStylePolicy.supportsFullDetailFeatures(mapDetail)))
@@ -3042,7 +3045,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // the Horizon colours' own 3D buildings
             try {
                 if (st.styleLayerExists("dl-building-3d")) st.setStyleLayerProperty("dl-building-3d", "visibility", Value.valueOf(if (b3d) "visible" else "none"))
-                else if (b3d && hzFamily()) recolourClassic(st)
+                else if (b3d && (hzFamily() || classicThemed())) recolourClassic(st)
             } catch (e: Throwable) { }
         }
     }
@@ -3132,28 +3135,31 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // Custom colours (Settings > Map) on the TomTom and OpenStreetMap maps: the parts picked there replace the Horizon colours
         val own = if (isMapboxStyle(wantedStyle)) emptyMap() else customSpec()?.colours ?: emptyMap()
         // Horizon at night is slate blue, as on Mapbox's map; Twilight (and the day colours, which are the same) keep the deeper purple-blue
-        val slate = dark && colours == "horizon"
+        val slate = dark && colours != "twilight"
         fun nt(violet: String, slateBlue: String) = if (slate) slateBlue else violet
-        val land = own["land"] ?: if (dark) nt("#2D3358", "#303D55") else "#F4F2EE"
-        val water = own["water"] ?: if (dark) "#2A6682" else "#AADAF5"
-        val park = own["green"] ?: if (dark) "#2E5C5E" else "#CDEBC4"
-        val bld = own["buildings"] ?: if (dark) nt("#454C78", "#495874") else "#E7E5E1"
+        // the other themes (Ember, Mono Night, Arctic...): each colour as that theme shows it
+        val themed = classicThemed()
+        fun th(hex: String) = if (themed) ThemeLut.recolour(colours, hex, carTint, carTintStr) else hex
+        val land = th(own["land"] ?: if (dark) nt("#2D3358", "#303D55") else "#F4F2EE")
+        val water = th(own["water"] ?: if (dark) "#2A6682" else "#AADAF5")
+        val park = th(own["green"] ?: if (dark) "#2E5C5E" else "#CDEBC4")
+        val bld = th(own["buildings"] ?: if (dark) nt("#454C78", "#495874") else "#E7E5E1")
         // (by day the original made road fills 20% darker after painting them white: #CCCCCC)
-        val roadFill = own["roads"] ?: if (dark) nt("#464E7C", "#4A5B78") else "#CCCCCC"
-        val roadCase = if (dark) nt("#262B4B", "#293448") else "#DCDAD5"
-        val hwyFill = own["main"] ?: if (dark) nt("#5E67A0", "#63779B") else "#CCCCCC"
-        val hwyCase = if (dark) nt("#2B3052", "#2E394F") else "#CFCCC6"
-        val rail = if (dark) nt("#454C70", "#48566D") else "#D2D0CB"
-        val text = if (dark) nt("#C9CEE8", "#CBD5E6") else "#5F6368"
-        val halo = if (dark) nt("#2D3358", "#303D55") else "#FFFFFF"
-        val roadText = if (dark) nt("#D3D8F0", "#D5DFEE") else "#3E4459"
-        val roadHalo = if (dark) nt("#252A48", "#283245") else "#F4F6FB"
+        val roadFill = th(own["roads"] ?: if (dark) nt("#464E7C", "#4A5B78") else "#CCCCCC")
+        val roadCase = th(if (dark) nt("#262B4B", "#293448") else "#DCDAD5")
+        val hwyFill = th(own["main"] ?: if (dark) nt("#5E67A0", "#63779B") else "#CCCCCC")
+        val hwyCase = th(if (dark) nt("#2B3052", "#2E394F") else "#CFCCC6")
+        val rail = th(if (dark) nt("#454C70", "#48566D") else "#D2D0CB")
+        val text = th(if (dark) nt("#C9CEE8", "#CBD5E6") else "#5F6368")
+        val halo = th(if (dark) nt("#2D3358", "#303D55") else "#FFFFFF")
+        val roadText = th(if (dark) nt("#D3D8F0", "#D5DFEE") else "#3E4459")
+        val roadHalo = th(if (dark) nt("#252A48", "#283245") else "#F4F6FB")
         val parkWords = listOf("park", "green", "forest", "wood", "grass", "vegetation", "nature", "garden", "golf", "cemetery", "recreation", "pitch", "meadow", "scrub", "farm")
         val roadWords = listOf("road", "street", "motorway", "trunk", "highway", "primary", "secondary", "tertiary", "residential", "service", "link", "ramp", "track", "bridge", "tunnel", "path", "pedestrian", "transportation")
         val hwyWords = listOf("motorway", "trunk", "highway", "freeway", "expressway")
         val greenKinds = "[\"grass\",\"wood\",\"forest\",\"park\",\"garden\",\"meadow\",\"scrub\",\"heath\",\"farmland\",\"farm\",\"orchard\",\"vineyard\",\"recreation_ground\",\"recreation\",\"pitch\",\"golf_course\",\"golf\",\"cemetery\",\"nature_reserve\",\"village_green\",\"allotments\",\"common\",\"grassland\",\"tree\",\"trees\",\"wetland\",\"playground\",\"sports_centre\",\"green\"]"
         val greenByClass = Expression.fromRaw("[\"match\",[\"downcase\",[\"to-string\",[\"coalesce\",[\"get\",\"class\"],[\"get\",\"subclass\"],[\"get\",\"kind\"],[\"get\",\"type\"],\"\"]]],$greenKinds,\"$park\",\"$land\"]")
-        val cols = if (dark) (if (slate) listOf("#404F6C", "#495A7A", "#56688A", "#64779B") else listOf("#3C4370", "#454C7E", "#51598F", "#5F68A0")) else listOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF")
+        val cols = (if (dark) (if (slate) listOf("#404F6C", "#495A7A", "#56688A", "#64779B") else listOf("#3C4370", "#454C7E", "#51598F", "#5F68A0")) else listOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF")).map { th(it) }
         val extColour = Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"case\",[\"has\",\"render_height\"],[\"to-number\",[\"get\",\"render_height\"]],[\"has\",\"height\"],[\"to-number\",[\"get\",\"height\"]],10],0,\"${cols[0]}\",20,\"${cols[1]}\",60,\"${cols[2]}\",150,\"${cols[3]}\"]")
         fun set(id: String, prop: String, v: Value) { try { st.setStyleLayerProperty(id, prop, v) } catch (e: Throwable) { } }
         fun set(id: String, prop: String, hex: String) = set(id, prop, Value.valueOf(hex))

@@ -40,6 +40,27 @@ object ThemeLut {
         } catch (e: Throwable) { null }
     }
 
+    /** Themes the TomTom and OpenStreetMap maps get too (Mapbox's own Faded and Grey are done by Mapbox there, so here by colour). */
+    val classicIds = ids + setOf("faded", "grey")
+
+    /**
+     * One colour ("#RRGGBB") as theme [id] shows it: the same recipes as the tables, for the maps that are painted colour by
+     * colour (TomTom's and OpenStreetMap's) instead of through a table. Anything else comes back as it was.
+     */
+    fun recolour(id: String, hex: String, carTint: String = "#8A5AD0", carStr: Int = 40): String {
+        if (id !in classicIds) return hex
+        return try {
+            val c = rgb(hex)
+            val out = FloatArray(3)
+            when (id) {
+                "faded" -> { val l = lum(c[0], c[1], c[2]); for (i in 0..2) out[i] = mix(mix(c[i], l, 0.55f), 1f, 0.06f) }
+                "grey" -> { val l = lum(c[0], c[1], c[2]); out[0] = l; out[1] = l; out[2] = l }
+                else -> recipe(id, c[0], c[1], c[2], if (id == "car") rgb(carTint) else null, carStr.coerceIn(0, 100) / 100f, out)
+            }
+            String.format("#%02X%02X%02X", to255(out[0]), to255(out[1]), to255(out[2]))
+        } catch (e: Throwable) { hex }
+    }
+
     private fun to255(v: Float) = (v.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
     private fun rgb(hex: String): FloatArray = try {
         val c = android.graphics.Color.parseColor(hex)

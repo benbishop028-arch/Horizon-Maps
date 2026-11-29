@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- All the map colour sets on the TomTom and OpenStreetMap maps: besides Horizon, Twilight and Custom, Settings › Map › Colours now also offers Faded, Grey, Ember, Mono Night, Forest, Arctic, High Contrast, Sepia, Neon, Pastel and Match my car there, as on Mapbox's map. Each one recolours the map's ground, water, parks, roads, buildings and names; the route, warnings and your car keep their own colours
 - Horizon colours on the TomTom and OpenStreetMap maps now match Mapbox's: at night Horizon is slate blue there too, as on Mapbox's map, where it used to be the same deep purple-blue as Twilight. The day colours are unchanged, and Twilight stays as it was on every map
 - Horizon colours are now the starting look on Mapbox's map: until you pick something else in Settings › Map › Colours, the map uses the app's own soft Horizon colours (slate blue at night) instead of Mapbox's plain ones. Mapbox's own colours are still one tap away in the same place, and anyone who has already picked a look keeps it
 - Save as my route from the Trip log: each of your last 8 trips in Settings › Places & trips › Trip log now has a Save as my route button, for when you missed the one at the end of the drive or the pin wasn't where you parked. It keeps the roads you really drove, and shows Saved once it has been. The phone now keeps the road of each of those 8 trips (a small file each); trips made before this update don't have the button (thanks to d3stiny999, #468)
