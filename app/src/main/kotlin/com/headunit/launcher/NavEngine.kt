@@ -3090,7 +3090,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         MapboxRest.avoidPoints = closedPts.take(25)
-        MapboxRest.curbSide = prefs.b(PreferenceKeys.ARRIVE_SIDE, true)
+        // (not once you've been level with this destination and the route still went on past it: see [plainEndFor])
+        MapboxRest.curbSide = prefs.b(PreferenceKeys.ARRIVE_SIDE, true) && !(plainEndFor?.let { p -> to != null && Geo.dist(p, to) < 60.0 } ?: false)
         MapboxRest.junctionPics = prefs.b(PreferenceKeys.JUNCTION_PICS, false)
         if (prefs.b(PreferenceKeys.AVOIDZONES, false)) {
             for (z in Zones.all(ctx)) {
@@ -3390,6 +3391,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false) {
         // (a drive somewhere ends any walk you're on)
         endWalk(); walkDone = null
+        if (!keepVia) plainEndFor = null
         // a GPX track picked from the search (on the car screen, say): drive it rather than to its start
         if (to.web.startsWith("gpx:")) { driveTrack(to.web.removePrefix("gpx:")); return }
         // Changing stops during a live trip keeps its completed share; a genuinely new destination starts at zero.
@@ -3735,6 +3737,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val viaPts = routeVia()
         preReroute = scope.async { try { fetchReroute(f.pos, d.pos, viaPts, hd) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; emptyList<Route>() to false } }
     }
+
+    /**
+     * The destination you were level with while the route still went on past it (up the road to turn round at the top, only to arrive
+     * on the kerb side): the route was planned again from there without "arrive on your side", once, so it ends where you are.
+     */
+    private var plainEndFor: LL? = null
 
     private fun reroute() {
         val d = dest ?: return
@@ -7357,6 +7365,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // stopped right by the destination (within 40 m for 15 s), however much of the route is left: the route may go on past it
         // and round to come back (Nubber99 was outside his own house with the route still saying 1.9 km)
         val dNow = dest
+        // level with the destination (within 35 m) while the route still goes on well past it, such as up the road to turn round and come
+        // back on the kerb side: planned again once from here without that rule, so the route ends where you are
+        if (dNow != null && f0 != null && simMode == 0 && !rerouting && plainEndFor == null && r.from == "mapbox" && prefs.b(PreferenceKeys.ARRIVE_SIDE, true) && f0.speed < 12.0) {
+            val straight = Geo.dist(f0.pos, dNow.pos)
+            if (straight < 35.0 && rem > 120.0 && rem > 2.5 * straight + 60.0) { plainEndFor = dNow.pos; reroute() }
+        }
         val atDoor = f0 != null && dNow != null && Geo.dist(f0.pos, dNow.pos) < 40.0 && f0.speed <= 1.5 && simMode == 0
         if (!atDoor) atDoorSince = 0L else if (atDoorSince == 0L) atDoorSince = nowP
         val atEnd = (nearEnd || parked || (atDoor && nowP - atDoorSince > 15_000L)) &&
