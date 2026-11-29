@@ -72,7 +72,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         set(v) { Weather.shared = v }
     var zoomOffset by mutableDoubleStateOf(0.0)
     /** Your own normal zoom when not on a route (Settings > Map look), in levels from the standard one. */
-    val defaultZoom: Double get() = (prefs.s(PreferenceKeys.DEFAULT_ZOOM, "0").toDoubleOrNull() ?: 0.0).coerceIn(-2.0, 2.0)
+    val defaultZoom: Double get() = (prefs.s(PreferenceKeys.DEFAULT_ZOOM, "-1").toDoubleOrNull() ?: -1.0).coerceIn(-2.0, 2.0)
     /** The flat traffic view after being stopped a while is showing. */
     var stoppedOverview by mutableStateOf(false)
     /** The route is going through a tunnel right now (from its own data): for Settings › Screen › Dim the screen in tunnels. */
@@ -5106,7 +5106,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - mwSeenAt < 2000L) return
         mwSeenAt = now
-        if (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "green") != "signs") return
+        if (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs") != "signs") return
         val cls = try { map.roadAt(p.pos, p.heading)?.cls } catch (e: Throwable) { null } ?: return
         // (a slip road changes nothing: you're still joining or leaving)
         if (cls.endsWith("_link")) return

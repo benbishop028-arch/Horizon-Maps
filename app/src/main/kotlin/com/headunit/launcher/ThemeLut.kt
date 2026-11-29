@@ -121,12 +121,12 @@ object ThemeLut {
 
 /** The Light and weather settings, for the map. */
 fun lightOptsFrom(prefs: Prefs) = MapBinding.LightOpts(
-    nightBright = prefs.i(PreferenceKeys.NIGHT_BRIGHT, 100).coerceIn(30, 200),
+    nightBright = prefs.i(PreferenceKeys.NIGHT_BRIGHT, 50).coerceIn(30, 200),
     dayBright = prefs.i(PreferenceKeys.DAY_BRIGHT, 100).coerceIn(50, 150),
-    moon = prefs.b(PreferenceKeys.MOONLIT, false),
+    moon = prefs.b(PreferenceKeys.MOONLIT, true),
     moonStr = prefs.i(PreferenceKeys.MOON_STR, 100).coerceIn(0, 200),
     shadows = prefs.b(PreferenceKeys.SHADOWS, true),
-    sunReal = prefs.b(PreferenceKeys.SUN_REAL, false),
+    sunReal = prefs.b(PreferenceKeys.SUN_REAL, true),
     overcast = prefs.b(PreferenceKeys.OVERCAST, false),
     weatherLight = prefs.b(PreferenceKeys.WEATHER_LIGHT, false),
 )

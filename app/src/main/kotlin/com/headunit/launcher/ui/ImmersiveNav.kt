@@ -1763,9 +1763,9 @@ internal fun ImmTurnCard(
     val padK = (1f + (engine.prefs.i(if (car) PreferenceKeys.CAR_TURN_HEIGHT else PreferenceKeys.TURN_HEIGHT, 100).coerceIn(70, 130) / 100f - 1f) * 2.5f).coerceIn(0.25f, 1.75f)
     // Settings › Map look › Turn card colour: all with white writing. "Match road signs": the colours of the country's signs for
     // the road you're on (motorway or not), fading across when that changes (desko1973 #431)
-    val signs = if (engine.prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "green") == "signs")
+    val signs = if (engine.prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs") == "signs")
         com.headunit.launcher.SignColours.card(engine.detectedCountry, engine.onMotorway == true) else null
-    val (teal0, deep0) = when (engine.prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "green")) {
+    val (teal0, deep0) = when (engine.prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs")) {
         "black" -> Color(0xFF0A0A0A) to Color(0xFF000000)
         "grey" -> Color(0xFF373A40) to Color(0xFF26282C)
         "navy" -> Color(0xFF142864) to Color(0xFF0C1A44)
@@ -2969,7 +2969,7 @@ private fun MapBrightRow(p: com.headunit.launcher.Prefs, night: Boolean) {
     val c = LocalVw.current
     val key = if (night) PreferenceKeys.NIGHT_BRIGHT else PreferenceKeys.DAY_BRIGHT
     val lo = if (night) 30f else 50f; val hi = if (night) 200f else 150f
-    var v by remember(key) { mutableStateOf(p.i(key, 100).toFloat().coerceIn(lo, hi)) }
+    var v by remember(key) { mutableStateOf(p.i(key, if (night) 50 else 100).toFloat().coerceIn(lo, hi)) }
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.BrightnessLow, null, tint = c.sub, modifier = Modifier.size(22.dp))
         androidx.compose.material3.Slider(

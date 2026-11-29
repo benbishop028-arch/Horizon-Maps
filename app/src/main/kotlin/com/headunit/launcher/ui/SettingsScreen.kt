@@ -402,12 +402,12 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
 @Composable
 private fun LightSection(prefs: Prefs) {
     if (prefs.mapSource() == "mapbox") SGroup(L.t("Light")) {
-        SPercent(L.t("Night brightness"), L.t("How bright the whole night map is. 100% is Mapbox's own night light"), prefs, PreferenceKeys.NIGHT_BRIGHT, 30, 200, 100)
-        SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, false, L.t("Like dusk, but from the moon: a low blue light with long soft shadows, in place of Mapbox's flat night light. The night sky and your colours stay"))
-        if (prefs.b(PreferenceKeys.MOONLIT, false))
+        SPercent(L.t("Night brightness"), L.t("How bright the whole night map is. 100% is Mapbox's own night light"), prefs, PreferenceKeys.NIGHT_BRIGHT, 30, 200, 50)
+        SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, true, L.t("Like dusk, but from the moon: a low blue light with long soft shadows, in place of Mapbox's flat night light. The night sky and your colours stay"))
+        if (prefs.b(PreferenceKeys.MOONLIT, true))
             SPercent(L.t("Moon strength"), L.t("How strongly the moon lights walls and casts shadows"), prefs, PreferenceKeys.MOON_STR, 0, 200, 100)
         SToggle(prefs, L.t("Shadows"), PreferenceKeys.SHADOWS, true, L.t("Buildings and trees cast shadows. Off is also lighter work for a slow head unit"))
-        SToggle(prefs, L.t("Sun in its real place"), PreferenceKeys.SUN_REAL, false, L.t("Light and shadows come from where the sun really is right now, and at night from the moon"))
+        SToggle(prefs, L.t("Sun in its real place"), PreferenceKeys.SUN_REAL, true, L.t("Light and shadows come from where the sun really is right now, and at night from the moon"))
         // (Overcast light is in Settings > Weather, with everything else the weather changes)
     }
     SGroup(L.t("Map buttons"), footer = L.t("Map options is always there. Overview shows the whole route for a few seconds, then goes back to following you")) {
@@ -438,8 +438,8 @@ private fun LightSection(prefs: Prefs) {
     }
     SGroup(L.t("Turn card")) {
         SChoice(L.t("Turn card colour"), listOf("green" to L.t("Green"), "black" to L.t("Black"), "grey" to L.t("Dark grey"), "navy" to L.t("Navy"), "purple" to L.t("Purple"), "signs" to L.t("Match road signs")),
-            prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "green"),
-            if (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "green") == "signs") L.t("The card takes the colour of the road signs where you're driving: motorway colour on motorways, the usual colour elsewhere")
+            prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs"),
+            if (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs") == "signs") L.t("The card takes the colour of the road signs where you're driving: motorway colour on motorways, the usual colour elsewhere")
             else L.t("The colour behind the next turn. The writing stays white"), wrap = true) { prefs.put(PreferenceKeys.TURN_CARD_COLOUR, it) }
     }
     SGroup("3D") {
@@ -1198,12 +1198,12 @@ private fun TripsGroup(engine: NavEngine) {
 @Composable
 private fun DefaultZoomRow(prefs: Prefs) {
     val c = LocalVw.current
-    val saved = (prefs.s(PreferenceKeys.DEFAULT_ZOOM, "0").toFloatOrNull() ?: 0f).coerceIn(-2f, 2f)
+    val saved = (prefs.s(PreferenceKeys.DEFAULT_ZOOM, "-1").toFloatOrNull() ?: -1f).coerceIn(-2f, 2f)
     var v by remember(saved) { mutableStateOf(saved) }
     fun save(x: Float) = prefs.put(PreferenceKeys.DEFAULT_ZOOM, String.format(java.util.Locale.US, "%.2f", x))
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         SItem(L.t("Default zoom"), L.t("When you're not on a route. Auto zoom still pulls out at speed and moves in at junctions, round your setting. Or zoom with + and − on the map and tap \"Make this my default\"")) {
-            if (kotlin.math.abs(v) > 0.01f) SButton(L.t("Reset")) { v = 0f; save(0f) }
+            if (kotlin.math.abs(v + 1f) > 0.01f) SButton(L.t("Reset")) { v = -1f; save(-1f) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(L.t("Further out"), color = c.sub, fontSize = 13.sp)

@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- New starting settings: Moonlight at night and Sun in its real place are on, Night brightness starts at 50%, the turn card colour is Match road signs, and the default zoom starts 4 steps further out (Settings › Map style › Default zoom). Anything you have already set yourself stays as it is, and Reset in Default zoom goes back to the new starting zoom
 - All the map colour sets on the TomTom and OpenStreetMap maps: besides Horizon, Twilight and Custom, Settings › Map › Colours now also offers Faded, Grey, Ember, Mono Night, Forest, Arctic, High Contrast, Sepia, Neon, Pastel and Match my car there, as on Mapbox's map. Each one recolours the map's ground, water, parks, roads, buildings and names; the route, warnings and your car keep their own colours
 - Horizon colours on the TomTom and OpenStreetMap maps now match Mapbox's: at night Horizon is slate blue there too, as on Mapbox's map, where it used to be the same deep purple-blue as Twilight. The day colours are unchanged, and Twilight stays as it was on every map
 - Horizon colours are now the starting look on Mapbox's map: until you pick something else in Settings › Map › Colours, the map uses the app's own soft Horizon colours (slate blue at night) instead of Mapbox's plain ones. Mapbox's own colours are still one tap away in the same place, and anyone who has already picked a look keeps it
