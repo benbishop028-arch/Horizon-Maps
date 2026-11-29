@@ -103,6 +103,14 @@ private fun LorryLine(engine: NavEngine, w: LorryWarn) {
     }
 }
 
+/** The average speed check line on its own, under the arrival card on the car screen while you're still inside a check (magnazan, #486). */
+@Composable
+internal fun AvgCheckStrip(engine: NavEngine) {
+    val a = engine.avgInfo ?: return
+    if (a.ahead) return
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GmGreenDeep)) { AvgLine(engine, a) }
+}
+
 @Composable
 private fun AvgLine(engine: NavEngine, a: AvgInfo) {
     val k = if (engine.imperial) 2.23694 else 3.6
