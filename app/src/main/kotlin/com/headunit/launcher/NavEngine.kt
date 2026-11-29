@@ -7242,7 +7242,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // the time left is smoothed over about half a minute, so a traffic figure that flips back and forth between route
             // refreshes doesn't make the arrival time jump up and down; a change of over 15 minutes shows at once
             val nowMs = System.currentTimeMillis()
-            if (eta != null && etaSmoothFor === r && etaSmoothSecs >= 0.0 && etaSmoothAt > 0L && nowMs >= etaSmoothAt) {
+            // (not in a demo drive: skipping ahead or playing at 2x or 4x moves you along far faster than the clock, so the time left
+            // lagged behind by minutes: it said 7 minutes with 0.3 miles to go)
+            if (simMode == 0 && eta != null && etaSmoothFor === r && etaSmoothSecs >= 0.0 && etaSmoothAt > 0L && nowMs >= etaSmoothAt) {
                 val expected = etaSmoothSecs - (nowMs - etaSmoothAt) / 1000.0
                 if (expected > 0.0 && Math.abs(secs - expected) < 900.0) {
                     val a = ((nowMs - etaSmoothAt) / 30000.0).coerceIn(0.0, 1.0)
