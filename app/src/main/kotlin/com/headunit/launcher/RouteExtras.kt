@@ -72,7 +72,8 @@ class AvgOnRoute(val def: AvgDef, val start: Double, val end: Double)
 class AvgInfo(val avgMs: Double, val limitMs: Double?, val leftM: Double, val over: Boolean, val ahead: Boolean, val toStartM: Double, val safeMs: Double? = null, val lenM: Double = 0.0)
 
 /** Next motorway services ahead. */
-class ServiceAhead(val name: String, val dist: Double, val fuel: String)
+/** [pos] and [off] (how far along the route it is) are for adding it as a stop when its card is tapped. */
+class ServiceAhead(val name: String, val dist: Double, val fuel: String, val pos: LL = LL(0.0, 0.0), val off: Double = 0.0)
 
 /** A marker on the route bar: what it is and how far along the route. */
 class BarEvent(val off: Double, val kind: String)

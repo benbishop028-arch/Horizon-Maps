@@ -2557,20 +2557,8 @@ private fun ParkedCard(engine: NavEngine) {
             Text(L.t("Your car"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(L.t("Parked {0}", ago) + (if (here != null) " · " + Geo.fmtDist(Geo.dist(here, spot), engine.imperial) else ""), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        // walking directions in the phone's maps app (Horizon Nav plans driving routes); just the spot if there's none
-        ImmPill(L.t("Walk back"), {
-            val walk = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(String.format(java.util.Locale.US, "google.navigation:q=%.6f,%.6f&mode=w", spot.lat, spot.lon)))
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            val geo = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(String.format(java.util.Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f(Your car)", spot.lat, spot.lon, spot.lat, spot.lon)))
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            // (Google Maps by name: on some phones the request went to a driving app, which drove you round to the car, Dotancom
-            // #320; then Google's walking directions on the web, then just the spot)
-            val web = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(String.format(java.util.Locale.US, "https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f&travelmode=walking", spot.lat, spot.lon)))
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            val tries = listOf(android.content.Intent(walk).setPackage("com.google.android.apps.maps"), web.setPackage("com.google.android.apps.maps"),
-                android.content.Intent(web).setPackage(null), geo)
-            if (tries.none { t -> try { ctx.startActivity(t); true } catch (e: Exception) { false } }) engine.toast(L.t("No walking maps app on this phone"), 3000)
-        }, filled = true)
+        // walking directions in another maps app (Horizon Nav plans driving routes, and its own links would have started a drive)
+        ImmPill(L.t("Walk back"), { engine.walkTo(spot, L.t("Your car")) }, filled = true)
         Box(Modifier.size(40.dp).clip(CircleShape).clickable { engine.prefs.put(PreferenceKeys.PARKED_SPOT, "") }, contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Close, L.t("Forget where you parked"), tint = c.sub, modifier = Modifier.size(22.dp))
         }

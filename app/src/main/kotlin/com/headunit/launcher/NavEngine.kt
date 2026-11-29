@@ -2039,11 +2039,37 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Drives to a car park from the list instead (you walk the last bit). */
-    fun parkAt(n: Nearby) {
+    fun parkAt(n: Nearby, startNow: Boolean = true) {
         val d = dest
         parkingNear = emptyList()
-        startRoute(Place(n.place.name, "Car park" + (if (d != null) " near ${d.name}" else ""), n.place.pos), startNow = true)
+        val park = Place(n.place.name, "Car park" + (if (d != null) " near ${d.name}" else ""), n.place.pos)
+        startRoute(park, startNow = startNow)
         parkingFor = route
+        // once you've parked there, the arrival card offers the walk on to where you were really going
+        walkOn = d; walkOnPark = park.pos
+    }
+
+    /** Where you were really going when you chose a car park on the way (null: no walk to offer), and that car park's spot. */
+    var walkOn by mutableStateOf<Place?>(null)
+    var walkOnPark: LL? = null
+
+    /** Walking directions to [pos] in another maps app (Horizon Nav plans driving routes), never in Horizon Nav itself. */
+    fun walkTo(pos: LL, name: String) {
+        if (!WalkHandoff.open(ctx, pos, name)) toast(L.t("No walking maps app on this phone"), 3500)
+    }
+
+    /** The next services' card tapped: they become a stop on the way, in their place among the stops already there. */
+    fun addServiceStop(s: ServiceAhead) {
+        val d = dest ?: return
+        if (s.pos.lat == 0.0 && s.pos.lon == 0.0) return
+        if (via.any { Geo.dist(it.pos, s.pos) < 300.0 }) { toast(L.t("Already have {0}", s.name), 2500); return }
+        val r = route
+        val at = if (r == null) 0 else via.count { v -> (RouteExtras.project(r, v.pos, 300.0)?.first ?: Double.MAX_VALUE) < s.off }
+        via = via.toMutableList().apply { add(at.coerceIn(0, size), Place(s.name, "Services", s.pos)) }
+        stopMode = false
+        clearNearby()
+        toast(L.t("Stop added: {0}", s.name), 2500)
+        startRoute(d, departMin, true, startNow = route != null && !previewing)
     }
 
     // ---- the list of turns (tap the turn card) ----
@@ -7652,7 +7678,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Closes the arrival card and goes back to following the car. */
     fun dismissArrival() {
-        arrival = null; arrivalParking = null; finishedDrive = null
+        arrival = null; arrivalParking = null; finishedDrive = null; walkOn = null
         if (route == null) {
             // The arrival camera deliberately leaves the locator at the destination view. The route glide can
             // still hold its last route-projected point when the route ends, so rebuild every position anchor
@@ -8287,7 +8313,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         for (s in nextSvc) ss = ss * 31 + s.poi.name.hashCode() + ((s.off - progress) / 160.0).toInt()
         if (ss != servicesSig) {
             servicesSig = ss
-            servicesAhead = nextSvc.map { ServiceAhead(it.poi.name, it.off - progress, pl.serviceFuel[it.poi].orEmpty()) }
+            servicesAhead = nextSvc.map { ServiceAhead(it.poi.name, it.off - progress, pl.serviceFuel[it.poi].orEmpty(), it.poi.pos, it.off) }
         }
 
         // route bar markers

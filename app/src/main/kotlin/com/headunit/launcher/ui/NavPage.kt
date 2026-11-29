@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -496,8 +497,8 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
         }
         engine.arrivalParking?.let { pk ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { engine.dismissArrival(); engine.startRoute(pk.place) }
-                    .then(if (car) Modifier.carTap("arr-park") { engine.dismissArrival(); engine.startRoute(pk.place) } else Modifier)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { engine.dismissArrival(); engine.parkAt(pk, startNow = false) }
+                    .then(if (car) Modifier.carTap("arr-park") { engine.dismissArrival(); engine.parkAt(pk, startNow = false) } else Modifier)
                     .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -523,6 +524,20 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
                 Text(L.t("Save as my route"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
             }
             if (naming) SaveMyRouteDialog(d.suggested, onSave = { n -> naming = false; engine.saveMyRoute(n) }, onClose = { naming = false })
+        }
+        // parked in a car park you chose on the way: the walk on to where you were really going, in a walking maps app (phone only)
+        val walkDest = engine.walkOn
+        val parkSpot = engine.walkOnPark
+        if (!car && walkDest != null && parkSpot != null && a.place != null && Geo.dist(a.place.pos, parkSpot) < 200.0) {
+            Row(
+                Modifier.clip(RoundedCornerShape(20.dp)).background(c.accent).clickable { engine.dismissArrival(); engine.walkTo(walkDest.pos, walkDest.name) }
+                    .padding(horizontal = 16.dp, vertical = if (compact) 7.dp else 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.DirectionsWalk, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text(L.t("Walk to {0}", walkDest.name), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 6.dp))
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             a.place?.let { p ->
