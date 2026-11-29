@@ -67,3 +67,6 @@ Nothing changes for the GitHub version. Only the Play version gets the Plus scre
 - **Cloudflare:** the free plan allows 100,000 requests a day. Every search, route and traffic update from every Plus user goes through it. If you outgrow it, the paid plan is about $5 a month.
 - **Mapbox and TomTom:** every Plus user now uses your accounts. Look at both companies' free allowances and prices, and compare with £1.99 a month. Check your usage pages weekly for the first month.
 - Nothing stops one person using a lot. If that becomes a problem, a per-person limit can be added later.
+
+## Deploying
+The key server deploys itself from this folder: Cloudflare builds it whenever something under `server/` changes on `main`.
