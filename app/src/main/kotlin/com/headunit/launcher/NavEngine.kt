@@ -325,6 +325,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var placedSig = 0
     private var zonesVersion = 0
     private var avgIn: AvgOnRoute? = null
+    /** The check being driven through (by its id, and the route it was entered on): a new set of objects made when the route's extras are placed again isn't a new check (#486). */
+    private var avgInId = 0L
+    private var avgInRoute: Route? = null
     private var avgEnterAt = 0L
     private var avgEnterProg = 0.0
     private var avgOverWarned = false
@@ -3657,7 +3660,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         turnArrowKey = -1; map.setTurnArrow(emptyList())
         clearLiveAlts(); liveSaid.clear(); radar = emptyList(); radarSig = 0; bendsFor = null; bends = emptyList()
         flushRoads()
-        sessionAvoid.clear(); closuresAvoided.clear(); altListOpen = false; nextLimit = null; map.setSpeedChange(null, null); routeZones = emptyList(); avgInfo = null; avgIn = null; servicesAhead = emptyList(); barEvents = emptyList()
+        sessionAvoid.clear(); closuresAvoided.clear(); altListOpen = false; nextLimit = null; map.setSpeedChange(null, null); routeZones = emptyList(); avgInfo = null; avgIn = null; avgInId = 0L; avgInRoute = null; servicesAhead = emptyList(); barEvents = emptyList()
         rawServices = emptyList(); servicesFor = null; rawHz = emptyList(); rawAvg = emptyList(); hzWinRoute = null; hzWinEnd = -1.0; avgWinRoute = null; avgWinEnd = -1.0; avgCacheFor = null
         placed = null; placedSig = 0; avgAlerted.clear(); hzAlerted.clear(); zoneAlerted.clear(); stopsEditor = false
         jamSig = 0; map.showJams(emptyList())
@@ -8094,7 +8097,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (prefs.b(PreferenceKeys.AVGZONES, true)) {
             val cur = pl.avg.firstOrNull { progress >= it.start && progress < it.end }
             if (cur != null) {
-                if (avgIn !== cur) {
+                if (avgInId != cur.def.id || avgInRoute !== r) {
+                    avgInId = cur.def.id; avgInRoute = r
                     avgIn = cur; avgEnterAt = now; avgEnterProg = progress; avgOverWarned = false
                     if (avgAlerted.add(cur.def.id)) {
                         chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
@@ -8124,7 +8128,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 } else null
                 avgInfo = AvgInfo(avg, lim, left, over, false, 0.0, safe, lenM = cur.end - cur.start)
             } else {
-                if (avgIn != null) { avgIn = null; toast(L.t("End of average speed check"), 2500) }
+                if (avgIn != null) { avgIn = null; avgInId = 0L; avgInRoute = null; toast(L.t("End of average speed check"), 2500) }
                 val next = pl.avg.filter { it.start > progress && it.start - progress < 1200.0 }.minByOrNull { it.start }
                 avgInfo = next?.let { AvgInfo(0.0, it.def.limit ?: speedLimit, it.end - it.start, false, true, it.start - progress) }
                 // (warned as early as a plain camera would be: at least 500 m, or about 18 seconds ahead at speed)
