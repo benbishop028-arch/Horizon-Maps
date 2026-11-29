@@ -3131,26 +3131,29 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val dark = nightStyle
         // Custom colours (Settings > Map) on the TomTom and OpenStreetMap maps: the parts picked there replace the Horizon colours
         val own = if (isMapboxStyle(wantedStyle)) emptyMap() else customSpec()?.colours ?: emptyMap()
-        val land = own["land"] ?: if (dark) "#2D3358" else "#F4F2EE"
+        // Horizon at night is slate blue, as on Mapbox's map; Twilight (and the day colours, which are the same) keep the deeper purple-blue
+        val slate = dark && colours == "horizon"
+        fun nt(violet: String, slateBlue: String) = if (slate) slateBlue else violet
+        val land = own["land"] ?: if (dark) nt("#2D3358", "#303D55") else "#F4F2EE"
         val water = own["water"] ?: if (dark) "#2A6682" else "#AADAF5"
         val park = own["green"] ?: if (dark) "#2E5C5E" else "#CDEBC4"
-        val bld = own["buildings"] ?: if (dark) "#454C78" else "#E7E5E1"
+        val bld = own["buildings"] ?: if (dark) nt("#454C78", "#495874") else "#E7E5E1"
         // (by day the original made road fills 20% darker after painting them white: #CCCCCC)
-        val roadFill = own["roads"] ?: if (dark) "#464E7C" else "#CCCCCC"
-        val roadCase = if (dark) "#262B4B" else "#DCDAD5"
-        val hwyFill = own["main"] ?: if (dark) "#5E67A0" else "#CCCCCC"
-        val hwyCase = if (dark) "#2B3052" else "#CFCCC6"
-        val rail = if (dark) "#454C70" else "#D2D0CB"
-        val text = if (dark) "#C9CEE8" else "#5F6368"
-        val halo = if (dark) "#2D3358" else "#FFFFFF"
-        val roadText = if (dark) "#D3D8F0" else "#3E4459"
-        val roadHalo = if (dark) "#252A48" else "#F4F6FB"
+        val roadFill = own["roads"] ?: if (dark) nt("#464E7C", "#4A5B78") else "#CCCCCC"
+        val roadCase = if (dark) nt("#262B4B", "#293448") else "#DCDAD5"
+        val hwyFill = own["main"] ?: if (dark) nt("#5E67A0", "#63779B") else "#CCCCCC"
+        val hwyCase = if (dark) nt("#2B3052", "#2E394F") else "#CFCCC6"
+        val rail = if (dark) nt("#454C70", "#48566D") else "#D2D0CB"
+        val text = if (dark) nt("#C9CEE8", "#CBD5E6") else "#5F6368"
+        val halo = if (dark) nt("#2D3358", "#303D55") else "#FFFFFF"
+        val roadText = if (dark) nt("#D3D8F0", "#D5DFEE") else "#3E4459"
+        val roadHalo = if (dark) nt("#252A48", "#283245") else "#F4F6FB"
         val parkWords = listOf("park", "green", "forest", "wood", "grass", "vegetation", "nature", "garden", "golf", "cemetery", "recreation", "pitch", "meadow", "scrub", "farm")
         val roadWords = listOf("road", "street", "motorway", "trunk", "highway", "primary", "secondary", "tertiary", "residential", "service", "link", "ramp", "track", "bridge", "tunnel", "path", "pedestrian", "transportation")
         val hwyWords = listOf("motorway", "trunk", "highway", "freeway", "expressway")
         val greenKinds = "[\"grass\",\"wood\",\"forest\",\"park\",\"garden\",\"meadow\",\"scrub\",\"heath\",\"farmland\",\"farm\",\"orchard\",\"vineyard\",\"recreation_ground\",\"recreation\",\"pitch\",\"golf_course\",\"golf\",\"cemetery\",\"nature_reserve\",\"village_green\",\"allotments\",\"common\",\"grassland\",\"tree\",\"trees\",\"wetland\",\"playground\",\"sports_centre\",\"green\"]"
         val greenByClass = Expression.fromRaw("[\"match\",[\"downcase\",[\"to-string\",[\"coalesce\",[\"get\",\"class\"],[\"get\",\"subclass\"],[\"get\",\"kind\"],[\"get\",\"type\"],\"\"]]],$greenKinds,\"$park\",\"$land\"]")
-        val cols = if (dark) listOf("#3C4370", "#454C7E", "#51598F", "#5F68A0") else listOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF")
+        val cols = if (dark) (if (slate) listOf("#404F6C", "#495A7A", "#56688A", "#64779B") else listOf("#3C4370", "#454C7E", "#51598F", "#5F68A0")) else listOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF")
         val extColour = Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"case\",[\"has\",\"render_height\"],[\"to-number\",[\"get\",\"render_height\"]],[\"has\",\"height\"],[\"to-number\",[\"get\",\"height\"]],10],0,\"${cols[0]}\",20,\"${cols[1]}\",60,\"${cols[2]}\",150,\"${cols[3]}\"]")
         fun set(id: String, prop: String, v: Value) { try { st.setStyleLayerProperty(id, prop, v) } catch (e: Throwable) { } }
         fun set(id: String, prop: String, hex: String) = set(id, prop, Value.valueOf(hex))
