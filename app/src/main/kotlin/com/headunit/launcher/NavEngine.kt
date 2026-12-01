@@ -5222,6 +5222,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var bottomCover = 0.0
     /** Extra bottom coverage from a temporary alert popup, so the locator rises above it while visible. */
     var popupCover = 0.0
+    private var coverBeforePopup = 0.0
     /** Portrait layout is known before the first trip-card measurement completes. */
     var portraitLayout = false
 
@@ -5627,7 +5628,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         // portrait: keep the locator clear of the trip card (its centre sits at (1 + pad) / 2 of the height)
-        val combinedCover = (bottomCover + popupCover).coerceIn(0.0, 0.85)
+        // (while a pop-up shows, the cards under it never count as smaller than just before it came: a traffic jam or incident pop-up
+        // hides the incident line above the trip card, which shrank the covered part, so your arrow dropped towards the pop-up
+        // instead of rising clear of it)
+        if (popupCover <= 0.0) coverBeforePopup = bottomCover
+        val combinedCover = ((if (popupCover > 0.0) max(bottomCover, coverBeforePopup) else bottomCover) + popupCover).coerceIn(0.0, 0.85)
         if (combinedCover > 0.0) pad = minOf(pad, 2.0 * (1.0 - combinedCover - 0.09) - 1.0).coerceAtLeast(0.0)
         tBMode = if (northUp) 0 else if (navigating || sp > 2.0) 1 else 2
         // stopped for 30 s (lights, a queue): a flat top-down view of the traffic round you, back to normal as soon as you move.

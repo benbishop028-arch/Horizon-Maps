@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Traffic jam pop-ups: your arrow no longer drops down towards the pop-up when a traffic jam or incident warning shows; it stays clear of it
 - Smoother driving: the turn card and lane checks do less work several times a second, which helps slower head units
 - Location pop-up: if your phone's location is switched off when the app opens, it now asks whether to turn it on and takes you to the right settings page (thanks to the reporter, #520)
 - Turn card: the distance and the exit number (roundabout exit, motorway junction) are on the top line, and the road number and street on the line below (thanks to the reporter, #511)
