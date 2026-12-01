@@ -339,6 +339,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
     private var crossShownSig = 0
+    private var insCache: List<Step>? = null
+    private var insFor: Route? = null
+    private var insForSteps: List<Step>? = null
+    private var insMine = false
+    private var roadFastAt = 0L
+    private var roadFastFor = Double.NaN
+    private var roadFastNow = false
     private val CROSSING_NAMES = setOf("zebra", "marked", "uncontrolled")
     private val zoneAlerted = HashSet<String>()
     private var barSig = 0
@@ -7278,7 +7285,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
 
         if (!light && !shadow()) try { routeExtrasTick(r, progress) } catch (e: Exception) { android.util.Log.w("NavEngine", "route extras failed", e) }
-        val ins = RouteGuidancePolicy.guidanceSteps(r.steps, r.mine.isNotBlank() || drivingMine.isNotBlank())
+        // (the filtered step list is kept per route: it was made afresh four times a second, garbage on a slow head unit)
+        val mineNow = r.mine.isNotBlank() || drivingMine.isNotBlank()
+        val ins = insCache?.takeIf { insFor === r && insForSteps === r.steps && insMine == mineNow }
+            ?: RouteGuidancePolicy.guidanceSteps(r.steps, mineNow).also { insCache = it; insFor = r; insForSteps = r.steps; insMine = mineNow }
         var k = ins.indexOfFirst { it.off > progress + 4 }
         if (k < 0) k = ins.size - 1
         if (k >= 0) {
@@ -7301,7 +7311,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // Kept once seen for this junction: the road under you is read off the map each time, and when that read came back
             // empty (often, on a slower phone or at speed) the lanes on the turn card vanished between 1.9 and 1 km, and the lane
             // view's closer zoom came and went with them, so the map kept zooming in and out (GitHub #271, video)
-            val seenFast = cur.exitNo.isNotBlank() || (fix?.let { f -> try { map.roadAt(f.pos, f.heading)?.cls } catch (e: Throwable) { null } }?.let { it.startsWith("motorway") || it.startsWith("trunk") } == true)
+            // (the road under you is looked up at most once a second, not at every guidance update: it scans the map's road lines)
+            val nowRoad = android.os.SystemClock.uptimeMillis()
+            if (nowRoad - roadFastAt >= 1000L || roadFastFor != cur.off) {
+                roadFastAt = nowRoad; roadFastFor = cur.off
+                roadFastNow = fix?.let { f -> try { map.roadAt(f.pos, f.heading)?.cls } catch (e: Throwable) { null } }?.let { it.startsWith("motorway") || it.startsWith("trunk") } == true
+            }
+            val seenFast = cur.exitNo.isNotBlank() || roadFastNow
             val fastRoad = seenFast || (laneFastFor == cur.off && laneFast)
             laneFast = fastRoad; laneFastFor = cur.off
             val realSec = if (d < (if (fastRoad) 1900 else 1000) && !arriving) r.lanes.filter {
@@ -8437,6 +8453,24 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             val sig = near?.hashCode() ?: 0
             if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList()) }
+        }
+        // zebra and other marked crossings only once within about 500 m ahead: on Android Auto they showed from 2 km away (#510).
+        // Which ones are in range is worked out without making a list; the list is made and sent to the map only when that changes
+        run {
+            val zebrasOn = prefs.b(PreferenceKeys.ZEBRAS, true)
+            var sig = 0
+            if (zebrasOn) for (i in pl.hz.indices) {
+                val h = pl.hz[i]
+                if (h.poi.kind != "crossing" || h.poi.name !in CROSSING_NAMES) continue
+                val ahead = h.off - progress
+                if (ahead >= -30.0 && ahead <= 500.0) sig = sig * 31 + i + 1
+            }
+            if (sig != crossShownSig) {
+                crossShownSig = sig
+                map.setCrossings(if (sig == 0) emptyList() else pl.hz.filter { h ->
+                    h.poi.kind == "crossing" && h.poi.name in CROSSING_NAMES && (h.off - progress).let { it >= -30.0 && it <= 500.0 }
+                }.map { h -> Triple(h.poi.pos, pointAt(r, h.off).second, h.poi.name == "zebra" && RouteExtras.beaconsAt(h.poi.pos)) })
+            }
         }
         // speed bumps and schools just ahead
         for (h in pl.hz) {
