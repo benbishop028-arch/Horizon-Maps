@@ -7218,10 +7218,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
             }
             // plus live incidents' hold-ups that the route's own traffic doesn't know about (a jam announced but not in the time)
-            val incAhead = if (incDelaysRoute !== r) 0.0 else incDelays.sumOf { d ->
+            // (only what goes beyond the delay the route already has: the same jam was being counted twice, once in the route's
+            // traffic and again as an incident, which could nearly double the time, GitHub #514)
+            val incAhead = if (incDelaysRoute !== r) 0.0 else max(0.0, incDelays.sumOf { d ->
                 val span = max(1.0, d.end - d.off)
                 d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
-            }
+            } - ahead)
             val ahead2 = ahead + incAhead
             // Mapbox supplies a duration for each road segment. Sum the time still ahead on those segments rather than
             // spreading the whole route's free-flow time evenly by distance (which made ETA wrong on mixed-speed roads).

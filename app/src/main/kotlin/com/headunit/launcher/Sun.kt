@@ -27,7 +27,7 @@ object Sun {
         return Pair(norm(720 - 4 * (lon + ha) - eq), norm(720 - 4 * (lon - ha) - eq))
     }
 
-    fun isDay(lat: Double, lon: Double, nowMs: Long): Boolean {
+    fun isDay(lat: Double, lon: Double, nowMs: Long, morningDelayMin: Double = 0.0): Boolean {
         val t = times(lat, lon, nowMs)
         if (t == null) {
             // polar day or polar night: decide by the sign of the declination effect (summer = day)
@@ -37,7 +37,9 @@ object Sun {
         }
         val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = nowMs }
         val minutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        val (sr, ss) = t
+        val (sr0, ss) = t
+        // (Auto: day starts a little after sunrise, when it is really light, as the car's own screens do, GitHub #523)
+        val sr = norm(sr0 + morningDelayMin)
         return if (sr < ss) minutes >= sr && minutes < ss else minutes >= sr || minutes < ss
     }
 
