@@ -4,6 +4,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Live fuel prices in the United States: paste your own Apify token in Settings › Fuel & charging › Fuel prices outside the UK, and the Fuel list, the stations along your route and the fuel stop suggestion show GasBuddy's prices, in dollars a gallon. Apify charges about 2 cents for every 10 stations from your own Apify credit, so a search along your route or a fuel stop suggestion on a long trip uses up to about 8 cents (a free Apify account gets $5 a month, which is roughly 250 searches, but only 10 stations a search, and a search along the route counts as one; when the credit runs out the list still works, without prices). Prices are kept for 30 minutes so the same area isn't paid for twice, and the usual station list still shows if the prices are slow to come. Unleaded is regular, Super is premium, and diesel and E85 work too. Your token is left out of backups unless Include API keys is on (thanks to frankjstrike)
+
+### Fixed
+- Fuel list price source: the small line under the fuel list no longer says "Fuel Finder (gov.uk)" when the prices come from another country's service. It says GasBuddy for US prices and is left out for countries whose service isn't named yet (thanks to frankjstrike)
+- Backups: the Tankerkönig (Germany) and FuelCheck (Australia) keys are now left out of backup files unless Include API keys is on, like the other keys (thanks to frankjstrike)
+
 ## 1.0.1109 — 29 Nov 2026
 
 ### Improved

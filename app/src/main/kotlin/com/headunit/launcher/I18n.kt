@@ -810,6 +810,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nSignColours.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCamWarn.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNoToll.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nUsFuel.rows(code))
         for (code in m.keys) addOwn(m, code, I18nShowLimits.rows(code))
         for (code in m.keys) addOwn(m, code, I18nClusterText.rows(code))
         for (code in m.keys) addOwn(m, code, I18nReportUpdate.rows(code))

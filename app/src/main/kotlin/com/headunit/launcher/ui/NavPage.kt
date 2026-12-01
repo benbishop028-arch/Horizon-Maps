@@ -655,7 +655,14 @@ internal fun NearbyCard(engine: NavEngine) {
                 }
             }
         }
-        if (hasPrices) Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        // where the prices came from: the UK's Fuel Finder (pence) or GasBuddy in the US (dollars); the other countries' services
+        // aren't named here yet, so nothing is shown for them rather than the wrong name
+        val source = when (engine.nearby.firstOrNull { it.price != null }?.unit) {
+            "p" -> L.t("Prices: Fuel Finder (gov.uk)")
+            "$" -> L.t("Prices: GasBuddy")
+            else -> null
+        }
+        if (source != null) Text(source, color = c.sub, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
