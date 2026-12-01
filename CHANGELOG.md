@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Simpler car screen on Google Play: the Google Play edition now shows only the map and driving information on the Android Auto screen, as Google asks. The fuel and charging costs, weather on the route, advice for the conditions, fuel prices on places and the Demo button are no longer drawn there. They are all still on your phone, and the GitHub edition is unchanged
+
 ## 1.0.1109 — 29 Nov 2026
 
 ### Improved
