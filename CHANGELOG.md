@@ -4,6 +4,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1117 — 1 Dec 2026
+
+- Small fixes and improvements
+
 ## 1.0.1116 — 1 Dec 2026
 
 ### Improved
