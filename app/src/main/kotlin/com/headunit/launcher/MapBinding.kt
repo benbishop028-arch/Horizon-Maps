@@ -1265,7 +1265,17 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
-    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 })
+    /** Settings > Map > Traffic light size (1 = 100%): the flat badge and the 3D light on the map. */
+    private var lightScale = 1.0
+    fun setLightSize(pct: Int) {
+        val v = pct.coerceIn(40, 150) / 100.0
+        if (v == lightScale) return
+        lightScale = v
+        furnZoom = -1.0
+        sizeFurniture()
+        refreshSigns()
+    }
+    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }) * lightScale
     private fun lampSize() = Furniture.sizeAt(Furniture.LAMP_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 })
     private var furnZoom = -1.0
 
@@ -1277,12 +1287,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         furnZoom = z
         // (written straight to the style by id: looking layers up first costs far more, and this runs as you zoom)
         val st = style ?: return
-        val furnSigIds = arrayOf("dl-sig-model", "dl-sig-lens", "dl-sign-model", "dl-sign-lens", "dl-cam-model", "dl-avgcam-model")
+        val furnSigIds = arrayOf("dl-sig-model", "dl-sig-lens", "dl-sign-model", "dl-sign-lens")
+        val furnCamIds = arrayOf("dl-cam-model", "dl-avgcam-model")
         val furnLampIds = arrayOf("dl-lamp-post", "dl-lamp-light")
-        val s = Furniture.sizeAt(Furniture.SIGNAL_SIZE, z); val sv = Value(listOf(Value(s), Value(s), Value(s)))
+        val s0 = Furniture.sizeAt(Furniture.SIGNAL_SIZE, z); val cv = Value(listOf(Value(s0), Value(s0), Value(s0)))
+        val s = s0 * lightScale; val sv = Value(listOf(Value(s), Value(s), Value(s)))
         val l = Furniture.sizeAt(Furniture.LAMP_SIZE, z); val lv = Value(listOf(Value(l), Value(l), Value(l)))
         try {
             for (id in furnSigIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", sv)
+            for (id in furnCamIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", cv)
             for (id in furnLampIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", lv)
         } catch (e: Throwable) { }
     }
@@ -2879,7 +2892,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconImage("dl-signal").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             // (a tall, narrow picture: a bit narrower than the round signs, so it isn't taller than them by much)
-            .iconSize(sized("dl-signals") { signSize("dl-signal", 16.0) })
+            .iconSize(sized("dl-signals") { signSize("dl-signal", 16.0 * lightScale, routeMin = lightScale >= 1.0) })
             .iconAnchor(IconAnchor.BOTTOM))
         // speed cameras, roadworks and closures on the route
         for ((kind, nm) in hazardNames.withIndex()) addImg(st, nm, hazardBitmap(kind))

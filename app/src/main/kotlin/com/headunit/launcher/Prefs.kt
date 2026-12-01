@@ -371,6 +371,7 @@ internal object PreferenceKeys {
     const val HAZ_SIZE = "hazsize"
     /** The speed limit signs drawn on the route (50 to 250%, of a size half as big again as they used to be). */
     const val ROUTE_LIMIT_SIZE = "routelimsize"
+    const val LIGHT_SIZE = "lightsize"
     /** Update downloaded data by itself (offline maps, town names): "wifi" (the default), "always" (mobile data too) or "off" (#428). */
     const val DATA_AUTO = "dataauto"
     /** The phone's battery level beside the speedometer on the car screen (off unless chosen; joel941703-hash #430). */

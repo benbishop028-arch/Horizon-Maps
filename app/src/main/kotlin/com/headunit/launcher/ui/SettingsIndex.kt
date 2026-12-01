@@ -56,6 +56,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Light traffic in green", "Free-flowing roads shown green", "Traffic", 3),
     SettingRef("Blend traffic colours", "The traffic colours on your route run into each other", "Traffic", 3),
     SettingRef("Traffic lights", "", "On your route", 3),
+    SettingRef("Traffic light size", "Smaller or bigger traffic light icons on the map", "On your route", 3),
     SettingRef("Number-plate cameras", "Flock / ALPR cameras on the map", "On your route", 3),
     SettingRef("Speed cameras and roadworks", "", "On your route", 3),
     SettingRef("Speed camera size", "Make the red camera badge on the map bigger or smaller", "On your route", 3),

@@ -340,8 +340,34 @@ class MainActivity : ComponentActivity() {
                 else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) NavService.start(applicationContext, "Speed alert on")
             }
         }
+        // the phone's location switch is off: ask once per start whether to turn it on (GitHub #520)
+        if (!locOffAsked && hasLocation()) window.decorView.postDelayed({ askLocationOn() }, 1500L)
         // the daily automatic backup, if it's on and due (a minute in, once the start's heavy work is done; its own thread)
         window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) try { Backup.maybeRun(applicationContext, engine.prefs) } catch (e: Throwable) { } }, 60_000L)
+    }
+
+    private var locOffAsked = false
+    private var locOffDialog: android.app.AlertDialog? = null
+
+    private fun askLocationOn() {
+        if (locOffAsked || isFinishing || isDestroyed || !::engine.isInitialized) return
+        val on = try { androidx.core.location.LocationManagerCompat.isLocationEnabled(getSystemService(LOCATION_SERVICE) as android.location.LocationManager) } catch (e: Throwable) { true }
+        if (on || guiding()) return
+        locOffAsked = true
+        try {
+            locOffDialog = android.app.AlertDialog.Builder(this)
+                .setTitle(L.t("Location is off"))
+                .setMessage(L.t("Turn on your phone's location so Horizon Nav can show where you are and plan routes from here."))
+                .setPositiveButton(L.t("Open settings")) { _, _ -> try { startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (e: Throwable) { } }
+                .setNegativeButton(L.t("Not now"), null)
+                .show()
+        } catch (e: Throwable) { }
+    }
+
+    override fun onPause() {
+        try { locOffDialog?.dismiss() } catch (e: Throwable) { }
+        locOffDialog = null
+        super.onPause()
     }
 
     override fun onStart() {

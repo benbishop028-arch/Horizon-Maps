@@ -217,6 +217,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(hazSize) { map.setHazardSize(hazSize) }
     val routeLimSize = prefs.i(PreferenceKeys.ROUTE_LIMIT_SIZE, 100)
     LaunchedEffect(routeLimSize) { map.setRouteLimitSize(routeLimSize) }
+    val lightSize = prefs.i(PreferenceKeys.LIGHT_SIZE, 100)
+    LaunchedEffect(lightSize) { map.setLightSize(lightSize) }
     val flags3d = prefs.b(PreferenceKeys.FLAGS_3D, true)
     val hills = prefs.b(PreferenceKeys.HILLSHADE, false)
     LaunchedEffect(flags3d, hills) { map.setFlags(flags3d); map.setHillShading(hills) }
