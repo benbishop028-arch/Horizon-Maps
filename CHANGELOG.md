@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Charging and fuel stop suggestion: the box in the route overview is no longer far too tall, and the Add stop button stays visible (thanks to the reporter, #538)
 - Belisha beacons: only crossings tagged as zebra crossings get beacons now. Before, an English (UK) phone abroad, or any marked crossing in Britain, could show them everywhere (thanks to the reporter, #506)
 - Pedestrian crossings on the map only show within about 500 m ahead on a route, instead of from 2 km away (thanks to the reporter, #510)
 - Sort favourites: your choice of Nearest or A–Z is remembered (thanks to the reporter, #539)
