@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1116 — 1 Dec 2026
+
 ### Improved
 - Google Play edition on Android Auto: search, settings, stops and reports now open Android Auto's own screens, and a Search button joins the row of buttons, so the car map shows only the map and driving information, as Google asks
 - Pop-ups: your arrow no longer slides sideways towards a warning pop-up (such as a traffic jam) on a portrait head unit; it just moves up clear of it
