@@ -5223,6 +5223,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Extra bottom coverage from a temporary alert popup, so the locator rises above it while visible. */
     var popupCover = 0.0
     private var coverBeforePopup = 0.0
+    private var leftBeforePopup = 0.0
     /** Portrait layout is known before the first trip-card measurement completes. */
     var portraitLayout = false
 
@@ -5715,6 +5716,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // the screen panels have been measured.
                 tLeft = sideShiftSeen ?: 0.0
         }
+        // (while a pop-up shows, the arrow keeps its sideways place: rising clear of the pop-up brought it level with the cards on the
+        // other side, which pushed it sideways, straight towards the pop-up, on a portrait head unit)
+        if (popupCover > 0.0 && navigating) tLeft = leftBeforePopup else leftBeforePopup = tLeft
         if (settingsPreview || orbiting) tLeft = 0.0
         map.cardsMirrored = layoutMirrored && !isCar // (Android Auto always has its cards on the left)
         camTargetAt = android.os.SystemClock.elapsedRealtime()
