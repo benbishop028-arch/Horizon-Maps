@@ -1338,7 +1338,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
                     ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, compact = slim, readable = slim)
-                    ImmStat(e.arrive, "arrival", c.text, compact = slim, readable = slim)
+                    ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim)
                     ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim)
                     if (evStat) ImmStat("$evPct%", L.t("battery at arrival"), evCol, compact = slim, readable = slim)
                 }
@@ -1387,7 +1387,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                         // (grouped together on the left: spread across the card they looked stretched out)
                         Row(m, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                             ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true)
-                            ImmStat(e.arrive, "arrival", c.text, compact = true)
+                            ImmStat(e.arrive, L.t("arrival"), c.text, compact = true)
                             ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true)
                             if (evStat) ImmStat("$evPct%", "battery", evCol, compact = true)
                         }
@@ -1960,7 +1960,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
             // after them are never pushed off the edge: End went missing that way on a wide, large-text screen, GitHub #341)
             Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true, readable = true)
-                ImmStat(e.arrive, "arrival", c.text, readable = true)
+                ImmStat(e.arrive, L.t("arrival"), c.text, readable = true)
                 ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, readable = true)
             }
             // add a stop, then End: both big enough to hit while driving

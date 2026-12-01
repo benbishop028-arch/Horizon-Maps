@@ -338,6 +338,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var lastBumpAt = 0L
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
+    private var crossShownSig = 0
+    private val CROSSING_NAMES = setOf("zebra", "marked", "uncontrolled")
     private val zoneAlerted = HashSet<String>()
     private var barSig = 0
     private var servicesSig = 0
@@ -7339,11 +7341,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val lmK = "$sk|${(progress / 20).toInt()}"
             if (lmK != lmKey) { lmKey = lmK; lmVal = if (d <= 600 && !arriving) (try { landmarkAt(r, cur, progress) } catch (e: Throwable) { 0 }) else 0 }
             val lm = lmVal
+            // going round a roundabout: the roundabout symbol stays until you leave it, instead of jumping to the next turn as soon as
+            // you drive in (GitHub #512). The distance and road are still those of the next turn.
+            val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && cur.off - it.off < 250.0 }
             val newTurn = TurnInfo(
-                d, street, cur.maneuver, if (thenOn) nxt?.maneuver else null,
+                d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) nxt?.maneuver else null,
                 if (thenOn && nxt != null) L.t("Then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + (if (nxt.street.isNotBlank()) L.t(" onto {0}", nxt.street) else "")) else "",
-                laneSec, Geo.stepTag(cur), laneAdv, cur.roundExit, cur.sign,
-                exitNo = cur.exitNo, rbIn = cur.rbIn, rbOut = cur.rbOut, rbExits = cur.rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
+                laneSec, Geo.stepTag(inRb ?: cur), laneAdv, (inRb ?: cur).roundExit, cur.sign,
+                exitNo = cur.exitNo, rbIn = (inRb ?: cur).rbIn, rbOut = (inRb ?: cur).rbOut, rbExits = (inRb ?: cur).rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
                 junctionPic = cur.junctionPic, sides = cur.sides,
                 thenStreet = if (thenOn) nxt?.street.orEmpty() else "",
                 ref = cur.ref, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
@@ -8305,8 +8310,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     placed = pl; placedSig = sig
                     pushAvgZones(r, if (prefs.b(PreferenceKeys.AVGZONES, true)) pl.avg else emptyList())
                     // zebra and other marked crossings on the route, painted on the road
-                    map.setCrossings(if (zebraOn) pl.hz.filter { it.poi.kind == "crossing" && it.poi.name in setOf("zebra", "marked", "uncontrolled") }
-                        .take(300).map { Triple(it.poi.pos, pointAt(r, it.off).second, it.poi.name == "zebra") } else emptyList())
+                    // (drawn only once within about 500 m ahead, see the check as you drive, #510)
+                    crossShownSig = -1; map.setCrossings(emptyList())
                     // Speed bumps and raised tables are also marked on the map, reusing the existing route lookup.
                     // (drawn only once close: see the hazard checks as you drive, #476)
                     bumpsShownSig = -1; map.setSpeedBumps(emptyList())

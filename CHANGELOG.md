@@ -5,6 +5,11 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Belisha beacons: only crossings tagged as zebra crossings get beacons now. Before, an English (UK) phone abroad, or any marked crossing in Britain, could show them everywhere (thanks to the reporter, #506)
+- Pedestrian crossings on the map only show within about 500 m ahead on a route, instead of from 2 km away (thanks to the reporter, #510)
+- Sort favourites: your choice of Nearest or A–Z is remembered (thanks to the reporter, #539)
+- Polish: the "arrival" label on the trip card is translated (and in every other language too) (thanks to the reporter, #536)
+- Roundabouts: the roundabout symbol stays on the turn card until you leave the roundabout (thanks to the reporter, #512)
 - Simpler car screen on Google Play: the Google Play edition now shows only the map and driving information on the Android Auto screen, as Google asks. The fuel and charging costs, weather on the route, advice for the conditions, fuel prices on places and the Demo button are no longer drawn there. They are all still on your phone, and the GitHub edition is unchanged
 
 ## 1.0.1109 — 29 Nov 2026

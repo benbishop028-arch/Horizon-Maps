@@ -790,6 +790,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nAuditBatch3.rows(code))
         for (code in m.keys) addOwn(m, code, I18nMapDiagnostics.rows(code))
         for (code in m.keys) addOwn(m, code, I18nFavouriteSort.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nArrival.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneParking.rows(code))
         for (code in m.keys) addOwn(m, code, I18nWalkTo.rows(code))
         for (code in m.keys) addOwn(m, code, I18nChargerFilter.rows(code))

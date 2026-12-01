@@ -1099,7 +1099,7 @@ private fun PlacesSection(engine: NavEngine) {
     if (adding) AddPlaceDialog(engine, null) { adding = false }
     val favRaw = engine.prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
     val storedFavs = remember(favRaw) { pl.favourites() }
-    var favSortNearest by rememberSaveable { mutableStateOf(false) }
+    var favSortNearest by rememberSaveable { mutableStateOf(prefs.b("favsortnearest", false)) }
     val hereForFavs = engine.fix?.pos
     val favs = remember(storedFavs, favSortNearest, hereForFavs, L.lang) {
         if (favSortNearest && hereForFavs != null) storedFavs.sortedBy { Geo.dist(hereForFavs, it.pos) }
@@ -1113,8 +1113,8 @@ private fun PlacesSection(engine: NavEngine) {
     SGroup(L.t("Favourites")) {
 
         if (favs.size > 1) SItem(L.t("Sort favourites")) {
-            SButton(L.t("A–Z"), primary = !favSortNearest) { favSortNearest = false }
-            SButton(L.t("Nearest"), primary = favSortNearest) { favSortNearest = true }
+            SButton(L.t("A–Z"), primary = !favSortNearest) { favSortNearest = false; prefs.put("favsortnearest", false) }
+            SButton(L.t("Nearest"), primary = favSortNearest) { favSortNearest = true; prefs.put("favsortnearest", true) }
         }
         if (favs.isEmpty()) SNote(L.t("No favourites yet. Tap the star on a destination to add one."))
         favs.forEach { f ->

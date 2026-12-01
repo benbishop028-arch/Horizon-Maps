@@ -150,6 +150,12 @@ object Overpass {
     }
 
     /** The country you're in, as found from your position (set by the app as soon as it knows). */
+    /** Like [countryAt] but with no guess from the phone's language: blank when the country isn't known yet. */
+    fun countryHere(p: LL): String {
+        val c = countryAt(p)
+        return if (c == "GB" || knownCountry.isNotBlank()) c else ""
+    }
+
     @Volatile var knownCountry: String = ""
 
     /** UK limits are only ever 20, 30, 40, 50, 60 or 70 mph (plus 5, 10, 15 in car parks and yards). */

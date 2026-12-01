@@ -203,8 +203,7 @@ object RouteExtras {
     private val BEACON_LANDS = setOf("GB", "IE")
     private fun isZebra(t: JSONObject, uk: Boolean): Boolean {
         val cr = t.optString("crossing").lowercase()
-        return cr == "zebra" || t.optString("crossing:markings").lowercase().contains("zebra") || t.optString("crossing_ref").lowercase() == "zebra" ||
-            (uk && (cr == "uncontrolled" || cr == "marked"))
+        return cr == "zebra" || t.optString("crossing:markings").lowercase().contains("zebra") || t.optString("crossing_ref").lowercase() == "zebra"
     }
 
     fun crossingsNear(p: LL, radiusM: Int = 800): List<Triple<LL, Double, Boolean>> {
@@ -224,7 +223,7 @@ object RouteExtras {
             val t = e.optJSONObject("tags") ?: continue
             val id = e.optLong("id")
             pos[id] = LL(e.getDouble("lat"), e.getDouble("lon"))
-            zebra[id] = isZebra(t, Overpass.countryAt(pos[id]!!) in BEACON_LANDS)
+            zebra[id] = isZebra(t, Overpass.countryHere(pos[id]!!) in BEACON_LANDS)
         }
         val out = LinkedHashMap<Long, Triple<LL, Double, Boolean>>()
         for (w in ways) {
@@ -280,7 +279,7 @@ object RouteExtras {
                     else if (t.optString("ford") == "yes") pois += RoutePoi("ford", "Ford", pos)
                     else if (t.optString("highway") == "crossing") {
                         val markings = t.optString("crossing:markings")
-                        val crossing = if (isZebra(t, Overpass.countryAt(pos) in BEACON_LANDS)) "zebra" else t.optString("crossing").ifBlank { markings }
+                        val crossing = if (isZebra(t, Overpass.countryHere(pos) in BEACON_LANDS)) "zebra" else t.optString("crossing").ifBlank { markings }
                         pois += RoutePoi("crossing", crossing, pos)
                     }
                     else if (t.has("traffic_calming")) pois += RoutePoi("bump", t.optString("traffic_calming"), pos)
