@@ -245,6 +245,8 @@ interface CarActions {
     fun closeSettings() {}
     fun themeChanged() {}
     fun otherRoutes() {}
+    /** The trip card's report button: in the Google Play edition, Android Auto's own "Report here" screen. */
+    fun report() {}
     fun places()
     fun nearby(kind: String)
     fun settings()
@@ -395,12 +397,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val arriving = engine.arrival != null
         // the search card (also while navigating, from the trip card's search button: a place picked then is asked about, a
         // stop or where to go instead)
-        val searching = CarSearch.open && !previewing && !arriving
+        // (the Google Play edition never draws the app's own panels over the map: Android Auto's list screens are used instead)
+        val searching = !carDrivingOnly && CarSearch.open && !previewing && !arriving
         // the stops card, and the question about a place picked while driving
-        val stopsOpen = CarStops.open && guiding && !arriving && !searching
+        val stopsOpen = !carDrivingOnly && CarStops.open && guiding && !arriving && !searching
         val choosing = guiding && !arriving && engine.choose != null && !searching && !stopsOpen
         // the settings card: over the map, across the part of the screen Android Auto leaves clear (in split screen, the tile)
-        val settingsOpen = CarSettingsCard.open && !arriving && !previewing && !searching && !stopsOpen && !choosing
+        val settingsOpen = !carDrivingOnly && CarSettingsCard.open && !arriving && !previewing && !searching && !stopsOpen && !choosing
         // Other routes: the routes box is up and the map is zoomed out to the grey routes. The other cards (the turn, the trip,
         // the speed, alerts) step aside so the routes on the map can be seen; they're back when it closes or a route is picked
         val altsOpen = guiding && !arriving && engine.altListOpen && !searching && !settingsOpen && !stopsOpen && !choosing
@@ -447,7 +450,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             uiAsleep = false
             if (hideAfter > 0 && engine.route == null) { kotlinx.coroutines.delay(hideAfter * 1000L); uiAsleep = true }
         }
-        val mapUi = engine.prefs.b(PreferenceKeys.CAR_MAPUI, true) && !(uiAsleep && !CarSearch.open)
+        // (the Google Play edition: no search bar and place chips over the map; Search is in Android Auto's row of buttons)
+        val mapUi = !carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true) && !(uiAsleep && !CarSearch.open)
         // (the sound button when not navigating can be left off: Settings > Android Auto)
         val soundBtn = engine.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)
         // (whether there's a turn, and whether its card is slim, are read here; the turn itself, which changes every few metres, only in
@@ -684,7 +688,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             CarSettingsPanel(engine, actions, small, Modifier.padding(start = left, top = top, end = insR + 8.dp, bottom = bottom).fillMaxSize())
         }
         // quick reports (the flag on the trip card): top right, beside Android Auto's own buttons (GitHub #290)
-        if (CarReportCard.open && guiding && !covered && !arriving) {
+        if (!carDrivingOnly && CarReportCard.open && guiding && !covered && !arriving) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = top, end = rightTop + 8.dp)) { CarReportPanel(engine) }
         }
 
@@ -1036,7 +1040,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
                     if ("sound" in on) sound(sz)
                     if ("stop" in on) small(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, "tripstop", { actions.stops() }, sz)
                     if ("search" in on) small(androidx.compose.material.icons.Icons.Rounded.Search, "tripsearch", { actions.search() }, sz)
-                    if ("report" in on) small(androidx.compose.material.icons.Icons.Rounded.Campaign, "tripreport", { CarReportCard.open = !CarReportCard.open }, sz)
+                    if ("report" in on) small(androidx.compose.material.icons.Icons.Rounded.Campaign, "tripreport", { if (carDrivingOnly) actions.report() else CarReportCard.open = !CarReportCard.open }, sz)
                     if ("end" in on) end(sz)
                 }
             }
@@ -1052,7 +1056,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
             if ("stop" in on) small(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, "tripstop", { actions.stops() }, sz)
             // search while navigating: a stop on the way, or somewhere else to go
             if ("search" in on) small(androidx.compose.material.icons.Icons.Rounded.Search, "tripsearch", { actions.search() }, sz)
-            if ("report" in on) small(androidx.compose.material.icons.Icons.Rounded.Campaign, "tripreport", { CarReportCard.open = !CarReportCard.open }, sz)
+            if ("report" in on) small(androidx.compose.material.icons.Icons.Rounded.Campaign, "tripreport", { if (carDrivingOnly) actions.report() else CarReportCard.open = !CarReportCard.open }, sz)
             if ("end" in on) end(sz)
         }
         if (fill) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {

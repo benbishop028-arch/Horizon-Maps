@@ -320,9 +320,9 @@ class CarNavSession : Session() {
                 screen.invalidate()
                 screen.screenManager.push(SearchScreen(carContext, holder, mode = "ask"))
             }
-            override fun stops() { com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.show(); screen.invalidate() }
-            override fun addStopSearch() { com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSearch.let { it.reset(); it.forStop = true; it.open = true }; screen.invalidate() }
-            override fun voiceSearch() { com.headunit.launcher.ui.CarSearch.let { if (!it.open) it.reset(); it.open = true }; screen.invalidate(); voice.toggle() }
+            override fun stops() { if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.show(); screen.invalidate() }
+            override fun addStopSearch() { if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSearch.let { it.reset(); it.forStop = true; it.open = true }; screen.invalidate() }
+            override fun voiceSearch() { if (playCar) { search(); return }; com.headunit.launcher.ui.CarSearch.let { if (!it.open) it.reset(); it.open = true }; screen.invalidate(); voice.toggle() }
             // (the card's search bar: Android Auto's search screen, with the car's keyboard; it starts with what was said, if anything)
             override fun typeSearch() { voice.finish(""); screen.screenManager.push(SearchScreen(carContext, holder, com.headunit.launcher.ui.CarSearch.query.trim(), mode = if (com.headunit.launcher.ui.CarSearch.forStop) "stop" else "ask")) }
             override fun closeSearch() { screen.closeSearch() }
@@ -332,11 +332,12 @@ class CarNavSession : Session() {
             override fun closeSettings() { screen.closeSearch() }
             override fun themeChanged() { applyThemeNow() }
             override fun otherRoutes() { screen.screenManager.push(AltRoutesScreen(carContext, holder)) }
+            override fun report() { screen.screenManager.push(ReportScreen(carContext, holder)) }
         }
         // the settings card over the map on cars that pass taps on to the app; Android Auto's own list on the others (a rotary
         // knob can only reach Android Auto's screens)
         screen.openSettings = {
-            if (Prefs(carContext.applicationContext).b(PreferenceKeys.CAR_TAPS_SEEN, false)) {
+            if (!playCar && Prefs(carContext.applicationContext).b(PreferenceKeys.CAR_TAPS_SEEN, false)) {
                 com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = true; screen.invalidate()
             } else screen.screenManager.push(CarSettingsScreen(carContext, holder) { applyTheme() })
         }
@@ -728,6 +729,9 @@ class CarComposeOwner : androidx.lifecycle.LifecycleOwner, androidx.savedstate.S
 }
 
 /** The main car screen: the map with the turn card and arrival estimate while navigating, and buttons for search and places. */
+/** The Google Play edition: menus and search use Android Auto's own screens, never panels drawn over the map (Google's review). */
+internal val playCar: Boolean get() = com.headunit.launcher.BuildConfig.STORE == "play"
+
 class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(carContext) {
     private val handler = Handler(Looper.getMainLooper())
     private var running = false
@@ -846,7 +850,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         // (2D / 3D used to be a button here too: it's in the settings, under Map, and doesn't need to be on the screen all the time)
         val demoOn = e != null && (e.prefs.b(PreferenceKeys.DEMO, false) || e.simMode != 0)
         val fr = e?.faster
-        if (com.headunit.launcher.ui.CarSettingsCard.open || (guiding && (com.headunit.launcher.ui.CarSearch.open || com.headunit.launcher.ui.CarStops.open))) {
+        if (!playCar && (com.headunit.launcher.ui.CarSettingsCard.open || (guiding && (com.headunit.launcher.ui.CarSearch.open || com.headunit.launcher.ui.CarStops.open)))) {
             // the app's settings card is over the map: one button to close it (as for the search card below; while navigating,
             // the search and stops cards too)
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { closeSearch() }.build())
@@ -882,7 +886,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
                 }
             }
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_settings)).setOnClickListener { openSettings() }.build())
-        } else if (com.headunit.launcher.ui.CarSearch.open) {
+        } else if (!playCar && com.headunit.launcher.ui.CarSearch.open) {
             // the app's search card is over the map: Android Auto's buttons would sit on top of it, so there's just one to close it
             // (which a rotary knob can reach too)
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { closeSearch() }.build())
@@ -893,7 +897,11 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             // a trip to carry on (paused by a stop on the way): first, where a rotary knob can reach it (pc4096)
             val rp = e?.resume
             if (rp != null && e != null && e.route == null) strip.addAction(Action.Builder().setTitle(L.t("Carry on")).setOnClickListener { e.startRoute(rp, startNow = true); invalidate() }.build())
-            strip.addAction(reportAction())
+            // (the Google Play edition has no search bar on the map: Search goes first in this row; with Carry on there too, Report
+            // makes way, as the row takes four buttons at most)
+            if (playCar) strip.addAction((if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_search)) else Action.Builder().setTitle(L.t("Search")))
+                .setOnClickListener { screenManager.push(SearchScreen(carContext, holder, mode = "ask")) }.build())
+            if (!playCar || rp == null || e?.route != null) strip.addAction(reportAction())
             // (on a short car screen these are icons, so Android Auto's row of buttons takes less of the map)
             strip.addAction((if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_star)) else Action.Builder().setTitle(L.t("Places")))
                 .setOnClickListener { screenManager.push(PlacesScreen(carContext, holder)) }.build())

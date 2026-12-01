@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Google Play edition on Android Auto: search, settings, stops and reports now open Android Auto's own screens, and a Search button joins the row of buttons, so the car map shows only the map and driving information, as Google asks
 - Pop-ups: your arrow no longer slides sideways towards a warning pop-up (such as a traffic jam) on a portrait head unit; it just moves up clear of it
 - Smoother driving: the turn card and lane checks do less work several times a second, which helps slower head units
 - Location pop-up: if your phone's location is switched off when the app opens, it now asks whether to turn it on and takes you to the right settings page (thanks to the reporter, #520)
