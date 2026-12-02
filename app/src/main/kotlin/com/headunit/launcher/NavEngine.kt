@@ -1612,6 +1612,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (carLocationAt > 0L) { val g = (now - carLocationAt).coerceIn(0L, 10_000L); carGapMs = if (carGapMs == 0L) g else (carGapMs * 3 + g) / 4 }
         carLocationAt = now
         lastCarPos = LL(location.latitude, location.longitude)
+        // (for the problem report, read on the phone: how often the car sends its position and whether a speed comes with it)
+        CarDiag.gps = "car GPS on, a position every ${"%.1f".format(java.util.Locale.US, carGapMs / 1000.0)} s, " +
+            (if (location.hasSpeed()) "with speed" else "no speed") + ", car speed sensor " + (if (carSpeedMs != null) "yes" else "no")
         if (carFeedSlow() && now - phoneGpsAt < 3000L) return
         val copy = Location(location).apply { provider = LocationManager.GPS_PROVIDER }
         handleLocation(copy, false)
@@ -1622,6 +1625,24 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The last position came with a speed (some head-unit GPS chips send none, so a 0 there doesn't mean standing still). */
     @Volatile private var speedKnown = true
     fun onCarSpeed(mps: Double?) { carSpeedMs = mps }
+
+    private var noSpeedPos: LL? = null
+    private var noSpeedAt = 0L
+    private var noSpeedV = 0.0
+
+    /** Speed (m/s) from the distance between this position and the last one without a speed, eased a little; 0 standing still. */
+    private fun speedFromFixes(p: LL): Double {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val last = noSpeedPos
+        val dt = (now - noSpeedAt) / 1000.0
+        noSpeedPos = p; noSpeedAt = now
+        if (last == null || dt < 0.3 || dt > 5.0) { noSpeedV = 0.0; return 0.0 }
+        val d = Geo.dist(last, p)
+        // (a couple of metres is the GPS wandering while stopped, not moving; more than 70 m/s is a jump, not driving)
+        val v = if (d < 2.0) 0.0 else (d / dt).coerceAtMost(70.0)
+        noSpeedV = if (v == 0.0) 0.0 else if (noSpeedV == 0.0) v else noSpeedV * 0.6 + v * 0.4
+        return noSpeedV
+    }
 
     override fun onLocationChanged(l: Location) {
         // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix (unless the car's are slow:
@@ -1687,7 +1708,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val prev = lastRaw
         if (prev == null || Geo.dist(prev, cur) > 6) lastRaw = cur
         // (the car's own speed when Android Auto gives one, else the GPS speed: #409)
-        val speed = carSpeedMs ?: if (l.hasSpeed()) l.speed.toDouble() else 0.0
+        // (no speed at all, as some head units' GPS sends: worked out from how far you've gone since the last position. A 0 there
+        // held the arrow back along the route, which moves on at your speed, so on Android Auto it fell behind you, #530, #531. Only from GPS positions:
+        // the phone network's rough ones jump about and would read as speed)
+        val speed = carSpeedMs ?: if (l.hasSpeed()) l.speed.toDouble() else if (l.provider == LocationManager.GPS_PROVIDER) speedFromFixes(cur) else 0.0
         speedKnown = carSpeedMs != null || l.hasSpeed()
         val realFix = Fix(cur, h, speed, if (l.hasAltitude()) l.altitude else 0.0, if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0)
         demoGpsFix.update(realFix)
@@ -1999,6 +2023,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
             if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen} · ${CarDiag.shift}")
             if (CarDiag.cluster.isNotBlank()) appendLine("Driver's display: ${CarDiag.cluster}")
+            if (CarDiag.gps.isNotBlank()) appendLine("Android Auto position: ${CarDiag.gps}")
             run {
                 val t = mbToken
                 val shape = when { t.isBlank() -> "none"; !MapboxRest.looksValid(t) -> "not a token"; !MapboxRest.looksWhole(t) -> "looks incomplete"; else -> "looks whole" }
@@ -9445,6 +9470,7 @@ object CarDiag {
     @Volatile var screen = ""
     @Volatile var shift = ""
     @Volatile var cluster = ""
+    @Volatile var gps = ""
 }
 
 /** What the car itself reports over Android Auto (Car App API 3), shared by the car's and the phone's engines. */

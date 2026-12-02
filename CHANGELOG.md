@@ -20,6 +20,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Trip card on Android Auto: time left, arrival time and distance keep a clear gap between them on every screen size (#554)
 - Settings: the screen now fills the whole display, behind the camera notch, instead of leaving a black bar (thanks to karthikeyansr-lgtm, #519)
 - Road name: it steps out of the way when the lane sign or a traffic light is drawn over it (thanks to karthikeyansr-lgtm, #557)
+- Android Auto: on cars whose GPS sends no speed, your arrow no longer falls behind you while following a route, and the speedometer shows your speed instead of 0. Problem reports now say how the car sends its position (thanks to SonicBjork and ajg0001, #530, #531)
 - Speedometer: with a larger text size, the speed and km/h no longer spill out of the circle. Make the speedometer bigger with its own size setting instead (thanks to Dotancom, #517)
 
 ## 1.0.1117 — 1 Dec 2026
