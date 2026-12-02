@@ -49,7 +49,6 @@ fun delayTint(delayMin: Int, surface: Color): Color {
 @Composable
 fun resolveDark(mode: String, lat: Double?, lon: Double?, nowMs: Long, sysSeen: Boolean = false, system: Boolean = isSystemInDarkTheme(),
                 nightFrom: String = "19:00", dayFrom: String = "07:00"): Boolean {
-    val sun = if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs, 25.0) else null
     return when (mode) {
         "day" -> false
         "night" -> true
@@ -61,7 +60,8 @@ fun resolveDark(mode: String, lat: Double?, lon: Double?, nowMs: Long, sysSeen: 
         "lights" -> if (system) true else if (sysSeen) false else if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs, 25.0) else false
         // auto: the head unit's own night mode once it has been seen switching to it; sunrise and sunset until then (many units never
         // switch their system mode, and auto then never went dark)
-        else -> if (system) true else if (sysSeen) false else sun ?: false
+        // (a head unit's own screens switch about 45 minutes after sunrise and a few minutes after sunset: GitHub #523)
+        else -> if (system) true else if (sysSeen) false else if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs, 45.0, 10.0) else false
     }
 }
 
