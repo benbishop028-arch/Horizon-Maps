@@ -1594,8 +1594,19 @@ private fun SpeedPill(engine: NavEngine, show: Boolean, k: Double) {
     }
 }
 
+/**
+ * The speedometer and limit sign, with their figures sized by the speedometer size alone. The text size settings (Android Auto's
+ * Text size, the app's own) made the speed and "km/h" bigger while the ring and sign stayed the same, so they spilled out of them
+ * (Dotancom, #517).
+ */
 @Composable
 private fun SpeedBlock(engine: NavEngine) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, 1f)) { SpeedBlockFixedText(engine) }
+}
+
+@Composable
+private fun SpeedBlockFixedText(engine: NavEngine) {
     val c = LocalVw.current
     val show = engine.prefs.b(PreferenceKeys.MAPSPEED, true)
     val lim = engine.speedLimit
