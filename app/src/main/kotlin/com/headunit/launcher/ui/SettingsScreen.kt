@@ -1011,22 +1011,25 @@ private fun PlacesSection(engine: NavEngine) {
     var renamingGroup by remember { mutableStateOf<String?>(null) }
     val groups = remember(raw) { pl.groups() }
     var importingGoogle by remember { mutableStateOf(false) }
+    // where imported places go: "none" (straight into Your places), "google" (a Google Maps folder) or "named" (a folder of your choice)
+    var importInto by rememberSaveable { mutableStateOf("google") }
+    var importFolder by rememberSaveable { mutableStateOf("") }
     val googleMapsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             importingGoogle = false
         } else {
+            val folder = when (importInto) { "none" -> ""; "named" -> importFolder.trim(); else -> L.t("Google Maps") }
             Thread {
                 val outcome = try {
                     val json = importContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
                     val places = com.headunit.launcher.GoogleMapsImport.parse(json)
-                    // (into Your places, in a Google Maps group and not starred, so 50 imported places don't fill the row next to
-                    // Home and Work: GitHub #261)
-                    if (places.isEmpty()) null else pl.importToPlaces(places, L.t("Google Maps"))
+                    // (not starred, so 50 imported places don't fill the row next to Home and Work: GitHub #261)
+                    if (places.isEmpty()) null else pl.importToPlaces(places, folder)
                 } catch (_: Throwable) { null }
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     importingGoogle = false
                     if (outcome == null) engine.toast(L.t("No saved places found in that file"), 3500)
-                    else engine.toast(L.t("Imported {0} into Your places, in the Google Maps group · already saved {1}", outcome.first, outcome.second), 5000)
+                    else engine.toast(L.t("Imported {0} into Your places · already saved {1}", outcome.first, outcome.second), 5000)
                 }
             }.start()
         }
@@ -1083,13 +1086,16 @@ private fun PlacesSection(engine: NavEngine) {
                 }
             } else SItem((if (open) "▾ " else "▸ ") + g, if (inG.size == 1) L.t("1 place") else L.t("{0} places", inG.size),
                 onClick = { openGroups = if (open) openGroups - g else openGroups + g }) {
+                SButton(L.t("Ungroup")) { pl.ungroup(g); openGroups = openGroups - g }
                 SButton(L.t("Rename")) { renamingGroup = g }
             }
             if (open) for ((i, lp) in inG) placeRow(i, lp, true)
         }
         mine.forEachIndexed { i, lp -> if (lp.group.isBlank()) placeRow(i, lp, false) }
         SItem(L.t("Add a place")) { SButton(L.t("Add"), primary = true) { adding = true } }
-        SItem(L.t("Import Google Maps"), L.t("Choose a Saved Places.json file from Google Takeout. The places go in a Google Maps group here")) {
+        SChoice(L.t("Import Google Maps into"), listOf("none" to L.t("Your places"), "google" to L.t("Google Maps folder"), "named" to L.t("A folder I name")), importInto) { importInto = it }
+        if (importInto == "named") SItem(L.t("New group")) { SField(importFolder, { importFolder = it.take(24) }, placeholder = L.t("New group"), width = 220.dp) }
+        SItem(L.t("Import Google Maps"), L.t("Choose a Saved Places.json file from Google Takeout. The places go where you chose above")) {
             SButton(if (importingGoogle) L.t("Importing…") else L.t("Choose"), primary = true) {
                 if (!importingGoogle) {
                     importingGoogle = true
@@ -1465,6 +1471,7 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
 private fun WhileDrivingSection(prefs: Prefs) {
     SGroup(L.t("While driving")) {
         SToggle(prefs, L.t("Road name when driving without a route"), "cruise", true)
+        SToggle(prefs, L.t("Town or district after the road name"), PreferenceKeys.ROAD_AREA, false, L.t("Shows where the street is, for streets that run through more than one town. Looked up online with your Mapbox key, about every 250 m"))
         if (prefs.b("cruise", true)) SToggle(prefs, L.t("Heading next to the road name"), PreferenceKeys.CRUISE_HEADING, true, L.t("\"Heading E\" after the road. Off shows just the road"))
         SToggle(prefs, L.t("Dim the map in tunnels"), "tunneldim", true)
         SToggle(prefs, L.t("Fewer buttons while driving"), "drivesimple", true)

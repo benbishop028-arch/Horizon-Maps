@@ -490,7 +490,12 @@ object Overpass {
         return t.toDoubleOrNull()?.let { ((it % 360.0) + 360.0) % 360.0 }
     }
 
+    /** Cameras that check traffic lights (enforcement=traffic_signals), by [camKey]: drawn and announced as red-light cameras (GitHub #529). */
+    val redLight: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    fun isRedLight(p: LL) = camKey(p) in redLight
+
     private fun noteDir(p: LL, tags: JSONObject?) {
+        if (tags?.optString("enforcement") == "traffic_signals") redLight.add(camKey(p))
         val d = parseDir(tags?.optString("direction")?.ifBlank { null } ?: tags?.optString("camera:direction"))
         if (d != null) camDir[camKey(p)] = d
     }
@@ -501,7 +506,7 @@ object Overpass {
     /** Traffic lights and speed cameras within [radius] metres of the line through [pts], in one request. Throws on failure. */
     fun routeFeatures(pts: List<LL>, radius: Int): Pair<List<LL>, List<LL>> {
         val line = pts.joinToString(",") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) }
-        val q = "[out:json][timeout:25];(node(around:$radius,$line)[\"highway\"=\"traffic_signals\"];node(around:$radius,$line)[\"highway\"=\"speed_camera\"];);out 3000;"
+        val q = "[out:json][timeout:25];(node(around:$radius,$line)[\"highway\"=\"traffic_signals\"];node(around:$radius,$line)[\"highway\"=\"speed_camera\"];node(around:$radius,$line)[\"enforcement\"=\"traffic_signals\"];);out 3000;"
         bgGate.acquire()
         val els = try { run(q, 12000, 35000) } finally { bgGate.release() }
         val sig = ArrayList<LL>(); val cam = ArrayList<LL>()
@@ -509,14 +514,19 @@ object Overpass {
             val e = els.getJSONObject(i)
             if (!e.has("lat") || !e.has("lon")) continue
             val p = LL(e.getDouble("lat"), e.getDouble("lon"))
-            if (e.optJSONObject("tags")?.optString("highway") == "speed_camera") { cam += p; noteDir(p, e.optJSONObject("tags")) } else sig += p
+            val tags = e.optJSONObject("tags")
+            val hw = tags?.optString("highway")
+            // (red-light cameras are mapped as enforcement=traffic_signals, on their own or on the traffic light itself, GitHub #529)
+            val redLight = tags?.optString("enforcement") == "traffic_signals"
+            if (hw == "speed_camera" || redLight) { cam += p; noteDir(p, tags) }
+            if (hw == "traffic_signals") sig += p
         }
         return sig to cam
     }
 
     /** Speed cameras within [radius] m of [p]; null when the lookup failed (so the ones already shown are kept, not wiped). */
     fun cameras(p: LL, radius: Int): List<LL>? = try {
-        val els = run("[out:json][timeout:15];node(around:$radius,${p.lat},${p.lon})[\"highway\"=\"speed_camera\"];out;", 10000, 20000)
+        val els = run("[out:json][timeout:15];(node(around:$radius,${p.lat},${p.lon})[\"highway\"=\"speed_camera\"];node(around:$radius,${p.lat},${p.lon})[\"enforcement\"=\"traffic_signals\"];);out;", 10000, 20000)
         (0 until els.length()).mapNotNull {
             val e = els.getJSONObject(it)
             if (e.has("lat") && e.has("lon")) LL(e.getDouble("lat"), e.getDouble("lon")).also { c -> noteDir(c, e.optJSONObject("tags")) } else null
@@ -540,10 +550,10 @@ object Overpass {
 
     /** Speed cameras inside a bounding box (used to find the ones along a route). */
     fun camerasIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): List<LL> = try {
-        val els = run("[out:json][timeout:15];node($minLat,$minLon,$maxLat,$maxLon)[\"highway\"=\"speed_camera\"];out;")
+        val els = run("[out:json][timeout:15];(node($minLat,$minLon,$maxLat,$maxLon)[\"highway\"=\"speed_camera\"];node($minLat,$minLon,$maxLat,$maxLon)[\"enforcement\"=\"traffic_signals\"];);out;")
         (0 until els.length()).mapNotNull {
             val e = els.getJSONObject(it)
-            if (e.has("lat") && e.has("lon")) LL(e.getDouble("lat"), e.getDouble("lon")) else null
+            if (e.has("lat") && e.has("lon")) LL(e.getDouble("lat"), e.getDouble("lon")).also { c -> noteDir(c, e.optJSONObject("tags")) } else null
         }
     } catch (e: Exception) { emptyList() }
 

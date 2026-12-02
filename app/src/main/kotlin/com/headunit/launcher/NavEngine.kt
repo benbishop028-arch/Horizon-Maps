@@ -162,6 +162,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var limitOkPos: LL? = null
     private var limitFails = 0
     var cameraDist by mutableStateOf<Int?>(null)
+    /** The camera ahead checks traffic lights rather than speed (GitHub #529). */
+    var cameraRed by mutableStateOf(false)
     var incidentAhead by mutableStateOf<IncidentAhead?>(null)
     private var incAt = 0L
     private var incMatches: List<Triple<Incident, Double, String>> = emptyList()
@@ -4305,6 +4307,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         cameraDist = if (best != null) bestD.toInt() else null
+        val red = best != null && Overpass.isRedLight(best)
+        if (cameraRed != red) cameraRed = red
         if (best != null) {
             if (camAlerted.size > 100) camAlerted.clear()
             // (Settings › Alerts › Cameras: chime, voice, both or neither, and the pop-up on or off, #436)
@@ -4312,8 +4316,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val camChime = how == "both" || how == "chime"
             if (camAlerted.add(best)) {
                 if (camChime) chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
-                if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("camera", L.t("Speed camera ahead"))
-                if (how == "both" || how == "voice") speak(L.t("Speed camera ahead"), true)
+                val ahead = L.t(if (red) "Red-light camera ahead" else "Speed camera ahead")
+                if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("camera", ahead)
+                if (how == "both" || how == "voice") speak(ahead, true)
                 // first seen already close (just joined the road): the spoken warning is enough, no beep straight after it
                 if (bestD <= max(80.0, p.speed * 4.0)) camNearBeeped.add(best) }
             // a second short beep just before the camera (about 4 seconds out, at least 80 m), so the first warning about 500 m
@@ -9052,8 +9057,30 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val mapRoad = if (System.currentTimeMillis() - limitRoadAt < 45_000L) limitRoad else ""
         val drawn = if (fix != null && (fix?.speed ?: 0.0) > 1.0) drawnRoadNow() else drawnRoad
         val n = Geo.shortRoad(drawn.ifBlank { if (route != null && !previewing && onRoad.isNotBlank()) onRoad else mapRoad })
-        if (n != roadShown) { roadShown = n; map.setRoadName(n) }
+        val area = if (n.isNotBlank() && prefs.b(PreferenceKeys.ROAD_AREA, false)) { lookUpRoadArea(); roadArea } else ""
+        val pill = if (area.isNotBlank() && !n.contains(area, true)) "$n · $area" else n
+        if (pill != roadShown) { roadShown = pill; map.setRoadName(pill) }
         if (roadNow != n) roadNow = n
+    }
+
+    private var roadArea = ""
+    private var roadAreaAt: LL? = null
+    private var roadAreaTryAt = 0L
+
+    /** Looks up the town or district under the arrow (Mapbox, online): at most every 15 s, and once you've gone 250 m from the last lookup. */
+    private fun lookUpRoadArea() {
+        val f = fix ?: return
+        val now = System.currentTimeMillis()
+        val last = roadAreaAt
+        if (now - roadAreaTryAt < 15_000L || (last != null && Geo.dist(last, f.pos) < 250.0) || mbToken.isBlank() || !online()) return
+        roadAreaTryAt = now
+        val at = f.pos
+        scope.launch {
+            val a = withContext(Dispatchers.IO) { MapboxRest.areaAt(mbToken, at) }
+            if (a == null) return@launch
+            roadAreaAt = at; roadArea = a
+            refreshRoad()
+        }
     }
     private var laneKey: Pair<Double, LaneSec>? = null
 

@@ -2901,6 +2901,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAnchor(IconAnchor.BOTTOM))
         // speed cameras, roadworks and closures on the route
         for ((kind, nm) in hazardNames.withIndex()) addImg(st, nm, hazardBitmap(kind))
+        addImg(st, "dl-hz-camrl", cameraBitmap(true))
         // every speed camera around you, route or not: a small camera badge on the road (the route's own ones sit on top, bigger)
         // number-plate (ALPR) cameras such as Flock's, when switched on: a purple eye badge, so it's never taken for a speed camera
         addImg(st, "dl-alpr", alprBitmap())
@@ -2924,7 +2925,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         pushLimits()
         addS(st, GeoJsonSource.Builder("dl-cams").featureCollection(empty()).build())
         addL(st, SymbolLayer("dl-cams", "dl-cams")
-            .iconImage("dl-hz-cam").iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconImage(Expression.switchCase(Expression.eq(Expression.get("rl"), lit(1)), Expression.literal("dl-hz-camrl"), Expression.literal("dl-hz-cam")))
+            .iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-cams") { camsSize() }))
         addL(st, SymbolLayer("dl-hazards", "dl-hazards")
@@ -3687,7 +3689,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushCams() {
         val s = src("dl-cams") ?: return
-        try { s.featureCollection(FeatureCollection.fromFeatures(cams.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })) } catch (e: Exception) { }
+        try { s.featureCollection(FeatureCollection.fromFeatures(cams.map { c -> Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).also { f -> if (Overpass.isRedLight(c)) f.addNumberProperty("rl", 1) } })) } catch (e: Exception) { }
         // the 3D cameras face you (turned towards where you are now), standing at the left kerb
         val m = src("dl-cams-m") ?: return
         try {
@@ -3770,7 +3772,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val before = camDetail()
         camScale = v
         val st = style ?: return
-        if (camDetail() != before) addImg(st, "dl-hz-cam", cameraBitmap())
+        if (camDetail() != before) { addImg(st, "dl-hz-cam", cameraBitmap()); addImg(st, "dl-hz-camrl", cameraBitmap(true)) }
         try { if (st.styleLayerExists("dl-cams")) (layer("dl-cams") as? SymbolLayer)?.iconSize(camsSize()) } catch (e: Throwable) { }
         pushHazards()
     }
@@ -3809,7 +3811,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * The speed camera badge: a solid red disc with a thick white ring, a thin dark rim round the outside and a white camera, so it
      * stands out on any map colour, day or night. Drawn larger than the other badges (it shows bigger on the map).
      */
-    private fun cameraBitmap(): Bitmap {
+    private fun cameraBitmap(redLight: Boolean = false): Bitmap {
         val n = 136
         // drawn with extra pixels when the size setting makes it big (the same size on the map, but sharp rather than blurry)
         val k = camDetail()
@@ -3833,6 +3835,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         c.drawRoundRect(android.graphics.RectF(cx - 11f, cx - 23f, cx + 11f, cx - 11f), 4f, 4f, white)
         c.drawCircle(cx, cx + 4f, 12f, p(0xFFD0101E.toInt()))
         c.drawCircle(cx, cx + 4f, 6.5f, white)
+        if (redLight) {
+            // a small traffic light overlapping the camera's lower right, so a red-light camera can be told from a speed camera
+            val box = android.graphics.RectF(cx + 12f, cx - 2f, cx + 44f, cx + 56f)
+            c.drawRoundRect(android.graphics.RectF(box).apply { inset(-3f, -3f) }, 11f, 11f, p(0xFFFFFFFF.toInt()))
+            c.drawRoundRect(box, 9f, 9f, p(0xFF1A1A1A.toInt()))
+            val lx = box.centerX()
+            c.drawCircle(lx, box.top + 11f, 7f, p(0xFFFF3B30.toInt()))
+            c.drawCircle(lx, box.centerY(), 7f, p(0xFF6B5A12.toInt()))
+            c.drawCircle(lx, box.bottom - 11f, 7f, p(0xFF14502A.toInt()))
+        }
         return bmp
     }
 

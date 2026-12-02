@@ -236,7 +236,7 @@ internal fun RouteHazardLines(engine: NavEngine) {
     if (!incShown && !camShown) return
     Column(Modifier.fillMaxWidth().background(GmGreenDeep).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (incShown && inc != null) HazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
-        if (camShown && cam != null) HazardLine("camera", L.t("Speed camera"), Geo.fmtDist(cam.toDouble(), engine.imperial))
+        if (camShown && cam != null) HazardLine("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtDist(cam.toDouble(), engine.imperial))
     }
 }
 

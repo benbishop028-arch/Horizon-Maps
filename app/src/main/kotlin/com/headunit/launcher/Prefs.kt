@@ -522,6 +522,8 @@ internal object PreferenceKeys {
     const val AVOID_TOLL_COUNTRIES = "avoid_toll_cc"
     /** Also show a route without tolls when the fastest one has them (Luís Pedro Antunes). On unless switched off. */
     const val OFFER_NO_TOLL = "offernotoll"
+    /** The town or district after the road name under the arrow, looked up online from Mapbox (GitHub #513). Off unless switched on. */
+    const val ROAD_AREA = "roadarea"
     const val ROAD_NAME_SIZE = "roadnamesize"
     const val CAR_ROAD_NAME_SIZE = "carroadnamesize"
     const val CAR_MODEL = "carmodel"

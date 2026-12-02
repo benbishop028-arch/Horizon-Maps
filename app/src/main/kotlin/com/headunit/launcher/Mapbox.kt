@@ -1196,6 +1196,13 @@ object MapboxRest {
             .takeIf { it.length == 2 }?.uppercase()
     } catch (e: Exception) { null }
 
+    /** The town, village or district the street at [p] is in (a street can run through two municipalities, GitHub #513), or null. */
+    fun areaAt(token: String, p: LL): String? = try {
+        val body = get("$API/search/geocode/v6/reverse?longitude=${p.lon}&latitude=${p.lat}&types=street&limit=1&access_token=${enc(token)}", 6000, 8000)
+        val ctx = JSONObject(body).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties")?.optJSONObject("context")
+        listOf("locality", "place", "district").firstNotNullOfOrNull { k -> ctx?.optJSONObject(k)?.optString("name")?.takeIf { it.isNotBlank() } }
+    } catch (e: Exception) { null }
+
     fun speedLimit(token: String, trail: List<LL>): Double? {
         if (trail.size < 2) return null
         val coords = trail.joinToString(";") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lon, it.lat) }

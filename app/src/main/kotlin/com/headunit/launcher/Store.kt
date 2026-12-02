@@ -74,6 +74,9 @@ class PlaceStore(private val prefs: Prefs) {
     /** Puts the place [label] in [group] ("" for no group). */
     fun setGroup(label: String, group: String) =
         writeCustoms(customs().map { if (it.label == label) LabeledPlace(it.label, it.place, group.trim().take(24), it.pinned) else it })
+    /** Takes every place out of [group], keeping them all in Your places. */
+    fun ungroup(group: String) =
+        writeCustoms(customs().map { if (it.group == group) LabeledPlace(it.label, it.place, "", it.pinned) else it })
     /** Renames a group for every place in it. */
     fun renameGroup(old: String, new: String) {
         val n = new.trim().take(24); if (n.isBlank()) return

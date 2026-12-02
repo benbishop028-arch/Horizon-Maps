@@ -232,6 +232,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Speed limit and speedometer size", "", "Speed display", 13),
     SettingRef("Speed position", "Bottom, middle or top", "Speed display", 13),
     SettingRef("Road name when driving without a route", "", "While driving", 9),
+    SettingRef("Town or district after the road name", "", "While driving", 9),
     SettingRef("Heading next to the road name", "\"Heading E\" after the road. Off shows just the road", "While driving", 9),
     SettingRef("Keep the arrow on the road with no route", "", "Where your arrow sits", 4),
     SettingRef("Keep the arrow to the side", "When the cards fold away, instead of moving to the middle", "Where your arrow sits", 4),
