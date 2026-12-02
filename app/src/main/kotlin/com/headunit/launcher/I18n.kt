@@ -795,6 +795,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nLightSize.rows(code))
         for (code in m.keys) addOwn(m, code, I18nImportFolder.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRedLight.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nDusk.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneParking.rows(code))
         for (code in m.keys) addOwn(m, code, I18nWalkTo.rows(code))
         for (code in m.keys) addOwn(m, code, I18nChargerFilter.rows(code))

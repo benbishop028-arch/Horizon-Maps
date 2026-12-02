@@ -1462,8 +1462,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun updateDaylightOutside(dark: Boolean) {
         // on the car screen, also when the car itself (or the phone) says night while the sun is up: many cars and Android Auto's own
         // "always dark" setting keep the screen dark all day, and the lamps, beam and stars came on at midday there (bijindas, #225)
-        val forced = if (isCar) prefs.s(PreferenceKeys.CARTHEME, "car").let { it == "night" || (dark && (it == "car" || it == "phone")) }
-            else prefs.s(PreferenceKeys.THEME, "auto") == "night"
+        val forced = if (isCar) prefs.s(PreferenceKeys.CARTHEME, "car").let { it == "night" || it == "dusk" || (dark && (it == "car" || it == "phone")) }
+            else prefs.s(PreferenceKeys.THEME, "auto").let { it == "night" || it == "dusk" }
         val pos = fix?.pos ?: prefs.s(PreferenceKeys.LASTLAT, "").toDoubleOrNull()?.let { la -> prefs.s(PreferenceKeys.LASTLON, "").toDoubleOrNull()?.let { lo -> LL(la, lo) } }
         val v = forced && pos != null && Sun.isDay(pos.lat, pos.lon, System.currentTimeMillis())
         if (v != daylightOutside) daylightOutside = v
@@ -1474,10 +1474,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { updateDaylightOutside(dark) } catch (e: Throwable) { }
         // the car screen goes by its own choice (Always day / Always night on the car), not the phone's: with the phone set to Night,
         // picking Always day on the car still left the car's map dark, and the other way round
-        if (isCar) when (prefs.s(PreferenceKeys.CARTHEME, "car")) { "day" -> return "day"; "night" -> return "night" }
+        if (isCar) when (prefs.s(PreferenceKeys.CARTHEME, "car")) { "day" -> return "day"; "night" -> return "night"; "dusk" -> return "dusk" }
         val theme = prefs.s(PreferenceKeys.THEME, "auto")
         if (!isCar && theme == "day") return "day"
         if (!isCar && theme == "night") return "night"
+        // (Dusk: the evening light all the time, #559)
+        if (!isCar && theme == "dusk") return "dusk"
         if (theme == "times") return if (dark) "night" else "day"
         // (Phone's dark mode: the map simply matches the phone's own light / dark setting. On a phone, Auto now follows the sun
         // below, with its dawn and dusk light: lukaszsakul, #181)

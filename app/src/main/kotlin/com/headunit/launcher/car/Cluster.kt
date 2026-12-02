@@ -202,7 +202,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         // with Mapbox's driving map in the matching colours
         val night = ClusterLink.dark ?: when (prefs.s(PreferenceKeys.CARTHEME, "car")) {
             "day" -> false
-            "night" -> true
+            "night", "dusk" -> true
             else -> try { carContext.isDarkMode } catch (x: Exception) { true }
         }
         if (night != dark) {

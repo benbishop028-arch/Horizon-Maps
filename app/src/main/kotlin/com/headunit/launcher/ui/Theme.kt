@@ -52,6 +52,8 @@ fun resolveDark(mode: String, lat: Double?, lon: Double?, nowMs: Long, sysSeen: 
     return when (mode) {
         "day" -> false
         "night" -> true
+        // (dusk: the map in the evening light all the time, with the cards dark to match, #559)
+        "dusk" -> true
         // your own times (for a unit with no GPS fix to work out sunset from, or if you just prefer them)
         "times" -> isNightByClock(nowMs, nightFrom, dayFrom)
         "sun" -> if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs) else system
