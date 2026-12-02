@@ -7046,6 +7046,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         routes = listOf(fr.route); active = 0
         said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
         faster = null
+        // (the grey alternatives were worked out from the old route: an offer from them that a refresh has since replaced lands
+        // here, and they'd stay drawn until the next refresh, so they go now)
+        if (liveAlts.isNotEmpty()) clearLiveAlts()
         drawRoutes()
         toast(L.t("Switched to the faster route"), 2500)
     }
@@ -9073,6 +9076,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val f = fix ?: return
         val now = System.currentTimeMillis()
         val last = roadAreaAt
+        // (more than 1 km from the last town found, and no fresh one yet (offline, or the lookup failed): it may be the wrong town now,
+        // so it's left off until a lookup finds the new one)
+        if (last != null && roadArea.isNotEmpty() && Geo.dist(last, f.pos) > 1000.0) roadArea = ""
         if (now - roadAreaTryAt < 15_000L || (last != null && Geo.dist(last, f.pos) < 250.0) || mbToken.isBlank() || !online()) return
         roadAreaTryAt = now
         val at = f.pos

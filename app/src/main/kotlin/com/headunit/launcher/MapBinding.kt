@@ -5052,7 +5052,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         else flatArrow?.let { drawnBelowCentre(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale * Math.cos(Math.toRadians(tilt)).toFloat() } ?: 0f
             roadView.translationY = pt.y + maxOf(discHalf, below) + 3f * dens
             // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
-            roadView.alpha = if (signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)) 0f else 1f
+            // (faded rather than switched, and only when the answer changes, so it doesn't blink as a light comes and goes at the edge)
+            val roadHide = signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)
+            if (roadHide != roadHidden) { roadHidden = roadHide; roadView.animate().cancel(); roadView.animate().alpha(if (roadHide) 0f else 1f).setDuration(180L).start() }
             if (roadView.visibility != android.view.View.VISIBLE) roadView.visibility = android.view.View.VISIBLE
         }
         if (modelOn) { gone(v); moveModel(); return }
@@ -5236,6 +5238,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     @Volatile private var nearLightPts: List<LL> = emptyList()
+    /** The road name is faded out for a sign or light over it (see [signOverRoadName]). */
+    private var roadHidden = false
 
     /** True when the lane sign or a traffic light is drawn over the road name pill (only those close to you are measured: this runs as the map moves). */
     private fun signOverRoadName(me: LL, x: Float, y: Float, w: Int, h: Int, dens: Float): Boolean {

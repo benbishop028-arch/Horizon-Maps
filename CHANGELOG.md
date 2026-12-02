@@ -6,14 +6,14 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Improved
 - Your places: when you import from Google Maps you now choose where the places go: straight into Your places, a Google Maps folder, or a folder you name. Each folder also has an Ungroup button that takes its places out and keeps them (thanks to usamac, #542)
-- Road name: optionally show the town or district after the street name under your arrow, for streets that run through more than one town. Switch it on in Settings > While driving; it needs your Mapbox key (thanks to desko1973, #513)
-- Cameras: red-light cameras mapped on OpenStreetMap now get warnings ("Red-light camera ahead") and a red camera badge with a small traffic light on it, so you can tell them from speed cameras (thanks to scaccale-blip, #529)
+- Road name: optionally show the town or district after the street name under your arrow, for streets that run through more than one town. It is left off while it can't be checked, so it never shows the wrong town. Switch it on in Settings > While driving; it needs your Mapbox key (thanks to desko1973, #513)
+- Cameras: red-light cameras mapped on OpenStreetMap (either way they can be mapped there) now get warnings ("Red-light camera ahead") and a red camera badge with a small traffic light on it, so you can tell them from speed cameras (thanks to scaccale-blip, #529)
 - Android Auto: traffic lights and the faster-route cards on the map are about 30% larger, so they are easier to read (thanks to Dotancom, #517)
 - Screen & sizes and Android Auto settings: a small picture of the screen stays at the top and changes as you move the card and speedometer sizes and positions (thanks to desko1973, #533, #534)
 
 ### Fixed
 - Day / night: in Auto, the screen's cards, search bar and buttons now go dark together with the map in the dusk and dawn light, instead of staying white on a dark map. On head units, Auto also switches to day about 45 minutes after sunrise and to night a few minutes after sunset (thanks to Dixet, #523)
-- Google Maps import: places from the newer Google export (which keeps the name and position in a different place in the file) are now found and imported (thanks to Lifeofmikey, #545)
+- Google Maps import: places from the newer Google export (which keeps the name and position in a different place in the file) are now found and imported. Places the file has no position for are left out, instead of being put in the wrong spot (thanks to Lifeofmikey, #545)
 - Driver's display: the map behind the steering wheel now follows the same day / night as the main car screen (including your Day, Night, phone or sun setting), instead of staying dark all day (thanks to joel941703-hash, #553, #524)
 - Faster route on Android Auto: when the voice says a faster route is available, the car screen now shows the Switch and Keep buttons too (thanks to zaheerhakim, #525)
 - Trip card on Android Auto: the time, arrival and distance no longer run into each other (thanks to choquettecarl-cmd, #507)

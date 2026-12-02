@@ -47,6 +47,9 @@ object GoogleMapsImport {
                 lon = number(feature, properties, location, keys = arrayOf("longitude", "lng", "lon"))
             }
             if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+            // (0,0 is the newer export's "no position": with no position in the web address either (only a place id, "?cid=…"),
+            // the place is left out rather than saved in the sea off Africa)
+            if (lat == 0.0 && lon == 0.0) continue
             // (the name is in the place's "location" in the newer export)
             val name = string(properties, "Title", "title", "name", "Name", "label")
                 .ifBlank { string(feature, "Title", "title", "name", "Name") }
