@@ -159,6 +159,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         val m = map ?: return
+        CarDiag.cluster = "${width}x$height, visible ${visibleArea.left},${visibleArea.top},${visibleArea.right},${visibleArea.bottom}"
         if (visibleArea.width() <= width * 0.3 || visibleArea.height() <= height * 0.3) return
         m.viewInset = Rect(visibleArea.left.coerceAtLeast(0), visibleArea.top.coerceAtLeast(0),
             (width - visibleArea.right).coerceAtLeast(0), (height - visibleArea.bottom).coerceAtLeast(0))

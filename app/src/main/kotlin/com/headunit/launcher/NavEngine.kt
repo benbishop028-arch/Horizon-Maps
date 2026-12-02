@@ -1998,6 +1998,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (laneNote.isNotBlank()) appendLine(laneNote)
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
             if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen} · ${CarDiag.shift}")
+            if (CarDiag.cluster.isNotBlank()) appendLine("Driver's display: ${CarDiag.cluster}")
             run {
                 val t = mbToken
                 val shape = when { t.isBlank() -> "none"; !MapboxRest.looksValid(t) -> "not a token"; !MapboxRest.looksWhole(t) -> "looks incomplete"; else -> "looks whole" }
@@ -9437,6 +9438,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 object CarDiag {
     @Volatile var screen = ""
     @Volatile var shift = ""
+    @Volatile var cluster = ""
 }
 
 /** What the car itself reports over Android Auto (Car App API 3), shared by the car's and the phone's engines. */
