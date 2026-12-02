@@ -22,6 +22,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.headunit.launcher.CarDiag
 import com.headunit.launcher.LL
 import com.headunit.launcher.MapBinding
 import com.headunit.launcher.MapboxRest
