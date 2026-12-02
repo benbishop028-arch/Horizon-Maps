@@ -1104,8 +1104,9 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                 // Auto covers every automatic choice in Settings (headlights, sun times, your own times): tapping it while one of those
                 // is on leaves it as it is
                 val theme = p.s(PreferenceKeys.THEME, "auto")
-                val seg = when (theme) { "day" -> 1; "night" -> 2; else -> 0 }
-                Segments(listOf(L.t("Auto"), L.t("Day"), L.t("Night")), seg) { i -> if (i != seg) p.put(PreferenceKeys.THEME, listOf("auto", "day", "night")[i]) }
+                // (Dusk too, #559: with it picked, Auto showed as the one chosen)
+                val seg = when (theme) { "day" -> 1; "night" -> 2; "dusk" -> 3; else -> 0 }
+                Segments(listOf(L.t("Auto"), L.t("Day"), L.t("Night"), L.t("Dusk")), seg) { i -> if (i != seg) p.put(PreferenceKeys.THEME, listOf("auto", "day", "night", "dusk")[i]) }
                 // the map's brightness, for whichever of day and night is showing (the same settings as in Light & 3D: set each once and
                 // the map changes with the time of day, mjdshibly #236). Only on Mapbox's own map, whose light the app sets
                 if (!sat && engine.map.lightsAdjustable) MapBrightRow(p, c.dark)
@@ -1201,7 +1202,8 @@ private fun Segments(labels: List<String>, selected: Int, onPick: (Int) -> Unit)
         for ((i, label) in labels.withIndex()) {
             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(if (i == selected) c.accent else Color.Transparent)
                 .clickable { onPick(i) }, contentAlignment = Alignment.Center) {
-                Text(label, color = if (i == selected) Color.White else c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(label, color = if (i == selected) Color.White else c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
     }
