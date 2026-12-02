@@ -277,6 +277,8 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                     modifier = Modifier.padding(start = 12.dp))
             }
             if (withPreview && pinPreview) SettingsMapPreview(engine, if (narrowS) 170 else 210)
+            // the sizes pages show a small picture of the screen, so each size can be seen as it's changed
+            if (cat == 13 || cat == 14) CardPositionsPreview(prefs, car = cat == 14)
             // (the on-screen keyboard takes the bottom of the screen: the settings scroll in the space above it, so the box being
             // typed in can be seen, smikkelvriend #200)
             Box(Modifier.fillMaxSize().imePadding()) {
@@ -1450,7 +1452,6 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
         ) { prefs.put(PreferenceKeys.SPEED_POS, it) }
     }
     SGroup(L.t("Card positions"), L.t("Where the turn card, trip card and speedometer sit on a wide screen (portrait screens keep the cards across the top and bottom)")) {
-        CardPositionsPreview(prefs, car = false)
         SChoice(L.t("Turn card"), listOf("auto" to L.t("By steering wheel"), "left" to L.t("Top left"), "right" to L.t("Top right")), prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { prefs.put(PreferenceKeys.CARDS_SIDE, it) }
         SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "left" to L.t("Bottom left"), "centre" to L.t("Bottom centre"), "right" to L.t("Bottom right")), prefs.s(PreferenceKeys.TRIP_POS, "auto")) { prefs.put(PreferenceKeys.TRIP_POS, it) }
         SChoice(L.t("Speedometer"), listOf("auto" to L.t("Away from the cards"), "left" to L.t("Bottom left"), "right" to L.t("Bottom right")), prefs.s(PreferenceKeys.SPEED_SIDE, "auto")) { prefs.put(PreferenceKeys.SPEED_SIDE, it) }
@@ -1572,7 +1573,6 @@ private fun AndroidAutoSection(prefs: Prefs) {
         }
     }
     SGroup(L.t("Card positions on the car screen"), L.t("The turn card stays top left on Android Auto, where its own buttons leave room")) {
-        CardPositionsPreview(prefs, car = true)
         SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "centre" to L.t("Bottom centre"), "right" to L.t("Bottom right")), prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto")) { prefs.put(PreferenceKeys.CAR_TRIP_POS, it) }
         // (Android Auto's split screen, the map in a tile beside another app: a bar along the bottom, or a narrow column, GitHub)
         SChoice(L.t("Trip card in split screen"), listOf("bar" to L.t("Bar along the bottom"), "column" to L.t("Column on the left")), prefs.s(PreferenceKeys.CAR_SPLIT_TRIP, "bar")) { prefs.put(PreferenceKeys.CAR_SPLIT_TRIP, it) }
@@ -2131,6 +2131,8 @@ private fun SettingsMapPreview(engine: NavEngine, heightDp: Int) {
  */
 @Composable
 private fun CardPositionsPreview(prefs: com.headunit.launcher.Prefs, car: Boolean) {
+    val cardK = ((if (car) prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100) * prefs.i(PreferenceKeys.CARSCALE, 100) / 100f else prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100).toFloat()) / 100f).coerceIn(0.5f, 1.6f)
+    val speedK = ((if (car) prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100) * prefs.i(PreferenceKeys.CARSCALE, 100) / 100f else prefs.i(PreferenceKeys.SPEED_SIZE, 100).toFloat()) / 100f).coerceIn(0.5f, 1.6f)
     val vw = LocalVw.current
     val engineMir = prefs.s(PreferenceKeys.DRIVE, "") == "lhd" ||
         (prefs.s(PreferenceKeys.DRIVE, "") == "" && prefs.s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in com.headunit.launcher.KEEP_LEFT })
@@ -2147,14 +2149,14 @@ private fun CardPositionsPreview(prefs: com.headunit.launcher.Prefs, car: Boolea
         drawLine(Color(0xFF3A4558), androidx.compose.ui.geometry.Offset(0f, h * 0.7f), androidx.compose.ui.geometry.Offset(w, h * 0.45f), strokeWidth = h * 0.06f)
         val pad = w * 0.03f
         // the turn card
-        val tw = w * 0.32f; val th = h * 0.26f
+        val tw = w * 0.32f * cardK; val th = h * 0.26f * cardK
         val tx = if (mir) w - pad - tw else pad
         drawRoundRect(green, androidx.compose.ui.geometry.Offset(tx, pad), androidx.compose.ui.geometry.Size(tw, th), androidx.compose.ui.geometry.CornerRadius(10f))
         // the speedometer
-        val r = h * 0.12f
+        val r = h * 0.12f * speedK
         val sx = if (speedAt == "left") pad + r else w - pad - r
         // the trip strip
-        val sw = w * 0.36f; val sh = h * 0.13f
+        val sw = w * 0.36f * cardK; val sh = h * 0.13f * cardK
         val sharing = speedAt == tripAt
         val sy = h - pad - r - (if (sharing) sh + pad else 0f)
         drawCircle(dark, r, androidx.compose.ui.geometry.Offset(sx, sy))

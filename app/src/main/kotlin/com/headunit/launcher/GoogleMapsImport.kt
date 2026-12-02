@@ -31,23 +31,44 @@ object GoogleMapsImport {
                 ?: properties.optJSONObject("Location")
             val lat: Double
             val lon: Double
-            if (coordinates != null && coordinates.length() >= 2) {
+            val geoLon = coordinates?.optDouble(0, Double.NaN) ?: Double.NaN
+            val geoLat = coordinates?.optDouble(1, Double.NaN) ?: Double.NaN
+            // (a newer Google export gives 0,0 for places it has no position for, and keeps the position in the place's web address)
+            val fromUrl = if (geoLon == 0.0 && geoLat == 0.0) urlPosition(string(properties, "google_maps_url", "url", "Google Maps URL").ifBlank { string(feature, "google_maps_url", "url") }) else null
+            if (fromUrl != null) {
+                lat = fromUrl.first
+                lon = fromUrl.second
+            } else if (coordinates != null && coordinates.length() >= 2) {
                 // GeoJSON stores longitude first, latitude second.
-                lon = coordinates.optDouble(0, Double.NaN)
-                lat = coordinates.optDouble(1, Double.NaN)
+                lon = geoLon
+                lat = geoLat
             } else {
                 lat = number(feature, properties, location, keys = arrayOf("latitude", "lat"))
                 lon = number(feature, properties, location, keys = arrayOf("longitude", "lng", "lon"))
             }
             if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+            // (the name is in the place's "location" in the newer export)
             val name = string(properties, "Title", "title", "name", "Name", "label")
                 .ifBlank { string(feature, "Title", "title", "name", "Name") }
+                .ifBlank { location?.let { string(it, "name", "Name", "title") }.orEmpty() }
             if (name.isBlank()) continue
             val sub = string(properties, "address", "Address", "Comment", "comment", "description", "Description", "Category", "category")
                 .ifBlank { string(feature, "address", "Address", "Comment", "comment") }
+                .ifBlank { location?.let { string(it, "address", "Address") }.orEmpty() }
             result += Place(name.take(120), sub.take(240), LL(lat, lon))
         }
         return result
+    }
+
+    private val urlPoint = Regex("""!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)""")
+    private val urlAt = Regex("""[@?&]q?=?(-?\d+\.\d+),(-?\d+\.\d+)""")
+
+    private fun urlPosition(url: String): Pair<Double, Double>? {
+        if (url.isBlank()) return null
+        val m = urlPoint.find(url) ?: urlAt.find(url) ?: return null
+        val a = m.groupValues[1].toDoubleOrNull() ?: return null
+        val b = m.groupValues[2].toDoubleOrNull() ?: return null
+        return if (a in -90.0..90.0 && b in -180.0..180.0 && !(a == 0.0 && b == 0.0)) a to b else null
     }
 
     private fun string(obj: JSONObject, vararg keys: String): String {

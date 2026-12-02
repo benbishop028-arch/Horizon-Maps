@@ -760,7 +760,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         // (Add stop doesn't count: it sits at the end of the route bar, not among the buttons)
                         val sameW = (carTripButtonsOn(engine.prefs) - "stop").size <= 2
                         Box(if (sameW) Modifier.width(turnCardW) else Modifier) {
-                            CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { TripCard(engine, actions, sameW, oneLine = small, buttonsShown = !tile, bar = !slim) }
+                            CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { TripCard(engine, actions, sameW, oneLine = small, buttonsShown = !tile, bar = !slim, minW = if (sameW) 0.dp else turnCardW / cardScale) }
                         }
                     }
                 }
@@ -940,7 +940,7 @@ private fun TripColumn(engine: NavEngine, showEnd: Boolean = true) {
  *  [bar]: the route bar over the one-line strip too (a short car screen: the progress along the route as in the app, without
  *  the labels under the figures, which were too much on a small screen). */
 @Composable
-private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneLine: Boolean = false, buttonsShown: Boolean = true, docked: Boolean = false, bar: Boolean = false) {
+private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneLine: Boolean = false, buttonsShown: Boolean = true, docked: Boolean = false, bar: Boolean = false, minW: androidx.compose.ui.unit.Dp = 0.dp) {
     val e = engine.eta ?: return
     val c = LocalVw.current
     val dc = delayTint(e.delayMin, c.surface)
@@ -952,7 +952,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
     val dens = LocalDensity.current
     val w = if (fill) Modifier.fillMaxWidth() else Modifier.width(if (rowW > 0) with(dens) { rowW.toDp() } else 400.dp)
     // ([docked]: sitting on the bottom edge of the screen, so only its top corners are rounded)
-    Column((if (fill) Modifier.fillMaxWidth() else Modifier).panel(10.dp, if (docked) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(22.dp),
+    Column((if (fill) Modifier.fillMaxWidth() else Modifier.widthIn(min = minW)).panel(10.dp, if (docked) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(22.dp),
         // (docked on the bottom edge it sits over the road's name on the map: solid there even with glass panels on, or the
         // name showed through its figures)
         if (docked) c.surface.copy(alpha = 1f) else c.surface)) {
@@ -1003,7 +1003,8 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
         val stats: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { share ->
             // ([share]: a set width (as wide as the turn card), split evenly, each figure's text shrinking to fit its part: spread out
             // with nothing between them, they ran into each other when the card was narrow, "19:206.2 …")
-            val m = if (share) Modifier.weight(1f) else Modifier
+            // (each figure keeps its own width, up to its share, so they sit together at the start of the card with a gap between, #507)
+            val m = if (share) Modifier.weight(1f, fill = false) else Modifier
             CarStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) "+${e.delayMin} min" else L.t("left"), dc, m, share)
             CarStat(e.arrive, L.t("arrive"), c.text, m, share)
             CarStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, m, share)
@@ -1060,13 +1061,13 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
             if ("end" in on) end(sz)
         }
         if (fill) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).carTap("trip-figs") { actions.stops() }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { stats(true) }
+            Row(Modifier.weight(1f).carTap("trip-figs") { actions.stops() }, horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) { stats(true) }
             if (on.isNotEmpty()) Row(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { buttons(36.dp) }
         // three buttons or more: the figures on top and the buttons in a row under them, so the card stays narrow and the road
         // and the street name under the arrow stay clear (one long row ran right across the bottom of the screen, by email)
-        } else if (on.size >= 3) Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 250.dp).onSizeChanged { if (it.width != rowW) rowW = it.width }
+        } else if (on.size >= 3) Column(Modifier.width(IntrinsicSize.Max).widthIn(min = maxOf(250.dp, minW)).onSizeChanged { if (it.width != rowW) rowW = it.width }
             .padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth().carTap("trip-figs") { actions.stops() }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { stats(false) }
+            Row(Modifier.fillMaxWidth().carTap("trip-figs") { actions.stops() }, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) { stats(false) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { buttons(40.dp) }
         } else Row(Modifier.widthIn(min = if ((on - "stop").size >= 3) minOf(400.dp, LocalCarWidth.current * 0.45f) else 0.dp).onSizeChanged { if (it.width != rowW) rowW = it.width }.padding(start = 16.dp, end = 10.dp, top = 4.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1085,8 +1086,7 @@ private fun carButtonScale(engine: NavEngine): Float = engine.prefs.i(Preference
 @Composable
 private fun CarStat(value: String, label: String, color: Color, modifier: Modifier = Modifier, fit: Boolean = false) {
     val c = LocalVw.current
-    // (a gap after each figure in a shared-out row, so a full-width one can't touch the next: "17:249,7 km", #507)
-    Column(if (fit) modifier.padding(end = 8.dp) else modifier) {
+    Column(modifier) {
         // ([fit]: shrinks a little, down to 15sp, to fit a narrow share of the card, before it would ever be cut short)
         if (fit) androidx.compose.foundation.text.BasicText(value, style = androidx.compose.ui.text.TextStyle(color = color, fontSize = 22.sp, fontWeight = FontWeight.Bold),
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
