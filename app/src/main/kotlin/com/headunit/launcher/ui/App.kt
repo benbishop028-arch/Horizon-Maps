@@ -398,6 +398,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     val inA = remember { androidx.compose.animation.core.Animatable(0f) }
                     LaunchedEffect(Unit) { inA.animateTo(1f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
+                        // (full screen: the settings' background runs on up behind the camera notch, their contents stay clear of it, GitHub #519)
+                        Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).background(navVw(c).bg))
                         SettingsScreen(prefs, engine, onClose = { settings = false })
                     }
                 } else {

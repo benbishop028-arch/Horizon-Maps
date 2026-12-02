@@ -35,6 +35,8 @@ import com.headunit.launcher.Prefs
  */
 object ClusterLink {
     @Volatile var engine: NavEngine? = null
+    /** Day or night as the main car screen has it now (its Day / Night / phone / sun setting included); null while that screen isn't running. */
+    @Volatile var dark: Boolean? = null
 }
 
 /**
@@ -194,8 +196,13 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
     private fun follow() {
         val m = map ?: return
         val e = ClusterLink.engine
-        // day or night as the car says, with Mapbox's driving map in the matching colours
-        val night = try { carContext.isDarkMode } catch (x: Exception) { true }
+        // day or night the same as the main car screen (it used to ask the driver's display alone, which could stay on night all day),
+        // with Mapbox's driving map in the matching colours
+        val night = ClusterLink.dark ?: when (prefs.s(PreferenceKeys.CARTHEME, "car")) {
+            "day" -> false
+            "night" -> true
+            else -> try { carContext.isDarkMode } catch (x: Exception) { true }
+        }
         if (night != dark) {
             dark = night
             m.setStyleUrl(if (night) "mapbox://styles/mapbox/navigation-night-v1" else "mapbox://styles/mapbox/navigation-day-v1")

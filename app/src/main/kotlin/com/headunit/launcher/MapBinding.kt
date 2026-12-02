@@ -1267,6 +1267,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Settings > Map > Traffic light size (1 = 100%): the flat badge and the 3D light on the map. */
     private var lightScale = 1.0
+    // on the car screen the traffic lights and the faster-route cards are drawn about 30% larger: they were too small to read (GitHub #517)
+    private val carBoost: Double get() = if (onCar) 1.3 else 1.0
     fun setLightSize(pct: Int) {
         val v = pct.coerceIn(40, 150) / 100.0
         if (v == lightScale) return
@@ -1275,7 +1277,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         sizeFurniture()
         refreshSigns()
     }
-    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }) * lightScale
+    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }) * lightScale * carBoost
     private fun lampSize() = Furniture.sizeAt(Furniture.LAMP_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 })
     private var furnZoom = -1.0
 
@@ -1291,7 +1293,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val furnCamIds = arrayOf("dl-cam-model", "dl-avgcam-model")
         val furnLampIds = arrayOf("dl-lamp-post", "dl-lamp-light")
         val s0 = Furniture.sizeAt(Furniture.SIGNAL_SIZE, z); val cv = Value(listOf(Value(s0), Value(s0), Value(s0)))
-        val s = s0 * lightScale; val sv = Value(listOf(Value(s), Value(s), Value(s)))
+        val s = s0 * lightScale * carBoost; val sv = Value(listOf(Value(s), Value(s), Value(s)))
         val l = Furniture.sizeAt(Furniture.LAMP_SIZE, z); val lv = Value(listOf(Value(l), Value(l), Value(l)))
         try {
             for (id in furnSigIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", sv)
@@ -2093,7 +2095,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                             src("dl-lamps")?.featureCollection(FeatureCollection.fromFeatures(posts))
                             if (night) src("dl-lamp-pools")?.featureCollection(FeatureCollection.fromFeatures(pools))
                         }
-                        if (wantLights) src("dl-signals-near")?.featureCollection(FeatureCollection.fromFeatures(lights))
+                        if (wantLights) {
+                            src("dl-signals-near")?.featureCollection(FeatureCollection.fromFeatures(lights))
+                            nearLightPts = lights.mapNotNull { f -> (f.geometry() as? Point)?.let { LL(it.latitude(), it.longitude()) } }
+                        }
                     }
                 } catch (e: Throwable) {
                     lampStage = "error: ${e.javaClass.simpleName} ${e.message ?: ""}".take(120)
@@ -2892,7 +2897,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconImage("dl-signal").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             // (a tall, narrow picture: a bit narrower than the round signs, so it isn't taller than them by much)
-            .iconSize(sized("dl-signals") { signSize("dl-signal", 16.0 * lightScale, routeMin = lightScale >= 1.0) })
+            .iconSize(sized("dl-signals") { signSize("dl-signal", 16.0 * lightScale * carBoost, routeMin = lightScale >= 1.0) })
             .iconAnchor(IconAnchor.BOTTOM))
         // speed cameras, roadworks and closures on the route
         for ((kind, nm) in hazardNames.withIndex()) addImg(st, nm, hazardBitmap(kind))
@@ -2996,7 +3001,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             // (sized with the screen like the other signs: 46 of the app's own units tall at close zoom, about 30% smaller than it was,
             // and the picture is 130 units tall at full size; joel941703-hash, #444)
-            .iconSize(sized("dl-live-bub") { zoomed(1.0, 9 to 46.0 * 0.9 * kEff / 130.0, 14 to 46.0 * kEff / 130.0, 18 to 46.0 * 1.12 * kEff / 130.0) }))
+            .iconSize(sized("dl-live-bub") { zoomed(1.0, 9 to 46.0 * 0.9 * kEff * carBoost / 130.0, 14 to 46.0 * kEff * carBoost / 130.0, 18 to 46.0 * 1.12 * kEff * carBoost / 130.0) }))
         // "See all locations": a dotted line from you to the one picked, and every branch as its logo with the drive time
         addL(st, LineLayer("dl-chain-line", "dl-chain-line").lineColor("#4C8DFF").lineWidth(5.0).lineOpacity(0.9)
             .lineCap(LineCap.ROUND).lineDasharray(listOf(0.1, 2.2)).lineEmissiveStrength(1.0))
@@ -5034,6 +5039,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         else if (locatorStyle != "flat" && bmp != null) drawnBelowCentre(bmp) * spriteSize() * (if (locatorStyle == "car") 0.4f else 1f)
                         else flatArrow?.let { drawnBelowCentre(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale * Math.cos(Math.toRadians(tilt)).toFloat() } ?: 0f
             roadView.translationY = pt.y + maxOf(discHalf, below) + 3f * dens
+            // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
+            roadView.alpha = if (signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)) 0f else 1f
             if (roadView.visibility != android.view.View.VISIBLE) roadView.visibility = android.view.View.VISIBLE
         }
         if (modelOn) { gone(v); moveModel(); return }
@@ -5214,6 +5221,21 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (h == roadNameHidden) return
         roadNameHidden = h
         main0.post { try { placeLocator() } catch (e: Throwable) { } }
+    }
+
+    @Volatile private var nearLightPts: List<LL> = emptyList()
+
+    /** True when the lane sign or a traffic light is drawn over the road name pill (only those close to you are measured: this runs as the map moves). */
+    private fun signOverRoadName(me: LL, x: Float, y: Float, w: Int, h: Int, dens: Float): Boolean {
+        val pad = 22f * dens
+        fun over(at: LL?): Boolean {
+            if (at == null || Geo.dist(me, at) > 90.0) return false
+            val q = try { mbMap.pixelForCoordinate(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
+            return q.x >= x - pad && q.x <= x + w + pad && q.y >= y - pad && q.y <= y + h + pad
+        }
+        if (over(signAt)) return true
+        for (l in nearLightPts) if (over(l)) return true
+        return false
     }
 
     /** Shows the name of the road you are on in a small pill under the locator (empty hides it). */

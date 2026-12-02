@@ -6874,7 +6874,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
                     if (force && list.isNotEmpty()) showAlternatives(list.map { it.line() })
                     val best = list.minByOrNull { it.diffMin }
-                    if (best != null && best.diffMin <= -3 && liveSaid.add(best.diffMin / 2)) speak(L.t("A faster route is available, saving {0} minutes. Tap it on the map to switch.", -best.diffMin), true)
+                    if (best != null && best.diffMin <= -3 && liveSaid.add(best.diffMin / 2)) {
+                        if (isCar) {
+                            // the car screen has no grey routes to tap: the same Switch / Keep offer as without live alternatives, so the voice isn't alone (#525)
+                            val offer = FasterRoute(best.route, -best.diffMin)
+                            faster = offer
+                            speak(L.t("A faster route is available, saving {0} minutes", -best.diffMin), true)
+                            scope.launch { delay(25_000); if (faster === offer) { faster = null; lastFasterCheck = System.currentTimeMillis() + 300_000L } }
+                        } else speak(L.t("A faster route is available, saving {0} minutes. Tap it on the map to switch.", -best.diffMin), true)
+                    }
                     return@launch
                 }
                 val best = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.minByOrNull { it.time } ?: return@launch
@@ -7025,6 +7033,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun acceptFaster() {
         val fr = faster ?: return
+        // (offered from the live alternatives: switched the same way as a tap on one of them, so they're cleared too)
+        val i = liveAlts.indexOfFirst { it.route === fr.route }
+        if (i >= 0) { faster = null; switchToAlt(i); return }
         routeFracBase = routeFrac.coerceIn(0f, 1f)
         routes = listOf(fr.route); active = 0
         said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0

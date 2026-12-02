@@ -1085,7 +1085,8 @@ private fun carButtonScale(engine: NavEngine): Float = engine.prefs.i(Preference
 @Composable
 private fun CarStat(value: String, label: String, color: Color, modifier: Modifier = Modifier, fit: Boolean = false) {
     val c = LocalVw.current
-    Column(modifier) {
+    // (a gap after each figure in a shared-out row, so a full-width one can't touch the next: "17:249,7 km", #507)
+    Column(if (fit) modifier.padding(end = 8.dp) else modifier) {
         // ([fit]: shrinks a little, down to 15sp, to fit a narrow share of the card, before it would ever be cut short)
         if (fit) androidx.compose.foundation.text.BasicText(value, style = androidx.compose.ui.text.TextStyle(color = color, fontSize = 22.sp, fontWeight = FontWeight.Bold),
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,

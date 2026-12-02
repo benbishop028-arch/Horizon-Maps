@@ -300,6 +300,7 @@ class CarNavSession : Session() {
     private fun applyThemeNow() {
         val d = carDark()
         appliedDark = d
+        ClusterLink.dark = d
         holder.engine?.applyStyle(d)
         if (::surface.isInitialized) surface.dark.value = d
     }
@@ -363,7 +364,7 @@ class CarNavSession : Session() {
                 pendingNavWait?.interrupt()
                 pendingNavWait = null
                 // unplugged: the car's engine stops, but a trip the phone is also following carries on there (with its voice back)
-                if (ClusterLink.engine === holder.engine) ClusterLink.engine = null
+                if (ClusterLink.engine === holder.engine) { ClusterLink.engine = null; ClusterLink.dark = null }
                 // (switched off close to the destination: you've arrived, so the trip ends here and on the phone too)
                 try { holder.engine?.let { if (it.closeToEnd()) it.endRoute() } } catch (e: Exception) { }
                 try { holder.engine?.shutdown() } catch (e: Exception) { }

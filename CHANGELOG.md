@@ -4,6 +4,16 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Android Auto: traffic lights and the faster-route cards on the map are about 30% larger, so they are easier to read (thanks to Dotancom, #517)
+
+### Fixed
+- Driver's display: the map behind the steering wheel now follows the same day / night as the main car screen (including your Day, Night, phone or sun setting), instead of staying dark all day (thanks to joel941703-hash, #553, #524)
+- Faster route on Android Auto: when the voice says a faster route is available, the car screen now shows the Switch and Keep buttons too (thanks to zaheerhakim, #525)
+- Trip card on Android Auto: the time, arrival and distance no longer run into each other (thanks to choquettecarl-cmd, #507)
+- Settings: the screen now fills the whole display, behind the camera notch, instead of leaving a black bar (thanks to karthikeyansr-lgtm, #519)
+- Road name: it steps out of the way when the lane sign or a traffic light is drawn over it (thanks to karthikeyansr-lgtm, #557)
+
 ## 1.0.1117 — 1 Dec 2026
 
 - Small fixes and improvements
