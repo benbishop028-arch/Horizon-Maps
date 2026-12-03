@@ -359,7 +359,12 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
         val numbered = exitNumber in 1..20
         val cx = 24f; val cy = 23f; val rr = 10.5f
         val ringRect = Rect(Offset((cx - rr) * s, (cy - rr) * s), Size(rr * 2f * s, rr * 2f * s))
-        val turn = if (exitAngle.isFinite()) exitAngle else angle
+        // the exit's real direction, set to the nearest tidy angle (every 45 degrees) and never further back than 135: drawn at its
+        // exact angle, an exit just off ahead ran into the faded road beside it, and one far back put the arrow's head over the road
+        // you come in on, so neither could be read (karthikeyansr-lgtm #578)
+        val raw = if (exitAngle.isFinite()) exitAngle else angle
+        val r180 = ((raw % 360f) + 540f) % 360f - 180f
+        val turn = (Math.round(r180 / 45f) * 45f).toFloat().coerceIn(-135f, 135f)
         fun wrap(d: Float) = ((d % 360f) + 360f) % 360f
         // screen angle of the exit on the ring (0 = right, 90 = down, where you come in)
         val exitDeg = turn - 90f
