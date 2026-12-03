@@ -900,7 +900,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val kind = favKinds.getOrNull(i) ?: "fav"
                 val id = "dl-fav-" + kind + "-" + (if (favsSmall) "s" else name.hashCode().toString()) + "-" + (if (nightStyle) "n" else "d") + "-" + Math.round(favScale * 100)
                 if (favImgs.add(id)) addImg(st, id, favBitmap(if (favsSmall) "" else name, kind))
-                fs += Feature.fromGeometry(Point.fromLngLat(pos.lon, pos.lat)).also { it.addStringProperty("img", id); it.addNumberProperty("i", i) }
+                // (zoomed out: the same icon with no name, one picture per kind, shared by every place of that kind)
+                val far = "dl-fav-" + kind + "-s-" + (if (nightStyle) "n" else "d") + "-" + Math.round(favScale * 100)
+                if (favImgs.add(far)) addImg(st, far, favBitmap("", kind))
+                val rank = when (kind) { "home" -> 0; "work" -> 1; else -> 2 }
+                fs += Feature.fromGeometry(Point.fromLngLat(pos.lon, pos.lat)).also {
+                    it.addStringProperty("img", id); it.addStringProperty("far", far); it.addNumberProperty("i", i); it.addNumberProperty("rank", rank)
+                }
             }
             src("dl-favs")?.featureCollection(FeatureCollection.fromFeatures(fs))
         } catch (e: Throwable) { }
@@ -974,8 +980,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun favAt(sp: android.graphics.PointF): Int? {
         val list = favs
         if (list.isEmpty()) return null
-        // (the stars only show from zoom 10)
-        if ((try { mbMap.cameraState.zoom } catch (e: Throwable) { 15.0 }) < 10.0) return null
+        // (they show from zoom 5: small and without names up to zoom 10)
+        if ((try { mbMap.cameraState.zoom } catch (e: Throwable) { 15.0 }) < 5.0) return null
         val reach = 26f * mapView.resources.displayMetrics.density * favScale.coerceIn(0.8f, 2.5f)
         var best: Int? = null
         var bd = reach * reach
@@ -2008,10 +2014,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val text = Expression.fromRaw("[\"step\",[\"zoom\"],\"\",15.5,[\"get\",\"name\"]]")
             val l = SymbolLayer("dl-poi-icons", "dl-streets").sourceLayer("poi_label").inSlot(TOP)
                 .iconImage(icon).iconAllowOverlap(false).iconIgnorePlacement(false).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
-                .iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 12 to 0.5, 15 to 0.7, 18 to 0.85))
+                .iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 10.5 to 0.42, 12 to 0.5, 15 to 0.7, 18 to 0.85))
                 .textField(text).textFont(listOf("DIN Pro Medium", "Arial Unicode MS Regular")).textSize(12.0).textColor("#FFFFFF").textHaloColor("rgba(0,0,0,0.7)").textHaloWidth(1.4).textEmissiveStrength(1.0)
                 .textAnchor(TextAnchor.TOP).textOffset(listOf(0.0, 1.3)).textOptional(true).textMaxWidth(8.0)
-                .minZoom(12.0)
+                .minZoom(10.5)
             l.filter(Expression.fromRaw(poiFilter().toJson()))
             if (!(poiFuel || poiEv || poiPark)) l.visibility(Visibility.NONE)
             addL(st, l)
@@ -3045,9 +3051,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconSize(zoomed(1.0, 13 to 0.45, 16 to 0.7, 18 to 0.9)))
         addL(st, SymbolLayer("dl-parked-l", "dl-parked").iconImage("dl-car-pin").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 10 to 0.4, 15 to 0.55, 18 to 0.7)))
-        // your favourites as stars (from zoom 10, so a zoomed-out map isn't covered in them)
+        // your favourites as stars, with their names from zoom 10
         favImgs.clear()
         addS(st, GeoJsonSource.Builder("dl-favs").featureCollection(empty()).build())
+        // zoomed further out (5 to 10) still there, small and without names, so you can find them on a region view
+        // (lifeofmikey1); ones close together give way to each other so the map isn't covered, Home and Work first
+        addL(st, SymbolLayer("dl-favs-far", "dl-favs").iconImage(Expression.get("far")).iconAllowOverlap(false).iconIgnorePlacement(true)
+            .symbolSortKey(Expression.get("rank")).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .minZoom(5.0).maxZoom(10.0).iconSize(zoomed(1.0, 5 to 0.6, 10 to 0.75)))
         addL(st, SymbolLayer("dl-favs-l", "dl-favs").iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0).minZoom(10.0).iconSize(sized("dl-favs-l") { signSize("", SIGN_FAV, fallbackW = 27f) }))
         pushFavs()
