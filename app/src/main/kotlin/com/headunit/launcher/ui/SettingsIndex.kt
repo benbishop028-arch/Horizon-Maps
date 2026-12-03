@@ -164,6 +164,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Average speed checks", "Shows your average against the limit", "Cameras", 7),
     SettingRef("Roadworks and incidents", "", "Hazards", 7),
     SettingRef("Roadworks warnings", "The warning line and voice for roadworks", "Hazards", 7),
+    SettingRef("Police warnings", "The warning line and voice for police directing traffic", "Hazards", 7),
     SettingRef("Wrong-way warning", "If you turn the wrong way into a one-way street", "Hazards", 7),
     SettingRef("Speed bumps", "", "Hazards", 7),
     SettingRef("Schools at school-run times", "", "Hazards", 7),

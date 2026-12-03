@@ -924,6 +924,7 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Other warnings as pop-ups"), PreferenceKeys.ALL_POPUPS, false, L.t("Schools, speed bumps, average speed checks, weather and the rest. Off, only speed cameras, sharp bends and traffic jams pop up"))
         SToggle(prefs, L.t("Roadworks and incidents"), "incidents", true)
         if (prefs.b("incidents", true)) SToggle(prefs, L.t("Roadworks warnings"), "roadworkswarn", true, L.t("Turn off to stop the warning line and voice for roadworks. Accidents and closures still warn"))
+        if (prefs.b("incidents", true)) SToggle(prefs, L.t("Police warnings"), PreferenceKeys.POLICE_WARN, true, L.t("Turn off to stop the warning line and voice for police directing traffic. They stay on the map"))
         SToggle(prefs, L.t("Wrong-way warning"), "wrongway", true, L.t("If you turn the wrong way into a one-way street"))
         SToggle(prefs, L.t("Speed bumps"), "bumps", true)
         SToggle(prefs, L.t("Sharp bends"), PreferenceKeys.BEND_WARN, true, L.t("Bends that need slowing for are striped yellow on the route, with a warning and a comfortable speed before each"))

@@ -295,6 +295,8 @@ internal object PreferenceKeys {
     const val PLACE_HOME = "place_home"
     const val PLANNED = "planned"
     const val POLICEALERTS = "policealerts"
+    /** Warnings for the traffic service's "Police directing traffic" incidents (on by default; Settings > Alerts > Hazards). */
+    const val POLICE_WARN = "policewarn"
     const val POLICEREP = "policerep"
     const val PREDICT = "predict"
     const val QUICKLIST = "quicklist"

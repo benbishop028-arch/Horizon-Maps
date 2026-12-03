@@ -6087,6 +6087,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         "pt", "ptbr" -> "Trânsito controlado pela polícia"; else -> null
     }
 
+    /** "Police" in the incident text, in any of the languages TomTom writes it in (it answers in the app's language). */
+    private val policeWord = Regex("(?iu)\\bpoli[csztj]|\\bpolíc|\\bpoliisi|rendőr|полиц|поліц|αστυνομ|警察|경찰|شرطة|משטר|cảnh sát|ตำรวจ|போலீஸ|पोलीस|ಪೊಲೀಸ|పోలీస|പോലീസ|پولیس")
+    private fun isPolice(i: Incident): Boolean = policeWord.containsMatchIn(i.text)
+
     private fun incidentLabel(i: Incident): String = when (i.cat) {
         "roadWorks" -> "Roadworks"; "roadClosed" -> "Road closed"; "accident" -> "Accident"; "breakdown" -> "Broken-down vehicle"
         "jam" -> "Traffic jam"; "laneClosed" -> "Lane closed"; "danger" -> "Hazard"
@@ -6921,7 +6925,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         // "Roadworks warnings" off (Settings > Hazards): roadworks stay on the map but give no line, pop-up or voice
         val worksOn = prefs.b("roadworkswarn", true)
-        val next = incMatches.filter { it.second > progress - 30 && (worksOn || !it.first.cat.contains("work", true)) }.minByOrNull { it.second }
+        // "Police warnings" off: the traffic service's "Police directing traffic" gives no line, pop-up or voice (desko1973, #569)
+        val policeOn = prefs.b(PreferenceKeys.POLICE_WARN, true)
+        val next = incMatches.filter { it.second > progress - 30 && (worksOn || !it.first.cat.contains("work", true)) && (policeOn || !isPolice(it.first)) }.minByOrNull { it.second }
         if (next == null) { incidentAhead = null; return }
         val d = max(0.0, next.second - progress)
         if (d > 15_000) { incidentAhead = null; return }
