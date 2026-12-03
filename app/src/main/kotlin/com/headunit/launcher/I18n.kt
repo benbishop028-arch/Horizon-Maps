@@ -761,8 +761,11 @@ object L {
         }
     }
 
-    /** Every language code that has a table (all but English). */
-    private val tableCodes = listOf("nl", "de", "fr", "es", "it", "pt", "pl", "th", "ja", "id", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar",ng>> {
+    /**
+     * Builds the tables for [want], layer by layer in a fixed order (later layers win). Brazilian Portuguese starts from
+     * Portuguese, so asking for it builds that too.
+     */
+    private fun build(want: Set<String>): Map<String, HashMap<String, String>> {
         val keys = listOf("nl", "de", "fr", "es")
         val keys2 = listOf("it", "pt", "pl")
         val keys3 = listOf("th", "ja", "id")
