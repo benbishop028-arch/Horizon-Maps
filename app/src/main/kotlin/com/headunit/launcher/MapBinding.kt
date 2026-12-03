@@ -2797,7 +2797,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // a GPX track you're looking at or driving (GitHub #153): pink, under the routes, with its start (green) and end (red)
         addS(st, GeoJsonSource.Builder("dl-track").featureCollection(trackFeatures()).build())
         addL(st, ln("dl-track-line", "dl-track").filter(Expression.eq(Expression.geometryType(), Expression.literal("LineString")))
-            .lineColor("#D4537E").lineWidth(zoomed(1.5, 8 to 3.0, 14 to 6.0, 18 to 12.0)).lineOpacity(if (trackFaint) 0.45 else 0.9))
+            .lineColor(if (trackWalk) "#2E7CF6" else "#D4537E").lineWidth(zoomed(1.5, 8 to 3.0, 14 to 6.0, 18 to 12.0)).lineOpacity(if (trackFaint) 0.45 else 0.9))
         addL(st, CircleLayer("dl-track-ends", "dl-track").inSlot(MID).filter(Expression.eq(Expression.geometryType(), Expression.literal("Point")))
             .circleRadius(7.0).circleStrokeWidth(2.0).circleStrokeColor("#FFFFFF").circleEmissiveStrength(1.0)
             .circleColor(Expression.fromRaw("[\"case\",[\"==\",[\"get\",\"end\"],1],\"#E24B4A\",\"#1D9E75\"]")))
@@ -3369,6 +3369,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var trackPts: List<LL> = emptyList()
     /** Fainter while you drive it, so your route line on top reads first. */
     private var trackFaint = false
+    /** The line is a walk (blue), not a GPX track (pink). */
+    private var trackWalk = false
 
     private fun trackFeatures(): FeatureCollection {
         val p = trackPts
@@ -3379,12 +3381,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Shows a GPX track on the map (empty to take it away); [faint] while it's being driven. */
-    fun setTrack(pts: List<LL>, faint: Boolean = false) {
+    fun setTrack(pts: List<LL>, faint: Boolean = false, walk: Boolean = false) {
         main0.post {
             try {
-                trackPts = pts; trackFaint = faint
+                trackPts = pts; trackFaint = faint; trackWalk = walk
                 src("dl-track")?.featureCollection(trackFeatures())
-                style?.let { st -> if (st.styleLayerExists("dl-track-line")) st.setStyleLayerProperty("dl-track-line", "line-opacity", Value.valueOf(if (faint) 0.45 else 0.9)) }
+                style?.let { st -> if (st.styleLayerExists("dl-track-line")) {
+                    st.setStyleLayerProperty("dl-track-line", "line-opacity", Value.valueOf(if (faint) 0.45 else 0.9))
+                    st.setStyleLayerProperty("dl-track-line", "line-color", Value.valueOf(if (walk) "#2E7CF6" else "#D4537E"))
+                } }
             } catch (e: Throwable) { }
         }
     }

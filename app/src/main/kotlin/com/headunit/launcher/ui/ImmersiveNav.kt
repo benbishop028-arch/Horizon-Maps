@@ -198,11 +198,12 @@ private fun ImmIcon(icon: ImageVector, onClick: () -> Unit, active: Boolean = fa
 }
 
 @Composable
-internal fun ImmPill(text: String, onClick: () -> Unit, icon: ImageVector? = null, filled: Boolean = false) {
+/** [danger]: a red pill with white writing (End). */
+internal fun ImmPill(text: String, onClick: () -> Unit, icon: ImageVector? = null, filled: Boolean = false, danger: Boolean = false) {
     val c = LocalVw.current
-    val fg = if (filled) Color.White else c.text
+    val fg = if (filled || danger) Color.White else c.text
     Row(
-        Modifier.height(48.dp).panel(6.dp, RoundedCornerShape(24.dp), if (filled) c.accent else c.surface)
+        Modifier.height(48.dp).panel(6.dp, RoundedCornerShape(24.dp), if (danger) Color(0xFFD93025) else if (filled) c.accent else c.surface)
             .pressClick(onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -404,7 +405,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val searchBtn = engine.prefs.b(PreferenceKeys.SEARCH_BUTTON, false)
         var searchOpen by remember { mutableStateOf(false) }
         val searchBusy = q.isNotEmpty() || engine.results.isNotEmpty() || engine.nearbyKind != null || engine.phoneDest != null || engine.shownTrack != null
-        val compact = searchBtn && !routing && !previewing && !searchOpen && !searchBusy
+        // (no search bar or search button while you walk, as on a route: the walk's turn card takes the top of the screen)
+        val compact = searchBtn && !routing && !previewing && engine.walk == null && !searchOpen && !searchBusy
         // the portrait layout with no route (Settings › Screen & sizes › New portrait layout): only the search bar at the top, with
         // Settings in it, and your places, music and notices in a sheet along the bottom, instead of a column of cards down from the
         // search bar and the buttons beside it (reports of a cluttered upright screen)
@@ -420,7 +422,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // Settings › Trip card › On an upright screen › Search bar at the bottom: the search is a bar just above the home sheet, within
         // reach, with its results above it and the keyboard under it. While a place's card, a list of places nearby or "all locations"
         // is up it goes back to the top, where those leave it.
-        val searchAtBottom = sheetMode && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, false) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
+        val searchAtBottom = sheetMode && !walking && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, false) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
         val searchBar: @Composable () -> Unit = {
             ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
                 onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis() })
@@ -450,7 +452,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             if (compact) CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density * mainButtonScale, LocalDensity.current.fontScale)) {
                 ImmIcon(Icons.Rounded.Search, { searchOpen = true }, desc = L.t("Search"))
             }
-            AnimatedVisibility(!routing && !previewing && !compact, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(220))) {
+            AnimatedVisibility(!routing && !previewing && !compact && !walking, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(220))) {
               Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!searchAtBottom) searchBar()
                 // (moving the map tucks everything under the search bar away, apart from search results: [NavEngine.homeTucked])
@@ -951,13 +953,15 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
         AnimatedVisibility(
-            !previewing && !altFocus && (!engine.following || kotlin.math.abs(engine.zoomOffset) > 0.01) && engine.arrival == null, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift),
+            !previewing && !altFocus && (!engine.following || engine.zoomedAway()) && engine.arrival == null, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift)
+                // (on a walk: above the walk's bottom card, which is measured by the card itself; read at layout time, so the screen isn't redrawn)
+                .offset { androidx.compose.ui.unit.IntOffset(0, -engine.walkBarPx) },
             enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.85f), exit = fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(150), targetScale = 0.9f),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 ImmPill(L.t("Re-centre"), { engine.recenter(byUser = true) }, Icons.Rounded.MyLocation, filled = true)
                 // zoomed with + and - while following you, with no route: keep this as your normal zoom
-                if (!routing && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01) ImmPill(L.t("Make this my default"), { engine.saveZoomAsDefault() }, Icons.Rounded.ZoomIn)
+                if (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01) ImmPill(L.t("Make this my default"), { engine.saveZoomAsDefault() }, Icons.Rounded.ZoomIn)
             }
         }
 

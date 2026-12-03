@@ -2114,7 +2114,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val len: Double get() = if (cum.isEmpty()) 0.0 else cum[cum.size - 1]
     }
     /** What the walking screen shows: the next turn (which way, the service's own words for it, how far) and how far is left (m). */
-    class WalkNow(val turn: String, val text: String, val toTurn: Double, val left: Double)
+    class WalkNow(val turn: String, val text: String, val toTurn: Double, val left: Double,
+        /** The turn after that one and how far past it (blank turn: none, the next is the end), and the seconds left at your own pace. */
+        val thenTurn: String = "", val thenDist: Double = 0.0, val secs: Double = 0.0)
     /** Reached on foot: where, whether it was your car, and the minutes it took. */
     class WalkDone(val name: String, val car: Boolean, val mins: Int)
 
@@ -2128,6 +2130,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var walkPlanAt = 0L
     private var walkStartMs = 0L
     private var walkZoom = 0.0
+    /** The zoom a walk starts with (your usual one and the walk's closer step); Re-centre goes back to it, not to your usual zoom. */
+    private fun walkBaseZoom(): Double = (try { savedFreeZoom() } catch (e: Exception) { 0.0 }) + walkZoom
+    /** Zoomed in or out with the buttons since the view was last at its normal zoom (on a walk, its own walk zoom is the normal one). */
+    fun zoomedAway(): Boolean = abs(zoomOffset - (if (walk != null) walkBaseZoom() else 0.0)) > 0.01
+    private val WALK_TURNS = setOf("left", "right", "slight left", "slight right", "sharp left", "sharp right", "uturn")
+    /** How far you have walked on this walk (m), for your own pace; [walkLastProg] is where on the current line you were last. */
+    private var walkDist = 0.0
+    private var walkLastProg = -1.0
+    /** The height of the walk's bottom card in pixels (the card sets it, so the Re-centre button can sit above it). */
+    var walkBarPx by mutableIntStateOf(0)
 
     /**
      * Walks to [pos] in the app: a walking route from Mapbox or TomTom, shown as a line with the next turn and the distance left, ending
@@ -2158,11 +2170,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (!first && walk == null) return@launch
             if (first) {
                 if (route != null) endRoute()
-                walkStartMs = System.currentTimeMillis(); walkDone = null
+                walkStartMs = System.currentTimeMillis(); walkDone = null; walkDist = 0.0; walkLastProg = -1.0
                 if (walkZoom == 0.0) { walkZoom = 1.5; zoomOffset = (try { savedFreeZoom() } catch (e: Exception) { 0.0 }) + walkZoom }
             }
             walk = Walk(name, to, car, r); walkIdx = 0; walkOffSince = 0L
-            map.setTrack(r.pts)
+            map.setTrack(r.pts, walk = true)
+            walkLastProg = -1.0
             following = true
             fix?.pos?.let { walkTick(it) }
         }
@@ -2212,8 +2225,19 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (walkOffSince == 0L) walkOffSince = now
             else if (now - walkOffSince > 8_000L && now - walkPlanAt > 30_000L) walkPlan(p, w.to, w.name, w.car, first = false)
         } else walkOffSince = 0L
-        val next = w.route.steps.firstOrNull { it.off > prog + 2.0 && it.turn != "depart" }
-        walkNow = WalkNow(next?.turn ?: "arrive", next?.text.orEmpty(), ((next?.off ?: w.len) - prog).coerceAtLeast(0.0), left)
+        // your own pace once you have walked a little (at least 2 minutes and 120 m), kept between a slow stroll and a brisk walk;
+        // before that an easy 4.7 km/h
+        if (walkLastProg >= 0.0 && prog > walkLastProg && prog - walkLastProg < 60.0) walkDist += prog - walkLastProg
+        walkLastProg = prog
+        val walkedSecs = (System.currentTimeMillis() - walkStartMs) / 1000.0
+        val pace = if (walkedSecs >= 120.0 && walkDist >= 120.0) (walkDist / walkedSecs).coerceIn(0.7, 2.2) else 1.3
+        val steps = w.route.steps.filter { it.off > prog + 2.0 && it.turn != "depart" }
+        val next = steps.firstOrNull()
+        // the turn after it, when it comes soon after (within 150 m), so the card can say "then ..."
+        // (only a real left, right, slight, sharp or U-turn: "straight" and "continue" steps would say "Then ↑")
+        val after = steps.drop(1).firstOrNull { it.turn in WALK_TURNS }?.takeIf { next != null && it.off - next.off < 150.0 }
+        walkNow = WalkNow(next?.turn ?: "arrive", next?.text.orEmpty(), ((next?.off ?: w.len) - prog).coerceAtLeast(0.0), left,
+            after?.turn.orEmpty(), if (after != null && next != null) after.off - next.off else 0.0, left / pace)
     }
 
     /** The next services' card tapped: they become a stop on the way, in their place among the stops already there. */
@@ -3917,7 +3941,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // back to the zoom you use when not on a route
         zoomOffset = try { savedFreeZoom() } catch (e: Exception) { 0.0 }
         // (the route ending just after you've set off on foot, as it does a few seconds after arriving: the walk keeps its line and zoom)
-        walk?.let { w -> zoomOffset += walkZoom; map.setTrack(w.route.pts) }
+        walk?.let { w -> zoomOffset += walkZoom; map.setTrack(w.route.pts, walk = true) }
         refreshRoad()
         map.setTilt(if (tilt3d) 55.0 else 0.0)
     }
@@ -3943,8 +3967,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val wasFollowing = following
         following = true
         val resetZoom = route != null || (byUser && wasFollowing)
-        zoomOffset = if (resetZoom) 0.0 else savedFreeZoom()
-        if (route == null && resetZoom) rememberFreeZoom()
+        zoomOffset = if (walk != null) walkBaseZoom() else if (resetZoom) 0.0 else savedFreeZoom()
+        if (route == null && resetZoom && walk == null) rememberFreeZoom()
         val f = fix
         if (f != null) onPosition(f, true) else toast(L.t("No GPS fix yet"))
     }
@@ -5637,7 +5661,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val im = prefs.s(PreferenceKeys.MAP_THEME, "immersive") == "immersive"
         // Immersive shows more of the road ahead: the car sits lower on a steeper view
         // The padding pushes the locator down the window (centre sits at (1 + pad) / 2 of the height), in 2D and 3D, on and off a route
-        val moving = navigating || sp > 2.0
+        // (on a walk too: your arrow sits low, so more of the line ahead shows)
+        val moving = navigating || sp > 2.0 || walk != null
         // the locator sits low on the screen so you see more of what's ahead (centre at (1 + pad) / 2 of the height)
         val flatPad = if (moving) 0.44 else 0.36
         var pad = if (tilt3d) (if (moving) 0.6 else 0.5) else flatPad
@@ -5652,6 +5677,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val mine = prefs.i(key, 0)
             if (mine in 30..65) tilt = mine.toDouble()
         }
+        // on a walk the view is flatter (up to 30 degrees), so the streets and the line ahead are easier to read at walking pace
+        if (walk != null && !settingsPreview) tilt = minOf(tilt, 30.0)
         // tilt with speed: a little flatter when slow (easier to read streets), lower and further-looking at speed
         // (with the lighter map it only ever flattens, so it never draws more than before)
         if (tilt3d && prefs.b(PreferenceKeys.SPEEDTILT, true)) {
@@ -5706,7 +5733,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // only stopped in traffic: you were driving within the last 10 minutes (not the phone lying still at home, which brought
             // it up while sharing a place from another app), and not after you've tapped it away
             val stoppedInTraffic = stoppedSince > 0L && lastDrivingAt > 0L && nowMs - lastDrivingAt < 10 * 60_000L && !overviewDismissed &&
-                !nearEnd && arrival == null && abs(zoomOffset) < 0.01
+                !nearEnd && arrival == null && walk == null && abs(zoomOffset) < 0.01
             // the circling camera (#376) takes the traffic overview's place when it's switched on
             val orbitOn = prefs.b(PreferenceKeys.ORBIT, false)
             val ov = !orbitOn && prefs.b(PreferenceKeys.STOPPED_OVERVIEW, true) && stoppedInTraffic && nowMs - stoppedSince > 30_000L

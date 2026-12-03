@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,7 +43,12 @@ internal fun BoxScope.WalkLayer(engine: NavEngine) {
     if (engine.walk != null) {
         WalkTurnCard(engine, Modifier.align(Alignment.TopCenter))
         WalkBar(engine, Modifier.align(Alignment.BottomCenter))
-    } else engine.walkDone?.let { d -> WalkDoneCard(engine, d, Modifier.align(Alignment.BottomCenter)) }
+    } else {
+        val d = engine.walkDone
+        if (d != null) WalkDoneCard(engine, d, Modifier.align(Alignment.BottomCenter))
+        // (no walk and no arrival card: nothing for the Re-centre button to sit above)
+        else androidx.compose.runtime.SideEffect { if (engine.walkBarPx != 0) engine.walkBarPx = 0 }
+    }
 }
 
 /** The arrow for a turn ("left", "slight right", "uturn", "arrive"...). */
@@ -63,6 +69,8 @@ private fun WalkTurnCard(engine: NavEngine, modifier: Modifier) {
         Column(Modifier.weight(1f)) {
             Text(Geo.fmtDist(n.toTurn, engine.imperial), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             if (n.text.isNotBlank()) Text(n.text, color = c.sub, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // the turn after this one, when it comes soon after: "Then ↰ in 80 ft"
+            if (n.thenTurn.isNotBlank()) Text(L.t("Then {0} in {1}", walkArrow(n.thenTurn), Geo.fmtDist(n.thenDist, engine.imperial)), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -73,16 +81,18 @@ private fun WalkBar(engine: NavEngine, modifier: Modifier) {
     val n = engine.walkNow
     val c = LocalVw.current
     val left = n?.left ?: w.len
-    // (an easy walking pace, about 4.7 km/h)
-    val mins = Math.round(left / 1.3 / 60.0).toInt().coerceAtLeast(1)
-    Row(modifier.navigationBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface)
+    // (at your own walking pace once you have walked a little, otherwise an easy 4.7 km/h)
+    val mins = Math.round((n?.secs?.takeIf { it > 0.0 } ?: (left / 1.3)) / 60.0).toInt().coerceAtLeast(1)
+    // (the card's height, so the Re-centre button sits above it; the outer 12 dp above it is its margin)
+    val topMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+    Row(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface)
         .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(Icons.Rounded.DirectionsWalk, null, tint = c.accent, modifier = Modifier.size(26.dp))
         Column(Modifier.weight(1f)) {
             Text(L.t("{0} min walk", mins) + " · " + Geo.fmtDist(left, engine.imperial), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(L.t("Walking to {0}", if (w.car) L.t("Your car") else w.name), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        ImmPill(L.t("End"), { engine.endWalk() })
+        ImmPill(L.t("End"), { engine.endWalk() }, danger = true)
     }
 }
 
@@ -98,7 +108,8 @@ private fun carSpot(engine: NavEngine): LL? {
 private fun WalkDoneCard(engine: NavEngine, d: NavEngine.WalkDone, modifier: Modifier) {
     val c = LocalVw.current
     val back = if (d.car) null else carSpot(engine)
-    Column(modifier.navigationBarsPadding().padding(12.dp).widthIn(max = 460.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(26.dp), c.surface).padding(18.dp),
+    val topMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+    Column(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 460.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(26.dp), c.surface).padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (d.car) L.t("You've reached your car") else L.t("You've reached {0}", d.name), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
