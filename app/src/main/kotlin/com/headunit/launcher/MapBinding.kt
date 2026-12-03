@@ -100,7 +100,7 @@ import com.mapbox.android.gestures.StandardScaleGestureDetector
  * - Asking the map what is on screen is asynchronous in Mapbox and never blocks the app; each question also has a time limit,
  *   so a map that isn't drawing (hidden, in the background) can't leave anything waiting.
  */
-class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1f, ratio: Float = 0f) : DefaultLifecycleObserver, ComponentCallbacks2 {
+class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1f, ratio: Float = 0f, smoothing: Int = 1) : DefaultLifecycleObserver, ComponentCallbacks2 {
     val mapView: MapView
     private val mbMap: MapboxMap get() = mapView.mapboxMap
     private val prefs = Prefs(ctx)
@@ -166,6 +166,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             textureView = !fast,
             // no style yet: it's chosen by the engine (and needs a token first)
             styleUri = null,
+            // edge smoothing (the driver's display asks for it: its low-resolution screen showed jagged building edges, #566)
+            antialiasingSampleCount = smoothing.coerceIn(1, 4),
         )
         mapView = MapView(ctx, opts)
         try { mapView.scalebar.enabled = false } catch (e: Throwable) { }
@@ -2712,6 +2714,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // live traffic on the other roads (Mapbox Traffic): slow, heavy and stopped traffic coloured, and free-flowing roads in
         // green too unless that's switched off (Settings > Map), under the route
         addS(st, VectorSource.Builder("dl-traffic-src").url("mapbox://mapbox.mapbox-traffic-v1").build())
+        // The map's first names: on maps with no layer slots (Mapbox's classic maps, as on the driver's display, and the TomTom and
+        // OpenStreetMap maps) the traffic, the route and the other lines drawn on the roads go under them, so road names and numbers
+        // stay readable on top (on the driver's display the route covered them, zoidbergdk #566). Standard puts them in its slots instead.
+        val labelBelow = if (slotsOn) null else try { st.styleLayers.firstOrNull { it.type == "symbol" && !it.id.startsWith("dl-") }?.id } catch (e: Throwable) { null }
         addL(st, LineLayer("dl-traffic", "dl-traffic-src").sourceLayer("traffic").inSlot(MID)
             .filter(trafficFilter())
             .lineColor(Expression.fromRaw("[\"match\",[\"get\",\"congestion\"],\"low\",\"#1EA362\",\"moderate\",\"#F9AB00\",\"heavy\",\"#E8453C\",\"severe\",\"#A51D1D\",\"#F9AB00\"]"))
@@ -2723,7 +2729,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .visibility(vis(trafficOn && !(routing && hideTraffic))),
             // (the TomTom and OpenStreetMap maps have no layer slots: the traffic went on top of everything, and the green of the
             // free-flowing roads beside a motorway covered their names at night. It goes under the map's first names there.)
-            if (slotsOn) null else try { st.styleLayers.firstOrNull { it.type == "symbol" && !it.id.startsWith("dl-") }?.id } catch (e: Throwable) { null })
+            labelBelow)
         addS(st, GeoJsonSource.Builder("dl-alts").featureCollection(empty()).tolerance(0.1).build())
         addS(st, GeoJsonSource.Builder("dl-live-alts").featureCollection(empty()).tolerance(0.1).build())
         addS(st, GeoJsonSource.Builder("dl-live-bub").featureCollection(empty()).build())
@@ -2755,11 +2761,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addS(st, GeoJsonSource.Builder("dl-avg").featureCollection(FeatureCollection.fromFeatures(avgZoneLines.filter { it.size >= 2 }.map { line(it) })).build())
         val bandW = zoomed(2.0, 12 to 8.0, 16 to 30.0, 20 to 480.0)
         addL(st, LineLayer("dl-avg-band", "dl-avg").inSlot(MID).lineEmissiveStrength(1.0).lineCap(LineCap.BUTT).lineJoin(LineJoin.ROUND)
-            .lineColor("#FFCC00").lineOpacity(if (nightStyle) 0.30 else 0.38).lineWidth(bandW))
+            .lineColor("#FFCC00").lineOpacity(if (nightStyle) 0.30 else 0.38).lineWidth(bandW), labelBelow)
         for ((id, side) in listOf("dl-avg-edge-l" to -1.0, "dl-avg-edge-r" to 1.0)) addL(st, LineLayer(id, "dl-avg").inSlot(MID).lineEmissiveStrength(1.0)
             .lineCap(LineCap.BUTT).lineJoin(LineJoin.ROUND).lineColor("#FFCC00").lineOpacity(0.95)
             .lineWidth(zoomed(2.0, 12 to 1.2, 16 to 2.6, 20 to 8.0)).lineDasharray(listOf(3.0, 2.2))
-            .lineOffset(zoomed(2.0, 12 to 4.0 * side, 16 to 15.0 * side, 20 to 240.0 * side)))
+            .lineOffset(zoomed(2.0, 12 to 4.0 * side, 16 to 15.0 * side, 20 to 240.0 * side)), labelBelow)
         // zebra crossings on the route: white stripes painted across the road, with Belisha beacons at each side (close in only)
         addImg(st, "dl-zebra", zebraBitmap()); addImg(st, "dl-beacon", beaconBitmap())
         addS(st, GeoJsonSource.Builder("dl-zebras").featureCollection(FeatureCollection.fromFeatures(zebraFeats())).build())
@@ -2797,40 +2803,40 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // a GPX track you're looking at or driving (GitHub #153): pink, under the routes, with its start (green) and end (red)
         addS(st, GeoJsonSource.Builder("dl-track").featureCollection(trackFeatures()).build())
         addL(st, ln("dl-track-line", "dl-track").filter(Expression.eq(Expression.geometryType(), Expression.literal("LineString")))
-            .lineColor(trackColor()).lineWidth(zoomed(1.5, 8 to 3.0, 14 to 6.0, 18 to 12.0)).lineOpacity(if (trackFaint) 0.45 else 0.9))
+            .lineColor(trackColor()).lineWidth(zoomed(1.5, 8 to 3.0, 14 to 6.0, 18 to 12.0)).lineOpacity(if (trackFaint) 0.45 else 0.9), labelBelow)
         addL(st, CircleLayer("dl-track-ends", "dl-track").inSlot(MID).filter(Expression.eq(Expression.geometryType(), Expression.literal("Point")))
             .circleRadius(7.0).circleStrokeWidth(2.0).circleStrokeColor("#FFFFFF").circleEmissiveStrength(1.0)
             .circleColor(Expression.fromRaw("[\"case\",[\"==\",[\"get\",\"end\"],1],\"#E24B4A\",\"#1D9E75\"]")))
-        addL(st, ln("dl-alts-line", "dl-alts").lineColor(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")).lineWidth(if (im) 8.0 else 7.0).lineOpacity(0.92))
+        addL(st, ln("dl-alts-line", "dl-alts").lineColor(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")).lineWidth(if (im) 8.0 else 7.0).lineOpacity(0.92), labelBelow)
         // other ways to go while driving: grey, under the route
-        addL(st, ln("dl-live-alts-line", "dl-live-alts").lineColor(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")).lineWidth(routeW(0.75f)).lineOpacity(0.92))
+        addL(st, ln("dl-live-alts-line", "dl-live-alts").lineColor(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")).lineWidth(routeW(0.75f)).lineOpacity(0.92), labelBelow)
         // route ribbon: a soft shadow just below the line, so it looks lifted off the road (Full 3D, Settings > Route ribbon)
         if (ribbonOn && !lite) addL(st, ln("dl-route-shadow", "dl-route").lineColor("#000000").lineOpacity(if (dayLook) 0.22 else 0.35)
             .lineWidth(routeW(if (im) 1.2f else 1.1f)).lineBlur(5.0).lineTranslate(listOf(0.0, 5.0))
-            .lineTranslateAnchor(com.mapbox.maps.extension.style.layers.properties.generated.LineTranslateAnchor.VIEWPORT))
+            .lineTranslateAnchor(com.mapbox.maps.extension.style.layers.properties.generated.LineTranslateAnchor.VIEWPORT), labelBelow)
         // the wide blurred glow under the route is one of the most expensive things to draw; the light map leaves it out
         val glow = ln("dl-route-glow", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.45f else 1.3f)).lineBlur(4.0)
             .lineOpacity(if (im) 0.62 else 0.4).visibility(vis(!lite))
-        addL(st, glow); glowLayer = glow
+        addL(st, glow, labelBelow); glowLayer = glow
         // by day a light blue edge, but deep enough to show against the light map
         addL(st, ln("dl-route-casing", "dl-route").lineColor(if (dayLook) "#8AB6F0" else if (im) "#D4F4FF" else "#eaf2ff")
-            .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (dayLook) 1.0 else if (im) 0.95 else 0.92))
-        addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)))
+            .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (dayLook) 1.0 else if (im) 0.95 else 0.92), labelBelow)
+        addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)), labelBelow)
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
         if (ribbonOn && slotsOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) addL(st, LineLayer("dl-route-xray", "dl-route").inSlot(TOP).lineEmissiveStrength(1.0)
             .lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND).lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28))
         // tunnels on the route: the line turns dashed and see-through there (pale dashes over it)
         addS(st, GeoJsonSource.Builder("dl-tunnels").featureCollection(FeatureCollection.fromFeatures(tunnelLines.filter { it.size >= 2 }.map { line(it) })).build())
         addL(st, ln("dl-tunnel-dash", "dl-tunnels").lineCap(LineCap.BUTT).lineColor(if (dayLook) "#EEF2F7" else "#2B3150")
-            .lineWidth(routeW(if (im) 1.55f else 1.3f)).lineOpacity(0.6).lineDasharray(listOf(0.9, 1.1)))
+            .lineWidth(routeW(if (im) 1.55f else 1.3f)).lineOpacity(0.6).lineDasharray(listOf(0.9, 1.1)), labelBelow)
         // sharp bends: the route goes yellow with black chevrons through them, like the warning sign (from zoom 12)
         addImg(st, "dl-bend-chev", bendChevronBitmap())
         addS(st, GeoJsonSource.Builder("dl-bends").featureCollection(FeatureCollection.fromFeatures(bendLines.filter { it.size >= 2 }.map { line(it) })).build())
-        addL(st, ln("dl-bend-line", "dl-bends").lineCap(LineCap.BUTT).linePattern("dl-bend-chev").lineWidth(routeW(if (im) 1.0f else 0.85f)).minZoom(12.0))
+        addL(st, ln("dl-bend-line", "dl-bends").lineCap(LineCap.BUTT).linePattern("dl-bend-chev").lineWidth(routeW(if (im) 1.0f else 0.85f)).minZoom(12.0), labelBelow)
         // a band of light that runs along the route towards the destination
         val flow = ln("dl-flow-line", "dl-flow").lineWidth(routeW(if (im) 0.6f else 0.5f)).lineBlur(3.0)
             .lineGradient(flowGradient(0.5f)).visibility(vis(flowOn))
-        addL(st, flow); flowLayer = flow
+        addL(st, flow, labelBelow); flowLayer = flow
         // small direction chevrons along the route line (only close in, where they help)
         addImg(st, "dl-chev", chevronBitmap())
         addL(st, SymbolLayer("dl-route-chev", "dl-route").inSlot(MID)
@@ -2841,8 +2847,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconSize(zoomed(1.0, 15 to 0.28, 18 to 0.5, 20 to 0.7))
             .minZoom(15.0).visibility(vis(chevOn)))
         // the part of the route you have already driven turns grey, drawn over the blue
-        addL(st, ln("dl-done-casing", "dl-done").lineColor(if (im) "#B4B9CE" else "#C3C8D8").lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(0.9).lineCap(LineCap.BUTT))
-        addL(st, ln("dl-done-line", "dl-done").lineColor(if (im) "#7E849F" else "#8C92AC").lineWidth(routeW(if (im) 1.0f else 0.85f)).lineCap(LineCap.BUTT))
+        addL(st, ln("dl-done-casing", "dl-done").lineColor(if (im) "#B4B9CE" else "#C3C8D8").lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(0.9).lineCap(LineCap.BUTT), labelBelow)
+        addL(st, ln("dl-done-line", "dl-done").lineColor(if (im) "#7E849F" else "#8C92AC").lineWidth(routeW(if (im) 1.0f else 0.85f)).lineCap(LineCap.BUTT), labelBelow)
         // lane ribbons: the lane you need is a solid teal ribbon that fades away into the distance, the others are quiet road-coloured strips
         val night = nightStyle
         val onCol = if (night) "#2FC9B8" else "#1FB5A8"
@@ -2853,14 +2859,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, FillLayer("dl-lane-fill", "dl-lane-bands").inSlot(MID)
             .fillColor(Expression.switchCase(isOn, col(onCol), col(offCol)))
             .fillOpacity(Expression.product(Expression.toNumber(Expression.get("a")), Expression.switchCase(isOn, lit(0.95), lit(0.9))))
-            .fillEmissiveStrength(1.0).minZoom(15.5))
+            .fillEmissiveStrength(1.0).minZoom(15.5), labelBelow)
         val lineCol = "#FFFFFF"
         addL(st, LineLayer("dl-lane-edge", "dl-lane-divs").inSlot(MID).filter(Expression.eq(Expression.get("s"), lit(1)))
             .lineColor(lineCol).lineOpacity(0.95).lineEmissiveStrength(1.0)
-            .lineWidth(zoomed(2.0, 15 to 0.25, 20 to 3.5)).minZoom(15.5))
+            .lineWidth(zoomed(2.0, 15 to 0.25, 20 to 3.5)).minZoom(15.5), labelBelow)
         addL(st, LineLayer("dl-lane-div", "dl-lane-divs").inSlot(MID).filter(Expression.eq(Expression.get("s"), lit(0)))
             .lineColor(lineCol).lineOpacity(0.9).lineEmissiveStrength(1.0).lineDasharray(listOf(3.0, 4.0))
-            .lineWidth(zoomed(2.0, 15 to 0.2, 20 to 2.8)).minZoom(15.5))
+            .lineWidth(zoomed(2.0, 15 to 0.2, 20 to 2.8)).minZoom(15.5), labelBelow)
         for ((id, on) in listOf("dl-lanes-off" to 0, "dl-lanes-on" to 1)) {
             val l = SymbolLayer(id, "dl-lanes").inSlot(MID).filter(Expression.eq(Expression.get("on"), lit(on)))
                 .iconImage(Expression.get("img")).iconRotate(Expression.get("rot"))

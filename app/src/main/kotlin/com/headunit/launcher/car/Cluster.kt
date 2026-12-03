@@ -110,7 +110,9 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
                 if (tok.isNotEmpty() && com.mapbox.common.MapboxOptions.accessToken != tok) com.mapbox.common.MapboxOptions.accessToken = tok
             } catch (e: Throwable) { }
             val dens = p.context.resources.displayMetrics.density
-            val m = MapBinding(p.context, true, 1f, (dens * 1.3f).coerceIn(1.25f, 2.5f))
+            // with edge smoothing: the driver's display has few pixels, and without it the edges of the buildings and roads were
+            // jagged and flickered as the map moved (zoidbergdk #566). Less of it on a phone found to run hot
+            val m = MapBinding(p.context, true, 1f, (dens * 1.3f).coerceIn(1.25f, 2.5f), smoothing = if (com.headunit.launcher.DeviceClass.strong()) 4 else 2)
             // the lightest map: no 3D extras, no lamps (it's a second map for the phone to draw, on top of the main screen's)
             m.lampsEnabled(false)
             m.setExtras(false, false, false, false, false, false, false)
