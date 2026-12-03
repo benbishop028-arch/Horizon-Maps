@@ -1718,9 +1718,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // the phone network's rough ones jump about and would read as speed)
         val speed = carSpeedMs ?: if (l.hasSpeed()) l.speed.toDouble() else if (l.provider == LocationManager.GPS_PROVIDER) speedFromFixes(cur) else 0.0
         speedKnown = carSpeedMs != null || l.hasSpeed()
-        // on a walk or a ride, going slowly or standing: the GPS can't tell which way you face, the phone's compass can
-        compassHead = false
-        if (walk != null && !isCar && speed < 1.8) compass.heading(cur, if (l.hasAltitude()) l.altitude else 0.0)?.let { h = it; compassHead = true }
+        // on a walk or a ride, going slowly or standing: the GPS can't tell which way you face, the phone's compass can. It turns
+        // the arrow and the map only; the GPS's own direction is still the one you're moving in
+        faceHead = if (walk != null && !isCar && speed < 1.8) compass.heading(cur, if (l.hasAltitude()) l.altitude else 0.0) else null
         val realFix = Fix(cur, h, speed, if (l.hasAltitude()) l.altitude else 0.0, if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0)
         demoGpsFix.update(realFix)
         // (when the last real fix came in, so arrival is never decided on an old position: #419)
@@ -5390,7 +5390,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (hypot(eN, eE) > 80.0) { nLat = predLat; nLon = predLon }
             else { val k = 1.0 - Math.exp(-dt / 0.9); nLat += (predLat - nLat) * k; nLon += (predLon - nLon) * k }
             gPos = LL(nLat, nLon)
-            if (mSpeed > 1.5) gHead = easeAngle(gHead, mHead, dt, 0.35)
+            // (on a walk or ride, slow or standing: the way you face by the compass; the arrow didn't turn below about 5 km/h)
+            val fh = faceHead
+            if (fh != null) gHead = easeAngle(gHead, fh, dt, 0.35)
+            else if (mSpeed > 1.5) gHead = easeAngle(gHead, mHead, dt, 0.35)
             lookB = gHead
         }
         val gp = gPos ?: return
@@ -5495,9 +5498,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var beamHeld = false
     /** The last direction of travel the GPS gave while really moving. */
     private var goodHead: Double? = null
-    /** The phone's compass, on during a walk or a ride; [compassHead]: the latest position's direction came from it. */
+    /** The phone's compass, on during a walk or a ride; [faceHead]: the way you face by it, when you're slow enough to need it. */
     private val compass by lazy { Compass(ctx) }
-    @Volatile private var compassHead = false
+    @Volatile private var faceHead: Double? = null
     /** The compass runs only on a walk or ride with the app in sight (it only turns the arrow, so it rests in a pocket). */
     private fun syncCompass() { if (!isCar && walk != null && appVisible) compass.start() else compass.stop() }
 
@@ -5579,9 +5582,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             android.os.SystemClock.elapsedRealtime() - gestureAt > 5_000L) { gestureAt = 0L; try { recenter() } catch (e: Exception) { } }
         // the GPS's direction is only worth anything when moving: slowing for a red light it swings about, and the arrow turned
         // into the car park or plaza beside the road. Below walking pace the last good direction is kept
-        // (the compass's direction on a walk or ride is good at any speed)
-        if (newFix && (p.speed > 2.5 || compassHead)) goodHead = p.heading
-        val headNow = if (p.speed > 2.5 || compassHead) p.heading else goodHead ?: p.heading
+        if (newFix && p.speed > 2.5) goodHead = p.heading
+        val headNow = if (p.speed > 2.5) p.heading else goodHead ?: p.heading
         // the speed used for the camera and the arrow: none while standing still
         val sp = if (isStill) 0.0 else p.speed
         // start/stop moving with a little hysteresis (the full map rests its shop labels while you drive)
@@ -5671,7 +5673,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         ensureGlide()
         // camera target for this fix; the glide loop eases the shown camera towards it every frame
         if (!previewing && following) {
-            val hdg = if (onR && r != null && s != null) gHead else headNow
+            val hdg = if (onR && r != null && s != null) gHead else faceHead ?: headNow
             followCamera(Fix(gPos ?: p.pos, hdg, sp, p.alt, p.acc), onR)
         }
         if (previewing) return
