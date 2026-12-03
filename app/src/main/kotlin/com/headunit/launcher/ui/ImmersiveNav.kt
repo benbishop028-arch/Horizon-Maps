@@ -824,7 +824,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val speedAtEff = if (speedCrowded) (if (speedAt == "left") "right" else "left") else speedAt
         // (Card positions: on the other side if chosen, and lifted above the trip card when they share a corner)
         val speedShareTrip = !narrow && tripPx > 0 && tripAt == speedAt
-        if (!previewing && !altFocus && !hudOff) Box(
+        // (not on a walk or a bike ride, or its arrival card: speed limits are for driving, and it peeked out from under the walk's bar)
+        val walkUp = walking || engine.walkDone != null
+        if (!previewing && !altFocus && !hudOff && !walkUp) Box(
             when {
                 // Right by default for right-hand drive; left by default for left-hand drive.
                 routeSheet -> Modifier.align(if (speedAtEff == "left") Alignment.BottomStart else Alignment.BottomEnd)
@@ -843,7 +845,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             CompositionLocalProvider(LocalDensity provides Density(baseSpeedDensity.density * speedSize, baseSpeedDensity.fontScale)) { ImmSpeed(engine) }
         }
         // (for the road name pill along the bottom: how much room the speedometer takes in its corner, #421)
-        val speedCorner = if (!previewing && !altFocus && !hudOff && (routeSheet || speedOnCardSide || (speedPos != "top" && speedPos != "middle")))
+        val speedCorner = if (!previewing && !altFocus && !hudOff && !walkUp && (routeSheet || speedOnCardSide || (speedPos != "top" && speedPos != "middle")))
             with(dens) { speedWPx.toDp() }.value.toInt() else 0
         androidx.compose.runtime.SideEffect { if (engine.speedCornerDp != speedCorner) engine.speedCornerDp = speedCorner }
 
