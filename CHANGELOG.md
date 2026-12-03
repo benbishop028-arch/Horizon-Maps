@@ -12,6 +12,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Police warnings: a new switch in Settings > Alerts > Hazards turns off the warning line and voice for police directing traffic. They still show on the map (thanks to desko1973, #569)
 
 ### Fixed
+- Clean air zones: if the download fails the first time, the app tries once more by itself, and tapping Update while it is already downloading waits for that download instead of showing nothing (thanks to desko1973, #568)
 - Roundabouts: the arrow on the turn card no longer runs into the other exits or the road you come in on. It points in clean steps (left, half-left, straight on and so on) (thanks to karthikeyansr-lgtm, #578)
 - Traffic lights and Belisha beacons: the map's street names are no longer drawn over them, and the road name under your arrow now also steps aside for the flat traffic light and beacon badges, not only the 3D lights (thanks to karthikeyansr-lgtm, #567)
 - Driver's display: road names and numbers are no longer hidden under the route line, and the map's edges (the white edges of the buildings especially) are smoothed instead of jagged. Road names also stay on top of the route on the TomTom and OpenStreetMap maps and the Lightest map detail (thanks to zoidbergdk, #566)
