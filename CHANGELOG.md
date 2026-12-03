@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Petrol stations, chargers and car parks: shown on the map as clear round icons that stay on while you drive (the map's other place labels still rest while moving), on the phone, head unit and Android Auto. Choose which in Settings > On the map > Places on the map; car parks are off to start with (thanks to desko1973, #577)
 - Compass with no route: on a phone, standing or walking slowly with no route, the arrow and the map turn with the phone's compass so they show the way you face. It waits until you haven't driven for 10 minutes, as a compass is unreliable in a car
 - Walking and cycling: directions and the voice carry on with the phone in your pocket or another app open, and going to another app keeps the small picture-in-picture window with the next turn, as on a drive. The arrow turns with the phone's compass when you walk slowly or stand still, so it points the way you face. On a bike the voice also tells you about a turn about 200 m ahead, not only just before it. The bottom card shows when you'll arrive
 - Road name: a new choice in Settings > While driving, "Where the road name goes", puts it under your arrow (as now), in a steady pill at the bottom of the screen, or turns it off. The old switch only covered the pill at the bottom, so the name under your arrow stayed when you turned it off (thanks to marcpapi-dotcom, #582)

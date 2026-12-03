@@ -510,6 +510,12 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b(PreferenceKeys.FAVS_ON_MAP, true))
             SSlider(L.t("Saved places icons"), prefs.i(PreferenceKeys.SAVED_ICON_SIZE, 100).coerceIn(50, 250).toFloat(), 50f..250f, "%", steps = 39, reset = 100f) { prefs.put(PreferenceKeys.SAVED_ICON_SIZE, it) }
     }
+    // (the map's own shop labels rest while you drive; these three stay, as their own clear icons, desko1973 #577)
+    SGroup(L.t("Places on the map"), footer = L.t("Clear icons that stay on while you drive, on every screen")) {
+        SToggle(prefs, L.t("Petrol stations"), PreferenceKeys.POI_FUEL, true)
+        SToggle(prefs, L.t("Chargers"), PreferenceKeys.POI_EV, true)
+        SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
+    }
     SGroup(L.t("Traffic")) {
         SToggle(prefs, L.t("Live traffic"), "traffic", true)
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))

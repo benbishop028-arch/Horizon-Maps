@@ -65,6 +65,7 @@ import com.mapbox.maps.extension.style.layers.properties.generated.LineCap
 import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin
 import com.mapbox.maps.extension.style.layers.properties.generated.SymbolPlacement
 import com.mapbox.maps.extension.style.layers.properties.generated.Visibility
+import com.mapbox.maps.extension.style.layers.properties.generated.TextAnchor
 import com.mapbox.maps.extension.style.sources.addSource
 import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
 import com.mapbox.maps.extension.style.sources.generated.RasterSource
@@ -1948,6 +1949,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      */
     private fun installRoadData(st: Style) {
         addS(st, VectorSource.Builder("dl-streets").url("mapbox://mapbox.mapbox-streets-v8").build())
+        installPoiIcons(st)
         addL(st, LineLayer("dl-roadq", "dl-streets").sourceLayer("road").inSlot("bottom")
             .filter(Expression.fromRaw("[\"match\",[\"get\",\"class\"],[\"motorway\",\"motorway_link\",\"trunk\",\"trunk_link\",\"primary\",\"secondary\",\"tertiary\",\"street\",\"street_limited\",\"primary_link\",\"secondary_link\",\"tertiary_link\",\"service\"],true,false]"))
             .lineColor("#808080").lineOpacity(0.01).lineWidth(1.0).lineEmissiveStrength(1.0).minZoom(15.0))
@@ -1958,6 +1960,90 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             addL(st, LineLayer("dl-hdq", "dl-hd").sourceLayer("hd_road_centerlines").inSlot("bottom")
                 .lineColor("#808080").lineOpacity(0.01).lineWidth(1.0).lineEmissiveStrength(1.0).minZoom(15.5))
         } catch (e: Throwable) { }
+    }
+
+    // ---- petrol stations, chargers and car parks as clear icons (desko1973 #577) ----
+    // The map's own shop and place labels rest while you move (to keep drawing light), so these went with them just when you'd
+    // want them. These three kinds are drawn as their own round icons from the same Mapbox Streets data, and stay on while driving.
+    // Each kind is switched in Settings › On the map.
+    @Volatile private var poiFuel = true
+    @Volatile private var poiEv = true
+    @Volatile private var poiPark = false
+
+    /** Which kinds of place get their own icon on the map. */
+    fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean) {
+        if (fuel == poiFuel && ev == poiEv && park == poiPark) return
+        poiFuel = fuel; poiEv = ev; poiPark = park
+        main0.post {
+            val st = style ?: return@post
+            try {
+                if (st.styleLayerExists("dl-poi-icons")) {
+                    st.setStyleLayerProperty("dl-poi-icons", "filter", poiFilter())
+                    st.setStyleLayerProperty("dl-poi-icons", "visibility", com.mapbox.bindgen.Value.valueOf(if (fuel || ev || park) "visible" else "none"))
+                }
+            } catch (e: Throwable) { }
+        }
+    }
+
+    /** The map symbols (Mapbox's "maki" names) of the kinds switched on. */
+    private fun poiMakis(): List<String> = buildList {
+        if (poiFuel) add("fuel")
+        if (poiEv) add("charging-station")
+        if (poiPark) { add("parking"); add("parking-garage") }
+    }
+
+    private fun poiFilter(): com.mapbox.bindgen.Value {
+        val m = poiMakis().ifEmpty { listOf("-") }
+        val json = "[\"match\",[\"get\",\"maki\"],[" + m.joinToString(",") { "\"$it\"" } + "],true,false]"
+        return com.mapbox.bindgen.Value.fromJson(json).value ?: com.mapbox.bindgen.Value.valueOf(false)
+    }
+
+    private fun installPoiIcons(st: Style) {
+        try {
+            addImg(st, "dl-poi-fuel", poiBitmap(0xFFE0582B.toInt(), 0))
+            addImg(st, "dl-poi-ev", poiBitmap(0xFF1F9D55.toInt(), 1))
+            addImg(st, "dl-poi-park", poiBitmap(0xFF2F6FBF.toInt(), 2))
+            val icon = Expression.fromRaw("[\"match\",[\"get\",\"maki\"],\"fuel\",\"dl-poi-fuel\",\"charging-station\",\"dl-poi-ev\",\"dl-poi-park\"]")
+            // (the name under it only close in, so a town view isn't covered in words; the icons keep clear of each other)
+            val text = Expression.fromRaw("[\"step\",[\"zoom\"],\"\",15.5,[\"get\",\"name\"]]")
+            val l = SymbolLayer("dl-poi-icons", "dl-streets").sourceLayer("poi_label").inSlot(TOP)
+                .iconImage(icon).iconAllowOverlap(false).iconIgnorePlacement(false).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
+                .iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 12 to 0.5, 15 to 0.7, 18 to 0.85))
+                .textField(text).textFont(listOf("DIN Pro Medium", "Arial Unicode MS Regular")).textSize(12.0).textColor("#FFFFFF").textHaloColor("rgba(0,0,0,0.7)").textHaloWidth(1.4).textEmissiveStrength(1.0)
+                .textAnchor(TextAnchor.TOP).textOffset(listOf(0.0, 1.3)).textOptional(true).textMaxWidth(8.0)
+                .minZoom(12.0)
+            l.filter(Expression.fromRaw(poiFilter().toJson()))
+            if (!(poiFuel || poiEv || poiPark)) l.visibility(Visibility.NONE)
+            addL(st, l)
+        } catch (e: Throwable) { android.util.Log.w("MapBinding", "place icons", e) }
+    }
+
+    /** A round icon in [col] with a white edge: 0 a petrol pump, 1 a lightning bolt (a charger), 2 a "P" (parking). */
+    private fun poiBitmap(col: Int, kind: Int): Bitmap {
+        val n = 72
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val cx = n / 2f
+        c.drawCircle(cx, cx + 1.5f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 })
+        c.drawCircle(cx, cx, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        c.drawCircle(cx, cx, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+        val w = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
+        when (kind) {
+            0 -> {
+                // the pump's body with its window, and the hose curling round to the nozzle on the right
+                c.drawRoundRect(RectF(22f, 20f, 42f, 54f), 3f, 3f, w)
+                c.drawRect(RectF(26f, 24f, 38f, 33f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+                c.drawRect(RectF(19f, 51f, 45f, 55f), w)
+                c.drawPath(Path().apply { moveTo(42f, 28f); lineTo(48f, 28f); lineTo(50f, 33f); lineTo(50f, 46f); quadTo(50f, 50f, 46.5f, 50f); quadTo(44f, 50f, 44f, 46f); lineTo(44f, 38f) },
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND })
+            }
+            1 -> c.drawPath(Path().apply { moveTo(40f, 15f); lineTo(23f, 40f); lineTo(34f, 40f); lineTo(30f, 57f); lineTo(49f, 31f); lineTo(38f, 31f); close() }, w)
+            else -> {
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textSize = 40f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+                c.drawText("P", cx, cx + 14f, tp)
+            }
+        }
+        return bmp
     }
 
     /**

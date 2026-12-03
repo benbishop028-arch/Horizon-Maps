@@ -236,6 +236,10 @@ internal object PreferenceKeys {
     const val CRUISE_HEADING = "cruise_heading"
     /** Where the road name goes while driving: "arrow" (under your arrow), "bottom" (a steady pill at the bottom) or "off" (#582). */
     const val ROAD_NAME_AT = "roadnameat"
+    /** Petrol stations, chargers and car parks as their own icons on the map, which stay on while driving (#577). */
+    const val POI_FUEL = "poifuel"
+    const val POI_EV = "poiev"
+    const val POI_PARK = "poipark"
     /** A portrait screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom. */
     const val PORTRAIT_SHEET = "portraitsheet"
     const val DATAPROV = "dataprov"

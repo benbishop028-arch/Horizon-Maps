@@ -262,6 +262,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(blendTraffic) { map.setBlendTraffic(blendTraffic) }
     val roadNamePct = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200)
     LaunchedEffect(roadNamePct) { map.setRoadNameScale(roadNamePct / 100f) }
+    // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
+    val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
+    LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
     val mbToken = prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")
     val mbLook = prefs.s(PreferenceKeys.MBLOOK, "horizon")
     // (Horizon Maps Plus: the key server's token arriving, or Plus starting or ending, loads the right map)

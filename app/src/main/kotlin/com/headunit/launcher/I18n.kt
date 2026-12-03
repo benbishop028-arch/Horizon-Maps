@@ -840,6 +840,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nTurnFullFar.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCloseView.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadNameAt.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nPoiIcons.rows(code))
         for (code in m.keys) addOwn(m, code, I18nLaneStyles.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneParking.rows(code))
         for (code in m.keys) addOwn(m, code, I18nWalkTo.rows(code))

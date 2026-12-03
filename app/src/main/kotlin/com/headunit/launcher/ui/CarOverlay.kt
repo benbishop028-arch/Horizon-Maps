@@ -218,6 +218,9 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     OnChange(treesOn) { map.treesEnabled(treesOn) }
     val signalsOn = prefs.b(PreferenceKeys.SIGNALS, true)
     OnChange(signalsOn) { map.signalsEnabled(signalsOn) }
+    // (petrol stations, chargers and car parks as their own icons, set from the start as well as on a change, #577)
+    val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
+    androidx.compose.runtime.LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
     // the map source, traffic, keys and Mapbox look are read when the style is applied: apply it again in the car's current day / night
     val style = prefs.mapSource()
     val traffic = prefs.b(PreferenceKeys.TRAFFIC, true)
