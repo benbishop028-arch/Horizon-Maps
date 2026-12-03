@@ -813,11 +813,10 @@ private fun GuidanceSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Road signs on the turn card"), "uksigns", true)
         SToggle(prefs, L.t("Living turn card"), "livecard", true, L.t("Grows and glows as the turn gets close"))
         SToggle(prefs, L.t("Lane guidance on the turn card"), "lanestrip", true)
-        if (prefs.b(PreferenceKeys.LANE_STRIP, true)) SChoice(L.t("Lane guidance style"), listOf("hero" to L.t("Lane hero view"), "road" to L.t("Road picture"), "modern" to L.t("Modern"), "classic" to L.t("Classic strip")), prefs.s(PreferenceKeys.LANE_STYLE, "hero"),
+        if (prefs.b(PreferenceKeys.LANE_STRIP, true)) SChoice(L.t("Lane guidance style"), listOf("hero" to L.t("Lane hero view"), "road" to L.t("Road picture"), "classic" to L.t("Classic strip")), prefs.s(PreferenceKeys.LANE_STYLE, "hero").let { if (it == "modern") "hero" else it },
             when (prefs.s(PreferenceKeys.LANE_STYLE, "hero")) {
-                "hero" -> L.t("Before junctions with two or more lanes the turn card shows a big lane picture with yours lit")
+                "hero", "modern" -> L.t("Before junctions with two or more lanes the turn card shows a big lane picture with yours lit")
                 "road" -> L.t("The road ahead in perspective with the arrows painted on it and the lane you need lit")
-                "modern" -> L.t("A slim glass bar of rounded lanes; the lanes you can take light up")
                 else -> L.t("The small lane strip at every junction")
             }) { prefs.put(PreferenceKeys.LANE_STYLE, it) }
         SChoice(L.t("Next turn on the turn card"), listOf("close" to L.t("When close"), "always" to L.t("Always"), "off" to L.t("Off")), prefs.s(PreferenceKeys.THEN_MODE, "close"),
