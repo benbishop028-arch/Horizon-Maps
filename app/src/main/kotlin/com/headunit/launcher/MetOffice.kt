@@ -40,7 +40,7 @@ object MetOffice {
             c.setRequestProperty("apikey", key.trim())
             c.setRequestProperty("accept", "application/json")
             val code = c.responseCode
-            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) {
                 // 401/403: key wrong or not subscribed to Site-Specific; 429: the day's calls are used up
                 val why = when (code) { 401, 403 -> "key refused (check it's subscribed to Site-Specific Forecast)"; 429 -> "daily limit reached"; else -> "error" }

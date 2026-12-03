@@ -82,7 +82,7 @@ object Overpass {
                 c.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray()) }
                 val code = c.responseCode
                 if (code !in 200..299) throw IOException("HTTP $code")
-                val body = c.inputStream.bufferedReader().readText()
+                val body = c.inputStream.bufferedReader().use { it.readText() }
                 val j = JSONObject(body)
                 // a busy server often answers "OK" with no results and a note saying it gave up: that's a failure, not "nothing here"
                 val remark = j.optString("remark")

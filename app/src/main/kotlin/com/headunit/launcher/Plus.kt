@@ -110,7 +110,7 @@ object KeyServer {
             c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = c.responseCode
-            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             c.disconnect()
             if (code !in 200..299) throw java.io.IOException("HTTP $code")
             val o = JSONObject(text)

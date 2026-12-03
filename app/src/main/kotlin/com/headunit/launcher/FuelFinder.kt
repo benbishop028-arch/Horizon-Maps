@@ -64,7 +64,7 @@ object FuelFinder {
             c.outputStream.use { it.write(body.toByteArray()) }
         }
         val code = c.responseCode
-        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
         if (code !in 200..299) throw IOException("HTTP $code ${text.take(160)}")
         return text
     }

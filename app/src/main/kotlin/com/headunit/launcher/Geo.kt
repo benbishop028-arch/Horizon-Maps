@@ -272,7 +272,7 @@ object TomTomRest {
         c.readTimeout = readMs
         c.setRequestProperty("User-Agent", "HorizonNav/1.0")
         val code = c.responseCode
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
         if (code !in 200..299) throw httpError(code, body)
         return body
     }
@@ -446,7 +446,7 @@ object TomTomRest {
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write(body.toByteArray()) }
         val code = c.responseCode
-        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
         if (code !in 200..299) throw httpError(code, text)
         return text
     }
@@ -714,7 +714,7 @@ object TomTomRest {
         c.setRequestProperty("TomTom-Api-Version", "2")
         c.setRequestProperty("User-Agent", "HorizonNav/1.0")
         val code = c.responseCode
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
         if (code !in 200..299) throw IOException("HTTP $code ${body.take(120)}")
         val arr = JSONObject(body).optJSONArray("incidents") ?: JSONArray()
         val out = ArrayList<Incident>()
@@ -915,7 +915,7 @@ object Weather {
             "&current=temperature_2m,weather_code,precipitation,rain,showers,snowfall&minutely_15=precipitation,snowfall&forecast_minutely_15=2&past_minutely_15=1"
         val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 10000; c.readTimeout = 10000
-        val root = JSONObject(c.inputStream.bufferedReader().readText())
+        val root = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
         val cur = root.getJSONObject("current")
         val code = cur.getInt("weather_code")
         var wet = cur.optDouble("precipitation", 0.0).takeIf { !it.isNaN() } ?: 0.0
@@ -956,7 +956,7 @@ object Weather {
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=6&timezone=auto"
         val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 10000; c.readTimeout = 15000
-        val j = JSONObject(c.inputStream.bufferedReader().readText())
+        val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
         val cur = j.getJSONObject("current")
         val nowHour = cur.getString("time").substring(0, 13)
         val h = j.getJSONObject("hourly")
@@ -1002,7 +1002,7 @@ object OsmSearch {
         // both services ask apps to say who they are
         c.setRequestProperty("User-Agent", "HorizonNav/1.0 (Android navigation app)")
         val code = c.responseCode
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
         if (code !in 200..299) throw IOException("HTTP $code")
         return body
     }
