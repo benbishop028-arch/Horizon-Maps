@@ -945,7 +945,7 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, canvasH: 
             fun xAt(frac: Float, y: Float): Float { val ins = topInset * (1f - y / h); return ins + frac * (w - 2 * ins) }
             fun yOf(z: Float): Float = y0 + (h - y0) * cc / (z + cc)
             fun gp(x: Float, z: Float): androidx.compose.ui.geometry.Offset { val y = yOf(z); return o(xAt(x / n, y), y) }
-            fun poly(p: androidx.compose.ui.graphics.Path, vararg q: androidx.compose.ui.geometry.Offset) {
+            fun poly(p: androidx.compose.ui.graphics.Path, q: List<androidx.compose.ui.geometry.Offset>) {
                 p.moveTo(q[0].x, q[0].y); for (i in 1 until q.size) p.lineTo(q[i].x, q[i].y); p.close()
             }
             val road = androidx.compose.ui.graphics.Path().apply { moveTo(xAt(0f, 0f), 0f); lineTo(xAt(1f, 0f), 0f); lineTo(w, h); lineTo(0f, h); close() }
@@ -1000,9 +1000,9 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, canvasH: 
                     val bl = if (big) 0.3f else 0.7f; val hw = if (big) 0.22f else 0.27f; val hl = if (big) 0.3f else 0.4f
                     val pz = 1.25f
                     fun pt(px: Float, qz: Float) = gp(cx + px * rx + qz * fx, pz + qz * fz + px * rz)
-                    poly(path, gp(cx - sw, 0.5f), gp(cx + sw, 0.5f), gp(cx + sw, pz), gp(cx - sw, pz))
-                    poly(path, pt(-sw, 0f), pt(sw, 0f), pt(sw, bl), pt(-sw, bl))
-                    poly(path, pt(-hw, bl), pt(hw, bl), pt(0f, bl + hl))
+                    poly(path, listOf(gp(cx - sw, 0.5f), gp(cx + sw, 0.5f), gp(cx + sw, pz), gp(cx - sw, pz)))
+                    poly(path, listOf(pt(-sw, 0f), pt(sw, 0f), pt(sw, bl), pt(-sw, bl)))
+                    poly(path, listOf(pt(-hw, bl), pt(hw, bl), pt(0f, bl + hl)))
                     if (active && hit) lit = path
                 }
                 lit?.let { drawPath(it, glowCol.copy(alpha = 0.35f * a), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
