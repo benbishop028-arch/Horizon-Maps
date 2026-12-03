@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1130 — 3 Dec 2026
+
 ### Improved
 - Speed limits: choose where they come from in Settings > Screen & sizes > Speed display > Speed limit source. Auto works as before; pick Mapbox or TomTom to use that one whether or not you're following a route, so the sign no longer changes when you start navigating. Where it has no limit for the road, OpenStreetMap fills in. The Google Play edition offers Auto and TomTom (thanks to marcpapi-dotcom, #527, #562)
 - Day and night: a new Dusk choice keeps the map in the soft evening light all the time, with the cards dark to match. It's in Settings > Map > Day and night, and in the car screen's own Day and night setting (thanks to karthikeyansr-lgtm, #559)
