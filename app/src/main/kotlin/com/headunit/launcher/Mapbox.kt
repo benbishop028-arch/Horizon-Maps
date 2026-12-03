@@ -1035,6 +1035,9 @@ object MapboxRest {
         val addressy = pcPlace != null || q.trim().firstOrNull()?.isDigit() == true
         if (pcPlace != null) out += pcPlace
         if (addressy) { add(geoArr); osmList?.forEach { addOne(it) }; add(boxArr) } else { add(boxArr); add(geoArr); osmList?.forEach { addOne(it) } }
+        // "Street 43, Town": a result that names the town you typed comes first. Mapbox can answer with a village of a similar name
+        // ("Novi Banovci" gave "Banovci Dunav") while another search has the right one lower down (smajser, #581)
+        townFirst(out, q)
         // both Mapbox searches failed (a refused token, a limit): say so, rather than "no matches"
         if (out.isEmpty() && boxArr == null && geoArr == null) (box.error ?: geo.error)?.let { if (it.message?.contains("(40") == true || it.message?.contains("limit") == true) throw it }
         if (out.size < 5 && osmList == null && !stale()) try {
@@ -1049,6 +1052,21 @@ object MapboxRest {
             }
         } catch (e: Exception) { }
         return out
+    }
+
+    /** [s] in lower case with no accents, for comparing a typed place with the ones found. */
+    private fun plain(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().trim()
+
+    /** Moves the results that name the town typed after the last comma (3+ letters) to the front, keeping the order otherwise. */
+    private fun townFirst(out: MutableList<Place>, q: String) {
+        if (out.size < 2 || !q.contains(',')) return
+        val town = plain(q.substringAfterLast(','))
+        if (town.length < 3) return
+        // (the whole word or words, so "Banovci" isn't taken for "Novi Banovci")
+        val hit = Regex("(^|[^\\p{L}\\p{N}])" + Regex.escape(town) + "($|[^\\p{L}\\p{N}])")
+        val (yes, no) = out.partition { hit.containsMatchIn(plain(it.name + ", " + it.sub)) }
+        if (yes.isEmpty() || no.isEmpty()) return
+        out.clear(); out.addAll(yes); out.addAll(no)
     }
 
     private fun poiQuery(kind: String) = when (kind) {

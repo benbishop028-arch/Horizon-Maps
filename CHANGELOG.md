@@ -14,6 +14,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Road name: the town or district now goes on a second, smaller line under the street name, so long street names aren't cut short. A new switch, Settings > Screen & sizes > Full turn card when the turn is far off, keeps the full two-line turn card (distance and exit on top, road underneath) the whole way instead of one slim line (thanks to desko1973, #574)
 
 ### Fixed
+- Android Auto: choosing another route no longer puts you hundreds of metres ahead on it for a moment, with the directions to match; it carries on from where you are (thanks to Mikrz, #580)
+- Search: when you type a street and a town ("Beogradska 43, Novi Banovci"), results that name that town now come first, so a village with a similar name isn't offered in its place (thanks to smajser, #581)
 - Clean air zones: if the download fails the first time, the app tries once more by itself, and tapping Update while it is already downloading waits for that download instead of showing nothing (thanks to desko1973, #568)
 - Brazilian Portuguese: phrases translated by hand for Brazil are shown again, instead of being replaced by ones converted from European Portuguese (thanks to CroniX-Business, #570)
 - Roundabouts: the arrow on the turn card no longer runs into the other exits or the road you come in on. It points in clean steps (left, half-left, straight on and so on) (thanks to karthikeyansr-lgtm, #578)

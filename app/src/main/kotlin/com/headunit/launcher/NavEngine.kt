@@ -5393,7 +5393,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         } else if (doneShown) { map.setDone(emptyList()); doneShown = false }
 
         // guidance (distance to the next turn, lane info, spoken prompts) follows the glided position, a few times a second
-        if (glideOnRoute && !previewing && now - gGuideAt >= 250L) {
+        // (only while the glide is on the route being followed: its distance means nothing on another one)
+        if (glideOnRoute && glideRoute === route && !previewing && now - gGuideAt >= 250L) {
             gGuideAt = now
             val rr = glideRoute
             val tun = rr != null && rr.tunnels.any { gProg >= it.first && gProg <= it.second }
@@ -7333,6 +7334,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         lastIdx = atCar?.segmentIndex ?: 0
         if (atCar != null) curProgress = atCar.progress
         said.clear(); offCount = 0; trustProg = atCar?.progress ?: -1.0; liveSaid.clear()
+        // the arrow's smooth movement still held the distance along the OLD route: read against this one (which starts later) it put
+        // you hundreds of metres ahead, with the directions to match, until the next GPS fix (Mikrz, #580)
+        if (atCar != null && atCar.dist < 45.0) { glideRoute = a.route; glideOnRoute = true; gProg = atCar.progress; mProg = atCar.progress; gPos = atCar.point }
+        else { glideRoute = null; glideOnRoute = false }
         clearLiveAlts()
         lastFasterCheck = System.currentTimeMillis()
         drawRoutes()
