@@ -2251,8 +2251,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var modeGen = 0
 
     /**
-     * Drive, Walk or Cycle tapped on the route choice. Walking or cycling: its route is found and shown on its own (blue for a walk,
-     * green for a ride) in place of the driving routes, and nothing starts until Start is tapped. If none is found it goes back to driving.
+     * Drive, Walk or Cycle tapped on the route choice. Walking or cycling: its route is found and shown on its own in blue
+     * in place of the driving routes, and nothing starts until Start is tapped. If none is found it goes back to driving.
      */
     fun pickMode(m: String) {
         if (isCar || !previewing || m == tripMode) return

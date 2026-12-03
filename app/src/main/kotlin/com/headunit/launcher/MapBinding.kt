@@ -3372,7 +3372,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The line is a walk (blue), not a GPX track (pink). */
     private var trackWalk = false
     private var trackBike = false
-    private fun trackColor(): String = if (trackWalk && trackBike) "#1D9E75" else if (trackWalk) "#2E7CF6" else "#D4537E"
+    // (a ride is blue like a walk: green was hard to see among the green traffic lines)
+    private fun trackColor(): String = if (trackWalk) "#2E7CF6" else "#D4537E"
 
     private fun trackFeatures(): FeatureCollection {
         val p = trackPts
@@ -3383,7 +3384,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Shows a GPX track on the map (empty to take it away); [faint] while it's being driven. */
-    /** The line of a GPX track (pink), a walk ([walk]: blue) or a ride ([bike]: green). */
+    /** The line of a GPX track (pink), or a walk or ride ([walk]: blue). */
     fun setTrack(pts: List<LL>, faint: Boolean = false, walk: Boolean = false, bike: Boolean = false) {
         main0.post {
             try {

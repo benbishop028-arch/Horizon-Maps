@@ -144,7 +144,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 // Walk there (phone): the walk screen, with the time at an easy pace. Not while driving a route (that would end it)
                 // (worked out once per place, not with every position update)
                 val walkSecs = remember(h.place, driving) { if (driving || engine.isCar) null else engine.walkEstimateSecs(h.place.pos) }
-                // and Cycle there, the same way by bike (the green ride screen): phone only, not on a head unit
+                // and Cycle there, the same way by bike (the ride screen): phone only, not on a head unit
                 val onPhone = remember { engine.onPhone() }
                 val bikeSecs = remember(h.place, driving) { if (driving || engine.isCar || !onPhone) null else engine.walkEstimateSecs(h.place.pos, bike = true) }
                 // (the picture says "walk" or "cycle", so only the time is written, under it: side by side, three buttons across a
