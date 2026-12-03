@@ -14,6 +14,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Screen & sizes and Android Auto settings: a small picture of the screen stays at the top and changes as you move the card and speedometer sizes and positions (thanks to desko1973, #533, #534)
 
 ### Fixed
+- Android Auto: in full screen, Android Auto's own zoom and re-centre buttons should come back again when you turn a car's rotary knob or tap the map, instead of staying hidden after a few seconds (thanks to corocota1975 and joebGer19, #521, #455)
 - Day / night: in Auto, the screen's cards, search bar and buttons now go dark together with the map in the dusk and dawn light, instead of staying white on a dark map. On head units, Auto also switches to day about 45 minutes after sunrise and to night a few minutes after sunset (thanks to Dixet, #523)
 - Google Maps import: places from the newer Google export (which keeps the name and position in a different place in the file) are now found and imported. Places the file has no position for are left out, instead of being put in the wrong spot (thanks to Lifeofmikey, #545)
 - Driver's display: the map behind the steering wheel now follows the same day / night as the main car screen (including your Day, Night, phone or sun setting), instead of staying dark all day (thanks to joel941703-hash, #553, #524)

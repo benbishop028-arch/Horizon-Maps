@@ -22,3 +22,9 @@
 -keep class kotlin.Metadata { *; }
 -dontwarn com.squareup.moshi.**
 -dontwarn org.jetbrains.annotations.**
+
+# Android Auto (Google's car app library): kept whole, as it was before shrinking was turned on. The car's host rebuilds the
+# app's screens and buttons from these classes by reflection; after shrinking, Android Auto's own map buttons stopped coming
+# back in full screen when the rotary knob was turned or the map was tapped (#521, #455).
+-keep class androidx.car.app.** { *; }
+-dontwarn androidx.car.app.**
