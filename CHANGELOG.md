@@ -20,6 +20,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Road name: the town or district now goes on a second, smaller line under the street name, so long street names aren't cut short. A new switch, Settings > Screen & sizes > Full turn card when the turn is far off, keeps the full two-line turn card (distance and exit on top, road underneath) the whole way instead of one slim line (thanks to desko1973, #574)
 
 ### Fixed
+- Driver's display (the map behind the steering wheel): with no Mapbox token (the free version, or none entered), it was left blank. It now shows the OpenStreetMap map, as the main screen does (thanks to Venus1504, #583)
 - Walking and cycling: the speed limit sign no longer shows, peeking out from under the walk's bottom card
 - Road name: with the 3D car, the road name now sits below the car instead of over its back half (thanks to marcpapi-dotcom, #582)
 - Android Auto: choosing another route no longer puts you hundreds of metres ahead on it for a moment, with the directions to match; it carries on from where you are (thanks to Mikrz, #580)

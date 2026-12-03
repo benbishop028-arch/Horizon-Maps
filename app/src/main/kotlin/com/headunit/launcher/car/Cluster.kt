@@ -261,14 +261,20 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         // downloaded one), Mapbox's plain driving map, the lightest for the phone to draw
         val src = e?.map
         val same = src != null && prefs.b(PreferenceKeys.CLUSTER_SAME_LOOK, true) && src.standardShown
-        val look = if (same) "std|${src!!.coloursNow}|$night" else "nav|$night"
+        // Mapbox's maps can't load on the free Play edition (its token from the key server is for the map engine only, with no
+        // map styles) or with no Mapbox token at all, so the driver's display was left blank: it shows OpenStreetMap's map then, as
+        // the main screen does (Venus1504 #583)
+        val noMapbox = com.headunit.launcher.Plus.free ||
+            (e?.hasMapToken?.not() ?: !com.headunit.launcher.MapboxRest.looksValid(com.headunit.launcher.MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))))
+        val look = if (noMapbox) "osm|$night" else if (same) "std|${src!!.coloursNow}|$night" else "nav|$night"
         if (look != lookSet || night != dark) {
             lookSet = look; dark = night
-            if (same) { m.nightStyle = night; m.setColours(src!!.coloursNow); m.setLightPreset(src.lightNow); lightSet = src.lightNow; m.setStyleUrl(m.baseStyle()) }
+            if (noMapbox) { m.nightStyle = night; m.setStyleUrl(com.headunit.launcher.OsmStyle.json(night)) }
+            else if (same) { m.nightStyle = night; m.setColours(src!!.coloursNow); m.setLightPreset(src.lightNow); lightSet = src.lightNow; m.setStyleUrl(m.baseStyle()) }
             else m.setStyleUrl(if (night) "mapbox://styles/mapbox/navigation-night-v1" else "mapbox://styles/mapbox/navigation-day-v1")
         }
         // (the light follows the main screen's as it changes through the day: dawn, day, dusk, night)
-        if (same) { val lp = src!!.lightNow; if (lp != lightSet) { lightSet = lp; m.setLightPreset(lp) } }
+        if (same && !noMapbox) { val lp = src!!.lightNow; if (lp != lightSet) { lightSet = lp; m.setLightPreset(lp) } }
         val st = e?.clusterState()
         val pos = st?.first ?: lastKnown() ?: return
         val bearing = st?.second ?: 0.0
