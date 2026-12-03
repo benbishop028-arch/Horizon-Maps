@@ -2146,26 +2146,51 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * by itself when you get there. With no key for a walking route, or no GPS yet, or if none can be found, walking directions open in
      * another maps app instead (never Horizon Nav itself, which would start a drive).
      */
-    fun walkTo(pos: LL, name: String, car: Boolean = false) {
+    /**
+     * A walking route is being looked for (the Walk button was tapped): the route choice holds its Start countdown meanwhile and
+     * says so. [fromChoice]: asked from the route choice, which stays as it is if no walking route is found.
+     */
+    var walkFinding by mutableStateOf(false)
+        private set
+
+    fun walkTo(pos: LL, name: String, car: Boolean = false, fromChoice: Boolean = false) {
+        if (walkFinding) return
         val here = fix?.pos
-        if (here == null || !(hasMapbox || hasKey)) { walkElsewhere(pos, name); return }
+        // (no position yet: walking directions open in another maps app. With no key the walk comes from OpenStreetMap's free service)
+        if (here == null) { walkElsewhere(pos, name); return }
         if (Geo.dist(here, pos) < 25.0) { walkDone = WalkDone(name, car, 0); return }
-        walkPlan(here, pos, name, car, first = true)
+        walkPlan(here, pos, name, car, first = true, fromChoice = fromChoice)
+    }
+
+    /** About how long walking to [to] takes, for the Walk buttons before a route is planned: the straight line and a third more for corners, at an easy pace. Null with no position, or when it is too far to walk (over 15 km). */
+    fun walkEstimateSecs(to: LL): Double? {
+        val here = fix?.pos ?: return null
+        val d = Geo.dist(here, to)
+        return if (d > 15_000.0) null else d * 1.3 / 1.35
     }
 
     private fun walkElsewhere(pos: LL, name: String) {
         if (!WalkHandoff.open(ctx, pos, name)) toast(L.t("No walking maps app on this phone"), 3500)
     }
 
-    private fun walkPlan(from: LL, to: LL, name: String, car: Boolean, first: Boolean) {
+    private fun walkPlan(from: LL, to: LL, name: String, car: Boolean, first: Boolean, fromChoice: Boolean = false) {
         walkPlanAt = android.os.SystemClock.elapsedRealtime()
+        if (first) { walkFinding = true; toast(L.t("Finding a walking route…"), 2500) }
         scope.launch {
-            val r = withContext(Dispatchers.IO) {
+            val r = try { withContext(Dispatchers.IO) {
                 val mb = hasMapbox; val tt = hasKey; val tok = mbToken; val key = apiKey
-                try { if (mb) WalkRoutes.mapbox(tok, from, to) else WalkRoutes.tomtom(key, from, to) }
-                catch (e: Exception) { if (mb && tt) try { WalkRoutes.tomtom(key, from, to) } catch (x: Exception) { null } else null }
+                // Mapbox, then TomTom, then OpenStreetMap's free walking service
+                var out: WalkRoute? = null
+                if (mb) out = try { WalkRoutes.mapbox(tok, from, to) } catch (e: Exception) { null }
+                if (out == null && tt) out = try { WalkRoutes.tomtom(key, from, to) } catch (e: Exception) { null }
+                if (out == null) out = try { WalkRoutes.osm(from, to) } catch (e: Exception) { null }
+                out
+            } } finally { if (first) walkFinding = false }
+            if (r == null || r.pts.size < 2) {
+                // (from the route choice: it stays up, so the drive can still be started; otherwise another maps app is offered)
+                if (first) { if (fromChoice) toast(L.t("No walking route found"), 3500) else walkElsewhere(to, name) }
+                return@launch
             }
-            if (r == null || r.pts.size < 2) { if (first) walkElsewhere(to, name); return@launch }
             // (a new route asked for on the way: only if the walk is still on)
             if (!first && walk == null) return@launch
             if (first) {

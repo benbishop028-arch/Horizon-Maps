@@ -14,9 +14,10 @@ class WalkStep(val off: Double, val text: String, val turn: String)
 class WalkRoute(val pts: List<LL>, val steps: List<WalkStep>, val len: Double, val secs: Double)
 
 /**
- * Walking routes for the walk mode (from a car park to where you were going, and back to your car): Mapbox's walking directions or
- * TomTom's pedestrian ones, with the same keys the driving routes use (Plus goes through the key server as usual). Kept apart from the
- * driving routes so nothing there changes.
+ * Walking routes for the walk mode (a walk to any place, from a car park to where you were going, and back to your car): Mapbox's
+ * walking directions or TomTom's pedestrian ones, with the same keys the driving routes use (Plus goes through the key server as
+ * usual), and OpenStreetMap's free public walking service when there is no key or they fail, so a walk needs no key at all. Kept
+ * apart from the driving routes so nothing there changes.
  */
 object WalkRoutes {
     private fun get(url0: String): String {
@@ -53,6 +54,36 @@ object WalkRoutes {
                 val type = m?.optString("type").orEmpty()
                 val turn = when (type) { "arrive" -> "arrive"; "depart" -> "depart"; else -> m?.optString("modifier").orEmpty().ifBlank { "straight" } }
                 steps += WalkStep(acc, m?.optString("instruction").orEmpty(), turn)
+                acc += s.optDouble("distance", 0.0)
+            }
+        }
+        return WalkRoute(pts, steps, r.optDouble("distance", acc), r.optDouble("duration", acc / 1.3))
+    }
+
+    /**
+     * OpenStreetMap's free walking service (an OSRM server run by the OpenStreetMap community, no key). It answers like Mapbox's
+     * directions, but gives the street's name rather than a sentence, so a step's text is just the street it goes onto: the card
+     * already shows the arrow and the distance. A fair-use service, so it is only asked when the keyed services aren't there.
+     */
+    fun osm(from: LL, to: LL): WalkRoute {
+        val coords = String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f", from.lon, from.lat, to.lon, to.lat)
+        val body = get("https://routing.openstreetmap.de/routed-foot/route/v1/driving/$coords?overview=full&geometries=geojson&steps=true")
+        val j = JSONObject(body)
+        if (j.optString("code") != "Ok") throw IOException("no walking route")
+        val r = j.getJSONArray("routes").getJSONObject(0)
+        val c = r.getJSONObject("geometry").getJSONArray("coordinates")
+        val pts = (0 until c.length()).map { val p = c.getJSONArray(it); LL(p.getDouble(1), p.getDouble(0)) }
+        val steps = ArrayList<WalkStep>()
+        var acc = 0.0
+        val legs = r.optJSONArray("legs")
+        for (li in 0 until (legs?.length() ?: 0)) {
+            val ss = legs!!.getJSONObject(li).optJSONArray("steps") ?: continue
+            for (si in 0 until ss.length()) {
+                val s = ss.getJSONObject(si)
+                val m = s.optJSONObject("maneuver")
+                val type = m?.optString("type").orEmpty()
+                val turn = when (type) { "arrive" -> "arrive"; "depart" -> "depart"; else -> m?.optString("modifier").orEmpty().ifBlank { "straight" } }
+                steps += WalkStep(acc, s.optString("name").trim(), turn)
                 acc += s.optDouble("distance", 0.0)
             }
         }

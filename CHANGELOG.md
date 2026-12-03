@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Walk to any place: a Walk button, with about how long it takes, on a place's card and on the route choice (by the place's name on an upright phone, beside Start on a wide screen) opens the walking screen. While the walking route is found the route choice waits and says so; if none is found it stays, so you can still drive. It needs no key: with no Mapbox or TomTom key (or if they can't find a way) the walk comes from OpenStreetMap's free walking service, which is sent where you are and where you're going. Walking directions say the street's name and show the arrow and distance
 - Walking: the turn card also shows the turn after next when it comes soon after ("Then ↰ in 80 ft"), the time left follows your own walking pace once you have walked a couple of minutes, the map is flatter so the streets and your line are easier to read, and End is red
 
 ### Fixed

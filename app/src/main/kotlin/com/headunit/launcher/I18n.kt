@@ -798,6 +798,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nDusk.rows(code))
         for (code in m.keys) addOwn(m, code, I18nLimitSource.rows(code))
         for (code in m.keys) addOwn(m, code, I18nWalkThen.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nWalkAnywhere.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneParking.rows(code))
         for (code in m.keys) addOwn(m, code, I18nWalkTo.rows(code))
         for (code in m.keys) addOwn(m, code, I18nChargerFilter.rows(code))

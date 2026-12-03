@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddLocationAlt
+import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Factory
@@ -138,6 +139,18 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     Spacer(Modifier.width(6.dp))
                     val go = if (driving) L.t("Go here instead") else if (h.etaSecs > 0) L.t("Go · {0}", Geo.fmtDur(h.etaSecs)) else L.t("Go")
                     Text(go, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // Walk there (phone): the walk screen, with the time at an easy pace. Not while driving a route (that would end it)
+                // (worked out once per place, not with every position update)
+                val walkSecs = remember(h.place, driving) { if (driving || engine.isCar) null else engine.walkEstimateSecs(h.place.pos) }
+                if (walkSecs != null) Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { engine.here = null; engine.walkTo(h.place.pos, h.place.name) }.padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    // (the walking figure says "walk", so only the time is written: "Walk · ~24 min" was cut short in longer languages)
+                    Icon(Icons.Rounded.DirectionsWalk, L.t("Walk"), tint = c.text, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("~" + Geo.fmtDur(walkSecs), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (driving) Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { engine.hereGo(true) }.padding(horizontal = 12.dp, vertical = 12.dp),

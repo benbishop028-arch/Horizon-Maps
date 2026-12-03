@@ -146,7 +146,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val progress = remember { Animatable(0f) }
     // planning an arrive-by trip (or having the picker open) stops the countdown: you are not leaving now
     var arriveBy by remember { mutableStateOf(false) }
-    val hold = arriveBy || engine.voiceHold || engine.flyingOver || engine.planned?.dest?.let { p -> engine.dest?.let { d -> Geo.dist(p.pos, d.pos) < 50.0 } } == true
+    // (also while a walking route is looked for after Walk was tapped, so the drive doesn't start meanwhile)
+    val hold = arriveBy || engine.voiceHold || engine.flyingOver || engine.walkFinding || engine.planned?.dest?.let { p -> engine.dest?.let { d -> Geo.dist(p.pos, d.pos) < 50.0 } } == true
     val autoStart = engine.prefs.b(PreferenceKeys.AUTO_START_ROUTE, true)
     val countdownMs = engine.prefs.i(PreferenceKeys.AUTO_START_SECONDS, 10).coerceIn(3, 30) * 1000
     LaunchedEffect(engine.active, engine.routes, hold, autoStart, countdownMs) {
@@ -350,7 +351,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // always on one line (in Dutch it wrapped and was cut off, smikkelvriend): a long wording shortens with "…"
                 Text(L.t(if (engine.demoNext) "Start demo drive" else "Start navigation"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (hold && !engine.voiceHold) L.t("Planned for later") else if (autoStart && !engine.voiceHold) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                Text(if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold) L.t("Planned for later") else if (autoStart && !engine.voiceHold) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
             }
         }
     }
@@ -363,10 +364,13 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (engine.prefs.b(PreferenceKeys.FLYOVER, true)) FlyOverBtn(engine)
         if (engine.prefs.b(PreferenceKeys.DEMO, false)) DemoChoiceBtn(engine)
         startBtn(Modifier.width(210.dp))
+        WalkChoiceBtn(engine, Modifier.width(88.dp))
         RoundBtn(Icons.Rounded.Close, { engine.endRoute() }, size = 46.dp)
     } else Column(Modifier.fillMaxWidth().floating(28.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             destPart(Modifier.weight(1f))
+            // (on an upright phone Walk sits up here, by the place's name: beside Start it squeezed Start navigation, #199)
+            WalkChoiceBtn(engine, Modifier.padding(end = 8.dp), compact = true)
             RoundBtn(Icons.Rounded.Close, { engine.endRoute() }, size = 46.dp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { routeCards() }
@@ -450,6 +454,37 @@ private fun FlyOverBtn(engine: NavEngine, modifier: Modifier = Modifier, height:
         Text(if (engine.flyingOver) L.t("Flying…") else L.t("Fly over route"), color = c.accent, fontSize = if (twoLines) 14.sp else 15.sp, fontWeight = FontWeight.Bold,
             maxLines = if (twoLines) 2 else 1, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp, textAlign = if (twoLines) androidx.compose.ui.text.style.TextAlign.Center else null,
             modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/**
+ * Walk there, beside Start on the route choice (and apart from the list of driving routes, so it isn't taken for another way to drive):
+ * the walk screen, with about how long it takes. Not for a trip with stops, or while choosing a stop, nor with no position yet or when
+ * it is too far to walk.
+ */
+@Composable
+private fun WalkChoiceBtn(engine: NavEngine, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val d = engine.dest ?: return
+    if (engine.isCar || engine.stopMode || engine.via.isNotEmpty()) return
+    // (worked out once per destination, not with every position update)
+    val secs = remember(d.pos) { engine.walkEstimateSecs(d.pos) } ?: return
+    val c = LocalVw.current
+    val finding = engine.walkFinding
+    // (the route choice stays up until the walking route is found: the walk then replaces it, and if none is found it's still there)
+    val tap = Modifier.clickable(enabled = !finding) { engine.walkTo(d.pos, d.name, fromChoice = true) }
+    if (compact) Row(
+        modifier.height(46.dp).clip(RoundedCornerShape(23.dp)).background(c.tile).then(tap).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.DirectionsWalk, L.t("Walk"), tint = c.text, modifier = Modifier.size(20.dp))
+        Text("~" + Geo.fmtDur(secs), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
+    } else Column(
+        modifier.height(72.dp).clip(RoundedCornerShape(36.dp)).background(c.tile).then(tap).padding(horizontal = 6.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Rounded.DirectionsWalk, null, tint = c.text, modifier = Modifier.size(22.dp))
+        Text(L.t("Walk"), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text("~" + Geo.fmtDur(secs), color = c.sub, fontSize = 11.sp, maxLines = 1, softWrap = false)
     }
 }
 
