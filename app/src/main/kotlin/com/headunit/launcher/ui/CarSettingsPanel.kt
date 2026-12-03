@@ -171,6 +171,14 @@ internal fun CarSettingsPanel(engine: NavEngine, actions: CarActions, small: Boo
                             SetChoice("st-clut", L.t("Driver's display text size"), listOf("-1" to L.t("Smaller"), "0" to L.t("Normal"), "1" to L.t("Larger"), "2" to L.t("Largest")),
                                 prefs.i(PreferenceKeys.CLUSTER_TEXT, 0).coerceIn(-1, 2).toString()) { prefs.put(PreferenceKeys.CLUSTER_TEXT, it.toInt()) }
                         }
+                        // where the turn card sits on the driver's display (− up, + down), clear of the car's own pictures (#566)
+                        if (cluster) item {
+                            val cp = prefs.i(PreferenceKeys.CLUSTER_CARD_POS, 0).coerceIn(0, 100)
+                            SetStepper("st-clucard", L.t("Driver's display card"), if (cp == 0) L.t("Top") else if (cp == 100) L.t("Bottom") else "$cp%",
+                                { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, (cp - 10).coerceAtLeast(0)) }, { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, (cp + 10).coerceAtMost(100)) })
+                        }
+                        if (cluster) item { SetSwitch("st-clulook", L.t("Same look on the driver's display"), L.t("The main screen's map and colours, kept flat. Off gives Mapbox's plain driving map, lighter for the phone"),
+                            prefs.b(PreferenceKeys.CLUSTER_SAME_LOOK, true)) { prefs.put(PreferenceKeys.CLUSTER_SAME_LOOK, it) } }
                         // how close the map zooms in for turns and junctions (also in the phone's Settings)
                         item {
                             SetChoice("st-jz", L.t("Junction zoom"), listOf("-1" to L.t("Further"), "0" to L.t("Usual"), "1" to L.t("Closer"), "2" to L.t("Closest")),

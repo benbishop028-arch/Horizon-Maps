@@ -476,6 +476,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         else -> "picture ($locatorStyle)"
     }
 
+    /** The colours, the light, and whether Mapbox's Standard map is showing: for the driver's display to look the same (#566). */
+    val coloursNow: String get() = colours
+    val lightNow: String get() = realLight
+    val standardShown: Boolean get() = loadedStyle == Style.STANDARD || loadedStyle == Style.STANDARD_SATELLITE
+
     private fun isMapboxStyle(u: String?) = u == Style.STANDARD || u == Style.STANDARD_SATELLITE || u == Style.MAPBOX_STREETS || u == Style.DARK || u == NAV_DAY || u == NAV_NIGHT
 
     /** Standard's light: "day", "dawn", "dusk" or "night". Changing it fades smoothly, without reloading the map. */

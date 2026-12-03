@@ -369,6 +369,10 @@ internal object PreferenceKeys {
     const val CAR_GPS = "cargps"
     /** The writing on the driver's display (the turn, time left, distance and arrival): -1 smaller, 0 normal (bigger than it was), 1 larger, 2 largest. */
     const val CLUSTER_TEXT = "clustertext"
+    /** Where the turn card sits on the driver's display: 0 (top, as it always was) to 100 (bottom) percent of the part the car shows. */
+    const val CLUSTER_CARD_POS = "clustercardpos"
+    /** The driver's display shows the main car screen's map and colours, kept flat (on by default); off: Mapbox's plain driving map. */
+    const val CLUSTER_SAME_LOOK = "clustersamelook"
     /** The speed camera badge's size on the map, in percent (50 to 350, 100 as it always was). */
     const val CAM_SIZE = "camsize"
     /** Roadworks, closures and hazard signs on the map (50 to 300%; Strong_Force1302, Reddit). */

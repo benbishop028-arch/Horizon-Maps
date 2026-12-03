@@ -117,6 +117,8 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             m.lampsEnabled(false)
             m.setExtras(false, false, false, false, false, false, false)
             m.setTheme("immersive")
+            // (flat: with Same look on, it's the main screen's map without its 3D extras; set before any map loads)
+            m.setMapDetail("lite")
             arrowSet = -1
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -124,22 +126,48 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             root.addView(m.beamView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             root.addView(m.roadView, FrameLayout.LayoutParams(1, 1))
             root.addView(m.locatorView, FrameLayout.LayoutParams(1, 1))
-            // the trip bar at the top centre, only with a route: the next turn (arrow, distance, road) over time left · distance ·
-            // arrival. It was at the bottom with only the trip figures, where some cars draw their own bar over the map and hid it
-            // (a Renault Captur's driver display showed no directions or arrival at all, joel941703-hash #430)
-            val tv = android.widget.TextView(p.context).apply {
-                setTextColor(android.graphics.Color.WHITE)
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f)
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-                val padH = (12 * dens).toInt(); val padV = (4 * dens).toInt()
-                setPadding(padH, padV, padH, padV)
-                maxLines = 2
-                gravity = android.view.Gravity.CENTER
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 14f * dens; setColor(0xD910151D.toInt()) }
+            // the turn card, only with a route: green like the main screen's turn card (the arrow in a darker square, the distance and
+            // the road), with time left · distance · arrival under it. Its place from the car's settings (Driver's display card), as the
+            // car's own pictures cover different parts of the display in each car (#566). (It began at the bottom with only the trip
+            // figures, where a Renault Captur's own bar hid it, joel941703-hash #430; then at the top, where a Cupra's lane picture
+            // and speed sign hid it)
+            val ctx = p.context
+            val card = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 12f * dens; setColor(0xE610151D.toInt()) }
+                clipToOutline = true
                 visibility = android.view.View.GONE
             }
-            root.addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (8 * dens).toInt() })
-            tripBar = tv; barDens = dens
+            val turnRow = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setBackgroundColor(0xFF127A6C.toInt())
+                val pd = (6 * dens).toInt(); setPadding(pd, pd, (12 * dens).toInt(), pd)
+            }
+            fun label(bold: Boolean) = android.widget.TextView(ctx).apply {
+                setTextColor(android.graphics.Color.WHITE)
+                if (bold) typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val arrow = label(true).apply {
+                gravity = android.view.Gravity.CENTER
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 8f * dens; setColor(0xFF0C5C52.toInt()) }
+                val pd = (6 * dens).toInt(); setPadding(pd, 0, pd, 0)
+            }
+            val words = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding((8 * dens).toInt(), 0, 0, 0) }
+            val dist = label(true); val street = label(false).apply { alpha = 0.9f }
+            words.addView(dist); words.addView(street)
+            turnRow.addView(arrow); turnRow.addView(words)
+            val trip = label(true).apply {
+                gravity = android.view.Gravity.CENTER
+                val ph = (10 * dens).toInt(); val pv = (3 * dens).toInt(); setPadding(ph, pv, ph, pv)
+            }
+            card.addView(turnRow, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            card.addView(trip, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            root.addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (8 * dens).toInt() })
+            // (placed again once it has its size, so the bottom setting keeps it just inside the display)
+            card.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) main.post { placeCard() } }
+            cardView = card; cardTurn = turnRow; cardArrow = arrow; cardDist = dist; cardStreet = street; cardTrip = trip; barDens = dens
             owner.start()
             root.setViewTreeLifecycleOwner(owner)
             root.setViewTreeSavedStateRegistryOwner(owner)
@@ -166,22 +194,43 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         if (visibleArea.width() <= width * 0.3 || visibleArea.height() <= height * 0.3) return
         m.viewInset = Rect(visibleArea.left.coerceAtLeast(0), visibleArea.top.coerceAtLeast(0),
             (width - visibleArea.right).coerceAtLeast(0), (height - visibleArea.bottom).coerceAtLeast(0))
-        // the trip bar stays inside the part of the display the driver can see, centred on it
-        tripBar?.let { tv ->
-            try {
-                val lp = tv.layoutParams as FrameLayout.LayoutParams
-                lp.topMargin = visibleArea.top.coerceAtLeast(0) + (8 * barDens).toInt()
-                val shift = (visibleArea.left.coerceAtLeast(0) - (width - visibleArea.right).coerceAtLeast(0)) / 2
-                lp.leftMargin = shift.coerceAtLeast(0); lp.rightMargin = (-shift).coerceAtLeast(0)
-                tv.layoutParams = lp
-            } catch (e: Exception) { }
-        }
+        visible = Rect(visibleArea)
+        placeCard()
     }
-    private var tripBar: android.widget.TextView? = null
+    private var cardView: android.widget.LinearLayout? = null
+    private var cardTurn: android.view.View? = null
+    private var cardArrow: android.widget.TextView? = null
+    private var cardDist: android.widget.TextView? = null
+    private var cardStreet: android.widget.TextView? = null
+    private var cardTrip: android.widget.TextView? = null
     private var barDens = 1f
     private var barText = ""
     private var barSize = 0f
     private var barAt = 0L
+    /** The part of the display the car shows (null: all of it), and the card's place set in the car's settings (0 top to 100 bottom). */
+    private var visible: Rect? = null
+    private var cardPos = -1
+
+    /** The turn card inside the part of the display the driver can see, centred across it, as high or low as set. */
+    private fun placeCard() {
+        val v = cardView ?: return
+        try {
+            val area = visible ?: Rect(0, 0, width, height)
+            val top = area.top.coerceAtLeast(0); val bottom = area.bottom.coerceAtMost(height).coerceAtLeast(top + 1)
+            val gap = (8 * barDens).toInt()
+            val room = (bottom - top - 2 * gap - v.height).coerceAtLeast(0)
+            val pos = prefs.i(PreferenceKeys.CLUSTER_CARD_POS, 0).coerceIn(0, 100)
+            val lp = v.layoutParams as FrameLayout.LayoutParams
+            lp.topMargin = top + gap + room * pos / 100
+            val shift = (area.left.coerceAtLeast(0) - (width - area.right).coerceAtLeast(0)) / 2
+            lp.leftMargin = shift.coerceAtLeast(0); lp.rightMargin = (-shift).coerceAtLeast(0)
+            // (never wider than the part that shows: a long road name ends in "…")
+            val maxW = (area.width() - 2 * gap).coerceAtLeast((120 * barDens).toInt())
+            cardTrip?.maxWidth = maxW
+            cardStreet?.maxWidth = (maxW - (cardArrow?.width ?: 0) - (24 * barDens).toInt()).coerceAtLeast((60 * barDens).toInt())
+            v.layoutParams = lp
+        } catch (e: Exception) { }
+    }
 
     override fun onStableAreaChanged(stableArea: Rect) {}
 
@@ -207,10 +256,19 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             "night", "dusk" -> true
             else -> try { carContext.isDarkMode } catch (x: Exception) { true }
         }
-        if (night != dark) {
-            dark = night
-            m.setStyleUrl(if (night) "mapbox://styles/mapbox/navigation-night-v1" else "mapbox://styles/mapbox/navigation-day-v1")
+        // Same look (the car's settings, on by default): the main car screen's own Mapbox map and colours, kept flat, in the same light,
+        // so the two screens match (#566). Otherwise, or while the main screen shows another map (TomTom's, OpenStreetMap's, the
+        // downloaded one), Mapbox's plain driving map, the lightest for the phone to draw
+        val src = e?.map
+        val same = src != null && prefs.b(PreferenceKeys.CLUSTER_SAME_LOOK, true) && src.standardShown
+        val look = if (same) "std|${src!!.coloursNow}|$night" else "nav|$night"
+        if (look != lookSet || night != dark) {
+            lookSet = look; dark = night
+            if (same) { m.nightStyle = night; m.setColours(src!!.coloursNow); m.setLightPreset(src.lightNow); lightSet = src.lightNow; m.setStyleUrl(m.baseStyle()) }
+            else m.setStyleUrl(if (night) "mapbox://styles/mapbox/navigation-night-v1" else "mapbox://styles/mapbox/navigation-day-v1")
         }
+        // (the light follows the main screen's as it changes through the day: dawn, day, dusk, night)
+        if (same) { val lp = src!!.lightNow; if (lp != lightSet) { lightSet = lp; m.setLightPreset(lp) } }
         val st = e?.clusterState()
         val pos = st?.first ?: lastKnown() ?: return
         val bearing = st?.second ?: 0.0
@@ -237,28 +295,49 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         updateTripBar(e, route.isNotEmpty())
     }
 
-    /** Time left · distance · arrival, refreshed once a second (the text only changes when the numbers do). */
+    /** The turn card: the next turn (arrow, distance, road) over time left · distance · arrival, refreshed once a second (only redrawn when they change). */
     private fun updateTripBar(e: NavEngine?, routing: Boolean) {
-        val tv = tripBar ?: return
+        val card = cardView ?: return
         val now = android.os.SystemClock.uptimeMillis()
         if (now - barAt < 1000L) return
         barAt = now
+        // moved in the car's settings: put where it was asked
+        val pos = prefs.i(PreferenceKeys.CLUSTER_CARD_POS, 0).coerceIn(0, 100)
+        if (pos != cardPos) { cardPos = pos; placeCard() }
         val eta = if (routing) e?.eta else null
-        val t = if (eta == null) "" else try {
-            val trip = listOf(com.headunit.launcher.Geo.fmtDur(eta.secs), com.headunit.launcher.Geo.fmtDist(eta.dist, e?.imperial == true), eta.arrive).joinToString(" · ")
-            val turn = e?.turn
-            if (turn == null) trip
-            else (arrowFor(turn.maneuver) + "  " + com.headunit.launcher.Geo.fmtDist(turn.dist, e?.imperial == true) + (if (turn.street.isNotBlank()) " · " + turn.street.take(28) else "")) + "\n" + trip
+        val imp = e?.imperial == true
+        val turn = if (eta != null) e?.turn else null
+        val tripText = if (eta == null) "" else try {
+            listOf(com.headunit.launcher.Geo.fmtDur(eta.secs), com.headunit.launcher.Geo.fmtDist(eta.dist, imp), eta.arrive).joinToString(" · ")
         } catch (x: Exception) { "" }
+        val turnText = if (turn == null) "" else try { arrowFor(turn.maneuver) + "|" + com.headunit.launcher.Geo.fmtDist(turn.dist, imp) + "|" + turn.street.take(32) } catch (x: Exception) { "" }
         // (the writing's size from Android Auto's settings: it was a fixed 13, very small on some cars, joel941703-hash #451)
         val size = when (prefs.i(PreferenceKeys.CLUSTER_TEXT, 0).coerceIn(-1, 2)) { -1 -> 14f; 1 -> 22f; 2 -> 28f; else -> 18f }
-        if (size != barSize) { barSize = size; tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size) }
+        if (size != barSize) {
+            barSize = size
+            val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
+            cardArrow?.setTextSize(dip, size * 1.4f); cardDist?.setTextSize(dip, size * 1.1f)
+            cardStreet?.setTextSize(dip, size * 0.8f); cardTrip?.setTextSize(dip, size * 0.85f)
+            cardArrow?.let { a -> val box = (size * 2.1f * barDens).toInt(); a.minWidth = box; a.minHeight = box }
+        }
+        val t = turnText + "\n" + tripText
         if (t == barText) return
         barText = t
-        if (t.isEmpty()) tv.visibility = android.view.View.GONE else { tv.text = t; tv.visibility = android.view.View.VISIBLE }
+        if (tripText.isEmpty()) { card.visibility = android.view.View.GONE; return }
+        val parts = turnText.split("|")
+        cardTurn?.visibility = if (turnText.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        if (turnText.isNotEmpty()) {
+            cardArrow?.text = parts.getOrNull(0).orEmpty(); cardDist?.text = parts.getOrNull(1).orEmpty()
+            val road = parts.getOrNull(2).orEmpty()
+            cardStreet?.text = road; cardStreet?.visibility = if (road.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
+        }
+        cardTrip?.text = tripText
+        card.visibility = android.view.View.VISIBLE
     }
     private var arrowSet = -1
     private var zoomNow = -1.0
+    private var lookSet = ""
+    private var lightSet = ""
 
     /** A plain arrow for the kind of turn, for the driver's display's text line. */
     private fun arrowFor(m0: String): String {
@@ -292,6 +371,6 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         try { presentation?.dismiss() } catch (e: Throwable) { }
         try { display?.release() } catch (e: Throwable) { }
         try { owner.stop() } catch (e: Throwable) { }
-        map = null; presentation = null; display = null; tripBar = null
+        map = null; presentation = null; display = null; cardView = null
     }
 }
