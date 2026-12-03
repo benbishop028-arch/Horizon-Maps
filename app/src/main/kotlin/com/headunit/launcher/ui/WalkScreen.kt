@@ -52,6 +52,39 @@ internal fun BoxScope.WalkLayer(engine: NavEngine) {
     }
 }
 
+/** The seconds left on a walk or ride: at your own pace once you have gone a little, otherwise an easy 4.7 km/h (15 km/h on a bike). */
+private fun walkSecsLeft(engine: NavEngine, w: NavEngine.Walk): Double {
+    val n = engine.walkNow
+    return n?.secs?.takeIf { it > 0.0 } ?: ((n?.left ?: w.len) / engine.modeSpeed(w.bike))
+}
+
+/** The clock time you'll get there, [secs] from now. */
+private fun walkArrive(secs: Double): String = com.headunit.launcher.Clock.hm(System.currentTimeMillis() + (secs * 1000.0).toLong())
+
+/**
+ * The picture-in-picture window on a walk or ride: the next turn along the top and the minutes left and arrival along the bottom,
+ * as on a drive (it only opened for drives, so a walk was lost once you went to another app).
+ */
+@Composable
+internal fun BoxScope.WalkPip(engine: NavEngine) {
+    val w = engine.walk ?: return
+    val n = engine.walkNow
+    if (n != null) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(GmGreen).padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(walkArrow(n.turn), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(start = 6.dp)) {
+            Text(Geo.fmtDist(n.toTurn, engine.imperial), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (n.text.isNotBlank()) Text(n.text, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    val secs = walkSecsLeft(engine, w)
+    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xE61F2328)).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(Geo.fmtDur(secs), color = Color(0xFF4CD384), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(walkArrive(secs), color = Color.White, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
 /** The arrow for a turn ("left", "slight right", "uturn", "arrive"...). */
 private fun walkArrow(turn: String): String = when (turn) {
     "left", "sharp left" -> "↰"; "right", "sharp right" -> "↱"; "slight left" -> "↖"; "slight right" -> "↗"
@@ -83,8 +116,8 @@ private fun WalkBar(engine: NavEngine, modifier: Modifier) {
     val n = engine.walkNow
     val c = LocalVw.current
     val left = n?.left ?: w.len
-    // (at your own walking pace once you have walked a little, otherwise an easy 4.7 km/h)
-    val mins = Math.round((n?.secs?.takeIf { it > 0.0 } ?: (left / engine.modeSpeed(w.bike))) / 60.0).toInt().coerceAtLeast(1)
+    val secs = walkSecsLeft(engine, w)
+    val mins = Math.round(secs / 60.0).toInt().coerceAtLeast(1)
     // (the card's height, so the Re-centre button sits above it; the outer 12 dp above it is its margin)
     val topMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
     Row(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface)
@@ -92,7 +125,8 @@ private fun WalkBar(engine: NavEngine, modifier: Modifier) {
         Icon(if (w.bike) Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsWalk, null, tint = c.accent, modifier = Modifier.size(26.dp))
         Column(Modifier.weight(1f)) {
             Text(L.t(if (w.bike) "{0} min ride" else "{0} min walk", mins) + " · " + Geo.fmtDist(left, engine.imperial), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t(if (w.bike) "Cycling to {0}" else "Walking to {0}", if (w.car) L.t("Your car") else w.name), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // (when you'll get there first, so a long place name is the part cut short)
+            Text(L.t("Arrive {0}", walkArrive(secs)) + " · " + L.t(if (w.bike) "Cycling to {0}" else "Walking to {0}", if (w.car) L.t("Your car") else w.name), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ImmPill(L.t("End"), { engine.endWalk() }, danger = true)
     }

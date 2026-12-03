@@ -34,6 +34,8 @@ object PipUi {
  */
 @Composable
 internal fun PipOverlay(engine: NavEngine) {
+    // (a walk or ride has its own turn and time left)
+    if (engine.walk != null) { Box(Modifier.fillMaxSize()) { WalkPip(engine) }; return }
     Box(Modifier.fillMaxSize()) {
         val t = engine.turn
         if (t != null) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(GmGreen).padding(horizontal = 6.dp, vertical = 4.dp),

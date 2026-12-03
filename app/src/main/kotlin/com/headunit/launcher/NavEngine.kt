@@ -1718,6 +1718,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // the phone network's rough ones jump about and would read as speed)
         val speed = carSpeedMs ?: if (l.hasSpeed()) l.speed.toDouble() else if (l.provider == LocationManager.GPS_PROVIDER) speedFromFixes(cur) else 0.0
         speedKnown = carSpeedMs != null || l.hasSpeed()
+        // on a walk or a ride, going slowly or standing: the GPS can't tell which way you face, the phone's compass can
+        compassHead = false
+        if (walk != null && !isCar && speed < 1.8) compass.heading(cur, if (l.hasAltitude()) l.altitude else 0.0)?.let { h = it; compassHead = true }
         val realFix = Fix(cur, h, speed, if (l.hasAltitude()) l.altitude else 0.0, if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0)
         demoGpsFix.update(realFix)
         // (when the last real fix came in, so arrival is never decided on an old position: #419)
@@ -2219,6 +2222,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (a new route measures its turns afresh, so each is said again when it comes)
         walkSaid.clear()
         map.setTrack(r.pts, walk = true, bike = bike)
+        syncCompass()
         walkLastProg = -1.0
         following = true
         fix?.pos?.let { walkTick(it) }
@@ -2318,6 +2322,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun endWalk() {
         if (walk == null && walkZoom == 0.0) return
         walk = null; walkNow = null
+        syncCompass()
         // (back to your usual zoom with no route, as when a route ends)
         if (walkZoom != 0.0) zoomOffset = try { savedFreeZoom() } catch (e: Exception) { 0.0 }
         walkZoom = 0.0
@@ -2375,6 +2380,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val near = if (w.bike) 60.0 else 25.0
             val to = (next?.off ?: w.len) - prog
             if (next != null && next.turn in WALK_TURNS && to <= near && walkSaid.add(Math.round(next.off).toInt()))
+                speak(L.t("In {0}, {1}", Geo.spoken(to, imperial), walkPhrase(next.turn)))
+            // on a bike, a first word about 200 m ahead too: 60 m is only a few seconds at cycling speed (not when the turn is
+            // already close, as just after the turn before it; kept apart from the near ones by a big number)
+            else if (w.bike && next != null && next.turn in WALK_TURNS && to <= 200.0 && to > near + 50.0 && walkSaid.add(10_000_000 + Math.round(next.off).toInt()))
                 speak(L.t("In {0}, {1}", Geo.spoken(to, imperial), walkPhrase(next.turn)))
             else if ((next == null || next.turn == "arrive") && left <= near + 15.0 && walkSaid.add(-1))
                 speak(L.t("In {0}, you will arrive", Geo.spoken(left, imperial)))
@@ -5148,7 +5157,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var glideRunning = false
     /** The app is on screen (set by the activity): in the background the per-frame work drops right down. */
     @Volatile var appVisible = true
-        set(v) { field = v; if (!isCar) BgLog.foreground = v }
+        set(v) { field = v; if (!isCar) BgLog.foreground = v; syncCompass() }
     private var gLastNs = 0L
     private var gGuideAt = 0L
     private var gFullAt = 0L
@@ -5486,6 +5495,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var beamHeld = false
     /** The last direction of travel the GPS gave while really moving. */
     private var goodHead: Double? = null
+    /** The phone's compass, on during a walk or a ride; [compassHead]: the latest position's direction came from it. */
+    private val compass by lazy { Compass(ctx) }
+    @Volatile private var compassHead = false
+    /** The compass runs only on a walk or ride with the app in sight (it only turns the arrow, so it rests in a pocket). */
+    private fun syncCompass() { if (!isCar && walk != null && appVisible) compass.start() else compass.stop() }
 
     // ---- zebra crossings with no route (#427): looked up round you in towns, again after about 500 m ----
     private var freeCrossAt: LL? = null
@@ -5565,8 +5579,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             android.os.SystemClock.elapsedRealtime() - gestureAt > 5_000L) { gestureAt = 0L; try { recenter() } catch (e: Exception) { } }
         // the GPS's direction is only worth anything when moving: slowing for a red light it swings about, and the arrow turned
         // into the car park or plaza beside the road. Below walking pace the last good direction is kept
-        if (newFix && p.speed > 2.5) goodHead = p.heading
-        val headNow = if (p.speed > 2.5) p.heading else goodHead ?: p.heading
+        // (the compass's direction on a walk or ride is good at any speed)
+        if (newFix && (p.speed > 2.5 || compassHead)) goodHead = p.heading
+        val headNow = if (p.speed > 2.5 || compassHead) p.heading else goodHead ?: p.heading
         // the speed used for the camera and the arrow: none while standing still
         val sp = if (isStill) 0.0 else p.speed
         // start/stop moving with a little hysteresis (the full map rests its shop labels while you drive)

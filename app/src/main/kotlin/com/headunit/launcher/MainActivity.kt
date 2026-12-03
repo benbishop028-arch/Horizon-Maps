@@ -35,7 +35,8 @@ class MainActivity : ComponentActivity() {
 
     /** A route is being followed (not just previewed) or the demo drive is on, so guidance should carry on when another app is in front. */
     private var idleStopped = false
-    private fun guiding() = (engine.route != null && !engine.previewing) || engine.simMode != 0
+    // (a walk or a ride too: its GPS and voice went quiet as soon as the phone went in a pocket)
+    private fun guiding() = (engine.route != null && !engine.previewing) || engine.simMode != 0 || engine.walk != null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,7 +123,7 @@ class MainActivity : ComponentActivity() {
         // while a route runs, a foreground service keeps GPS and voice going in the background; it stops when the route ends
         lifecycleScope.launch {
             // (Settings › Alerts › Speed alert in the background: with no route, "" keeps the service and GPS going just for the alert)
-            snapshotFlow { if (guiding()) (engine.dest?.name ?: "your destination") else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) "" else null }
+            snapshotFlow { if (guiding()) (engine.walk?.let { if (it.car) "your car" else it.name } ?: engine.dest?.name ?: "your destination") else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) "" else null }
                 .distinctUntilChanged()
                 .collect { to ->
                     if (to != null && hasLocation()) NavService.start(applicationContext, if (to.isEmpty()) "Speed alert on" else "Navigating to $to")
@@ -336,7 +337,7 @@ class MainActivity : ComponentActivity() {
         if (idleStopped) {
             idleStopped = false
             if (hasLocation()) {
-                if (guiding()) NavService.start(applicationContext, "Navigating to " + (engine.dest?.name ?: "your destination"))
+                if (guiding()) NavService.start(applicationContext, "Navigating to " + (engine.walk?.let { if (it.car) "your car" else it.name } ?: engine.dest?.name ?: "your destination"))
                 else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) NavService.start(applicationContext, "Speed alert on")
             }
         }
