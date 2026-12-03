@@ -2793,7 +2793,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, SymbolLayer("dl-giveway", "dl-giveways").inSlot(TOP).iconImage("dl-giveway").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             .iconSize(sized("dl-giveway") { signSize("dl-giveway", SIGN_SMALL) }).iconEmissiveStrength(1.0).minZoom(14.0))
-        addL(st, SymbolLayer("dl-beacon", "dl-beacons").inSlot(TOP).iconImage("dl-beacon").iconAllowOverlap(true).iconIgnorePlacement(true)
+        // (on top of the whole map like the traffic lights, so street names don't cover them, #567)
+        addL(st, SymbolLayer("dl-beacon", "dl-beacons").iconImage("dl-beacon").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             // (sized like the stop signs, from the app's own screen scale: a fixed size left them a few pixels across on a sharp
             // phone screen, where the picture is shrunk to the screen's density, so they seemed to be missing, #427. Both poles in one
@@ -2904,7 +2905,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // traffic lights (icons stand on the road, above shop labels)
         addImg(st, "dl-signal", signalBitmap())
         addS(st, GeoJsonSource.Builder("dl-signals").featureCollection(empty()).build())
-        addL(st, SymbolLayer("dl-signals", "dl-signals").inSlot(TOP)
+        // (in no slot: on top of the whole map, so Mapbox's own street names never cover them. In the top slot the names were still
+        // drawn over the lights, karthikeyansr-lgtm #567)
+        addL(st, SymbolLayer("dl-signals", "dl-signals")
             .iconImage("dl-signal").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             // (a tall, narrow picture: a bit narrower than the round signs, so it isn't taller than them by much)
@@ -5269,8 +5272,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val q = try { mbMap.pixelForCoordinate(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
             return q.x >= x - pad && q.x <= x + w + pad && q.y >= y - pad && q.y <= y + h + pad
         }
+        // a flat traffic light or Belisha beacon badge stands up from its spot on the road: it covers the area above the spot (it was
+        // only checked against the 3D lights, so the pill sat over the flat badges, #567)
+        fun badgeOver(at: LL): Boolean {
+            // (a quick test first: a route can have hundreds of lights, and this runs as the arrow moves)
+            if (abs(at.lat - me.lat) > 0.001 || abs(at.lon - me.lon) > 0.002 || Geo.dist(me, at) > 90.0) return false
+            val q = try { mbMap.pixelForCoordinate(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
+            val half = 18f * dens; val tall = 56f * dens * lightScale.toFloat()
+            return q.x + half >= x && q.x - half <= x + w && q.y + 6f * dens >= y && q.y - tall <= y + h
+        }
         if (over(signAt)) return true
         for (l in nearLightPts) if (over(l)) return true
+        for (l in signalKept) if (badgeOver(l)) return true
+        for (c in crossings) if (c.third && badgeOver(c.first)) return true
         return false
     }
 

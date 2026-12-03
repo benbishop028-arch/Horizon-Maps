@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Walking: the turn card also shows the turn after next when it comes soon after ("Then ↰ in 80 ft"), the time left follows your own walking pace once you have walked a couple of minutes, the map is flatter so the streets and your line are easier to read, the turn card is green with white writing (like the driving one) so it stands out from the map, and End is red
 
 ### Fixed
+- Traffic lights and Belisha beacons: the map's street names are no longer drawn over them, and the road name under your arrow now also steps aside for the flat traffic light and beacon badges, not only the 3D lights (thanks to karthikeyansr-lgtm, #567)
 - Driver's display: road names and numbers are no longer hidden under the route line, and the map's edges (the white edges of the buildings especially) are smoothed instead of jagged. Road names also stay on top of the route on the TomTom and OpenStreetMap maps and the Lightest map detail (thanks to zoidbergdk, #566)
 - Walking: the walk line is blue (it was the pink of a GPX track), the search bar is hidden while you walk like it is on a route so the turn card no longer sits on top of it, and the Re-centre button now sits above the card at the bottom instead of under it. It only shows when you have moved or zoomed the map away, and tapping it keeps the walk's close zoom
 
