@@ -62,16 +62,17 @@ private fun walkArrow(turn: String): String = when (turn) {
 private fun WalkTurnCard(engine: NavEngine, modifier: Modifier) {
     val n = engine.walkNow ?: return
     val c = LocalVw.current
-    Row(modifier.statusBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(20.dp), c.surface)
+    // (green with white writing, like the driving turn card: a pale card was lost against the map)
+    Row(modifier.statusBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(20.dp), GmGreen)
         .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(c.accent), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(GmGreenDeep), contentAlignment = Alignment.Center) {
             Text(walkArrow(n.turn), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
-            Text(Geo.fmtDist(n.toTurn, engine.imperial), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            if (n.text.isNotBlank()) Text(n.text, color = c.sub, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(Geo.fmtDist(n.toTurn, engine.imperial), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (n.text.isNotBlank()) Text(n.text, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // the turn after this one, when it comes soon after: "Then ↰ in 80 ft"
-            if (n.thenTurn.isNotBlank()) Text(L.t("Then {0} in {1}", walkArrow(n.thenTurn), Geo.fmtDist(n.thenDist, engine.imperial)), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (n.thenTurn.isNotBlank()) Text(L.t("Then {0} in {1}", walkArrow(n.thenTurn), Geo.fmtDist(n.thenDist, engine.imperial)), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
