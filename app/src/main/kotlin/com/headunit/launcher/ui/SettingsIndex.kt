@@ -127,6 +127,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Lanes shown as", "Lit lane, close-up picture or a sign over the road", "Lanes and junctions", 6),
     SettingRef("Zoom in on lanes before a junction", "", "Lanes and junctions", 6),
     SettingRef("Junction close-up", "A closer, flatter view at slip roads, exits and forks", "Lanes and junctions", 6),
+    SettingRef("Close road view", "Keeps the map close behind you with the lane markings showing, not just near junctions", "Lanes and junctions", 6),
     SettingRef("Junction zoom", "How close the map zooms in for lanes and junctions", "Lanes and junctions", 6),
     SettingRef("Flatten the map to 2D at turns", "", "Map view", 1),
     SettingRef("Tilt with speed", "Flatter when slow, a longer view at speed", "Map view", 1),

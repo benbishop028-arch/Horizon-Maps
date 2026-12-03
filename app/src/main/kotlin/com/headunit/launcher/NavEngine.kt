@@ -5797,6 +5797,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             top = 18.2 + jz
         }
         if (navigating && closeF > 0.0) { z = max(z, 17.5 + jz + 0.35 * closeF); top = max(top, 18.2 + jz) }
+        // Settings > Map > Close road view: held close behind you so the lane markings show the whole way, easing out a little from
+        // about 50 km/h to 110 km/h so you still see ahead at motorway speed (karthikeyansr-lgtm #573)
+        if (navigating && prefs.b(PreferenceKeys.CLOSE_VIEW, false)) {
+            val fast = ((sp - 14.0) / 16.0).coerceIn(0.0, 1.0)
+            z = max(z, 17.9 + jz - 0.9 * fast); top = max(top, 18.2 + jz)
+        }
         // (the first-open overview zoom-out is applied once, in followCamera; applying it here too doubled it)
         val target = (z - (if (navigating) 0.45 else 0.15))
             .coerceIn(if (navigating) 13.5 else 14.6, top - 0.3)
