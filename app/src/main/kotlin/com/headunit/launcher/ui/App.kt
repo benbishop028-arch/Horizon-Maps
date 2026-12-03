@@ -164,7 +164,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // A head unit keeps it on all the time
     val onPhone = remember { engine.onPhone() }
     // (and while flying over the route, which plays in the preview: the phone's screen timeout switched it off part way, #560)
-    val keepOn = prefs.b(PreferenceKeys.KEEPON, true) && (!onPhone || (engine.route != null && !engine.previewing) || engine.flyingOver || prefs.b(PreferenceKeys.KEEPON_NOROUTE, false))
+    // (kept on while walking or cycling too; read as a yes or no, so a new walking route doesn't redraw the whole app)
+    val walking by remember { androidx.compose.runtime.derivedStateOf { engine.walk != null } }
+    val keepOn = prefs.b(PreferenceKeys.KEEPON, true) && (!onPhone || (engine.route != null && !engine.previewing) || engine.flyingOver || walking || prefs.b(PreferenceKeys.KEEPON_NOROUTE, false))
     // (dimmed in a tunnel too, day or night, when Settings › Screen says so: it changes twice a tunnel, not all the time)
     val dimTunnel = prefs.b(PreferenceKeys.DIMTUNNEL, false) && engine.inTunnel
     LaunchedEffect(bright, dimNight, dark, keepOn, dimTunnel) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,15 +83,15 @@ private fun WalkBar(engine: NavEngine, modifier: Modifier) {
     val c = LocalVw.current
     val left = n?.left ?: w.len
     // (at your own walking pace once you have walked a little, otherwise an easy 4.7 km/h)
-    val mins = Math.round((n?.secs?.takeIf { it > 0.0 } ?: (left / 1.3)) / 60.0).toInt().coerceAtLeast(1)
+    val mins = Math.round((n?.secs?.takeIf { it > 0.0 } ?: (left / engine.modeSpeed(w.bike))) / 60.0).toInt().coerceAtLeast(1)
     // (the card's height, so the Re-centre button sits above it; the outer 12 dp above it is its margin)
     val topMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
     Row(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface)
         .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Rounded.DirectionsWalk, null, tint = c.accent, modifier = Modifier.size(26.dp))
+        Icon(if (w.bike) Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsWalk, null, tint = if (w.bike) Color(0xFF1D9E75) else c.accent, modifier = Modifier.size(26.dp))
         Column(Modifier.weight(1f)) {
-            Text(L.t("{0} min walk", mins) + " · " + Geo.fmtDist(left, engine.imperial), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("Walking to {0}", if (w.car) L.t("Your car") else w.name), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t(if (w.bike) "{0} min ride" else "{0} min walk", mins) + " · " + Geo.fmtDist(left, engine.imperial), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t(if (w.bike) "Cycling to {0}" else "Walking to {0}", if (w.car) L.t("Your car") else w.name), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ImmPill(L.t("End"), { engine.endWalk() }, danger = true)
     }
@@ -113,10 +114,10 @@ private fun WalkDoneCard(engine: NavEngine, d: NavEngine.WalkDone, modifier: Mod
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (d.car) L.t("You've reached your car") else L.t("You've reached {0}", d.name), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (d.mins > 0) Text(L.t("{0} min walk", d.mins), color = c.sub, fontSize = 14.sp)
+        if (d.mins > 0) Text(L.t(if (d.bike) "{0} min ride" else "{0} min walk", d.mins), color = c.sub, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ImmPill(L.t("Done"), { engine.walkDone = null }, filled = true)
-            if (back != null) ImmPill(L.t("Walk back"), { engine.walkDone = null; engine.walkTo(back, L.t("Your car"), car = true) })
+            if (back != null && !d.bike) ImmPill(L.t("Walk back"), { engine.walkDone = null; engine.walkTo(back, L.t("Your car"), car = true) })
         }
     }
 }

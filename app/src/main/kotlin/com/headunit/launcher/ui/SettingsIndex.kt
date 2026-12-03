@@ -179,6 +179,7 @@ private val allSettingsIndex = listOf(
     SettingRef("GPX tracks", "Import a .gpx file, show it on the map or drive it with spoken turns", "", 10),
     SettingRef("Shortcuts under the search bar", "Fuel, charging, food, coffee, parking, toilets, services, your places, your tracks buttons", "", 10),
     SettingRef("Missing your language?", "Request a language on GitHub, translation", "Language", 18),
+    SettingRef("Walking and cycling directions", "The voice says each turn on a walk or a ride", "Directions", 8),
     SettingRef("Say road names", "Just the direction, without the road or the places on the signs", "Directions", 8),
     SettingRef("Smarter directions", "Junction numbers and sign destinations, the next move when it comes straight after, and fewer early prompts on roads you drive a lot", "Directions", 8),
     SettingRef("Voice channel", "If you hear the beeps but not the spoken directions", "Voice not working?", 8),

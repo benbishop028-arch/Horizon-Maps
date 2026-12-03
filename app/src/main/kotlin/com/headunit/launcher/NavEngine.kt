@@ -208,6 +208,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Fits the route choices on screen again (after the route panel changes shape). */
     fun refitPreview() {
         if (!previewing || flyingOver) return
+        if (tripMode != "drive") { modeRoute?.let { r -> fitMap(r.pts.filterIndexed { n, _ -> n % 4 == 0 } + r.pts.last()) }; return }
         val allPts = routes.take(3).flatMap { x -> x.pts.filterIndexed { i, _ -> i % 8 == 0 } + x.pts.last() }
         if (allPts.size >= 2) fitMap(allPts)
     }
@@ -1084,6 +1085,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     fun raiseAlert(kind: String, text: String, ms: Long = 5000) {
         if (!popupAllowed(kind)) return
+        // (on foot or on a bike the driving warnings, cameras and speed limits, aren't for you)
+        if (walk != null && !isCar) return
         // (the waiting list is only touched on the main thread)
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms) }; return }
         val a = AlertInfo(kind, text, ms)
@@ -1854,6 +1857,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** A beep on the voice's channel (navigation, or media if chosen), with the music lowered for it. */
     private fun guidanceBeep(double: Boolean, kind: String = "double") {
         if (beepBusy) return
+        if (walk != null && !isCar) return
         beepBusy = true
         scope.launch(Dispatchers.Default) {
             var tr: android.media.AudioTrack? = null
@@ -2109,7 +2113,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // ---- walk mode: on foot from a car park to where you were going, or back to your car (phone only) ----
 
     /** The walk you're on: where to ([car]: back to your car), and its route, with how far along the line each point is (m). */
-    class Walk(val name: String, val to: LL, val car: Boolean, val route: WalkRoute) {
+    class Walk(val name: String, val to: LL, val car: Boolean, val route: WalkRoute, val bike: Boolean = false) {
         val cum: DoubleArray = DoubleArray(route.pts.size).also { c -> for (i in 1 until route.pts.size) c[i] = c[i - 1] + Geo.dist(route.pts[i - 1], route.pts[i]) }
         val len: Double get() = if (cum.isEmpty()) 0.0 else cum[cum.size - 1]
     }
@@ -2117,8 +2121,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     class WalkNow(val turn: String, val text: String, val toTurn: Double, val left: Double,
         /** The turn after that one and how far past it (blank turn: none, the next is the end), and the seconds left at your own pace. */
         val thenTurn: String = "", val thenDist: Double = 0.0, val secs: Double = 0.0)
-    /** Reached on foot: where, whether it was your car, and the minutes it took. */
-    class WalkDone(val name: String, val car: Boolean, val mins: Int)
+    /** Reached on foot (or by bike): where, whether it was your car, and the minutes it took. */
+    class WalkDone(val name: String, val car: Boolean, val mins: Int, val bike: Boolean = false)
 
     var walk by mutableStateOf<Walk?>(null)
         private set
@@ -2153,57 +2157,161 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var walkFinding by mutableStateOf(false)
         private set
 
-    fun walkTo(pos: LL, name: String, car: Boolean = false, fromChoice: Boolean = false) {
+    fun walkTo(pos: LL, name: String, car: Boolean = false, fromChoice: Boolean = false, bike: Boolean = false) {
         if (walkFinding) return
         val here = fix?.pos
         // (no position yet: walking directions open in another maps app. With no key the walk comes from OpenStreetMap's free service)
-        if (here == null) { walkElsewhere(pos, name); return }
-        if (Geo.dist(here, pos) < 25.0) { walkDone = WalkDone(name, car, 0); return }
-        walkPlan(here, pos, name, car, first = true, fromChoice = fromChoice)
+        if (here == null) { if (bike) toast(L.t("No cycling route found"), 3500) else walkElsewhere(pos, name); return }
+        if (Geo.dist(here, pos) < 25.0) { walkDone = WalkDone(name, car, 0, bike); return }
+        walkPlan(here, pos, name, car, bike, first = true, fromChoice = fromChoice)
     }
 
-    /** About how long walking to [to] takes, for the Walk buttons before a route is planned: the straight line and a third more for corners, at an easy pace. Null with no position, or when it is too far to walk (over 15 km). */
-    fun walkEstimateSecs(to: LL): Double? {
+    /** The easy pace a walk (4.7 km/h) or a ride (15 km/h) is timed at until your own pace is known, in m/s. */
+    fun modeSpeed(bike: Boolean): Double = if (bike) 4.2 else 1.3
+
+    /** About how long walking (or cycling) to [to] takes, for the Walk and Cycle buttons before a route is planned: the straight line and a third more for corners, at an easy pace. Null with no position, or when it is too far (over 15 km on foot, 50 km by bike). */
+    fun walkEstimateSecs(to: LL, bike: Boolean = false): Double? {
         val here = fix?.pos ?: return null
         val d = Geo.dist(here, to)
-        return if (d > 15_000.0) null else d * 1.3 / 1.35
+        return if (d > (if (bike) 50_000.0 else 15_000.0)) null else d * 1.3 / (if (bike) 4.0 else 1.35)
+    }
+
+    /** A walking (or cycling) route: Mapbox, then TomTom, then OpenStreetMap's free service. Null if none of them finds one. (Not on the main thread.) */
+    private fun findWalkRoute(from: LL, to: LL, bike: Boolean): WalkRoute? {
+        val mb = hasMapbox; val tt = hasKey; val tok = mbToken; val key = apiKey
+        var out: WalkRoute? = null
+        if (mb) out = try { WalkRoutes.mapbox(tok, from, to, bike) } catch (e: Exception) { null }
+        if (out == null && tt) out = try { WalkRoutes.tomtom(key, from, to, bike) } catch (e: Exception) { null }
+        if (out == null) out = try { WalkRoutes.osm(from, to, bike) } catch (e: Exception) { null }
+        return out?.takeIf { it.pts.size >= 2 }
     }
 
     private fun walkElsewhere(pos: LL, name: String) {
         if (!WalkHandoff.open(ctx, pos, name)) toast(L.t("No walking maps app on this phone"), 3500)
     }
 
-    private fun walkPlan(from: LL, to: LL, name: String, car: Boolean, first: Boolean, fromChoice: Boolean = false) {
+    private fun walkPlan(from: LL, to: LL, name: String, car: Boolean, bike: Boolean, first: Boolean, fromChoice: Boolean = false) {
         walkPlanAt = android.os.SystemClock.elapsedRealtime()
-        if (first) { walkFinding = true; toast(L.t("Finding a walking route…"), 2500) }
+        if (first) { walkFinding = true; toast(L.t(if (bike) "Finding a cycling route…" else "Finding a walking route…"), 2500) }
         scope.launch {
-            val r = try { withContext(Dispatchers.IO) {
-                val mb = hasMapbox; val tt = hasKey; val tok = mbToken; val key = apiKey
-                // Mapbox, then TomTom, then OpenStreetMap's free walking service
-                var out: WalkRoute? = null
-                if (mb) out = try { WalkRoutes.mapbox(tok, from, to) } catch (e: Exception) { null }
-                if (out == null && tt) out = try { WalkRoutes.tomtom(key, from, to) } catch (e: Exception) { null }
-                if (out == null) out = try { WalkRoutes.osm(from, to) } catch (e: Exception) { null }
-                out
-            } } finally { if (first) walkFinding = false }
-            if (r == null || r.pts.size < 2) {
-                // (from the route choice: it stays up, so the drive can still be started; otherwise another maps app is offered)
-                if (first) { if (fromChoice) toast(L.t("No walking route found"), 3500) else walkElsewhere(to, name) }
+            val r = try { withContext(Dispatchers.IO) { findWalkRoute(from, to, bike) } } finally { if (first) walkFinding = false }
+            if (r == null) {
+                // (from the route choice: it stays up, so the drive can still be started; otherwise another maps app is offered for a
+                // walk. A ride has nowhere else to go, so it just says so)
+                if (first) { if (bike) toast(L.t("No cycling route found"), 3500) else if (fromChoice) toast(L.t("No walking route found"), 3500) else walkElsewhere(to, name) }
                 return@launch
             }
             // (a new route asked for on the way: only if the walk is still on)
             if (!first && walk == null) return@launch
-            if (first) {
-                if (route != null) endRoute()
-                walkStartMs = System.currentTimeMillis(); walkDone = null; walkDist = 0.0; walkLastProg = -1.0
-                if (walkZoom == 0.0) { walkZoom = 1.5; zoomOffset = (try { savedFreeZoom() } catch (e: Exception) { 0.0 }) + walkZoom }
-            }
-            walk = Walk(name, to, car, r); walkIdx = 0; walkOffSince = 0L
-            map.setTrack(r.pts, walk = true)
-            walkLastProg = -1.0
-            following = true
-            fix?.pos?.let { walkTick(it) }
+            walkBegin(r, to, name, car, bike, first)
         }
+    }
+
+    /** The walk (or ride) on [r] begins, or carries on along a new route ([first] false: one found after leaving the line). */
+    private fun walkBegin(r: WalkRoute, to: LL, name: String, car: Boolean, bike: Boolean, first: Boolean) {
+        if (first) {
+            if (route != null) endRoute()
+            walkStartMs = System.currentTimeMillis(); walkDone = null; walkDist = 0.0; walkLastProg = -1.0
+            // (a ride covers more ground, so it is not zoomed in as closely as a walk)
+            if (walkZoom == 0.0) { walkZoom = if (bike) 1.0 else 1.5; zoomOffset = (try { savedFreeZoom() } catch (e: Exception) { 0.0 }) + walkZoom }
+        }
+        walk = Walk(name, to, car, r, bike); walkIdx = 0; walkOffSince = 0L
+        // (a new route measures its turns afresh, so each is said again when it comes)
+        walkSaid.clear()
+        map.setTrack(r.pts, walk = true, bike = bike)
+        walkLastProg = -1.0
+        following = true
+        fix?.pos?.let { walkTick(it) }
+    }
+
+    /** The turns already said on this walk or ride (by where they are along the route, m; -1: "you will arrive"). */
+    private val walkSaid = HashSet<Int>()
+
+    /** What the voice says for a turn on a walk or ride ("turn left", "bear right"...). */
+    private fun walkPhrase(turn: String): String = L.t(when (turn) {
+        "left" -> "turn left"; "right" -> "turn right"; "sharp left" -> "turn sharp left"; "sharp right" -> "turn sharp right"
+        "slight left" -> "bear left"; "slight right" -> "bear right"; "uturn" -> "make a U-turn"; else -> "continue straight"
+    })
+
+    /** Spoken directions on a walk or ride: on unless switched off in Settings › Sound & voice (and only in the voice sound mode). */
+    private fun walkVoiceOn(): Boolean = prefs.b(PreferenceKeys.WALK_VOICE, true)
+
+    // ---- Drive, Walk or Cycle on the route choice (phone only) ----
+
+    /** How this trip is chosen to be made on the route choice: "drive", "walk" or "cycle". */
+    var tripMode by mutableStateOf("drive")
+        private set
+    /** The walking or cycling route shown on the route choice (null: driving, or still being found). */
+    var modeRoute by mutableStateOf<WalkRoute?>(null)
+        private set
+    /** A walking or cycling route is being found for the route choice. */
+    var modeFinding by mutableStateOf(false)
+        private set
+    /** Counts each choice, so an answer that comes back after another choice was made is left alone. */
+    private var modeGen = 0
+
+    /**
+     * Drive, Walk or Cycle tapped on the route choice. Walking or cycling: its route is found and shown on its own (blue for a walk,
+     * green for a ride) in place of the driving routes, and nothing starts until Start is tapped. If none is found it goes back to driving.
+     */
+    fun pickMode(m: String) {
+        if (isCar || !previewing || m == tripMode) return
+        val d = dest ?: return
+        val gen = ++modeGen
+        map.stopFly()
+        tripMode = m; modeRoute = null
+        if (m == "drive") { modeFinding = false; showDriveAgain(); return }
+        hideDriveLines()
+        map.setTrack(emptyList())
+        val here = fix?.pos
+        val bike = m == "cycle"
+        if (here == null) { toast(L.t(if (bike) "No cycling route found" else "No walking route found"), 3500); tripMode = "drive"; showDriveAgain(); return }
+        modeFinding = true
+        scope.launch {
+            val r = try { withContext(Dispatchers.IO) { findWalkRoute(here, d.pos, bike) } } finally { if (gen == modeGen) modeFinding = false }
+            // (another choice made meanwhile, or the route choice closed: this answer is no longer wanted)
+            if (gen != modeGen || !previewing || tripMode != m || dest?.let { Geo.dist(it.pos, d.pos) < 1.0 } != true) return@launch
+            if (r == null) {
+                toast(L.t(if (bike) "No cycling route found" else "No walking route found"), 3500)
+                tripMode = "drive"; showDriveAgain()
+                return@launch
+            }
+            modeRoute = r
+            map.setTrack(r.pts, walk = true, bike = bike)
+            fitMap(r.pts.filterIndexed { n, _ -> n % 4 == 0 } + r.pts.last())
+        }
+    }
+
+    /** Start walking or Start cycling: the route choice closes and the walk (or ride) begins on the route already found. */
+    fun startMode() {
+        val r = modeRoute ?: return
+        val d = dest ?: return
+        val bike = tripMode == "cycle"
+        val name = d.name; val to = d.pos
+        endRoute()
+        walkBegin(r, to, name, false, bike, first = true)
+    }
+
+    /** Back to driving on the route choice (or it closing): the walking or cycling line goes and the driving routes come back. */
+    private fun resetTripMode() {
+        if (tripMode == "drive" && modeRoute == null && !modeFinding) return
+        modeGen++
+        tripMode = "drive"; modeRoute = null; modeFinding = false
+        map.setTrack(shownTrack?.pts ?: emptyList())
+    }
+
+    private fun showDriveAgain() {
+        map.setTrack(shownTrack?.pts ?: emptyList())
+        drawRoutes()
+        refitPreview()
+    }
+
+    /** The driving routes taken off the map while a walk or ride is chosen (their traffic, tunnels and bends too). */
+    private fun hideDriveLines() {
+        jamSig = 0; map.showJams(emptyList())
+        map.setRoute(emptyList(), emptyList())
+        map.setTunnels(emptyList())
+        sharpFor = null; sharpBends = emptyList(); map.setBends(emptyList())
     }
 
     /** Stops the walk (the End button, a new destination, or getting there). */
@@ -2238,29 +2346,39 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val left = (w.len - prog).coerceAtLeast(0.0)
         if (Geo.dist(p, w.to) < 25.0 || left < 12.0) {
             val mins = ((System.currentTimeMillis() - walkStartMs) / 60_000L).toInt().coerceAtLeast(1)
-            val done = WalkDone(w.name, w.car, mins)
+            val done = WalkDone(w.name, w.car, mins, w.bike)
             endWalk()
             walkDone = done
             chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+            if (walkVoiceOn()) speak(L.t("You have arrived"))
             return
         }
         // off the line for 8 seconds: a new walking route from here (at most every 30 seconds)
         val now = android.os.SystemClock.elapsedRealtime()
         if (best > 45.0) {
             if (walkOffSince == 0L) walkOffSince = now
-            else if (now - walkOffSince > 8_000L && now - walkPlanAt > 30_000L) walkPlan(p, w.to, w.name, w.car, first = false)
+            else if (now - walkOffSince > 8_000L && now - walkPlanAt > 30_000L) walkPlan(p, w.to, w.name, w.car, w.bike, first = false)
         } else walkOffSince = 0L
         // your own pace once you have walked a little (at least 2 minutes and 120 m), kept between a slow stroll and a brisk walk;
-        // before that an easy 4.7 km/h
+        // before that an easy 4.7 km/h (on a bike: 15 km/h, then your own pace between 7 and 32 km/h)
         if (walkLastProg >= 0.0 && prog > walkLastProg && prog - walkLastProg < 60.0) walkDist += prog - walkLastProg
         walkLastProg = prog
         val walkedSecs = (System.currentTimeMillis() - walkStartMs) / 1000.0
-        val pace = if (walkedSecs >= 120.0 && walkDist >= 120.0) (walkDist / walkedSecs).coerceIn(0.7, 2.2) else 1.3
+        val pace = if (walkedSecs >= 120.0 && walkDist >= 120.0) (walkDist / walkedSecs).coerceIn(if (w.bike) 2.0 else 0.7, if (w.bike) 9.0 else 2.2) else modeSpeed(w.bike)
         val steps = w.route.steps.filter { it.off > prog + 2.0 && it.turn != "depart" }
         val next = steps.firstOrNull()
-        // the turn after it, when it comes soon after (within 150 m), so the card can say "then ..."
+        // the turn after it, when it comes soon after (within 150 m, or 300 m on a bike), so the card can say "then ..."
         // (only a real left, right, slight, sharp or U-turn: "straight" and "continue" steps would say "Then ↑")
-        val after = steps.drop(1).firstOrNull { it.turn in WALK_TURNS }?.takeIf { next != null && it.off - next.off < 150.0 }
+        val after = steps.drop(1).firstOrNull { it.turn in WALK_TURNS }?.takeIf { next != null && it.off - next.off < (if (w.bike) 300.0 else 150.0) }
+        // spoken: each turn once as you come up to it (about 25 m ahead on foot, 60 m on a bike), and the end
+        if (walkVoiceOn()) {
+            val near = if (w.bike) 60.0 else 25.0
+            val to = (next?.off ?: w.len) - prog
+            if (next != null && next.turn in WALK_TURNS && to <= near && walkSaid.add(Math.round(next.off).toInt()))
+                speak(L.t("In {0}, {1}", Geo.spoken(to, imperial), walkPhrase(next.turn)))
+            else if ((next == null || next.turn == "arrive") && left <= near + 15.0 && walkSaid.add(-1))
+                speak(L.t("In {0}, you will arrive", Geo.spoken(left, imperial)))
+        }
         walkNow = WalkNow(next?.turn ?: "arrive", next?.text.orEmpty(), ((next?.off ?: w.len) - prog).coerceAtLeast(0.0), left,
             after?.turn.orEmpty(), if (after != null && next != null) after.off - next.off else 0.0, left / pace)
     }
@@ -3503,8 +3621,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false) {
         // (a re-plan of the same trip keeps what it was; a new destination is held only when it came from an assistant a moment ago)
         if (!keepVia) { voiceHold = voiceAskedAt > 0L && android.os.SystemClock.elapsedRealtime() - voiceAskedAt < 60_000L && !startNow; voiceAskedAt = 0L }
-        // (a drive somewhere ends any walk you're on)
-        endWalk(); walkDone = null
+        // (a drive somewhere ends any walk you're on, and a new destination starts on Drive: a re-plan of the same trip keeps
+        // Walk or Cycle, so it never switches back to driving and starts the countdown by itself)
+        endWalk(); walkDone = null; if (!keepVia) resetTripMode()
         if (!keepVia) plainEndFor = null
         // a GPX track picked from the search (on the car screen, say): drive it rather than to its start
         if (to.web.startsWith("gpx:")) { driveTrack(to.web.removePrefix("gpx:")); return }
@@ -3642,6 +3761,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun beginNavigation() {
         if (!previewing) return
+        // (asked to drive while Walk or Cycle was chosen, by voice say: driving it is)
+        if (tripMode != "drive") { resetTripMode(); drawRoutes() }
         voiceHold = false
         map.stopFly()
         previewing = false
@@ -3679,6 +3800,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * with the time it adds at the point where it starts. From the route's live delays (TomTom's or Mapbox's traffic).
      */
     private fun pushJams(progress: Double = curProgress) {
+        // (walking or cycling chosen on the route choice: the driving traffic stays off the map)
+        if (tripMode != "drive") return
         val r = route
         if (r == null || simMode != 0 && !previewing) { if (jamSig != 0) { jamSig = 0; map.showJams(emptyList()) }; return }
         val out = ArrayList<MapBinding.JamPin>()
@@ -3704,6 +3827,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun drawRoutes() {
         val r = route ?: return
+        // (walking or cycling chosen on the route choice: its own line shows, not the driving ones)
+        if (tripMode != "drive") { hideDriveLines(); return }
         try { pushJams() } catch (e: Exception) { }
         map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev)
         map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
@@ -3929,6 +4054,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun endRoute() {
         voiceHold = false
+        resetTripMode()
         // (what ended a trip under way, for the problem report: a route that ends by itself, as on carlb051's Home button, #226)
         if (route != null && !previewing) try { RouteEnds.note(ctx, if (isCar) "car" else "phone", dest?.let { d ->
             // (which kind of place only: the report never carries places)
@@ -3966,7 +4092,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // back to the zoom you use when not on a route
         zoomOffset = try { savedFreeZoom() } catch (e: Exception) { 0.0 }
         // (the route ending just after you've set off on foot, as it does a few seconds after arriving: the walk keeps its line and zoom)
-        walk?.let { w -> zoomOffset += walkZoom; map.setTrack(w.route.pts, walk = true) }
+        walk?.let { w -> zoomOffset += walkZoom; map.setTrack(w.route.pts, walk = true, bike = w.bike) }
         refreshRoad()
         map.setTilt(if (tilt3d) 55.0 else 0.0)
     }
@@ -8904,6 +9030,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun speak(text: String, alert: Boolean = false) {
         if (quiet() || carHiddenQuiet()) return
+        if (alert && walk != null && !isCar) return
         val m = soundMode
         if (m == 2 || (m == 1 && !alert) || !ttsReady) return
         // the same words twice within 6 s are one prompt said once (a prompt asked for again and again used to loop)

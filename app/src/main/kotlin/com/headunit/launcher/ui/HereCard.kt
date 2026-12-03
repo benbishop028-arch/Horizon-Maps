@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Factory
@@ -143,14 +144,18 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 // Walk there (phone): the walk screen, with the time at an easy pace. Not while driving a route (that would end it)
                 // (worked out once per place, not with every position update)
                 val walkSecs = remember(h.place, driving) { if (driving || engine.isCar) null else engine.walkEstimateSecs(h.place.pos) }
-                if (walkSecs != null) Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { engine.here = null; engine.walkTo(h.place.pos, h.place.name) }.padding(horizontal = 10.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                // and Cycle there, the same way by bike (the green ride screen): phone only, not on a head unit
+                val onPhone = remember { engine.onPhone() }
+                val bikeSecs = remember(h.place, driving) { if (driving || engine.isCar || !onPhone) null else engine.walkEstimateSecs(h.place.pos, bike = true) }
+                // (the picture says "walk" or "cycle", so only the time is written, under it: side by side, three buttons across a
+                // phone cut the time short)
+                for ((secs, bike) in listOf(walkSecs to false, bikeSecs to true)) if (secs != null) Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile)
+                        .pressClick { engine.here = null; engine.walkTo(h.place.pos, h.place.name, bike = bike) }.padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    // (the walking figure says "walk", so only the time is written: "Walk · ~24 min" was cut short in longer languages)
-                    Icon(Icons.Rounded.DirectionsWalk, L.t("Walk"), tint = c.text, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("~" + Geo.fmtDur(walkSecs), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(if (bike) Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsWalk, L.t(if (bike) "Cycle" else "Walk"), tint = c.text, modifier = Modifier.size(18.dp))
+                    Text("~" + Geo.fmtDur(secs), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 if (driving) Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { engine.hereGo(true) }.padding(horizontal = 12.dp, vertical = 12.dp),

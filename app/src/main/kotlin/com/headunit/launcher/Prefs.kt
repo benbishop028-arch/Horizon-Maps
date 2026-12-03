@@ -48,6 +48,8 @@ internal object PreferenceKeys {
     /** One-time migration marker for the 85%-based UI scale baseline. */
     const val UI_SCALE_BASELINE_V2 = "uiscalebaselinev2"
     const val SOUND_MODE = "soundmode"
+    /** Spoken turns on a walk or ride (on by default). */
+    const val WALK_VOICE = "walkvoice"
     const val FUEL_TYPE = "fueltype"
     const val PACK_REGION = "packregion"
     const val ETA_NUMBER = "etanum"
