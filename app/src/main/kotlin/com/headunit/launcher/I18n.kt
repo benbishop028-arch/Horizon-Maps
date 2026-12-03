@@ -20,6 +20,15 @@ object L {
     /** Arabic, Hebrew and Urdu read right to left: the cards and settings are laid out that way round. */
     val rtl: Boolean get() = lang == "ar" || lang == "he" || lang == "ur"
 
+    /** One language's words, kept together with its code so a thread never pairs one language's code with another's words. */
+    private class Phrases(val code: String, val map: Map<String, String>)
+
+    @Volatile private var phrases = Phrases("en", emptyMap())
+
+    // (declared before anything that could call t() while the app starts)
+    /** Every language code that has a table (all but English). */
+    private val tableCodes = listOf("nl", "de", "fr", "es", "it", "pt", "pl", "th", "ja", "id", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "ta", "ko", "te", "ca", "esar", "esmx", "zhhk", "ptbr", "mk")
+
     // (a Compose state: screens showing text redraw in the new language as soon as it's changed)
     var lang: String by androidx.compose.runtime.mutableStateOf(pick("auto"))
         private set
@@ -69,6 +78,7 @@ object L {
     fun set(setting: String): Boolean {
         val n = pick(setting)
         if (n == lang) return false
+        loaded(n)   // the words first, then the switch that redraws the screens, so they find them ready (#570)
         lang = n
         return true
     }
@@ -96,7 +106,8 @@ object L {
     fun branded(text: String): String = if (playName && text.contains("Horizon Nav")) text.replace("Horizon Nav", "Horizon Maps") else text
 
     fun t(text: String, vararg args: Any?): String {
-        val s0 = if (lang == "en") text else (table[lang]?.get(text) ?: text)
+        val l = lang
+        val s0 = if (l == "en") text else (loaded(l)[text] ?: text)
         // (every message that names the app, in every language, says Horizon Maps in the Play edition)
         val s = if (playName && s0.contains("Horizon Nav")) s0.replace("Horizon Nav", "Horizon Maps") else s0
         if (args.isEmpty()) return s
@@ -736,53 +747,74 @@ object L {
         }
     }
 
-    private val table: Map<String, Map<String, String>> by lazy {
+    /**
+     * The words for [code], built the first time they're asked for. Only the language in use is kept: building all 47 at once
+     * held every one in memory and stalled the first screen on slow head units (CroniX-Business, #570). Safe from any thread.
+     */
+    private fun loaded(code: String): Map<String, String> {
+        phrases.let { if (it.code == code) return it.map }
+        synchronized(this) {
+            phrases.let { if (it.code == code) return it.map }
+            val built = if (code == "en") emptyMap() else build(setOf(code))[code].orEmpty()
+            phrases = Phrases(code, built)
+            return built
+        }
+    }
+
+    /** Every language code that has a table (all but English). */
+    private val tableCodes = listOf("nl", "de", "fr", "es", "it", "pt", "pl", "th", "ja", "id", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar",ng>> {
         val keys = listOf("nl", "de", "fr", "es")
         val keys2 = listOf("it", "pt", "pl")
         val keys3 = listOf("th", "ja", "id")
         val keys4 = listOf("bg")
         val keys5 = listOf("sl")
-        val m = (keys + keys2 + keys3 + keys4 + keys5 + listOf("ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "ta", "ko", "te", "ca", "esar", "esmx", "zhhk", "ptbr", "mk")).associateWith { HashMap<String, String>() }
-        for ((en, tr) in rows) for ((i, k) in keys.withIndex()) tr.getOrNull(i)?.let { if (it.isNotEmpty()) m[k]!![en] = it }
-        for ((en, tr) in rows2) for ((i, k) in keys2.withIndex()) tr.getOrNull(i)?.let { if (it.isNotEmpty()) m[k]!![en] = it }
-        for ((en, tr) in rows3) for ((i, k) in keys3.withIndex()) tr.getOrNull(i)?.let { if (it.isNotEmpty()) m[k]!![en] = it }
-        for ((en, tr) in I18nD.rows()) for ((i, k) in keys4.withIndex()) tr.getOrNull(i)?.let { if (it.isNotEmpty()) m[k]!![en] = it }
-        for ((en, tr) in I18nE.rows()) for ((i, k) in keys5.withIndex()) tr.getOrNull(i)?.let { if (it.isNotEmpty()) m[k]!![en] = it }
-        // (one file per language from here on)
-        addOwn(m, "ro", I18nRo.rows())
-        addOwn(m, "eu", I18nEu.rows())
-        addOwn(m, "zh", I18nZhHant.rows())
-        addOwn(m, "zhhk", I18nZhHant.rows())
-        addOwn(m, "el", I18nEl.rows())
-        addOwn(m, "cs", I18nCs.rows())
-        addOwn(m, "fi", I18nFi.rows())
-        addOwn(m, "zhs", I18nZhHans.rows())
-        addOwn(m, "sk", I18nSk.rows())
-        addOwn(m, "da", I18nDa.rows())
-        addOwn(m, "hr", I18nHr.rows())
-        addOwn(m, "ms", I18nMs.rows())
-        addOwn(m, "hu", I18nHu.rows())
-        addOwn(m, "tr", I18nTr.rows())
-        addOwn(m, "sr", I18nSr.rows())
-        addOwn(m, "mk", I18nMk.rows())
-        addOwn(m, "ar", I18nAr.rows())
-        addOwn(m, "he", I18nHe.rows())
-        addOwn(m, "ur", I18nUr.rows())
-        addOwn(m, "sv", I18nSv.rows())
-        addOwn(m, "bs", I18nBs.rows())
-        addOwn(m, "kn", I18nKn.rows())
-        addOwn(m, "mr", I18nMr.rows())
-        addOwn(m, "nb", I18nNb.rows())
-        addOwn(m, "ru", I18nRu.rows())
-        addOwn(m, "uk", I18nUk.rows())
-        addOwn(m, "vi", I18nVi.rows())
-        addOwn(m, "ml", I18nMl.rows())
-        addOwn(m, "ta", I18nTa.rows())
-        addOwn(m, "ko", I18nKo.rows())
-        addOwn(m, "ca", I18nCa.rows())
-        addOwn(m, "te", I18nTe.rows())
-        addOwn(m, "esar", I18nEsAr.rows())
-        addOwn(m, "esmx", I18nEsMx.rows())
+        val need = if ("ptbr" in want) want + "pt" else want
+        val m = tableCodes.filter { it in need }.associateWith { HashMap<String, String>() }
+        fun column(rows: () -> List<Pair<String, List<String>>>, ks: List<String>) {
+            if (ks.none { it in m }) return
+            for ((en, tr) in rows()) for ((i, k) in ks.withIndex()) { val into = m[k] ?: continue; tr.getOrNull(i)?.let { if (it.isNotEmpty()) into[en] = it } }
+        }
+        column({ rows }, keys)
+        column({ rows2 }, keys2)
+        column({ rows3 }, keys3)
+        column({ I18nD.rows() }, keys4)
+        column({ I18nE.rows() }, keys5)
+        // (one file per language from here on: each is only read for its own language)
+        fun own(code: String, rows: () -> List<Pair<String, String>>) { if (code in m) addOwn(m, code, rows()) }
+        own("ro") { I18nRo.rows() }
+        own("eu") { I18nEu.rows() }
+        own("zh") { I18nZhHant.rows() }
+        own("zhhk") { I18nZhHant.rows() }
+        own("el") { I18nEl.rows() }
+        own("cs") { I18nCs.rows() }
+        own("fi") { I18nFi.rows() }
+        own("zhs") { I18nZhHans.rows() }
+        own("sk") { I18nSk.rows() }
+        own("da") { I18nDa.rows() }
+        own("hr") { I18nHr.rows() }
+        own("ms") { I18nMs.rows() }
+        own("hu") { I18nHu.rows() }
+        own("tr") { I18nTr.rows() }
+        own("sr") { I18nSr.rows() }
+        own("mk") { I18nMk.rows() }
+        own("ar") { I18nAr.rows() }
+        own("he") { I18nHe.rows() }
+        own("ur") { I18nUr.rows() }
+        own("sv") { I18nSv.rows() }
+        own("bs") { I18nBs.rows() }
+        own("kn") { I18nKn.rows() }
+        own("mr") { I18nMr.rows() }
+        own("nb") { I18nNb.rows() }
+        own("ru") { I18nRu.rows() }
+        own("uk") { I18nUk.rows() }
+        own("vi") { I18nVi.rows() }
+        own("ml") { I18nMl.rows() }
+        own("ta") { I18nTa.rows() }
+        own("ko") { I18nKo.rows() }
+        own("ca") { I18nCa.rows() }
+        own("te") { I18nTe.rows() }
+        own("esar") { I18nEsAr.rows() }
+        own("esmx") { I18nEsMx.rows() }
         // Stage 3 audit: targeted corrections for English labels found in the first five established packs.
         for (code in m.keys) addOwn(m, code, I18nAuditBatch1.rows(code))
         // Stage 3 audit: targeted corrections for Portuguese, Polish, Romanian, Basque and Slovenian.
@@ -835,7 +867,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nDimTunnel.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOsmCheck.rows(code))
         // (Macedonian's share of the per-feature files above, kept together, #432)
-        addOwn(m, "mk", I18nMkExtra.rows())
+        own("mk") { I18nMkExtra.rows() }
         for (code in m.keys) addOwn(m, code, I18nChargerDetour.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSearchCard.rows(code))
         // Fill navigation phrases missing from individual language packs without replacing existing translations.
@@ -844,15 +876,19 @@ object L {
         }
         for (code in m.keys) addOwn(m, code, I18nCarData.rows(code))
         for (code in m.keys) addOwn(m, code, I18nBasics.rows(code))
-        // Brazilian Portuguese: everything Portuguese has, in Brazil's words, then the whole-phrase fixes
-        m["ptbr"]?.let { br -> for ((en, eu) in m["pt"].orEmpty()) br[en] = try { I18nPtBr.convert(eu) } catch (e: Throwable) { eu } }
-        addOwn(m, "ptbr", I18nPtBr.fixes())
-        m
+        // Brazilian Portuguese: everything Portuguese has, in Brazil's words, then the whole-phrase fixes. A phrase written by
+        // hand for Brazil is kept: the converted Portuguese used to replace it (CroniX-Business, #570)
+        m["ptbr"]?.let { br -> for ((en, eu) in m["pt"].orEmpty()) if (en !in br) br[en] = try { I18nPtBr.convert(eu) } catch (e: Throwable) { eu } }
+        if ("ptbr" in m) addOwn(m, "ptbr", I18nPtBr.fixes())
+        return m.filterKeys { it in want }
     }
 
-    /** Read-only snapshot used by localisation regression tests. */
+    /** Every language's table, built together (for the localisation tests). */
     internal fun auditSnapshot(): Map<String, Map<String, String>> =
-        table.mapValues { (_, translations) -> translations.toMap() }
+        build(tableCodes.toSet()).mapValues { (_, translations) -> translations.toMap() }
+
+    /** One language's table, built the way the app builds it (for the tests). */
+    internal fun tableFor(code: String): Map<String, String> = build(setOf(code))[code].orEmpty()
 
     // English, then Dutch, German, French, Spanish. (German directions use the infinitive, as German sat navs do:
     // "In 200 Metern links abbiegen"; distances after "In" take the dative, "Metern".) Split into parts of 200, as one
