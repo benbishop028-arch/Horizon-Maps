@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Speed limits: choose where they come from in Settings > Screen & sizes > Speed display > Speed limit source. Auto works as before; pick Mapbox or TomTom to use that one whether or not you're following a route, so the sign no longer changes when you start navigating. Where it has no limit for the road, OpenStreetMap fills in. The Google Play edition offers Auto and TomTom (thanks to marcpapi-dotcom, #527, #562)
 - Day and night: a new Dusk choice keeps the map in the soft evening light all the time, with the cards dark to match. It's in Settings > Map > Day and night, and in the car screen's own Day and night setting (thanks to karthikeyansr-lgtm, #559)
 - Your places: when you import from Google Maps you now choose where the places go: straight into Your places, a Google Maps folder, or a folder you name. Each folder also has an Ungroup button that takes its places out and keeps them (thanks to usamac, #542)
 - Road name: optionally show the town or district after the street name under your arrow, for streets that run through more than one town. It is left off while it can't be checked, so it never shows the wrong town. Switch it on in Settings > While driving; it needs your Mapbox key (thanks to desko1973, #513)

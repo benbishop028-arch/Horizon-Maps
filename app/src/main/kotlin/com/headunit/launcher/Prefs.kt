@@ -274,6 +274,8 @@ internal object PreferenceKeys {
     const val LIMITEST = "limitest"
     /** Show speed limits at all (Settings › Screen & sizes › Speed display); off hides the sign, the over-the-limit warnings and the signs on the map. */
     const val SHOW_LIMITS = "showlimits"
+    /** Where the speed limit sign's figure comes from: "auto" (as before), "mapbox" or "tomtom" (#527, #562). */
+    const val LIMIT_SOURCE = "limitsrc"
     const val LIVECARD = "livecard"
     const val MAPFAST = "mapfast"
     const val MAPSPEED = "mapspeed"

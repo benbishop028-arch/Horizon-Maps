@@ -2010,7 +2010,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             appendLine("---")
             appendLine("Horizon Nav ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
             appendLine("Unit: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), screen ${dm.widthPixels}x${dm.heightPixels}")
-            appendLine("Country: ${detectedCountry.ifBlank { "unknown" }} · map: ${prefs.mapSource()} · TomTom key: ${if (hasKey) "yes" else "no"} · Mapbox token: ${if (hasMapbox) "yes" else "no"} · routes from: ${provider.ifBlank { "offline" }} · online: ${if (online()) "yes" else "no"}")
+            appendLine("Country: ${detectedCountry.ifBlank { "unknown" }} · map: ${prefs.mapSource()} · TomTom key: ${if (hasKey) "yes" else "no"} · Mapbox token: ${if (hasMapbox) "yes" else "no"} · routes from: ${provider.ifBlank { "offline" }} · speed limits from: ${prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto")} · online: ${if (online()) "yes" else "no"}")
             appendLine("Offline area: ${installedPackId() ?: "none"}")
             appendLine("Map view: " + (if (map.isSatellite) "satellite" else "standard") + " · map on screen: " + (if (map.styleShown) map.shownMap else "not yet (${map.shownMap})") +
                 (if (lastMapError.isNotBlank()) " · last map error: $lastMapError" else "") + (if (map.lastTileError.isNotBlank()) " · last missing piece: ${map.lastTileError}" else ""))
@@ -4045,6 +4045,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var mbWay = 0L
     @Volatile private var mbLim: Double? = null
 
+    /**
+     * Settings › Speed display › Speed limit source: "mapbox" or "tomtom" when picked and its key is there, otherwise "auto"
+     * (the route's own limits, then TomTom, Mapbox, OpenStreetMap, as before). Picked, it's used with and without a route (#527, #562).
+     */
+    private fun limitPick(): String = when (prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto")) {
+        // (never in the Play edition, where Mapbox is the app's shared token)
+        "mapbox" -> if (hasMapbox && !Plus.offered) "mapbox" else "auto"
+        "tomtom" -> if (hasKey) "tomtom" else "auto"
+        else -> "auto"
+    }
+
+    /** The limits that came with route [r] are used: on Auto, or when they're from the source picked (an offline route has no other). */
+    private fun routeLimitsWanted(r: Route): Boolean { val pick = limitPick(); return pick == "auto" || r.from.isBlank() || r.from == pick }
+
     private fun lookUpLimit(p: LL, hd: Double, routeHere: Boolean): Overpass.Limit? {
         // the country you're in (from where you are), not the head unit's language setting, which is often US English anywhere
         val osm = Overpass.speedLimit(p, hd, if (Overpass.countryAt(p) == "GB") "GB" else detectedCountry.ifBlank { Overpass.countryAt(p) })
@@ -4056,9 +4070,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (Geo.dist(mbTrail.first(), p) > 600.0) { mbTrail.clear(); mbTrail.add(p) }
         }
         if (routeHere || !online()) return osm
-        if (!hasKey || ttDown()) {
-            // no TomTom key (or TomTom not working right now) but a Mapbox token: Mapbox matches your last few positions to its roads and gives that road's limit
-            if (provider != "mapbox") return osm
+        val pick = limitPick()
+        if (pick == "mapbox" || !hasKey || ttDown()) {
+            // Mapbox picked as the source, or no TomTom key (or TomTom not working right now) but a Mapbox token: Mapbox matches your
+            // last few positions to its roads and gives that road's limit
+            if (pick != "mapbox" && provider != "mapbox") return osm
             val now = System.currentTimeMillis()
             val way = osm?.wayId ?: 0L
             val stale = now - mbAt > 20_000L || (mbPos?.let { Geo.dist(it, p) > 250.0 } ?: true)
@@ -4124,6 +4140,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** While navigating a TomTom route: the posted limit for exactly where you are on it, updated with every GPS fix. */
     private fun applyRouteLimit(r: Route, prog: Double, p: Fix) {
         if (!limitsOn()) return
+        // another source picked in Settings than the route's: the road lookup shows the limit, and the route's next-limit sign is
+        // left off so the two never disagree
+        if (!routeLimitsWanted(r)) {
+            clearRouteLimitIfNeeded()
+            if (nextLimit != null) { nextLimit = null; map.setSpeedChange(null, null) }
+            return
+        }
         val secs = r.limits
         if (secs.isEmpty()) { clearRouteLimitIfNeeded(); return }
         // a few metres ahead, to make up for the GPS being about a second behind. On the car screen more: the car's position comes

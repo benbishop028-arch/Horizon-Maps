@@ -1449,6 +1449,18 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Speed display")) {
         SToggle(prefs, L.t("Show speed limits"), PreferenceKeys.SHOW_LIMITS, true, L.t("Off hides the speed limit sign, the warnings for going over it and the limit signs on the map"))
+        if (prefs.b(PreferenceKeys.SHOW_LIMITS, true)) {
+            // (not Mapbox in the Play edition: its lookups there would run on the app's shared Mapbox token on every drive)
+            val sharedMb = com.headunit.launcher.Plus.offered
+            val limSrc = prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto").let { if (sharedMb && it == "mapbox") "auto" else it }
+            val noKey = (limSrc == "tomtom" && !engine.hasKey) || (limSrc == "mapbox" && !engine.hasMapbox)
+            val limOpts = listOf("auto" to L.t("Auto")) + (if (sharedMb) emptyList() else listOf("mapbox" to L.t("Mapbox"))) + listOf("tomtom" to L.t("TomTom"))
+            SChoice(L.t("Speed limit source"), limOpts, limSrc,
+                sub = if (noKey) L.t("Needs a key in Settings › Keys & accounts. Until then, {0} is used", L.t("Auto"))
+                    else L.t("{0} uses your route's limits, otherwise TomTom when you have a key, then Mapbox, then OpenStreetMap. Pick one to use it with or without a route; where it has no limit for the road, OpenStreetMap fills in", L.t("Auto"))) {
+                prefs.put(PreferenceKeys.LIMIT_SOURCE, it)
+            }
+        }
         SToggle(prefs, L.t("Your speed next to the limit"), "mapspeed", true)
         SToggle(prefs, L.t("Speedometer ring"), "speedring", true, L.t("Fills towards the limit, turning amber then red"))
         SToggle(prefs, L.t("Big speed limit sign"), PreferenceKeys.SPEED_SWAP, false, L.t("Swaps them round: the limit sign big, your speed small beside it"))
