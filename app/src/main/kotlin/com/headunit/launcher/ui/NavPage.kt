@@ -805,10 +805,6 @@ internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false) {
 
 
 /**
- * Lane hero view: the lanes drawn big across the turn card, like a stylised gantry picture: dark road, dashed lane lines,
- * the lane(s) you need lit with a glow and a large arrow, the others dimmed. Used before junctions with two or more lanes.
- */
-/**
  * The junction close-up picture (Settings > Turn card & lanes > Lanes on the map > Close-up picture): for the last 400 m before a
  * junction with lane data, a drawn picture of its lanes with the ones to use lit and the distance, under the turn card. Nothing is
  * drawn on the map itself in this style, so it can never sit in the wrong place.
@@ -842,83 +838,15 @@ internal fun JunctionCloseup(engine: NavEngine, modifier: Modifier = Modifier, m
     val t = engine.turn ?: return
     val sec = t.lanes ?: return
     if (t.dist > 400.0 || t.dist < 5.0 || sec.lanes.size < 2) return
-    // (the distance line and padding take about 56 dp; the lanes drawing is 118 dp when there's room, down to 50)
-    val canvasH = if (limited) (maxH - 56.dp).coerceAtMost(118.dp) else 118.dp
-    if (canvasH < 50.dp) return
+    // (the distance line and padding take about 56 dp; the road picture fits what's left, and is left out under 50)
+    if (limited && maxH - 56.dp < 50.dp) return
     val shape = RoundedCornerShape(18.dp)
     Column(modifier.widthIn(max = 420.dp).fillMaxWidth().shadow(8.dp, shape).clip(shape).background(Color(0xFF0E2A30))) {
         Text(Geo.fmtDist(t.dist, engine.imperial), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 10.dp))
-        LaneHero(sec, t.maneuver, null, canvasH)
+        LaneRoad(sec, t.maneuver, null, maxH = if (limited) maxH - 56.dp else androidx.compose.ui.unit.Dp.Unspecified)
     }
 }
 
-@Composable
-internal fun LaneHero(sec: LaneSec, maneuver: String, advice: String?, canvasH: androidx.compose.ui.unit.Dp = 118.dp) {
-    val anyFollow = sec.lanes.any { it.follow != null }
-    val appear by androidx.compose.animation.core.animateFloatAsState(1f, androidx.compose.animation.core.tween(380), label = "heroIn")
-    val n = sec.lanes.size
-    Column(Modifier.fillMaxWidth().background(Color(0xFF0E2A30)).padding(top = 10.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(canvasH).padding(horizontal = 14.dp)) {
-            val a = appear.coerceIn(0f, 1f)
-            val w = size.width; val h = size.height
-            // the road narrows a little towards the top, as if seen from the driver's seat
-            val topInset = w * 0.08f
-            fun xAt(frac: Float, y: Float): Float { val t = y / h; val ins = topInset * (1f - t); return ins + frac * (w - 2 * ins) }
-            val road = androidx.compose.ui.graphics.Path().apply { moveTo(xAt(0f, 0f), 0f); lineTo(xAt(1f, 0f), 0f); lineTo(w, h); lineTo(0f, h); close() }
-            drawPath(road, Color(0xFF233B42).copy(alpha = a))
-            // (bolder than before, karthikeyansr-lgtm #188: the thin lines were hard to read at a glance)
-            // (thinner again on a road with many lanes, so the arrows in neighbouring lanes don't run into each other)
-            val laneW = w / maxOf(1, n)
-            val stroke = minOf(9.dp.toPx(), laneW * 0.14f).coerceAtLeast(5.dp.toPx())
-            val round = androidx.compose.ui.graphics.StrokeCap.Round
-            fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
-            sec.lanes.forEachIndexed { idx, lane ->
-                val f0 = idx / n.toFloat(); val f1 = (idx + 1) / n.toFloat()
-                val active = if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) }
-                if (active) {
-                    val glow = androidx.compose.ui.graphics.Path().apply { moveTo(xAt(f0, 0f), 0f); lineTo(xAt(f1, 0f), 0f); lineTo(xAt(f1, h), h); lineTo(xAt(f0, h), h); close() }
-                    drawPath(glow, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x5534F5D0), Color(0x9934F5D0))), alpha = a)
-                }
-                // dashed lane line on the left of each lane (solid edges at the sides)
-                if (idx > 0) {
-                    var y = 0f
-                    val dash = 14.dp.toPx(); val gap = 10.dp.toPx()
-                    while (y < h) { drawLine(Color.White.copy(alpha = 0.85f * a), o(xAt(f0, y), y), o(xAt(f0, minOf(h, y + dash)), minOf(h, y + dash)), 4.dp.toPx()); y += dash + gap }
-                }
-                val cx = xAt((f0 + f1) / 2f, h * 0.55f)
-                val dirs = lane.dirs.sortedBy { d -> if (if (anyFollow) d == lane.follow else laneMatches(d, maneuver)) 1 else 0 }
-                // Each colour's arrows go into one outline, stroked once: drawn as separate see-through lines, the faded arrows were
-                // brighter where the lines overlapped, at the joints and where two arrows share a stem (mjdshibly #231)
-                val outlines = LinkedHashMap<Float, androidx.compose.ui.graphics.Path>()
-                dirs.forEach { d ->
-                    val hit = if (anyFollow) d == lane.follow else laneMatches(d, maneuver)
-                    val alphaOf = if (active && hit) 1f else if (active) 0.5f else 0.35f
-                    val path = outlines.getOrPut(alphaOf) { androidx.compose.ui.graphics.Path() }
-                    val baseY = h - 12.dp.toPx(); val midY = h * 0.5f
-                    val len = 26.dp.toPx()
-                    val hd = minOf(12.dp.toPx(), laneW * 0.2f).coerceAtLeast(8.dp.toPx())
-                    // (the head turned by the lane's angle round the middle of the stem, as the canvas rotation did before)
-                    val rad = Math.toRadians(laneAngle(d).toDouble())
-                    val cs = kotlin.math.cos(rad).toFloat(); val sn = kotlin.math.sin(rad).toFloat()
-                    fun rot(x: Float, y: Float): androidx.compose.ui.geometry.Offset {
-                        val dx = x - cx; val dy = y - midY
-                        return o(cx + dx * cs - dy * sn, midY + dx * sn + dy * cs)
-                    }
-                    val tip = rot(cx, midY - len); val l = rot(cx - hd, midY - len + hd); val r = rot(cx + hd, midY - len + hd)
-                    path.moveTo(cx, baseY); path.lineTo(cx, midY); path.lineTo(tip.x, tip.y)
-                    path.moveTo(l.x, l.y); path.lineTo(tip.x, tip.y); path.lineTo(r.x, r.y)
-                }
-                // (the faded ones first, the lit one on top)
-                for ((al, path) in outlines.entries.sortedBy { it.key }) drawPath(path, Color.White.copy(alpha = al * a),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            }
-            // solid road edges
-            drawLine(Color.White.copy(alpha = 0.95f * a), o(xAt(0f, 0f), 0f), o(0f, h), 5.dp.toPx())
-            drawLine(Color.White.copy(alpha = 0.95f * a), o(xAt(1f, 0f), 0f), o(w, h), 5.dp.toPx())
-        }
-        if (advice != null) Text(advice, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp))
-    }
-}
 
 /** One arrow painted on the road for [LaneRoad]: its centre line on the ground (x across, in lane widths; z along the road). */
 private class RoadArrow(val xs: FloatArray, val zs: FloatArray, val hs: FloatArray, val th: Float, val headL: Float, val headW: Float, val alpha: Float) {
@@ -972,27 +900,35 @@ private fun roadArrow(deg: Float, alpha: Float): RoadArrow {
  * the others faint. Drawn from the same lane data as the other styles, so every junction gets its own lanes and arrows.
  */
 @Composable
-internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, canvasH: androidx.compose.ui.unit.Dp = 124.dp) {
+internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, k: Float = 1f,
+    maxH: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
     val anyFollow = sec.lanes.any { it.follow != null }
     val appear by androidx.compose.animation.core.animateFloatAsState(1f, androidx.compose.animation.core.tween(380), label = "roadIn")
     val n = sec.lanes.size
     val sky = Color(0xFF0B1722)
-    Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky, Color(0xFF13283A)))).padding(top = 6.dp, bottom = 8.dp),
+    Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky, Color(0xFF13283A)))).padding(top = 4.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(canvasH).padding(horizontal = 10.dp)) { clipRect {
+        // Its height goes with the card's width (about a quarter of it, 60 to 92 dp), times Settings > Turn card height, so it's in
+        // proportion on a phone, a wide head unit and a tablet alike, never the tall block the old lane picture was (#575)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+            var ch = (maxWidth * 0.24f).coerceIn(60.dp, 92.dp) * k
+            if (maxH != androidx.compose.ui.unit.Dp.Unspecified) ch = ch.coerceAtMost(maxH)
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(ch)) { clipRect {
             val a = appear.coerceIn(0f, 1f)
             val w = size.width; val h = size.height
-            // the road is a little under half as wide at the top as at the bottom; the ground distance z (in lane widths) maps to the
-            // screen so lanes, dashes and arrows all shrink together, as in a real view along the road
-            val wTop = 0.46f
-            val topInset = w * (1f - wTop) / 2f
-            val y0 = -h * wTop / (1f - wTop)
-            val cc = 6f
+            // A real view along the road, from just ahead of you (zN) to a few lane widths on (zF), z in lane widths: everything
+            // (lanes, dashes, arrows) shrinks with distance by the same rule, and the arrows fill most of the height, with only a
+            // little road beyond them. The road is at most about a picture's height per lane wide, so two lanes on a wide card
+            // don't stretch into a flat band.
+            val c = 4f; val zN = 0.2f; val zF = 4f
+            fun sOf(z: Float) = c / (z + c)
+            val sN = sOf(zN); val sF = sOf(zF)
+            val roadW = minOf(w, n * h * 1.15f)
             fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
-            fun xAt(frac: Float, y: Float): Float { val ins = topInset * (1f - y / h); return ins + frac * (w - 2 * ins) }
-            fun yOf(z: Float): Float = y0 + (h - y0) * cc / (z + cc)
-            fun gp(x: Float, z: Float): androidx.compose.ui.geometry.Offset { val y = yOf(z); return o(xAt(x / n, y), y) }
-            val road = androidx.compose.ui.graphics.Path().apply { moveTo(xAt(0f, 0f), 0f); lineTo(xAt(1f, 0f), 0f); lineTo(w, h); lineTo(0f, h); close() }
+            fun yOf(z: Float): Float = h * (sOf(z) - sF) / (sN - sF)
+            fun xOf(x: Float, z: Float): Float { val rw = roadW * sOf(z) / sN; return w / 2f - rw / 2f + x / n * rw }
+            fun gp(x: Float, z: Float): androidx.compose.ui.geometry.Offset = o(xOf(x, z), yOf(z))
+            val road = androidx.compose.ui.graphics.Path().apply { moveTo(xOf(0f, zF), 0f); lineTo(xOf(n.toFloat(), zF), 0f); lineTo(xOf(n.toFloat(), zN), h); lineTo(xOf(0f, zN), h); close() }
             drawPath(road, Color(0xFF0F1B27).copy(alpha = a))
             val glowCol = Color(0xFF5BD6FF)
             val actives = sec.lanes.map { lane -> if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) } }
@@ -1003,29 +939,30 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, canvasH: 
                 val on = idx < n && actives[idx]
                 if (on && runStart < 0) runStart = idx
                 if (!on && runStart >= 0) {
-                    val f0 = runStart / n.toFloat(); val f1 = idx / n.toFloat()
-                    val band = androidx.compose.ui.graphics.Path().apply { moveTo(xAt(f0, 0f), 0f); lineTo(xAt(f1, 0f), 0f); lineTo(xAt(f1, h), h); lineTo(xAt(f0, h), h); close() }
+                    val f0 = runStart.toFloat(); val f1 = idx.toFloat()
+                    val band = androidx.compose.ui.graphics.Path().apply { moveTo(xOf(f0, zF), 0f); lineTo(xOf(f1, zF), 0f); lineTo(xOf(f1, zN), h); lineTo(xOf(f0, zN), h); close() }
                     drawPath(band, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x0034F5D0), Color(0x3334F5D0))), alpha = a)
                     runStart = -1
                 }
             }
             // dashed lane lines, thinner with distance
             for (idx in 1 until n) {
-                var z = 0f
-                while (z < 7f) {
-                    val s = ((yOf(z) - y0) / (h - y0)).coerceIn(0.1f, 1f)
-                    drawLine(Color(0xFF9CC9E0).copy(alpha = 0.6f * a), gp(idx.toFloat(), z), gp(idx.toFloat(), z + 0.6f), (2.5.dp.toPx() * s).coerceAtLeast(0.8.dp.toPx()))
-                    z += 1.4f
+                var z = zN
+                while (z < zF) {
+                    val sc = sOf(z) / sN
+                    drawLine(Color(0xFF9CC9E0).copy(alpha = 0.6f * a), gp(idx.toFloat(), z), gp(idx.toFloat(), minOf(zF, z + 0.45f)), (2.5.dp.toPx() * sc).coerceAtLeast(0.8.dp.toPx()))
+                    z += 1.0f
                 }
             }
             // glowing road edges
             for (edge in 0..1) {
-                val from = o(if (edge == 0) 0f else w, h); val to = o(xAt(edge.toFloat(), 0f), 0f)
+                val x = if (edge == 0) 0f else n.toFloat()
+                val from = gp(x, zN); val to = gp(x, zF)
                 drawLine(glowCol.copy(alpha = 0.22f * a), from, to, 9.dp.toPx())
                 drawLine(glowCol.copy(alpha = 0.95f * a), from, to, 2.5.dp.toPx())
             }
             // the far end fades into the dark, so the road seems to run on
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky, sky.copy(alpha = 0f)), startY = 0f, endY = h * 0.5f), size = androidx.compose.ui.geometry.Size(w, h * 0.5f))
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky, sky.copy(alpha = 0f)), startY = 0f, endY = h * 0.3f), size = androidx.compose.ui.geometry.Size(w, h * 0.3f))
             // The arrows, painted on the road. Each is one outline: a stem that bends smoothly into its direction, then the head, worked
             // out on the ground and then put into the picture, so it shrinks and flattens with the road. (Drawn as three separate
             // pieces they had notches at the bend and turn arrows looked broken.) Each turn arrow is set across its lane so the whole
@@ -1057,7 +994,8 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, canvasH: 
                 for ((al, path) in fills.entries.sortedBy { it.key }) drawPath(path, Color.White.copy(alpha = al * a))
             }
         } }
-        if (advice != null) Text(advice, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp))
+        }
+        if (advice != null) Text(advice, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp, start = 16.dp, end = 16.dp))
     }
 }
 

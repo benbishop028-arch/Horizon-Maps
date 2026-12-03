@@ -1834,10 +1834,8 @@ internal fun ImmTurnCard(
         val thenIcon = t.thenManeuver != null && engine.prefs.s(PreferenceKeys.THEN_STYLE, "row") == "icon"
         // anything under the writing (the Then line, lanes, lane advice, hazards): if not, the room above and below is balanced
         val laneOn = engine.prefs.b(PreferenceKeys.LANE_STRIP, true)
-        // ("modern" was a style for a short while: it shows as the hero view now)
-        val laneStyle = engine.prefs.s(PreferenceKeys.LANE_STYLE, "hero").let { if (it == "modern") "hero" else it }
-        // (hero, road picture and modern are all the big lane picture under the card; classic is the small strip)
-        val bigLanes = laneStyle == "hero" || laneStyle == "road"
+        // (the road picture under the card, or the small strip: "hero" and "modern", earlier pictures, show as the road picture now, #575)
+        val bigLanes = engine.prefs.s(PreferenceKeys.LANE_STYLE, "hero") != "classic"
         val heroOn = !car && laneOn && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
         val hasBelow = ((!compact || car) && t.thenManeuver != null && !thenIcon) || ((!compact || car) && laneOn && t.lanes != null) ||
             (!compact && !heroOn && !(car && t.lanes != null && laneOn) && t.laneAdvice != null) || footer != null
@@ -1905,12 +1903,7 @@ internal fun ImmTurnCard(
             val shortScreen = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 450 && it.screenWidthDp > it.screenHeightDp }
             // (the Road picture follows Settings > Sizes > Turn card height, and sits lower on a short screen)
             val laneK = engine.prefs.i(PreferenceKeys.TURN_HEIGHT, 100).coerceIn(70, 130) / 100f
-            if (hero) FixedSides {
-                when (laneStyle) {
-                    "road" -> LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, canvasH = (if (shortScreen) 64.dp else 124.dp) * laneK)
-                    else -> LaneHero(ls, t.maneuver, if (car) null else t.laneAdvice, canvasH = if (shortScreen) 60.dp else 118.dp)
-                }
-            }
+            if (hero) FixedSides { LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, k = if (shortScreen) laneK * 0.75f else laneK) }
             else Box(Modifier.fillMaxWidth().background(TealDeep).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
         }
         val heroShown = !car && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
