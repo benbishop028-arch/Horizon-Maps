@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 prefs.put(PreferenceKeys.MEDIA_BAR, prefs.b(PreferenceKeys.SETUP_DONE, false) || prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank())
         } catch (e: Throwable) { }
         if (tok.isNotEmpty()) try { com.mapbox.common.MapboxOptions.accessToken = tok } catch (e: Throwable) { }
-        map = MapBinding(this, prefs.b(PreferenceKeys.MAPFAST, true), (prefs.s(PreferenceKeys.MAP_RESOLUTION, "80").toIntOrNull() ?: 80) / 100f).also { it.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, "240").toIntOrNull() ?: 240) / 100f) }
+        map = MapBinding(this, prefs.b(PreferenceKeys.MAPFAST, true), (prefs.s(PreferenceKeys.MAP_RESOLUTION, "80").toIntOrNull() ?: 80) / 100f).also { it.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f) }
         lifecycle.addObserver(map)
         // open where you were last time (the GPS takes over as soon as it answers)
         try {

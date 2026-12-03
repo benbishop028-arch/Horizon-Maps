@@ -4426,7 +4426,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Size of the locator arrow (and its glow) relative to normal: 1.0 is the base size. */
-    var arrowScale = 2.4f
+    var arrowScale = PreferenceKeys.ARROW_PERCENT_DEFAULT / 100f
         private set
 
     // ---- 3D locator ----
@@ -5152,7 +5152,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** The arrow's size as set, before [pipShrink]. */
-    private var baseArrowScale = 2.4f
+    private var baseArrowScale = PreferenceKeys.ARROW_PERCENT_DEFAULT / 100f
     /** In the small picture-in-picture window the arrow is shrunk with the window (1 = full screen; #301). */
     @Volatile private var pipShrink = 1f
     fun setPipShrink(k: Float) {

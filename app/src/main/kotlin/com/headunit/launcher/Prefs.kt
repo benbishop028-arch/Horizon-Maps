@@ -94,6 +94,9 @@ internal object PreferenceKeys {
     const val MAPBOX_AUTO_NETWORK = "mbautonet"
     const val MAPBOX_LOGO = "mblogo"
     const val ARROW_PERCENT = "arrowpct"
+    /** The arrow's size when it hasn't been changed, in percent: 180 (it was 240, which looked too big on a fresh install, on head
+     *  units and phones, and on Android Auto, whose arrow is worked out from it). */
+    const val ARROW_PERCENT_DEFAULT = 180
     const val SPEED_SIZE = "speedsize"
     const val THEME = "theme"
     const val NIGHT_FROM = "nightfrom"
@@ -736,11 +739,11 @@ fun Prefs.locatorSpec(): Pair<String, String> {
 @Volatile var carScreenFit: Float = 1f
 
 /**
- * The arrow's size on the Android Auto map: the app's arrow size, normalised for the smaller car surface (so the 240% main-app
+ * The arrow's size on the Android Auto map: the app's arrow size, normalised for the smaller car surface (so the main app's
  * default doesn't make an enormous arrow there), times the car screen's own "Navigation arrow size".
  */
 fun Prefs.carArrowScale(): Float =
-    carScreenFit * ((s(PreferenceKeys.ARROW_PERCENT, "240").toIntOrNull() ?: 240) / 100f).coerceIn(0.6f, 5f) * 0.9f * (i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180) / 100f)
+    carScreenFit * ((s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f).coerceIn(0.6f, 5f) * 0.9f * (i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180) / 100f)
 
 /** Settings > Map > Map detail: "full", "lite" or "lightest" (the old "Light map" switch counts as lite). */
 fun Prefs.mapDetail(): String = s(PreferenceKeys.MAP_DETAIL, if (b(PreferenceKeys.MAP_LITE, false) || !DeviceClass.strong()) "lite" else "full")
