@@ -1720,7 +1720,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         speedKnown = carSpeedMs != null || l.hasSpeed()
         // on a walk or a ride, going slowly or standing: the GPS can't tell which way you face, the phone's compass can. It turns
         // the arrow and the map only; the GPS's own direction is still the one you're moving in
-        faceHead = if (walk != null && !isCar && speed < 1.8) compass.heading(cur, if (l.hasAltitude()) l.altitude else 0.0) else null
+        // also with no route on a phone, once you've not driven for 10 minutes: in a car the compass is thrown off by the metal round
+        // it, and the map would swing about at every long queue (the same 10 minutes the stopped-in-traffic view uses)
+        val sinceDriving = android.os.SystemClock.elapsedRealtime() - lastDrivingAt
+        val freeSlow = route == null && !previewing && onPhone() && (lastDrivingAt == 0L || sinceDriving > 10 * 60_000L)
+        faceWanted = !isCar && speed < 1.8 && (walk != null || freeSlow)
+        if (faceWanted) compass.place(cur, if (l.hasAltitude()) l.altitude else 0.0)
+        syncCompass()
         val realFix = Fix(cur, h, speed, if (l.hasAltitude()) l.altitude else 0.0, if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0)
         demoGpsFix.update(realFix)
         // (when the last real fix came in, so arrival is never decided on an old position: #419)
@@ -5392,7 +5398,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             gPos = LL(nLat, nLon)
             // (on a walk or ride, slow or standing: the way you face by the compass; the arrow didn't turn below about 5 km/h)
             val fh = faceHead
-            if (fh != null) gHead = easeAngle(gHead, fh, dt, 0.35)
+            if (fh != null) gHead = easeAngle(gHead, fh, dt, 0.15)
             else if (mSpeed > 1.5) gHead = easeAngle(gHead, mHead, dt, 0.35)
             lookB = gHead
         }
@@ -5444,10 +5450,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // a soft dead-band (instead of a hard 5 degree one that held, then suddenly caught up): tiny wobbles are ignored, and the turn
         // fades in smoothly as the difference grows
         if (tBMode == 1) { val f = (abs(d) / 9.0).coerceIn(0.0, 1.0); d *= f * f * (3 - 2 * f) }
-        val step = d * (1.0 - Math.exp(-dt / 1.05))
+        // (turning on the spot on a walk, by the compass, the map keeps up with you: at the driving rate a half turn took 6 seconds)
+        val byCompass = tBMode == 1 && faceHead != null
+        val step = d * (1.0 - Math.exp(-dt / (if (byCompass) 0.3 else 1.05)))
         // (the demo drive at 2x or more takes corners twice as fast, so the view may turn twice as fast too: at the normal rate it
         // fell behind on every bend and showed fields off to the side of the route, GitHub #271)
-        val maxStep = (if (camCatchUp) 140.0 else 32.0 * max(1, simMode)) * dt
+        val maxStep = (if (camCatchUp || byCompass) 140.0 else 32.0 * max(1, simMode)) * dt
         camB = ((camB + step.coerceIn(-maxStep, maxStep)) % 360.0 + 360.0) % 360.0
         }
         if (!appVisible) { lastCamSet = null; return }
@@ -5500,9 +5508,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var goodHead: Double? = null
     /** The phone's compass, on during a walk or a ride; [faceHead]: the way you face by it, when you're slow enough to need it. */
     private val compass by lazy { Compass(ctx) }
-    @Volatile private var faceHead: Double? = null
-    /** The compass runs only on a walk or ride with the app in sight (it only turns the arrow, so it rests in a pocket). */
-    private fun syncCompass() { if (!isCar && walk != null && appVisible) compass.start() else compass.stop() }
+    @Volatile private var faceWanted = false
+    private val faceHead: Double? get() = if (faceWanted) compass.facing() else null
+    /** The compass runs only while it's wanted with the app in sight (it only turns the arrow and the map, so it rests in a pocket). */
+    private fun syncCompass() { if (!isCar && faceWanted && appVisible) compass.start() else compass.stop() }
 
     // ---- zebra crossings with no route (#427): looked up round you in towns, again after about 500 m ----
     private var freeCrossAt: LL? = null
@@ -5893,7 +5902,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (popupCover <= 0.0) coverBeforePopup = bottomCover
         val combinedCover = ((if (popupCover > 0.0) max(bottomCover, coverBeforePopup) else bottomCover) + popupCover).coerceIn(0.0, 0.85)
         if (combinedCover > 0.0) pad = minOf(pad, 2.0 * (1.0 - combinedCover - 0.09) - 1.0).coerceAtLeast(0.0)
-        tBMode = if (northUp) 0 else if (navigating || sp > 2.0) 1 else 2
+        // (on a walk or ride, slow or standing, the map turns with the compass as well: it stood still while only the arrow turned)
+        tBMode = if (northUp) 0 else if (navigating || sp > 2.0 || faceHead != null) 1 else 2
         // stopped for 30 s (lights, a queue): a flat top-down view of the traffic round you, back to normal as soon as you move.
         // Not when you've moved the map yourself, nor in the last 400 m of a route
         run {
