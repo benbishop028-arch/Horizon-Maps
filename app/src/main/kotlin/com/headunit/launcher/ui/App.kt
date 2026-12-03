@@ -436,7 +436,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         else if (!noRoute) cruiseHeld = false
                         else { kotlinx.coroutines.delay(60_000L); cruiseHeld = false }
                     }
-                    val cruiseShows = (fastNow || (cruiseHeld && noRoute)) && engine.following && prefs.b(PreferenceKeys.CRUISE, true) &&
+                    // (Settings › While driving › Where the road name goes: "bottom" always uses this pill, "off" shows neither, #582)
+                    val nameAt = prefs.s(PreferenceKeys.ROAD_NAME_AT, "arrow")
+                    val cruiseShows = nameAt != "off" && (fastNow || (cruiseHeld && noRoute)) && engine.following && (nameAt == "bottom" || prefs.b(PreferenceKeys.CRUISE, true)) &&
                         (prefs.b(PreferenceKeys.CRUISE_HEADING, true) || engine.roadNow.isNotBlank())
                     // (above the media bar when that's showing at the bottom)
                     val mediaUp = prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing()
@@ -447,7 +449,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         .padding(horizontal = if (mediaUp || engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp))
                     // that pill has the road name, so the one under your arrow steps aside while it's up (they overlapped)
                     val cruisePillUp = !engine.deadReckoning && cruiseShows
-                    LaunchedEffect(cruisePillUp) { map.setRoadNameHidden(cruisePillUp) }
+                    val arrowNameOff = nameAt != "arrow"
+                    LaunchedEffect(cruisePillUp, arrowNameOff) { map.setRoadNameHidden(cruisePillUp || arrowNameOff) }
                     // coming back from the settings, the map fades up from the background instead of flashing in
                     val back = remember { androidx.compose.animation.core.Animatable(1f) }
                     LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(320)) }

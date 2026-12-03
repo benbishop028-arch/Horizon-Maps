@@ -236,6 +236,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Big speed limit sign", "Swaps them round: the limit sign big, your speed small beside it", "Speed display", 13),
     SettingRef("Speed limit and speedometer size", "", "Speed display", 13),
     SettingRef("Speed position", "Bottom, middle or top", "Speed display", 13),
+    SettingRef("Where the road name goes", "Under the arrow, at the bottom or off", "While driving", 9),
     SettingRef("Road name when driving without a route", "", "While driving", 9),
     SettingRef("Town or district after the road name", "", "While driving", 9),
     SettingRef("Heading next to the road name", "\"Heading E\" after the road. Off shows just the road", "While driving", 9),

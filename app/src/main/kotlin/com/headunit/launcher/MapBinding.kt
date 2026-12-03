@@ -5069,7 +5069,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // the Classic look has a flat blue ring on the map under the arrow (the Modern look draws its ring in the picture itself)
             val discHalf = if (theme == "immersive") 0f else 15f * 0.625f * arrowScale * dens * Math.cos(Math.toRadians(tilt)).toFloat()
             // the picture has empty space round the arrow / car: measure where its drawing really ends at the bottom
-            val below = if (modelOn) (modelPxPerCarUnit() * (if (carLike) 2.3 else 0.85) * Math.cos(Math.toRadians(tilt))).toFloat()
+            // (the 3D car reaches further down than its length flattened by the tilt: its back and the glow under it are drawn
+            // nearer you, so the name sat on its back half, marcpapi-dotcom #582; a margin of most of a metre more keeps it clear)
+            val below = if (modelOn) (modelPxPerCarUnit() * (if (carLike) 2.3 * Math.cos(Math.toRadians(tilt)) + 0.9 else 0.85 * Math.cos(Math.toRadians(tilt)))).toFloat()
                         // (the car picture sits ahead of your position now, turning about its rear wheels: its back is nearer)
                         else if (locatorStyle != "flat" && bmp != null) drawnBelowCentre(bmp) * spriteSize() * (if (locatorStyle == "car") 0.4f else 1f)
                         else flatArrow?.let { drawnBelowCentre(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale * Math.cos(Math.toRadians(tilt)).toFloat() } ?: 0f

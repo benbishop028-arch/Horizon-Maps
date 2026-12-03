@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Road name: a new choice in Settings > While driving, "Where the road name goes", puts it under your arrow (as now), in a steady pill at the bottom of the screen, or turns it off. The old switch only covered the pill at the bottom, so the name under your arrow stayed when you turned it off (thanks to marcpapi-dotcom, #582)
 - Lane guidance: the big lane picture on the turn card is now a road picture: the road ahead in perspective with the arrows painted on it and the lane you need lit. It's smaller than the old picture and in proportion on any screen (its height goes with the card's width), follows your Turn card height setting and sits lower on a short screen. The junction close-up uses it too. Classic strip is still there in Settings > Turn card > Lane guidance style (thanks to karthikeyansr-lgtm, #575)
 - Close road view: a new switch in Settings > Lanes and junctions keeps the map close behind you with the lane markings showing the whole way, not just near junctions. It eases back out a little at motorway speeds so you can still see ahead. Off unless you turn it on (thanks to karthikeyansr-lgtm, #573)
 - Your arrow: a quarter smaller by default on phones, head units and Android Auto, as it looked too big. If you set your own Arrow size it stays as you set it
@@ -16,6 +17,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Road name: the town or district now goes on a second, smaller line under the street name, so long street names aren't cut short. A new switch, Settings > Screen & sizes > Full turn card when the turn is far off, keeps the full two-line turn card (distance and exit on top, road underneath) the whole way instead of one slim line (thanks to desko1973, #574)
 
 ### Fixed
+- Road name: with the 3D car, the road name now sits below the car instead of over its back half (thanks to marcpapi-dotcom, #582)
 - Android Auto: choosing another route no longer puts you hundreds of metres ahead on it for a moment, with the directions to match; it carries on from where you are (thanks to Mikrz, #580)
 - Search: when you type a street and a town ("Beogradska 43, Novi Banovci"), results that name that town now come first, so a village with a similar name isn't offered in its place (thanks to smajser, #581)
 - Clean air zones: if the download fails the first time, the app tries once more by itself, and tapping Update while it is already downloading waits for that download instead of showing nothing (thanks to desko1973, #568)

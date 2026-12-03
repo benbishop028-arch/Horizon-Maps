@@ -967,6 +967,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             }
         }
 
+        // ---- the road name at the bottom while following a route, where the re-centre button goes (that hides it), when
+        // Settings › While driving › Where the road name goes is "At the bottom" (it sat on the 3D car for marcpapi-dotcom, #582)
+        if (routing && engine.prefs.s(com.headunit.launcher.PreferenceKeys.ROAD_NAME_AT, "arrow") == "bottom" && !altFocus && engine.following &&
+            !engine.zoomedAway() && engine.arrival == null && engine.walk == null && !engine.stoppedOverview && !engine.deadReckoning)
+            RouteRoadPill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift)
+                .padding(horizontal = if (engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp))
+
         // ---- the traffic view while you're stopped (it goes back by itself when you move off, or tap it). It sits at the top,
         // in the gap between the turn card and the map buttons, when it fits there; otherwise just above the trip card
         var trafficPillWPx by remember { mutableStateOf(0) }

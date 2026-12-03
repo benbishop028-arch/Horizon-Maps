@@ -374,7 +374,7 @@ fun DeadReckoningChip(modifier: Modifier = Modifier) {
 
 /** Driving with no route: the road you are on and which way you are heading. */
 @Composable
-fun CruisePill(engine: NavEngine, modifier: Modifier = Modifier) {
+fun CruisePill(engine: NavEngine, modifier: Modifier = Modifier, roadOnly: Boolean = false) {
     val road = engine.roadNow
     val dir = com.headunit.launcher.RouteExtras.compass(engine.fix?.heading ?: 0.0)
     // light in the day, dark at night, like the map's other cards
@@ -385,9 +385,16 @@ fun CruisePill(engine: NavEngine, modifier: Modifier = Modifier) {
     ) {
         Icon(Icons.Rounded.Navigation, null, tint = c.accent, modifier = Modifier.size(18.dp))
         // (the heading can be switched off on its own, liamstears)
-        val withHeading = engine.prefs.b(com.headunit.launcher.PreferenceKeys.CRUISE_HEADING, true)
+        val withHeading = !roadOnly && engine.prefs.b(com.headunit.launcher.PreferenceKeys.CRUISE_HEADING, true)
         Text(if (!withHeading) road else (if (road.isNotBlank()) "$road · " else "") + L.t("Heading {0}", dir), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
+}
+
+/** The road name at the bottom while following a route (Settings › While driving › Where the road name goes: At the bottom, #582). */
+@Composable
+fun RouteRoadPill(engine: NavEngine, modifier: Modifier = Modifier) {
+    // (the road is read here, not at the top of the nav screen, so only this pill redraws when it changes)
+    if (engine.roadNow.isNotBlank()) CruisePill(engine, modifier, roadOnly = true)
 }
 
 /**

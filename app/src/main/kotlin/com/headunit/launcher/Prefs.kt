@@ -234,6 +234,8 @@ internal object PreferenceKeys {
     const val CRUISE = "cruise"
     /** "Heading E" after the road name in that pill (liamstears: a switch of its own). */
     const val CRUISE_HEADING = "cruise_heading"
+    /** Where the road name goes while driving: "arrow" (under your arrow), "bottom" (a steady pill at the bottom) or "off" (#582). */
+    const val ROAD_NAME_AT = "roadnameat"
     /** A portrait screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom. */
     const val PORTRAIT_SHEET = "portraitsheet"
     const val DATAPROV = "dataprov"
