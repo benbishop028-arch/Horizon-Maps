@@ -9297,7 +9297,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val drawn = if (fix != null && (fix?.speed ?: 0.0) > 1.0) drawnRoadNow() else drawnRoad
         val n = Geo.shortRoad(drawn.ifBlank { if (route != null && !previewing && onRoad.isNotBlank()) onRoad else mapRoad })
         val area = if (n.isNotBlank() && prefs.b(PreferenceKeys.ROAD_AREA, false)) { lookUpRoadArea(); roadArea } else ""
-        val pill = if (area.isNotBlank() && !n.contains(area, true)) "$n · $area" else n
+        // (the town on a line of its own under the road, so a long road name isn't cut short, desko1973 #574)
+        val pill = if (area.isNotBlank() && !n.contains(area, true)) "$n\n$area" else n
         if (pill != roadShown) { roadShown = pill; map.setRoadName(pill) }
         if (roadNow != n) roadNow = n
     }

@@ -11,6 +11,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Walking: the turn card also shows the turn after next when it comes soon after ("Then ↰ in 80 ft"), the time left follows your own walking pace once you have walked a couple of minutes, the map is flatter so the streets and your line are easier to read, the turn card is green with white writing (like the driving one) so it stands out from the map, and End is red
 - Police warnings: a new switch in Settings > Alerts > Hazards turns off the warning line and voice for police directing traffic. They still show on the map (thanks to desko1973, #569)
 - Languages other than English: the app now loads only the language you use instead of all 47, so it uses less memory and opens faster on slower head units (thanks to CroniX-Business, #570)
+- Road name: the town or district now goes on a second, smaller line under the street name, so long street names aren't cut short. A new switch, Settings > Screen & sizes > Full turn card when the turn is far off, keeps the full two-line turn card (distance and exit on top, road underneath) the whole way instead of one slim line (thanks to desko1973, #574)
 
 ### Fixed
 - Clean air zones: if the download fails the first time, the app tries once more by itself, and tapping Update while it is already downloading waits for that download instead of showing nothing (thanks to desko1973, #568)

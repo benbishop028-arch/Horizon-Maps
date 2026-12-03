@@ -5222,20 +5222,31 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The road you're on, in a Google-style pill: deep blue, fully rounded, bold white text, a soft shadow. Drawn at 2x (shown at half). */
     private fun roadBitmap(name: String): Bitmap {
         val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
-        val txt = if (name.isBlank()) " " else name
+        // (a second line, after a line break, is the town or district, smaller: after the name it cut long names short, desko1973 #574)
+        val txt = if (name.isBlank()) " " else name.substringBefore('\n')
+        val sub = name.substringAfter('\n', "")
+        val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = 0xE6FFFFFF.toInt() }
         val maxText = 640f
-        val shown = if (tp.measureText(txt) > maxText) android.text.TextUtils.ellipsize(txt, android.text.TextPaint(tp), maxText, android.text.TextUtils.TruncateAt.END).toString() else txt
-        val w = tp.measureText(shown) + 64f
-        val hgt = 80f
+        fun fit(t: String, p: Paint) = if (p.measureText(t) > maxText) android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), maxText, android.text.TextUtils.TruncateAt.END).toString() else t
+        val shown = fit(txt, tp)
+        val shownSub = if (sub.isBlank()) "" else fit(sub, sp)
+        val w = maxOf(tp.measureText(shown), if (shownSub.isEmpty()) 0f else sp.measureText(shownSub)) + 64f
+        val hgt = if (shownSub.isEmpty()) 80f else 118f
+        val rad = if (shownSub.isEmpty()) hgt / 2 else 40f
         val bmp = Bitmap.createBitmap((w + 16f).toInt(), (hgt + 18f).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val rect = android.graphics.RectF(8f, 6f, 8f + w, 6f + hgt)
-        c.drawRoundRect(android.graphics.RectF(rect).apply { offset(0f, 4f) }, hgt / 2, hgt / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(6f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
-        c.drawRoundRect(rect, hgt / 2, hgt / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        c.drawRoundRect(android.graphics.RectF(rect).apply { offset(0f, 4f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(6f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
+        c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFF3B8BD0.toInt(), 0xFF2A72B5.toInt(), android.graphics.Shader.TileMode.CLAMP)
         })
-        c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, hgt / 2, hgt / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
-        c.drawText(shown, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
+        c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
+        if (shownSub.isEmpty()) c.drawText(shown, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
+        else {
+            // (two lines: each centred in the pill)
+            c.drawText(shown, rect.left + (rect.width() - tp.measureText(shown)) / 2, rect.top + 52f, tp)
+            c.drawText(shownSub, rect.left + (rect.width() - sp.measureText(shownSub)) / 2, rect.top + 96f, sp)
+        }
         return bmp
     }
 

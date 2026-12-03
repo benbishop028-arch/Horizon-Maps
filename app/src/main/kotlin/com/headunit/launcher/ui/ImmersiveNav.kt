@@ -540,7 +540,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                                     // (portrait on a route: one slim line while the turn is far off, about 2 km, and the full card as it
                                     // comes up, a little either side so it can't flicker, as on Android Auto)
                                     val slimHold = remember { booleanArrayOf(false) }
-                                    slimHold[0] = if (t.dist > 2100.0) true else if (t.dist < 1900.0) false else slimHold[0]
+                                    // (Settings > Screen & sizes > Full turn card when the turn is far off: never slim, desko1973 #574)
+                                    val fullFar = engine.prefs.b(PreferenceKeys.TURN_FULL_FAR, false)
+                                    slimHold[0] = if (fullFar) false else if (t.dist > 2100.0) true else if (t.dist < 1900.0) false else slimHold[0]
                                     // (one under the other: inside the animated block they were drawn on top of each other, so a warning
                                     // "under" the turn card covered its top, the turn and the distance)
                                     Column {

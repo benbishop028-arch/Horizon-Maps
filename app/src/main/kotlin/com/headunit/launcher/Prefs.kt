@@ -67,6 +67,8 @@ internal object PreferenceKeys {
     /** The turn card's arrow, height and width (%), on the phone / head unit and on Android Auto (ZarulOfficial #317). */
     const val TURN_ARROW = "turnarrow"
     const val TURN_HEIGHT = "turnheight"
+    /** The full turn card (distance and exit on top, road under it) however far off the turn is, not one slim line beyond about 2 km (desko1973 #574). */
+    const val TURN_FULL_FAR = "turnfullfar"
     const val TURN_WIDTH = "turnwidth"
     const val CAR_TURN_ARROW = "carturnarrow"
     const val CAR_TURN_HEIGHT = "carturnheight"

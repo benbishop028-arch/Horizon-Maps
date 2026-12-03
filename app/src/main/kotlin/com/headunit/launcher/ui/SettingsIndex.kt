@@ -224,6 +224,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Turn arrow size", "The arrow on the turn card", "Sizes", 13),
     SettingRef("Turn card width", "How far the turn card reaches across the map", "Sizes", 13),
     SettingRef("Turn card height", "The room above and below the writing", "Sizes", 13),
+    SettingRef("Full turn card when the turn is far off", "Off: one slim line while the turn is still far off, so more map shows", "Sizes", 13),
     SettingRef("Button size", "", "Sizes", 13),
     SettingRef("Text size", "", "Sizes", 13),
     SettingRef("Road name size", "", "Sizes", 13),

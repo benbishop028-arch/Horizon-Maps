@@ -1435,6 +1435,7 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
             prefs.put(PreferenceKeys.UI_SCALE, it)
         }
         var mainAdvanced by rememberSaveable { mutableStateOf(false) }
+        SToggle(prefs, L.t("Full turn card when the turn is far off"), PreferenceKeys.TURN_FULL_FAR, false, L.t("Off: one slim line while the turn is still far off, so more map shows"))
         SItem(if (mainAdvanced) L.t("Advanced display sizes") else L.t("Advanced display sizes"), L.t("Adjust individual elements without changing the overall scale")) {
             SButton(if (mainAdvanced) L.t("Hide") else L.t("Show")) { mainAdvanced = !mainAdvanced }
         }
