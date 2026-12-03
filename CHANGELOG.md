@@ -4,10 +4,15 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Walking: the turn card also shows the turn after next when it comes soon after ("Then ↰ in 80 ft"), the time left follows your own walking pace once you have walked a couple of minutes, the map is flatter so the streets and your line are easier to read, and End is red
+
+### Fixed
+- Walking: the walk line is blue (it was the pink of a GPX track), the search bar is hidden while you walk like it is on a route so the turn card no longer sits on top of it, and the Re-centre button now sits above the card at the bottom instead of under it. It only shows when you have moved or zoomed the map away, and tapping it keeps the walk's close zoom
+
 ## 1.0.1130 — 3 Dec 2026
 
 ### Improved
-- Walking: the turn card also shows the turn after next when it comes soon after ("Then ↰ in 80 ft"), the time left follows your own walking pace once you have walked a couple of minutes, the map is flatter so the streets and your line are easier to read, and End is red
 - Speed limits: choose where they come from in Settings > Screen & sizes > Speed display > Speed limit source. Auto works as before; pick Mapbox or TomTom to use that one whether or not you're following a route, so the sign no longer changes when you start navigating. Where it has no limit for the road, OpenStreetMap fills in. The Google Play edition offers Auto and TomTom (thanks to marcpapi-dotcom, #527, #562)
 - Day and night: a new Dusk choice keeps the map in the soft evening light all the time, with the cards dark to match. It's in Settings > Map > Day and night, and in the car screen's own Day and night setting (thanks to karthikeyansr-lgtm, #559)
 - Your places: when you import from Google Maps you now choose where the places go: straight into Your places, a Google Maps folder, or a folder you name. Each folder also has an Ungroup button that takes its places out and keeps them (thanks to usamac, #542)
@@ -17,7 +22,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Screen & sizes and Android Auto settings: a small picture of the screen stays at the top and changes as you move the card and speedometer sizes and positions (thanks to desko1973, #533, #534)
 
 ### Fixed
-- Walking: the walk line is blue (it was the pink of a GPX track), the search bar is hidden while you walk like it is on a route so the turn card no longer sits on top of it, and the Re-centre button now sits above the card at the bottom instead of under it. It only shows when you have moved or zoomed the map away, and tapping it keeps the walk's close zoom
 - Android Auto: in full screen, Android Auto's own zoom and re-centre buttons should come back again when you turn a car's rotary knob or tap the map, instead of staying hidden after a few seconds (thanks to corocota1975 and joebGer19, #521, #455)
 - Day / night: in Auto, the screen's cards, search bar and buttons now go dark together with the map in the dusk and dawn light, instead of staying white on a dark map. On head units, Auto also switches to day about 45 minutes after sunrise and to night a few minutes after sunset (thanks to Dixet, #523)
 - Google Maps import: places from the newer Google export (which keeps the name and position in a different place in the file) are now found and imported. Places the file has no position for are left out, instead of being put in the wrong spot (thanks to Lifeofmikey, #545)
