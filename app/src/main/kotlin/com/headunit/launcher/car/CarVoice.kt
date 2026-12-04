@@ -68,6 +68,10 @@ class CarVoice(private val carContext: CarContext, private val onNoMic: () -> Un
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, L.locale.toLanguageTag())
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            // (it decides you've finished after a shorter silence: the default waits two seconds or more before it gives the words
+            // on, which is the delay after saying a place, #584)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
         var usingCar = false
         if (carMic && Build.VERSION.SDK_INT >= 33) try {
             // the car's microphone: 16 kHz, one channel, 16 bit (CarAudioRecord's format), through a pipe to the recogniser

@@ -2818,7 +2818,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // the online search and the saved / downloaded places run at the same time, and their results are merged
             val localJob = async { offlineMatches(q, near) }
             val pcJob = postcodeJob(q)
-            val net = widenSearch(try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, gen = gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }, q, near, typed, gen)
+            val first = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, gen = gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+            // (the first answer is shown at once when the search is about to be asked again everywhere: that second round used to
+            // hold the whole list back, on a voice search in Taiwan it took over five seconds, #584)
+            if (first != null && first.isNotEmpty() && widenWanted(first, q, typed)) results = rankResults(q, near, first, emptyList())
+            val net = widenSearch(first, q, near, typed, gen)
             // the online results are shown straight away if the downloaded lists are still being searched; those are merged in after
             var local = kotlinx.coroutines.withTimeoutOrNull(500L) { localJob.await() }
             if (local == null) {
@@ -2839,9 +2843,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * once you've finished typing), it's asked again everywhere, so a city abroad is found without changing the setting
      * (hvdwolf, #469). While you're still typing, only when nothing at all came back, so typing doesn't double the requests.
      */
+    private fun widenWanted(net: List<Place>?, q: String, typed: Boolean): Boolean =
+        net != null && countryCode().isNotBlank() && (net.isEmpty() && q.trim().length >= 4 || (!typed && net.size < 3))
+
     private suspend fun widenSearch(net: List<Place>?, q: String, near: LL?, typed: Boolean, gen: Long): List<Place>? {
-        if (net == null || countryCode().isBlank()) return net
-        if (!(net.isEmpty() && q.trim().length >= 4) && (typed || net.size >= 3)) return net
+        if (!widenWanted(net, q, typed)) return net
+        if (net == null) return net
         val more = try { withContext(Dispatchers.IO) { netGeocode("", q, near, typed, gen) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return net }
         return net + more.filter { m -> net.none { n -> n.name.equals(m.name, true) && Geo.dist(n.pos, m.pos) < 80.0 } }
