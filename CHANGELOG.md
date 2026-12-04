@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Places nearby on the map: tapping Fuel, Food, Coffee, Parking or Toilets now zooms the map out to show you and the places found as numbered pins, with the list numbered to match. Tap a row to see its pin (tap again to go), or tap a pin to find its row. On an upright phone the list is in the bottom panel; on a route the pins show but the map keeps following you. Closing the list puts the map back on you
 - Petrol stations, chargers and car parks: shown on the map as clear round icons that stay on while you drive (the map's other place labels still rest while moving), on the phone, head unit and Android Auto, and from a little further out than the map's own labels, at about twice the size so they're easy to see. Choose which in Settings > On the map > Places on the map; car parks are off to start with (thanks to desko1973, #577)
 - Saved places when zoomed out: Home, Work and your starred places now stay on the map when you zoom out to a region view, as small icons without names (where they sit close together, some give way, Home and Work first). The names come back as you zoom in (thanks to lifeofmikey1 on Reddit)
 - Compass with no route: on a phone, standing or walking slowly with no route, the arrow and the map turn with the phone's compass so they show the way you face. It waits until you haven't driven for 10 minutes, as a compass is unreliable in a car

@@ -5992,6 +5992,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     fun clearChain() { chainPins = emptyList(); chainYou = null; pushChain() }
 
+    /** The label of the [i]th pin shown (the round buttons' places use their number). */
+    fun chainLabel(i: Int): String? = chainPins.getOrNull(i)?.label
+
     private fun pushChain() {
         val st = style ?: return
         val s = src("dl-chain") ?: return

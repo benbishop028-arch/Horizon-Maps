@@ -175,7 +175,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var policeSig = 0
     private val policeAlerted = HashSet<Long>()
     private val incAlerted = HashSet<String>()
-    var nearby by mutableStateOf<List<Nearby>>(emptyList())
+    private val nearbyState = mutableStateOf<List<Nearby>>(emptyList())
+    /** The places found by a round button (Fuel, Food...): also shown on the map as numbered pins (see [drawNearby]). */
+    var nearby: List<Nearby>
+        get() = nearbyState.value
+        set(v) { nearbyState.value = v; drawNearby(nearbyFitWanted) }
+    /** The row picked in the list (and its pin, drawn bigger), or -1. */
+    var nearbySel by mutableStateOf(-1)
+    /** The map was zoomed out to the places (no route): a first tap on a row picks it, a second goes. */
+    var nearbyFitted by mutableStateOf(false)
+    private var nearbyFitWanted = false
+    private var nearbyWasFollowing = false
+    private var nearbyPins = false
     var nearbyKind by mutableStateOf<String?>(null)
     var nearbyBusy by mutableStateOf(false)
 
@@ -3203,7 +3214,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun selectChain(s: ChainSpot) { chainSel = s; drawChain(fit = false) }
 
     /** A pin on the map tapped: that branch. */
-    fun chainTapped(i: Int) { chain?.spots?.getOrNull(i)?.let { selectChain(it) } }
+    fun chainTapped(i: Int) {
+        // (the round buttons' places use the same pins: the pin's number is its place in the list)
+        if (chain == null && nearbyPins) { map.chainLabel(i)?.toIntOrNull()?.let { nearbyTapped(it) }; return }
+        chain?.spots?.getOrNull(i)?.let { selectChain(it) }
+    }
 
     fun chainGo(s: ChainSpot) { closeChain(); startRoute(s.place) }
 
@@ -4652,7 +4667,64 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     // ---- nearby fuel / charging / parking ----
-    fun clearNearby() { nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false }
+    /** [back]: closed with its ✕, so the map goes back to following you if it was before the places were shown. */
+    fun clearNearby(back: Boolean = false) {
+        val refollow = back && nearbyFitted && nearbyWasFollowing && route == null
+        nearbyFitWanted = false; nearbyFitted = false; nearbySel = -1
+        nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false
+        if (refollow) try { recenter() } catch (e: Exception) { }
+    }
+
+    /** The pin number of the [i]th place in the list (1 to 10), or 0 for none: only the first ten, and not your folders or tracks. */
+    fun nearbyPinNo(i: Int): Int {
+        val k = nearbyKind ?: return 0
+        if (isCar || i >= 10 || k.startsWith("places") || k.startsWith("tracks")) return 0
+        val w = nearby.getOrNull(i)?.place?.web ?: return 0
+        return if (w.startsWith("folder:") || w.startsWith("gpx:")) 0 else i + 1
+    }
+
+    /**
+     * Puts the first ten places found on the map as numbered pins (the picked one bigger, with a dotted line from you), the
+     * same pins as "See all locations". With [fit] and no route, the map zooms out once to show you and all of them beside the
+     * list; on a route it keeps following you, so it doesn't jump away while you drive.
+     */
+    private fun drawNearby(fit: Boolean) {
+        if (isCar || chain != null || chainBusy) return
+        val list = nearby
+        val pins = ArrayList<MapBinding.ChainPin>()
+        val pts = ArrayList<LL>()
+        for (i in list.indices) {
+            val no = nearbyPinNo(i)
+            if (no == 0) continue
+            val pl = list[i].place
+            pins += MapBinding.ChainPin(pl.pos, no.toString(), Logos.cached(Logos.domainFor(pl)), i == nearbySel)
+            pts += pl.pos
+        }
+        if (pins.isEmpty()) {
+            if (nearbyPins) { nearbyPins = false; try { map.clearChain() } catch (e: Exception) { } }
+            return
+        }
+        nearbyPins = true
+        try { map.showChain(pins, if (nearbySel >= 0) fix?.pos else null) } catch (e: Exception) { }
+        if (fit && route == null) {
+            nearbyFitWanted = false
+            if (!nearbyFitted) nearbyWasFollowing = following
+            following = false
+            nearbyFitted = true
+            try { map.fitChain(pts + listOfNotNull(fix?.pos), layoutMirrored) } catch (e: Exception) { }
+        }
+    }
+
+    /** A row picked in the list: its pin is picked on the map too. */
+    fun selectNearby(i: Int) { nearbySel = i; drawNearby(false) }
+
+    /** A numbered pin tapped: picks its row; tapped again, it goes there (or adds it as a stop), as a second tap on the row does. */
+    fun nearbyTapped(no: Int) {
+        val i = (0 until nearby.size).firstOrNull { nearbyPinNo(it) == no } ?: return
+        if (nearbySel != i) { selectNearby(i); return }
+        val p = nearby[i].place
+        if (stopMode || route != null) addStop(p) else startRoute(p)
+    }
 
     private fun distToRoute(r: Route, p: LL): Double {
         var best = 1e9
@@ -4687,7 +4759,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val fuelType = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
         // (Fuel Finder has no E85 prices, and its station list would show every station rather than ones selling it)
         val fuelLive = kind == "fuel" && FuelFinder.configured(prefs) && fuelType != "E85" && fuelType != "LPG"
-        nearbyKind = kind; nearbyBusy = true; nearby = emptyList()
+        nearbyKind = kind; nearbyBusy = true; nearbySel = -1; nearbyFitWanted = false; nearby = emptyList()
+        // (the map zooms out to the places once they're found: not while picking the best stop on its own)
+        nearbyFitWanted = !pickBest && !isCar
         scope.launch {
             try {
                 // the search runs on its own, and the 30 s limit just stops waiting for it: a blocked network read used to hold the
@@ -5073,7 +5147,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
-    fun changeNearbySort(mode: String) { nearbySort = mode; nearby = sortNearby(nearby) }
+    fun changeNearbySort(mode: String) { nearbySort = mode; nearbySel = -1; nearby = sortNearby(nearby) }
 
     /** The services list: motorway services only (rest and picnic areas left out), remembered for next time (d3stiny999, #437). */
     var servicesMotorwayOnly by mutableStateOf(prefs.b(PreferenceKeys.SERVICES_MW_ONLY, false))

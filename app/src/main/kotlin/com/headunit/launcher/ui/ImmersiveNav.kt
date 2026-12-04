@@ -418,6 +418,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         androidx.compose.runtime.SideEffect { if (engine.alertsUnderTurn != routeSheet) engine.alertsUnderTurn = routeSheet }
         // (out of the way while you search, look at a place, or browse places of a kind nearby)
         val walking = engine.walk != null
+        // places found by a round button (Fuel, Food...): their list takes the bottom panel's place, with the map above showing where they are
+        val nearbySheet = !walking && sheetMode && engine.nearbyKind != null && !engine.stopMode
         val homeSheetUp = !walking && sheetMode && q.isEmpty() && engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy
         // Settings › Trip card › On an upright screen › Search bar at the bottom: the search is a bar just above the home sheet, within
         // reach, with its results above it and the keyboard under it. While a place's card, a list of places nearby or "all locations"
@@ -580,7 +582,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     }
                 }
             }
-            if (engine.nearbyKind != null && (!previewing || engine.stopMode)) NearbyCard(engine)
+            if (engine.nearbyKind != null && (!previewing || engine.stopMode) && !nearbySheet) NearbyCard(engine)
         }
 
         // ---- right side: the map buttons grouped in one panel at the top, zoom under it, and Settings beside it
@@ -876,6 +878,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     if (sheetBelow) HomeSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH,
                         { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { try { focus.requestFocus() } catch (_: Exception) { } }
                 }
+            } else if (nearbySheet) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
+                .onGloballyPositioned { report(1, it.boundsInParent()) }) {
+                NearbyCard(engine, sheet = true, screenH = screenH)
             } else if (homeSheetUp) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
                 // (in the trip card's place: everything that keeps clear of the trip card, the speed, re-centre and your arrow, keeps

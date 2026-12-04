@@ -23,6 +23,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -669,14 +671,36 @@ private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contai
     "places" -> L.t("Your places"); "tracks" -> L.t("Your tracks"); else -> L.t("Car parks")
 }
 
+/**
+ * The places found by a round button (Fuel, Food...), numbered like their pins on the map. [sheet]: in the bottom panel of an
+ * upright phone (in place of Home, Work and the buttons), which a swipe up or a tap on its handle makes taller.
+ */
 @Composable
-internal fun NearbyCard(engine: NavEngine) {
+internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: androidx.compose.ui.unit.Dp = 0.dp) {
     val c = LocalVw.current
     val adding = engine.stopMode || engine.route != null
     val along = engine.nearby.any { it.ahead }
     val title = (if (adding) L.t("Add a stop: ") else "") + if (along) L.t("{0} ahead", nearbyTitle(engine.nearbyKind)) else nearbyTitle(engine.nearbyKind)
     val hasPrices = engine.nearby.any { it.price != null }
-    Column(Modifier.floating(24.dp).padding(14.dp)) {
+    var tall by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // a pin tapped on the map: its row scrolls into view
+    val sel = engine.nearbySel
+    LaunchedEffect(sel) { if (sel >= 0) try { listState.animateScrollToItem(sel) } catch (_: Exception) { } }
+    val box = if (sheet) Modifier.fillMaxWidth()
+        .panel(12.dp, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), c.surface)
+        .pointerInput(Unit) {
+            var dragged = 0f
+            androidx.compose.foundation.gestures.detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
+                if (dragged < -40f) tall = true else if (dragged > 40f) tall = false
+            }) { ch, dy: Float -> ch.consume(); dragged += dy }
+        }
+        .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+        else Modifier.floating(24.dp).padding(14.dp)
+    Column(box) {
+        if (sheet) Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = !tall }, contentAlignment = Alignment.Center) {
+            Box(Modifier.width(40.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.line))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             // in one of your folders: ‹ goes back to the folders
             val nk = engine.nearbyKind
@@ -685,7 +709,7 @@ internal fun NearbyCard(engine: NavEngine) {
             IconBadge(if (nk != null && nk.contains(':')) Icons.Rounded.FolderOpen else nearbyIcon(nk), c.accent, Modifier.padding(end = 12.dp), 36.dp)
             Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (engine.nearbyBusy) CircularProgressIndicator(Modifier.size(18.dp), color = c.accent, strokeWidth = 2.dp)
-            Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.padding(start = 12.dp).size(22.dp).clickable { engine.clearNearby() })
+            Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.padding(start = 12.dp).size(22.dp).clickable { engine.clearNearby(back = true) })
         }
         if (engine.nearbyKind == "charging") engine.chargerFilterText().takeIf { it.isNotEmpty() }?.let { ft ->
             Text(L.t("Filter: {0}", ft), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -701,16 +725,23 @@ internal fun NearbyCard(engine: NavEngine) {
             Pill(L.t("Cheapest"), engine.nearbySort == "cheap", { engine.changeNearbySort("cheap") })
             Text(com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10")), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
         }
-        LazyColumn(Modifier.heightIn(max = 230.dp).padding(top = 6.dp)) {
-            items(engine.nearby) { n ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+        val listMax = if (sheet && tall) (screenH * 0.5f).coerceAtLeast(230.dp) else 230.dp
+        LazyColumn(Modifier.heightIn(max = listMax).padding(top = 6.dp), state = listState) {
+            itemsIndexed(engine.nearby) { idx, n ->
+                val pinNo = engine.nearbyPinNo(idx)
+                val picked = idx == sel
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (picked) c.accent.copy(alpha = 0.14f) else Color.Transparent).clickable {
                     // (a GPX track is shown on the map with its card, rather than added as a stop or driven straight away; a folder opens)
                     if (n.place.web.startsWith("folder:")) engine.loadNearby((engine.nearbyKind ?: "places").substringBefore(':') + ":" + n.place.web.removePrefix("folder:"), false)
-                    else if (n.place.web.startsWith("gpx:")) { engine.nearbyKind = null; engine.pickPlace(n.place) }
+                    else if (n.place.web.startsWith("gpx:")) { engine.clearNearby(); engine.pickPlace(n.place) }
+                    // (with the places on the map: the first tap shows which pin it is, the second goes; on a route, straight away)
+                    else if (pinNo > 0 && engine.nearbyFitted && !picked) engine.selectNearby(idx)
                     else if (adding) engine.addStop(n.place) else engine.startRoute(n.place)
                 }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                        Icon(if (n.place.web.startsWith("folder:")) Icons.Rounded.Folder else nearbyIcon(engine.nearbyKind), null, tint = c.accent, modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (pinNo > 0 && picked) c.accent else c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                        // (numbered like its pin on the map)
+                        if (pinNo > 0) Text(pinNo.toString(), color = if (picked) Color.White else c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        else Icon(if (n.place.web.startsWith("folder:")) Icons.Rounded.Folder else nearbyIcon(engine.nearbyKind), null, tint = c.accent, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(n.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
