@@ -687,14 +687,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // found streets of the same name further away, and Mapbox, which had the nearest one, was only asked when TomTom
             // found fewer than 4). TomTom's still come first; the same place from both is listed once, and exact matches go
             // nearest first (rankResults)
-            val mbJob = if (hasMapbox) java.util.concurrent.CompletableFuture.supplyAsync {
+            val askMapbox = { java.util.concurrent.CompletableFuture.supplyAsync {
                 try { MapboxRest.geocode(mbToken, country, q, near, stale) } catch (e: Throwable) { emptyList<Place>() }
-            } else null
-            val tt = try { TomTomRest.geocode(apiKey, country, q, near) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) { mbJob?.cancel(true); throw e }; null }
+            } }
+            // (Plus, where every search is paid for: TomTom first, and Mapbox only if TomTom found fewer than 4, so most searches cost one call, not two)
+            val mbFirst = if (hasMapbox && !Plus.offered) askMapbox() else null
+            val tt = try { TomTomRest.geocode(apiKey, country, q, near) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) { mbFirst?.cancel(true); throw e }; null }
             // TomTom refused the search (a key without the Search API, the daily limit): said once a session, as the results
             // otherwise just look thin
             TomTomRest.lastSearchError?.let { err -> if (!ttSearchWarned) { ttSearchWarned = true; scope.launch { toast(L.t("TomTom search didn't work: {0}", err.take(160)), 8000) } } }
-            if (stale()) { mbJob?.cancel(true); return emptyList() }
+            if (stale()) { mbFirst?.cancel(true); return emptyList() }
+            val mbJob = mbFirst ?: if (Plus.offered && hasMapbox && (tt?.size ?: 0) < 4) askMapbox() else null
             if (mbJob == null) return tt ?: OsmSearch.geocode(country, q, near)
             // (Mapbox is given a few seconds more at most: TomTom's results aren't held up for long by a slow answer; and no wait at
             // all once a newer search has replaced this one)
@@ -2197,11 +2200,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return if (d > (if (bike) 50_000.0 else 15_000.0)) null else d * 1.3 / (if (bike) 4.0 else 1.35)
     }
 
-    /** A walking (or cycling) route: Mapbox, then TomTom, then OpenStreetMap's free service. Null if none of them finds one. (Not on the main thread.) */
+    /** A walking (or cycling) route: the downloaded area (Plus, or with no keys), then Mapbox, then TomTom, then OpenStreetMap's free service. Null if none of them finds one. (Not on the main thread.) */
     private fun findWalkRoute(from: LL, to: LL, bike: Boolean): WalkRoute? {
         val mb = hasMapbox; val tt = hasKey; val tok = mbToken; val key = apiKey
         var out: WalkRoute? = null
-        if (mb) out = try { WalkRoutes.mapbox(tok, from, to, bike) } catch (e: Exception) { null }
+        // the downloaded area first on Plus (no paid call) and when there are no keys (instead of OpenStreetMap's shared demo server)
+        if (Plus.offered || (!mb && !tt)) out = try { OfflineRouter.walk(ctx, from, to, bike) } catch (e: Throwable) { null }
+        if (out == null && mb) out = try { WalkRoutes.mapbox(tok, from, to, bike) } catch (e: Exception) { null }
         if (out == null && tt) out = try { WalkRoutes.tomtom(key, from, to, bike) } catch (e: Exception) { null }
         if (out == null) out = try { WalkRoutes.osm(from, to, bike) } catch (e: Exception) { null }
         return out?.takeIf { it.pts.size >= 2 }
@@ -4282,7 +4287,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (mbTrail.isEmpty() || Geo.dist(mbTrail.last(), p) > 15.0) { mbTrail.add(p); while (mbTrail.size > 5) mbTrail.removeAt(0) }
             if (Geo.dist(mbTrail.first(), p) > 600.0) { mbTrail.clear(); mbTrail.add(p) }
         }
-        if (routeHere || !online()) return osm
+        // Plus (the developer pays for every call): no paid lookup per stretch of road while the downloaded area or OpenStreetMap
+        // already has a limit; TomTom or Mapbox are asked only where it has none
+        if (routeHere || !online() || (Plus.offered && osm != null)) return osm
         val pick = limitPick()
         if (pick == "mapbox" || !hasKey || ttDown()) {
             // Mapbox picked as the source, or no TomTom key (or TomTom not working right now) but a Mapbox token: Mapbox matches your

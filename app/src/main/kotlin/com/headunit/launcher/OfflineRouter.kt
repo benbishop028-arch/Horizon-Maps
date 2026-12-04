@@ -972,6 +972,62 @@ object OfflineRouter {
     }
 
     /** A route inside one downloaded area (the folder [pd]). */
+    /**
+     * A walk or a ride planned on the phone from a downloaded area: no signal and no paid call. Null when no downloaded area holds
+     * both ends, or the engine finds no path (the caller then asks an online service). Blocking: off the main thread. Synchronized
+     * like [routes], as both use the one engine and it must never plan two at once.
+     */
+    @Synchronized
+    fun walk(ctx: Context, from: LL, to: LL, bike: Boolean): WalkRoute? = try { walkInner(ctx, from, to, bike) } catch (e: OutOfMemoryError) {
+        // (as for [routes]: the engine is reset, and the walk goes to the online services instead)
+        try { closeEngine() } catch (x: Throwable) { }
+        null
+    }
+
+    private fun walkInner(ctx: Context, from: LL, to: LL, bike: Boolean): WalkRoute? {
+        val area = areaFor(ctx, from, to)
+        val pd = when {
+            area != null -> packDir(ctx, area)
+            installedIds(ctx).isEmpty() && installed(ctx) -> dir(ctx)
+            else -> return null
+        }
+        if (!installedIn(pd)) return null
+        val locs = org.json.JSONArray()
+            .put(JSONObject().put("lat", from.lat).put("lon", from.lon))
+            .put(JSONObject().put("lat", to.lat).put("lon", to.lon))
+        val req = JSONObject().put("locations", locs).put("costing", if (bike) "bicycle" else "pedestrian")
+            .put("directions_options", JSONObject().put("units", "kilometers").put("language", "en-GB"))
+        val o = JSONObject(engine(pd).routeRaw(req.toString()))
+        val trip = o.optJSONObject("trip") ?: return null
+        val legs = trip.optJSONArray("legs") ?: return null
+        if (legs.length() == 0) return null
+        val leg = legs.getJSONObject(0)
+        val pts = decode6(leg.getString("shape"))
+        if (pts.size < 2) return null
+        val cum = DoubleArray(pts.size)
+        for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
+        val steps = ArrayList<WalkStep>()
+        val ms = leg.optJSONArray("maneuvers")
+        if (ms != null) for (i in 0 until ms.length()) {
+            val m = ms.getJSONObject(i)
+            val gi = m.optInt("begin_shape_index", 0).coerceIn(0, pts.size - 1)
+            // Valhalla's manoeuvre numbers: 1-3 start, 4-6 destination, 9-11 right, 12-13 U-turn, 14-16 left
+            val turn = when (m.optInt("type", 0)) {
+                1, 2, 3 -> "depart"; 4, 5, 6 -> "arrive"
+                9 -> "slight right"; 10 -> "right"; 11 -> "sharp right"
+                12, 13 -> "uturn"
+                14 -> "sharp left"; 15 -> "left"; 16 -> "slight left"
+                else -> "straight"
+            }
+            steps += WalkStep(cum[gi], m.optString("instruction"), turn)
+        }
+        val sum = trip.optJSONObject("summary")
+        val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
+        val len2 = if (len > 0) len else cum.last()
+        val secs = sum?.optDouble("time", 0.0) ?: 0.0
+        return WalkRoute(pts, steps, len2, if (secs > 0) secs else len2 / (if (bike) 4.2 else 1.3))
+    }
+
     private fun routeIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double): Route {
         if (!installedIn(pd)) throw IllegalStateException(L.t("No offline pack installed"))
         val locs = org.json.JSONArray()
