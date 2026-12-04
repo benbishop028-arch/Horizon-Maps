@@ -11,6 +11,10 @@ any key inside the app.
   in Cloudflare's cache, so most phones never reach TomTom. Nothing is logged. To change the time or grid, see
   `INCIDENT_TTL`, `GRID` and `MARGIN` at the top of that part of `worker.js`. Check TomTom's terms before raising the time.
 
+- **Fair use:** each install may make 1,500 requests a day that really reach TomTom (and 120 a minute), counted in the server's
+  memory (a soft limit: a restart clears it). Past that the server answers 429 until midnight UTC. Change `DAILY_LIMIT` and
+  `BURST_LIMIT` in `worker.js`. After changing the server, run `wrangler deploy` again.
+
 The keys never leave the server. The app only ever holds tokens that stop working within an hour.
 
 ## Setting it up (once)

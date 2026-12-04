@@ -203,8 +203,34 @@ function snapIncidentBox(q) {
   return [f(cLon - hLon), f(cLat - hLat), f(cLon + hLon), f(cLat + hLat)];
 }
 
+// ------------------------------------------------------------------ a fair-use limit for each subscriber
+//
+// One Plus subscriber can't use up the TomTom allowance for everyone else: each install gets this many requests that really reach
+// TomTom (answers shared from the incidents cache don't count) per day (UTC), and a burst limit for a runaway loop. It is kept in
+// this server's memory, so it is a soft limit: a restart of the server clears the counts, and a very busy day spread over several
+// of Cloudflare's data centres can go a little over. That is enough to stop one phone running up a bill; for exact counts it would
+// need Cloudflare's storage (Durable Objects), which needs setting up.
+const DAILY_LIMIT = 1500;       // requests to TomTom per install per day (an ordinary day is under 150)
+const BURST_LIMIT = 120;        // per install per minute
+const usage = new Map();        // install -> { day, n, minute, m }
+
+function overLimit(install) {
+  const now = Date.now();
+  const day = Math.floor(now / 86400000), minute = Math.floor(now / 60000);
+  let u = usage.get(install);
+  if (!u || u.day !== day) { u = { day, n: 0, minute, m: 0 }; usage.set(install, u); }
+  if (u.minute !== minute) { u.minute = minute; u.m = 0; }
+  if (u.n >= DAILY_LIMIT || u.m >= BURST_LIMIT) return true;
+  u.n++; u.m++;
+  // (old days are dropped now and then, so the table can't grow without end)
+  if (usage.size > 5000) for (const [k, v] of usage) if (v.day !== day) usage.delete(k);
+  return false;
+}
+
 async function tomtom(req, env, url, ctx) {
-  if (!await verify(env, req.headers.get("x-plus-session"))) return new Response("Not a Plus session", { status: 401 });
+  const sess = req.headers.get("x-plus-session");
+  if (!await verify(env, sess)) return new Response("Not a Plus session", { status: 401 });
+  const install = String(sess).split(".")[0];
   const path = url.pathname.slice("/tomtom/".length);
   if (!TOMTOM_PATHS.some(p => path.startsWith(p))) return new Response("Not allowed", { status: 403 });
   const q = new URLSearchParams(url.search);
@@ -226,6 +252,8 @@ async function tomtom(req, env, url, ctx) {
     }
   }
 
+  // (counted here: from this point the request goes to TomTom)
+  if (overLimit(install)) return new Response("Daily limit reached for this subscription. It resets at midnight UTC.", { status: 429, headers: { "retry-after": "3600" } });
   q.set("key", env.TOMTOM_KEY);
   const init = { method: req.method, headers };
   if (req.method !== "GET" && req.method !== "HEAD") init.body = await req.arrayBuffer();

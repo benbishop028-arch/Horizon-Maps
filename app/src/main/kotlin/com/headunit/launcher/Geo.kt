@@ -694,7 +694,43 @@ object TomTomRest {
         return if (secs > 0) arriveAtMs - (secs * 1000).toLong() else null
     }
 
+    /**
+     * Why the last traffic incident request was turned down (for the problem report), and how many in a row were. A third in a
+     * row pauses them for half an hour: on TomTom's dashboard a third of these requests failed, and each retry used up the key's
+     * allowance for nothing. The first good answer starts them again.
+     */
+    @Volatile var lastIncidentError: String? = null
+    @Volatile private var incidentFails = 0
+    @Volatile private var incidentsPausedUntil = 0L
+    /** TomTom refused the app's language for the incident words once: it goes without one from then on. */
+    @Volatile private var incidentLangRefused = false
+
     fun incidents(key: String, minLon: Double, minLat: Double, maxLon: Double, maxLat: Double): List<Incident> {
+        if (System.currentTimeMillis() < incidentsPausedUntil) throw IOException("Traffic incidents paused after repeated refusals: " + (lastIncidentError ?: ""))
+        val out = try { incidentsOnce(key, minLon, minLat, maxLon, maxLat, incidentLangRefused) }
+        catch (e: IOException) {
+            val m = e.message.orEmpty()
+            // a refusal that names the language is asked once more without it
+            val langIssue = m.startsWith("HTTP 4") && (m.contains("language", true) || m.contains("locale", true)) && !incidentLangRefused
+            if (langIssue) {
+                incidentLangRefused = true
+                try { incidentsOnce(key, minLon, minLat, maxLon, maxLat, true).also { lastIncidentError = null; incidentFails = 0 } }
+                catch (e2: IOException) { noteIncidentFailure(e2); throw e2 }
+            } else { noteIncidentFailure(e); throw e }
+        }
+        lastIncidentError = null; incidentFails = 0
+        return out
+    }
+
+    private fun noteIncidentFailure(e: IOException) {
+        val m = e.message.orEmpty()
+        // (only TomTom turning the request down counts: a lost signal is not a refusal)
+        if (!m.startsWith("HTTP 4")) return
+        lastIncidentError = m
+        if (++incidentFails >= 3) incidentsPausedUntil = System.currentTimeMillis() + 30 * 60_000L
+    }
+
+    private fun incidentsOnce(key: String, minLon: Double, minLat: Double, maxLon: Double, maxLat: Double, noLang: Boolean): List<Incident> {
         // the incident's words ("Police directing traffic") in the app's language where TomTom has it, English otherwise (desko1973,
         // #240: they came in English in Polish). Only languages TomTom's traffic service lists, as an unknown one could fail the request
         val ttLang = when (com.headunit.launcher.L.lang) {
@@ -702,7 +738,7 @@ object TomTomRest {
             "fr" -> "fr-FR"; "he" -> "he-IL"; "hu" -> "hu-HU"; "id" -> "id-ID"; "it" -> "it-IT"; "nb" -> "nb-NO"; "nl" -> "nl-NL"; "pl" -> "pl-PL"
             "pt" -> "pt-PT"; "ptbr" -> "pt-BR"; "ro" -> "ro-RO"; "ru" -> "ru-RU"; "sk" -> "sk-SK"; "sv" -> "sv-SE"; "tr" -> "tr-TR"; else -> "en-GB"
         }
-        val url0 = "$API/traffic/incidents/details?apiVersion=2&timeValidity=present&language=$ttLang&bbox=$minLon,$minLat,$maxLon,$maxLat"
+        val url0 = "$API/traffic/incidents/details?apiVersion=2&timeValidity=present" + (if (noLang) "" else "&language=$ttLang") + "&bbox=$minLon,$minLat,$maxLon,$maxLat"
         // (Horizon Maps Plus: through the key server, which adds the real key)
         val via = if (key == com.headunit.launcher.KeyServer.TT) com.headunit.launcher.KeyServer.tomtomVia("$url0&key=$key") else null
         val c = URL(via?.first ?: url0).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
