@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1154 — 4 Dec 2026
+
 ### Improved
 - A place's card and choosing a route, tidied up: the place's card says what and where the place is, how far and when you'd arrive, with Go as the big button and Save, Share and Start here as small buttons, and the map moves so you and the place both show above it. Choosing a route is one solid panel: the routes as rows (two the same are shown once), Leave and Stop as two small buttons that open their choices, and a ⋯ button with Favourite, Set as home or work, Save route, Send to car, Fly over route and Demo, each with its name. The countdown waits while one of these is open
 - Places nearby on the map: tapping Fuel, Food, Coffee, Parking or Toilets now zooms the map out to show you and the places found as numbered pins, with the list numbered to match. Tap a row to see its pin (tap again to go), or tap a pin to find its row. On an upright phone the list is in the bottom panel; on a route the pins show but the map keeps following you. Closing the list puts the map back on you
