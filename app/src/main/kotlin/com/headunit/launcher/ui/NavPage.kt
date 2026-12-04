@@ -4,6 +4,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import com.headunit.launcher.L
 
 import androidx.compose.animation.AnimatedVisibility
@@ -691,7 +692,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
         .panel(12.dp, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), c.surface)
         .pointerInput(Unit) {
             var dragged = 0f
-            androidx.compose.foundation.gestures.detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
+            detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
                 if (dragged < -40f) tall = true else if (dragged > 40f) tall = false
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
