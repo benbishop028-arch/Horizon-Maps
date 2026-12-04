@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,8 +109,13 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val sub = listOf(kindName, h.area.ifBlank { h.place.sub.substringBefore(',') }).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                    // what it is (a petrol station, or the land: woodland, a park...) and where, then how far and when you'd get there
+                    val what = kindName.ifBlank { if (dropped) "" else h.land }
+                    val sub = listOf(what, h.area.ifBlank { h.place.sub.substringBefore(',') }).filter { it.isNotBlank() }.distinct().joinToString(" · ")
                     if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                    if (h.distM >= 0) Text(if (h.etaSecs > 0 && !driving) L.t("{0} · arrive {1}", Geo.fmtDist(h.distM, engine.imperial),
+                            com.headunit.launcher.Clock.format().format(java.util.Date(System.currentTimeMillis() + (h.etaSecs * 1000).toLong())))
+                        else L.t("{0} away", Geo.fmtDist(h.distM, engine.imperial)), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val st = d?.hours?.let { com.headunit.launcher.OpeningHours.state(it) }
                     if (st != null) Row(Modifier.padding(top = 4.dp)) {
                         Text(if (st.first) L.t("Open now") else L.t("Closed"), color = if (st.first) Good else Bad, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -149,13 +155,17 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 val bikeSecs = remember(h.place, driving) { if (driving || engine.isCar || !onPhone) null else engine.walkEstimateSecs(h.place.pos, bike = true) }
                 // (the picture says "walk" or "cycle", so only the time is written, under it: side by side, three buttons across a
                 // phone cut the time short)
+                // (smaller than Go: the time with its picture, and "Walk" or "Cycle" under it)
                 for ((secs, bike) in listOf(walkSecs to false, bikeSecs to true)) if (secs != null) Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile)
-                        .pressClick { engine.here = null; engine.walkTo(h.place.pos, h.place.name, bike = bike) }.padding(horizontal = 6.dp, vertical = 4.dp),
+                        .pressClick { engine.here = null; engine.walkTo(h.place.pos, h.place.name, bike = bike) }.padding(horizontal = 6.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(if (bike) Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsWalk, L.t(if (bike) "Cycle" else "Walk"), tint = c.text, modifier = Modifier.size(18.dp))
-                    Text("~" + Geo.fmtDur(secs), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (bike) Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsWalk, null, tint = c.text, modifier = Modifier.size(16.dp))
+                        Text(Geo.fmtDur(secs), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 3.dp))
+                    }
+                    Text(L.t(if (bike) "Cycle" else "Walk"), color = c.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (driving) Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { engine.hereGo(true) }.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -173,7 +183,8 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
             // the name box shown after tapping the star (Xundey, #249): filled in with the place's name; Done keeps what's typed,
             // and ignoring it keeps the place's own name, as before
             var naming by remember(h.place) { mutableStateOf<String?>(null) }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // (small chips in one line, not a row of big round buttons: the card is shorter, so more of the map shows)
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 6.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundAction(if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder, L.t("Save"), if (saved) Color(0xFFFFC83D) else c.text) {
                     saved = engine.hereSave()
                     // just saved: a box to name it straight away (not while moving: no typing while driving)
@@ -223,12 +234,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 if (addr.isNotBlank() && !dropped) DetailLine(Icons.Rounded.Place, addr)
                 val hrs = d?.hours?.let { com.headunit.launcher.OpeningHours.pretty(it) }.orEmpty()
                 if (hrs.isNotBlank()) DetailLine(Icons.Rounded.Schedule, hrs)
-                if (h.distM >= 0) {
-                    val arrive = if (h.etaSecs > 0) L.t("{0} · arrive {1}", Geo.fmtDist(h.distM, engine.imperial),
-                        com.headunit.launcher.Clock.format().format(java.util.Date(System.currentTimeMillis() + (h.etaSecs * 1000).toLong())))
-                        else L.t("{0} away", Geo.fmtDist(h.distM, engine.imperial))
-                    DetailLine(Icons.Rounded.NearMe, arrive)
-                }
+                // (how far and when you'd arrive are under the name now)
                 if (h.fuelPrice.isNotBlank()) HighlightLine(Icons.Rounded.LocalGasStation, Color(0xFFEA4335), L.t("Fuel"), h.fuelPrice)
                 if (!d?.plugs.isNullOrEmpty()) HighlightLine(Icons.Rounded.EvStation, Color(0xFF34A853), L.t("Charger"), d!!.plugs.joinToString(" · "))
                 if (dropped && h.land.isNotBlank()) DetailLine(landIcon(h.landClass, false), h.land)
@@ -240,11 +246,11 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
 @Composable
 private fun RoundAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
     val c = LocalVw.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(14.dp)).pressClick(onClick).padding(4.dp)) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = tint, modifier = Modifier.size(21.dp))
-        }
-        Text(label, color = c.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).widthIn(max = 72.dp))
+    // a chip: the picture and its word side by side (still a good size to tap: 40 dp high)
+    Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).pressClick(onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Text(label, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
 }
 

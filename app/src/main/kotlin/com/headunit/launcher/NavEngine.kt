@@ -6681,6 +6681,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val p = place.pos
         val dist = fix?.pos?.let { Geo.dist(it, p) } ?: -1.0
         here = HereCard(place, true, distM = dist)
+        // (a place tapped on the map too: the map moves so it isn't left under the card; not on a route, which keeps following you)
+        if (!isCar && route == null) { following = false; focusPlace = p; focusUntil = android.os.SystemClock.uptimeMillis() + 4_000L; requestFocus() }
         scope.launch {
             val token = mbToken
             val dropped = place.name == "Dropped pin" || place.name == L.t("Dropped pin")
@@ -6779,7 +6781,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             l = nl; t = nt; r = nr; b = nb
         }
         try {
-            map.centreIn(p, l.toDouble(), t.toDouble(), (1f - r).toDouble(), (1f - b).toDouble())
+            // you and the place both, when it's near enough to show the two together (within 25 km); further, the place close in
+            val you = fix?.pos
+            if (you != null && Geo.dist(you, p) in 60.0..25_000.0)
+                map.fitFrac(listOf(you, p), l + 0.08, t + 0.08, 1.0 - r + 0.08, 1.0 - b + 0.08)
+            else map.centreIn(p, l.toDouble(), t.toDouble(), (1f - r).toDouble(), (1f - b).toDouble())
             map.highlightPlace(p)
         } catch (e: Exception) { }
     }
