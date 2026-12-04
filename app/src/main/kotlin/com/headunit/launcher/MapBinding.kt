@@ -2014,7 +2014,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val text = Expression.fromRaw("[\"step\",[\"zoom\"],\"\",15.5,[\"get\",\"name\"]]")
             val l = SymbolLayer("dl-poi-icons", "dl-streets").sourceLayer("poi_label").inSlot(TOP)
                 .iconImage(icon).iconAllowOverlap(false).iconIgnorePlacement(false).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
-                .iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 10.5 to 0.42, 12 to 0.5, 15 to 0.7, 18 to 0.85))
+                .iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 10.5 to 0.8, 12 to 0.9, 15 to 1.3, 18 to 1.5))
                 .textField(text).textFont(listOf("DIN Pro Medium", "Arial Unicode MS Regular")).textSize(12.0).textColor("#FFFFFF").textHaloColor("rgba(0,0,0,0.7)").textHaloWidth(1.4).textEmissiveStrength(1.0)
                 .textAnchor(TextAnchor.TOP).textOffset(listOf(0.0, 1.3)).textOptional(true).textMaxWidth(8.0)
                 .minZoom(10.5)
