@@ -7733,9 +7733,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             } ?: laneNote
             // for the feedback report: the roundabout ahead as the route data gives it (the exit number and the roads' compass bearings),
             // so a wrong exit can be traced to the data or the app (#589)
-            if (cur.maneuver.uppercase().startsWith("ROUNDABOUT")) rbNote = "Roundabout ahead (${provider.ifBlank { "offline" }}): ${cur.maneuver}, exit ${cur.roundExit}, " +
+            if (cur.off != rbNoteFor && cur.maneuver.uppercase().startsWith("ROUNDABOUT")) rbNoteFor = cur.off
+                .also { rbNote = "Last roundabout ahead (${provider.ifBlank { "offline" }}): ${cur.maneuver}, exit ${cur.roundExit}, " +
                 "way in ${Math.round(cur.rbIn)}, way out ${Math.round(cur.rbOut)}, other roads ${cur.rbExits.joinToString(" ") { Math.round(it).toString() }.ifBlank { "none" }}, " +
-                "traffic goes ${if (roundaboutClockwise) "clockwise" else "anticlockwise"} (${detectedCountry.ifBlank { "country unknown" }})"
+                "traffic goes ${if (roundaboutClockwise) "clockwise" else "anticlockwise"} (${detectedCountry.ifBlank { "country unknown" }})" }
             val laneSec = realSec
             val laneAdv = laneSec?.let { Geo.laneAdvice(it, cur.maneuver) }
             val laneMove = laneSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
@@ -9731,8 +9732,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var hdProfile: List<Pair<Double, List<Double>>> = emptyList()
     /** The last lane list shown, as the route data gave it (for the feedback report). */
     var laneNote = ""
+        private set
+    /** The last roundabout ahead, as the route data gave it (for the feedback report, #589). */
     var rbNote = ""
         private set
+    /** (the roundabout [rbNote] was written for, so it isn't rebuilt every second on the way to it) */
+    private var rbNoteFor = -1.0
     /** What the last look for the real lanes found (for Demo mode and the feedback report). */
     var laneDiag = ""
         private set

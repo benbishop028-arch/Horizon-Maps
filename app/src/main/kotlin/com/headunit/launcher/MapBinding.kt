@@ -1389,6 +1389,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The 3D beacons are on the map (the flat pictures are the backup if the map can't load the model). */
     private var beacon3dOn = false
     private var beaconBroken = false
+    /** The spots the 3D beacons were last sent for. */
+    private var beaconsSent: List<Pair<LL, Double>>? = null
 
     /** Stop signs on the route (from OpenStreetMap), drawn as small red octagon badges standing at the junction. */
     private var stopSigns: List<LL> = emptyList()
@@ -1457,7 +1459,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 src("dl-zebras")?.featureCollection(FeatureCollection.fromFeatures(zebraFeats()))
                 src("dl-beacons")?.featureCollection(FeatureCollection.fromFeatures(beaconFeats()))
             } catch (e: Throwable) { }
-            if (beacon3dOn) try { style?.setStyleSourceProperty("dl-beacon3d", "models", beaconModels()) } catch (e: Throwable) { }
+            // (the models are sent again only when the beacons' spots change: each send makes the map load them all again)
+            if (beacon3dOn) { val spots = beaconSpots(); if (spots != beaconsSent) try { beaconsSent = spots; style?.setStyleSourceProperty("dl-beacon3d", "models", beaconModels()) } catch (e: Throwable) { } }
         }
     }
 
@@ -2945,9 +2948,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val props = HashMap<String, Value>()
             props["type"] = Value("model")
             props["models"] = beaconModels()
+            beaconsSent = beaconSpots()
             st.addStyleSource("dl-beacon3d", Value(props))
             addL(st, ModelLayer("dl-beacon3d-l", "dl-beacon3d").modelType(ModelType.COMMON_3D).modelScale(listOf(BEACON3D_SCALE, BEACON3D_SCALE, BEACON3D_SCALE))
-                .modelCastShadows(false).modelReceiveShadows(false).modelEmissiveStrength(0.5).minZoom(15.0))
+                .modelCastShadows(false).modelReceiveShadows(false).modelEmissiveStrength(0.5).minZoom(14.0))
             beacon3dOn = st.styleLayerExists("dl-beacon3d-l")
             if (beacon3dOn) st.getLayer("dl-beacon")?.visibility(Visibility.NONE)
         } catch (e: Throwable) { beacon3dOn = false; android.util.Log.w("MapBinding", "3D beacons: ${e.message}") }
