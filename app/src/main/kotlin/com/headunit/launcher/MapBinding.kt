@@ -1346,7 +1346,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     // (one picture with both beacons, at the crossing itself: see beaconBitmap)
-    private fun beaconFeats(): List<Feature> = crossings.filter { it.third }.map { (p, _, _) -> Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)) }
+    // (one pair of beacons for crossings close together: a junction or a dual carriageway has a crossing on each arm, and their pairs
+    // piled up into five or six poles; the stripes are still painted on every crossing)
+    private fun beaconFeats(): List<Feature> {
+        val kept = ArrayList<LL>()
+        for ((p, _, zebra) in crossings) if (zebra && kept.none { Geo.dist(it, p) < 30.0 }) kept += p
+        return kept.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    }
 
     /** Stop signs on the route (from OpenStreetMap), drawn as small red octagon badges standing at the junction. */
     private var stopSigns: List<LL> = emptyList()
@@ -2014,7 +2020,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val text = Expression.fromRaw("[\"step\",[\"zoom\"],\"\",15.5,[\"get\",\"name\"]]")
             val l = SymbolLayer("dl-poi-icons", "dl-streets").sourceLayer("poi_label").inSlot(TOP)
                 .iconImage(icon).iconAllowOverlap(false).iconIgnorePlacement(false).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
-                .iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 10.5 to 0.8, 12 to 0.9, 15 to 1.3, 18 to 1.5))
+                .iconEmissiveStrength(1.0)
+                // (sized like the other signs, from the app's own screen scale: a fixed picture size came out far bigger on a head
+                // unit's low-density screen than on a phone, where it was right)
+                .iconSize(sized("dl-poi-icons") { signSize("dl-poi-fuel", SIGN_POI, routeMin = false) })
                 .textField(text).textFont(listOf("DIN Pro Medium", "Arial Unicode MS Regular")).textSize(12.0).textColor("#FFFFFF").textHaloColor("rgba(0,0,0,0.7)").textHaloWidth(1.4).textEmissiveStrength(1.0)
                 .textAnchor(TextAnchor.TOP).textOffset(listOf(0.0, 1.3)).textOptional(true).textMaxWidth(8.0)
                 .minZoom(10.5)
@@ -3424,6 +3433,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The beacon pair's width (both poles), in the app's units: the globes about 9 units across, the poles about 45 apart. */
     private val SIGN_BEACON = 56.0
     private val SIGN_FAV = 36.0
+    /** The petrol, charger and car park icons' width, in the app's units. */
+    private val SIGN_POI = 38.0
     /** Each sign layer and how its size is worked out, so they can all be resized when the screen's scale changes. */
     private val signLayers = LinkedHashMap<String, () -> Expression>()
     private fun sized(layerId: String, f: () -> Expression): Expression { signLayers[layerId] = f; return f() }
