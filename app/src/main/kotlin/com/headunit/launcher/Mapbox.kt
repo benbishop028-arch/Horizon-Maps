@@ -610,6 +610,15 @@ object MapboxRest {
         val apiLen = r.optDouble("distance", total).takeIf { it > 0 } ?: total
         // Mapbox's distances and the line's own differ by a few metres: offsets are scaled onto the line
         val k = if (apiLen > 0) total / apiLen else 1.0
+        // the compass heading of the route's own line from [off] to [ahead] metres on (null when the line is too short there)
+        fun lineHeading(off: Double, ahead: Double): Double? {
+            if (pts.size < 2) return null
+            var i = 0
+            while (i < pts.size - 1 && cum[i] < off) i++
+            var j = i
+            while (j < pts.size - 1 && cum[j] < off + ahead) j++
+            return if (Geo.dist(pts[i], pts[j]) < 8.0) null else Geo.bearing(pts[i], pts[j])
+        }
         val steps = ArrayList<Step>()
         val laneSecs = ArrayList<LaneSec>()
         val sevList = ArrayList<Int>()
@@ -656,7 +665,10 @@ object MapboxRest {
                         val outI = x.optInt("out", -1); val inI = x.optInt("in", -1)
                         if (b != null && outI in 0 until b.length()) {
                             for (bi in 0 until b.length()) if (bi != outI && bi != inI) rbOthers += b.getDouble(bi)
-                            steps[rbIdx] = steps[rbIdx].copy(rbOut = b.getDouble(outI), rbExits = rbOthers.toList())
+                            // the exit's way out is the route's own line 30 m past the exit, not the exit road's bearing at the junction: where
+                            // the road leaves the ring at an angle and bends away, the picture pointed somewhere else than the line on the
+                            // map goes (fahadfadi, #589)
+                            steps[rbIdx] = steps[rbIdx].copy(rbOut = lineHeading(at, 30.0) ?: b.getDouble(outI), rbExits = rbOthers.toList())
                         }
                         rbIdx = -1
                     }

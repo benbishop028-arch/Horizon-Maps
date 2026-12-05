@@ -9,6 +9,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Walking and cycling routes: planned on your phone from the downloaded map when you have one, so they work with no signal and no longer wait on an online service (Plus, or when no keys are set up); the online services are still the backup.
 
 ### Fixed
+- Roundabout exit arrow: on the turn card it now points the way the route line leaves the roundabout, not the way the exit road happens to point at the junction, so it matches the route shown on the map (Mapbox routes; thanks to fahadfadi, #589).
 - Turn card: the small arrow for the turn after the next now follows the Turn arrow size setting and is a little bigger by default, on the phone, head unit and Android Auto (thanks to fahadfadi, #589).
 - Petrol, charger and car park icons on a head unit: they came out far bigger than on a phone; they now follow the screen's size setting like the other signs on the map.
 - Belisha beacons: crossings close together (both sides of a junction or a dual carriageway) no longer pile up five or six poles; one pair is shown for the group.
