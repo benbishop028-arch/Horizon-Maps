@@ -195,6 +195,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (modelShape == "own") { ownFailed = true; ownFailedStamp = ownStamp; ownFailReason = (e.message ?: "").take(120); onOwnModelFailed?.invoke(ownFailReason) } else modelBroken = true
                 modelWanted = false; reinstall()
             }
+            // the 3D beacon model couldn't be loaded: the flat pictures of them instead (until the app is restarted)
+            else if (beacon3dOn && e.sourceId == "dl-beacon3d") main0.post {
+                beaconBroken = true; beacon3dOn = false
+                try { layer("dl-beacon")?.visibility(vis(true)); layer("dl-beacon3d-l")?.visibility(vis(false)) } catch (x: Throwable) { }
+            }
             // a piece of Mapbox's map itself (not one of the app's extras, like traffic) couldn't be loaded
             else if ((e.type == MapLoadingErrorType.TILE || e.type == MapLoadingErrorType.SOURCE) && !(e.sourceId ?: "").startsWith("dl-")) {
                 lastTileError = "${e.sourceId ?: "?"}: ${e.message}".take(140)
@@ -1348,11 +1353,42 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // (one picture with both beacons, at the crossing itself: see beaconBitmap)
     // (one pair of beacons for crossings close together: a junction or a dual carriageway has a crossing on each arm, and their pairs
     // piled up into five or six poles; the stripes are still painted on every crossing)
-    private fun beaconFeats(): List<Feature> {
-        val kept = ArrayList<LL>()
-        for ((p, _, zebra) in crossings) if (zebra && kept.none { Geo.dist(it, p) < 30.0 }) kept += p
-        return kept.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    private fun beaconSpots(): List<Pair<LL, Double>> {
+        val kept = ArrayList<Pair<LL, Double>>()
+        for ((p, b, zebra) in crossings) if (zebra && kept.none { Geo.dist(it.first, p) < 30.0 }) kept += p to b
+        return kept
     }
+    private fun beaconFeats(): List<Feature> = beaconSpots().map { (p, _) -> Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)) }
+
+    /** The 3D beacons: a pole on each kerb, 5 m either side of the crossing's middle across the road (the most 60 crossings, so a busy town stays light). */
+    private fun beaconModels(): Value {
+        val models = HashMap<String, Value>()
+        for ((i, spot) in beaconSpots().take(60).withIndex()) {
+            val (p, b) = spot
+            for ((k, turn) in listOf(90.0, -90.0).withIndex()) {
+                val r = Math.toRadians(b + turn)
+                val lat = p.lat + 5.0 * Math.cos(r) / 111320.0
+                val lon = p.lon + 5.0 * Math.sin(r) / (111320.0 * Math.cos(Math.toRadians(p.lat)).coerceAtLeast(0.2))
+                val m = HashMap<String, Value>()
+                m["uri"] = Value("asset://models/beacon.glb")
+                m["position"] = Value(listOf(Value(lon), Value(lat)))
+                m["orientation"] = Value(listOf(Value(0.0), Value(0.0), Value(0.0)))
+                models["b${i}_$k"] = Value(m)
+            }
+        }
+        // (never empty: a model source with no models may be refused, which would leave the flat pictures on; this one sits far out at sea)
+        if (models.isEmpty()) {
+            val m = HashMap<String, Value>()
+            m["uri"] = Value("asset://models/beacon.glb")
+            m["position"] = Value(listOf(Value(0.0), Value(0.0)))
+            m["orientation"] = Value(listOf(Value(0.0), Value(0.0), Value(0.0)))
+            models["none"] = Value(m)
+        }
+        return Value(models)
+    }
+    /** The 3D beacons are on the map (the flat pictures are the backup if the map can't load the model). */
+    private var beacon3dOn = false
+    private var beaconBroken = false
 
     /** Stop signs on the route (from OpenStreetMap), drawn as small red octagon badges standing at the junction. */
     private var stopSigns: List<LL> = emptyList()
@@ -1421,6 +1457,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 src("dl-zebras")?.featureCollection(FeatureCollection.fromFeatures(zebraFeats()))
                 src("dl-beacons")?.featureCollection(FeatureCollection.fromFeatures(beaconFeats()))
             } catch (e: Throwable) { }
+            if (beacon3dOn) try { style?.setStyleSourceProperty("dl-beacon3d", "models", beaconModels()) } catch (e: Throwable) { }
         }
     }
 
@@ -2901,6 +2938,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // phone screen, where the picture is shrunk to the screen's density, so they seemed to be missing, #427. Both poles in one
             // picture, short and set apart, #481.)
             .iconSize(sized("dl-beacon") { signSize("dl-beacon", SIGN_BEACON, fallbackW = 120f, routeMin = false) }).iconEmissiveStrength(1.0).minZoom(14.0))
+        // the same beacons as real 3D models (a striped pole with an amber globe), a pole on each kerb; the flat picture above is hidden
+        // while they show, and comes back if the map can't load the model
+        beacon3dOn = false
+        if (!beaconBroken) try {
+            val props = HashMap<String, Value>()
+            props["type"] = Value("model")
+            props["models"] = beaconModels()
+            st.addStyleSource("dl-beacon3d", Value(props))
+            addL(st, ModelLayer("dl-beacon3d-l", "dl-beacon3d").modelType(ModelType.COMMON_3D).modelScale(listOf(BEACON3D_SCALE, BEACON3D_SCALE, BEACON3D_SCALE))
+                .modelCastShadows(false).modelReceiveShadows(false).modelEmissiveStrength(0.5).minZoom(15.0))
+            beacon3dOn = st.styleLayerExists("dl-beacon3d-l")
+            if (beacon3dOn) st.getLayer("dl-beacon")?.visibility(Visibility.NONE)
+        } catch (e: Throwable) { beacon3dOn = false; android.util.Log.w("MapBinding", "3D beacons: ${e.message}") }
         // speed bumps and raised tables on the active route, from the same OpenStreetMap data as the warnings
         addImg(st, "dl-bump", speedBumpBitmap())
         addS(st, GeoJsonSource.Builder("dl-bumps").featureCollection(FeatureCollection.fromFeatures(speedBumpFeats())).build())
@@ -3435,6 +3485,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val SIGN_FAV = 36.0
     /** The petrol, charger and car park icons' width, in the app's units. */
     private val SIGN_POI = 38.0
+    /** How much bigger than real life the 3D beacons are drawn (the model is a 2 m pole), so they can be seen from driving zoom. */
+    private val BEACON3D_SCALE = 1.6
     /** Each sign layer and how its size is worked out, so they can all be resized when the screen's scale changes. */
     private val signLayers = LinkedHashMap<String, () -> Expression>()
     private fun sized(layerId: String, f: () -> Expression): Expression { signLayers[layerId] = f; return f() }
