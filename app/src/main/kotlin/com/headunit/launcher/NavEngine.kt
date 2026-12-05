@@ -2050,6 +2050,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try { append(SessionWatch.report(ctx)) } catch (e: Exception) { }
             if (laneDiag.isNotBlank()) appendLine(laneDiag)
             if (laneNote.isNotBlank()) appendLine(laneNote)
+            if (rbNote.isNotBlank()) appendLine(rbNote)
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
             if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen} · ${CarDiag.shift}")
             if (CarDiag.cluster.isNotBlank()) appendLine("Driver's display: ${CarDiag.cluster}")
@@ -7730,6 +7731,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 "Lanes for the next turn (${provider.ifBlank { "offline" }}, ${Math.round(s0.off - cur.off)} to ${Math.round(s0.end - cur.off)} m from it): " +
                     s0.lanes.joinToString(" | ") { ln -> ln.dirs.joinToString("+") { it.lowercase() } + (ln.follow?.let { f -> " (use: ${f.lowercase()})" } ?: "") }
             } ?: laneNote
+            // for the feedback report: the roundabout ahead as the route data gives it (the exit number and the roads' compass bearings),
+            // so a wrong exit can be traced to the data or the app (#589)
+            if (cur.maneuver.uppercase().startsWith("ROUNDABOUT")) rbNote = "Roundabout ahead (${provider.ifBlank { "offline" }}): ${cur.maneuver}, exit ${cur.roundExit}, " +
+                "way in ${Math.round(cur.rbIn)}, way out ${Math.round(cur.rbOut)}, other roads ${cur.rbExits.joinToString(" ") { Math.round(it).toString() }.ifBlank { "none" }}, " +
+                "traffic goes ${if (roundaboutClockwise) "clockwise" else "anticlockwise"} (${detectedCountry.ifBlank { "country unknown" }})"
             val laneSec = realSec
             val laneAdv = laneSec?.let { Geo.laneAdvice(it, cur.maneuver) }
             val laneMove = laneSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
@@ -9725,6 +9731,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var hdProfile: List<Pair<Double, List<Double>>> = emptyList()
     /** The last lane list shown, as the route data gave it (for the feedback report). */
     var laneNote = ""
+    var rbNote = ""
         private set
     /** What the last look for the real lanes found (for Demo mode and the feedback report). */
     var laneDiag = ""

@@ -27,6 +27,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Road name: the town or district now goes on a second, smaller line under the street name, so long street names aren't cut short. A new switch, Settings > Screen & sizes > Full turn card when the turn is far off, keeps the full two-line turn card (distance and exit on top, road underneath) the whole way instead of one slim line (thanks to desko1973, #574)
 
 ### Fixed
+- Turn card: the small arrow for the turn after the next now follows the Turn arrow size setting and is a little bigger by default, on the phone, head unit and Android Auto (thanks to fahadfadi, #589).
 - Petrol, charger and car park icons on a head unit: they came out far bigger than on a phone; they now follow the screen's size setting like the other signs on the map.
 - Belisha beacons: crossings close together (both sides of a junction or a dual carriageway) no longer pile up five or six poles; one pair is shown for the group.
 - Voice search on the car screen: the delay after saying a place is shorter. The microphone now decides you've finished after a shorter pause, and when a search has to be asked again beyond your search country, the first results show straight away instead of waiting for the second round (thanks to nonoclub, #584)
