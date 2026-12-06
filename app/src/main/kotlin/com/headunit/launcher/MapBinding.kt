@@ -3352,19 +3352,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // dusk and dawn on TomTom's map: the night look, but lighter and a touch violet, as Mapbox's evening light is
         val dusk = freshNight && lightPreset in setOf("dusk", "dawn")
         fun fn(old: String, new: String, duskV: String = new) = if (freshNight) (if (dusk) duskV else new) else old
-        val land = th(own["land"] ?: if (dark) nt("#2D3358", fn("#303D55", "#222A3B", "#3A3E5C")) else fd("#F4F2EE", "#EEEDE8"))
+        val land = th(own["land"] ?: if (dark) nt("#2D3358", fn("#303D55", "#212831", "#262E44")) else fd("#F4F2EE", "#EEEDE8"))
         val water = th(own["water"] ?: if (dark) "#2A6682" else fd("#AADAF5", "#B6DDF5"))
         val park = th(own["green"] ?: if (dark) "#2E5C5E" else fd("#CDEBC4", "#B8DEA3"))
-        val bld = th(own["buildings"] ?: if (dark) nt("#454C78", fn("#495874", "#353E54", "#4B4F70")) else fd("#E7E5E1", "#E6DCCD"))
+        val bld = th(own["buildings"] ?: if (dark) nt("#454C78", fn("#495874", "#33384A", "#474859")) else fd("#E7E5E1", "#E6DCCD"))
         // (by day the original made road fills 20% darker after painting them white: #CCCCCC)
-        val roadFill = th(own["roads"] ?: if (dark) nt("#464E7C", fn("#4A5B78", "#4D5872", "#6C7196")) else fd("#CCCCCC", "#C5CDDA"))
-        val roadCase = th(if (dark) nt("#262B4B", fn("#293448", "#3A4459", "#4F5376")) else fd("#DCDAD5", "#AFB9C9"))
+        val roadFill = th(own["roads"] ?: if (dark) nt("#464E7C", fn("#4A5B78", "#4B5163", "#5A5F76")) else fd("#CCCCCC", "#C5CDDA"))
+        val roadCase = th(if (dark) nt("#262B4B", fn("#293448", "#3A3F4E", "#464A5E")) else fd("#DCDAD5", "#AFB9C9"))
         val hwyFill = th(own["main"] ?: if (dark) nt("#5E67A0", fn("#63779B", "#76829C", "#8A8FB4")) else fd("#CCCCCC", "#F4D58F"))
         val hwyCase = th(if (dark) nt("#2B3052", fn("#2E394F", "#4C566C", "#5E6286")) else fd("#CFCCC6", "#D9B666"))
         // main roads that aren't motorways (TomTom's map only, in the fresh colours): pale cream by day
         val fresh = freshDay || freshNight
-        val mainFill = own["main"] ?: if (dark) (if (dusk) "#7C81A6" else "#5D6884") else "#A9B5C8"
-        val mainCase = if (dark) (if (dusk) "#585C80" else "#424C62") else "#95A1B5"
+        val mainFill = own["main"] ?: if (dark) (if (dusk) "#686D84" else "#575D70") else "#A9B5C8"
+        val mainCase = if (dark) (if (dusk) "#4C5064" else "#40455A") else "#95A1B5"
         val mainWords = listOf("primary", "secondary")
         val tt = isTomTomMap()
         fun lulcColour(key: String): String = when {
@@ -3401,7 +3401,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
         val rail = th(if (dark) nt("#454C70", "#48566D") else "#D2D0CB")
         val text = th(if (dark) nt("#C9CEE8", "#CBD5E6") else "#5F6368")
-        val halo = th(if (dark) nt("#2D3358", fn("#303D55", "#222A3B", "#3A3E5C")) else "#FFFFFF")
+        val halo = th(if (dark) nt("#2D3358", fn("#303D55", "#212831", "#262E44")) else "#FFFFFF")
         val roadText = th(if (dark) nt("#D3D8F0", "#D5DFEE") else "#3E4459")
         val roadHalo = th(if (dark) nt("#252A48", "#283245") else "#F4F6FB")
         val parkWords = listOf("park", "green", "forest", "wood", "grass", "vegetation", "nature", "garden", "golf", "cemetery", "recreation", "pitch", "meadow", "scrub", "farm")
@@ -3409,8 +3409,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val hwyWords = listOf("motorway", "trunk", "highway", "freeway", "expressway")
         val greenKinds = "[\"grass\",\"wood\",\"forest\",\"park\",\"garden\",\"meadow\",\"scrub\",\"heath\",\"farmland\",\"farm\",\"orchard\",\"vineyard\",\"recreation_ground\",\"recreation\",\"pitch\",\"golf_course\",\"golf\",\"cemetery\",\"nature_reserve\",\"village_green\",\"allotments\",\"common\",\"grassland\",\"tree\",\"trees\",\"wetland\",\"playground\",\"sports_centre\",\"green\"]"
         val greenByClass = Expression.fromRaw("[\"match\",[\"downcase\",[\"to-string\",[\"coalesce\",[\"get\",\"class\"],[\"get\",\"subclass\"],[\"get\",\"kind\"],[\"get\",\"type\"],\"\"]]],$greenKinds,\"$park\",\"$land\"]")
-        val cols = (if (dusk) listOf("#494D6D", "#4F5375", "#565A7E", "#5E6288")
-            else if (freshNight) listOf("#343D53", "#3A445C", "#414C66", "#495571") else if (freshDay) listOf("#EFE7DC", "#EAE1D4", "#E4DACC", "#DDD2C3")
+        val cols = (if (dusk) listOf("#45465A", "#4A4B5F", "#504F64", "#57566A")
+            else if (freshNight) listOf("#303544", "#353A4A", "#3B4051", "#424759") else if (freshDay) listOf("#EFE7DC", "#EAE1D4", "#E4DACC", "#DDD2C3")
             else if (dark) (if (slate) listOf("#404F6C", "#495A7A", "#56688A", "#64779B") else listOf("#3C4370", "#454C7E", "#51598F", "#5F68A0")) else listOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF")).map { th(it) }
         val extColour = Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"case\",[\"has\",\"render_height\"],[\"to-number\",[\"get\",\"render_height\"]],[\"has\",\"height\"],[\"to-number\",[\"get\",\"height\"]],10],0,\"${cols[0]}\",20,\"${cols[1]}\",60,\"${cols[2]}\",150,\"${cols[3]}\"]")
         fun set(id: String, prop: String, v: Value) { try { st.setStyleLayerProperty(id, prop, v) } catch (e: Throwable) { } }
@@ -3438,6 +3438,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     tt && key.contains("lulc") && listOf("parking", "driving", "sport").any { key.contains(it) } -> set(id, "fill-color", lulcColour(key))
                     // (the towns' ground: at night TomTom's is nearly black, which showed between every house)
                     tt && key.contains("lulc") && key.contains("built") -> set(id, "fill-color", land)
+                    // (by day TomTom's own area colours are kept, as they look right; at night each is moved to the matching one)
+                    tt && key.contains("lulc") && !dark -> Unit
                     tt && key.contains("lulc") -> {
                         val orig = ttFillOrig[id] ?: try { st.getStyleLayerProperty(id, "fill-color").value.toJson() } catch (e: Throwable) { null }?.also { ttFillOrig[id] = it }
                         val v = orig?.let { o -> try { Value.fromJson(recolourJson(o) { c -> lulcByColour(c) }).value } catch (e: Throwable) { null } }
@@ -3501,13 +3503,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * Every colour in a style value's JSON ("#8BC34A", "rgba(...)", "hsl(...)") replaced by [map]'s colour for it (given as
      * hue 0-360, saturation and lightness 0-1), its see-through part kept.
      */
-    private fun recolourJson(json: String, map: (FloatArray) -> String): String =
-        Regex("\"(#[0-9a-fA-F]{3,8}|rgba?\\([^)]*\\)|hsla?\\([^)]*\\))\"").replace(json) { m ->
+    private fun recolourJson(json0: String, map: (FloatArray) -> String): String {
+        // (colours can also be written as expressions, ["rgba", 24, 24, 32, 1] or ["hsl", 230, 15, 10]: made into strings first)
+        val json = Regex("\\[\\s*\"(rgba?|hsla?)\"\\s*,\\s*([-0-9.eE]+)\\s*,\\s*([-0-9.eE]+)\\s*,\\s*([-0-9.eE]+)\\s*(?:,\\s*([-0-9.eE]+)\\s*)?\\]").replace(json0) { m ->
+            val f = m.groupValues[1]; val a = m.groupValues[5].ifEmpty { "1" }
+            if (f.startsWith("hsl")) "\"hsla(${m.groupValues[2]},${m.groupValues[3]}%,${m.groupValues[4]}%,$a)\""
+            else "\"rgba(${m.groupValues[2]},${m.groupValues[3]},${m.groupValues[4]},$a)\""
+        }
+        return Regex("\"(#[0-9a-fA-F]{3,8}|rgba?\\([^)]*\\)|hsla?\\([^)]*\\))\"").replace(json) { m ->
             val hsl = parseCssColour(m.groupValues[1]) ?: return@replace m.value
             val out = android.graphics.Color.parseColor(map(hsl))
             if (hsl[3] >= 0.999f) "\"" + String.format("#%06X", out and 0xFFFFFF) + "\""
             else "\"rgba(${android.graphics.Color.red(out)},${android.graphics.Color.green(out)},${android.graphics.Color.blue(out)},${String.format(java.util.Locale.US, "%.3f", hsl[3])})\""
         }
+    }
 
     /** A CSS colour as hue (0-360), saturation, lightness (0-1) and alpha, or null if it can't be read. */
     private fun parseCssColour(c: String): FloatArray? = try {
@@ -3604,9 +3613,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (listOf("lulc", "land", "build", "poi", "place", "park", "green", "wood", "water", "label").none { k.contains(it) } && info.type != "fill-extrusion" && info.type != "symbol") continue
                 val vis = try { st.getStyleLayerProperty(info.id, "visibility").value.contents as? String ?: "" } catch (e: Throwable) { "" }
                 val mz = try { (st.getStyleLayerProperty(info.id, "minzoom").value.contents as? Number)?.toDouble() } catch (e: Throwable) { null }
+                val fc = if (info.type == "fill" && k.contains("lulc")) try { ttFillOrig[info.id] ?: st.getStyleLayerProperty(info.id, "fill-color").value.toJson() } catch (e: Throwable) { null } else null
                 sb.append(info.id).append('/').append(info.type).append('/').append(sl).append(if (vis == "none") "/hidden" else "")
+                    .append(if (fc != null) " [" + fc.take(160) + "]" else "")
                     .append(if (mz != null && mz > 0.0) "/z${mz.toInt()}" else "").append("; ")
-                if (sb.length > 3500) { sb.append("…"); break }
+                if (sb.length > 5000) { sb.append("…"); break }
             }
             tomTomLayers = sb.toString()
         } catch (e: Throwable) { }
