@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Moonlight on the TomTom and OpenStreetMap maps: Moonlight at night and Moon strength (Settings > Light & 3D) now work there too. A pale blue light from the moon lights one side of each building and casts long soft shadows, with the night colours kept as they are
+
 ### Fixed
 - Moonlight at night: with "Sun in its real place" on, Moonlight did nothing while the real moon was down (most evenings around a new moon). Now there's always a moon with Moonlight on: from where the real one is when it's up, otherwise a low moon in the south-west
 

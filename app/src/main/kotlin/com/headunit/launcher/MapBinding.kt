@@ -3708,6 +3708,21 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      */
     private fun tomTomLights(): String {
         val o = lightOpts
+        // Moonlight at night: a pale blue light from the moon (where the real one is when it's up with "Sun in its real place",
+        // otherwise low in the south-west), lighting one side of each building and casting long soft shadows. Flat ground keeps
+        // about its own brightness, so the night colours stay as they are.
+        if (nightStyle && o.moon) {
+            var maz = 215.0; var mpolar = 68.0; var str = o.moonStr / 100.0
+            if (o.sunReal) try {
+                val c = mbMap.cameraState.center
+                val (a, alt, lit) = Sun.moon(c.latitude(), c.longitude(), System.currentTimeMillis())
+                if (alt > 2.0) { maz = a; mpolar = (90.0 - alt).coerceIn(30.0, 75.0); str *= 0.6 + 0.4 * lit }
+            } catch (e: Throwable) { }
+            val mdir = (0.45 * str).coerceIn(0.0, 0.9)
+            val mamb = (1.0 - mdir * Math.cos(Math.toRadians(mpolar))).coerceIn(0.55, 0.95)
+            val msh = !lite && o.shadows && mdir > 0.0
+            return lightJson("#FFFFFF", mamb, "#C8D8FF", mdir, maz, mpolar, msh, if (msh) 0.6 else 0.0)
+        }
         var az = 210.0; var polar = 40.0; var sunUp = !nightStyle
         if (o.sunReal && sunUp) try {
             val c = mbMap.cameraState.center
