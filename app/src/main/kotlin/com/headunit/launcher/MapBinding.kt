@@ -3361,6 +3361,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val mainFill = own["main"] ?: if (dark) "#475673" else "#FFF6DE"
         val mainCase = if (dark) "#66789A" else "#E2DCCD"
         val mainWords = listOf("primary", "secondary")
+        val tt = isTomTomMap()
+        fun lulcColour(key: String): String = when {
+            listOf("parking", "driving").any { key.contains(it) } -> th(if (dark) nt("#323858", "#343F58") else "#E6E4E0")
+            listOf("wood", "forest", "tree").any { key.contains(it) } -> th(own["green"] ?: if (dark) "#28504F" else "#A3D28F")
+            listOf("park", "grass", "garden", "golf", "sport", "recreation", "leisure", "cemetery", "meadow", "playground", "zoo",
+                "nature", "heath", "green", "vegetation", "camp", "allotment").any { key.contains(it) } -> park
+            listOf("farm", "agricultur", "orchard", "vineyard").any { key.contains(it) } -> th(if (dark) "#2F4A4D" else "#DCEBCB")
+            listOf("education", "school", "universit", "college").any { key.contains(it) } -> th(if (dark) nt("#4A4566", "#4A4E63") else "#EEE2CB")
+            listOf("hospital", "medical", "health").any { key.contains(it) } -> th(if (dark) nt("#4E4268", "#52455E") else "#F5DADA")
+            listOf("sand", "beach", "dune").any { key.contains(it) } -> th(if (dark) "#4A4E5E" else "#F2E8C4")
+            listOf("industr", "commercial", "retail", "airport", "aerodrome", "military").any { key.contains(it) } -> th(if (dark) nt("#33385A", "#36425A") else "#ECEAEF")
+            listOf("water", "river", "lake", "sea").any { key.contains(it) } -> water
+            else -> land
+        }
         val rail = th(if (dark) nt("#454C70", "#48566D") else "#D2D0CB")
         val text = th(if (dark) nt("#C9CEE8", "#CBD5E6") else "#5F6368")
         val halo = th(if (dark) nt("#2D3358", "#303D55") else "#FFFFFF")
@@ -3392,6 +3406,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 "background" -> set(id, "background-color", land)
                 "fill" -> when {
                     key.contains("water") -> set(id, "fill-color", water)
+                    // TomTom's ground areas ("LULC - Woodland", "LULC - Parking & Driving"...): each kind its own colour, as on
+                    // Mapbox's map (parks green, woods a deeper green, schools sand, hospitals pink); car parks are not parks
+                    tt && key.contains("lulc") -> set(id, "fill-color", lulcColour(key))
                     parkWords.any { key.contains(it) } -> set(id, "fill-color", park)
                     key.contains("building") -> {
                         set(id, "fill-color", bld)
@@ -3452,8 +3469,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /**
      * TomTom's map, whatever its colours: buildings softly shaded where their walls meet the ground, far buildings fading out
-     * instead of turning into thin slivers at a steep tilt, no dark building outlines, and shops and small places only when you're
-     * zoomed right in (street, town and park names stay). On the full map, a warm glow round buildings at night. Changes no colours.
+     * instead of turning into thin slivers at a steep tilt, no dark building outlines, and the place icons (schools,
+     * parks, car parks...) shown as on Mapbox's map. On the full map, a warm glow round buildings at night. Changes no colours.
      */
     private fun tomTomLook(st: Style) {
         if (!isTomTomMap() || satellite) return
@@ -3474,7 +3491,6 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             set(id, "fill-extrusion-flood-light-wall-radius", Value.valueOf(if (glow) 6.0 else 0.0))
             set(id, "fill-extrusion-flood-light-ground-radius", Value.valueOf(if (glow) 4.0 else 0.0))
         }
-        val parkWords = listOf("park", "green", "forest", "wood", "garden", "nature")
         try {
             for (info in st.styleLayers) {
                 val id = info.id
@@ -3486,8 +3502,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     "fill-extrusion" -> { soften(id); set(id, "visibility", Value.valueOf(if (buildings3d) "visible" else "none")) }
                     // the thin dark lines round buildings, which looked like harsh dark edges
                     "line" -> if (key.contains("building")) set(id, "visibility", Value.valueOf("none"))
-                    // (still there to tap when zoomed right in, as when parked)
-                    "symbol" -> if (key.contains("poi") && parkWords.none { key.contains(it) }) set(id, "minzoom", Value.valueOf(18.0))
+                    // place icons and names (schools, parks, car parks...), which TomTom's driving map may leave out, as on Mapbox's map
+                    "symbol" -> if (key.contains("poi")) set(id, "visibility", Value.valueOf("visible"))
                 }
             }
             if (st.styleLayerExists("dl-building-3d")) soften("dl-building-3d")
@@ -3499,10 +3515,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (info.id.startsWith("dl-") && info.id != "dl-building-3d") continue
                 val sl = try { st.getStyleLayerProperty(info.id, "source-layer").value.contents as? String ?: "" } catch (e: Throwable) { "" }
                 val k = (info.id + " " + sl).lowercase()
-                if (listOf("build", "poi", "park", "green", "wood", "road", "motorway", "primary").none { k.contains(it) } && info.type != "fill-extrusion") continue
+                if (sl == "roads" || sl == "roads_points") continue
+                if (listOf("lulc", "land", "build", "poi", "place", "park", "green", "wood", "water", "label").none { k.contains(it) } && info.type != "fill-extrusion" && info.type != "symbol") continue
                 val vis = try { st.getStyleLayerProperty(info.id, "visibility").value.contents as? String ?: "" } catch (e: Throwable) { "" }
                 sb.append(info.id).append('/').append(info.type).append('/').append(sl).append(if (vis == "none") "/hidden" else "").append("; ")
-                if (sb.length > 1800) { sb.append("…"); break }
+                if (sb.length > 3500) { sb.append("…"); break }
             }
             tomTomLayers = sb.toString()
         } catch (e: Throwable) { }
