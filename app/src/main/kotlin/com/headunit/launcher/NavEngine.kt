@@ -1538,7 +1538,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             setLight(lightPreset(lastDark))
             // TomTom's map has no dusk light of its own: its night map comes and goes with the dusk and dawn light (below)
             if (wasDim != mapLooksDark && prefs.mapSource() == "tomtom") applyStyle(lastDark)
+            // and the OpenStreetMap map's own dusk and night colours, as the light changes
+            else { val o = osmLook; if (o != null && o != osmLookNow(lastDark)) applyStyle(lastDark) }
         } catch (e: Throwable) { } } }
+        osmLook = null
         if (!hasMapToken) {
             map.setToken("")
             val now = System.currentTimeMillis()
@@ -1586,8 +1589,23 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     map.setStyleUrl(map.baseStyle())
                 }
             }
-            else -> map.setStyleUrl(OsmStyle.json(dark))
+            else -> {
+                // the OpenStreetMap map's night colours at dusk and dawn as well (the screen goes dark then), lighter at dusk
+                val look = osmLookNow(dark)
+                val d = look != "day"
+                map.nightStyle = d
+                osmLook = look
+                map.setStyleUrl(OsmStyle.json(d, look == "dusk"))
+            }
         }
+    }
+
+    /** The OpenStreetMap map's look being shown ("day", "dusk" or "night"), so the evening light can change it; null on other maps. */
+    private var osmLook: String? = null
+    private fun osmLookNow(dark: Boolean): String {
+        if (!dark && !mapLooksDark) return "day"
+        val p = lightPreset(dark)
+        return if (p == "dusk" || p == "dawn") "dusk" else "night"
     }
 
     // ---- location ----

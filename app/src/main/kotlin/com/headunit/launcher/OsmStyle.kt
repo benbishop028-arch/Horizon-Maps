@@ -5,8 +5,8 @@ import org.json.JSONObject
 
 /**
  * The OpenStreetMap map (free OpenFreeMap tiles), drawn with a style written here so it looks like the TomTom map: the same land,
- * park, water, road and building colours (sampled from the TomTom map as the app shows it), the same soft lighting on 3D buildings,
- * 3D buildings by night as well as by day, and grey upper-case place names. Switching between the two (or having no TomTom key)
+ * park, water, road and building colours (as the TomTom map shows them in the Horizon colours, day, dusk and night), the same soft
+ * light and shading on 3D buildings (set by the map when it loads), 3D buildings by night as well as by day, and grey upper-case place names. Switching between the two (or having no TomTom key)
  * is then hardly noticeable.
  */
 object OsmStyle {
@@ -30,23 +30,35 @@ object OsmStyle {
 
     private class Pal(
         val land: String, val res: String, val industrial: String, val park: String, val wood: String, val grass: String,
+        val school: String, val hospital: String,
         val water: String, val waterText: String, val bld: String, val ext: Array<String>,
         val road: String, val roadCase: String, val major: String, val majorCase: String, val motor: String, val motorCase: String,
         val path: String, val rail: String, val text: String, val sub: String, val halo: String, val num: String,
     )
 
-    // sampled from the TomTom map with the app's Modern colours, day and night
+    // the same colours as the TomTom map in the Horizon colours (themselves after the Mapbox map's): a light ground, warm beige
+    // buildings, blue-grey roads with darker main roads and soft yellow motorways, green parks and darker woods, sand schools and
+    // pink hospitals; at night a deep navy ground and slate buildings; at dusk the night look, lighter and a touch violet
     private val day = Pal(
-        land = "#F0F1F0", res = "#ECEBE8", industrial = "#E8E7E3", park = "#C2E1BC", wood = "#ABDBA4", grass = "#C8E6C2",
-        water = "#ABDAF8", waterText = "#5B8FB5", bld = "#E7E6E2", ext = arrayOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF"),
-        road = "#FFFFFF", roadCase = "#DCDAD5", major = "#FFFFFF", majorCase = "#CFCCC6", motor = "#FFFFFF", motorCase = "#C6C3BC",
-        path = "#E2E1DE", rail = "#D2D0CB", text = "#5F6368", sub = "#7A7F87", halo = "#FFFFFF", num = "#9A9DA3",
+        land = "#EEEDE8", res = "#ECEBE6", industrial = "#ECEAEF", park = "#B8DEA3", wood = "#A3D28F", grass = "#C6E4B4",
+        school = "#EEE2CB", hospital = "#F5DADA",
+        water = "#B6DDF5", waterText = "#5B8FB5", bld = "#E6DCCD", ext = arrayOf("#EFE7DC", "#EAE1D4", "#E4DACC", "#DDD2C3"),
+        road = "#C5CDDA", roadCase = "#AFB9C9", major = "#A9B5C8", majorCase = "#95A1B5", motor = "#F4D58F", motorCase = "#D9B666",
+        path = "#D8D6D0", rail = "#D2D0CB", text = "#5F6368", sub = "#7A7F87", halo = "#FFFFFF", num = "#9A9DA3",
     )
     private val night = Pal(
-        land = "#1B1F22", res = "#1D2126", industrial = "#1E2228", park = "#213B38", wood = "#1F3833", grass = "#22393A",
-        water = "#1E3A52", waterText = "#7FA6C4", bld = "#3A4170", ext = arrayOf("#3C4370", "#454C7E", "#51598F", "#5F68A0"),
-        road = "#464E7C", roadCase = "#262B4B", major = "#4C5585", majorCase = "#262B4B", motor = "#5E67A0", motorCase = "#2B3052",
-        path = "#343A5E", rail = "#3A4066", text = "#C9CEE8", sub = "#A3A9C6", halo = "#1B1F22", num = "#8F96BC",
+        land = "#212831", res = "#232A34", industrial = "#2C3445", park = "#33463B", wood = "#2B3D33", grass = "#304238",
+        school = "#3E4256", hospital = "#463D52",
+        water = "#2A6682", waterText = "#7FA6C4", bld = "#33384A", ext = arrayOf("#303544", "#353A4A", "#3B4051", "#424759"),
+        road = "#4B5163", roadCase = "#3A3F4E", major = "#575D70", majorCase = "#40455A", motor = "#76829C", motorCase = "#4C566C",
+        path = "#3A3F4E", rail = "#48566D", text = "#CBD5E6", sub = "#A3A9C6", halo = "#212831", num = "#8F96BC",
+    )
+    private val dusk = Pal(
+        land = "#262E44", res = "#283048", industrial = "#30384F", park = "#3E5048", wood = "#36483F", grass = "#3A4C44",
+        school = "#46485E", hospital = "#4E4560",
+        water = "#2E6A88", waterText = "#8AAFCC", bld = "#474859", ext = arrayOf("#45465A", "#4A4B5F", "#504F64", "#57566A"),
+        road = "#5A5F76", roadCase = "#464A5E", major = "#686D84", majorCase = "#4C5064", motor = "#8A8FB4", motorCase = "#5E6286",
+        path = "#464A5E", rail = "#525A75", text = "#D3D8EE", sub = "#AAB0CC", halo = "#262E44", num = "#959CC0",
     )
 
     private fun layer(id: String, type: String, src: String?, paint: JSONObject, filter: JSONArray? = null, layout: JSONObject? = null, minz: Number? = null, maxz: Number? = null): JSONObject {
@@ -62,8 +74,9 @@ object OsmStyle {
 
     private val round get() = JSONObject().put("line-cap", "round").put("line-join", "round")
 
-    fun json(dark: Boolean): String {
-        val p = if (dark) night else day
+    /** [dusk]: the evening look (at dusk and dawn, or all night with "Night looks like dusk"), only with [dark]. */
+    fun json(dark: Boolean, dusk: Boolean = false): String {
+        val p = if (!dark) day else if (dusk) this.dusk else night
         val L = JSONArray()
         L.put(JSONObject().put("id", "background").put("type", "background").put("paint", JSONObject().put("background-color", p.land)))
         // land use: built-up areas a touch off the land colour, then the greens (parks, woods, grass, pitches...)
@@ -71,6 +84,8 @@ object OsmStyle {
         L.put(layer("landuse-industrial", "fill", "landuse", JSONObject().put("fill-color", p.industrial), cls("commercial", "retail", "industrial", "railway", "garages")))
         L.put(layer("landcover-grass", "fill", "landcover", JSONObject().put("fill-color", p.grass), cls("grass", "farmland", "scrub", "heath", "wetland")))
         L.put(layer("landcover-wood", "fill", "landcover", JSONObject().put("fill-color", p.wood), cls("wood", "forest")))
+        L.put(layer("landuse-school", "fill", "landuse", JSONObject().put("fill-color", p.school), cls("school", "university", "college", "kindergarten")))
+        L.put(layer("landuse-hospital", "fill", "landuse", JSONObject().put("fill-color", p.hospital), cls("hospital")))
         L.put(layer("landuse-green", "fill", "landuse", JSONObject().put("fill-color", p.park),
             cls("cemetery", "playground", "pitch", "stadium", "track", "garden", "allotments", "park", "recreation_ground", "village_green", "golf_course")))
         L.put(layer("park", "fill", "park", JSONObject().put("fill-color", p.park)))
@@ -89,7 +104,8 @@ object OsmStyle {
             R("road-path", arrayOf("path", "track", "pedestrian"), p.path, p.path, 0.45, 15),
             R("road-service", arrayOf("service"), p.road, p.roadCase, 0.65, 14),
             R("road-minor", arrayOf("minor"), p.road, p.roadCase, 1.0, 12),
-            R("road-secondary", arrayOf("secondary", "tertiary"), p.major, p.majorCase, 1.15, 9),
+            R("road-tertiary", arrayOf("tertiary"), p.road, p.roadCase, 1.1, 9),
+            R("road-secondary", arrayOf("secondary"), p.major, p.majorCase, 1.15, 9),
             R("road-primary", arrayOf("primary"), p.major, p.majorCase, 1.3, 7),
             R("road-trunk", arrayOf("trunk"), p.motor, p.motorCase, 1.4, 5),
             R("road-motorway", arrayOf("motorway"), p.motor, p.motorCase, 1.5, 5),
@@ -157,7 +173,7 @@ object OsmStyle {
         place("place-village", arrayOf("village", "suburb"), lin(10 to 11, 15 to 16), reg, 10, 17, p.text, true)
         place("place-small", arrayOf("hamlet", "neighbourhood", "quarter"), lin(12 to 10, 17 to 14), reg, 12, 18, p.sub, true)
         val src = JSONObject().put("type", "vector").put("url", "https://$HOST/planet")
-        return JSONObject().put("version", 8).put("name", if (dark) "Horizon OSM dark" else "Horizon OSM day")
+        return JSONObject().put("version", 8).put("name", if (!dark) "Horizon OSM day" else if (dusk) "Horizon OSM dusk" else "Horizon OSM dark")
             .put("sprite", "https://$HOST/sprites/ofm_f384/ofm")
             .put("glyphs", "https://$HOST/fonts/{fontstack}/{range}.pbf")
             // the same soft, even lighting as the TomTom map gets

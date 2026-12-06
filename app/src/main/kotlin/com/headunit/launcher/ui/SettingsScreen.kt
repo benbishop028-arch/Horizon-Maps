@@ -419,9 +419,9 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
 
 @Composable
 private fun LightSection(prefs: Prefs) {
-    // (on the TomTom map only the shadows and the sun's place apply: it has the app's own soft light)
+    // (on the TomTom and OpenStreetMap maps only the shadows and the sun's place apply: they have the app's own soft light)
     val src = prefs.mapSource()
-    if (src == "mapbox" || src == "tomtom") SGroup(L.t("Light")) {
+    SGroup(L.t("Light")) {
         if (src == "mapbox") {
             SPercent(L.t("Night brightness"), L.t("How bright the whole night map is (for every theme; also in Light & 3D; kept straight away)"), prefs, PreferenceKeys.NIGHT_BRIGHT, 30, 200, 80, scale = 80)
             SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong(), L.t("Like dusk, but from the moon: a low blue light with long soft shadows, in place of Mapbox's flat night light. The night sky and your colours stay"))

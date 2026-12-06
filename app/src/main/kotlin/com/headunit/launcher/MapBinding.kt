@@ -433,7 +433,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         lite = v != "full"
         try { glowLayer?.visibility(vis(!lite)) } catch (e: Exception) { }
         // to or from the classic map: a different style; between full and lite: just Standard's settings
-        if (wasLightest || v == "lightest") { if (isMapboxStyle(wantedStyle)) setStyleUrl(baseStyle()) else if (isTomTomMap() && style != null) reinstall() }
+        if (wasLightest || v == "lightest") { if (isMapboxStyle(wantedStyle)) setStyleUrl(baseStyle()) else if (ownLookMap() && style != null) reinstall() }
         else {
             setBase("show3dObjects", Value.valueOf(buildings3d && v == "full"))
             setBase("showPointOfInterestLabels", Value.valueOf(!lite && !poiMoving))
@@ -635,7 +635,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The app's own light for now, or null for Mapbox's own. */
     private fun wantedLights(): String? {
-        if (isTomTomMap() && !satellite && !slotsOn) return tomTomLights()
+        if (ownLookMap() && !satellite && !slotsOn) return tomTomLights()
         if (!slotsOn || satellite) return null
         val o = lightOpts
         return when (lightPreset) {
@@ -2848,7 +2848,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val dayLook = !nightStyle
         bubImgs.clear(); laneImgs.clear()
         // the classic map in the Horizon colours
-        if (!slotsOn && (hzFamily() || classicThemed() || recolourBase || (customOn && !isMapboxStyle(wantedStyle)))) try { recolourClassic(st) } catch (e: Throwable) { }
+        // (not the OpenStreetMap map in the Horizon colours: it's drawn in them already, day, dusk and night, see [OsmStyle])
+        if (!slotsOn && !osmOwnColours() && (hzFamily() || classicThemed() || recolourBase || (customOn && !isMapboxStyle(wantedStyle)))) try { recolourClassic(st) } catch (e: Throwable) { }
         // TomTom's map: softer buildings, fewer small labels (whatever its colours)
         if (!slotsOn) tomTomLook(st)
         // Standard's newer settings are set once it's loaded (so a style that doesn't know one can't stop the map loading)
@@ -2987,14 +2988,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .lineOpacity(if (im) 0.62 else 0.4).visibility(vis(!lite))
         addL(st, glow, labelBelow); glowLayer = glow
         // by day a light blue edge, but deep enough to show against the light map
-        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (dayLook) (if (isTomTomMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff")
+        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (dayLook) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff")
             .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (dayLook) 1.0 else if (im) 0.95 else 0.92), labelBelow)
         addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)), labelBelow)
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
         if (ribbonOn && slotsOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) addL(st, LineLayer("dl-route-xray", "dl-route").inSlot(TOP).lineEmissiveStrength(1.0)
             .lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND).lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28))
         // (TomTom's map has no slots: the see-through copy goes just above its 3D buildings, so it's drawn over them but under the names)
-        else if (ribbonOn && !slotsOn && isTomTomMap() && !satellite && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) try {
+        else if (ribbonOn && !slotsOn && ownLookMap() && !satellite && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) try {
             val top3d = st.styleLayers.lastOrNull { it.type == "fill-extrusion" }?.id
             if (top3d != null) st.addLayerAbove(LineLayer("dl-route-xray", "dl-route").lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND)
                 .lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28), top3d)
@@ -3253,9 +3254,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // the Horizon colours' own 3D buildings
             try {
                 if (st.styleLayerExists("dl-building-3d")) st.setStyleLayerProperty("dl-building-3d", "visibility", Value.valueOf(if (b3d) "visible" else "none"))
-                else if (b3d && (hzFamily() || classicThemed())) recolourClassic(st)
-                // TomTom's own 3D buildings
-                if (isTomTomMap()) tomTomLook(st)
+                // (not on the OpenStreetMap map, whose colours are its own: turning 3D buildings on repainted it)
+                else if (b3d && !osmOwnColours() && (hzFamily() || classicThemed())) recolourClassic(st)
+                // TomTom's and the OpenStreetMap map's own 3D buildings
+                if (ownLookMap()) tomTomLook(st)
             } catch (e: Throwable) { }
         }
     }
@@ -3326,7 +3328,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** On TomTom's map too, the place icons and names rest while you're on the move and come back when you stop. */
     private fun ttPoiVisible() {
         val st = style ?: return
-        if (!isTomTomMap() || satellite) return
+        if (!ownLookMap() || satellite) return
         val v = Value.valueOf(if (poiMoving) "none" else "visible")
         for (id in ttPoiLayers) try { st.setStyleLayerProperty(id, "visibility", v) } catch (e: Throwable) { }
     }
@@ -3573,6 +3575,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** TomTom's map is showing (TomTom's style, from its Orbis map assets), not Mapbox's or OpenStreetMap's. */
     private fun isTomTomMap() = wantedStyle?.contains("/assets/styles/") == true
+    /** The app's own OpenStreetMap map ([OsmStyle]). */
+    private fun isOsmMap() = wantedStyle?.contains("\"Horizon OSM ") == true
+    /** TomTom's or the OpenStreetMap map: the classic maps that get the app's own soft light, shading and touches. */
+    private fun ownLookMap() = isTomTomMap() || isOsmMap()
+    /** The OpenStreetMap map in its own Horizon colours (no other theme or Custom colours to paint over them). */
+    private fun osmOwnColours() = isOsmMap() && colours == "horizon" && !customOn
 
     /**
      * TomTom's map, whatever its colours: buildings softly shaded where their walls meet the ground, far buildings fading out
@@ -3580,7 +3588,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * parks, car parks...) shown as on Mapbox's map. On the full map, a warm glow round buildings at night. Changes no colours.
      */
     private fun tomTomLook(st: Style) {
-        if (!isTomTomMap() || satellite) return
+        if (!ownLookMap() || satellite) return
         val full = !lite
         val glow = full && nightStyle
         fun set(id: String, prop: String, v: Value) { try { st.setStyleLayerProperty(id, prop, v) } catch (e: Throwable) { } }
@@ -3620,7 +3628,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         set(id, "visibility", Value.valueOf(if (poiMoving) "none" else "visible"))
                         // (the driving map only shows places close in: from zoom 15, as on Mapbox's map)
                         val mz = try { (st.getStyleLayerProperty(id, "minzoom").value.contents as? Number)?.toDouble() } catch (e: Throwable) { null }
-                        if (!key.contains("micro") && mz != null && mz > 15.0) set(id, "minzoom", Value.valueOf(15.0))
+                        if (isTomTomMap() && !key.contains("micro") && mz != null && mz > 15.0) set(id, "minzoom", Value.valueOf(15.0))
                     }
                 }
             }
@@ -3628,7 +3636,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             ttPoiLayers = pois
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "TomTom look", e) }
         // for the problem report: TomTom's own layers for buildings, places, parks and roads, so their names don't have to be guessed
-        try {
+        if (isTomTomMap()) try {
             val sb = StringBuilder("TomTom map layers (${st.styleLayers.size}): ")
             for (info in st.styleLayers) {
                 if (info.id.startsWith("dl-") && info.id != "dl-building-3d") continue
@@ -3893,7 +3901,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         fun rgba(hex: String): String { val c = android.graphics.Color.parseColor(hex)
             return "\"rgba(${android.graphics.Color.red(c)},${android.graphics.Color.green(c)},${android.graphics.Color.blue(c)},${String.format(java.util.Locale.US, "%.3f", android.graphics.Color.alpha(c) / 255.0)})\"" }
         // (by day on TomTom's map in the Horizon colours a deeper blue, with a white edge, as in TomTom's own examples)
-        val base = rgba(customRouteCol() ?: if (day) (if (isTomTomMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF")
+        val base = rgba(customRouteCol() ?: if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF")
         return Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"to-number\",[\"get\",\"sev\"],0],0,$base,1,${rgba(if (im) "#F9AB00" else "#FFB020")},2,${rgba(if (im) "#D93025" else "#FF4D4D")}]")
     }
 
