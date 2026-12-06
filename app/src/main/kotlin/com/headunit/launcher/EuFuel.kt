@@ -14,6 +14,8 @@ import java.net.URLEncoder
  *  - Australia (New South Wales and Tasmania): the NSW government's FuelCheck, with a free API key and secret pasted in Settings.
  *  - Italy: the ministry's (MIMIT) open price files, no key needed (TheDMAI). Two files for the whole country, fetched at most
  *    once a day and kept on the device as one small list, so a search there is just a look through that list.
+ *  - Portugal: DGEG's price service (precoscombustiveis.dgeg.gov.pt), no key needed. One list per fuel for the whole country,
+ *    fetched every 3 hours at most and kept on the device ([PtFuel]).
  * Prices come back in cents a litre. Everything here is network work: call it off the main thread. Any failure gives an empty
  * list, so the app simply falls back to its normal station search without prices.
  */
@@ -22,7 +24,7 @@ object EuFuel {
 
     /** Countries with a price service here (Germany only once a Tankerkönig key is in). */
     fun supported(country: String, prefs: Prefs): Boolean = when (country.uppercase()) {
-        "FR", "AT", "IT", "ES" -> true
+        "FR", "AT", "IT", "ES", "PT" -> true
         "DE" -> prefs.s(PreferenceKeys.TANKERKOENIG_KEY, "").isNotBlank()
         "AU" -> prefs.s(PreferenceKeys.NSW_FUEL_KEY, "").isNotBlank() && prefs.s(PreferenceKeys.NSW_FUEL_SECRET, "").isNotBlank()
         else -> false
@@ -39,6 +41,7 @@ object EuFuel {
         // (Italy's petrol is all one "Benzina", so Unleaded and Super both get it)
         "IT" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "ES" -> fuel in setOf("E10", "E5", "B7", "LPG")
+        "PT" -> PtFuel.ids(fuel).isNotEmpty()
         else -> false
     }
 
@@ -51,6 +54,7 @@ object EuFuel {
             "AU" -> nsw(prefs, c, radiusKm.coerceIn(1, 25), fuel)
             "IT" -> italy(c, radiusKm.coerceIn(1, 25), fuel)
             "ES" -> spain(c, radiusKm.coerceIn(1, 25), fuel)
+            "PT" -> portugal(c, radiusKm.coerceIn(1, 25), fuel)
             else -> emptyList()
         }
     } catch (e: Exception) { emptyList() }
@@ -457,5 +461,136 @@ object EuFuel {
             } catch (e: Exception) { last = e } finally { c.disconnect() }
         }
         throw last ?: java.io.IOException("Couldn't fetch $file")
+    }
+
+    // ---- Portugal: DGEG's price service (see PtFuel). One list per fuel for the whole country (about 3,000 stations, 1 MB),
+    // fetched every 3 hours at most when a search needs it, read as it arrives, and kept on the device as a small file, so a
+    // moment when the service is down or there's no signal still has the last prices.
+    private class PtSt(val pos: LL, val name: String, val town: String, val cents: Double)
+    // (one list and one last failure per fuel, all under ptLock)
+    private val ptLists = HashMap<String, Pair<Long, List<PtSt>>>()
+    private val ptFailAt = HashMap<String, Long>()
+    private val ptLock = Any()
+
+    private fun portugal(c: LL, km: Int, fuel: String): List<Station> {
+        val list = portugalList(fuel) ?: return emptyList()
+        val r = km * 1000.0
+        val dLat = r / 111_000.0
+        val dLon = r / (111_000.0 * Math.cos(Math.toRadians(c.lat)).coerceAtLeast(0.2))
+        val out = ArrayList<Station>()
+        for (s in list) {
+            if (Math.abs(s.pos.lat - c.lat) > dLat || Math.abs(s.pos.lon - c.lon) > dLon) continue
+            if (Geo.dist(c, s.pos) <= r) out += Station(s.name, s.town, s.pos, s.cents)
+        }
+        return out.sortedBy { it.cents }.take(60)
+    }
+
+    /** The list for [fuel] ("E10", "E5", "B7" or "LPG"): from memory, else from the device, fetched fresh when over 3 hours old. */
+    private fun portugalList(fuel: String): List<PtSt>? = synchronized(ptLock) {
+        val ids = PtFuel.ids(fuel)
+        if (ids.isEmpty()) return null
+        val dir = filesDir ?: return null
+        val f = java.io.File(dir, "pt_fuel_${fuel.lowercase()}.tsv")
+        val now = System.currentTimeMillis()
+        // (after a failed fetch, not tried again for half an hour: with no signal every search would wait on it)
+        if ((!f.exists() || now - f.lastModified() > 3 * 3600_000L) && now - (ptFailAt[fuel] ?: 0L) > 30 * 60_000L) {
+            try { portugalFetch(ids, f) } catch (e: Exception) { ptFailAt[fuel] = now }
+        }
+        if (!f.exists()) return null
+        ptLists[fuel]?.let { (at, list) -> if (at == f.lastModified()) return list }
+        val out = ArrayList<PtSt>(3_500)
+        try {
+            f.bufferedReader().useLines { lines ->
+                for (ln in lines) {
+                    val p = ln.split('\t')
+                    if (p.size < 5) continue
+                    val lat = p[0].toDoubleOrNull() ?: continue; val lon = p[1].toDoubleOrNull() ?: continue
+                    val cents = p[4].toDoubleOrNull() ?: continue
+                    out += PtSt(LL(lat, lon), p[2], p[3], cents)
+                }
+            }
+        } catch (e: Exception) { return null }
+        ptLists[fuel] = f.lastModified() to out
+        return out
+    }
+
+    /**
+     * Fetches DGEG's list for each of [ids] (the first one wanted most: for Super, 98 and then 95 for stations without 98) and
+     * writes one line per station: position, name, town and price in cents. Written to a new file and swapped in whole.
+     */
+    private fun portugalFetch(ids: List<Int>, out: java.io.File) {
+        val rows = LinkedHashMap<String, String>()
+        for ((k, id) in ids.withIndex()) {
+            val got = dgegStations(id)
+            // (the main fuel must have a believable number of stations; otherwise the old file is kept)
+            if (k == 0 && got.size < 100) throw java.io.IOException("Station list too short")
+            for ((sid, line) in got) rows.putIfAbsent(sid, line)
+        }
+        val tmp = java.io.File(out.parentFile, out.name + ".tmp")
+        tmp.bufferedWriter().use { w -> for (line in rows.values) w.write(line) }
+        if (!tmp.renameTo(out)) { out.delete(); if (!tmp.renameTo(out)) throw java.io.IOException("Couldn't save") }
+    }
+
+    /**
+     * Every station DGEG has a price for with fuel [fuelId], by DGEG's station id, as the line to keep. Asked a page at a time
+     * (5,000 a page, so normally just one), until as many as DGEG says it has ("Quantidade") have come; fewer than that and the
+     * list is taken as cut short.
+     */
+    private fun dgegStations(fuelId: Int): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        var page = 1
+        var seen = 0
+        var total = Int.MAX_VALUE
+        while (page <= 5 && seen < total) {
+            val c = URL("${PtFuel.API}?idsTiposComb=$fuelId&qtdPorPagina=5000&pagina=$page")
+                .also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
+            c.connectTimeout = 10_000; c.readTimeout = 45_000
+            c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME}")
+            c.setRequestProperty("Accept", "application/json")
+            var n = 0
+            try {
+                if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
+                android.util.JsonReader(java.io.InputStreamReader(c.inputStream, Charsets.UTF_8)).use { jr ->
+                    jr.beginObject()
+                    while (jr.hasNext()) {
+                        val top = jr.nextName()
+                        if (top == "status" && jr.peek() == android.util.JsonToken.BOOLEAN) { if (!jr.nextBoolean()) throw java.io.IOException("DGEG refused"); continue }
+                        if (top != "resultado" || jr.peek() != android.util.JsonToken.BEGIN_ARRAY) { jr.skipValue(); continue }
+                        jr.beginArray()
+                        while (jr.hasNext()) {
+                            val m = HashMap<String, String>(24)
+                            jr.beginObject()
+                            while (jr.hasNext()) {
+                                val k = jr.nextName()
+                                // (numbers are read as text too: the position, the id and the count)
+                                when (jr.peek()) {
+                                    android.util.JsonToken.STRING, android.util.JsonToken.NUMBER -> m[k] = jr.nextString()
+                                    else -> jr.skipValue()
+                                }
+                            }
+                            jr.endObject()
+                            n++
+                            m["Quantidade"]?.toDoubleOrNull()?.let { total = it.toInt() }
+                            val id = m["Id"] ?: continue
+                            val lat = m["Latitude"]?.toDoubleOrNull() ?: continue
+                            val lon = m["Longitude"]?.toDoubleOrNull() ?: continue
+                            if (!PtFuel.inPortugal(lat, lon)) continue
+                            val cents = PtFuel.cents(m["Preco"])
+                            if (cents.isNaN()) continue
+                            val name = PtFuel.name(m["Marca"], m["Nome"])
+                            val town = (m["Localidade"]?.trim()?.ifEmpty { null } ?: m["Municipio"]?.trim().orEmpty()).replace('\t', ' ').replace('\n', ' ')
+                            out[id] = "$lat\t$lon\t$name\t$town\t${String.format(java.util.Locale.US, "%.1f", cents)}\n"
+                        }
+                        jr.endArray()
+                    }
+                    jr.endObject()
+                }
+            } finally { c.disconnect() }
+            if (n == 0) break
+            seen += n
+            page++
+        }
+        if (seen == 0 || (total != Int.MAX_VALUE && seen < total)) throw java.io.IOException("Station list cut short")
+        return out
     }
 }
