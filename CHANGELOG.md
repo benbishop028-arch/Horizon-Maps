@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Fixed
+- Moonlight at night: with "Sun in its real place" on, Moonlight did nothing while the real moon was down (most evenings around a new moon). Now there's always a moon with Moonlight on: from where the real one is when it's up, otherwise a low moon in the south-west
+
 ## 1.0.1171 — 6 Dec 2026
 
 ### New

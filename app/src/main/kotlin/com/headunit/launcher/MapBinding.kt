@@ -643,14 +643,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val k = o.nightBright / 100.0
                 // the moon in its real place (with "Sun in its real place"): its light and shadows from where it is, as bright as
                 // it is full; once it has set, an even light with no shadows (dubrava4ever, #178)
+                // With Moonlight on there is always a moon: from where the real one is when it's up, otherwise (set, not risen yet)
+                // the low moon in the south-west below, so the switch never looks like it does nothing
                 if (o.sunReal) {
                     val m = try { val c = mbMap.cameraState.center; Sun.moon(c.latitude(), c.longitude(), System.currentTimeMillis()) } catch (e: Throwable) { null }
                     if (m != null) {
                         val (az, alt, lit) = m
-                        return if (alt > 2.0) {
-                            val str = (if (o.moon) o.moonStr else 60) / 100.0 * (0.35 + 0.65 * lit)
-                            lightJson("#8C9CE0", 0.085 * k, "#C8D8FF", 0.22 * k * str, az, (90.0 - alt).coerceIn(15.0, 80.0), o.shadows, 0.7)
-                        } else lightJson("#B4BCE6", 0.12 * k, "#D2DCFF", 0.04 * k, 200.0, 20.0, false, 0.0)
+                        if (alt > 2.0) {
+                            // (a thin moon still shows with Moonlight on: no weaker than 60% of full)
+                            val str = if (o.moon) o.moonStr / 100.0 * (0.6 + 0.4 * lit) else 0.6 * (0.35 + 0.65 * lit)
+                            return lightJson("#8C9CE0", 0.085 * k, "#C8D8FF", 0.22 * k * str, az, (90.0 - alt).coerceIn(15.0, 80.0), o.shadows, 0.7)
+                        }
+                        if (!o.moon) return lightJson("#B4BCE6", 0.12 * k, "#D2DCFF", 0.04 * k, 200.0, 20.0, false, 0.0)
                     }
                 }
                 if (!o.moon && o.nightBright == 100 && o.shadows) return null
