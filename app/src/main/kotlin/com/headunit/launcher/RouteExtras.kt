@@ -257,7 +257,9 @@ object RouteExtras {
             "node(around:90,$pl)[\"amenity\"=\"school\"];way(around:90,$pl)[\"amenity\"=\"school\"];)->.a;.a out center tags 300;" +
             "(node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|traffic_signals|uncontrolled|pelican|toucan|puffin|pegasus)$\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing:markings\"=\"zebra\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"];)->.c;.c out body 400;" +
             "node(around:15,$pl)[\"highway\"~\"^(stop|give_way)$\"]->.s;.s out body 300;way(bn.s)[\"highway\"]->.sw;.sw out body geom 600;" +
-            "(node(around:12,$pl)[\"railway\"=\"level_crossing\"];node(around:12,$pl)[\"ford\"=\"yes\"];way(around:12,$pl)[\"ford\"=\"yes\"];)->.f;.f out center tags 200;"
+            "(node(around:12,$pl)[\"railway\"=\"level_crossing\"];node(around:12,$pl)[\"ford\"=\"yes\"];way(around:12,$pl)[\"ford\"=\"yes\"];)->.f;.f out center tags 200;" +
+            // yellow box junctions (#603): a node, or the box drawn as an area (its middle is used)
+            "(node(around:15,$pl)[\"junction\"=\"yellow_box\"];way(around:15,$pl)[\"junction\"=\"yellow_box\"];)->.y;.y out center tags 200;"
         // (average speed checks are no longer part of this big request: they have their own, see avgZones, so a slow or failed
         // search for bumps and schools can't take them down with it, GitHub #135)
         val els = Overpass.query(q, 12000, 40000, 3)
@@ -272,12 +274,20 @@ object RouteExtras {
             val e = els.getJSONObject(i)
             when (e.optString("type")) {
                 "relation" -> rels += e
-                "way" -> if (e.has("geometry") && e.has("nodes")) signWays += e
+                "way" -> {
+                    if (e.has("geometry") && e.has("nodes")) signWays += e
+                    // (a box junction drawn as an area comes with just its middle, #603)
+                    else if (e.optJSONObject("tags")?.optString("junction") == "yellow_box") {
+                        val c = e.optJSONObject("center")
+                        if (c != null) pois += RoutePoi("box", "Box junction", LL(c.getDouble("lat"), c.getDouble("lon")))
+                    }
+                }
                 else -> {
                     val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon")) else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
                     if (e.optString("type") == "node") nodes[e.optLong("id")] = pos
                     val t = e.optJSONObject("tags") ?: continue
-                    if (t.optString("highway") == "stop" || t.optString("highway") == "give_way") signs += Triple(e.optLong("id"), pos, t)
+                    if (t.optString("junction") == "yellow_box") pois += RoutePoi("box", "Box junction", pos)
+                    else if (t.optString("highway") == "stop" || t.optString("highway") == "give_way") signs += Triple(e.optLong("id"), pos, t)
                     else if (t.optString("railway") == "level_crossing") pois += RoutePoi("rail", "Level crossing", pos)
                     else if (t.optString("ford") == "yes") pois += RoutePoi("ford", "Ford", pos)
                     else if (t.optString("highway") == "crossing") {

@@ -109,7 +109,7 @@ The things most people look for first.
 - **Traffic lights**: the ones on your route.
 - **Speed cameras and roadworks**: their icons on the map (the warnings are under [Alerts](#alerts)). **Speed camera size** sets the camera badge's size, and **Hazard sign size** the roadworks, closure and hazard signs'. **Limit sign size on the route** sets the speed limit signs drawn where the limit changes.
 - **Zebra crossings**: crossings painted on the road, with Belisha beacons at zebras: on your route, and round you in towns when there's no route.
-- **Stop signs**: STOP and Give Way signs on your route, with a short chime before STOP signs (where OpenStreetMap has them).
+- **Stop signs**: STOP and Give Way signs and yellow box junctions on your route, with a short chime before STOP signs (where OpenStreetMap has them).
 - **Number-plate cameras**: Flock and other automatic number-plate cameras from OpenStreetMap. Map only, no alerts.
 
 **3D street furniture**

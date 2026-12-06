@@ -1417,6 +1417,37 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
+    /** Yellow box junctions on the route (#603), drawn as a small badge with the yellow criss-cross. */
+    private var boxJunctions: List<LL> = emptyList()
+    private fun boxFeats(): List<Feature> = boxJunctions.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    fun setBoxJunctions(list: List<LL>) {
+        main0.post {
+            boxJunctions = list
+            try { src("dl-boxes")?.featureCollection(FeatureCollection.fromFeatures(boxFeats())) } catch (e: Throwable) { }
+        }
+    }
+
+    /** A box junction badge: white rim, dark face and a yellow criss-cross in a yellow frame, like the paint on the road. */
+    private fun boxBitmap(): Bitmap {
+        val s = 72
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFFFFFFFF.toInt(); c.drawRoundRect(2f, 2f, s - 2f, s - 2f, 14f, 14f, p)
+        p.color = 0xFF2B2B2B.toInt(); c.drawRoundRect(8f, 8f, s - 8f, s - 8f, 10f, 10f, p)
+        val a = 14f; val b = s - 14f; val w = b - a
+        p.color = 0xFFFFC800.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.strokeCap = Paint.Cap.BUTT
+        c.save(); c.clipRect(a, a, b, b)
+        for (k in -1..1) {
+            val x = a + k * w / 2f
+            c.drawLine(x, a, x + w, b, p)
+            c.drawLine(x + w, a, x, b, p)
+        }
+        c.restore()
+        c.drawRect(a, a, b, b, p)
+        return bmp
+    }
+
     /** A stop sign: a red octagon with a white rim and STOP across it (drawn at 2x, shown at half). */
     private fun stopBitmap(): Bitmap {
         val s = 72
@@ -2946,6 +2977,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, SymbolLayer("dl-giveway", "dl-giveways").inSlot(TOP).iconImage("dl-giveway").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             .iconSize(sized("dl-giveway") { signSize("dl-giveway", SIGN_SMALL) }).iconEmissiveStrength(1.0).minZoom(14.0))
+        // box junctions (#603): the same small upright badge as the signs
+        addImg(st, "dl-box", boxBitmap())
+        addS(st, GeoJsonSource.Builder("dl-boxes").featureCollection(FeatureCollection.fromFeatures(boxFeats())).build())
+        addL(st, SymbolLayer("dl-box", "dl-boxes").inSlot(TOP).iconImage("dl-box").iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
+            .iconSize(sized("dl-box") { signSize("dl-box", SIGN_SMALL) }).iconEmissiveStrength(1.0).minZoom(14.0))
         // (on top of the whole map like the traffic lights, so street names don't cover them, #567)
         addL(st, SymbolLayer("dl-beacon", "dl-beacons").iconImage("dl-beacon").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
@@ -4473,7 +4510,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // ---- data from the engine ----
     fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null) {
         main = mainPts; alts = altPts; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
-        if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()) }
+        if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
         if (on != routing) { routing = on; applyTraffic(); applyNearLook() }

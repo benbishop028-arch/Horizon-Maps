@@ -8671,7 +8671,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (hzWinRoute !== r) {
             rawHz = emptyList(); hzWinRoute = r; hzWinEnd = -1.0; hzRetryAt = 0L
             placed = null; placedSig = 0
-            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1
+            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1
         }
         barProgress = progress
         val d = dest
@@ -8773,6 +8773,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // STOP and Give Way signs on the route (only where OpenStreetMap has a road-matched sign)
                     map.setStopSigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "stop" }.take(300).map { it.poi.pos } else emptyList())
                     map.setGiveWaySigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "give_way" }.take(300).map { it.poi.pos } else emptyList())
+                    // yellow box junctions on the route (#603), with the same switch as the signs
+                    map.setBoxJunctions(if (stopSignsOn) pl.hz.filter { it.poi.kind == "box" }.take(200).map { it.poi.pos } else emptyList())
                 } catch (e: Exception) { placedSig = sig } finally { placing = false }
             }
         }
@@ -8922,7 +8924,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             // (only a school close to the road: one found within 90 m, measured to the middle of its grounds, was warned about too, with
             // the school well away from the street, joel941703-hash #462)
-            } else if (prefs.b(PreferenceKeys.SCHOOLS, true) && ahead < 300.0 && h.side < 60.0 && RouteExtras.schoolTime(now) && hzAlerted.add(key)) {
+            } else if (h.poi.kind == "school" && prefs.b(PreferenceKeys.SCHOOLS, true) && ahead < 300.0 && h.side < 60.0 && RouteExtras.schoolTime(now) && hzAlerted.add(key)) {
                 raiseAlert("school", L.t("School ahead: {0}", h.poi.name), 5000)
                 speak(L.t("School ahead"), true)
             }

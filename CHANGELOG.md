@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
+- Box junctions: yellow box junctions on your route now show on the map as a small yellow criss-cross badge when you're zoomed in, like the STOP and Give Way signs. They come from OpenStreetMap, so only mapped ones show, and only when online. Switched with Settings > On your route > Stop signs (thanks to karthikeyansr-lgtm, #603)
 - Night looks like dusk: a new switch in Settings > Day and night keeps the map in the softer evening light at night instead of going fully dark, on both the Mapbox and TomTom maps. Off to start with.
 
 ### Improved
@@ -22,6 +23,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Walking and cycling routes: planned on your phone from the downloaded map when you have one, so they work with no signal and no longer wait on an online service (Plus, or when no keys are set up); the online services are still the backup.
 
 ### Fixed
+- School warning: a Give Way sign next to the route could set off a "School ahead" warning during school times. Only real schools warn now
 - Traffic lights outside the downloaded map: a stretch of route that ran past the edge of the downloaded area was taken from the downloaded files only, so the lights stopped at its edge. Such a stretch is now searched online, with the downloaded lights added (thanks to zoidbergdk, #601)
 - Lane guidance on a wide screen with the lane close-up picture: the turn card no longer shows its own lane strip as well, so there is one lane picture instead of two one after the other (thanks to desko1973, #597)
 - OpenStreetMap map at dusk and dawn: the screen went dark with the evening light but the map stayed in its day colours. It now has its own evening look, as the TomTom map does, then night (and Night looks like dusk works with it).
