@@ -501,9 +501,16 @@ object TomTomRest {
     fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false): List<Route> {
         val rects = avoidRects
         avoidDropped = false
-        // (the toll-free route is timed for the same moment as the others, when the departure time was used for them)
-        fun ask(body: String?) = withNoToll(routesWith(key, from, to, alternatives, departAtMs, via, headingDeg, quick, body), !quick) {
-            routesWith(key, from, to, false, if (departApplied) departAtMs else 0L, via, headingDeg, quick, body, noToll = true)
+        departApplied = false
+        // (the toll-free route is timed for the same moment as the others, and offered only when it was: from each request's own
+        // answer, not departApplied, which another route request running at the same time can change)
+        fun ask(body: String?): List<Route> {
+            val (got, dep) = routesWith(key, from, to, alternatives, departAtMs, via, headingDeg, quick, body)
+            departApplied = dep
+            return withNoToll(got, !quick) {
+                val (free, freeDep) = routesWith(key, from, to, false, if (dep) departAtMs else 0L, via, headingDeg, quick, body, noToll = true)
+                if (freeDep == dep) free else emptyList()
+            }
         }
         if (rects.isEmpty()) return ask(null)
         return try { ask(avoidBody(rects)) }
@@ -526,17 +533,14 @@ object TomTomRest {
     private fun withNoToll(got: List<Route>, offer: Boolean, ask: () -> List<Route>): List<Route> {
         val top = got.firstOrNull() ?: return got
         if (!offer || !offerNoToll || !top.toll) return got
-        val kept = departApplied
-        var freeDepart = false
-        val free = try { ask().firstOrNull().also { freeDepart = departApplied } } catch (e: Exception) { null } finally { departApplied = kept } ?: return got
-        if (freeDepart != kept) return got
+        val free = try { ask().firstOrNull() } catch (e: Exception) { null } ?: return got
         if (!TollPolicy.worthOffering(top.len, top.time, free.len, free.time, free.toll)) return got
         free.noToll = true
         return (listOf(top, free) + got.drop(1)).take(3)
     }
 
     private fun routesWith(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean, avoidJson: String?,
-                           noToll: Boolean = false): List<Route> {
+                           noToll: Boolean = false): Pair<List<Route>, Boolean> {
         val k = URLEncoder.encode(key, "UTF-8")
         val loc = (listOf(from) + via + listOf(to)).joinToString(":") { "${it.lat},${it.lon}" }
         val n = if (alternatives) 2 else 0
@@ -603,7 +607,7 @@ object TomTomRest {
         // most, as it's asked for after the routes are already found)
         if (noToll) {
             val withTolls = attempts.filter { it.endsWith(tollQ) }.take(2)
-            if (withTolls.isEmpty()) return emptyList()
+            if (withTolls.isEmpty()) return emptyList<Route>() to false
             attempts.clear(); attempts.addAll(withTolls)
         }
         // (the toll-free route, asked for after the routes are already found, waits no longer than Mapbox's does)
@@ -612,13 +616,13 @@ object TomTomRest {
         var body: String? = null
         var last: IOException? = null
         var refused: String? = null
-        departApplied = false
+        var applied = false
         for ((idx, u) in attempts.withIndex()) {
             try {
                 body = if (avoidJson != null && u.startsWith(CLASSIC)) post(u, avoidJson, connectMs, readMs)
                 else get(u, connectMs, readMs)
                 if (refused == u + tollQ) tollSecOk = false
-                departApplied = departAtMs > 0 && u.contains("departAt="); break
+                applied = departAtMs > 0 && u.contains("departAt="); break
             }
             catch (e: IOException) {
                 last = e
@@ -643,7 +647,7 @@ object TomTomRest {
             throw IOException(if (explained) m else if (!m.startsWith("HTTP")) "no signal" else if (m.startsWith("HTTP 429")) "too many requests, try again in a moment" else m.ifBlank { "Routing failed" })
         }
         val arr = JSONObject(body).optJSONArray("routes") ?: JSONArray()
-        return (0 until arr.length()).map { parse(arr.getJSONObject(it)) }
+        return (0 until arr.length()).map { parse(arr.getJSONObject(it)) } to applied
     }
 
     /** What to ask TomTom's search for each kind of place. */
