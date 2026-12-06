@@ -454,13 +454,18 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             if (hideAfter > 0 && engine.route == null) { kotlinx.coroutines.delay(hideAfter * 1000L); uiAsleep = true }
         }
         // (the Google Play edition: no search bar and place chips over the map; Search is in Android Auto's row of buttons)
-        val mapUi = !carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true) && !(uiAsleep && !CarSearch.open)
+        val mapUiOn = !carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true)
+        // Settings › Places & trips › Search as a button, on the car screen too (GitHub #586): with no route, a small round search button
+        // in place of the bar and the chips under it. It stays up when the rest would fold away (Hide them after); Search bar and places
+        // on the map off still leaves the map clear
+        val searchBtnCar = mapUiOn && engine.prefs.b(PreferenceKeys.SEARCH_BUTTON, false)
+        val mapUi = mapUiOn && !(uiAsleep && !CarSearch.open) && !searchBtnCar
         // (the sound button when not navigating can be left off: Settings > Android Auto)
         val soundBtn = engine.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)
         // (whether there's a turn, and whether its card is slim, are read here; the turn itself, which changes every few metres, only in
         // the card, so the rest of the car screen isn't redrawn several times a second)
         val hasTurn by remember { derivedStateOf { engine.turn != null } }
-        val topShown = !portrait && !arriving && ((engine.route == null && mapUi) || (guiding && hasTurn))
+        val topShown = !portrait && !arriving && ((engine.route == null && (mapUi || searchBtnCar)) || (guiding && hasTurn))
         val colShown = !portrait && !previewing && !arriving
         val stackShown = portrait && !previewing && !arriving
         androidx.compose.runtime.SideEffect {
@@ -633,6 +638,12 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     Text(L.t("Not now"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
+        else if (engine.route == null && !arriving && !covered && searchBtnCar) Box(Modifier.padding(start = left, top = top)
+            .onSizeChanged { topBlockH = it.height }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
+            .size(if (small) 48.dp else 56.dp).panel(10.dp, androidx.compose.foundation.shape.CircleShape, carQuickSurface(c)).carTap("search") { actions.search() },
+            contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, L.t("Search"), tint = c.text, modifier = Modifier.size(if (small) 26.dp else 30.dp))
         }
         else if (engine.route == null && !arriving && !covered && mapUi) Column(Modifier.padding(start = left, top = top).width(topW).onSizeChanged { topBlockH = it.height }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) },
             verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -2718,7 +2718,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     var foundCams: List<LL> = emptyList()
                     var camsMissed = false
                     // a downloaded area covering this stretch: its traffic lights and cameras, straight from the files
-                    val area = OfflineRouter.areaFor(ctx, ch.first(), ch.last()) ?: OfflineRouter.areaFor(ctx, ch[ch.size / 2])
+                    // (only when the whole stretch is inside it: one that runs out of the area used to be taken from the files alone, which
+                    // have nothing past their edge, so the lights stopped at the edge of the downloaded map, GitHub #601. Such a stretch is
+                    // searched online, with the files' lights added)
+                    val whole = OfflineRouter.areaFor(ctx, *ch.toTypedArray())
+                    val area = whole ?: OfflineRouter.areaFor(ctx, ch[ch.size / 2])
                     val pd = area?.let { OfflineRouter.packDir(ctx, it) }
                     var s0 = 90.0; var n0 = -90.0; var w0 = 180.0; var e0 = -180.0
                     for (p in ch) { s0 = minOf(s0, p.lat); n0 = maxOf(n0, p.lat); w0 = minOf(w0, p.lon); e0 = maxOf(e0, p.lon) }
@@ -2730,14 +2734,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     }
                     val packLights = fromPack("signals.tsv")
                     val packCams = fromPack("cameras.tsv")
-                    if (packLights != null || packCams != null) usedPack = true
-                    if (packLights != null && packCams != null) { found = packLights; foundCams = packCams }
+                    if (whole != null && (packLights != null || packCams != null)) usedPack = true
+                    if (whole != null && packLights != null && packCams != null) { found = packLights; foundCams = packCams }
                     else for (attempt in 0 until 5) {
                         if (token != signalToken) return@Thread
                         try {
                             val online = Overpass.routeFeatures(ch, 30)
-                            found = packLights ?: online.first
-                            foundCams = packCams ?: online.second
+                            found = if (whole != null) packLights ?: online.first else (online.first + (packLights ?: emptyList())).distinct()
+                            foundCams = if (whole != null) packCams ?: online.second else (online.second + (packCams ?: emptyList())).distinct()
                             break
                         } catch (e: Throwable) {
                             signalErr = (e.message ?: e.javaClass.simpleName).take(80)

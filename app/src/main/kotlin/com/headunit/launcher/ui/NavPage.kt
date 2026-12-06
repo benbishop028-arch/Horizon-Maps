@@ -877,6 +877,17 @@ internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false) {
 }
 
 
+/** The lane picture of the "close-up" lane style is wanted now (Settings > Turn card & lanes): the turn card then leaves its own lanes out on a wide screen, so there aren't two lane pictures one after the other (GitHub #597). */
+internal fun laneCloseupUp(engine: NavEngine): Boolean {
+    if (!engine.prefs.b(PreferenceKeys.LANEMAP, true) || engine.prefs.s(PreferenceKeys.LANE_MAP_STYLE, "lit") != "closeup") return false
+    if (engine.route == null || engine.previewing) return false
+    val t = engine.turn ?: return false
+    val sec = t.lanes ?: return false
+    // (Mapbox's own junction picture, when it shows, is drawn instead of the lane picture)
+    if (t.junctionPic.isNotEmpty() && t.dist in 5.0..1000.0 && engine.prefs.b(PreferenceKeys.JUNCTION_PICS, false)) return false
+    return !(t.dist > 400.0 || t.dist < 5.0 || sec.lanes.size < 2)
+}
+
 /**
  * The junction close-up picture (Settings > Turn card & lanes > Lanes on the map > Close-up picture): for the last 400 m before a
  * junction with lane data, a drawn picture of its lanes with the ones to use lit and the distance, under the turn card. Nothing is
@@ -906,11 +917,9 @@ internal fun JunctionCloseup(engine: NavEngine, modifier: Modifier = Modifier, m
             }
         }
     }
-    if (!engine.prefs.b(PreferenceKeys.LANEMAP, true) || engine.prefs.s(PreferenceKeys.LANE_MAP_STYLE, "lit") != "closeup") return
-    if (engine.route == null || engine.previewing) return
+    if (!laneCloseupUp(engine)) return
     val t = engine.turn ?: return
     val sec = t.lanes ?: return
-    if (t.dist > 400.0 || t.dist < 5.0 || sec.lanes.size < 2) return
     // (the distance line and padding take about 56 dp; the road picture fits what's left, and is left out under 50)
     if (limited && maxH - 56.dp < 50.dp) return
     val shape = RoundedCornerShape(18.dp)

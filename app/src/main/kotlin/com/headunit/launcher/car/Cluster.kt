@@ -119,7 +119,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             m.setTheme("immersive")
             // (flat: with Same look on, it's the main screen's map without its 3D extras; set before any map loads)
             m.setMapDetail("lite")
-            arrowSet = -1
+            arrowSet = -1; turnColSet = 0
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             (m.beamView.parent as? android.view.ViewGroup)?.removeView(m.beamView)
@@ -151,7 +151,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             }
             val arrow = label(true).apply {
                 gravity = android.view.Gravity.CENTER
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 8f * dens; setColor(0xFF0C5C52.toInt()) }
+                // (no darker square: on the main screen's turn card the arrow sits on the card's own colour, GitHub #602)
                 val pd = (6 * dens).toInt(); setPadding(pd, 0, pd, 0)
             }
             val words = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding((8 * dens).toInt(), 0, 0, 0) }
@@ -326,6 +326,19 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             cardStreet?.setTextSize(dip, size * 0.8f); cardTrip?.setTextSize(dip, size * 0.85f)
             cardArrow?.let { a -> val box = (size * 2.1f * barDens).toInt(); a.minWidth = box; a.minHeight = box }
         }
+        // the card's colour as on the main screen: Settings › Map look › Turn card colour, or the road signs' colours for the country
+        // and the road (GitHub #602)
+        val cardCol = try {
+            when (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs")) {
+                "black" -> 0xFF0A0A0A.toInt()
+                "grey" -> 0xFF373A40.toInt()
+                "navy" -> 0xFF142864.toInt()
+                "purple" -> 0xFF462870.toInt()
+                else -> (if (e != null && prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs") == "signs")
+                    com.headunit.launcher.SignColours.card(e.detectedCountry, e.onMotorway == true)?.first?.toInt() else null) ?: 0xFF127A6C.toInt()
+            }
+        } catch (x: Exception) { 0xFF127A6C.toInt() }
+        if (cardCol != turnColSet) { turnColSet = cardCol; cardTurn?.setBackgroundColor(cardCol) }
         val t = turnText + "\n" + tripText
         if (t == barText) return
         barText = t
@@ -341,6 +354,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         card.visibility = android.view.View.VISIBLE
     }
     private var arrowSet = -1
+    private var turnColSet = 0
     private var zoomNow = -1.0
     private var lookSet = ""
     private var lightSet = ""

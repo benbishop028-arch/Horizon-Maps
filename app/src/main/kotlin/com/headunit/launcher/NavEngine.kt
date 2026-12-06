@@ -1272,9 +1272,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun downloadPack(url: String, id: String, extrasUrl: String = url, onDone: () -> Unit = {}) {
         if (packBusy || url.isBlank()) return
         packBusy = true; packStatus = L.t("Starting…"); packDownloading = id
+        // a notification with the progress, and Android keeps the app going while it's in the background (GitHub #599)
+        PackDownloadService.start(ctx, packStatus)
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { OfflineRouter.download(ctx, url, id, extrasUrl) { packStatus = it } }
+                withContext(Dispatchers.IO) { OfflineRouter.download(ctx, url, id, extrasUrl) { packStatus = it; PackDownloadService.update(ctx, it) } }
                 onDone()
                 packStatus = L.t("Pack ready")
                 toast(L.t("Offline pack ready"), 3000)
@@ -1282,6 +1284,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 packStatus = L.t("Download failed. Tap Download again to carry on.")
             } finally {
                 packBusy = false; packDownloading = null; packRev++; restyle()
+                PackDownloadService.stop(ctx)
                 // (updating by itself: on to the next area, while that's still allowed; otherwise they're offered as before)
                 val next = autoPending.firstOrNull()
                 if (next != null) { autoPending = autoPending.drop(1); if (autoDataNow()) updateData(next) else { dataUpdates = dataUpdates + next + autoPending; autoPending = emptyList() } }
@@ -8982,6 +8985,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var portraitSheetOn by mutableStateOf(false)
     /** The portrait route layout is up: warnings pop up just under the turn card (drawn there) instead of above the trip card. */
     var alertsUnderTurn by mutableStateOf(false)
+    /** The minimal view is on (the lane close-up under the turn card is left out then, so the turn card keeps its own lanes). */
+    var minimalHud by mutableStateOf(false)
     /** Settings' live map preview is showing (see [previewInSettings]). */
     var settingsPreview = false
         private set

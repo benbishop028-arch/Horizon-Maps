@@ -265,7 +265,7 @@ object Overpass {
 
     /** Loads the roads around [p] once and keeps them, so the next few hundred metres of lookups need no network at all. */
     private fun loadWays(centre: LL): List<Way> {
-        val els = run("[out:json][timeout:10];way(around:220,${centre.lat},${centre.lon})[\"highway\"];out tags geom 160;")
+        val els = run("[out:json][timeout:10];way(around:280,${centre.lat},${centre.lon})[\"highway\"];out tags geom 220;")
         val out = ArrayList<Way>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)
@@ -290,7 +290,9 @@ object Overpass {
         val c0 = cacheAt
         if (local == null && (c0 == null || Geo.dist(c0, p) > 150.0)) {
             // fetch well ahead of the car so the next stretch is already known (one download covers a few hundred metres)
-            val ah = if (heading >= 0) 110.0 else 0.0
+            // (further ahead and a wider search than before: with no route, a slow server left the next stretch unknown and the limit
+            // changed late, GitHub #600)
+            val ah = if (heading >= 0) 160.0 else 0.0
             val ahead = LL(p.lat + ah * Math.cos(Math.toRadians(heading)) / 111320.0, p.lon + ah * Math.sin(Math.toRadians(heading)) / (111320.0 * Math.cos(Math.toRadians(p.lat))))
             try { cacheWays = loadWays(ahead); cacheAt = ahead }
             catch (e: Exception) { if (c0 == null || Geo.dist(c0, p) > 210.0) throw e }

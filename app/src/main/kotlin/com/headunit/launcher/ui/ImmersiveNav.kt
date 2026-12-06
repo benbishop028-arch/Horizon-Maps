@@ -300,6 +300,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     var cleanView by remember { mutableStateOf(if (savedCleanView == 2) 2 else 0) }
     LaunchedEffect(Unit) { if (savedCleanView != 0 && savedCleanView != 2) engine.prefs.put(PreferenceKeys.CLEAN_VIEW, 0) }
     val hudMin = routing && !previewing && cleanView == 2
+    androidx.compose.runtime.SideEffect { if (engine.minimalHud != hudMin) engine.minimalHud = hudMin }
     val hudOff = routing && !previewing && cleanView == 2
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1909,7 +1910,9 @@ internal fun ImmTurnCard(
         // A proper UK direction sign: blue for motorways, green for primary roads, white for local roads.
         // The large junction destination sign is intentionally removed from the turn card.
         // (the lanes stay on a small car screen too: they were left off with everything else, so small screens had no lane guidance)
-        if ((!compact || car) && engine.prefs.b(PreferenceKeys.LANE_STRIP, true)) t.lanes?.let { ls ->
+        // (not while the lane close-up under the turn card shows them already: wide screens, GitHub #597)
+        val closeupHasLanes = !car && !engine.alertsUnderTurn && !engine.minimalHud && laneCloseupUp(engine)
+        if ((!compact || car) && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true)) t.lanes?.let { ls ->
             // lane hero view: before a complex junction the lanes grow into a big picture with yours lit; simple ones keep the strip
             // (not in Android Auto: the big lane picture made the card grow to fill much of a car screen as soon as a junction came up)
             val hero = !car && bigLanes && ls.lanes.size >= 2 && t.dist < 900.0
@@ -1921,7 +1924,7 @@ internal fun ImmTurnCard(
             if (hero) FixedSides { LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, k = if (shortScreen) laneK * 0.75f else laneK) }
             else Box(Modifier.fillMaxWidth().background(TealDeep).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
         }
-        val heroShown = !car && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
+        val heroShown = !car && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
         if (!compact && !heroShown && !(car && t.lanes != null && engine.prefs.b(PreferenceKeys.LANE_STRIP, true))) t.laneAdvice?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(TealDeep).padding(horizontal = 18.dp, vertical = 6.dp)) }
         // (the "then" line stays on a small car screen too)
         if ((!compact || car) && t.thenManeuver != null && !thenIcon) {
@@ -2930,6 +2933,11 @@ internal fun junctionSignPlaces(sign: String, street: String): String {
  */
 @Composable
 internal fun RoadLine(text: String, badges: Boolean, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, ref: String = "") {
+    // a road that has only a number (E6, Rv 22, 169): its number in a rectangle, as the numbers on the map are (GitHub #598)
+    if (!badges && ref.isBlank() && plainRoadNoRx.matches(text.trim())) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) { PlainRefChip(text.trim(), size) }
+        return
+    }
     if (ref.isNotBlank() && !badges && text.isNotBlank()) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PlainRefChip(ref, size)
@@ -2947,6 +2955,8 @@ internal fun RoadLine(text: String, badges: Boolean, size: androidx.compose.ui.u
     }
 }
 
+// a road number outside the UK on its own: up to three letters and a number (E6, Rv 22, A 7, 169)
+private val plainRoadNoRx = Regex("(?:\\p{L}{1,3}\\.? ?)?[0-9]{1,4}\\p{L}?")
 // UK road numbers: M25, A303, B3065, A1(M), and "M 25" written with a space (it showed with no badge). Not part of a longer word
 // or number (the old \b after "(M)" never matched, so A1(M) came out as a green A1 with "(M)" trailing after it)
 private val roadRefRx = Regex("(?<![A-Za-z0-9])((?:M ?|[AB])[0-9]{1,4})(\\s?\\(M\\))?(?![A-Za-z0-9])")
