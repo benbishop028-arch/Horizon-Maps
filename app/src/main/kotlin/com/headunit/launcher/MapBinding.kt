@@ -42,6 +42,7 @@ import com.mapbox.maps.toMapboxImage
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mapbox.maps.extension.style.layers.Layer
 import com.mapbox.maps.extension.style.layers.addLayer
+import com.mapbox.maps.extension.style.layers.addLayerAbove
 import com.mapbox.maps.extension.style.layers.addLayerBelow
 import com.mapbox.maps.extension.style.layers.getLayer
 import com.mapbox.maps.extension.style.layers.generated.CircleLayer
@@ -2992,6 +2993,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
         if (ribbonOn && slotsOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) addL(st, LineLayer("dl-route-xray", "dl-route").inSlot(TOP).lineEmissiveStrength(1.0)
             .lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND).lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28))
+        // (TomTom's map has no slots: the see-through copy goes just above its 3D buildings, so it's drawn over them but under the names)
+        else if (ribbonOn && !slotsOn && isTomTomMap() && !satellite && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) try {
+            val top3d = st.styleLayers.lastOrNull { it.type == "fill-extrusion" }?.id
+            if (top3d != null) st.addLayerAbove(LineLayer("dl-route-xray", "dl-route").lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND)
+                .lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28), top3d)
+        } catch (e: Throwable) { android.util.Log.w("MapBinding", "route x-ray: ${e.message}") }
         // tunnels on the route: the line turns dashed and see-through there (pale dashes over it)
         addS(st, GeoJsonSource.Builder("dl-tunnels").featureCollection(FeatureCollection.fromFeatures(tunnelLines.filter { it.size >= 2 }.map { line(it) })).build())
         addL(st, ln("dl-tunnel-dash", "dl-tunnels").lineCap(LineCap.BUTT).lineColor(if (dayLook) "#EEF2F7" else "#2B3150")
@@ -3311,6 +3318,17 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (m == poiMoving) return
         poiMoving = m
         if (!lite) setBase("showPointOfInterestLabels", Value.valueOf(!poiMoving))
+        ttPoiVisible()
+    }
+
+    /** TomTom's place icon layers (found when its map loads). */
+    private var ttPoiLayers: List<String> = emptyList()
+    /** On TomTom's map too, the place icons and names rest while you're on the move and come back when you stop. */
+    private fun ttPoiVisible() {
+        val st = style ?: return
+        if (!isTomTomMap() || satellite) return
+        val v = Value.valueOf(if (poiMoving) "none" else "visible")
+        for (id in ttPoiLayers) try { st.setStyleLayerProperty(id, "visibility", v) } catch (e: Throwable) { }
     }
 
     /** (Kept for the old "Light map" switch; Map detail sets this now.) */
@@ -3583,6 +3601,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (none on the ground: a ring of it round every house looked like orange outlines)
             set(id, "fill-extrusion-flood-light-ground-radius", Value.valueOf(0.0))
         }
+        val pois = ArrayList<String>()
         try {
             for (info in st.styleLayers) {
                 val id = info.id
@@ -3596,7 +3615,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     "line" -> if (key.contains("building")) set(id, "visibility", Value.valueOf("none"))
                     // place icons and names (schools, parks, car parks...), which TomTom's driving map may leave out, as on Mapbox's map
                     "symbol" -> if (key.contains("poi")) {
-                        set(id, "visibility", Value.valueOf("visible"))
+                        pois += id
+                        // (resting while you drive, as on Mapbox's map)
+                        set(id, "visibility", Value.valueOf(if (poiMoving) "none" else "visible"))
                         // (the driving map only shows places close in: from zoom 15, as on Mapbox's map)
                         val mz = try { (st.getStyleLayerProperty(id, "minzoom").value.contents as? Number)?.toDouble() } catch (e: Throwable) { null }
                         if (!key.contains("micro") && mz != null && mz > 15.0) set(id, "minzoom", Value.valueOf(15.0))
@@ -3604,6 +3625,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 }
             }
             if (st.styleLayerExists("dl-building-3d")) soften("dl-building-3d")
+            ttPoiLayers = pois
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "TomTom look", e) }
         // for the problem report: TomTom's own layers for buildings, places, parks and roads, so their names don't have to be guessed
         try {
