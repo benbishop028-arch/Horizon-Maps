@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Belisha beacons: the 3D beacons are about three times as big at driving zoom and grow as you zoom out, so they're easy to see, and a new switch, Settings > On your route > 3D Belisha beacons, brings back the flat pictures if you prefer them (thanks to karthikeyansr-lgtm, #605)
 - Moonlight on the TomTom and OpenStreetMap maps: Moonlight at night and Moon strength (Settings > Light & 3D) now work there too. A pale blue light from the moon lights one side of each building and casts long soft shadows, with the night colours kept as they are
+- A route without tolls now works with TomTom routes too: when the fastest TomTom route uses toll roads, the route choice also offers a "No tolls" route, with how much longer it takes, and marks the routes that have tolls, as it already did with Mapbox. Switch it off under Settings › Routes › Avoid › Offer a route without tolls
 
 ### Fixed
 - Settings kept jumping: changing Text and button size or Text size made the page jump up or down, so you lost your place. It now stays where you were
