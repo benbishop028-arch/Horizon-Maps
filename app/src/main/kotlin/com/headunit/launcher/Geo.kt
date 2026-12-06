@@ -520,13 +520,16 @@ object TomTomRest {
     /**
      * The best route has tolls: a toll-free one is asked for too and offered second (Settings › Routes › Offer a route without
      * tolls), as Mapbox's routes do. Not when rerouting ([offer] false). Its answer is checked for tolls too, as TomTom's avoid is
-     * only a preference. Any failure of the extra request leaves the routes as they were.
+     * only a preference, and has to be timed the same way (both for the departure time, or both for now). Any failure of the extra
+     * request leaves the routes as they were.
      */
     private fun withNoToll(got: List<Route>, offer: Boolean, ask: () -> List<Route>): List<Route> {
         val top = got.firstOrNull() ?: return got
         if (!offer || !offerNoToll || !top.toll) return got
         val kept = departApplied
-        val free = try { ask().firstOrNull() } catch (e: Exception) { null } finally { departApplied = kept } ?: return got
+        var freeDepart = false
+        val free = try { ask().firstOrNull().also { freeDepart = departApplied } } catch (e: Exception) { null } finally { departApplied = kept } ?: return got
+        if (freeDepart != kept) return got
         if (!TollPolicy.worthOffering(top.len, top.time, free.len, free.time, free.toll)) return got
         free.noToll = true
         return (listOf(top, free) + got.drop(1)).take(3)
@@ -596,6 +599,13 @@ object TomTomRest {
             for (u in attempts) { if (u.contains("sectionType=lanes")) withTolls += u + tollQ; withTolls += u }
             attempts.clear(); attempts.addAll(withTolls)
         }
+        // (the toll-free route: only requests that bring the toll sections, so its answer is known to have none, and two tries at
+        // most, as it's asked for after the routes are already found)
+        if (noToll) {
+            val withTolls = attempts.filter { it.endsWith(tollQ) }.take(2)
+            if (withTolls.isEmpty()) return emptyList()
+            attempts.clear(); attempts.addAll(withTolls)
+        }
         // (the toll-free route, asked for after the routes are already found, waits no longer than Mapbox's does)
         val connectMs = if (quick || noToll) 8000 else 15000
         val readMs = if (quick) 12000 else if (noToll) 15000 else 25000
@@ -614,6 +624,7 @@ object TomTomRest {
                 last = e
                 val m = e.message ?: ""
                 refused = if (m.startsWith("HTTP 400")) u else null
+                if (noToll && !m.startsWith("HTTP 400")) break
                 // (a request with the toll sections refused: the same one without them comes next and tells whether it was them)
                 if (u.endsWith(tollQ)) { if (!m.startsWith("HTTP") || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) break; continue }
                 if (m.startsWith("HTTP 400") && u.contains("sectionType=tunnel")) tunnelSecOk = false
