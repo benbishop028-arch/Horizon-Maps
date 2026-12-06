@@ -3244,6 +3244,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             try {
                 if (st.styleLayerExists("dl-building-3d")) st.setStyleLayerProperty("dl-building-3d", "visibility", Value.valueOf(if (b3d) "visible" else "none"))
                 else if (b3d && (hzFamily() || classicThemed())) recolourClassic(st)
+                // TomTom's own 3D buildings
+                if (isTomTomMap()) tomTomLook(st)
             } catch (e: Throwable) { }
         }
     }
@@ -3347,8 +3349,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         fun fn(old: String, new: String) = if (freshNight) new else old
         val land = th(own["land"] ?: if (dark) nt("#2D3358", "#303D55") else fd("#F4F2EE", "#F1F0EC"))
         val water = th(own["water"] ?: if (dark) "#2A6682" else fd("#AADAF5", "#B6DDF5"))
-        val park = th(own["green"] ?: if (dark) "#2E5C5E" else fd("#CDEBC4", "#D3EDC9"))
-        val bld = th(own["buildings"] ?: if (dark) nt("#454C78", fn("#495874", "#56668A")) else fd("#E7E5E1", "#F6F5F2"))
+        val park = th(own["green"] ?: if (dark) "#2E5C5E" else fd("#CDEBC4", "#B8DEA3"))
+        val bld = th(own["buildings"] ?: if (dark) nt("#454C78", fn("#495874", "#56668A")) else "#E7E5E1")
         // (by day the original made road fills 20% darker after painting them white: #CCCCCC)
         val roadFill = th(own["roads"] ?: if (dark) nt("#464E7C", fn("#4A5B78", "#3B4963")) else fd("#CCCCCC", "#FFFFFF"))
         val roadCase = th(if (dark) nt("#262B4B", fn("#293448", "#5A6B88")) else fd("#DCDAD5", "#DDDAD4"))
@@ -3471,7 +3473,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val srcLayer = try { st.getStyleLayerProperty(id, "source-layer").value.contents as? String ?: "" } catch (e: Throwable) { "" }
                 val key = (id + " " + srcLayer).lowercase()
                 when (info.type) {
-                    "fill-extrusion" -> soften(id)
+                    // (TomTom's plain street map ships its 3D buildings hidden: they're shown here, with 3D buildings on)
+                    "fill-extrusion" -> { soften(id); set(id, "visibility", Value.valueOf(if (buildings3d) "visible" else "none")) }
                     // the thin dark lines round buildings, which looked like harsh dark edges
                     "line" -> if (key.contains("building")) set(id, "visibility", Value.valueOf("none"))
                     // (still there to tap when zoomed right in, as when parked)

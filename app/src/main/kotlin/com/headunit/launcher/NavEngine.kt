@@ -1530,7 +1530,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.setTraffic(prefs.b(PreferenceKeys.TRAFFIC, true) && !Plus.free)
         setLight(lightPreset(dark))
         // the light follows the sun (dawn, day, dusk, night) without waiting for the day / night switch
-        if (lightJob == null) lightJob = scope.launch { while (true) { delay(60_000L); try { setLight(lightPreset(lastDark)) } catch (e: Throwable) { } } }
+        if (lightJob == null) lightJob = scope.launch { while (true) { delay(60_000L); try {
+            val wasDim = mapLooksDark
+            setLight(lightPreset(lastDark))
+            // TomTom's map has no dusk light of its own: its night map comes and goes with the dusk and dawn light (below)
+            if (wasDim != mapLooksDark && prefs.mapSource() == "tomtom") applyStyle(lastDark)
+        } catch (e: Throwable) { } } }
         if (!hasMapToken) {
             map.setToken("")
             val now = System.currentTimeMillis()
@@ -1564,7 +1569,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (hasKey && refusedKey != apiKey && ttMapRefusedKey != apiKey) {
                     // TomTom's map in the Horizon colours, as in Horizon Nav
                     map.recolourBase = true
-                    map.setStyleUrl(TomTomRest.styleUrl(apiKey, dark, prefs.b(PreferenceKeys.TRAFFIC, true)))
+                    // at dusk and dawn the screen goes dark with Mapbox's evening light, which TomTom's map doesn't have: its night
+                    // map then, so the map isn't left in day colours under dark cards
+                    val ttDark = dark || mapLooksDark
+                    map.nightStyle = ttDark
+                    map.setStyleUrl(TomTomRest.styleUrl(apiKey, ttDark, prefs.b(PreferenceKeys.TRAFFIC, true)))
                 } else {
                     // (a key that plans routes and searches can still be turned down for the map, which is a product of its own at TomTom,
                     // so the key looked fine in Settings while the map kept falling back: José Antonio Arriaga, by email)
