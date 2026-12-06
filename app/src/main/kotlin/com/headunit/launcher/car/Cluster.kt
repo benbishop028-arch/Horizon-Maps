@@ -149,15 +149,18 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
                 if (bold) typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             }
-            val arrow = label(true).apply {
-                gravity = android.view.Gravity.CENTER
-                // (no darker square: on the main screen's turn card the arrow sits on the card's own colour, GitHub #602)
-                val pd = (6 * dens).toInt(); setPadding(pd, 0, pd, 0)
+            // the turn's arrow picture, the same notched arrows as the main screen's turn card, on the card's own colour (it was a plain
+            // text arrow on a darker square, GitHub #602)
+            val arrow = android.widget.ImageView(ctx).apply {
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                setColorFilter(android.graphics.Color.WHITE)
+                val pd = (4 * dens).toInt(); setPadding(pd, pd, pd, pd)
             }
             val words = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding((8 * dens).toInt(), 0, 0, 0) }
             val dist = label(true); val street = label(false).apply { alpha = 0.9f }
             words.addView(dist); words.addView(street)
-            turnRow.addView(arrow); turnRow.addView(words)
+            val box0 = (18f * 2.1f * dens).toInt()
+            turnRow.addView(arrow, android.widget.LinearLayout.LayoutParams(box0, box0)); turnRow.addView(words)
             val trip = label(true).apply {
                 gravity = android.view.Gravity.CENTER
                 val ph = (10 * dens).toInt(); val pv = (3 * dens).toInt(); setPadding(ph, pv, ph, pv)
@@ -199,7 +202,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
     }
     private var cardView: android.widget.LinearLayout? = null
     private var cardTurn: android.view.View? = null
-    private var cardArrow: android.widget.TextView? = null
+    private var cardArrow: android.widget.ImageView? = null
     private var cardDist: android.widget.TextView? = null
     private var cardStreet: android.widget.TextView? = null
     private var cardTrip: android.widget.TextView? = null
@@ -316,15 +319,15 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         val tripText = if (eta == null) "" else try {
             listOf(com.headunit.launcher.Geo.fmtDur(eta.secs), com.headunit.launcher.Geo.fmtDist(eta.dist, imp), eta.arrive).joinToString(" · ")
         } catch (x: Exception) { "" }
-        val turnText = if (turn == null) "" else try { arrowFor(turn.maneuver) + "|" + com.headunit.launcher.Geo.fmtDist(turn.dist, imp) + "|" + turn.street.take(32) } catch (x: Exception) { "" }
+        val turnText = if (turn == null) "" else try { turn.maneuver + "|" + com.headunit.launcher.Geo.fmtDist(turn.dist, imp) + "|" + turn.street.take(32) } catch (x: Exception) { "" }
         // (the writing's size from Android Auto's settings: it was a fixed 13, very small on some cars, joel941703-hash #451)
         val size = when (prefs.i(PreferenceKeys.CLUSTER_TEXT, 0).coerceIn(-1, 2)) { -1 -> 14f; 1 -> 22f; 2 -> 28f; else -> 18f }
         if (size != barSize) {
             barSize = size
             val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
-            cardArrow?.setTextSize(dip, size * 1.4f); cardDist?.setTextSize(dip, size * 1.1f)
+            cardDist?.setTextSize(dip, size * 1.1f)
             cardStreet?.setTextSize(dip, size * 0.8f); cardTrip?.setTextSize(dip, size * 0.85f)
-            cardArrow?.let { a -> val box = (size * 2.1f * barDens).toInt(); a.minWidth = box; a.minHeight = box }
+            cardArrow?.let { a -> val box = (size * 2.1f * barDens).toInt(); a.layoutParams = android.widget.LinearLayout.LayoutParams(box, box) }
         }
         // the card's colour as on the main screen: Settings › Map look › Turn card colour, or the road signs' colours for the country
         // and the road (GitHub #602)
@@ -346,7 +349,8 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         val parts = turnText.split("|")
         cardTurn?.visibility = if (turnText.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
         if (turnText.isNotEmpty()) {
-            cardArrow?.text = parts.getOrNull(0).orEmpty(); cardDist?.text = parts.getOrNull(1).orEmpty()
+            try { cardArrow?.setImageResource(com.headunit.launcher.NavService.arrowRes(parts.getOrNull(0).orEmpty(), e?.mirrored != true, e?.roundaboutClockwise == true)) } catch (x: Exception) { }
+            cardDist?.text = parts.getOrNull(1).orEmpty()
             val road = parts.getOrNull(2).orEmpty()
             cardStreet?.text = road; cardStreet?.visibility = if (road.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
         }
@@ -358,23 +362,6 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
     private var zoomNow = -1.0
     private var lookSet = ""
     private var lightSet = ""
-
-    /** A plain arrow for the kind of turn, for the driver's display's text line. */
-    private fun arrowFor(m0: String): String {
-        val m = m0.uppercase()
-        return when {
-            m.startsWith("ARRIVE") -> "⚑"
-            m.contains("ROUNDABOUT") || m.contains("ROTARY") -> "↻"
-            m.contains("UTURN") || m.contains("U_TURN") -> if (m.contains("RIGHT") || (!m.contains("LEFT") && ClusterLink.engine?.roundaboutClockwise == true)) "↷" else "↶"
-            m.startsWith("SHARP") && m.contains("LEFT") -> "↙"
-            m.startsWith("SHARP") && m.contains("RIGHT") -> "↘"
-            (m.contains("SLIGHT") || m.contains("BEAR") || m.contains("KEEP") || m.contains("EXIT") || m.contains("RAMP") || m.contains("FORK")) && m.contains("LEFT") -> "↖"
-            (m.contains("SLIGHT") || m.contains("BEAR") || m.contains("KEEP") || m.contains("EXIT") || m.contains("RAMP") || m.contains("FORK")) && m.contains("RIGHT") -> "↗"
-            m.contains("LEFT") -> "←"
-            m.contains("RIGHT") -> "→"
-            else -> "↑"
-        }
-    }
 
     /** Where you were last, from the phone's saved start position (for when the main car screen isn't running). */
     private fun lastKnown(): LL? = try {

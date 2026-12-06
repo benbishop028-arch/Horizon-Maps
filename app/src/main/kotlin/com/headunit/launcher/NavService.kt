@@ -108,7 +108,7 @@ class NavService : Service() {
         }
 
         /** The arrow picture for each kind of turn (the same arrows Android Auto's turn card uses). */
-        private fun arrowRes(maneuver: String, left: Boolean, roundaboutClockwise: Boolean): Int {
+        internal fun arrowRes(maneuver: String, left: Boolean, roundaboutClockwise: Boolean): Int {
             val m = maneuver.uppercase()
             return when {
                 m.startsWith("ROUNDABOUT") -> if (roundaboutClockwise) R.drawable.ic_man_roundabout_cw else R.drawable.ic_man_roundabout_ccw
