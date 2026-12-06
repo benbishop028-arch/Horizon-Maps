@@ -196,6 +196,8 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     val flags3d = prefs.b(PreferenceKeys.FLAGS_3D, true)
     val hills = prefs.b(PreferenceKeys.HILLSHADE, false)
     OnChange(flags3d, hills) { map.setFlags(flags3d); map.setHillShading(hills) }
+    val beacons3d = prefs.b(PreferenceKeys.BEACONS_3D, true)
+    OnChange(beacons3d) { map.setBeacons3d(beacons3d) }
     val carTint = prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0")
     val carTintStr = prefs.i(PreferenceKeys.CAR_TINT_STR, 40)
     OnChange(carTint, carTintStr) { map.setCarTint(carTint, carTintStr) }

@@ -431,6 +431,8 @@ internal object PreferenceKeys {
     const val NEXT_LIMIT = "nextlimit"
     /** Tall 3D flags at the destination and your stops. */
     const val FLAGS_3D = "flags3d"
+    /** Belisha beacons as 3D models (on) or the flat pictures (off) (#605). */
+    const val BEACONS_3D = "beacons3d"
     /** Soft shading on hillsides. */
     const val HILLSHADE = "hillshade"
     /** Where the speed limit and speedometer sit, on the side away from the cards: "bottom" (as it always was), "middle" or "top". */

@@ -71,6 +71,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Phone battery on the car screen", "The phone's battery level beside the speedometer on Android Auto", "Android Auto", 14),
     SettingRef("Hazard sign size", "Make the roadworks, closure and hazard signs on the map bigger or smaller", "On your route", 3),
     SettingRef("Zebra crossings", "Painted on the road with beacons, on your route and round you in towns", "On your route", 3),
+    SettingRef("3D Belisha beacons", "Off shows the flat beacon pictures instead", "On your route", 3),
     SettingRef("Stop signs", "Stop signs and box junctions on your route, with a chime", "On your route", 3),
     SettingRef("3D street lamps, traffic lights and cameras", "Real 3D models", "3D street furniture", 3),
     SettingRef("Street lamps", "3D lamp posts, lit at night", "3D street furniture", 3),

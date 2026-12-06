@@ -225,6 +225,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val flags3d = prefs.b(PreferenceKeys.FLAGS_3D, true)
     val hills = prefs.b(PreferenceKeys.HILLSHADE, false)
     LaunchedEffect(flags3d, hills) { map.setFlags(flags3d); map.setHillShading(hills) }
+    val beacons3d = prefs.b(PreferenceKeys.BEACONS_3D, true)
+    LaunchedEffect(beacons3d) { map.setBeacons3d(beacons3d) }
     // Light and weather, and the "Match my car" colour
     val lightOpts = com.headunit.launcher.lightOptsFrom(prefs)
     LaunchedEffect(lightOpts.nightBright, lightOpts.dayBright, lightOpts.moon, lightOpts.moonStr, lightOpts.shadows, lightOpts.sunReal, lightOpts.overcast, lightOpts.weatherLight) {

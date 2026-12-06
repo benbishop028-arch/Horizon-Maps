@@ -1398,6 +1398,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The 3D beacons are on the map (the flat pictures are the backup if the map can't load the model). */
     private var beacon3dOn = false
     private var beaconBroken = false
+    /** Settings > On your route > 3D Belisha beacons: off shows the flat pictures instead (#605). */
+    private var beacons3dWanted = true
+    fun setBeacons3d(on: Boolean) {
+        main0.post {
+            if (on == beacons3dWanted) return@post
+            beacons3dWanted = on
+            if (style != null) reinstall()
+        }
+    }
     /** The spots the 3D beacons were last sent for. */
     private var beaconsSent: List<Pair<LL, Double>>? = null
 
@@ -2997,13 +3006,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the same beacons as real 3D models (a striped pole with an amber globe), a pole on each kerb; the flat picture above is hidden
         // while they show, and comes back if the map can't load the model
         beacon3dOn = false
-        if (!beaconBroken) try {
+        if (!beaconBroken && beacons3dWanted) try {
             val props = HashMap<String, Value>()
             props["type"] = Value("model")
             props["models"] = beaconModels()
             beaconsSent = beaconSpots()
             st.addStyleSource("dl-beacon3d", Value(props))
-            addL(st, ModelLayer("dl-beacon3d-l", "dl-beacon3d").modelType(ModelType.COMMON_3D).modelScale(listOf(BEACON3D_SCALE, BEACON3D_SCALE, BEACON3D_SCALE))
+            addL(st, ModelLayer("dl-beacon3d-l", "dl-beacon3d").modelType(ModelType.COMMON_3D).modelScale(beaconScale())
                 .modelCastShadows(false).modelReceiveShadows(false).modelEmissiveStrength(0.5).minZoom(14.0))
             beacon3dOn = st.styleLayerExists("dl-beacon3d-l")
             if (beacon3dOn) st.getLayer("dl-beacon")?.visibility(Visibility.NONE)
@@ -3809,8 +3818,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val SIGN_FAV = 36.0
     /** The petrol, charger and car park icons' width, in the app's units. */
     private val SIGN_POI = 38.0
-    /** How much bigger than real life the 3D beacons are drawn (the model is a 2 m pole), so they can be seen from driving zoom. */
-    private val BEACON3D_SCALE = 1.6
+    /**
+     * How much bigger than real life the 3D beacons are drawn (the model is a 2 m pole), so they can be seen from driving zoom: at
+     * 1.6 times they were specks on a phone (#605). Bigger as you zoom out, so they stay about the same size on screen, and not
+     * growing past 2.6 times close in, where they'd tower over the houses.
+     */
+    private fun beaconScale(): Expression {
+        fun s(v: Double) = "[\"literal\",[$v,$v,$v]]"
+        return Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"zoom\"],14,${s(9.0)},16,${s(6.5)},17,${s(5.0)},18,${s(3.5)},19,${s(2.6)}]")
+    }
     /** Each sign layer and how its size is worked out, so they can all be resized when the screen's scale changes. */
     private val signLayers = LinkedHashMap<String, () -> Expression>()
     private fun sized(layerId: String, f: () -> Expression): Expression { signLayers[layerId] = f; return f() }
