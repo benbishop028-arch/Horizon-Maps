@@ -3354,7 +3354,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         fun fn(old: String, new: String, duskV: String = new) = if (freshNight) (if (dusk) duskV else new) else old
         val land = th(own["land"] ?: if (dark) nt("#2D3358", fn("#303D55", "#212831", "#262E44")) else fd("#F4F2EE", "#EEEDE8"))
         val water = th(own["water"] ?: if (dark) "#2A6682" else fd("#AADAF5", "#B6DDF5"))
-        val park = th(own["green"] ?: if (dark) "#2E5C5E" else fd("#CDEBC4", "#B8DEA3"))
+        // (night and dusk greens on TomTom's map muted, as Mapbox's)
+        val park = th(own["green"] ?: if (dark) fn("#2E5C5E", "#33463B", "#3E5048") else fd("#CDEBC4", "#B8DEA3"))
         val bld = th(own["buildings"] ?: if (dark) nt("#454C78", fn("#495874", "#33384A", "#474859")) else fd("#E7E5E1", "#E6DCCD"))
         // (by day the original made road fills 20% darker after painting them white: #CCCCCC)
         val roadFill = th(own["roads"] ?: if (dark) nt("#464E7C", fn("#4A5B78", "#4B5163", "#5A5F76")) else fd("#CCCCCC", "#C5CDDA"))
@@ -3382,7 +3383,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
         // one of TomTom's area colours as the matching colour here, by its hue: greys the ground, greens park or (darker ones)
         // wood green, blues water, sands and browns school sand, pinks and reds hospital pink, purples the industrial grey
-        val wood = th(own["green"] ?: if (dark) "#28504F" else "#A3D28F")
+        val wood = th(own["green"] ?: if (dark) fn("#28504F", "#2B3D33", "#36483F") else "#A3D28F")
         val sand = th(if (dark) nt("#4A4566", "#4A4E63") else "#EEE2CB")
         val pink = th(if (dark) nt("#4E4268", "#52455E") else "#F5DADA")
         val indus = th(if (dark) nt("#33385A", "#36425A") else "#ECEAEF")
@@ -3390,10 +3391,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val (h, sat, l) = Triple(c[0], c[1], c[2])
             return when {
                 sat < 0.12f -> land
-                // (at night TomTom's near-black areas are ground, not water or anything else)
-                dark && l < 0.18f && !(h in 65f..170f && sat > 0.2f) -> land
-                h in 65f..170f -> if (l < (if (dark) 0.2f else 0.7f)) wood else park
-                h in 170f..260f -> water
+                // (TomTom's night greens are a dark teal: green, not water; its water has its own layers)
+                h in 65f..200f && sat >= 0.15f -> if (l < (if (dark) 0.2f else 0.7f)) wood else park
+                // (at night TomTom's near-black areas are ground)
+                dark && l < 0.18f -> land
+                h in 200f..250f && sat > 0.3f -> water
+                h in 170f..260f -> land
                 h in 20f..65f -> sand
                 h >= 330f || h < 20f -> pink
                 else -> indus
