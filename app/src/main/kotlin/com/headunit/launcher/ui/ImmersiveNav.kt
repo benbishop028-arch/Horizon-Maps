@@ -1932,8 +1932,9 @@ internal fun ImmTurnCard(
                 // a roundabout next: its exit number goes in the icon, so the line only needs the road ("Then A3057 Romsey Road");
                 // "Then take the 3rd exit onto …" ran out of room on long names (karthikeyansr)
                 val rbShort = t.thenExit > 0 && t.thenStreet.isNotBlank() && t.thenManeuver.uppercase().contains("ROUNDABOUT")
-                if (rbShort) ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size(42.dp * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitNumber = t.thenExit, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-                else ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size(28.dp * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
+                // (bigger on the car screen, where it was hard to see on a small head unit, fahadfadi #589; both follow Turn arrow size)
+                if (rbShort) ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 48.dp else 42.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitNumber = t.thenExit, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
+                else ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 40.dp else 28.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 BadgedLine(if (rbShort) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
                     // on the car screen a long street name wraps onto a second line before it's cut short (fjunakovic, #248)
                     maxLines = if (car) 2 else 1)
