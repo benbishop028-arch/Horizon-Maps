@@ -528,7 +528,8 @@ object EuFuel {
         }
         val tmp = java.io.File(out.parentFile, out.name + ".tmp")
         tmp.bufferedWriter().use { w -> for (line in rows.values) w.write(line) }
-        if (!tmp.renameTo(out)) { out.delete(); if (!tmp.renameTo(out)) throw java.io.IOException("Couldn't save") }
+        // (a rename replaces the old file in one step; if it fails, the old file is kept as it was)
+        if (!tmp.renameTo(out)) { tmp.delete(); throw java.io.IOException("Couldn't save") }
     }
 
     /**
