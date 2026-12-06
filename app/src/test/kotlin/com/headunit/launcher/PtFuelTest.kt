@@ -45,4 +45,9 @@ class PtFuelTest {
         assertEquals("Posto de combustível", PtFuel.name(null, null))
         assertEquals("A B", PtFuel.name("A\tB", null))
     }
+
+    @Test fun lineBreaksCantSplitASavedLine() {
+        assertEquals("A B C D", PtFuel.clean("A\tB\rC\nD"))
+        assertFalse(PtFuel.name(null, "Posto A\r\nB").any { it == '\r' || it == '\n' })
+    }
 }

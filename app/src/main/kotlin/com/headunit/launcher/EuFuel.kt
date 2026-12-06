@@ -579,7 +579,7 @@ object EuFuel {
                             val cents = PtFuel.cents(m["Preco"])
                             if (cents.isNaN()) continue
                             val name = PtFuel.name(m["Marca"], m["Nome"])
-                            val town = (m["Localidade"]?.trim()?.ifEmpty { null } ?: m["Municipio"]?.trim().orEmpty()).replace('\t', ' ').replace('\n', ' ')
+                            val town = (m["Localidade"]?.trim()?.ifEmpty { null } ?: m["Municipio"]?.trim().orEmpty()).let(PtFuel::clean)
                             out[id] = "$lat\t$lon\t$name\t$town\t${String.format(java.util.Locale.US, "%.1f", cents)}\n"
                         }
                         jr.endArray()

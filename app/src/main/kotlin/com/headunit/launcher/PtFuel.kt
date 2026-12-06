@@ -32,11 +32,14 @@ internal object PtFuel {
     /** Within mainland Portugal (all DGEG covers): a station with no position, or a wrong one, is left out. */
     fun inPortugal(lat: Double, lon: Double): Boolean = lat in 36.8..42.3 && lon in -9.6..-6.1
 
+    /** [text] fit for one field of a line in the saved file: tabs and line breaks (\n or \r) become spaces. */
+    fun clean(text: String): String = text.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+
     /** What the station is called on the list: its brand, or its own name when DGEG has it as unbranded ("Genérico"). */
     fun name(brand: String?, stationName: String?): String {
         val b = brand?.trim().orEmpty()
         val n = stationName?.trim().orEmpty()
         val shown = if (b.isNotEmpty() && !b.equals("Genérico", true) && !b.equals("Generico", true)) b else n.ifEmpty { b }
-        return shown.ifEmpty { "Posto de combustível" }.replace('\t', ' ').replace('\n', ' ')
+        return clean(shown.ifEmpty { "Posto de combustível" })
     }
 }
