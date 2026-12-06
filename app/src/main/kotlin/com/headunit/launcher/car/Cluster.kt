@@ -119,7 +119,8 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             m.setTheme("immersive")
             // (flat: with Same look on, it's the main screen's map without its 3D extras; set before any map loads)
             m.setMapDetail("lite")
-            arrowSet = -1; turnColSet = 0
+            // (a new card: its colour, size, arrow and words all set afresh, or it stayed hidden until the words next changed)
+            arrowSet = -1; turnColSet = 0; barText = ""; barSize = 0f; barAt = 0L
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             (m.beamView.parent as? android.view.ViewGroup)?.removeView(m.beamView)

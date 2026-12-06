@@ -76,6 +76,8 @@ class PackDownloadService : Service() {
 
         fun stop(ctx: Context) {
             try { ctx.stopService(Intent(ctx, PackDownloadService::class.java)) } catch (e: Exception) { }
+            // (when the service couldn't start, the progress updates were plain notifications: taken away too, or one stayed for good)
+            try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ID) } catch (e: Exception) { }
         }
     }
 }

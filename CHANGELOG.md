@@ -16,7 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Offline map downloads carry on while the app is in the background or the screen is off, with the progress in a notification, so a big map no longer stops when you leave the page (thanks to Eckengucker88, #599)
 - Driver's display turn card: it now has the same colour as the main screen's turn card (Settings > Map look > Turn card colour, or the road signs' colours), and its arrow is the same notched arrow picture as the main card's, on the card's colour, not a plain text arrow on a darker square (thanks to zoidbergdk, #602)
 - Turn card: a road that has only a number (E6, Rv 22, 169) now shows it in a rectangle, as road numbers look on the map (thanks to desko1973, #598)
-- Speed limit with no route: the roads ahead are looked up from further out and over a wider area, so a slow server is less likely to leave the next stretch unknown and the sign changing late (thanks to bigmini-89, #600)
+- Speed limit with no route: the roads round you are looked up over a wider area, so a slow server is less likely to leave the next stretch unknown and the sign changing late (thanks to bigmini-89, #600)
 - Walking and cycling routes: planned on your phone from the downloaded map when you have one, so they work with no signal and no longer wait on an online service (Plus, or when no keys are set up); the online services are still the backup.
 
 ### Fixed
