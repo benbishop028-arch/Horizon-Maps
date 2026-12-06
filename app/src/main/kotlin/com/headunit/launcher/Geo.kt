@@ -616,12 +616,13 @@ object TomTomRest {
         var body: String? = null
         var last: IOException? = null
         var refused: String? = null
+        var tollRefused = false
         var applied = false
         for ((idx, u) in attempts.withIndex()) {
             try {
                 body = if (avoidJson != null && u.startsWith(CLASSIC)) post(u, avoidJson, connectMs, readMs)
                 else get(u, connectMs, readMs)
-                if (refused == u + tollQ) tollSecOk = false
+                tollRefused = refused == u + tollQ
                 applied = departAtMs > 0 && u.contains("departAt="); break
             }
             catch (e: IOException) {
@@ -647,7 +648,10 @@ object TomTomRest {
             throw IOException(if (explained) m else if (!m.startsWith("HTTP")) "no signal" else if (m.startsWith("HTTP 429")) "too many requests, try again in a moment" else m.ifBlank { "Routing failed" })
         }
         val arr = JSONObject(body).optJSONArray("routes") ?: JSONArray()
-        return (0 until arr.length()).map { parse(arr.getJSONObject(it)) } to applied
+        val got = (0 until arr.length()).map { parse(arr.getJSONObject(it)) }
+        // (refused with the toll sections and then a route without them: this server won't give them)
+        if (tollRefused && got.isNotEmpty()) tollSecOk = false
+        return got to applied
     }
 
     /** What to ask TomTom's search for each kind of place. */
@@ -984,7 +988,7 @@ object TomTomRest {
         // toll roads on the way (TomTom's toll and vignette sections, when they were asked for): for Offer a route without tolls
         val toll = try {
             val secs = r.optJSONArray("sections") ?: JSONArray()
-            (0 until secs.length()).any { TollPolicy.isTollSection(secs.getJSONObject(it).optString("sectionType")) }
+            (0 until secs.length()).any { TollPolicy.isTollSection(secs.optJSONObject(it)?.optString("sectionType").orEmpty()) }
         } catch (e: Exception) { false }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
         return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.limits = limits; it.toll = toll }
