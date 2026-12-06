@@ -259,6 +259,10 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
           CompositionLocalProvider(LocalSettingHighlight provides highlight) {
            // the map pages show the real map at the top, so every change can be seen as it's made
            val withPreview = cat in 0..3
+           val cardsPreview = cat == 6 || cat == 13 || cat == 14
+           // (the card preview is taller: it only stays put on a screen with room for the settings under it; on a short head unit,
+           // 600 pixels high, it scrolls away with them)
+           val pinCards = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 560
            // (in portrait too the preview now stays at the top while the settings scroll under it, as in landscape, so a change
            // can be seen as it's made, GitHub #124. Only a really short screen still scrolls it away, to leave room for the settings)
            val pinPreview = !narrowS || androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600
@@ -277,13 +281,15 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                     modifier = Modifier.padding(start = 12.dp))
             }
             if (withPreview && pinPreview) SettingsMapPreview(engine, if (narrowS) 170 else 210)
-            // the sizes pages show a small picture of the screen, so each size can be seen as it's changed
-            if (cat == 13 || cat == 14) CardPositionsPreview(prefs, car = cat == 14)
+            // the card pages show the real turn card with an example turn, and the trip card and speed sign, at the chosen sizes and
+            // places, so each change can be seen as it's made, without a demo drive (ole1993)
+            if (cardsPreview && pinCards) SettingsCardsPreview(engine, car = cat == 14, tall = narrowS)
             // (the on-screen keyboard takes the bottom of the screen: the settings scroll in the space above it, so the box being
             // typed in can be seen, smikkelvriend #200)
             Box(Modifier.fillMaxSize().imePadding()) {
              Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 4.dp, vertical = 4.dp)) {
                 if (withPreview && !pinPreview) SettingsMapPreview(engine, 170)
+                if (cardsPreview && !pinCards) SettingsCardsPreview(engine, car = cat == 14, tall = narrowS)
                 // (in portrait the page name is already in the bar above, so only its short description starts the page)
                 if (!narrowS) Text(sections[cat].title, color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
                 Text(sections[cat].sub, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = if (narrowS) 2.dp else 0.dp, bottom = 16.dp))
@@ -2165,52 +2171,6 @@ private fun SettingsMapPreview(engine: NavEngine, heightDp: Int) {
     }
 }
 
-
-/**
- * Card positions: a little picture of a wide screen showing where the turn card, trip card and speedometer will sit, redrawn as the
- * choices change (resolved the same way the map screens do it).
- */
-@Composable
-private fun CardPositionsPreview(prefs: com.headunit.launcher.Prefs, car: Boolean) {
-    val cardK = ((if (car) prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100) * prefs.i(PreferenceKeys.CARSCALE, 100) / 100f else prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100).toFloat()) / 100f).coerceIn(0.5f, 1.6f)
-    val speedK = ((if (car) prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100) * prefs.i(PreferenceKeys.CARSCALE, 100) / 100f else prefs.i(PreferenceKeys.SPEED_SIZE, 100).toFloat()) / 100f).coerceIn(0.5f, 1.6f)
-    val vw = LocalVw.current
-    val engineMir = prefs.s(PreferenceKeys.DRIVE, "") == "lhd" ||
-        (prefs.s(PreferenceKeys.DRIVE, "") == "" && prefs.s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in com.headunit.launcher.KEEP_LEFT })
-    val mir = if (car) false else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
-    val trip = if (car) prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto") else prefs.s(PreferenceKeys.TRIP_POS, "auto")
-    val tripAt = if (trip == "auto") (if (mir) "right" else "left") else trip
-    val sp = if (car) prefs.s(PreferenceKeys.CAR_SPEED_SIDE, "auto") else prefs.s(PreferenceKeys.SPEED_SIDE, "auto")
-    val speedAt = if (sp == "auto") (if (car && trip == "right") "left" else if (mir) "left" else "right") else sp
-    val green = Color(0xFF1F7A57)
-    val dark = Color(0xFF1B2029)
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(130.dp).clip(RoundedCornerShape(12.dp))) {
-        val w = size.width; val h = size.height
-        drawRect(Color(0xFF2A3242))
-        drawLine(Color(0xFF3A4558), androidx.compose.ui.geometry.Offset(0f, h * 0.7f), androidx.compose.ui.geometry.Offset(w, h * 0.45f), strokeWidth = h * 0.06f)
-        val pad = w * 0.03f
-        // the turn card
-        val tw = w * 0.32f * cardK; val th = h * 0.26f * cardK
-        val tx = if (mir) w - pad - tw else pad
-        drawRoundRect(green, androidx.compose.ui.geometry.Offset(tx, pad), androidx.compose.ui.geometry.Size(tw, th), androidx.compose.ui.geometry.CornerRadius(10f))
-        // the speedometer
-        val r = h * 0.12f * speedK
-        val sx = if (speedAt == "left") pad + r else w - pad - r
-        // the trip strip
-        val sw = w * 0.36f * cardK; val sh = h * 0.13f * cardK
-        val sharing = speedAt == tripAt
-        val sy = h - pad - r - (if (sharing) sh + pad else 0f)
-        drawCircle(dark, r, androidx.compose.ui.geometry.Offset(sx, sy))
-        drawCircle(Color(0xFF5A9BFF), r, androidx.compose.ui.geometry.Offset(sx, sy), style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.18f))
-        val stx = when (tripAt) { "centre" -> (w - sw) / 2; "right" -> w - pad - sw; else -> pad }
-        drawRoundRect(dark, androidx.compose.ui.geometry.Offset(stx, h - pad - sh), androidx.compose.ui.geometry.Size(sw, sh), androidx.compose.ui.geometry.CornerRadius(sh / 2))
-        drawRoundRect(vw.accent, androidx.compose.ui.geometry.Offset(stx + sw * 0.08f, h - pad - sh * 0.62f), androidx.compose.ui.geometry.Size(sw * 0.3f, sh * 0.24f), androidx.compose.ui.geometry.CornerRadius(4f))
-        // your arrow
-        val ax = w * 0.5f; val ay = h * 0.55f
-        val path = androidx.compose.ui.graphics.Path().apply { moveTo(ax, ay - h * 0.07f); lineTo(ax + h * 0.05f, ay + h * 0.05f); lineTo(ax, ay + h * 0.025f); lineTo(ax - h * 0.05f, ay + h * 0.05f); close() }
-        drawPath(path, Color(0xFF9CC7FF))
-    }
-}
 
 /** GitHub edition: a small banner at the top of the Settings list about the coming Google Play version (tap: the invitation). */
 @Composable

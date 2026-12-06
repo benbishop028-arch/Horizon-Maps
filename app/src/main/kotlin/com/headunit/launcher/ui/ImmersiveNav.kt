@@ -3080,3 +3080,99 @@ private fun SheetMoreRow(icon: ImageVector, text: String, onClick: () -> Unit) {
         Icon(Icons.Rounded.ChevronRight, null, tint = c.sub, modifier = Modifier.size(22.dp))
     }
 }
+
+/**
+ * Settings › Turn card & lanes, Screen & sizes and Android Auto: the real turn card with an example turn, and the trip card and
+ * speed limit sign, at the chosen sizes, colours and places, redrawn as each setting changes, so a change can be seen without a
+ * demo drive (ole1993). Only the turn card is the app's own card (fed an example turn); the trip card shows example figures in the
+ * same style, and the background is a simple drawing, not the map. Touches stop at the preview. [car]: the car screen's sizes;
+ * [tall]: an upright screen, where the turn card fills the width.
+ */
+@Composable
+internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, tall: Boolean) {
+    val c = LocalVw.current
+    val prefs = engine.prefs
+    var night by remember { mutableStateOf(c.dark) }
+    // the example turn: right in 500 m onto the A38 (lanes, with the right-hand one to use), then left onto the B4123
+    val t = remember(L.locale) {
+        com.headunit.launcher.TurnInfo(
+            500.0, "A38", "TURN_RIGHT", "TURN_LEFT",
+            L.t("Then {0}", Geo.maneuverText("TURN_LEFT") + L.t(" onto {0}", "B4123")),
+            com.headunit.launcher.LaneSec(0.0, 1.0, listOf(
+                com.headunit.launcher.Lane(listOf("LEFT"), null), com.headunit.launcher.Lane(listOf("STRAIGHT"), null),
+                com.headunit.launcher.Lane(listOf("RIGHT"), "RIGHT"))),
+            thenStreet = "B4123",
+        )
+    }
+    val arrive = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(System.currentTimeMillis() + 12 * 60_000L)) }
+    // the sizes (Screen & sizes, or Android Auto's own, which also follow its Overall size)
+    val cardK = ((if (car) prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100) * prefs.i(PreferenceKeys.CARSCALE, 100) / 100f else prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100).toFloat()) / 100f).coerceIn(0.5f, 1.6f)
+    val speedK = ((if (car) prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100) * prefs.i(PreferenceKeys.CARSCALE, 100) / 100f else prefs.i(PreferenceKeys.SPEED_SIZE, 100).toFloat()) / 100f).coerceIn(0.5f, 2f)
+    val widthK = prefs.i(if (car) PreferenceKeys.CAR_TURN_WIDTH else PreferenceKeys.TURN_WIDTH, 100).coerceIn(60, 130) / 100f
+    // the places (the same rules as the screens: Card positions)
+    val engineMir = prefs.s(PreferenceKeys.DRIVE, "") == "lhd" ||
+        (prefs.s(PreferenceKeys.DRIVE, "") == "" && prefs.s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in com.headunit.launcher.KEEP_LEFT })
+    val mir = if (car) false else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
+    val trip = if (car) prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto") else prefs.s(PreferenceKeys.TRIP_POS, "auto")
+    val tripAt = if (tall) "centre" else if (trip == "auto") (if (mir) "right" else "left") else trip
+    val sp = if (car) prefs.s(PreferenceKeys.CAR_SPEED_SIDE, "auto") else prefs.s(PreferenceKeys.SPEED_SIDE, "auto")
+    val speedAt = if (sp == "auto") (if (car && trip == "right") "left" else if (mir) "left" else "right") else sp
+    // (the preview is smaller than the screen it stands for)
+    val k = 0.72f
+    val dens = LocalDensity.current
+    val shape = RoundedCornerShape(20.dp)
+    Box(Modifier.fillMaxWidth().widthIn(max = 820.dp).padding(bottom = 10.dp).height(if (tall) 320.dp else 270.dp).clip(shape).border(1.dp, c.line, shape)) {
+        // a simple street and the route along it (not the map: the cards are what this shows)
+        val ground = if (night) Color(0xFF1F2631) else Color(0xFFEEEDE8)
+        val road = if (night) Color(0xFF3A4452) else Color.White
+        val route = if (night) Color(0xFF4C8DF6) else Color(0xFF1E63D6)
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = size.width; val h = size.height
+            drawRect(ground)
+            drawLine(road, Offset(0f, h * 0.55f), Offset(w, h * 0.5f), strokeWidth = h * 0.08f)
+            drawLine(road, Offset(w * 0.56f, h), Offset(w * 0.6f, 0f), strokeWidth = h * 0.12f)
+            drawLine(route, Offset(w * 0.56f, h), Offset(w * 0.585f, h * 0.52f), strokeWidth = h * 0.05f)
+            drawLine(route, Offset(w * 0.585f, h * 0.52f), Offset(w, h * 0.5f), strokeWidth = h * 0.05f)
+            val ax = w * 0.565f; val ay = h * 0.8f; val a = h * 0.07f
+            drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(ax, ay - a); lineTo(ax + a * 0.75f, ay + a * 0.7f); lineTo(ax, ay + a * 0.35f); lineTo(ax - a * 0.75f, ay + a * 0.7f); close() }, Color.White)
+        }
+        // the trip card (example figures, in the trip card's own style)
+        CompositionLocalProvider(LocalDensity provides Density(dens.density * cardK * k, dens.fontScale)) {
+            Row(
+                Modifier.align(when (tripAt) { "centre" -> Alignment.BottomCenter; "right" -> Alignment.BottomEnd; else -> Alignment.BottomStart })
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp).panel(10.dp, RoundedCornerShape(22.dp), c.surface)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
+            ) {
+                ImmStat(Geo.fmtDur(720.0), L.t("time left"), delayTint(0, c.surface), compact = true)
+                ImmStat(arrive, L.t("arrival"), c.text, compact = true)
+                ImmStat(Geo.fmtDist(8400.0, engine.imperial), L.t("to go"), c.text, compact = true)
+            }
+        }
+        // the speed limit sign
+        LimitSignFace(if (engine.imperial) 30 else 50, engine.limitSignStyle, 64.dp * speedK * k,
+            Modifier.align(if (speedAt == "left") Alignment.BottomStart else Alignment.BottomEnd)
+                .padding(start = 14.dp, end = 14.dp, bottom = if (speedAt == tripAt) 70.dp * cardK * k + 16.dp else 14.dp))
+        // the turn card itself
+        Box(Modifier.align(if (mir && !tall) Alignment.TopEnd else Alignment.TopStart).padding(start = 10.dp, end = 10.dp, top = 40.dp)
+            .fillMaxWidth(if (tall) 1f else (0.46f * widthK).coerceAtMost(0.75f))) {
+            CompositionLocalProvider(LocalDensity provides Density(dens.density * cardK * k, dens.fontScale)) { ImmTurnCard(engine, t, car = car) }
+        }
+        // (touches stop here: the preview only shows)
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
+        // what it is, and the day and night looks (Day / Night: the background only, the cards keep their own colours)
+        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(L.t("Example turn"), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 4.dp))
+            Box(Modifier.weight(1f).width(8.dp))
+            Row(Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0x99000000))) {
+                for ((n, label) in listOf(false to L.t("Day"), true to L.t("Night"))) {
+                    val sel = n == night
+                    Box(Modifier.background(if (sel) c.accent else Color.Transparent).clickable { night = n }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+    }
+}
