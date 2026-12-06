@@ -2101,6 +2101,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (limitInfo.isNotBlank()) appendLine("Speed limit last shown: $limitInfo")
             try { RouteEnds.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Last routes ended:"); append(it) } } catch (e: Throwable) { }
             try { com.headunit.launcher.car.CarCardLog.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Car search card closed:"); append(it) } } catch (e: Throwable) { }
+            try { GuideLog.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Guidance on the route:"); append(it) } } catch (e: Throwable) { }
             try { SoundLog.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Music lowered and given back:"); append(it) } } catch (e: Throwable) { }
             try { NetHealth.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Connection problems:"); append(it) } } catch (e: Throwable) { }
             try { BgLog.text().takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("In the background today:"); append(it) } } catch (e: Throwable) { }
@@ -5247,6 +5248,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     private var lastPosAt = 0L
+    /** How the guidance last followed the route, for [GuideLog]. */
+    private var guideState = ""
     private var posDt = 1000L
     private var lastMeasured: Fix? = null
 
@@ -5852,6 +5855,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // off the route, the distance along it stays where you left it (until the new route comes) instead of following the nearest bit
         val guideProg = if (onR) gProg else if (!jump && s.dist <= offLim) s.progress else if (trustProg >= 0.0) trustProg else s.progress
         onRouteNow = onR
+        // for the problem report: a line each time the guidance changes how it follows the route (#604)
+        if (newFix) {
+            val state = when { onR -> "on the route"; jump -> "jump ahead ignored"; wrongWay -> "wrong way"; headingOff -> "heading off the route"; else -> "off the route" }
+            if (state != guideState) {
+                guideState = state
+                try {
+                    GuideLog.note(ctx, String.format(java.util.Locale.UK, "%s · %s · guidance at %.2f of %.2f km (closest point %.2f km) · GPS %.0f m from the route (limit %.0f) · GPS accuracy %.0f m%s · %.0f km/h · next: %s",
+                        state, if (isCar) "car" else "phone", guideProg / 1000.0, r.len / 1000.0, s.progress / 1000.0, s.dist, offLim, p.acc,
+                        if (gpsReliableForReroute) "" else " (too rough to reroute)", p.speed * 3.6, turn?.let { "${it.maneuver} in ${Math.round(it.dist)} m" } ?: "-"))
+                } catch (e: Exception) { }
+            }
+        }
         if (onR) curProg = guideProg
         if (onR && newFix) try { applyRouteLimit(r, guideProg, p) } catch (e: Exception) { }
         else if (!onR && nextLimit != null) { nextLimit = null; map.setSpeedChange(null, null) }
