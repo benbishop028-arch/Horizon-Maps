@@ -251,7 +251,8 @@ object TomTomRest {
     fun styleUrl(key: String, dark: Boolean, traffic: Boolean): String {
         val d = if (dark) "dark" else "light"
         val k = URLEncoder.encode(key, "UTF-8")
-        return "$API/assets/styles/0.*/style.json?key=$k&apiVersion=1&map=basic_street-$d-driving" +
+        // TomTom's plain street map (not its "-driving" one): the look of TomTom's own Orbis examples
+        return "$API/assets/styles/0.*/style.json?key=$k&apiVersion=1&map=basic_street-$d" +
             (if (traffic) "&trafficFlow=flow_relative-$d" else "")
     }
 

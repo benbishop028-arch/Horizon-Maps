@@ -432,7 +432,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         lite = v != "full"
         try { glowLayer?.visibility(vis(!lite)) } catch (e: Exception) { }
         // to or from the classic map: a different style; between full and lite: just Standard's settings
-        if (wasLightest || v == "lightest") { if (isMapboxStyle(wantedStyle)) setStyleUrl(baseStyle()) }
+        if (wasLightest || v == "lightest") { if (isMapboxStyle(wantedStyle)) setStyleUrl(baseStyle()) else if (isTomTomMap() && style != null) reinstall() }
         else {
             setBase("show3dObjects", Value.valueOf(buildings3d && v == "full"))
             setBase("showPointOfInterestLabels", Value.valueOf(!lite && !poiMoving))
@@ -631,6 +631,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The app's own light for now, or null for Mapbox's own. */
     private fun wantedLights(): String? {
+        if (isTomTomMap() && !satellite && !slotsOn) return tomTomLights()
         if (!slotsOn || satellite) return null
         val o = lightOpts
         return when (lightPreset) {
@@ -2844,6 +2845,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         bubImgs.clear(); laneImgs.clear()
         // the classic map in the Horizon colours
         if (!slotsOn && (hzFamily() || classicThemed() || recolourBase || (customOn && !isMapboxStyle(wantedStyle)))) try { recolourClassic(st) } catch (e: Throwable) { }
+        // TomTom's map: softer buildings, fewer small labels (whatever its colours)
+        if (!slotsOn) tomTomLook(st)
         // Standard's newer settings are set once it's loaded (so a style that doesn't know one can't stop the map loading)
         if (!satellite) {
             setBase("show3dObjects", Value.valueOf(buildings3d && MapStylePolicy.supportsFullDetailFeatures(mapDetail)))
@@ -2980,7 +2983,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .lineOpacity(if (im) 0.62 else 0.4).visibility(vis(!lite))
         addL(st, glow, labelBelow); glowLayer = glow
         // by day a light blue edge, but deep enough to show against the light map
-        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (dayLook) "#8AB6F0" else if (im) "#D4F4FF" else "#eaf2ff")
+        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (dayLook) (if (isTomTomMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff")
             .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (dayLook) 1.0 else if (im) 0.95 else 0.92), labelBelow)
         addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)), labelBelow)
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
@@ -3335,15 +3338,27 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the other themes (Ember, Mono Night, Arctic...): each colour as that theme shows it
         val themed = classicThemed()
         fun th(hex: String) = if (themed) ThemeLut.recolour(colours, hex, carTint, carTintStr) else hex
-        val land = th(own["land"] ?: if (dark) nt("#2D3358", "#303D55") else "#F4F2EE")
-        val water = th(own["water"] ?: if (dark) "#2A6682" else "#AADAF5")
-        val park = th(own["green"] ?: if (dark) "#2E5C5E" else "#CDEBC4")
-        val bld = th(own["buildings"] ?: if (dark) nt("#454C78", "#495874") else "#E7E5E1")
+        // TomTom's map in the Horizon colours: soft white buildings, white roads with cream main roads and soft yellow motorways,
+        // fresher parks and water, like TomTom's own examples (by day; at night in Horizon's slate blue, with light road edges).
+        // Twilight's purple night, the other themes and Custom colours keep their own colours.
+        val freshDay = !dark && hzFamily() && isTomTomMap()
+        val freshNight = slate && hzFamily() && isTomTomMap()
+        fun fd(old: String, new: String) = if (freshDay) new else old
+        fun fn(old: String, new: String) = if (freshNight) new else old
+        val land = th(own["land"] ?: if (dark) nt("#2D3358", "#303D55") else fd("#F4F2EE", "#F1F0EC"))
+        val water = th(own["water"] ?: if (dark) "#2A6682" else fd("#AADAF5", "#B6DDF5"))
+        val park = th(own["green"] ?: if (dark) "#2E5C5E" else fd("#CDEBC4", "#D3EDC9"))
+        val bld = th(own["buildings"] ?: if (dark) nt("#454C78", fn("#495874", "#56668A")) else fd("#E7E5E1", "#F6F5F2"))
         // (by day the original made road fills 20% darker after painting them white: #CCCCCC)
-        val roadFill = th(own["roads"] ?: if (dark) nt("#464E7C", "#4A5B78") else "#CCCCCC")
-        val roadCase = th(if (dark) nt("#262B4B", "#293448") else "#DCDAD5")
-        val hwyFill = th(own["main"] ?: if (dark) nt("#5E67A0", "#63779B") else "#CCCCCC")
-        val hwyCase = th(if (dark) nt("#2B3052", "#2E394F") else "#CFCCC6")
+        val roadFill = th(own["roads"] ?: if (dark) nt("#464E7C", fn("#4A5B78", "#3B4963")) else fd("#CCCCCC", "#FFFFFF"))
+        val roadCase = th(if (dark) nt("#262B4B", fn("#293448", "#5A6B88")) else fd("#DCDAD5", "#DDDAD4"))
+        val hwyFill = th(own["main"] ?: if (dark) nt("#5E67A0", fn("#63779B", "#5B6D92")) else fd("#CCCCCC", "#FDE7A8"))
+        val hwyCase = th(if (dark) nt("#2B3052", fn("#2E394F", "#8091B0")) else fd("#CFCCC6", "#E3C98A"))
+        // main roads that aren't motorways (TomTom's map only, in the fresh colours): pale cream by day
+        val fresh = freshDay || freshNight
+        val mainFill = own["main"] ?: if (dark) "#475673" else "#FFF6DE"
+        val mainCase = if (dark) "#66789A" else "#E2DCCD"
+        val mainWords = listOf("primary", "secondary")
         val rail = th(if (dark) nt("#454C70", "#48566D") else "#D2D0CB")
         val text = th(if (dark) nt("#C9CEE8", "#CBD5E6") else "#5F6368")
         val halo = th(if (dark) nt("#2D3358", "#303D55") else "#FFFFFF")
@@ -3354,7 +3369,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val hwyWords = listOf("motorway", "trunk", "highway", "freeway", "expressway")
         val greenKinds = "[\"grass\",\"wood\",\"forest\",\"park\",\"garden\",\"meadow\",\"scrub\",\"heath\",\"farmland\",\"farm\",\"orchard\",\"vineyard\",\"recreation_ground\",\"recreation\",\"pitch\",\"golf_course\",\"golf\",\"cemetery\",\"nature_reserve\",\"village_green\",\"allotments\",\"common\",\"grassland\",\"tree\",\"trees\",\"wetland\",\"playground\",\"sports_centre\",\"green\"]"
         val greenByClass = Expression.fromRaw("[\"match\",[\"downcase\",[\"to-string\",[\"coalesce\",[\"get\",\"class\"],[\"get\",\"subclass\"],[\"get\",\"kind\"],[\"get\",\"type\"],\"\"]]],$greenKinds,\"$park\",\"$land\"]")
-        val cols = (if (dark) (if (slate) listOf("#404F6C", "#495A7A", "#56688A", "#64779B") else listOf("#3C4370", "#454C7E", "#51598F", "#5F68A0")) else listOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF")).map { th(it) }
+        val cols = (if (freshNight) listOf("#4C5B78", "#56668A", "#617193", "#6D7E9F") else if (freshDay) listOf("#FAF9F7", "#F6F5F2", "#F1F0EC", "#EBEAE6")
+            else if (dark) (if (slate) listOf("#404F6C", "#495A7A", "#56688A", "#64779B") else listOf("#3C4370", "#454C7E", "#51598F", "#5F68A0")) else listOf("#F1EFEB", "#E9E7E3", "#E0DED9", "#D6D4CF")).map { th(it) }
         val extColour = Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"case\",[\"has\",\"render_height\"],[\"to-number\",[\"get\",\"render_height\"]],[\"has\",\"height\"],[\"to-number\",[\"get\",\"height\"]],10],0,\"${cols[0]}\",20,\"${cols[1]}\",60,\"${cols[2]}\",150,\"${cols[3]}\"]")
         fun set(id: String, prop: String, v: Value) { try { st.setStyleLayerProperty(id, prop, v) } catch (e: Throwable) { } }
         fun set(id: String, prop: String, hex: String) = set(id, prop, Value.valueOf(hex))
@@ -3394,6 +3410,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     when {
                         key.contains("water") || key.contains("river") || key.contains("stream") || key.contains("canal") -> set(id, "line-color", water)
                         key.contains("rail") || key.contains("subway") || key.contains("transit") -> set(id, "line-color", rail)
+                        fresh && !hwy && mainWords.any { key.contains(it) } -> set(id, "line-color", if (casing) mainCase else mainFill)
                         roadWords.any { key.contains(it) } -> set(id, "line-color", if (casing) (if (hwy) hwyCase else roadCase) else (if (hwy) hwyFill else roadFill))
                     }
                 }
@@ -3417,6 +3434,73 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 .fillExtrusionOpacity(if (dark) 0.9 else 0.95).fillExtrusionVerticalGradient(true)
             addL(st, l, firstSymbol)
         }
+    }
+
+    /** TomTom's map is showing (TomTom's style, from its Orbis map assets), not Mapbox's or OpenStreetMap's. */
+    private fun isTomTomMap() = wantedStyle?.contains("/assets/styles/") == true
+
+    /**
+     * TomTom's map, whatever its colours: buildings softly shaded where their walls meet the ground, far buildings fading out
+     * instead of turning into thin slivers at a steep tilt, no dark building outlines, and shops and small places only when you're
+     * zoomed right in (street, town and park names stay). On the full map, a warm glow round buildings at night. Changes no colours.
+     */
+    private fun tomTomLook(st: Style) {
+        if (!isTomTomMap() || satellite) return
+        val full = !lite
+        val glow = full && nightStyle
+        fun set(id: String, prop: String, v: Value) { try { st.setStyleLayerProperty(id, prop, v) } catch (e: Throwable) { } }
+        fun soften(id: String) {
+            set(id, "fill-extrusion-opacity", Value.valueOf(1.0))
+            set(id, "fill-extrusion-vertical-gradient", Value.valueOf(true))
+            // a soft shade at the foot of each wall (the ground part only on the full map: it adds a little drawing)
+            set(id, "fill-extrusion-ambient-occlusion-intensity", Value.valueOf(0.3))
+            set(id, "fill-extrusion-ambient-occlusion-wall-radius", Value.valueOf(3.0))
+            set(id, "fill-extrusion-ambient-occlusion-ground-radius", Value.valueOf(if (full) 3.0 else 0.0))
+            // far buildings fade out before the map stops drawing them (and the head unit has less to draw)
+            set(id, "fill-extrusion-cutoff-fade-range", Value.valueOf(0.4))
+            set(id, "fill-extrusion-flood-light-color", Value.valueOf("#FFE4B5"))
+            set(id, "fill-extrusion-flood-light-intensity", Value.valueOf(if (glow) 0.25 else 0.0))
+            set(id, "fill-extrusion-flood-light-wall-radius", Value.valueOf(if (glow) 6.0 else 0.0))
+            set(id, "fill-extrusion-flood-light-ground-radius", Value.valueOf(if (glow) 4.0 else 0.0))
+        }
+        val parkWords = listOf("park", "green", "forest", "wood", "garden", "nature")
+        try {
+            for (info in st.styleLayers) {
+                val id = info.id
+                if (id.startsWith("dl-")) continue
+                val srcLayer = try { st.getStyleLayerProperty(id, "source-layer").value.contents as? String ?: "" } catch (e: Throwable) { "" }
+                val key = (id + " " + srcLayer).lowercase()
+                when (info.type) {
+                    "fill-extrusion" -> soften(id)
+                    // the thin dark lines round buildings, which looked like harsh dark edges
+                    "line" -> if (key.contains("building")) set(id, "visibility", Value.valueOf("none"))
+                    // (still there to tap when zoomed right in, as when parked)
+                    "symbol" -> if (key.contains("poi") && parkWords.none { key.contains(it) }) set(id, "minzoom", Value.valueOf(18.0))
+                }
+            }
+            if (st.styleLayerExists("dl-building-3d")) soften("dl-building-3d")
+        } catch (e: Throwable) { android.util.Log.w("MapBinding", "TomTom look", e) }
+    }
+
+    /**
+     * TomTom's map's light: soft and nearly even, with a gentle sun (where it really is with "Sun in its real place"), so walls are
+     * only lightly shaded. Flat things (the ground, roads, names, the route) come out at their own colours. Sun shadows on the full
+     * map when shadows are on (Settings).
+     */
+    private fun tomTomLights(): String {
+        val o = lightOpts
+        var az = 210.0; var polar = 40.0; var sunUp = !nightStyle
+        if (o.sunReal && sunUp) try {
+            val c = mbMap.cameraState.center
+            val (a, el) = Sun.position(c.latitude(), c.longitude(), System.currentTimeMillis())
+            az = a; polar = (90.0 - el).coerceIn(30.0, 70.0)
+            if (el < 2.0) sunUp = false
+        } catch (e: Throwable) { }
+        val dir = 0.3
+        // ambient + the sun on flat ground comes to about 1, so the map's own colours stay as they are
+        val amb = (1.0 - dir * Math.cos(Math.toRadians(polar))).coerceIn(0.7, 0.92)
+        val shadows = !lite && o.shadows && sunUp
+        return lightJson("#FFFFFF", amb, "#FFFFFF", dir, az, polar, shadows, if (shadows) 0.35 else 0.0)
     }
 
     // ---- trees: Standard draws its own 3D trees ----
@@ -3642,7 +3726,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun sevColor(im: Boolean = false, day: Boolean = false): Expression {
         fun rgba(hex: String): String { val c = android.graphics.Color.parseColor(hex)
             return "\"rgba(${android.graphics.Color.red(c)},${android.graphics.Color.green(c)},${android.graphics.Color.blue(c)},${String.format(java.util.Locale.US, "%.3f", android.graphics.Color.alpha(c) / 255.0)})\"" }
-        val base = rgba(customRouteCol() ?: if (day) "#2A7BE4" else if (im) "#2FC4F5" else "#4CC9FF")
+        // (by day on TomTom's map in the Horizon colours a deeper blue, with a white edge, as in TomTom's own examples)
+        val base = rgba(customRouteCol() ?: if (day) (if (isTomTomMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF")
         return Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"to-number\",[\"get\",\"sev\"],0],0,$base,1,${rgba(if (im) "#F9AB00" else "#FFB020")},2,${rgba(if (im) "#D93025" else "#FF4D4D")}]")
     }
 
