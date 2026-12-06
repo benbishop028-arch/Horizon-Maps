@@ -800,7 +800,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mbMap.loadStyle(if (standard) wrapperJson(url) else url) { st ->
                 if (token != styleToken) return@loadStyle
                 style = st
-                if (url.contains("/assets/styles/")) { ttFieldOrig.clear(); tomTomLabels(st, L.locale) }
+                if (url.contains("/assets/styles/")) { ttFieldOrig.clear(); ttFillOrig.clear(); tomTomLabels(st, L.locale) }
                 try { install(st) } catch (e: Throwable) { android.util.Log.w("MapBinding", "install failed", e) }
                 onStyleLoaded?.invoke()
             }
@@ -3375,6 +3375,23 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             listOf("water", "river", "lake", "sea").any { key.contains(it) } -> water
             else -> land
         }
+        // one of TomTom's area colours as the matching colour here, by its hue: greys the ground, greens park or (darker ones)
+        // wood green, blues water, sands and browns school sand, pinks and reds hospital pink, purples the industrial grey
+        val wood = th(own["green"] ?: if (dark) "#28504F" else "#A3D28F")
+        val sand = th(if (dark) nt("#4A4566", "#4A4E63") else "#EEE2CB")
+        val pink = th(if (dark) nt("#4E4268", "#52455E") else "#F5DADA")
+        val indus = th(if (dark) nt("#33385A", "#36425A") else "#ECEAEF")
+        fun lulcByColour(c: FloatArray): String {
+            val (h, sat, l) = Triple(c[0], c[1], c[2])
+            return when {
+                sat < 0.12f -> land
+                h in 65f..170f -> if (l < (if (dark) 0.2f else 0.7f)) wood else park
+                h in 170f..260f -> water
+                h in 20f..65f -> sand
+                h >= 330f || h < 20f -> pink
+                else -> indus
+            }
+        }
         val rail = th(if (dark) nt("#454C70", "#48566D") else "#D2D0CB")
         val text = th(if (dark) nt("#C9CEE8", "#CBD5E6") else "#5F6368")
         val halo = th(if (dark) nt("#2D3358", "#303D55") else "#FFFFFF")
@@ -3408,7 +3425,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     key.contains("water") -> set(id, "fill-color", water)
                     // TomTom's ground areas ("LULC - Woodland", "LULC - Parking & Driving"...): each kind its own colour, as on
                     // Mapbox's map (parks green, woods a deeper green, schools sand, hospitals pink); car parks are not parks
-                    tt && key.contains("lulc") -> set(id, "fill-color", lulcColour(key))
+                    // (the single-kind ones by name; the shared ones, "LULC - Landuse", "LULC - Landcover"..., hold parks, woods,
+                    // schools and more, each coloured by TomTom: each of TomTom's colours is moved to the matching one here)
+                    tt && key.contains("lulc") && listOf("parking", "driving", "sport").any { key.contains(it) } -> set(id, "fill-color", lulcColour(key))
+                    tt && key.contains("lulc") -> {
+                        val orig = ttFillOrig[id] ?: try { st.getStyleLayerProperty(id, "fill-color").value.toJson() } catch (e: Throwable) { null }?.also { ttFillOrig[id] = it }
+                        val v = orig?.let { o -> try { Value.fromJson(recolourJson(o) { c -> lulcByColour(c) }).value } catch (e: Throwable) { null } }
+                        if (v != null) set(id, "fill-color", v) else set(id, "fill-color", lulcColour(key))
+                    }
                     parkWords.any { key.contains(it) } -> set(id, "fill-color", park)
                     key.contains("building") -> {
                         set(id, "fill-color", bld)
@@ -3460,6 +3484,49 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
+    /** TomTom's own area colours as it loaded them (so painting them again starts from TomTom's, not from ours). */
+    private val ttFillOrig = HashMap<String, String>()
+
+    /**
+     * Every colour in a style value's JSON ("#8BC34A", "rgba(...)", "hsl(...)") replaced by [map]'s colour for it (given as
+     * hue 0-360, saturation and lightness 0-1), its see-through part kept.
+     */
+    private fun recolourJson(json: String, map: (FloatArray) -> String): String =
+        Regex("\"(#[0-9a-fA-F]{3,8}|rgba?\\([^)]*\\)|hsla?\\([^)]*\\))\"").replace(json) { m ->
+            val hsl = parseCssColour(m.groupValues[1]) ?: return@replace m.value
+            val out = android.graphics.Color.parseColor(map(hsl))
+            if (hsl[3] >= 0.999f) "\"" + String.format("#%06X", out and 0xFFFFFF) + "\""
+            else "\"rgba(${android.graphics.Color.red(out)},${android.graphics.Color.green(out)},${android.graphics.Color.blue(out)},${String.format(java.util.Locale.US, "%.3f", hsl[3])})\""
+        }
+
+    /** A CSS colour as hue (0-360), saturation, lightness (0-1) and alpha, or null if it can't be read. */
+    private fun parseCssColour(c: String): FloatArray? = try {
+        val t = c.trim().lowercase()
+        if (t.startsWith("#")) {
+            var hx = t.substring(1)
+            if (hx.length == 3 || hx.length == 4) hx = hx.map { "$it$it" }.joinToString("")
+            val r = hx.substring(0, 2).toInt(16); val g = hx.substring(2, 4).toInt(16); val b = hx.substring(4, 6).toInt(16)
+            val a = if (hx.length >= 8) hx.substring(6, 8).toInt(16) / 255f else 1f
+            rgbToHsl(r, g, b, a)
+        } else {
+            val parts = t.substringAfter('(').substringBefore(')').split(',', ' ', '/').map { it.trim() }.filter { it.isNotEmpty() }
+            fun num(x: String) = x.removeSuffix("%").removeSuffix("deg").toFloat()
+            val a = parts.getOrNull(3)?.let { if (it.endsWith("%")) num(it) / 100f else num(it) } ?: 1f
+            if (t.startsWith("hsl")) floatArrayOf(((num(parts[0]) % 360f) + 360f) % 360f, num(parts[1]) / 100f, num(parts[2]) / 100f, a)
+            else rgbToHsl(num(parts[0]).toInt(), num(parts[1]).toInt(), num(parts[2]).toInt(), a)
+        }
+    } catch (e: Throwable) { null }
+
+    private fun rgbToHsl(r: Int, g: Int, b: Int, a: Float): FloatArray {
+        val rf = r / 255f; val gf = g / 255f; val bf = b / 255f
+        val mx = maxOf(rf, gf, bf); val mn = minOf(rf, gf, bf); val l = (mx + mn) / 2f
+        if (mx == mn) return floatArrayOf(0f, 0f, l, a)
+        val d = mx - mn
+        val s = if (l > 0.5f) d / (2f - mx - mn) else d / (mx + mn)
+        val h = when (mx) { rf -> ((gf - bf) / d + (if (gf < bf) 6f else 0f)); gf -> ((bf - rf) / d + 2f); else -> ((rf - gf) / d + 4f) } * 60f
+        return floatArrayOf(h, s, l, a)
+    }
+
     /** For the problem report: TomTom's map's own layers (see [tomTomLook]). */
     @Volatile var tomTomLayers = ""
         private set
@@ -3503,7 +3570,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     // the thin dark lines round buildings, which looked like harsh dark edges
                     "line" -> if (key.contains("building")) set(id, "visibility", Value.valueOf("none"))
                     // place icons and names (schools, parks, car parks...), which TomTom's driving map may leave out, as on Mapbox's map
-                    "symbol" -> if (key.contains("poi")) set(id, "visibility", Value.valueOf("visible"))
+                    "symbol" -> if (key.contains("poi")) {
+                        set(id, "visibility", Value.valueOf("visible"))
+                        // (the driving map only shows places close in: from zoom 15, as on Mapbox's map)
+                        val mz = try { (st.getStyleLayerProperty(id, "minzoom").value.contents as? Number)?.toDouble() } catch (e: Throwable) { null }
+                        if (!key.contains("micro") && mz != null && mz > 15.0) set(id, "minzoom", Value.valueOf(15.0))
+                    }
                 }
             }
             if (st.styleLayerExists("dl-building-3d")) soften("dl-building-3d")
@@ -3518,7 +3590,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (sl == "roads" || sl == "roads_points") continue
                 if (listOf("lulc", "land", "build", "poi", "place", "park", "green", "wood", "water", "label").none { k.contains(it) } && info.type != "fill-extrusion" && info.type != "symbol") continue
                 val vis = try { st.getStyleLayerProperty(info.id, "visibility").value.contents as? String ?: "" } catch (e: Throwable) { "" }
-                sb.append(info.id).append('/').append(info.type).append('/').append(sl).append(if (vis == "none") "/hidden" else "").append("; ")
+                val mz = try { (st.getStyleLayerProperty(info.id, "minzoom").value.contents as? Number)?.toDouble() } catch (e: Throwable) { null }
+                sb.append(info.id).append('/').append(info.type).append('/').append(sl).append(if (vis == "none") "/hidden" else "")
+                    .append(if (mz != null && mz > 0.0) "/z${mz.toInt()}" else "").append("; ")
                 if (sb.length > 3500) { sb.append("…"); break }
             }
             tomTomLayers = sb.toString()
