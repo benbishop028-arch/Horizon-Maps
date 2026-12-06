@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1171 — 6 Dec 2026
+
 ### New
 - Box junctions: yellow box junctions on your route now show on the map as a small yellow criss-cross badge when you're zoomed in, like the STOP and Give Way signs. They come from OpenStreetMap, so only mapped ones show, and only when online. Switched with Settings > On your route > Stop signs (thanks to karthikeyansr-lgtm, #603)
 - Night looks like dusk: a new switch in Settings > Day and night keeps the map in the softer evening light at night instead of going fully dark, on both the Mapbox and TomTom maps. Off to start with.
