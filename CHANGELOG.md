@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Night looks like dusk: a new switch in Settings > Day and night keeps the map in the softer evening light at night instead of going fully dark, on both the Mapbox and TomTom maps. Off to start with.
+
 ### Improved
 - Belisha beacons: now real 3D models, a black and white pole with an amber globe on each kerb of a zebra crossing, like the map's own lamp posts, instead of flat pictures (the flat ones come back if the map can't load the model).
 - TomTom map: a softer, cleaner look closer to TomTom's own maps. Soft, even light with buildings gently shaded at their base, no dark building outlines, far buildings fading out sooner instead of turning into jagged slivers when tilted, and place icons (schools, parks, car parks) shown as on the Mapbox map. Different areas now have their own colours, as on the Mapbox map: parks green, woods a deeper green, schools sand, hospitals pink and car parks grey, instead of everything the same grey. With the Horizon colours, the colours follow the Mapbox map's: a light ground, warm beige buildings, blue-grey roads with darker main roads and soft yellow motorways, clear green parks and fresher water; at night a deep navy ground, slate buildings and lighter roads, with a faint warm glow low on the buildings on Full detail, and the route a deeper blue with a white edge by day. Other colour themes and Custom colours keep their colours but get the new light and shading. On Full map detail, buildings also cast shadows from the sun; the Shadows and Sun in its real place switches (Settings > Light & 3D) now show with the TomTom map too, so shadows can be turned off on a slow head unit. The Mapbox map is unchanged.

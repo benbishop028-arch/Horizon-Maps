@@ -1487,7 +1487,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.daylightOutside = v
     }
 
-    private fun lightPreset(dark: Boolean): String {
+    /** The map's light for now ([lightPreset0]), with night shown as dusk when "Night looks like dusk" is on (Settings). */
+    private fun lightPreset(dark: Boolean): String = lightPreset0(dark).let { if (it == "night" && prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)) "dusk" else it }
+
+    private fun lightPreset0(dark: Boolean): String {
         try { updateDaylightOutside(dark) } catch (e: Throwable) { }
         // the car screen goes by its own choice (Always day / Always night on the car), not the phone's: with the phone set to Night,
         // picking Always day on the car still left the car's map dark, and the other way round

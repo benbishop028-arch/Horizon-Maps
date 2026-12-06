@@ -271,7 +271,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val ksToken = com.headunit.launcher.KeyServer.mapbox
     val plusOn = com.headunit.launcher.Plus.active
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)
-    LaunchedEffect(dark, themeNow, style, traffic, key, mbToken, mbLook, ksToken, plusOn) { engine.applyStyle(dark) }
+    // (with "Night looks like dusk" switched, the map's light changes straight away)
+    val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
+    LaunchedEffect(dark, themeNow, style, traffic, key, mbToken, mbLook, ksToken, plusOn, nightDusk) { engine.applyStyle(dark) }
     // (satellite is Plus's: the free OpenStreetMap version has none)
     val sat = prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)

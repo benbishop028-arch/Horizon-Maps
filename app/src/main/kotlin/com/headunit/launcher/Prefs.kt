@@ -401,6 +401,8 @@ internal object PreferenceKeys {
     const val CAR_PHONE_BATTERY = "carphonebattery"
     /** Moonlight at night: a low blue light with long shadows in place of Mapbox's flat night light. */
     const val MOONLIT = "moonlit"
+    /** Night looks like dusk: the map keeps the evening light at night instead of going fully dark (off to start with). */
+    const val NIGHT_AS_DUSK = "nightasdusk"
     /** Light and weather (Settings > Map look): night brightness and moon strength in percent (100 as Mapbox / as first made). */
     const val NIGHT_BRIGHT = "nightbright"
     /** How bright the day map is (%), as Night brightness is for the night one: the map options panel's slider sets whichever is showing. */
