@@ -133,6 +133,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
     /** The car screen as it was last reported, for the problem report. */
     @Volatile private var carScreen = Triple(0, 0, 0)
+    /** The car screen as it was last seen (width and height in pixels, dpi; zeros before one has been seen), for the settings' card preview. */
+    val carScreenSize: Triple<Int, Int, Int> get() = carScreen
     fun setCarViewport(widthPx: Int, heightPx: Int, dpi: Int) {
         if (!isCar || widthPx <= 0 || heightPx <= 0 || dpi <= 0) return
         carScreen = Triple(widthPx, heightPx, dpi)

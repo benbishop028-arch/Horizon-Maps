@@ -5,7 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
-- Settings preview of the cards: Turn card & lanes, Screen & sizes and Android Auto now show the real turn card with an example turn, with the trip card and speed sign, at the sizes, colours and places you choose. Each change shows straight away, with no demo drive needed (thanks to ole1993 on Reddit)
+- Settings preview of the cards: Turn card & lanes, Screen & sizes and Android Auto now show a small copy of your screen with an example turn: the real turn card, the trip card and the speed sign at their true size and place on the screen, as you set them. Each change shows straight away, with no demo drive needed (thanks to ole1993 on Reddit)
 
 ### Improved
 - Belisha beacons: the 3D beacons are about three times as big at driving zoom and grow as you zoom out, so they're easy to see, and a new switch, Settings > On your route > 3D Belisha beacons, brings back the flat pictures if you prefer them (thanks to karthikeyansr-lgtm, #605)
