@@ -3378,6 +3378,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         fun set(id: String, prop: String, hex: String) = set(id, prop, Value.valueOf(hex))
         var has3d = false
         var buildingSrc: String? = null
+        var buildingLayer = "building"
         var firstSymbol: String? = null
         for (info in st.styleLayers) {
             val id = info.id
@@ -3394,7 +3395,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     parkWords.any { key.contains(it) } -> set(id, "fill-color", park)
                     key.contains("building") -> {
                         set(id, "fill-color", bld)
-                        if (srcLayer == "building") buildingSrc = try { st.getStyleLayerProperty(id, "source").value.contents as? String } catch (e: Throwable) { null }
+                        // (the map's flat buildings, whatever its data calls them: the 3D ones below are made from the same shapes)
+                        if (buildingSrc == null && srcLayer.lowercase().contains("building")) {
+                            buildingSrc = try { st.getStyleLayerProperty(id, "source").value.contents as? String } catch (e: Throwable) { null }
+                            buildingLayer = srcLayer
+                        }
                     }
                     // generic land-cover / land-use layers hold grass, woods and parks together with plain ground: tint by each shape's class
                     listOf("landcover", "land cover", "landuse", "land use", "vegetation", "natural", "leisure", "green").any { key.contains(it) } -> set(id, "fill-color", greenByClass)
@@ -3428,7 +3433,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // 3D buildings, as the original added to Mapbox's map (when 3D buildings are on), under the labels
         val src = buildingSrc ?: (if (st.styleSourceExists("composite")) "composite" else null)
         if (!has3d && src != null && buildings3d && !st.styleLayerExists("dl-building-3d")) {
-            val l = FillExtrusionLayer("dl-building-3d", src).sourceLayer("building").minZoom(15.0)
+            val l = FillExtrusionLayer("dl-building-3d", src).sourceLayer(buildingLayer).minZoom(15.0)
                 .filter(Expression.fromRaw("[\"all\",[\"!=\",[\"get\",\"extrude\"],\"false\"],[\"!=\",[\"get\",\"underground\"],\"true\"]]"))
                 .fillExtrusionColor(extColour)
                 .fillExtrusionHeight(Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"zoom\"],15,0,15.6,[\"to-number\",[\"get\",\"height\"],8]]"))
@@ -3437,6 +3442,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             addL(st, l, firstSymbol)
         }
     }
+
+    /** For the problem report: TomTom's map's own layers (see [tomTomLook]). */
+    @Volatile var tomTomLayers = ""
+        private set
 
     /** TomTom's map is showing (TomTom's style, from its Orbis map assets), not Mapbox's or OpenStreetMap's. */
     private fun isTomTomMap() = wantedStyle?.contains("/assets/styles/") == true
@@ -3483,6 +3492,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             }
             if (st.styleLayerExists("dl-building-3d")) soften("dl-building-3d")
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "TomTom look", e) }
+        // for the problem report: TomTom's own layers for buildings, places, parks and roads, so their names don't have to be guessed
+        try {
+            val sb = StringBuilder("TomTom map layers (${st.styleLayers.size}): ")
+            for (info in st.styleLayers) {
+                if (info.id.startsWith("dl-") && info.id != "dl-building-3d") continue
+                val sl = try { st.getStyleLayerProperty(info.id, "source-layer").value.contents as? String ?: "" } catch (e: Throwable) { "" }
+                val k = (info.id + " " + sl).lowercase()
+                if (listOf("build", "poi", "park", "green", "wood", "road", "motorway", "primary").none { k.contains(it) } && info.type != "fill-extrusion") continue
+                val vis = try { st.getStyleLayerProperty(info.id, "visibility").value.contents as? String ?: "" } catch (e: Throwable) { "" }
+                sb.append(info.id).append('/').append(info.type).append('/').append(sl).append(if (vis == "none") "/hidden" else "").append("; ")
+                if (sb.length > 1800) { sb.append("…"); break }
+            }
+            tomTomLayers = sb.toString()
+        } catch (e: Throwable) { }
     }
 
     /**
