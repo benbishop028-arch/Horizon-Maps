@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -260,9 +262,12 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
            // the map pages show the real map at the top, so every change can be seen as it's made
            val withPreview = cat in 0..3
            val cardsPreview = cat == 6 || cat == 13 || cat == 14
-           // (the card preview is taller: it only stays put on a screen with room for the settings under it; on a short head unit,
-           // 600 pixels high, it scrolls away with them)
-           val pinCards = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 560
+           // (the card preview stays put at the top while the settings scroll under it, so each change can be seen without scrolling
+           // back up. In landscape it always does, kept to under two fifths of the height on a short screen (a phone on its side) so the
+           // settings keep room; upright it's taller, and only a really short upright screen scrolls it away with the settings)
+           val confS = androidx.compose.ui.platform.LocalConfiguration.current
+           val pinCards = !narrowS || confS.screenHeightDp >= 560
+           val cardsMaxH = if (narrowS) minOf(360f, confS.screenHeightDp * 0.45f) else minOf(260f, confS.screenHeightDp * 0.38f)
            // (in portrait too the preview now stays at the top while the settings scroll under it, as in landscape, so a change
            // can be seen as it's made, GitHub #124. Only a really short screen still scrolls it away, to leave room for the settings)
            val pinPreview = !narrowS || androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600
@@ -283,13 +288,40 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
             if (withPreview && pinPreview) SettingsMapPreview(engine, if (narrowS) 170 else 210)
             // the card pages show the real turn card with an example turn, and the trip card and speed sign, at the chosen sizes and
             // places, so each change can be seen as it's made, without a demo drive (ole1993)
-            if (cardsPreview && pinCards) SettingsCardsPreview(engine, car = cat == 14, tall = narrowS)
+            if (cardsPreview && pinCards) SettingsCardsPreview(engine, car = cat == 14, maxHeightDp = cardsMaxH)
             // (the on-screen keyboard takes the bottom of the screen: the settings scroll in the space above it, so the box being
             // typed in can be seen, smikkelvriend #200)
-            Box(Modifier.fillMaxSize().imePadding()) {
-             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 4.dp, vertical = 4.dp)) {
+            // (Text and button size and Text size make this page bigger or smaller too, and it jumped, losing the place: the
+            // page is moved back so the spot last touched, the slider being moved, stays where it was on the screen)
+            val sizeKey = LocalDensity.current.let { it.density to it.fontScale }
+            val touchY = remember { floatArrayOf(0f) }
+            val pageH = remember { intArrayOf(0) }
+            val keepAt = remember { floatArrayOf(-1f) }
+            val lastSize = remember { arrayOf(sizeKey) }
+            if (lastSize[0] != sizeKey) {
+                if (pageH[0] > 0) keepAt[0] = (scroll.value + touchY[0]) / pageH[0]
+                lastSize[0] = sizeKey
+            }
+            val keepScope = rememberCoroutineScope()
+            Box(Modifier.fillMaxSize().imePadding().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        e.changes.firstOrNull()?.let { if (it.pressed) touchY[0] = it.position.y }
+                    }
+                }
+            }) {
+             Column(Modifier.fillMaxSize().verticalScroll(scroll).onSizeChanged { sz ->
+                 val f = keepAt[0]
+                 if (f >= 0f && pageH[0] > 0 && sz.height != pageH[0]) {
+                     keepAt[0] = -1f
+                     val to = (f * sz.height - touchY[0]).toInt().coerceAtLeast(0)
+                     keepScope.launch { scroll.scrollTo(to) }
+                 }
+                 pageH[0] = sz.height
+             }.padding(horizontal = 4.dp, vertical = 4.dp)) {
                 if (withPreview && !pinPreview) SettingsMapPreview(engine, 170)
-                if (cardsPreview && !pinCards) SettingsCardsPreview(engine, car = cat == 14, tall = narrowS)
+                if (cardsPreview && !pinCards) SettingsCardsPreview(engine, car = cat == 14, maxHeightDp = cardsMaxH)
                 // (in portrait the page name is already in the bar above, so only its short description starts the page)
                 if (!narrowS) Text(sections[cat].title, color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
                 Text(sections[cat].sub, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = if (narrowS) 2.dp else 0.dp, bottom = 16.dp))
