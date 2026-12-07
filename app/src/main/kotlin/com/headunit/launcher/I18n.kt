@@ -837,6 +837,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nTravelMode.rows(code))
         for (code in m.keys) addOwn(m, code, I18nClusterCard.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPoliceWarn.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nSharedReports.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTurnFullFar.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCloseView.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadNameAt.rows(code))

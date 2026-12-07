@@ -4,9 +4,16 @@
 //                          Plus subscribers (checked with Google Play) get a Mapbox token that lasts an hour, and a session for
 //                          TomTom. Everyone else (the free OpenStreetMap version) gets a token for Mapbox's map engine only.
 // ANY  /tomtom/<path>      a TomTom request from a Plus subscriber (header X-Plus-Session), passed on with the real TomTom key.
+// POST /session {want:"reports"}   a session for shared road reports only (any edition, free or Plus; no Mapbox token).
+// GET  /reports?bbox=w,s,e,n       shared road reports in a box (header X-Report-Session). Shared on a grid, like incidents.
+// POST /reports                    a new report: { type, lat, lon, heading?, accuracy? }.
+// POST /reports/<id>/vote          { vote: "still_there" | "no_longer_there" }.
+// Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
 //
 // Secrets (set with `wrangler secret put NAME`): MAPBOX_USER, MAPBOX_SECRET, TOMTOM_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT.
 // The keys never leave this server: the app only ever sees hour-long tokens.
+
+import * as R from "./reports.js";
 
 const PACKAGE = "com.headunit.nav.play";
 const PRODUCT = "horizon_plus";
@@ -24,6 +31,7 @@ export default {
     try {
       if (url.pathname === "/session" && req.method === "POST") return await session(req, env);
       if (url.pathname.startsWith("/tomtom/")) return await tomtom(req, env, url, ctx);
+      if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) return await reports(req, env, url, ctx);
       if (url.pathname === "/health") return await health(env);
       if (url.pathname === "/") return new Response("Horizon Maps key server", { status: 200 });
       return new Response("Not found", { status: 404 });
@@ -31,7 +39,22 @@ export default {
       return json({ error: String(e && e.message || e) }, 500);
     }
   },
+  // every 15 minutes (wrangler.toml [triggers]): expired reports are deleted, and any other report sources are read
+  async scheduled(event, env, ctx) {
+    if (!env.DB) return;
+    await R.ensureSchema(env.DB);
+    const now = Math.floor(Date.now() / 1000);
+    await R.cleanUp(env.DB, now);
+    for (const feed of FEEDS) {
+      try { await R.ingest(env.DB, feed.source, await feed.fetch(env, now), now); } catch (e) { /* one feed failing never stops the rest */ }
+    }
+  },
 };
+
+// Other report sources, read every 15 minutes into the same store (none yet). Each is { source, fetch(env, now) }: `source` must
+// be listed in SOURCES in reports.js, and fetch returns items shaped { ref, type, lat, lon, heading?, created?, expires? }.
+// For example a road authority's feed, or reports from Roadbeacon's Nostr relays, turned into those items.
+const FEEDS = [];
 
 function json(o, status = 200) {
   return new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -61,6 +84,9 @@ async function health(env) {
     try { await googleAccessToken(env); out.google = "ok (signed in; Play permission is checked at the first purchase)"; }
     catch (e) { out.google = safe(e, "Google sign-in: HTTP", "the Google file could not be read: check it was pasted whole, from { to }"); }
   }
+  // shared road reports: the database is bound and answers (nothing is read from it)
+  if (!env.DB) out.reports = "no database bound (see README.md, Shared road reports)";
+  else { try { await R.ensureSchema(env.DB); await env.DB.prepare("SELECT 1").first(); out.reports = "ok"; } catch (e) { out.reports = "the database did not answer"; } }
   healthCache = { at: Date.now(), body: out };
   return json(out);
 }
@@ -71,6 +97,13 @@ async function session(req, env) {
   const body = await req.json().catch(() => ({}));
   const install = String(body.install || "").slice(0, 64);
   if (!/^[0-9a-f-]{16,64}$/i.test(install)) return json({ error: "bad install id" }, 400);
+  // shared road reports only: no Mapbox token and no Play check, so any edition can ask (with an install ID of its own, which is
+  // never sent together with a purchase)
+  if (body.want === "reports") {
+    if (!env.SESSION_SECRET) return json({ error: "not set up" }, 503);
+    if (tooManySessions(req)) return json({ error: "too many" }, 429);
+    return json({ reports: await sign(env, "r:" + install, Math.floor(Date.now() / 1000) + 6 * HOUR), expiresIn: 6 * HOUR });
+  }
   let plus = false, checked = false;
   const token = String(body.purchaseToken || "");
   if (token) {
@@ -171,6 +204,8 @@ async function sign(env, install, exp) { return `${install}.${exp}.${await hmac(
 async function verify(env, s) {
   const [install, exp, sig] = String(s || "").split(".");
   if (!install || !exp || !sig) return false;
+  // (a reports session, "r:<install>", is never a Plus session)
+  if (install.startsWith("r:")) return false;
   if (Number(exp) < Date.now() / 1000) return false;
   return sig === await hmac(env, install + "." + exp);
 }
@@ -267,4 +302,74 @@ async function tomtom(req, env, url, ctx) {
     return new Response(body, { status: 200, headers: { "content-type": type, "x-incidents": "fresh" } });
   }
   return new Response(r.body, { status: r.status, headers: { "content-type": type } });
+}
+
+// ------------------------------------------------------------------ shared road reports (see reports.js)
+
+// A reports session is "r:<install>.<expiry>.<signature>", signed like the Plus session but never accepted for TomTom.
+async function reportInstall(env, s) {
+  const [who, exp, sig] = String(s || "").split(".");
+  if (!who || !exp || !sig || !who.startsWith("r:")) return null;
+  if (Number(exp) < Date.now() / 1000) return null;
+  if (sig !== await hmac(env, who + "." + exp)) return null;
+  return who.slice(2);
+}
+
+// A soft limit on new report sessions from one internet address (kept in memory only, as a short hash, and forgotten within the
+// hour), so nobody can make thousands of install IDs to get round the per-install limits.
+const SESSIONS_PER_HOUR = 20;
+const sessionCount = new Map();
+function tooManySessions(req) {
+  const ip = req.headers.get("cf-connecting-ip") || "";
+  if (!ip) return false;
+  let h = 0; for (let i = 0; i < ip.length; i++) h = (h * 31 + ip.charCodeAt(i)) | 0;
+  const hour = Math.floor(Date.now() / 3600000);
+  const key = hour + ":" + h;
+  const n = (sessionCount.get(key) || 0) + 1;
+  sessionCount.set(key, n);
+  if (sessionCount.size > 5000) for (const k of sessionCount.keys()) if (!k.startsWith(hour + ":")) sessionCount.delete(k);
+  return n > SESSIONS_PER_HOUR;
+}
+
+const REPORTS_TTL = 90;   // seconds a box's answer is shared, as for incidents
+
+async function reports(req, env, url, ctx) {
+  if (!env.DB || !env.SESSION_SECRET) return json({ error: "reports are not set up on this server" }, 503);
+  const install = await reportInstall(env, req.headers.get("x-report-session"));
+  if (!install) return json({ error: "no session" }, 401);
+  const db = env.DB;
+  await R.ensureSchema(db);
+  const now = Math.floor(Date.now() / 1000);
+  const rules = R.readRules(env);
+  const country = String(req.cf && req.cf.country || "").toUpperCase();
+  const off = rules[country] || [];
+
+  if (url.pathname === "/reports" && req.method === "GET") {
+    const box = snapIncidentBox(url.searchParams);
+    if (!box) return json({ error: "bbox must be west,south,east,north and under 0.8 degrees across" }, 400);
+    // one shared answer for everyone in the same grid square, kept 90 seconds
+    const key = new Request("https://reports.cache.invalid/?bbox=" + box.join(","));
+    let list = null;
+    const hit = await caches.default.match(key);
+    if (hit) list = (await hit.json()).reports;
+    if (!list) {
+      list = await R.inBox(db, box, now);
+      const keep = new Response(JSON.stringify({ reports: list }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + REPORTS_TTL } });
+      if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(key, keep)); else await caches.default.put(key, keep);
+    }
+    // (the country's rules apply to what's sent, never to what's kept, so one cached answer serves everyone)
+    return json({ reports: list.filter(r => !off.includes(r.type) && r.expires > now), bbox: box, at: now, rules, ttl: REPORTS_TTL });
+  }
+  if (url.pathname === "/reports" && req.method === "POST") {
+    const body = await req.json().catch(() => null);
+    const r = await R.createUserReport(db, env.SESSION_SECRET, install, body, now, off);
+    return json({ ...r.body, rules }, r.status);
+  }
+  const m = url.pathname.match(/^\/reports\/([0-9a-f]{1,64})\/vote$/);
+  if (m && req.method === "POST") {
+    const body = await req.json().catch(() => null);
+    const r = await R.voteOn(db, env.SESSION_SECRET, install, m[1], body, now);
+    return json(r.body, r.status);
+  }
+  return json({ error: "not found" }, 404);
 }

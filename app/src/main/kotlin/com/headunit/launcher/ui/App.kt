@@ -521,6 +521,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             }
         }
     }
+    // the first report: may it be shared with other drivers? (asked once)
+    if (engine.askShare) ShareReportsDialog(engine)
     if (donateVisible) DonateDialog(dark) { prefs.put(PreferenceKeys.DONATE_SHOWN, true); donateVisible = false }
     if (playInviteVisible) PlayInviteDialog(dark) { how ->
         prefs.put(PreferenceKeys.PLAY_INVITE, if (how == InviteClose.LATER) (System.currentTimeMillis() + 3L * 24 * 3600_000L).toString() else "never")

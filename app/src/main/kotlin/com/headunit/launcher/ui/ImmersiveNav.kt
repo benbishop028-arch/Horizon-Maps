@@ -115,6 +115,8 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wc
@@ -255,7 +257,7 @@ private fun AlertPopup(engine: NavEngine, modifier: Modifier, narrow: Boolean, t
             enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(180)) { it / 3 },
             exit = fadeOut(tween(160)) + androidx.compose.animation.slideOutVertically(tween(180)) { it / 3 },
         ) {
-            lastAlert.value?.let { a -> AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }) }
+            lastAlert.value?.let { a -> AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }, onVote = { id, still -> engine.voteShared(id, still) }) }
         }
     }
 }
@@ -1082,6 +1084,10 @@ private fun QuickReportPanel(engine: NavEngine, close: () -> Unit) {
             TileSpec(Icons.Rounded.CameraAlt, L.t("Mobile camera"), Color(0xFF1E66F5), { engine.report("mobilecam"); close() }),
             TileSpec(Icons.Rounded.Traffic, L.t("Traffic jam"), Color(0xFFB01C2E), { engine.report("traffic"); close() }),
         ), compact = true)
+        WideTiles(2, listOf(
+            TileSpec(Icons.Rounded.Construction, L.t("Roadworks"), Color(0xFFF97316), { engine.report("roadworks"); close() }),
+            TileSpec(Icons.Rounded.Block, L.t("Road closed"), Color(0xFFD7263D), { engine.report("closed"); close() }),
+        ), compact = true)
     }
 }
 
@@ -1172,6 +1178,8 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                     TileSpec(Icons.Rounded.Build, L.t("Broken down"), Color(0xFFFB8C00), { engine.report("breakdown"); close() }),
                     TileSpec(Icons.Rounded.CameraAlt, L.t("Mobile camera"), Color(0xFF1E66F5), { engine.report("mobilecam"); close() }),
                     TileSpec(Icons.Rounded.Traffic, L.t("Traffic jam"), Color(0xFFB01C2E), { engine.report("traffic"); close() }),
+                    TileSpec(Icons.Rounded.Construction, L.t("Roadworks"), Color(0xFFF97316), { engine.report("roadworks"); close() }),
+                    TileSpec(Icons.Rounded.Block, L.t("Road closed"), Color(0xFFD7263D), { engine.report("closed"); close() }),
                 ), compact = true)
                 // with no route the map page already has fuel, charging, food, coffee and parking, so only the rest are here
                 fun find(kind: String): () -> Unit = { engine.loadNearby(kind, false); close() }

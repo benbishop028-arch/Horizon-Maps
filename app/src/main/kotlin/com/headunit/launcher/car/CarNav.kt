@@ -1372,9 +1372,13 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
             Triple("breakdown", L.t("Broken down"), R.drawable.ic_car_breakdown to 0xFFFCAD70.toInt()),
             Triple("traffic", L.t("Traffic jam"), R.drawable.ic_car_traffic to 0xFFF28B82.toInt()),
             Triple("mobilecam", L.t("Mobile camera"), R.drawable.ic_car_mobilecam to 0xFF8AB4F8.toInt()),
+            Triple("roadworks", L.t("Roadworks"), R.drawable.ic_car_roadworks to 0xFFFCAD70.toInt()),
+            Triple("closed", L.t("Road closed"), R.drawable.ic_car_closed to 0xFFF28B82.toInt()),
         )
+        // (a car that allows fewer grid items gets the first ones and Search; nothing is cut off at random)
+        val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID) } catch (x: Exception) { 6 }
         val list = ItemList.Builder()
-        for ((kind, label, ic) in kinds) list.addItem(
+        for ((kind, label, ic) in kinds.take((limit - 1).coerceIn(6, kinds.size))) list.addItem(
             GridItem.Builder().setTitle(label).setImage(rowIcon(carContext, ic.first, ic.second), GridItem.IMAGE_TYPE_LARGE)
                 .setOnClickListener { send(kind) }.build()
         )

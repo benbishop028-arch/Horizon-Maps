@@ -683,8 +683,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         AnimatedVisibility(alert != null && !altsOpen && !worksPopup, modifier = alertMod, enter = fadeIn(), exit = fadeOut()) { alert?.let { a ->
             // (the speed limit pop-up follows Speed-limit sign size, like the sign itself: it was small on an 8-inch screen, José Antonio Arriaga)
             val ls = if (a.kind == "limit") engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
-            if (ls == 1f) AlertBanner(a) else CompositionLocalProvider(LocalDensity provides Density(dens.density * ls, dens.fontScale)) { AlertBanner(a) }
+            val vote = { id: String, still: Boolean -> engine.voteShared(id, still) }
+            if (ls == 1f) AlertBanner(a, car = true, onVote = vote) else CompositionLocalProvider(LocalDensity provides Density(dens.density * ls, dens.fontScale)) { AlertBanner(a, car = true, onVote = vote) }
         } }
+
+        // the first report made on Android Auto: may it be shared with other drivers? (asked once, over the map)
+        if (engine.askShare && !searching && !settingsOpen) ShareReportsCard(engine, car = true,
+            Modifier.align(Alignment.Center).padding(start = left, top = top, end = insR + 8.dp, bottom = bottom))
 
         // the search card: over the map from the left edge to Android Auto's zoom buttons (its other buttons give way to one
         // Close button while it's open, see MapScreen)

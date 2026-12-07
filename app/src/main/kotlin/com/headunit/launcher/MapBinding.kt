@@ -3138,6 +3138,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAnchor(IconAnchor.BOTTOM))
         // speed cameras, roadworks and closures on the route
         for ((kind, nm) in hazardNames.withIndex()) addImg(st, nm, hazardBitmap(kind))
+        for (b in 1..10) addImg(st, "dl-hzb-$b", badgeBitmap(b))
         addImg(st, "dl-hz-camrl", cameraBitmap(true))
         // every speed camera around you, route or not: a small camera badge on the road (the route's own ones sit on top, bigger)
         // number-plate (ALPR) cameras such as Flock's, when switched on: a purple eye badge, so it's never taken for a speed camera
@@ -3166,9 +3167,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-cams") { camsSize() }))
+        // (the report pins stand on their tail's tip; the fixed camera's round sign sits on its middle as before)
         addL(st, SymbolLayer("dl-hazards", "dl-hazards")
+            .iconAnchor(Expression.switchCase(Expression.eq(Expression.get("img"), Expression.literal("dl-hz-cam")), Expression.literal("center"), Expression.literal("bottom")))
             .iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-hazards") { signSize("dl-hz-work", SIGN_HAZ, perFeature = true) }).minZoom(12.0))
+        // the tick and count badges on other drivers' reports: pictures the same size as the icons, transparent but for the
+        // top-right corner, drawn over them at the same size so they always sit on the icon's corner
+        addL(st, SymbolLayer("dl-hazards-badge", "dl-hazards").filter(Expression.has("badge")).iconAnchor(IconAnchor.BOTTOM)
+            .iconImage(Expression.get("badge")).iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-hazards-badge") { signSize("dl-hz-work", SIGN_HAZ, perFeature = true) }).minZoom(12.0))
         // where you parked (on the phone, after Android Auto disconnects)
         addImg(st, "dl-car-pin", parkedBitmap())
         addS(st, GeoJsonSource.Builder("dl-parked").featureCollection(FeatureCollection.fromFeatures(
@@ -4285,7 +4293,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Map icons by kind: camera, roadworks, closure, police, accident, hazard, breakdown, mobile camera, traffic jam. */
     private val hazardNames = arrayOf("dl-hz-cam", "dl-hz-work", "dl-hz-closed", "dl-hz-police", "dl-hz-accident", "dl-hz-hazard", "dl-hz-breakdown", "dl-hz-mobilecam", "dl-hz-traffic")
 
-    /** Icons for speed cameras (0), roadworks (1) and closures (2) along the route. */
+    /**
+     * The part of the world on screen as (west, south, east, north), for asking for shared road reports there; null before the map
+     * is ready or when it's tilted so far the box makes no sense. Cheap: no drawing, just the camera's arithmetic (main thread).
+     */
+    fun visibleBox(): DoubleArray? = try {
+        val b = mbMap.coordinateBoundsForCamera(mbMap.cameraState.toCameraOptions())
+        doubleArrayOf(b.west(), b.south(), b.east(), b.north())
+    } catch (e: Throwable) { null }
+
+    /**
+     * Icons for speed cameras (0), roadworks (1) and closures (2) along the route, and reports (3-8). A kind can carry a small badge
+     * as kind + 16 * badge: 1 a green tick (another driver's report, confirmed), 2-9 how many are grouped there, 10 "9+".
+     */
     fun setHazards(list: List<Pair<LL, Int>>) { hazards = list; pushHazards() }
 
     // ---- the speed camera badge's size (Settings > Map look > On your route > Speed camera size): 50% to 350% ----
@@ -4318,10 +4338,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushHazards() {
         val s = src("dl-hazards") ?: return
-        val fs = hazards.map { (p, k) ->
+        val fs = hazards.map { (p, k0) ->
+            val k = k0 % 16; val badge = k0 / 16
             Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also {
                 val img = hazardNames[k.coerceIn(0, hazardNames.size - 1)]
                 it.addStringProperty("img", img)
+                if (badge in 1..10) it.addStringProperty("badge", "dl-hzb-$badge")
                 // the speed camera badge follows its size setting; roadworks, closures and reports follow theirs (and each picture
                 // is evened out against the roadworks one the layer's size is worked out from, as they're drawn at different sizes)
                 val even = (imgW["dl-hz-work"] ?: 1f) / (imgW[img] ?: imgW["dl-hz-work"] ?: 1f).coerceAtLeast(1f)
@@ -4372,87 +4394,108 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
+    /** A report's corner badge on a 96 px see-through square (the icons' size): 1 a green tick, 2-9 a count, 10 "9+". */
+    private fun badgeBitmap(b: Int): Bitmap {
+        val n = 96
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val cx = n - 18f; val cy = 18f; val r = 16f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = if (b == 1) 0xFF34C759.toInt() else 0xFF121922.toInt()
+        c.drawCircle(cx, cy, r, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 3.5f; paint.color = 0xFFFFFFFF.toInt()
+        c.drawCircle(cx, cy, r, paint)
+        if (b == 1) {
+            paint.strokeWidth = 4.5f; paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
+            c.drawPath(Path().apply { moveTo(cx - 7f, cy + 0.5f); lineTo(cx - 2f, cy + 5.5f); lineTo(cx + 7.5f, cy - 5f) }, paint)
+        } else {
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textSize = if (b == 10) 15f else 20f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
+            c.drawText(if (b == 10) "9+" else "$b", cx, cy + (if (b == 10) 5.5f else 7f), tp)
+        }
+        return bmp
+    }
+
+    /**
+     * The report and incident icons: a round pin with a white outline and a short tail, one bold colour per type, and a white
+     * picture inside. Drawn on a 96 px see-through square with the tail's tip at the bottom middle (the layer anchors them there),
+     * so the corner badges from [badgeBitmap] sit on the pin's top-right. Kind 0 (the fixed camera) keeps its round sign.
+     * Made once when the map style loads, never per frame.
+     */
     private fun hazardBitmap(kind: Int): Bitmap {
         if (kind == 0) return cameraBitmap()
         val n = 96
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val cx = n / 2f
-        fun p(col: Int, st: Paint.Style = Paint.Style.FILL, w: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = st; strokeWidth = w }
-        // a round badge with a bold mark in the middle, for reports
-        fun badge(ring: Int, fill: Int, mark: String) {
-            c.drawCircle(cx, cx + 2f, 38f, p(0x55000000))
-            c.drawCircle(cx, cx, 38f, p(0xFFFFFFFF.toInt()))
-            c.drawCircle(cx, cx, 31f, p(fill))
-            c.drawCircle(cx, cx, 38f, p(ring, Paint.Style.STROKE, 6f))
-            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textSize = 46f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
-            c.drawText(mark, cx, cx + 16f, tp)
+        fun p(col: Int, st: Paint.Style = Paint.Style.FILL, w: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = col; style = st; strokeWidth = w; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
+        fun rect(l: Float, t: Float, w: Float, h: Float) = android.graphics.RectF(l, t, l + w, t + h)
+        val white = 0xFFFFFFFF.toInt()
+        val fill = when (kind) {
+            1 -> 0xFFF97316; 2 -> 0xFFD7263D; 3 -> 0xFF2F6BFF; 4 -> 0xFFE5383B; 5 -> 0xFFFFB020
+            6 -> 0xFFFF7A1A; 7 -> 0xFF7B4DFF; 8 -> 0xFFC2185B; else -> 0xFFE5383B
+        }.toInt()
+        // drawn in a 48 x 52 box (the mockup's), scaled up to fill the square with the tip at the bottom
+        val sc = 92f / 50f
+        c.translate((n - 48f * sc) / 2f, n - 50.5f * sc)
+        c.scale(sc, sc)
+        val pin = Path().apply {
+            moveTo(24f, 3f); cubicTo(12.4f, 3f, 4f, 11.4f, 4f, 22.5f); cubicTo(4f, 32f, 10f, 39f, 18f, 41.3f)
+            lineTo(24f, 49f); lineTo(30f, 41.3f); cubicTo(38f, 39f, 44f, 32f, 44f, 22.5f); cubicTo(44f, 11.4f, 35.6f, 3f, 24f, 3f); close()
+        }
+        c.save(); c.translate(0f, 1.5f); c.drawPath(pin, p(0x48000000)); c.restore()
+        c.drawPath(pin, p(fill))
+        c.drawPath(pin, p(white, Paint.Style.STROKE, 3f))
         when (kind) {
-            4 -> badge(0xFFB71C1C.toInt(), 0xFFE53935.toInt(), "!")
-            5 -> badge(0xFFE65100.toInt(), 0xFFF9A825.toInt(), "!")
-            6 -> {
-                badge(0xFFE65100.toInt(), 0xFFFB8C00.toInt(), "")
-                // a small car
-                c.drawRoundRect(android.graphics.RectF(cx - 18f, cx - 4f, cx + 18f, cx + 9f), 5f, 5f, p(0xFFFFFFFF.toInt()))
-                c.drawRoundRect(android.graphics.RectF(cx - 11f, cx - 13f, cx + 11f, cx - 2f), 5f, 5f, p(0xFFFFFFFF.toInt()))
-                c.drawCircle(cx - 10f, cx + 11f, 4.5f, p(0xFF37474F.toInt()))
-                c.drawCircle(cx + 10f, cx + 11f, 4.5f, p(0xFF37474F.toInt()))
+            3 -> {  // police: a shield with a star
+                c.drawPath(Path().apply {
+                    moveTo(16f, 15f); lineTo(24f, 11f); lineTo(32f, 15f); lineTo(32f, 24f)
+                    quadTo(32f, 33f, 24f, 37f); quadTo(16f, 33f, 16f, 24f); close()
+                }, p(white))
+                c.drawPath(Path().apply {
+                    moveTo(24f, 19f); lineTo(25.8f, 23f); lineTo(30f, 23.3f); lineTo(26.8f, 26f); lineTo(27.8f, 30f)
+                    lineTo(24f, 27.8f); lineTo(20.2f, 30f); lineTo(21.2f, 26f); lineTo(18f, 23.3f); lineTo(22.2f, 23f); close()
+                }, p(fill))
             }
-            8 -> {
-                badge(0xFF7F1020.toInt(), 0xFFC62839.toInt(), "")
-                // a queue: three cars nose to tail
-                for (dx in floatArrayOf(-20f, -3f, 14f)) c.drawRoundRect(android.graphics.RectF(cx + dx - 6f, cx - 8f, cx + dx + 6f, cx + 9f), 3f, 3f, p(0xFFFFFFFF.toInt()))
+            4 -> {  // crash: a car and a bang
+                c.drawPath(Path().apply { moveTo(10f, 30f); lineTo(14f, 22f); lineTo(24f, 22f); lineTo(27f, 30f); close() }, p(white))
+                c.drawCircle(14f, 31f, 3f, p(white)); c.drawCircle(24f, 31f, 3f, p(white))
+                c.drawPath(Path().apply { moveTo(31f, 12f); lineTo(33f, 18f); lineTo(39f, 16f); lineTo(35f, 21f); lineTo(40f, 25f); lineTo(33f, 25f) },
+                    p(white, Paint.Style.STROKE, 2.6f))
             }
-            7 -> {
-                c.drawCircle(cx, cx + 2f, 38f, p(0x55000000))
-                c.drawCircle(cx, cx, 38f, p(0xFFFFFFFF.toInt()))
-                c.drawCircle(cx, cx, 38f, p(0xFF1E66F5.toInt(), Paint.Style.STROKE, 7f))
-                c.drawRoundRect(android.graphics.RectF(cx - 19f, cx - 9f, cx + 19f, cx + 15f), 5f, 5f, p(0xFF37474F.toInt()))
-                c.drawRoundRect(android.graphics.RectF(cx - 8f, cx - 16f, cx + 8f, cx - 8f), 3f, 3f, p(0xFF37474F.toInt()))
-                c.drawCircle(cx, cx + 3f, 8f, p(0xFFFFFFFF.toInt()))
-                c.drawCircle(cx, cx + 3f, 4.5f, p(0xFF37474F.toInt()))
+            5 -> {  // hazard: a dark warning triangle (dark, as white doesn't show on yellow)
+                c.drawPath(Path().apply { moveTo(24f, 10f); lineTo(38f, 35f); lineTo(10f, 35f); close() },
+                    p(0xFF1B1B1B.toInt()).apply { pathEffect = android.graphics.CornerPathEffect(2.5f) })
+                c.drawLine(24f, 18f, 24f, 27f, p(fill, Paint.Style.STROKE, 3.4f))
+                c.drawCircle(24f, 31f, 2f, p(fill))
             }
-            1 -> {
-                val tri = Path().apply { moveTo(cx, 10f); lineTo(n - 8f, n - 14f); lineTo(8f, n - 14f); close() }
-                val rounded = android.graphics.CornerPathEffect(10f)
-                c.save(); c.translate(0f, 3f)
-                c.drawPath(tri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; pathEffect = rounded })
-                c.restore()
-                c.drawPath(tri, p(0xFFFFFFFF.toInt()).apply { pathEffect = rounded })
-                val inner = Path().apply { moveTo(cx, 22f); lineTo(n - 22f, n - 23f); lineTo(22f, n - 23f); close() }
-                c.drawPath(inner, p(0xFFF9A825.toInt()).apply { pathEffect = android.graphics.CornerPathEffect(6f) })
-                c.drawRoundRect(android.graphics.RectF(cx - 3.5f, 42f, cx + 3.5f, 62f), 3f, 3f, p(0xFF2B2B2B.toInt()))
-                c.drawCircle(cx, 70f, 4.2f, p(0xFF2B2B2B.toInt()))
+            6 -> {  // broken down: a car with its bonnet up
+                c.drawPath(Path().apply { moveTo(9f, 30f); lineTo(12f, 22f); lineTo(28f, 22f); lineTo(32f, 30f); close() }, p(white))
+                c.drawCircle(14f, 31f, 3f, p(white)); c.drawCircle(27f, 31f, 3f, p(white))
+                c.drawLine(28f, 22f, 36f, 13f, p(white, Paint.Style.STROKE, 3f))
+                c.drawPath(Path().apply { moveTo(34f, 11f); lineTo(39f, 11f); lineTo(39f, 16f) }, p(white, Paint.Style.STROKE, 2.6f))
             }
-            2 -> {
-                c.drawCircle(cx, cx + 2f, 38f, p(0x55000000))
-                c.drawCircle(cx, cx, 38f, p(0xFFFFFFFF.toInt()))
-                c.drawCircle(cx, cx, 30f, p(0xFFE53935.toInt()))
-                c.drawRoundRect(android.graphics.RectF(cx - 18f, cx - 5f, cx + 18f, cx + 5f), 4f, 4f, p(0xFFFFFFFF.toInt()))
+            7 -> {  // mobile speed camera
+                c.drawRoundRect(rect(11f, 17f, 26f, 17f), 4f, 4f, p(white))
+                c.drawRoundRect(rect(19f, 12f, 10f, 6f), 2f, 2f, p(white))
+                c.drawCircle(24f, 25.5f, 5.5f, p(fill)); c.drawCircle(24f, 25.5f, 2.5f, p(white))
             }
-            3 -> {
-                c.drawCircle(cx, cx + 2f, 38f, p(0x55000000))
-                c.drawCircle(cx, cx, 38f, p(0xFFFFFFFF.toInt()))
-                c.drawCircle(cx, cx, 38f, p(0xFF1E66F5.toInt(), Paint.Style.STROKE, 7f))
-                // shield
-                val sh = Path().apply {
-                    moveTo(cx - 14f, cx - 15f); lineTo(cx + 14f, cx - 15f); lineTo(cx + 14f, cx + 2f)
-                    quadTo(cx + 14f, cx + 14f, cx, cx + 20f); quadTo(cx - 14f, cx + 14f, cx - 14f, cx + 2f); close()
-                }
-                c.drawPath(sh, p(0xFF1E66F5.toInt()))
-                c.drawCircle(cx, cx - 1f, 5f, p(0xFFFFFFFF.toInt()))
+            8 -> {  // traffic jam: three cars side by side
+                c.drawRoundRect(rect(8f, 21f, 9f, 12f), 2.5f, 2.5f, p(white))
+                c.drawRoundRect(rect(19.5f, 18f, 9f, 15f), 2.5f, 2.5f, p(white))
+                c.drawRoundRect(rect(31f, 21f, 9f, 12f), 2.5f, 2.5f, p(white))
             }
-            else -> {
-                c.drawCircle(cx, cx + 2f, 38f, p(0x55000000))
-                c.drawCircle(cx, cx, 38f, p(0xFFFFFFFF.toInt()))
-                c.drawCircle(cx, cx, 38f, p(0xFFE53935.toInt(), Paint.Style.STROKE, 7f))
-                // camera glyph: body, viewfinder bump and lens
-                c.drawRoundRect(android.graphics.RectF(cx - 19f, cx - 9f, cx + 19f, cx + 15f), 5f, 5f, p(0xFF37474F.toInt()))
-                c.drawRoundRect(android.graphics.RectF(cx - 8f, cx - 16f, cx + 8f, cx - 8f), 3f, 3f, p(0xFF37474F.toInt()))
-                c.drawCircle(cx, cx + 3f, 8f, p(0xFFFFFFFF.toInt()))
-                c.drawCircle(cx, cx + 3f, 4.5f, p(0xFF37474F.toInt()))
+            1 -> {  // roadworks: a cone
+                c.drawPath(Path().apply { moveTo(24f, 9f); lineTo(32f, 34f); lineTo(16f, 34f); close() }, p(white))
+                c.drawLine(19f, 25f, 29f, 25f, p(fill, Paint.Style.STROKE, 3f).apply { strokeCap = Paint.Cap.BUTT })
+                c.drawLine(21f, 18f, 27f, 18f, p(fill, Paint.Style.STROKE, 3f).apply { strokeCap = Paint.Cap.BUTT })
+                c.drawRoundRect(rect(12f, 34f, 24f, 4f), 2f, 2f, p(white))
             }
+            2 -> {  // road closed: a no-entry sign
+                c.drawCircle(24f, 24f, 13f, p(white))
+                c.drawRoundRect(rect(15f, 21f, 18f, 6f), 2f, 2f, p(fill))
+            }
+            else -> c.drawCircle(24f, 22.5f, 6f, p(white))
         }
         return bmp
     }

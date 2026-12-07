@@ -17,6 +17,95 @@ any key inside the app.
 
 The keys never leave the server. The app only ever holds tokens that stop working within an hour.
 
+## Shared road reports
+
+Drivers report police, crashes, hazards and so on, and see what other Horizon drivers reported nearby. Both editions (GitHub
+and Play, free or Plus) use it. The code is in `reports.js`; the endpoints are in `worker.js`.
+
+- `POST /session` with `{"install": "<random id>", "want": "reports"}`: a 6-hour reports session, for anyone. No Mapbox token,
+  no Play check. It can't be used for TomTom, and a Plus session can't be used for reports.
+- `GET /reports?bbox=west,south,east,north` (header `X-Report-Session`): the reports in a box. Like the incidents, the box is
+  moved to the 0.1 degree grid and the answer is kept 90 seconds, so many phones in one area cost one database lookup.
+- `POST /reports` with `{"type", "lat", "lon", "heading"?, "accuracy"?}`: a new report.
+- `POST /reports/<id>/vote` with `{"vote": "still_there"}` or `{"vote": "no_longer_there"}`.
+
+**Types and how long they last** (`TYPES` in `reports.js`): police 1.5 h, accident 2 h, hazard 3 h, broken_down 45 min,
+mobile_camera 2 h, traffic_jam 45 min, construction 1 day, road_closure 6 h. "Still there" pushes the end out (by half to a
+whole life) up to a maximum per type (police 4 h, hazard 8 h...). Each "gone" halves the time left; two "gone" votes with
+more gone than still there hide it; the reporter's own "gone" removes it at once.
+
+**Confidence:** a report from one phone is sent as `"confidence": "low"` until a second phone says it's still there (or
+reports the same thing within 150 m, which counts as a confirmation rather than a second marker): then `"confirmed"`.
+
+**Limits** (`LIMITS`): 3 reports a minute and 30 a day per install; 10 votes a minute and 200 a day; a second report of the
+same type within 100 m from the same install is ignored; reports at impossible positions (0,0, off the map, a rough fix) are
+refused; at most 20 new report sessions an hour from one internet address (kept in memory only).
+
+**Country rules:** `REPORT_RULES` in `wrangler.toml` lists the types switched off by country, for example
+`{"CH": ["police", "mobile_camera"]}`. The phone's country comes from Cloudflare. Those reports are neither accepted from
+nor sent to phones there, and the app also hides them using the country it detects. To change it quickly, edit the variable
+in the Cloudflare dashboard (Workers › horizon-maps-keys › Settings › Variables); then copy the same text into `wrangler.toml`,
+or the next deploy puts the old value back. Check the law before changing it; the defaults (Switzerland, Germany; mobile
+cameras in France) match the app's existing "Off where they're banned" camera switch.
+
+**Other sources later:** every report has a `source` ("user" for drivers). A road authority's feed or Roadbeacon's relays can be
+added as one entry in `SOURCES` (reports.js) and one in `FEEDS` (worker.js), a function that returns items shaped
+`{ref, type, lat, lon, heading?, created?, expires?}`. They're read every 15 minutes into the same store, and the app needs
+no change. Field and type names follow Roadbeacon's road events (Nostr kinds 1315 and 1316): `rb.t` on each report is
+Roadbeacon's category, positions have six decimals, and each report carries a 6-character geohash. Nothing talks to Nostr yet.
+
+### What is stored (privacy)
+
+- Per report: type, position (6 decimals), heading if known, made / last confirmed / expiry times, vote counts, source,
+  geohash. No name, email, account, route or speed.
+- Instead of the install ID: a code that changes every day (for the limits and the 100 m rule), and per vote a code made from
+  the install and that one report, so votes on different reports can't be linked. Both are keyed with `SESSION_SECRET`.
+- Today's counts per install for the limits; deleted the next day.
+- Every 15 minutes (the cron in `wrangler.toml`) expired reports and their votes are deleted. Votes older than 15 days go too.
+- Nothing is logged. Internet addresses are never stored, only counted in memory for an hour as a short hash.
+
+### Why D1 (and not a Durable Object)
+
+D1 is Cloudflare's small SQL database. It fits this better than a Durable Object because the main question is "which
+reports are in this box", which is one indexed SQL query; with a Durable Object we'd have to write that search ourselves,
+or split the world into many objects. D1 needs one command to create and works on the free plan.
+
+**Free-plan limits** (Cloudflare's, as of late 2026; check dash.cloudflare.com › D1 for current figures):
+- 5 million rows read a day. Thanks to the 90-second shared answers, each grid square costs at most one lookup every 90
+  seconds however many phones are there.
+- 100,000 rows written a day. A report or a vote is about 3 writes, so roughly 30,000 reports and votes a day.
+- 5 GB stored. A report is a few hundred bytes and they're deleted when they run out, so this won't be reached.
+- The Worker itself: 100,000 requests a day (shared with the Plus key server). A phone asks for reports about every 2
+  minutes while driving.
+
+**If a limit is passed:** the report calls fail until midnight UTC (the app keeps using the reports already on the phone and
+carries on; the map and guidance are never affected). Nothing is lost or charged. If it happens often, the Workers paid plan
+(about $5 a month) raises all of these a long way.
+
+### Setting it up (once)
+
+From this folder:
+1. `wrangler d1 create horizon-reports`. It prints a `database_id`.
+2. In `wrangler.toml`, remove the `#` from the four `[[d1_databases]]` lines and paste that id in place of
+   `PASTE-THE-ID-FROM-wrangler-d1-create-HERE`. (They're left switched off so a push before this step can't break the deploy.)
+3. `wrangler deploy` (or push: Cloudflare deploys `server/` by itself). The tables are made by the server the first time.
+   `schema.sql` has the same tables, if you'd rather make them by hand (`wrangler d1 execute horizon-reports --remote --file schema.sql`).
+4. Open `<server address>/health`: `reports` should say `ok`.
+5. Put the server's address in `app/build.gradle.kts`, `REPORT_SERVER`, in both the `public` and `play` sections.
+
+**From a phone** (no computer needed), in the Cloudflare dashboard in the phone's browser:
+1. Storage & databases › D1 SQL database › Create › name it `horizon-reports`. Its page shows the database ID; that goes in
+   `wrangler.toml` as above (it isn't secret), and the next push deploys it.
+2. If `/health` says `SESSION_SECRET: missing`: Workers & Pages › horizon-maps-keys › Settings › Variables and secrets › Add,
+   type Secret, name `SESSION_SECRET`, value a long random password (a password manager's generator is fine). Save and deploy.
+
+`SESSION_SECRET` must already be set (it is, if the Plus key server is set up). If only reports are wanted, the other secrets
+can be left out: reports still work.
+
+### Tests
+
+`node --test server/test/*.test.mjs` (Node 22 or later; it uses Node's own SQLite in place of D1).
+
 ## Setting it up (once)
 
 1. **Cloudflare**: make a free account at dash.cloudflare.com. Install Wrangler (`npm i -g wrangler`), then `wrangler login`.

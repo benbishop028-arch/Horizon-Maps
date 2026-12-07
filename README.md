@@ -37,7 +37,7 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 - Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
 - Live fuel prices in the UK, France, Austria and Germany, plus E85
 - One-tap stops along the route: fuel, charging, coffee, food, services and toilets
-- Report police, crashes, hazards, broken-down cars and mobile cameras, on the head unit, phone or Android Auto
+- Report police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads, on the head unit, phone or Android Auto, and share them with other Horizon drivers (you choose)
 - Voice guidance with or without road names, km/h or mph, 12 or 24-hour clock
 - Move the speed limit and speedometer to the bottom, middle or top of the screen
 
@@ -103,7 +103,7 @@ The app has no keys built in, so nothing goes through a server of mine. You add 
 
 ## 🔒 Privacy: what leaves the car
 
-No account, no ads, no tracking, and no Horizon Nav server. The app talks directly to these services, and only for the feature you're using:
+No account, no ads and no tracking. The only Horizon Nav server is the one for reports from other drivers, which you can switch off. The app talks directly to these services, and only for the feature you're using:
 
 | Service | What it gets | What for |
 |---|---|---|
@@ -114,8 +114,9 @@ No account, no ads, no tracking, and no Horizon Nav server. The app talks direct
 | Fuel price services (UK, France, Austria, Germany) | The area you're searching | Fuel prices |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |
+| Horizon report server (Cloudflare) | The map area you're looking at; your reports and Still there / Gone taps with a random ID, if you share | Reports from other drivers (can be switched off) |
 
-**Stays on the device:** saved places, recent destinations, your own reports, the trip log and your settings.
+**Stays on the device:** saved places, recent destinations, the trip log and your settings. Your own reports too, unless you choose to share them with other drivers.
 
 **Works with no signal** (once you've downloaded an area): the map, routes, search for downloaded places and UK postcodes, speed limits, speed cameras and traffic lights.
 

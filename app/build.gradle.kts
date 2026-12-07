@@ -83,6 +83,8 @@ android {
             buildConfigField("String", "STORE", "\"github\"")
             // (the GitHub edition has no subscription: people use their own keys)
             buildConfigField("String", "KEY_SERVER", "\"\"")
+            // Shared road reports (server/README.md): the same Cloudflare Worker's address. Empty: shared reports are switched off.
+            buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
         }
         // The Google Play edition: the same app as its own package (com.headunit.nav.play), so it installs beside the GitHub one.
         // Play only allows apps to update through Play, so it has no updater (and no permission to install apps), no PayPal
@@ -103,6 +105,8 @@ android {
             // The Horizon Maps Plus key server (see server/README.md). Until its address is filled in, the Play edition works as it
             // does now (your own keys), so the subscription stays switched off while it's being set up.
             buildConfigField("String", "KEY_SERVER", "\"\"")
+            // Shared road reports: the same server's address (both editions share one set of reports). Empty: switched off.
+            buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
         }
     }
     compileOptions {

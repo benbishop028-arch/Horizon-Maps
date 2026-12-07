@@ -19,6 +19,8 @@ import androidx.compose.material.icons.rounded.CarCrash
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -80,6 +82,10 @@ internal fun CarReportPanel(engine: NavEngine, modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tile("traffic", Icons.Rounded.Traffic, L.t("Traffic jam"), Color(0xFFB01C2E), Color.White, Modifier.weight(1f))
             tile("mobilecam", Icons.Rounded.CameraAlt, L.t("Mobile camera"), Color(0xFF1E66F5), Color.White, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tile("roadworks", Icons.Rounded.Construction, L.t("Roadworks"), Color(0xFFF97316), Color(0xFF2A1600), Modifier.weight(1f))
+            tile("closed", Icons.Rounded.Block, L.t("Road closed"), Color(0xFFD7263D), Color.White, Modifier.weight(1f))
         }
     }
 }

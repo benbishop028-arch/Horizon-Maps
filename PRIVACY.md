@@ -1,6 +1,6 @@
 # Horizon Maps privacy policy
 
-Last updated: 29 November 2026
+Last updated: 7 December 2026
 
 Horizon Maps is a navigation app for phones, car head units and Android Auto. This policy explains what information the app uses, where it goes, and the choices you have. It also applies to Horizon Nav, the same app published on GitHub.
 
@@ -8,7 +8,7 @@ Horizon Maps is a navigation app for phones, car head units and Android Auto. Th
 
 - There is no account and no sign-in.
 - There are no adverts, and no advertising or tracking libraries.
-- The developer runs one small server for the Google Play edition (see below). It does not store your location, searches or trips.
+- The developer runs one small server (see below). It does not store your location, searches or trips. If you choose to share road reports, it keeps those reports until they run out.
 - Your saved places, recent places, trip log, GPX tracks and settings are stored only on your device.
 - To show maps and work out routes, the app sends your location and searches to the map and data services listed below.
 
@@ -37,6 +37,7 @@ To work, the app sends requests to these services. A request contains only what 
 - **Send to car:** if you pair your phone with a head unit, places you send travel through ntfy.sh, a free message relay. They are scrambled with your pairing code, so only your paired devices can read them.
 - **Now playing:** if you give the app notification access, it reads the song title and artist from your music app's notification to show them on the map. This stays on your device.
 - **Sharing your ETA:** when you choose to share, the app hands a message to the app you pick. Nothing is sent unless you do this.
+- **Reports from other drivers:** if you choose to share your reports, a report you make (its type, such as police or hazard, its position, and which way you were going) is sent to the developer's report server, hosted on Cloudflare, and shown on other Horizon drivers' maps. With it goes a random ID made on your device, not linked to you, your purchase or any account; Settings can make a new one at any time. No name, email, route, speed or trip is sent. To show other drivers' reports, the app asks the server for the area of the map you're looking at and the road ahead, on a coarse grid (about 10 km squares), and the answer for each square is shared with others for 90 seconds. Tapping Still there or Gone sends that answer with the same random ID. On the server, the random ID is kept only as a scrambled code that changes every day, used to stop floods of reports and duplicate votes; it can't be turned back into your ID. Reports are deleted when they run out (from under an hour to a few days, depending on the type) and votes after 15 days. You can turn showing and sharing off in Settings > Alerts > Reports from other drivers.
 - **Reporting a problem:** the app can open a pre-filled GitHub issue in your browser. Nothing is sent unless you submit it yourself.
 
 ## Location

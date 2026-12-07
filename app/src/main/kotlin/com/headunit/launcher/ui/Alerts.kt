@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -225,7 +226,7 @@ fun AlertSign(a: AlertInfo, size: Dp) {
 
 /** Large alert banner with a road-sign badge and a countdown bar. */
 @Composable
-fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = false, car: Boolean = false, onVote: ((String, Boolean) -> Unit)? = null) {
     val col = alertColor(a.kind)
     val prog = remember(a) { Animatable(1f) }
     LaunchedEffect(a) { prog.animateTo(0f, tween(a.ms.toInt().coerceAtLeast(500), easing = LinearEasing)) }
@@ -241,8 +242,11 @@ fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = 
                 Text(alertLabel(a.kind), color = col, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
                 Text(a.text, color = Color.White, fontSize = if (compact) 14.sp else 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis, lineHeight = if (compact) 17.sp else 22.sp)
+                if (a.sub.isNotBlank()) Text(a.sub, color = Color(0xFF9FB0C2), fontSize = if (compact) 11.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        // another driver's report: big Still there / Gone buttons, easy to hit on a head unit (64 dp; 56 on Android Auto)
+        if (a.voteId.isNotBlank() && onVote != null) VoteButtons(a.voteId, car, onVote)
         Box(Modifier.fillMaxWidth().height(if (compact) 3.dp else 4.dp).background(Color.White.copy(alpha = 0.08f))) {
             Box(Modifier.fillMaxWidth(prog.value).fillMaxHeight().background(col))
         }
@@ -369,6 +373,25 @@ private fun LimitBoard(n: Int, canada: Boolean, over: Boolean, estimated: Boolea
             }
             Text("$n", color = if (estimated) Color(0xFF4A4A4A) else Color(0xFF111111), fontSize = sz(if (n >= 100) 0.3f else 0.38f),
                 fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, lineHeight = sz(0.4f), style = tight)
+        }
+    }
+}
+
+/** The two buttons on another driver's report: Still there (green) and Gone. */
+@Composable
+private fun VoteButtons(id: String, car: Boolean, onVote: (String, Boolean) -> Unit) {
+    val h = if (car) 56.dp else 64.dp
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (still in listOf(true, false)) {
+            val shape = RoundedCornerShape(16.dp)
+            val tap: () -> Unit = { onVote(id, still) }
+            Box(Modifier.weight(1f).height(h).clip(shape).background(if (still) Good else Color(0xFF243140))
+                .then(if (still) Modifier else Modifier.border(1.5.dp, Color(0xFF5B6B7C), shape))
+                .then(if (car) Modifier.carTap("vote-" + (if (still) "still" else "gone")) { tap() } else Modifier.clickable(onClick = tap)),
+                contentAlignment = Alignment.Center) {
+                Text(L.t(if (still) "Still there" else "Gone"), color = if (still) Color(0xFF0B1A10) else Color.White,
+                    fontSize = if (car) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

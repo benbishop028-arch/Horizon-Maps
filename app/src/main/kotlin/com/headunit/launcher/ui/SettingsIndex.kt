@@ -3,7 +3,9 @@ package com.headunit.launcher.ui
 // Every setting by title, with its group and section (the number is its place in SettingsScreen's list of sections), for the settings search.
 internal class SettingRef(val title: String, val sub: String, val group: String, val section: Int)
 
-internal val settingsIndex get() = if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex.filter { it.title !in githubHidden }
+internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex.filter { it.title !in githubHidden })
+    // (other drivers' reports only in a build with the report server)
+    .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */
 private val githubHidden = setOf("Song and artwork")
@@ -177,6 +179,11 @@ private val allSettingsIndex = listOf(
     SettingRef("Clean Air Zones and ULEZ", "", "Zones and reminders", 7),
     SettingRef("Break reminder after 2 hours", "", "Zones and reminders", 7),
     SettingRef("Level crossings and fords", "Warnings on your route", "Hazards", 7),
+    SettingRef("Show reports from other drivers", "Police, crashes, hazards and more, reported by other Horizon drivers near you and along your route", "Reports from other drivers", 7),
+    SettingRef("Share my reports", "Your reports also show on other drivers' maps. Sends the type, place and direction only", "Reports from other drivers", 7),
+    SettingRef("Police reports", "Off: other drivers' police reports aren't shown or spoken", "Reports from other drivers", 7),
+    SettingRef("Mobile speed camera reports", "Off: other drivers' mobile camera reports aren't shown or spoken", "Reports from other drivers", 7),
+    SettingRef("New random ID", "The server can't link your next reports to earlier ones", "Reports from other drivers", 7),
     SettingRef("Warn about reports ahead", "", "Your reports", 7),
     SettingRef("Reports still active", "How many reports are still showing", "Your reports", 7),
     SettingRef("Spoken guidance", "", "Directions", 8),

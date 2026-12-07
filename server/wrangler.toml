@@ -1,3 +1,21 @@
 name = "horizon-maps-keys"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+
+# Shared road reports are kept in Cloudflare D1. Make the database once with
+#   wrangler d1 create horizon-reports
+# then remove the # from the four lines below and paste the database_id it printed (the tables are made by the server itself
+# the first time it's used). Until then the server works as before and answers "not set up" to report requests.
+[[d1_databases]]
+binding = "DB"
+database_name = "horizon-reports"
+database_id = "60d42c5c-d3d6-47df-b482-a895a2ce2616"
+
+# every 15 minutes: delete reports that have run out (and read any other report sources, when there are some)
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+# Report types switched off by country (two-letter codes, as Cloudflare gives the phone's country). Can be changed in the
+# Cloudflare dashboard (Workers > horizon-maps-keys > Settings > Variables) without a new deploy. Check the law before changing.
+REPORT_RULES = '{"CH": ["police", "mobile_camera"], "DE": ["police", "mobile_camera"], "FR": ["mobile_camera"]}'

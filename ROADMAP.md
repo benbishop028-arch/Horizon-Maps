@@ -24,7 +24,7 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 
 - **The app not showing up in Android Auto on some phones**, especially GrapheneOS and LineageOS, or without installing through AAEnabler. Android Auto only lists unofficial apps under certain conditions; the app shows a note about AAEnabler.
 - **Some speed limits are wrong.** They come from the map data (OpenStreetMap / Mapbox). Wrong limits can be corrected on openstreetmap.org.
-- **Waze-style live police alerts.** These need lots of users reporting nearby. The app's own reports (police, crash, hazard) only show on your own map.
+- **Live police alerts from other drivers.** Reports are now shared between Horizon drivers, but they're only as good as the number of people reporting nearby, so expect gaps until more drivers use it.
 
 ## Done (from these requests)
 

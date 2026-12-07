@@ -486,6 +486,14 @@ internal object PreferenceKeys {
     const val LINK_LAST = "linklast"
     const val RAILFORD = "railford"
     const val REPORTS = "reports"
+    /** Shared road reports (SharedReportSync): show other drivers' reports ("true"/"false"; unset: on, except in Lite mode), share
+     *  your own ("yes"/"no"; unset: not asked yet), the types you've switched off, the random ID sent to the server, and the
+     *  server's country rules as last received. */
+    const val SHARED_SHOW = "sharedshow"
+    const val SHARED_SEND = "sharedsend"
+    const val SHARED_OFF = "sharedoff"
+    const val SHARED_INSTALL = "sharedinstall"
+    const val SHARED_RULES = "sharedrules"
     const val RESUME = "resume"
     const val ROADFAM = "roadfam"
     const val ROUTE_ECO = "route_eco"
@@ -591,7 +599,9 @@ class Prefs(ctx: Context) {
         /** The API keys: only in a backup when asked for. */
         /** Kept in the small, often-written file (see spOften). */
         val OFTEN_KEYS = setOf(PreferenceKeys.RESUME)
-        val SECRET_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY)
+        val SECRET_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
+            // (the random ID for shared reports: two phones restored from one backup shouldn't look like one phone to the server)
+            PreferenceKeys.SHARED_INSTALL)
         var RAW: HashMap<String, String>? = null
         val STATES = HashMap<String, MutableState<String?>>()
     }

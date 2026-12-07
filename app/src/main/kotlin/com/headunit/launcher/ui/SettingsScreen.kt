@@ -988,7 +988,8 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Clean Air Zones and ULEZ"), "zonewarn", true)
         SToggle(prefs, L.t("Break reminder after 2 hours"), "breakremind", true)
     }
-    SGroup(L.t("Your reports"), footer = L.t("Make a report from the map options button. Reports stay on this unit and fade after a few hours.")) {
+    SharedReportsSettings(prefs, engine)
+    SGroup(L.t("Your reports"), footer = L.t(if (com.headunit.launcher.SharedReportSync.available) "Make a report from the map options button. Reports fade after a few hours." else "Make a report from the map options button. Reports stay on this unit and fade after a few hours.")) {
         SToggle(prefs, L.t("Warn about reports ahead"), "policealerts", true)
         SItem(L.t("Reports still active"), "${engine.reportsActive().size}") { SButton(L.t("Clear"), danger = true) { engine.clearReports() } }
     }

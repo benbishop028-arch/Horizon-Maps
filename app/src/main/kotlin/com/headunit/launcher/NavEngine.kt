@@ -1099,13 +1099,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * in (by email). One that comes while another is showing waits its turn, and is dropped if it has waited too long to still be
      * true. A camera takes over from the one showing (that one comes back after it: a bend's only if you're not through it yet).
      */
-    fun raiseAlert(kind: String, text: String, ms: Long = 5000) {
-        if (!popupAllowed(kind)) return
+    fun raiseAlert(kind: String, text: String, ms: Long = 5000, force: Boolean = false, voteId: String = "", sub: String = "") {
+        // ([force]: other drivers' reports always pop up, so their Still there / Gone buttons can be reached)
+        if (!force && !popupAllowed(kind)) return
         // (on foot or on a bike the driving warnings, cameras and speed limits, aren't for you)
         if (walk != null && !isCar) return
         // (the waiting list is only touched on the main thread)
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms) }; return }
-        val a = AlertInfo(kind, text, ms)
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms, force, voteId, sub) }; return }
+        val a = AlertInfo(kind, text, ms, voteId, sub)
         val cur = alert
         when {
             cur == null || cur.kind == kind -> showAlert(a)
@@ -2074,6 +2075,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             appendLine("Unit: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), screen ${dm.widthPixels}x${dm.heightPixels}")
             appendLine("Country: ${detectedCountry.ifBlank { "unknown" }} · map: ${prefs.mapSource()} · TomTom key: ${if (hasKey) "yes" else "no"} · Mapbox token: ${if (hasMapbox) "yes" else "no"} · routes from: ${provider.ifBlank { "offline" }} · speed limits from: ${prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto")} · online: ${if (online()) "yes" else "no"}")
             appendLine("Offline area: ${installedPackId() ?: "none"}")
+            appendLine(SharedReportSync.status() + " · showing: ${if (sharedShowOn()) "yes" else "no"} · sharing: ${prefs.s(PreferenceKeys.SHARED_SEND, "not asked")}")
             TomTomRest.lastIncidentError?.let { appendLine("Traffic incidents turned down by TomTom: $it") }
             appendLine("Map view: " + (if (map.isSatellite) "satellite" else "standard") + " · map on screen: " + (if (map.styleShown) map.shownMap else "not yet (${map.shownMap})") +
                 (if (lastMapError.isNotBlank()) " · last map error: $lastMapError" else "") + (if (map.lastTileError.isNotBlank()) " · last missing piece: ${map.lastTileError}" else ""))
@@ -4577,6 +4579,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         try { checkPolice(p) } catch (e: Exception) { }
+        try { sharedTick(p) } catch (e: Exception) { }
         try { checkWrongWay(p) } catch (e: Exception) { }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
@@ -6487,9 +6490,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     class Report(val kind: String, val pos: LL, val t: Long)
 
     /** How long each kind of report lasts, its map icon, and what is said when you come up to it. */
-    private fun reportLife(k: String) = when (k) { "hazard", "traffic" -> 3_600_000L; "accident", "breakdown" -> 2 * 3_600_000L; "mobilecam" -> 4 * 3_600_000L; else -> 3 * 3_600_000L }
-    private fun reportIcon(k: String) = when (k) { "accident" -> 4; "hazard" -> 5; "breakdown" -> 6; "mobilecam" -> 7; "traffic" -> 8; else -> 3 }
-    fun reportName(k: String) = when (k) { "accident" -> "Accident"; "hazard" -> "Hazard"; "breakdown" -> "Broken-down vehicle"; "mobilecam" -> "Mobile speed camera"; "traffic" -> "Traffic jam"; else -> "Police" }
+    private fun reportLife(k: String) = when (k) { "hazard", "traffic" -> 3_600_000L; "accident", "breakdown" -> 2 * 3_600_000L; "mobilecam" -> 4 * 3_600_000L; "roadworks" -> 8 * 3_600_000L; else -> 3 * 3_600_000L }
+    // (roadworks and closed roads come only from other drivers or other sources, with the map's roadworks and closure icons)
+    private fun reportIcon(k: String) = when (k) { "accident" -> 4; "hazard" -> 5; "breakdown" -> 6; "mobilecam" -> 7; "traffic" -> 8; "roadworks" -> 1; "closed" -> 2; else -> 3 }
+    fun reportName(k: String) = when (k) { "accident" -> "Accident"; "hazard" -> "Hazard"; "breakdown" -> "Broken-down vehicle"; "mobilecam" -> "Mobile speed camera"; "traffic" -> "Traffic jam"; "roadworks" -> "Roadworks"; "closed" -> "Road closed"; else -> "Police" }
 
     /** Reports still in force (older police-only reports are read too). */
     fun reportsActive(): List<Report> {
@@ -6520,6 +6524,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // a report made by mistake can be taken back straight away
         toastAction(L.t("{0} report saved here", L.t(reportName(kind))), L.t("Undo"), 6000) { removeReport(made) }
         pushHazards(hzProgress)
+        shareReport(made)
     }
 
     /** The report of yours nearest [p] (where the map was tapped), within about 60 m. */
@@ -6551,6 +6556,152 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     fun reportPolice() = report("police")
+
+    // ------------------------------------------------------------------ shared road reports (other drivers' reports; SharedReportSync)
+
+    /** Other drivers' reports are fetched and shown: the switch in Settings; until it's touched, on except in Lite mode. */
+    fun sharedShowOn(): Boolean = SharedReportSync.available &&
+        prefs.s(PreferenceKeys.SHARED_SHOW, "").toBooleanStrictOrNull() ?: (prefs.mapDetail() != "lite")
+
+    private var sharedOffText = ""
+    private var sharedOffSet = emptySet<String>()
+    private fun sharedOffTypes(): Set<String> {
+        val t = prefs.s(PreferenceKeys.SHARED_OFF, "")
+        if (t != sharedOffText) { sharedOffText = t; sharedOffSet = t.split(',').filter { it.isNotBlank() }.toSet() }
+        return sharedOffSet
+    }
+
+    /** Asks once, the first time you report something, whether your reports may be shared with other drivers. */
+    var askShare by mutableStateOf(false)
+    /** The report waiting for that answer (sent if the answer is yes). */
+    private var shareWaiting: Report? = null
+
+    /** The markers for shared reports near you (grouped and capped), worked out in the background; and those worth a warning. */
+    @Volatile private var sharedMarkers: List<Pair<LL, Int>> = emptyList()
+    @Volatile private var sharedNear: List<SharedReport> = emptyList()
+    private var sharedSortAt = 0L
+    private var sharedSortPos: LL? = null
+    private var sharedSortVersion = -1
+    private var sharedSortRules = ""
+    private val sharedAlerted = HashSet<String>()
+    @Volatile private var sharedBusy = false
+    private var sharedLoadAsked = false
+
+    private fun shareReport(r: Report) {
+        if (!SharedReportSync.available || simMode != 0) return
+        when (prefs.s(PreferenceKeys.SHARED_SEND, "")) {
+            "yes" -> sendShared(r)
+            "no" -> {}
+            else -> { shareWaiting = r; askShare = true }
+        }
+    }
+
+    /** The answer to "Share your reports with other drivers?" (also the switch in Settings). */
+    fun setShareReports(yes: Boolean) {
+        prefs.put(PreferenceKeys.SHARED_SEND, if (yes) "yes" else "no")
+        askShare = false
+        val w = shareWaiting; shareWaiting = null
+        // (the report that asked the question goes too, if it's still recent)
+        if (yes && w != null && System.currentTimeMillis() - w.t < 10 * 60_000L) sendShared(w)
+    }
+
+    private fun sendShared(r: Report) {
+        val f = fix
+        val heading = if (f != null && f.speed > 3.0) f.heading else -1.0
+        val acc = f?.acc ?: 0.0
+        scope.launch(Dispatchers.IO) { SharedReportSync.send(prefs, r.kind, r.pos, heading, acc) }
+    }
+
+    /** "Still there" or "Gone" pressed on the pop-up for another driver's report [id]. Never waits for the server. */
+    fun voteShared(id: String, still: Boolean) {
+        if (id.isBlank()) return
+        // (the pop-up goes at once; a second tap on it can't vote twice)
+        if (alert?.voteId == id) { alertToken++; alert = null; nextAlert() }
+        if (!sharedVoted.add(id)) return
+        toast(L.t(if (still) "Thanks: confirmed" else "Thanks: marked as gone"), 2000)
+        scope.launch(Dispatchers.IO) {
+            if (SharedReportSync.vote(prefs, id, still)) withContext(Dispatchers.Main) { sharedSortVersion = -1 }
+        }
+    }
+    private val sharedVoted = HashSet<String>()
+
+    /** Settings > Shared reports > New random ID. */
+    fun resetSharedId() { SharedReportSync.resetId(prefs); toast(L.t("New ID made"), 2000) }
+
+    /**
+     * Called with each position: fetches reports for the map on screen and the route ahead now and then (in the background),
+     * re-sorts the nearby ones when you've moved or new ones came, and warns about one just ahead. All the heavy work is off the
+     * main thread; what runs here every second is a loop over at most a few hundred nearby reports.
+     */
+    private fun sharedTick(p: Fix) {
+        if (!SharedReportSync.available) return
+        if (!sharedShowOn()) {
+            if (sharedMarkers.isNotEmpty() || sharedNear.isNotEmpty()) { sharedMarkers = emptyList(); sharedNear = emptyList(); pushHazards(hzProgress) }
+            return
+        }
+        val now = System.currentTimeMillis()
+        // the reports kept from last time, read once in the background (so they're there with no signal, or in offline mode)
+        if (!sharedLoadAsked) { sharedLoadAsked = true; scope.launch(Dispatchers.IO) { try { SharedReportSync.load(ctx.filesDir, prefs) } catch (e: Exception) { } } }
+        if (!sharedBusy && !Net.offline) {
+            val r = route
+            // (when the fetch was last tried is kept for the whole app: the phone and Android Auto never both fetch)
+            val lastAt = SharedReportSync.triedAt
+            val moved = SharedReportSync.triedPos?.let { Geo.dist(it, p.pos) } ?: Double.MAX_VALUE
+            val every = SharedReportLogic.refreshEvery(p.speed, r != null)
+            if (now - lastAt > every || (moved > 6_000.0 && now - lastAt > 45_000L)) {
+                SharedReportSync.triedAt = now; SharedReportSync.triedPos = p.pos
+                val view = try { map.visibleBox() } catch (e: Throwable) { null }
+                val ahead = if (r != null) SharedReportLogic.routeAhead(r.pts, r.cum, hzProgress) else listOf(p.pos)
+                sharedBusy = true
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        SharedReportSync.load(ctx.filesDir, prefs)   // (no-op once read)
+                        SharedReportSync.fetch(prefs, SharedReportLogic.boxesFor(view, ahead), p.pos)
+                    } catch (e: Exception) { } finally { sharedBusy = false }
+                }
+            }
+        }
+        // re-sort what to draw and warn about: when new reports came, the rules changed, or every 1.5 km / 2 minutes
+        val sp = sharedSortPos
+        val rulesKey = sharedOffText + "|" + detectedCountry + "|" + SharedReportSync.rules.hashCode()
+        if (SharedReportSync.version != sharedSortVersion || rulesKey != sharedSortRules || sp == null || Geo.dist(sp, p.pos) > 1_500.0 || now - sharedSortAt > 120_000L) {
+            sharedSortVersion = SharedReportSync.version; sharedSortRules = rulesKey; sharedSortPos = p.pos; sharedSortAt = now
+            val at = p.pos
+            val own = reportsActive().map { it.kind to it.pos }
+            val off = sharedOffTypes(); val rules = SharedReportSync.rules; val cc = detectedCountry
+            scope.launch {
+                val (marks, near) = withContext(Dispatchers.Default) {
+                    val list = SharedReportSync.all
+                    val sec = System.currentTimeMillis() / 1000L
+                    val ok = { t: String -> SharedReportLogic.allowed(t, off, rules, cc) }
+                    // (with a badge: the count when several are grouped, else a tick when confirmed; see MapBinding.setHazards)
+                    val m = SharedReportLogic.markers(list, at, sec, ok, own).map {
+                        val badge = SharedReportLogic.badge(it.count, it.report.sure)
+                        LL(it.report.lat, it.report.lon) to reportIcon(SharedReportLogic.kindOf(it.report.type)) + 16 * badge
+                    }
+                    m to SharedReportLogic.near(list, at, sec, ok)
+                }
+                sharedMarkers = marks; sharedNear = near
+                pushHazards(hzProgress)
+            }
+        }
+        // the warning, as for your own reports
+        if (!prefs.b(PreferenceKeys.POLICEALERTS, true) || p.speed < 4.0) return
+        val sec = now / 1000L
+        val r = SharedReportLogic.ahead(sharedNear, p.pos, p.heading) { it.id in sharedAlerted || it.expires <= sec } ?: return
+        sharedAlerted.add(r.id)
+        if (sharedAlerted.size > 500) sharedAlerted.clear()
+        val kind = SharedReportLogic.kindOf(r.type)
+        val text = L.t(if (r.sure) "{0} reported ahead" else "{0} reported ahead, not confirmed", L.t(reportName(kind)))
+        chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+        val min = ((sec - r.created) / 60L).toInt().coerceAtLeast(0)
+        val ago = when { min < 1 -> L.t("just now"); min < 60 -> L.t("{0} min ago", min); else -> L.t("{0} h ago", min / 60) }
+        val from = if (r.source == "user") L.t("From another driver · {0}", ago) else ago
+        // (shown 9 s rather than 5, to leave time for the buttons; a report you've already voted on gets none)
+        raiseAlert(if (kind == "mobilecam") "camera" else if (kind == "traffic") "jam" else "report", text, 9000, force = true,
+            voteId = if (r.id in sharedVoted) "" else r.id, sub = from)
+        speak(text, true)
+    }
 
     /** Electric car with "Show petrol stations too" off: the Fuel button gives way to Charging (and Toilets fills the gap). */
     val hideFuel: Boolean get() = prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV" && !prefs.b(PreferenceKeys.EV_SHOW_FUEL, false)
@@ -7014,6 +7165,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val list = ArrayList<Pair<LL, Int>>()
         if (prefs.b(PreferenceKeys.HAZARD_ICONS, true)) {
             for (r in reportsActive()) list += r.pos to reportIcon(r.kind)
+            // other drivers' reports (already grouped and capped, see sharedTick)
+            list.addAll(sharedMarkers)
             val shown = HashSet<String>()
             for ((inc, off, _) in incMatches) {
                 if (off <= progress - 20) continue

@@ -231,8 +231,14 @@ The things most people look for first.
 - **Clean Air Zones and ULEZ**: a warning before you enter one.
 - **Break reminder after 2 hours**.
 
+**Reports from other drivers**
+- **Show reports from other drivers**: on to start with (off in Lite map detail unless you turn it on). Police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads reported by other Horizon drivers show on the map, and always pop up with Still there and Gone buttons as you come up to one.
+- **Share my reports**: asked the first time you report something. On, your reports go to other drivers (type, position and direction, with a random ID; never your name, route or speed).
+- **Police reports** and **Mobile speed camera reports**: hide these types. In some countries where warnings about them aren't allowed they're always hidden.
+- **New random ID**: makes a new ID, so your next reports can't be linked to your old ones.
+
 **Your reports**
-- **Warn about reports ahead**: hazards you or others reported.
+- **Warn about reports ahead**: hazards you or others reported. Reports fade after a few hours.
 - **Reports still active**: the reports you've made.
 
 ## Sound & voice

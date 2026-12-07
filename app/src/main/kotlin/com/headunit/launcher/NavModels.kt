@@ -46,7 +46,11 @@ val FAHRENHEIT_COUNTRIES = setOf("US", "PR", "VI", "GU", "AS", "MP", "LR", "BS",
 val CAMERA_BANNED = mapOf("FR" to "France", "DE" to "Germany", "CH" to "Switzerland")
 val KEEP_LEFT = setOf("GB", "IE", "IM", "GG", "JE", "MT", "CY", "AU", "NZ", "JP", "IN", "ZA", "HK", "MO", "SG", "MY", "TH", "ID", "KE", "TZ", "UG",
     "ZM", "ZW", "BW", "NA", "MZ", "MW", "LS", "SZ", "PK", "BD", "LK", "NP", "BT", "JM", "TT", "BB", "BS", "GY", "SR", "FJ", "PG", "MU", "SC", "BN", "TL", "KY", "BM", "VG", "AG", "DM", "GD", "KN", "LC", "VC", "FK", "SH", "MV", "KI", "SB", "TO", "TV", "WS", "NR")
-class AlertInfo(val kind: String, val text: String, val ms: Long = 5000)
+class AlertInfo(val kind: String, val text: String, val ms: Long = 5000,
+    /** Another driver's report: its id, for the Still there / Gone buttons on the pop-up ("" for every other pop-up). */
+    val voteId: String = "",
+    /** A small line under the text ("From another driver · 12 min ago"), or "". */
+    val sub: String = "")
 
 /** A lorry's limit ahead that it's over: [title] "Low bridge", the [sign] text ("4.1m"), how far, and the line under it. */
 class LorryWarn(val kind: String, val title: String, val sign: String, val dist: Double, val detail: String)
