@@ -934,6 +934,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (moved by hand: a place card settling no longer moves the map back)
             focusUntil = 0L
             gestureAt = android.os.SystemClock.elapsedRealtime()
+            if (following && keepsZoom()) keepBaseZoom = map.zoomNow().takeUnless { it.isNaN() }
             if (chain != null) chainMoved = true else { if (following) { following = false }; altFitting = false; scheduleRecentre(12_000) }
             // moving the map with no route: the panel under the search bar tucks away so the map can be seen (TouristCreepy1884)
             if (route == null && !previewing && chain == null) homeTucked = true
@@ -2209,7 +2210,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The zoom a walk starts with (your usual one and the walk's closer step); Re-centre goes back to it, not to your usual zoom. */
     private fun walkBaseZoom(): Double = (try { savedFreeZoom() } catch (e: Exception) { 0.0 }) + walkZoom
     /** Zoomed in or out with the buttons since the view was last at its normal zoom (on a walk, its own walk zoom is the normal one). */
-    fun zoomedAway(): Boolean = abs(zoomOffset - (if (walk != null) walkBaseZoom() else 0.0)) > 0.01
+    /** "Keep my zoom while driving" (#623): on a car route, re-centring puts the car back in the middle but leaves the zoom alone. */
+    private fun keepsZoom(): Boolean = route != null && walk == null && prefs.b(PreferenceKeys.KEEP_ZOOM, false)
+    /** The map's zoom when you first moved it by hand, so a pinch can be turned into a zoom that stays (see [recenter]). */
+    private var keepBaseZoom: Double? = null
+    fun zoomedAway(): Boolean = !keepsZoom() && abs(zoomOffset - (if (walk != null) walkBaseZoom() else 0.0)) > 0.01
     private val WALK_TURNS = setOf("left", "right", "slight left", "slight right", "sharp left", "sharp right", "uturn")
     /** How far you have walked on this walk (m), for your own pace; [walkLastProg] is where on the current line you were last. */
     private var walkDist = 0.0
@@ -4224,7 +4229,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val wasFollowing = following
         following = true
         val resetZoom = route != null || (byUser && wasFollowing)
-        zoomOffset = if (walk != null) walkBaseZoom() else if (resetZoom) 0.0 else savedFreeZoom()
+        val keep = keepsZoom()
+        val base = keepBaseZoom; keepBaseZoom = null
+        if (keep && base != null) {
+            // a pinch moved the map's own zoom: make it part of the zoom that stays
+            val d = map.zoomNow() - base
+            if (!d.isNaN() && abs(d) < 8.0) zoomOffset = (zoomOffset + d).coerceIn(MIN_ZOOM_OFFSET, 3.0)
+        }
+        zoomOffset = if (walk != null) walkBaseZoom() else if (keep) zoomOffset else if (resetZoom) 0.0 else savedFreeZoom()
         if (route == null && resetZoom && walk == null) rememberFreeZoom()
         val f = fix
         if (f != null) onPosition(f, true) else toast(L.t("No GPS fix yet"))
@@ -6176,6 +6188,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * (neilch0111, #441).
      */
     private fun fitMap(pts: List<LL>, panel: Boolean = true) {
+        keepBaseZoom = null
         // the phone's route choice has its own panel (the map leaves room for it); otherwise, around the cards actually showing
         if (!isCar && (previewing || !panel)) { map.fit(pts, panel); return }
         fitAroundCards(pts)

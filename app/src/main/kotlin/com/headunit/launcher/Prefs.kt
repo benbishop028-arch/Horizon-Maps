@@ -343,6 +343,8 @@ internal object PreferenceKeys {
     const val DEFAULT_ZOOM = "defzoom"
     /** Off: the zoom stays put instead of following your speed and the junctions (GitHub #154). */
     const val AUTO_ZOOM = "autozoom"
+    /** On: on a route, re-centre keeps the zoom you chose (pinch, + or -) instead of going back to automatic (GitHub #623). Off by default. */
+    const val KEEP_ZOOM = "keepzoom"
     /** With no route, a round search button in the corner instead of the search bar and its buttons (GitHub #154). */
     const val SEARCH_BUTTON = "search_button"
     /** Clock times: "auto" (the device's own 12 / 24-hour setting), "12" or "24". */

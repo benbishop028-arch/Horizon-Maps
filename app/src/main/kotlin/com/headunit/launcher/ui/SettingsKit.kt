@@ -144,9 +144,16 @@ internal fun SItemStacked(title: String, sub: String? = null, controls: @Composa
 
 /** An on/off setting stored under [key]. The whole row can be tapped. */
 @Composable
-internal fun SToggle(prefs: Prefs, title: String, key: String, def: Boolean, sub: String? = null) {
+internal fun SToggle(prefs: Prefs, title: String, key: String, def: Boolean, sub: String? = null, sign: String? = null) {
     val on = prefs.b(key, def)
-    SItem(title, sub, onClick = { prefs.put(key, !on) }) { Switch(on, { prefs.put(key, it) }) }
+    if (sign == null) { SItem(title, sub, onClick = { prefs.put(key, !on) }) { Switch(on, { prefs.put(key, it) }) }; return }
+    // the road sign the warning shows on screen, beside its switch (#621)
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        AlertSign(com.headunit.launcher.AlertInfo(sign, ""), 34.dp)
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f).padding(start = 12.dp)) {
+            SItem(title, sub, onClick = { prefs.put(key, !on) }) { Switch(on, { prefs.put(key, it) }) }
+        }
+    }
 }
 
 /** A row of choices in a rounded track, with the chosen one filled. */

@@ -200,7 +200,30 @@ fun AlertSign(a: AlertInfo, size: Dp) {
                     }
                 }
             }
-            "camera", "incident", "jam", "bump", "school", "report", "avg" -> {
+            // the school sign (two children) and the speed-bump sign (a hump), drawn in full like the level crossing (#621)
+            "school", "bump" -> {
+                val school = a.kind == "school"
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val p = Path().apply { moveTo(w * 0.5f, h * 0.08f); lineTo(w * 0.95f, h * 0.90f); lineTo(w * 0.05f, h * 0.90f); close() }
+                    drawPath(p, Color.White)
+                    drawPath(p, Bad, style = Stroke(w * 0.09f, join = StrokeJoin.Round))
+                    val sw = w * 0.06f
+                    if (school) {
+                        // a grown-up and a child, holding hands
+                        drawCircle(Color.Black, w * 0.055f, Offset(w * 0.40f, h * 0.45f))
+                        drawLine(Color.Black, Offset(w * 0.40f, h * 0.53f), Offset(w * 0.40f, h * 0.80f), sw)
+                        drawCircle(Color.Black, w * 0.045f, Offset(w * 0.60f, h * 0.55f))
+                        drawLine(Color.Black, Offset(w * 0.60f, h * 0.62f), Offset(w * 0.60f, h * 0.80f), sw)
+                        drawLine(Color.Black, Offset(w * 0.40f, h * 0.64f), Offset(w * 0.60f, h * 0.67f), sw * 0.7f)
+                    } else {
+                        val hump = Path().apply { moveTo(w * 0.24f, h * 0.80f); quadraticTo(w * 0.5f, h * 0.44f, w * 0.76f, h * 0.80f); close() }
+                        drawPath(hump, Color.Black)
+                    }
+                }
+            }
+            "camera", "incident", "jam", "report", "avg" -> {
                 Canvas(Modifier.fillMaxSize()) {
                     val w = this.size.width
                     val h = this.size.height

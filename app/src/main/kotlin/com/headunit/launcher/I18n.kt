@@ -897,6 +897,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nBasics.rows(code))
         for (code in m.keys) addOwn(m, code, I18nUpToDate.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRouteColour.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nKeepZoom.rows(code))
         // Brazilian Portuguese: everything Portuguese has, in Brazil's words, then the whole-phrase fixes. A phrase written by
         // hand for Brazil is kept: the converted Portuguese used to replace it (CroniX-Business, #570)
         m["ptbr"]?.let { br -> for ((en, eu) in m["pt"].orEmpty()) if (en !in br) br[en] = try { I18nPtBr.convert(eu) } catch (e: Throwable) { eu } }

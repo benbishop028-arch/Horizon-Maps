@@ -6645,6 +6645,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try { mbMap.easeTo(CameraOptions.Builder().pitch(tilt).build(), MapAnimationOptions.mapAnimationOptions { duration(500L) }) } catch (e: Throwable) { }
     }
 
+    fun zoomNow(): Double = try { mbMap.cameraState.zoom } catch (e: Throwable) { Double.NaN }
+
     fun zoomBy(delta: Double) {
         try {
             val z = mbMap.cameraState.zoom
