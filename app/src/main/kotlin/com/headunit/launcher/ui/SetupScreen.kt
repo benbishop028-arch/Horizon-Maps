@@ -93,8 +93,8 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     fun finish() { engine.results = emptyList(); prefs.put(PreferenceKeys.SETUP_DONE, true); prefs.put(PreferenceKeys.FORCESETUP, false); onDone() }
     Box(Modifier.fillMaxSize().background(c.bg), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(24.dp).shadow(16.dp, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp))
-                .background(c.panel).border(1.dp, c.line, RoundedCornerShape(32.dp)).padding(28.dp),
+            Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(24.dp).shadow(16.dp, Look.PanelShape).clip(Look.PanelShape)
+                .background(c.panel).padding(28.dp),
         ) {
             // progress dots
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,11 +136,11 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (step > 0) SButton(L.t("Back")) { engine.results = emptyList(); step-- }
-                Box(Modifier.weight(1f))
-                if (step < last) SButton(if (step == 0) L.t("Get started") else L.t("Next"), primary = true) { engine.results = emptyList(); step++ }
-                else SButton(L.t("Start driving"), primary = true) { finish() }
+            // (the one look: the way on as a big button across the bottom, Back under it in plain words)
+            Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (step < last) LookPrimaryButton(if (step == 0) L.t("Get started") else L.t("Next")) { engine.results = emptyList(); step++ }
+                else LookPrimaryButton(L.t("Start driving")) { finish() }
+                if (step > 0) LookTextButton(L.t("Back")) { engine.results = emptyList(); step-- }
             }
         }
     }
@@ -238,7 +238,7 @@ private fun HomeWorkStep(engine: NavEngine) {
                 ) {
                     Column {
                         Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

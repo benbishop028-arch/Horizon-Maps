@@ -155,7 +155,7 @@ internal fun WhatsNewList(notes: String, dark: Boolean, columns: Int = 1, maxHei
         for (kind in 0..2) {
             val group = items.filter { it.kind == kind }
             if (group.isEmpty()) continue
-            Text(kindNames[kind], color = tints[kind], fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
+            Text(kindNames[kind], color = tints[kind], fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
                 modifier = Modifier.padding(top = if (first) 2.dp else 10.dp, start = 2.dp).clip(RoundedCornerShape(10.dp)).background(tintBg[kind]).padding(horizontal = 9.dp, vertical = 3.dp))
             first = false
             for (row in group.chunked(cols)) {

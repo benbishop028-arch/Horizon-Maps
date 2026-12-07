@@ -55,10 +55,10 @@ import kotlin.math.roundToInt
 internal fun SGroup(title: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalVw.current
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        if (title != null) Text(title.uppercase(), color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
+        if (title != null) Text(title.uppercase(), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         // the same card look as the map screen: soft surface with a hairline edge
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.panel).border(1.dp, c.line, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 6.dp).animateContentSize(), content = content)
-        if (footer != null) Text(footer, color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp))
+        Column(Modifier.fillMaxWidth().clip(Look.CardShape).background(c.panel).padding(horizontal = 18.dp, vertical = 6.dp).animateContentSize(), content = content)
+        if (footer != null) Text(footer, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp))
     }
 }
 
@@ -90,15 +90,15 @@ internal fun SItem(title: String, sub: String? = null, onClick: (() -> Unit)? = 
     androidx.compose.ui.layout.Layout(
         content = {
             Column {
-                Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(title, color = c.text, fontSize = Look.T_BODY, fontWeight = FontWeight.Medium)
+                if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
             }
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) { trailing() }
         },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(hlMod).then(if (onClick != null) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).then(hlMod).then(if (onClick != null) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
     ) { ms, cons ->
         val w = cons.maxWidth
         val gap = 14.dp.roundToPx()
@@ -131,7 +131,7 @@ internal fun SItemStacked(title: String, sub: String? = null, controls: @Composa
     val c = LocalVw.current
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+        if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
         androidx.compose.foundation.layout.FlowRow(
             Modifier.padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -262,7 +262,7 @@ internal fun SFieldItem(title: String, value: String, sub: String? = null, place
 /** A line of explanation inside a group. */
 @Composable
 internal fun SNote(text: String) {
-    Text(text, color = LocalVw.current.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+    Text(text, color = LocalVw.current.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
 }
 
 
@@ -313,7 +313,7 @@ internal fun SPictureChoice(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     androidx.compose.foundation.Canvas(Modifier.size(width = 96.dp, height = 64.dp).clip(RoundedCornerShape(8.dp))) { draw(id, c) }
-                    Text(label, color = if (sel) c.accent else c.text, fontSize = 12.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(top = 6.dp))
+                    Text(label, color = if (sel) c.accent else c.text, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }
