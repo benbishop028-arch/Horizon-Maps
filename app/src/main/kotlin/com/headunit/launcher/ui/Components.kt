@@ -293,6 +293,21 @@ fun roundaboutTurn(inBearing: Double, outBearing: Double): Float {
     return d.toFloat()
 }
 
+/**
+ * The roads that really leave a roundabout besides the exit taken, as angles from straight on (0 ahead, 90 right) set to the nearest
+ * 45 degrees, for the faded stubs on the turn card. A road's two directions count as one. Null when the route data doesn't know the
+ * roundabout, so the card keeps its plain left, ahead and right stubs (desko1973, #613).
+ */
+fun roundaboutArms(inBearing: Double, outBearing: Double, others: List<Double>): List<Double>? {
+    if (inBearing < 0.0 || outBearing < 0.0) return null
+    val exit = roundaboutTurn(inBearing, outBearing).toDouble()
+    val rel = others.map { b -> var d = (b - inBearing) % 360.0; if (d > 180.0) d -= 360.0; if (d <= -180.0) d += 360.0; d }
+        .filter { Math.abs(it) < 160.0 && Math.abs(it - exit) > 20.0 }.sorted()
+    val roads = ArrayList<Double>()
+    for (a in rel) if (roads.isEmpty() || a - roads.last() > 25.0) roads += a
+    return roads.map { (Math.round(it / 45.0) * 45.0).coerceIn(-135.0, 135.0) }.distinct()
+}
+
 /** Turn arrow drawn from the manoeuvre name (no image assets needed). */
 @Composable
 fun ManeuverArrow(
@@ -400,7 +415,8 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
         val dy = kotlin.math.sin(endDeg).toFloat()
         faded(0.3f) {
             drawCircle(color, rr * s, p(cx, cy), style = Stroke(width = 5f * s))
-            for (g in listOf(-90f, 0f, 90f)) {
+            // (the roundabout's real roads when the route data has them, otherwise left, ahead and right)
+            for (g in (if (sides != null) sides.map { it.toFloat() } else listOf(-90f, 0f, 90f))) {
                 // (not where the exit taken already is)
                 val diff = kotlin.math.abs(((g - turn + 540f) % 360f) - 180f)
                 if (diff < 35f) continue

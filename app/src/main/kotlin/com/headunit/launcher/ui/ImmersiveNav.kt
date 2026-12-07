@@ -174,6 +174,25 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import com.headunit.launcher.PreferenceKeys
 
 private val Teal = GmGreen
+/** The turn card's two colours (top, deeper) from Settings > Map look > Turn card colour; the lines under the card use the deeper one (#616). */
+internal fun turnCardPair(engine: NavEngine): Pair<Color, Color> {
+    val signs = if (engine.prefs.turnCardColour() == "signs")
+        com.headunit.launcher.SignColours.card(engine.detectedCountry, engine.onMotorway == true) else null
+    return when (engine.prefs.turnCardColour()) {
+        "black" -> Color(0xFF0A0A0A) to Color(0xFF000000)
+        "blue" -> Color(0xFF2F6BF6) to Color(0xFF2558D6)
+        "grey" -> Color(0xFF373A40) to Color(0xFF26282C)
+        "navy" -> Color(0xFF142864) to Color(0xFF0C1A44)
+        "purple" -> Color(0xFF462870) to Color(0xFF2E1A4C)
+        else -> if (signs != null) Color(signs.first) to Color(signs.second) else GmGreen to GmGreenDeep
+    }
+}
+
+/** The deeper colour of the turn card, fading across with it, for the lines under it. */
+@Composable
+internal fun turnCardDeep(engine: NavEngine): Color =
+    androidx.compose.animation.animateColorAsState(turnCardPair(engine).second, androidx.compose.animation.core.tween(900), label = "cardDeepExtras").value
+
 private val TealDeep = GmGreenDeep
 
 /** The map screen. It looks the same whichever map colours are chosen; it takes the shared soft palette. */
@@ -1978,16 +1997,7 @@ internal fun ImmTurnCard(
     val padK = (1f + (engine.prefs.i(if (car) PreferenceKeys.CAR_TURN_HEIGHT else PreferenceKeys.TURN_HEIGHT, 100).coerceIn(70, 130) / 100f - 1f) * 2.5f).coerceIn(0.25f, 1.75f)
     // Settings › Map look › Turn card colour: all with white writing. "Match road signs": the colours of the country's signs for
     // the road you're on (motorway or not), fading across when that changes (desko1973 #431)
-    val signs = if (engine.prefs.turnCardColour() == "signs")
-        com.headunit.launcher.SignColours.card(engine.detectedCountry, engine.onMotorway == true) else null
-    val (teal0, deep0) = when (engine.prefs.turnCardColour()) {
-        "black" -> Color(0xFF0A0A0A) to Color(0xFF000000)
-        "blue" -> Color(0xFF2F6BF6) to Color(0xFF2558D6)
-        "grey" -> Color(0xFF373A40) to Color(0xFF26282C)
-        "navy" -> Color(0xFF142864) to Color(0xFF0C1A44)
-        "purple" -> Color(0xFF462870) to Color(0xFF2E1A4C)
-        else -> if (signs != null) Color(signs.first) to Color(signs.second) else GmGreen to GmGreenDeep
-    }
+    val (teal0, deep0) = turnCardPair(engine)
     val Teal by androidx.compose.animation.animateColorAsState(teal0, androidx.compose.animation.core.tween(900), label = "cardTop")
     val TealDeep by androidx.compose.animation.animateColorAsState(deep0, androidx.compose.animation.core.tween(900), label = "cardDeep")
     val ukSign = engine.prefs.b(PreferenceKeys.UKSIGNS, true) && (t.sign.isNotBlank() && t.sign != t.street || t.tag.startsWith("Exit") || t.exitNo.isNotBlank())
@@ -2025,7 +2035,7 @@ internal fun ImmTurnCard(
         val barSpace = 5.dp * padK.coerceAtMost(1f) + 4.dp + 9.dp * padK.coerceIn(0.5f, 1.2f)
         if (slim) Row(Modifier.padding(start = 14.dp, end = 14.dp,
             top = 9.dp * padK + (if (footer == null) barSpace / 2 else 0.dp), bottom = (9.dp * padK - (if (footer == null) barSpace / 2 else 0.dp)).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
-            ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(34.dp * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), sides = t.sides)
+            ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(34.dp * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
             RollText(Geo.fmtDist(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
             RoadLine(if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 12.dp), ref = if (t.landmark.isBlank()) t.ref else "")
         } else {
@@ -2041,7 +2051,7 @@ internal fun ImmTurnCard(
         val botB = (if (compact) 8.dp else 12.dp) * padK
         val shift = if (hasBelow) 0.dp else ((botB + barSpace - topB) / 2).coerceIn(0.dp, botB)
         Row(Modifier.padding(start = if (compact) 12.dp else 18.dp, end = if (compact) 12.dp else 16.dp, top = topB + shift, bottom = botB - shift), verticalAlignment = Alignment.CenterVertically) {
-            ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size((if (compact) 42.dp else 60.dp) * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), exitNumber = t.exit, sides = t.sides)
+            ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size((if (compact) 42.dp else 60.dp) * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), exitNumber = t.exit, sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
             Column(Modifier.padding(start = if (compact) 9.dp else 16.dp).weight(1f)) {
                 // at traffic lights or a stop sign: that in big ("At the lights"), and the distance moves down beside the road name
                 val lmk = t.landmark.isNotBlank()

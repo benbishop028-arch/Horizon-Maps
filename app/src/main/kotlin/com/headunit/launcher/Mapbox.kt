@@ -576,7 +576,7 @@ object MapboxRest {
             "continue", "new name" -> if (mod.isBlank() || mod == "straight") "STRAIGHT" else turn()
             "fork", "merge" -> if (left) "KEEP_LEFT" else if (right) "KEEP_RIGHT" else "STRAIGHT"
             "on ramp" -> if (left) "KEEP_LEFT" else if (right) "KEEP_RIGHT" else "ENTRANCE_RAMP"
-            "off ramp" -> if (left) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT"
+            "off ramp" -> if (left || (!right && leftHand)) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT"
             "roundabout", "rotary" -> when {
                 mod == "uturn" -> "ROUNDABOUT_BACK"
                 mod.startsWith("slight") || mod == "straight" || mod.isBlank() -> "ROUNDABOUT_CROSS"

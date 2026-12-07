@@ -823,6 +823,11 @@ object TomTomRest {
                 i.optJSONObject("nextRoadInformation")?.optJSONObject("streetName")?.optString("text").orEmpty()
             }.ifBlank { i.optJSONArray("roadNumbers")?.optString(0).orEmpty() }
             var man = snake(i.optString("maneuver", "STRAIGHT"))
+            // TomTom's "take the exit" has no side of its own: the card drew it straight on (TheHairforce, #617). The side comes from the angle
+            if (man == "TAKE_EXIT") {
+                val ang = i.optDouble("turnAngleInDecimalDegrees", 0.0)
+                man = if (ang < -3.0 || (ang <= 3.0 && i.optString("drivingSide").equals("LEFT", true))) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT"
+            }
             val rx = i.optInt("roundaboutExitNumber", 0)
             if (i.optString("junctionType").equals("ROUNDABOUT", true) && !man.startsWith("ROUNDABOUT") && !man.startsWith("ARRIVE")) {
                 if (rx == 0) fromExit += it

@@ -62,7 +62,7 @@ internal fun TurnCardExtras(engine: NavEngine, max: Int, advice: Boolean = true,
     if (advice && engine.advice != null) keys += "advice"
     if (keys.isEmpty()) return
     var left = max
-    Column(Modifier.fillMaxWidth().background(GmGreenDeep)) {
+    Column(Modifier.fillMaxWidth().background(turnCardDeep(engine))) {
         for (k in keys) {
             if (left <= 0) break
             when (k) {
@@ -234,7 +234,7 @@ internal fun RouteHazardLines(engine: NavEngine) {
     val incShown = inc != null && alert?.kind != "incident" && alert?.kind != "jam"
     val camShown = cam != null && alert?.kind != "camera" && engine.avgInfo == null
     if (!incShown && !camShown) return
-    Column(Modifier.fillMaxWidth().background(GmGreenDeep).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().background(turnCardDeep(engine)).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (incShown && inc != null) HazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
         if (camShown && cam != null) HazardLine("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtDist(cam.toDouble(), engine.imperial))
     }

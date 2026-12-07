@@ -94,6 +94,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Chevrons along the route", "Small arrows along the line when zoomed in", "Route line", 4),
     SettingRef("Route ribbon", "Route shadow and see-through over buildings", "Route line", 4),
     SettingRef("Flowing light along the route", "", "Route line", 4),
+    SettingRef("Route line colour", "", "Route line", 4),
     SettingRef("Alternative route line colour", "", "Route line", 4),
     SettingRef("Speed position on the car screen", "Where the speed sign sits on Android Auto", "Sizes on the car screen", 14),
     SettingRef("Full screen", "Hide the status and navigation bars", "Screen", 13),

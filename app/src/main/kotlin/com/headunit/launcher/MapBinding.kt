@@ -538,7 +538,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var customApplied: Set<String> = emptySet()
 
     private fun customSpec(): CustomLook.Spec? = if (!customOn || satellite) null else if (lightPreset == "night" || lightPreset == "dusk") customNight else customDay
-    private fun customRouteCol(): String? = customSpec()?.route
+    // (Custom colours' route colour wins; otherwise the one picked in Settings > Route line colour, #623; blank = the usual blue)
+    private fun customRouteCol(): String? = customSpec()?.route ?: prefs.s(PreferenceKeys.ROUTE_COLOUR, "").takeIf { it.isNotBlank() }
 
     fun setCustom(on: Boolean, dayJson: String?, nightJson: String?, widthPct: Int) {
         val d = CustomLook.parse(dayJson); val n = CustomLook.parse(nightJson)
@@ -565,7 +566,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val want = HashMap<String, String>()
         if (sp != null) for (part in CustomLook.parts) sp.colours[part.key]?.let { c -> for (k in part.config) want[k] = c }
         // a part that had its own colour and now doesn't (or the route colour changing between day and night): load again
-        val routeNow = sp?.route
+        val routeNow = customRouteCol()
         if (customApplied.any { it !in want.keys } || routeNow != appliedRouteCol) {
             if (loadedStyle != null && isMapboxStyle(wantedStyle)) { loadedStyle = null; setStyleUrl(baseStyle()) }
             return
@@ -5871,6 +5872,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // a view over the map: a new name used to be a new map picture, which made the map lay out all its labels again
         try { if (name.isNotBlank()) roadView.setImageBitmap(roadBitmap(name)) } catch (e: Exception) { }
         placeLocator()
+    }
+
+    /** Recolours your route straight away when its colour is picked in Settings (#623). */
+    fun setRouteColour() {
+        main0.post {
+            try {
+                val st = style ?: return@post
+                val im = theme == "immersive"; val day = !nightStyle
+                for (id in listOf("dl-route-line", "dl-route-glow", "dl-route-xray")) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-color", sevColor(im, day))
+                if (st.styleLayerExists("dl-route-casing")) st.setStyleLayerProperty("dl-route-casing", "line-color", Value.valueOf(
+                    if (richRoute && customRouteCol() == null) routeCaseRich(day)
+                    else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
+            } catch (e: Throwable) { }
+        }
     }
 
     /** Recolours the other-route lines straight away when the colour is changed in Settings (the style itself is only built once). */

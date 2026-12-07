@@ -96,6 +96,12 @@ internal fun OfflineMapsContent(prefs: Prefs, engine: NavEngine) {
             have.filter { !File(OfflineRouter.packDir(ctx, it), "limits.bin").exists() && PackRegions.hasExtras(PackRegions.byId(it)) == true }.toSet()
         }
     }
+    // which downloaded areas have newer data published (checked online in the background; no answer yet or no signal: Update stays)
+    val stale by androidx.compose.runtime.produceState<Map<String, Boolean>>(emptyMap(), have, rev, engine.packBusy) {
+        value = withContext(Dispatchers.IO) {
+            have.mapNotNull { id -> PackRegions.newerOnline(PackRegions.byId(id), OfflineRouter.packDir(ctx, id))?.let { id to it } }.toMap()
+        }
+    }
     val free by androidx.compose.runtime.produceState(-1L, rev) {
         value = withContext(Dispatchers.IO) { try { android.os.StatFs(OfflineRouter.packsRoot(ctx).path).availableBytes } catch (e: Exception) { -1L } }
     }
@@ -117,7 +123,8 @@ internal fun OfflineMapsContent(prefs: Prefs, engine: NavEngine) {
                     SButton(L.t("Keep")) { confirmDelete = null }
                 } else {
                     if (!inUse && have.size > 1) SButton(L.t("Use")) { engine.useArea(id) }
-                    SButton(if (engine.packDownloading == id) L.t("Updating…") else L.t("Update")) { engine.downloadRegion(r) }
+                    if (stale[id] == false && engine.packDownloading != id) SNote(L.t("Up to date"))
+                    else SButton(if (engine.packDownloading == id) L.t("Updating…") else L.t("Update")) { engine.downloadRegion(r) }
                     SButton(L.t("Delete"), danger = true) { confirmDelete = id }
                 }
             }
