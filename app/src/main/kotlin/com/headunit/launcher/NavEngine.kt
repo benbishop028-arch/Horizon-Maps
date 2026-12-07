@@ -4204,6 +4204,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * map: it stays away until you tap the search bar or its arrow, or re-centre.
      */
     var homeTucked by mutableStateOf(false)
+    /** The upright home sheet is pulled up (its recent places showing): the map buttons and the speed sign step out of its way. */
+    var homeSheetOpen by mutableStateOf(false)
 
     fun recenter(byUser: Boolean = false) {
         homeTucked = false

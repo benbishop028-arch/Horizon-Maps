@@ -601,7 +601,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val away = !altFocus && (!engine.following || engine.zoomedAway()) && engine.arrival == null
         var recentreWithZoom = false
         // ---- right side: the map buttons grouped in one panel at the top, zoom under it, and Settings beside it
-        if (!previewing) {
+        // (the home sheet pulled up: the buttons make way, as the sheet covers most of the map then)
+        val sheetOpenUp = homeSheetUp && engine.homeSheetOpen
+        if (!previewing && !sheetOpenUp) {
             val buttonBaseDensity = LocalDensity.current
             // just two buttons on the map: the compass and map options. 3D / 2D and sound are at the top of map options, voice and sound
             // are on the trip card while navigating, Settings is beside these when you're not (and in map options' header when you are)
@@ -842,7 +844,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val speedShareTrip = !narrow && tripPx > 0 && tripAt == speedAt
         // (not on a walk or a bike ride, or its arrival card: speed limits are for driving, and it peeked out from under the walk's bar)
         val walkUp = walking || engine.walkDone != null
-        if (!previewing && !altFocus && !hudOff && !walkUp) Box(
+        if (!previewing && !altFocus && !hudOff && !walkUp && !sheetOpenUp) Box(
             when {
                 // Right by default for right-hand drive; left by default for left-hand drive.
                 routeSheet -> Modifier.align(if (speedAtEff == "left") Alignment.BottomStart else Alignment.BottomEnd)
@@ -2365,7 +2367,7 @@ private fun SlotTraffic(engine: NavEngine) {
 @Composable
 private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline: () -> Unit, focusSearch: () -> Unit) {
     val c = LocalVw.current
-    var open by rememberSaveable { mutableStateOf(false) }
+    var open by engine::homeSheetOpen
     val cruising = engine.cruising
     // moving the map or driving folds it; a route you can carry on with opens it, so that card is seen
     LaunchedEffect(engine.homeTucked, cruising) { if (engine.homeTucked || cruising) open = false }
@@ -2384,8 +2386,12 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
         .navigationBarsPadding()
-        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp).animateContentSize(),
+        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // (inside the sheet nothing casts its own shadow: cards on a card looked cheap with solid panels. Its cards take the light
+        // grey fill instead, which is a touch see-through so they're drawn without a shadow; their icon circles take the white)
+        val flat = remember(c) { c.copy(surface = c.tile.copy(alpha = minOf(c.tile.alpha, 0.985f)), tile = c.surface) }
+        CompositionLocalProvider(LocalVw provides flat) {
         // the handle: tap to open or fold
         Box(Modifier.fillMaxWidth().height(24.dp).clickable { if (!cruising) { open = !open; if (open) engine.homeTucked = false } }, contentAlignment = Alignment.Center) {
             LookHandle()
@@ -2418,9 +2424,10 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
             exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
             Column(Modifier.fillMaxWidth().heightIn(max = screenH * 0.42f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // a place sent from your phone, then the traffic to Home and Work now, then your recent places
+                // (the traffic to Home and Work is on their own tiles now, so the "Traffic now" box is gone from here)
                 engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
-                SlotTraffic(engine)
                 ImmQuick(engine, showSaved = true, listAlways = true, parked = false) }
+        }
         }
     }
 }
@@ -2631,9 +2638,16 @@ private fun PlaceTile(engine: NavEngine, modifier: Modifier, icon: ImageVector, 
         Box(Modifier.size(44.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(if (place == null) L.t("Set {0}", if (L.en) label.lowercase() else label) else label, color = c.text, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = if (mins != null && mins > 0) c.accent else c.sub, fontSize = Look.T_SUB, fontWeight = if (mins != null && mins > 0) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val delay = if (place != null && mins != null && mins > 0) slotDelayFor(engine, label) else null
+            val subCol = when { mins == null || mins <= 0 -> c.sub; delay == null -> c.accent; delay >= 1 -> Warn; else -> Good }
+            Text(if (delay != null && delay >= 1) sub + " · " + L.t("+{0} min", delay) else sub, color = subCol, fontSize = Look.T_SUB, fontWeight = if (mins != null && mins > 0) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** Minutes of traffic delay just now on the way to Home or Work (by the tile's label), or null when not known. */
+private fun slotDelayFor(engine: NavEngine, label: String): Int? = when (label) {
+    L.t("Home") -> engine.slotDelay["home"]; L.t("Work") -> engine.slotDelay["work"]; else -> null
 }
 
 @Composable
@@ -2646,9 +2660,11 @@ private fun FindTile(icon: ImageVector, tint: Color, label: String, desc: String
         }
         return
     }
-    Column(modifier.height(Look.ACT_H).panel(6.dp, Look.TileShape, c.surface).pressClick(onClick).semantics { contentDescription = desc },
+    Column(modifier.clip(Look.TileShape).pressClick(onClick).semantics { contentDescription = desc }.padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Box(Modifier.size(52.dp).panel(6.dp, CircleShape, c.surface), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        }
         Text(label, color = c.text, fontSize = Look.T_MIN, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp))
     }
@@ -2779,7 +2795,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
         }
         // predictive destination with the live journey time (checked again every few minutes while the map is idle)
         LaunchedEffect(engine.fix != null) { while (true) { engine.refreshPrediction(); delay(60_000) } }
-        val pr = engine.prediction?.takeIf { engine.prefs.b(PreferenceKeys.PREDICT, true) }
+        val pr = engine.prediction?.takeIf { engine.prefs.b(PreferenceKeys.PREDICT, true) && it.title != "Home" && it.title != "Work" }
         if (pr != null) Row(
             Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(Teal).clickable { engine.startRoute(pr.place) }.padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2871,6 +2887,12 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
                             else if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+                        // (Go, as on the search results: the row does the same, this just says so)
+                        Box(Modifier.padding(start = 10.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.accent)
+                            .pressClick { when { sr != null -> engine.startSavedRoute(sr); jr != null -> engine.startJourneyHistory(jr); else -> engine.startRoute(p) } }
+                            .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                            Text(L.t("Go"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
                 }
             }
