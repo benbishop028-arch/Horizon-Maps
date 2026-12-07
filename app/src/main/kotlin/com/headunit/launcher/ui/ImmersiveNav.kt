@@ -468,7 +468,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // (moving the map tucks everything under the search bar away, apart from search results: [NavEngine.homeTucked])
                 val tucked = engine.homeTucked
                 // the weather where you are, small, just under the search bar (not while you search)
-                if (!tucked && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null) WeatherChip(engine)
+                if (narrow && !tucked && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null) WeatherChip(engine)
                 if (!tucked && !sheetMode) engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
                 // a GPX track you're looking at (Settings › Places & trips › GPX tracks › Show)
                 if (!tucked) engine.shownTrack?.let { t -> TrackCard(engine, t) }
@@ -483,7 +483,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                         // your places (Home, Work...) always stay under the search bar; while you drive with no route, the suggestion and
                         // resume cards stay too and the rest folds away
                         val cruising = engine.cruising
-                        ImmChips(engine) { try { focus.requestFocus() } catch (_: Exception) {} }
+                        ImmChips(engine, slim = !narrow) { try { focus.requestFocus() } catch (_: Exception) {} }
                         if (slimLand) {
                             // A short landscape screen (a phone held sideways): Home, Work and your places, then the two most important notices
                             // and a line saying how many more there are; the recent places are behind "Recent places". Tapping either opens
@@ -987,6 +987,14 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // held sideways, where the bar with the song's name is taller than the room it was given, GitHub #277)
         val mediaBottomReach = if (mediaShow && mediaHPx > 0) with(dens) { mediaHPx.toDp() } + 16.dp else 0.dp
         androidx.compose.runtime.SideEffect { if (engine.mediaLiftDp != mediaBottomReach.value) engine.mediaLiftDp = mediaBottomReach.value }
+
+        // ---- a wide screen with no route: the weather in the bottom corner away from the speed sign (an upright one has it under
+        // the search bar). Not while searching, looking at a place or a list, or with a trip card or the music bar down there
+        if (!narrow && !routing && !previewing && !walking && !altFocus && !hudOff && tripPx == 0 && !mediaShow && q.isEmpty() &&
+            engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.homeTucked) {
+            val wxAlign = if (speedOnCardSide) (if (speedAt == "left") Alignment.BottomEnd else Alignment.BottomStart) else side(Alignment.BottomStart)
+            Box(Modifier.align(wxAlign).padding(16.dp)) { WeatherChip(engine) }
+        }
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
         AnimatedVisibility(
@@ -2424,12 +2432,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
         TextField(
             value = q, onValueChange = onQ, enabled = !locked,
             placeholder = { Text(if (locked) L.t("Tap the mic to search while driving") else L.t("Where to?"), fontSize = if (locked) 15.sp else 18.sp) },
-            // (the mic first, where the thumb and the eye go first: voice is the way to search while driving)
-            leadingIcon = {
-                Box(Modifier.padding(start = 8.dp).size(44.dp).clip(CircleShape).background(c.accent).pressClick { voice() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Mic, L.t("Voice search"), tint = Color.White, modifier = Modifier.size(23.dp))
-                }
-            },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = c.sub) },
             trailingIcon = {
                 if (q.isNotEmpty()) Icon(Icons.Rounded.Close, L.t("Clear"), tint = c.sub, modifier = Modifier.padding(end = 8.dp).clickable { onQ(""); engine.results = emptyList() })
                 else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2444,6 +2447,9 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
                         else engine.prefs.put(PreferenceKeys.QUICKLIST, !open)
                     }, contentAlignment = Alignment.Center) {
                         Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) L.t("Hide saved and recent") else L.t("Show saved and recent"), tint = c.sub, modifier = Modifier.size(26.dp))
+                    }
+                    Box(Modifier.padding(end = 8.dp).size(44.dp).clip(CircleShape).background(c.accent).pressClick { voice() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Mic, L.t("Voice search"), tint = Color.White, modifier = Modifier.size(23.dp))
                     }
                 }
             },
@@ -2491,6 +2497,12 @@ private fun ImmResults(engine: NavEngine, q: String, onPicked: () -> Unit) {
                     Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+                // (Go straight from the list: one tap to drive there, rather than open the place, then Directions. Not for a GPX track,
+                // whose card has its own ways to follow it)
+                if (!p.web.startsWith("gpx:")) Box(Modifier.padding(start = 10.dp).height(44.dp).clip(RoundedCornerShape(22.dp)).background(c.accent)
+                    .pressClick { kb?.hide(); focus.clearFocus(); onPicked(); engine.startRoute(p) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Text(L.t("Go"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
     }
@@ -2511,7 +2523,7 @@ internal fun ImmChip(icon: ImageVector, tint: Color, label: String, onClick: () 
 
 /** Under the search bar: Home and Work as two tiles with the drive time, then five round buttons to find things nearby. */
 @Composable
-private fun ImmChips(engine: NavEngine, focusSearch: () -> Unit) {
+private fun ImmChips(engine: NavEngine, slim: Boolean = false, focusSearch: () -> Unit) {
     val home = engine.places.slot("home")
     val work = engine.places.slot("work")
     // the drive times: the engine throttles this itself (online only, every 10 minutes or after moving 3 km), so a minute's tick is cheap
@@ -2542,24 +2554,30 @@ private fun ImmChips(engine: NavEngine, focusSearch: () -> Unit) {
             val half = (maxWidth - 8.dp) / 2
             val fixed = (if (showHome) 1 else 0) + (if (showWork) 1 else 0)
             // (with more than two tiles, the next one peeks in at the edge so it's clear the row scrolls)
+            // (a wide screen: slimmer, so the column doesn't cover half the map)
+            val tileH = if (slim) 56.dp else 76.dp
             val tileW = if (fixed + extra.size + routes.size + 1 <= 2) half else half - 22.dp
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (showHome) PlaceTile(engine, Modifier.width(tileW), Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, engine.slotMins["home"]) {
+                if (showHome) PlaceTile(engine, Modifier.width(tileW).height(tileH), Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, engine.slotMins["home"]) {
                     if (home != null) engine.startRoute(home) else { engine.pendingSave = "home"; engine.toast(L.t("Search for your home address"), 3500); focusSearch() }
                 }
-                if (showWork) PlaceTile(engine, Modifier.width(tileW), Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work, engine.slotMins["work"]) {
+                if (showWork) PlaceTile(engine, Modifier.width(tileW).height(tileH), Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work, engine.slotMins["work"]) {
                     if (work != null) engine.startRoute(work) else { engine.pendingSave = "work"; engine.toast(L.t("Search for your work address"), 3500); focusSearch() }
                 }
-                for ((label, pl) in extra) PlaceTile(engine, Modifier.width(tileW), Icons.Rounded.Star, Color(0xFF12A4B4), label, pl, null) { engine.startRoute(pl) }
-                for (sr in routes) RouteTile(engine, Modifier.width(tileW), sr)
-                AddPlaceTile(Modifier.width(tileW)) { adding = true }
+                for ((label, pl) in extra) PlaceTile(engine, Modifier.width(tileW).height(tileH), Icons.Rounded.Star, Color(0xFF12A4B4), label, pl, null) { engine.startRoute(pl) }
+                for (sr in routes) RouteTile(engine, Modifier.width(tileW).height(tileH), sr)
+                AddPlaceTile(Modifier.width(tileW).height(tileH)) { adding = true }
             }
         }
         // things to find nearby: the ones picked in Settings › Places & trips (up to five, all on show, no scrolling sideways);
         // as before when none are picked (Charging and Toilets in place of Fuel for an electric car, lorry parks for a lorry)
         val picks = chosenShortcuts(engine)
         // (each with its name under it, so it's clear what it finds without guessing from the picture)
-        if (picks.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // (a wide screen: round buttons spread across the column's width, as before, so five fit in a narrow column)
+        if (picks.isNotEmpty() && slim) Row(Modifier.fillMaxWidth(), horizontalArrangement = if (picks.size >= 4) Arrangement.SpaceBetween else Arrangement.spacedBy(14.dp)) {
+            for (s in picks) FindTile(s.icon, s.color, L.t(s.name), L.t(s.desc), Modifier, slim = true) { engine.loadNearby(s.kind, false) }
+        }
+        else if (picks.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (s in picks) FindTile(s.icon, s.color, L.t(s.name), L.t(s.desc), Modifier.weight(1f)) { engine.loadNearby(s.kind, false) }
             // (fewer than four: they keep a tile's width rather than stretching across)
             repeat((4 - picks.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
@@ -2618,8 +2636,15 @@ private fun PlaceTile(engine: NavEngine, modifier: Modifier, icon: ImageVector, 
 }
 
 @Composable
-private fun FindTile(icon: ImageVector, tint: Color, label: String, desc: String, modifier: Modifier, onClick: () -> Unit) {
+private fun FindTile(icon: ImageVector, tint: Color, label: String, desc: String, modifier: Modifier, slim: Boolean = false, onClick: () -> Unit) {
     val c = LocalVw.current
+    // (a wide screen: a round button with just the picture, its name read out by TalkBack, to keep the column short)
+    if (slim) {
+        Box(modifier.size(50.dp).panel(6.dp, CircleShape, c.surface).pressClick(onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        }
+        return
+    }
     Column(modifier.height(Look.ACT_H).panel(6.dp, Look.TileShape, c.surface).pressClick(onClick).semantics { contentDescription = desc },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
@@ -2951,19 +2976,21 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
                 line2 = L.t("Arrive {0} · {1}", arrive, Geo.fmtDist(dist, engine.imperial)),
                 line3 = (if (via != null) L.t("Via {0} · ", via) else "") + traffic, selected = false,
                 tap = if (car) "alt-$i" else null, picked = picked != null && picked === a,
+                onSwitch = if (car) null else ({ engine.switchToAlt(i) }),
             ) { engine.tapAlt(i) }
         }
         if (alts.isEmpty()) Text(
             if (engine.altSearching) L.t("Looking for other routes…") else L.t("No other routes right now"),
             color = c.sub, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
         )
-        else Text(L.t("Tap a route to see it, then tap it again to switch"), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+        else if (car) Text(L.t("Tap a route to see it, then tap it again to switch"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
         }
     }
 }
 
 @Composable
-private fun RouteRow(title: String, titleCol: Color, line2: String, line3: String, selected: Boolean, tap: String? = null, picked: Boolean = false, onClick: () -> Unit) {
+private fun RouteRow(title: String, titleCol: Color, line2: String, line3: String, selected: Boolean, tap: String? = null, picked: Boolean = false,
+                     onSwitch: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = LocalVw.current
     Row(
         // (the one look: each route a tile; yours edged in blue, one tapped once tinted yellow as its line on the map, until it's
@@ -2980,8 +3007,13 @@ private fun RouteRow(title: String, titleCol: Color, line2: String, line3: Strin
         Column(Modifier.weight(1f)) {
             Text(title, color = titleCol, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(line2, color = c.text, fontSize = 14.sp, maxLines = 1)
-            Text(line3, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (picked) Text(L.t("Tap again to switch"), color = PickedAlt, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(line3, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (picked && onSwitch == null) Text(L.t("Tap again to switch"), color = PickedAlt, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        // (tapping the route still shows it on the map; this switches to it in one tap)
+        if (onSwitch != null) Box(Modifier.padding(start = 10.dp).height(44.dp).clip(RoundedCornerShape(22.dp)).background(c.accent).pressClick(onSwitch)
+            .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Text(L.t("Switch"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

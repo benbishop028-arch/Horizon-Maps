@@ -3833,7 +3833,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * growing past 5.2 times close in, where they'd tower over the houses.
      */
     private fun beaconScale(): Expression {
-        fun s(v: Double) = "[\"literal\",[$v,$v,$v]]"
+        // (only about half as tall as wide: blown up evenly they towered over the street, though their size was right)
+        fun s(v: Double) = "[\"literal\",[$v,$v,${v * 0.55}]]"
         return Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"zoom\"],14,${s(18.0)},16,${s(13.0)},17,${s(10.0)},18,${s(7.0)},19,${s(5.2)}]")
     }
     /** Each sign layer and how its size is worked out, so they can all be resized when the screen's scale changes. */
