@@ -343,13 +343,13 @@ The things most people look for first.
 - **Brightness**: how bright the screen is, like the phone's own slider. 100% leaves it to the system.
 - **Dim the screen at night**: half as bright at night. With Brightness at 100% and auto-brightness on, it's left to the phone.
 - **Keep the screen on**, and **Keep the screen on without a route** (on a phone it otherwise stays on only while you navigate).
-- **Glass panels**: see-through cards tinted by the map. Off gives solid cards.
+- **Glass panels**: see-through cards tinted by the map. Off (the default) gives solid cards.
 - **New portrait layout**: on an upright screen with no route, just the search bar at the top and your places, music and notices in a sheet along the bottom.
 - **Mapbox logo position**: which corner Mapbox's required logo goes in.
 
 **Sizes**
 - **Automatically scale UI**: sizes everything from the screen's size and shape. Or set **Text and button size** yourself.
-- **Advanced display sizes**: **Card size**, **Turn arrow size**, **Turn card width** and **height**, **Button size**, **Text size**, **Road name size**.
+- **Advanced display sizes**: **Card size**, **Turn arrow size**, **Turn card width** and **height**, **Button size** (starts at 140% on a head unit, 100% on a phone), **Text size**, **Road name size**.
 
 **Speed display**
 - **Show speed limits** (on by default): off hides the limit sign, the warnings for going over it and the limit signs on the map; no limits are looked up then. **Your speed next to the limit**, **Speedometer ring** (fills towards the limit, amber then red), **Big speed limit sign** (the limit big, your speed small), **Speed limit and speedometer size**.

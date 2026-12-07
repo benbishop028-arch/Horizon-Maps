@@ -131,7 +131,7 @@ fun CarOverlay(engine: NavEngine, area: State<android.graphics.Rect?>, dark: Sta
             // has them (see ImmersiveNav): the car screen was left on the plain base colours with solid cards, so it looked
             // like a different app
             val plain = LocalVw.current
-            val glass = engine.prefs.b(PreferenceKeys.GLASS, true)
+            val glass = engine.prefs.b(PreferenceKeys.GLASS, false)
             val v = remember(plain, glass) { navVw(plain).let { if (glass) glassVw(it) else it } }
             CompositionLocalProvider(LocalVw provides v) { CarScreen(engine, area.value, actions, onCover) }
         }

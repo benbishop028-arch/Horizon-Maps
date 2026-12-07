@@ -224,7 +224,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                     Icon(wxIcon(w.code), null, tint = wxTint(w.code), modifier = Modifier.size(24.dp))
                     Column(Modifier.padding(start = 6.dp)) {
                         Text((if (fahr) Math.round(w.temp * 9 / 5 + 32) else Math.round(w.temp)).toString() + "°", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(L.t("in {0}", if (w.minutes >= 60) "${w.minutes / 60} h ${w.minutes % 60} min" else "${w.minutes} min") + (if (w.rain >= 40) " · ${w.rain}%" else ""), color = if (w.rain >= 60) Warn else c.sub, fontSize = 11.sp)
+                        Text(L.t("in {0}", if (w.minutes >= 60) "${w.minutes / 60} h ${w.minutes % 60} min" else "${w.minutes} min") + (if (w.rain >= 40) " · ${w.rain}%" else ""), color = if (w.rain >= 60) Warn else c.sub, fontSize = 13.sp)
                     }
                 }
             }
@@ -290,7 +290,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val narrowP = conf.screenWidthDp < 720 || sideways
     val destPart: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            Text(L.t("Destination"), color = c.sub, fontSize = 12.sp)
+            Text(L.t("Destination"), color = c.sub, fontSize = 13.sp)
             Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -339,41 +339,41 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val routeBody: @Composable (Int, Boolean) -> Unit = { i, compact ->
         val r = rs[i]
         val sel = i == engine.active
-        Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
+        Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))
         if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(Geo.fmtDur(r.time), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(distLine, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+            Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
         } else {
             Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(distLine, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Show each intermediate stop's own distance and arrival time for this route option (#405).
         val stopEtas = remember(r, engine.via, baseMs) { engine.previewStopEtas(r, baseMs) }
         stopEtas.forEach { stop ->
-            Text(L.t("Stop: {0}", stop.place.name), color = c.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("{0} · arrive {1}", Geo.fmtDist(stop.dist, engine.imperial), stop.arrive), color = c.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Stop: {0}", stop.place.name), color = c.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("{0} · arrive {1}", Geo.fmtDist(stop.dist, engine.imperial), stop.arrive), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val via = viaOf(r)
         val delayMin = Math.round(r.delay / 60.0).toInt()
         val mine = mineLine(rs, r)
         Text(
             mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays"),
-            color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         // toll roads: which routes have them, and how much longer the toll-free one takes (Luís Pedro Antunes)
         if (r.noToll) {
             val extra = Math.round((r.time - rs[fastest].time) / 60.0).toInt()
-            Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = Good, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else if (r.toll && rs.any { it.noToll }) Text(L.t("Tolls"), color = Warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else if (r.toll && rs.any { it.noToll }) Text(L.t("Tolls"), color = Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         // roughly what this route costs in fuel (or charging), from Settings › Fuel (pc4096)
         if (mpg != null && ppl != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(13.dp))
             // (≈ in place of "Fuel about": the pump or plug icon already says what it is, GitHub #272)
             Text("≈ " + formatMoney(engine.prefs,
                 if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
-                color = c.text.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+                color = c.text.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
         }
         LorryBadge(r)
         if (i == engine.active) LorryCheck(engine, r)
@@ -404,7 +404,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // always on one line (in Dutch it wrapped and was cut off, smikkelvriend): a long wording shortens with "…"
                 Text(L.t(if (engine.demoNext) "Start demo drive" else "Start navigation"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold) L.t("Planned for later") else if (autoStart && !engine.voiceHold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                Text(if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold) L.t("Planned for later") else if (autoStart && !engine.voiceHold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
             }
         }
     }
@@ -425,16 +425,16 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val bike = mode == "cycle"
         val r = engine.modeRoute
         Column(Modifier.weight(1f).inset(18.dp, c.accent).padding(horizontal = 14.dp, vertical = 9.dp)) {
-            Text(L.t(if (bike) "Cycle" else "Walk").uppercase(), color = c.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
+            Text(L.t(if (bike) "Cycle" else "Walk").uppercase(), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             if (r == null) {
                 Text("…", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(L.t(if (bike) "Finding a cycling route…" else "Finding a walking route…"), color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t(if (bike) "Finding a cycling route…" else "Finding a walking route…"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 // (timed at the same easy pace the walk or ride screen starts with, so the time doesn't jump when it starts)
                 val secs = r.len / engine.modeSpeed(bike)
                 Text(Geo.fmtDur(secs), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(System.currentTimeMillis() + (secs * 1000).toLong()))), color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(System.currentTimeMillis() + (secs * 1000).toLong()))), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -519,7 +519,7 @@ internal fun LorryBadge(r: com.headunit.launcher.Route) {
     Row(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.LocalShipping, null, tint = fg, modifier = Modifier.size(14.dp))
-        Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+        Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -533,7 +533,7 @@ internal fun LorryCheck(engine: NavEngine, r: com.headunit.launcher.Route) {
     val ok = res.contains("no limits"); val bad = res.contains(" on this route")
     val fg = if (ok) Color(0xFF9BE3B0) else if (bad) Color(0xFFF2C2BF) else Color(0xFFBDC1C6)
     val bg = if (ok) Color(0xFF1E3A28) else if (bad) Color(0xFF3A2224) else Color(0xFF2C313A)
-    Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 7.dp, vertical = 3.dp))
 }
 
@@ -581,7 +581,7 @@ private fun ArrivalStat(value: String, label: String) {
     val c = LocalVw.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = c.sub, fontSize = 12.sp)
+        Text(label, color = c.sub, fontSize = 13.sp)
     }
 }
 
@@ -627,7 +627,7 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
             ) {
                 Icon(Icons.Rounded.LocalParking, null, tint = Color(0xFF4C8DFF), modifier = Modifier.size(26.dp))
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(L.t("Nearest parking"), color = c.sub, fontSize = 12.sp)
+                    Text(L.t("Nearest parking"), color = c.sub, fontSize = 13.sp)
                     Text(pk.place.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(Geo.fmtDist(pk.dist, imp), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
@@ -791,7 +791,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(n.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val sub = listOfNotNull(n.extra.takeIf { it.isNotBlank() }, n.place.sub.takeIf { it.isNotBlank() && engine.nearbyKind == "fuel" }).joinToString(" · ")
-                        if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (n.price != null) Text(com.headunit.launcher.fmtFuelPrice(n.price, n.unit), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
                     // a charger's live availability: green with some free, red with none, grey without live data
@@ -799,7 +799,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                         val none = n.free.startsWith("0 of"); val unknown = n.free.startsWith("No")
                         val fg = if (unknown) c.sub else if (none) Color(0xFFF2C2BF) else Color(0xFF9BE3B0)
                         val bg = if (unknown) c.tile else if (none) Color(0xFF3A2224) else Color(0xFF1E3A28)
-                        Text(n.free, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        Text(n.free, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                     if (n.place.web.startsWith("folder:")) Icon(Icons.Rounded.ChevronRight, null, tint = c.sub, modifier = Modifier.padding(start = 10.dp).size(22.dp))
@@ -817,7 +817,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                 }
             }
         }
-        if (hasPrices) Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        if (hasPrices) Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

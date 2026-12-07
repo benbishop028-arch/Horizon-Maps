@@ -178,7 +178,8 @@ private val TealDeep = GmGreenDeep
 @Composable
 fun ImmersiveNav(engine: NavEngine, onSettings: () -> Unit) {
     val base = LocalVw.current
-    val glass = engine.prefs.b(PreferenceKeys.GLASS, true)
+    // (solid by default: see-through panels made the writing harder to read over a busy map)
+    val glass = engine.prefs.b(PreferenceKeys.GLASS, false)
     val v = remember(base, glass) { navVw(base).let { if (glass) glassVw(it) else it } }
     CompositionLocalProvider(LocalVw provides v) { FixedSides { Box(Modifier.fillMaxSize()) { MapScreen(engine, onSettings); WalkLayer(engine) } } }
 }
@@ -232,7 +233,7 @@ private class TileSpec(val icon: ImageVector, val label: String, val tint: Color
 
 @Composable
 private fun SheetHeading(text: String) {
-    Text(text.uppercase(), color = LocalVw.current.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+    Text(text.uppercase(), color = LocalVw.current.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
 }
 
 // ------------------------------------------------------------------ the screen
@@ -387,7 +388,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // the speed on the cards' side can only be at the bottom (the turn card has the top)
         val speedOnCardSide = (speedAt == "left") != mir
         // Settings > sizes > map buttons: scales the button column on the right
-        val mainButtonScale = engine.prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, 100).coerceIn(70, 150) / 100f
+        val mainButtonScale = engine.prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 150) / 100f
         fun side(a: Alignment): Alignment = if (!mir) a else when (a) {
             Alignment.TopStart -> Alignment.TopEnd; Alignment.TopEnd -> Alignment.TopStart
             Alignment.CenterStart -> Alignment.CenterEnd; Alignment.CenterEnd -> Alignment.CenterStart
@@ -1289,7 +1290,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                     Icon(Icons.Rounded.PowerSettingsNew, null, tint = Bad, modifier = Modifier.size(18.dp))
                     Text(L.t("Close Horizon Nav"), color = Bad, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                 }
-                Text(L.t("Ends the route and stops GPS"), color = c.sub, fontSize = 11.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(L.t("Ends the route and stops GPS"), color = c.sub, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
         if (wide) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -1354,7 +1355,7 @@ private fun ToggleTile(modifier: Modifier, icon: ImageVector, label: String, on:
         .border(if (on) 1.5.dp else 0.dp, if (on) c.accent else Color.Transparent, shape).pressClick(onClick).padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, if (on) "$label on" else "$label off", tint = if (on) c.accent else c.sub, modifier = Modifier.size(24.dp))
-        Text(label, color = if (on) c.text else c.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+        Text(label, color = if (on) c.text else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
     }
 }
 
@@ -1989,7 +1990,7 @@ internal fun ImmTurnCard(
                 Box(Modifier.size(48.dp * arrowK).clip(RoundedCornerShape(12.dp)).background(TealDeep), contentAlignment = Alignment.Center) {
                     ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size(32.dp * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 }
-                Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
             }
         }
         // (the blue "EXIT" strip that used to sit here is gone: the exit's number badge beside the road name already says it, and its
@@ -2131,7 +2132,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                         }
                         Text(n.place.name, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 6.dp).widthIn(max = 160.dp))
-                        Text(" · " + L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())), color = c.sub, fontSize = 12.sp, maxLines = 1)
+                        Text(" · " + L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())), color = c.sub, fontSize = 13.sp, maxLines = 1)
                     }
                 }
             }
@@ -2147,7 +2148,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                         Column(Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { touched++; go() }.padding(vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                            Text(label, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                            Text(label, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                     if (canShare) act(Icons.Rounded.Send, L.t("Share ETA"), c.accent) {
@@ -2342,7 +2343,7 @@ private fun SlotTraffic(engine: NavEngine) {
         .mapNotNull { (k, look) -> val m = engine.slotMins[k] ?: return@mapNotNull null; val p = engine.places.slot(k) ?: return@mapNotNull null; if (m <= 0) null else Triple(k, look, Pair(m, p)) }
     if (rows.isEmpty()) return
     Column(Modifier.fillMaxWidth().panel(6.dp, RoundedCornerShape(22.dp), c.surface).padding(vertical = 4.dp)) {
-        Text(L.t("Traffic now"), color = c.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 2.dp))
+        Text(L.t("Traffic now"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 2.dp))
         for ((k, look, mp) in rows) {
             val (m, p) = mp
             val d = engine.slotDelay[k] ?: 0
@@ -2771,7 +2772,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
                 Icon(Icons.Rounded.Route, null, tint = Color.White, modifier = Modifier.size(26.dp))
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(L.t("Resume trip to {0}", rp.name), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(L.t("You hadn't arrived when the app closed"), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                    Text(L.t("You hadn't arrived when the app closed"), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                 }
                 Icon(Icons.Rounded.Close, L.t("Dismiss"), tint = Color.White, modifier = Modifier.padding(start = 8.dp).size(24.dp).clickable { engine.resume = null; engine.prefs.put(PreferenceKeys.RESUME, "{}") })
             }
@@ -2788,7 +2789,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
                 Text(listOfNotNull(L.t(pr.title), if (pr.mins >= 0) Geo.fmtDur(pr.mins * 60.0) else null, L.t(pr.note).ifBlank { null }).joinToString(" · "),
                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val arrive = if (pr.mins >= 0) L.t("Arrive about ") + com.headunit.launcher.Clock.hm(System.currentTimeMillis() + pr.mins * 60_000L) else pr.place.sub
-                Text(if (pr.delayMin >= 3) L.t("{0} · +{1} min delays", arrive, pr.delayMin) else arrive, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (pr.delayMin >= 3) L.t("{0} · +{1} min delays", arrive, pr.delayMin) else arrive, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(L.t("Go"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -2801,7 +2802,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
             Icon(Icons.Rounded.History, null, tint = Color.White, modifier = Modifier.size(26.dp))
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(L.t("Going to {0}?", suggestion.name), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (suggestion.sub.isNotBlank()) Text(suggestion.sub, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (suggestion.sub.isNotBlank()) Text(suggestion.sub, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(L.t("Go"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -2810,7 +2811,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
             enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
         Column(Modifier.fillMaxWidth().panel(10.dp, RoundedCornerShape(26.dp), c.surface).padding(vertical = 6.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(L.t("Recent").uppercase(L.locale), color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                Text(L.t("Recent").uppercase(L.locale), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
             }
             if (saved.isEmpty()) Text(L.t("Places you drive to show up here"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp))
             LazyColumn(Modifier.heightIn(max = 250.dp)) {
@@ -2916,7 +2917,7 @@ private fun ItineraryCard(engine: NavEngine) {
                         ManeuverArrow(row.maneuver, Geo.maneuverAngle(row.maneuver), Modifier.size(30.dp), roundaboutExit = row.exit, roundaboutClockwise = engine.roundaboutClockwise)
                         Column(Modifier.padding(start = 14.dp).weight(1f)) {
                             Text(row.text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(row.tag.ifBlank { null }, L.t("Arrive") + " " + row.arrive).joinToString(" · "), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1)
+                            Text(listOfNotNull(row.tag.ifBlank { null }, L.t("Arrive") + " " + row.arrive).joinToString(" · "), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1)
                         }
                         Text(Geo.fmtDist(row.dist, engine.imperial), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
                     }
@@ -3264,7 +3265,7 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
         .let { if (it == "top" && upright) "middle" else it }
         .let { if (!upright && sp != "auto" && ((sp == "left") != mir)) "bottom" else it }
     val speedOnCardSide = (speedAt == "left") != mir
-    val railW = 52f * prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, 100).coerceIn(70, 150) / 100f + 26f
+    val railW = 52f * prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, if (car) 100 else buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 150) / 100f + 26f
     val landK = if (upright || car) 1f else (0.30f * scrW / 380f).coerceIn(if (engine.onPhone()) 0.9f else 1f, 1.25f)
     val cardScale = (if (car) prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100) else prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100)).coerceIn(70, 150) / 100f * landK * (if (routeSheet) 0.92f else 1f)
     val speedScale = (if (car) prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100).coerceIn(40, 180) else prefs.i(PreferenceKeys.SPEED_SIZE, 100).coerceIn(50, 200)) / 100f
@@ -3287,12 +3288,12 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
         Column(Modifier.align(Alignment.TopCenter).width((scrW * k).dp)) {
             // what it is, and the day and night looks (Day / Night: the drawn map only, the cards keep their own colours)
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(L.t("Example turn"), color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(L.t("Example turn"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile)) {
                     for ((n, label) in listOf(false to L.t("Day"), true to L.t("Night"))) {
                         val sel = n == night
                         Box(Modifier.background(if (sel) c.accent else Color.Transparent).clickable { night = n }.padding(horizontal = 12.dp, vertical = 5.dp)) {
-                            Text(label, color = if (sel) Color.White else c.text, fontSize = 12.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                            Text(label, color = if (sel) Color.White else c.text, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
                 }

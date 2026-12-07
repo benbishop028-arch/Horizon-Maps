@@ -48,6 +48,19 @@ import com.headunit.launcher.PreferenceKeys
 fun isImperial(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.TEMPERATURE_UNIT, if (prefs.s(PreferenceKeys.COUNTRYDETECTED, "").uppercase() in com.headunit.launcher.FAHRENHEIT_COUNTRIES) "F" else "C") == "F"
 
 /** Colour for a weather code (Open-Meteo / WMO codes). */
+/**
+ * The Button size setting's starting value: 140% on a head unit (the map buttons about 72 rather than 52 across, being tapped at arm's
+ * length from the driver's seat), 100% on a phone. Worked out once. Anyone who has moved the slider keeps their own size.
+ */
+internal fun buttonSizeDefault(ctx: android.content.Context): Int {
+    btnDefault?.let { return it }
+    val phone = try {
+        ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY) && ctx.resources.configuration.smallestScreenWidthDp < 600
+    } catch (e: Exception) { true }
+    return (if (phone) 100 else 140).also { btnDefault = it }
+}
+private var btnDefault: Int? = null
+
 internal fun wxTint(code: Int): Color = when (code) {
     0 -> Color(0xFFFFC233)
     1, 2 -> Color(0xFFFFD27A)

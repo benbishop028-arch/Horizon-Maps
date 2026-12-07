@@ -256,7 +256,7 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
             Text(lim?.toString() ?: "?", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
-            Text(if (a.ahead) L.t("AVERAGE SPEED CHECK AHEAD") else L.t("AVERAGE SPEED CHECK"), color = red, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(if (a.ahead) L.t("AVERAGE SPEED CHECK AHEAD") else L.t("AVERAGE SPEED CHECK"), color = red, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             if (a.ahead) Text(L.t("Starts in {0} · {1} long", Geo.fmtDist(a.toStartM, engine.imperial), Geo.fmtDist(a.leftM, engine.imperial)), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             else {
                 Text("${Geo.fmtDist(a.leftM, engine.imperial)} ${L.t("left")}", color = c.sub, fontSize = 13.sp)
@@ -274,8 +274,8 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(done).clip(RoundedCornerShape(5.dp)).background(barCol))
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-                        Text(L.t("Start"), color = c.sub, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        Text(L.t("End camera"), color = c.sub, fontSize = 11.sp)
+                        Text(L.t("Start"), color = c.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(L.t("End camera"), color = c.sub, fontSize = 13.sp)
                     }
                 }
                 // what you can do from here and still come out under the limit (only worth saying once it differs from the limit)
@@ -295,7 +295,7 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
         }
         if (!a.ahead) Column(horizontalAlignment = Alignment.End) {
             Text("${Math.round(a.avgMs * k)}", color = if (a.over) red else green, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text(L.t("avg {0}", unit), color = c.sub, fontSize = 11.sp)
+            Text(L.t("avg {0}", unit), color = c.sub, fontSize = 13.sp)
         }
     }
 }
@@ -317,7 +317,7 @@ fun ServicesCard(engine: NavEngine, modifier: Modifier = Modifier) {
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(s.name, color = c.text, fontSize = if (i == 0) 15.sp else 13.sp, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (s.fuel.isNotBlank()) Text(s.fuel, color = c.sub, fontSize = 11.sp)
+                    if (s.fuel.isNotBlank()) Text(s.fuel, color = c.sub, fontSize = 13.sp)
                 }
                 Text(Geo.fmtDist(s.dist, engine.imperial), color = c.text, fontSize = if (i == 0) 15.sp else 13.sp, fontWeight = FontWeight.Bold)
                 Icon(Icons.Rounded.Add, L.t("Add stop"), tint = c.accent, modifier = Modifier.padding(start = 8.dp).size(20.dp))
@@ -335,7 +335,7 @@ fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(20.dp)
     Column(modifier.fillMaxWidth().panel(6.dp, shape, c.surface).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L.t("Parking near {0}", engine.dest?.name ?: "your destination"), color = c.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            Text(L.t("Parking near {0}", engine.dest?.name ?: "your destination"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Box(Modifier.size(32.dp).clip(CircleShape).tapOn(engine, "park-x") { engine.parkingNear = emptyList() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.size(16.dp))
@@ -349,10 +349,10 @@ fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier) {
                 // the price, opening hours and spaces under the name, where they're known
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(n.place.name, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (n.extra.isNotBlank()) Text(n.extra, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (n.extra.isNotBlank()) Text(n.extra, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 // a walk at about 80 m a minute
-                Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
+                Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
             }
         }
     }
@@ -453,7 +453,7 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
             Icon(Icons.Rounded.Map, null, tint = blue, modifier = Modifier.size(22.dp))
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Text(L.t("See them along your route"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(L.t("On the map, with the time each adds"), color = c.sub, fontSize = 12.sp)
+                Text(L.t("On the map, with the time each adds"), color = c.sub, fontSize = 13.sp)
             }
         }
         if (results.isNotEmpty()) Column(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile)) {
@@ -462,7 +462,7 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                     Icon(Icons.Rounded.Add, null, tint = blue, modifier = Modifier.size(22.dp))
                     Column(Modifier.padding(start = 10.dp)) {
                         Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -610,7 +610,7 @@ fun ArriveByDialog(engine: NavEngine, onClose: () -> Unit) {
                     ms = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 9); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
                 })
             }
-            Text(L.t("Horizon Nav works out when to leave with the traffic expected then, checks again half an hour before, and reminds you 10 minutes before and when it's time to go (while the app is open)."), color = c.sub, fontSize = 12.sp)
+            Text(L.t("Horizon Nav works out when to leave with the traffic expected then, checks again half an hour before, and reminds you 10 minutes before and when it's time to go (while the app is open)."), color = c.sub, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(L.t("Plan it"), true, { if (ms > System.currentTimeMillis()) { engine.planArriveBy(ms); onClose() } })
                 Pill(L.t("Cancel"), false, onClose)
@@ -636,7 +636,7 @@ fun PlannedCard(engine: NavEngine) {
         val fg = if (mins <= 10) Color.White else c.text
         Column(Modifier.weight(1f)) {
             Text(if (mins <= 0) L.t("Time to leave for {0}", p.dest.name) else L.t("Leave by {0} for {1}", f.format(java.util.Date(p.leaveBy)), p.dest.name), color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("Arrive by {0}", f.format(java.util.Date(p.arriveBy))) + (if (mins in 1..120) L.t(" · in {0} min", mins) else ""), color = if (mins <= 10) Color.White.copy(alpha = 0.85f) else c.sub, fontSize = 12.sp)
+            Text(L.t("Arrive by {0}", f.format(java.util.Date(p.arriveBy))) + (if (mins in 1..120) L.t(" · in {0} min", mins) else ""), color = if (mins <= 10) Color.White.copy(alpha = 0.85f) else c.sub, fontSize = 13.sp)
         }
         Text(L.t("Go"), color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp))
         Icon(Icons.Rounded.Close, L.t("Cancel"), tint = fg, modifier = Modifier.size(24.dp).clickable { engine.cancelPlanned() })
@@ -705,7 +705,7 @@ fun HazardRadar(engine: NavEngine, modifier: Modifier = Modifier) {
                 Text(L.t(near.label), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp).weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(" · " + (if (near.dist < 20) L.t("now") else L.t("in {0}", Geo.fmtDist(near.dist, engine.imperial))), color = c.sub, fontSize = 14.sp, maxLines = 1, softWrap = false)
             }
-            Text(if (engine.imperial) L.t("next 2 mi") else L.t("next 3 km"), color = c.sub, fontSize = 11.sp, maxLines = 1, softWrap = false)
+            Text(if (engine.imperial) L.t("next 2 mi") else L.t("next 3 km"), color = c.sub, fontSize = 13.sp, maxLines = 1, softWrap = false)
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp)) {
             val w = maxWidth
@@ -746,7 +746,7 @@ fun DataUpdateCard(engine: NavEngine) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(L.t("New map data for {0}", name) + if (more > 0) L.t(" (+{0} more)", more) else "", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (wifi) L.t("Only what's changed downloads") else L.t("Only what's changed downloads · best on Wi-Fi"), color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (wifi) L.t("Only what's changed downloads") else L.t("Only what's changed downloads · best on Wi-Fi"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Pill(L.t("Update"), true, { engine.updateData(id) })
         Pill(L.t("Later"), false, { engine.snoozeDataUpdates() })
@@ -771,7 +771,7 @@ fun PackAgeCard(engine: NavEngine) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(L.t("Offline map is {0} months old", months), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (wifi) L.t("Update it now for new roads and junctions") else L.t("Update on Wi-Fi for new roads and junctions"), color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (wifi) L.t("Update it now for new roads and junctions") else L.t("Update on Wi-Fi for new roads and junctions"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (wifi) Pill(L.t("Update"), true, { engine.updatePack(); hidden = true })
         Pill(L.t("Later"), false, { engine.snoozePackUpdate(); hidden = true })
@@ -814,7 +814,7 @@ fun AppUpdateCard(engine: NavEngine) {
         // the header, as on the What's new card
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(headBg).padding(horizontal = 14.dp, vertical = if (short) 9.dp else 12.dp),
             verticalArrangement = Arrangement.spacedBy(if (short) 3.dp else 5.dp)) {
-            if (!short) Text(L.t("HORIZON NAV  /  UPDATE"), color = c.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            if (!short) Text(L.t("HORIZON NAV  /  UPDATE"), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(L.t("Update available"), color = headTitle, fontSize = if (short) 17.sp else 20.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -840,16 +840,16 @@ fun AppUpdateCard(engine: NavEngine) {
                     for (k in 0..2) {
                         val group = items.filter { it.kind == k }
                         if (group.isEmpty()) continue
-                        Text(kindTitles[k].uppercase(L.locale), color = kindCols[k], fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
+                        Text(kindTitles[k].uppercase(L.locale), color = kindCols[k], fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
                             modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
                         for (it in group.take(3)) Text("• " + it.title.ifBlank { it.desc }, color = c.text, fontSize = 13.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 2.dp))
-                        if (group.size > 3) Text(L.t("and {0} more", group.size - 3), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))
+                        if (group.size > 3) Text(L.t("and {0} more", group.size - 3), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp))
                     }
                 }
             }
         }
-        Text(if (busy) engine.updateStatus else L.t("Your settings and places are kept"), color = c.sub, fontSize = 12.sp, maxLines = 2,
+        Text(if (busy) engine.updateStatus else L.t("Your settings and places are kept"), color = c.sub, fontSize = 13.sp, maxLines = 2,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = if (items.isNotEmpty() && !busy) 0.dp else 8.dp, bottom = 8.dp))
         // Horizon Nav isn't on Google Play, so "installed by Google Play" means a tool like AAEnabler installed it to get it into
         // Android Auto. Android Auto drops apps that update themselves, so say so before they find it missing in the car.
@@ -858,7 +858,7 @@ fun AppUpdateCard(engine: NavEngine) {
         if (viaAaTool && !busy) Text(
             if (android.os.Build.VERSION.SDK_INT >= 29) L.t("Installed with AAEnabler: Update saves the new version to your Downloads, so you can install it with AAEnabler and keep it in Android Auto.")
             else L.t("Installed with AAEnabler (or similar)? Updating here takes it out of Android Auto: install the new version with AAEnabler again afterwards."),
-            color = Warn, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
+            color = Warn, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
         if (!engine.updateBusy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Button(onClick = { engine.installAppUpdate() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = if (c.dark) Color(0xFF102039) else Color.White)) {
@@ -913,7 +913,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                 Icon(Icons.Rounded.Place, null, tint = c.accent, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp).weight(1f)) {
                     Text(pk.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (pk.sub.isNotBlank()) Text(pk.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (pk.sub.isNotBlank()) Text(pk.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (preset == null) Text(L.t("Change"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { picked = null; q = "" })
             } else {
@@ -941,10 +941,10 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                         }
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(L.t("Use where I am now"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (subLine.isNotBlank()) Text(subLine, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (subLine.isNotBlank()) Text(subLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Text(L.t("or"), color = c.sub, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text(L.t("or"), color = c.sub, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 SField(q, { q = it }, placeholder = L.t("Search for the address or postcode"), width = 476.dp, fill = true)
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
@@ -953,7 +953,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                             picked = p; found = emptyList(); if (label.isBlank()) label = p.name.take(24)
                         }.padding(horizontal = 12.dp, vertical = 9.dp)) {
                             Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
