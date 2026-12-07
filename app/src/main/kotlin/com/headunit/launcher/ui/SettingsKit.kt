@@ -58,9 +58,9 @@ internal fun SGroup(title: String? = null, footer: String? = null, content: @Com
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         if (title != null) Text(title.uppercase(), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         // the same card look as the map screen: soft surface with a hairline edge
-        // (the Horizon theme: a soft shadow, shading and a lit edge, as the cards on the map have)
+        // (the Horizon theme: a soft shadow, as the cards on the map have)
         Column(Modifier.fillMaxWidth().then(if (c.rich) Modifier.shadow(5.dp, Look.CardShape) else Modifier).clip(Look.CardShape).background(c.panel)
-            .richSheen(Look.CardShape, c.panel).padding(horizontal = 18.dp, vertical = 6.dp).animateContentSize(), content = content)
+            .padding(horizontal = 18.dp, vertical = 6.dp).animateContentSize(), content = content)
         if (footer != null) Text(footer, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp))
     }
 }
@@ -153,13 +153,13 @@ internal fun SToggle(prefs: Prefs, title: String, key: String, def: Boolean, sub
 @Composable
 internal fun Segmented(options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
     val c = LocalVw.current
-    Row(Modifier.clip(RoundedCornerShape(50)).background(c.tile).richSheen(RoundedCornerShape(50), c.tile, shade = false).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
+    Row(Modifier.clip(pillShape(c.rich, 40.dp)).background(c.tile).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
         for ((k, label) in options) {
             val sel = k == value
             val bg by androidx.compose.animation.animateColorAsState(if (sel) c.accent else c.accent.copy(alpha = 0f), androidx.compose.animation.core.tween(180), label = "seg")
             val fg by androidx.compose.animation.animateColorAsState(if (sel) (if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White) else c.text, androidx.compose.animation.core.tween(180), label = "segT")
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(bg).clickable { onPick(k) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.clip(pillShape(c.rich, 34.dp)).background(bg).clickable { onPick(k) }.padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, color = fg, fontSize = 14.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
@@ -223,7 +223,7 @@ internal fun SButton(text: String, primary: Boolean = false, danger: Boolean = f
     val c = LocalVw.current
     val bg = if (danger) Bad.copy(alpha = 0.16f) else if (primary) c.accent else c.tile
     val fg = if (danger) Bad else if (primary) (if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White) else c.text
-    Box(Modifier.clip(RoundedCornerShape(50)).background(bg).then(if (primary && !danger) Modifier.richGloss(RoundedCornerShape(50)) else Modifier)
+    Box(Modifier.clip(pillShape(c.rich, 38.dp)).background(bg)
         .pressClick(onClick).padding(horizontal = 16.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
         if (icon == null) Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         else androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {

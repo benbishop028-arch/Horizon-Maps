@@ -9,9 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +27,7 @@ val NavEngine.immersive: Boolean get() = prefs.s(PreferenceKeys.MAP_THEME, "imme
 
 /** Surface of floating pills and chips: near-black at night, white by day. */
 @Composable
-fun immSurface(): Color = LocalVw.current.let { if (it.dark) (if (it.rich) Color(0xFF1C2334) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
+fun immSurface(): Color = LocalVw.current.let { if (it.dark) (if (it.rich) Color(0xFF1D1E23) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
 
 /**
  * The palette shared by the map screen and the settings: soft charcoal-blue at night, clean white by day,
@@ -56,8 +53,8 @@ fun navVw(c: Vw): Vw =
  */
 fun glassVw(c: Vw): Vw =
     if (c.rich) {
-        if (c.dark) c.copy(surface = Color(0xBF1A2132), tile = Color(0x99263049), line = Color(0x33FFFFFF))
-        else c.copy(surface = Color(0xCCFFFFFF), tile = Color(0xB3EDF0F6), line = Color(0x1F141A26))
+        if (c.dark) c.copy(surface = Color(0xC71D1E23), tile = Color(0x992A2C33), line = Color(0x33FFFFFF))
+        else c.copy(surface = Color(0xD9FFFFFF), tile = Color(0xB3F0F1F4), line = Color(0x1F141A26))
     }
     else if (c.dark) c.copy(surface = Color(0xB8161B2B), tile = Color(0x99262C44), line = Color(0x33FFFFFF))
     else c.copy(surface = Color(0xC7FFFFFF), tile = Color(0xB3EEF1F8), line = Color(0x26000000))
@@ -66,70 +63,43 @@ fun glassVw(c: Vw): Vw =
  * A floating card: clipped to its shape and filled. Solid cards get a soft drop shadow; see-through (glass) cards don't,
  * because the shadow would show through the fill as a faint ring and corner lines.
  */
-fun Modifier.panel(elev: Dp, shape: Shape, fill: Color): Modifier {
-    // the Horizon theme: a deeper, softer shadow, the card shaded from a little lighter at the top to a little darker at the bottom,
-    // and a hairline edge lit along the top (all fixed brushes: nothing new is made while drawing)
-    if (com.headunit.launcher.AppLook.rich) {
-        val solid = fill.alpha >= 0.99f
-        return (if (solid) this.shadow(elev * 1.6f, shape) else this).clip(shape).background(fill).richSheen(shape, fill, shade = solid)
-    }
-    return (if (fill.alpha >= 0.99f) this.shadow(elev, shape) else this).clip(shape).background(fill)
-}
+fun Modifier.panel(elev: Dp, shape: Shape, fill: Color): Modifier =
+    (if (fill.alpha >= 0.99f) this.shadow(elev, shape) else this).clip(shape).background(fill)
 
 /**
- * The Horizon theme's palette: a deep blue-black by night and a clean, cool white by day, with a brighter blue for buttons and
- * highlights (in the spirit of Mapbox's navigation demo).
+ * The Horizon theme's palette, after Mapbox's navigation demo: flat near-black cards by night and white ones by day, with a bright
+ * blue for buttons and highlights.
  */
 fun richVw(c: Vw): Vw =
     if (c.dark) c.copy(
-        bg = Color(0xFF0E1320), panel = Color(0xFF171D2C),
-        surface = Color(0xFF1C2334), surface2 = Color(0xFF262E44), tile = Color(0xFF242C40),
-        text = Color(0xFFF2F5FC), sub = Color(0xFF9AA6BF), accent = Color(0xFF5B8CFF), line = Color(0x17FFFFFF),
-        onBg = Color(0xFFF2F5FC), onBgSub = Color(0xFF9AA6BF),
+        bg = Color(0xFF121317), panel = Color(0xFF1D1E23),
+        surface = Color(0xFF1D1E23), surface2 = Color(0xFF2A2C33), tile = Color(0xFF2A2C33),
+        text = Color(0xFFFFFFFF), sub = Color(0xFFB4B7C0), accent = Color(0xFF2F6BF6), line = Color(0x14FFFFFF),
+        onBg = Color(0xFFFFFFFF), onBgSub = Color(0xFFB4B7C0),
     ) else c.copy(
-        bg = Color(0xFFEEF1F6), panel = Color(0xFFFFFFFF),
-        surface = Color(0xFFFFFFFF), surface2 = Color(0xFFF3F5FA), tile = Color(0xFFEDF0F6),
-        text = Color(0xFF141A26), sub = Color(0xFF5B6478), accent = Color(0xFF3159E0), line = Color(0x14141A26),
-        onBg = Color(0xFF141A26), onBgSub = Color(0xFF5B6478),
+        bg = Color(0xFFF2F3F6), panel = Color(0xFFFFFFFF),
+        surface = Color(0xFFFFFFFF), surface2 = Color(0xFFF0F1F4), tile = Color(0xFFF0F1F4),
+        text = Color(0xFF14171F), sub = Color(0xFF5D6371), accent = Color(0xFF2F6BF6), line = Color(0x14141A26),
+        onBg = Color(0xFF14171F), onBgSub = Color(0xFF5D6371),
     )
 
-// (made once: the Horizon theme's shading and lit edges)
-private val SheenDark = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f))
-private val SheenLight = Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0x0D141A26))
-private val EdgeDark = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.17f), 0.4f to Color.White.copy(alpha = 0.06f), 1f to Color.White.copy(alpha = 0.03f))
-private val EdgeLight = Brush.verticalGradient(0f to Color.White, 1f to Color(0x1A141A26))
-/** For coloured cards and buttons (the turn card, End, the mic): a stronger light along the top. */
-internal val GlossShade = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.20f))
-internal val GlossEdge = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.32f), 0.5f to Color.White.copy(alpha = 0.08f), 1f to Color.White.copy(alpha = 0.04f))
-
 /**
- * The Horizon theme's finish for a card already clipped to [shape] and filled with [fill]: shaded top to bottom ([shade]) and a lit
- * hairline edge. Does nothing in the Classic theme, so it can go on any card.
+ * A button's shape: round in Classic; in the Horizon theme a rounded square, as the demo's buttons are ([size]: the button's
+ * height, so small and big buttons keep the same look).
  */
-fun Modifier.richSheen(shape: Shape, fill: Color, shade: Boolean = true): Modifier {
-    if (!com.headunit.launcher.AppLook.rich) return this
-    val light = fill.alpha > 0.5f && fill.luminance() > 0.5f
-    return (if (shade) this.background(if (light) SheenLight else SheenDark) else this).border(1.dp, if (light) EdgeLight else EdgeDark, shape)
-}
+fun btnShape(rich: Boolean, size: Dp): Shape = if (rich) RoundedCornerShape(size * 0.28f) else CircleShape
 
-/** The Horizon theme's finish for a coloured button or card (already clipped and filled): glossier, with a bright top edge. */
-fun Modifier.richGloss(shape: Shape): Modifier =
-    if (!com.headunit.launcher.AppLook.rich) this else this.background(GlossShade).border(1.dp, GlossEdge, shape)
+/** A pill-shaped button or field in Classic; in the Horizon theme a rounded rectangle. */
+fun pillShape(rich: Boolean, height: Dp): Shape = if (rich) RoundedCornerShape(minOf(16.dp, height * 0.3f)) else RoundedCornerShape(50)
 
 /**
- * A place's or action's icon. Classic: the icon in its colour on a faint round patch of it. Horizon: a white icon on a rounded square
- * filled with the colour, shaded and lit along the top (Home blue, Work purple, starred places amber...).
+ * A place's or action's icon. Classic: the icon in its colour on a faint round patch of it. Horizon: a white icon on a rounded
+ * square filled with the colour (Home blue, Work orange, starred places teal...).
  */
 @Composable
 internal fun PlaceBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, size: Dp, iconSize: Dp, faint: Float = 0.18f) {
-    if (LocalVw.current.rich) {
-        val shape = androidx.compose.runtime.remember(size) { RoundedCornerShape(size * 0.32f) }
-        val fill = androidx.compose.runtime.remember(tint) {
-            Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(tint, Color.White, 0.16f), androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.14f)))
-        }
-        Box(Modifier.size(size).shadow(3.dp, shape).clip(shape).background(fill).border(1.dp, GlossEdge, shape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(iconSize))
-        }
+    if (LocalVw.current.rich) Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(tint), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(iconSize))
     } else Box(Modifier.size(size).clip(CircleShape).background(tint.copy(alpha = faint)), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize))
     }

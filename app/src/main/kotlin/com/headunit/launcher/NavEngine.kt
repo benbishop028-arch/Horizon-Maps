@@ -5715,7 +5715,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - mwSeenAt < 2000L) return
         mwSeenAt = now
-        if (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs") != "signs") return
+        if (prefs.turnCardColour() != "signs") return
         val cls = try { map.roadAt(p.pos, p.heading)?.cls } catch (e: Throwable) { null } ?: return
         // (a slip road changes nothing: you're still joining or leaving)
         if (cls.endsWith("_link")) return

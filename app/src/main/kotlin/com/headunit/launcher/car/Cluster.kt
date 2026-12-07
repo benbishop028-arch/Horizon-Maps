@@ -338,12 +338,13 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         // the card's colour as on the main screen: Settings › Map look › Turn card colour, or the road signs' colours for the country
         // and the road (GitHub #602)
         val cardCol = try {
-            when (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs")) {
+            when (prefs.turnCardColour()) {
                 "black" -> 0xFF0A0A0A.toInt()
+                "blue" -> 0xFF2F6BF6.toInt()
                 "grey" -> 0xFF373A40.toInt()
                 "navy" -> 0xFF142864.toInt()
                 "purple" -> 0xFF462870.toInt()
-                else -> (if (e != null && prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs") == "signs")
+                else -> (if (e != null && prefs.turnCardColour() == "signs")
                     com.headunit.launcher.SignColours.card(e.detectedCountry, e.onMotorway == true)?.first?.toInt() else null) ?: 0xFF127A6C.toInt()
             }
         } catch (x: Exception) { 0xFF127A6C.toInt() }

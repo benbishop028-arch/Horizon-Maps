@@ -647,7 +647,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         }
         else if (engine.route == null && !arriving && !covered && searchBtnCar) Box(Modifier.padding(start = left, top = top)
             .onSizeChanged { topBlockH = it.height }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
-            .size(if (small) 48.dp else 56.dp).panel(10.dp, androidx.compose.foundation.shape.CircleShape, carQuickSurface(c)).carTap("search") { actions.search() },
+            .size(if (small) 48.dp else 56.dp).panel(10.dp, btnShape(LocalVw.current.rich, if (small) 48.dp else 56.dp), carQuickSurface(c)).carTap("search") { actions.search() },
             contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, L.t("Search"), tint = c.text, modifier = Modifier.size(if (small) 26.dp else 30.dp))
         }
@@ -656,7 +656,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             // the search bar: on its own it's a panel; with Home / Work and the round buttons under it, all of them share one panel
             // and the bar is a flat tile in it (the panel's 5 dp edges and gaps take the room the 10 dp gaps did, so it's no taller)
             val bar: @Composable (Boolean) -> Unit = { flat -> Row(Modifier.fillMaxWidth().height((if (small) 48.dp else 60.dp) * (engine.prefs.i(PreferenceKeys.CAR_BAR_HEIGHT, 100).coerceIn(70, 100) / 100f))
-                .then(if (flat) Modifier.clip(RoundedCornerShape(30.dp)).background(carQuickTile(c)) else Modifier.panel(10.dp, RoundedCornerShape(30.dp), carQuickSurface(c))).padding(end = 8.dp),
+                .then(if (flat) Modifier.clip(if (c.rich) RoundedCornerShape(16.dp) else RoundedCornerShape(30.dp)).background(carQuickTile(c))
+                    else Modifier.panel(10.dp, if (c.rich) RoundedCornerShape(18.dp) else RoundedCornerShape(30.dp), carQuickSurface(c))).padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 // the bar opens the search; the arrow folds Home / Work, the round buttons and Saved & recent away and back (as in the app),
                 // so it has a tap area of its own
@@ -668,7 +669,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 Box(Modifier.padding(end = 4.dp).size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).carTap("fold") { engine.prefs.put(PreferenceKeys.QUICKLIST, !open) }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(if (open) androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp else androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, null, tint = c.sub, modifier = Modifier.size(28.dp))
                 }
-                Box(Modifier.size(if (small) 38.dp else 44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.accent).carTap("search-mic") { actions.voiceSearch() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (small) 38.dp else 44.dp).clip(btnShape(LocalVw.current.rich, if (small) 38.dp else 44.dp)).background(c.accent).carTap("search-mic") { actions.voiceSearch() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Mic, null, tint = Color.White, modifier = Modifier.size(23.dp))
                 }
             } }
@@ -956,7 +957,7 @@ private fun TripColumn(engine: NavEngine, showEnd: Boolean = true) {
         if (!carDrivingOnly) LiveFuelLine(engine, column = true)
         if (showEnd && "end" in carTripButtonsOn(engine.prefs)) {
             val sz = 34.dp * carButtonScale(engine)
-            Box(Modifier.padding(top = 6.dp).size(sz).clip(androidx.compose.foundation.shape.CircleShape).background(Bad).carTap("end") { engine.endRoute() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(top = 6.dp).size(sz).clip(btnShape(LocalVw.current.rich, sz)).background(Bad).carTap("end") { engine.endRoute() }, contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(sz * 0.52f))
             }
         }
@@ -994,7 +995,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
         FasterStrip(engine, w)
         if (pinOnBar) Row(w.padding(start = 16.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             RouteBar(engine, Modifier.weight(1f), thin = true)
-            Box(Modifier.padding(start = 8.dp).size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.line).carTap("tripstop") { actions.stops() },
+            Box(Modifier.padding(start = 8.dp).size(32.dp).clip(btnShape(LocalVw.current.rich, 32.dp)).background(c.line).carTap("tripstop") { actions.stops() },
                 contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.text, modifier = Modifier.size(19.dp))
             }
@@ -1015,7 +1016,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
         }
         val end: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { sz ->
             // end the route, as in the app
-            Box(Modifier.size(sz).clip(androidx.compose.foundation.shape.CircleShape).background(Bad).carTap("end") { engine.endRoute() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(sz).clip(btnShape(LocalVw.current.rich, sz)).background(Bad).carTap("end") { engine.endRoute() }, contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(sz * 0.52f))
             }
         }
@@ -1040,7 +1041,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
         }
         // the whole route, and other routes (as in the app): Android Auto has no room left for them among its own buttons
         val small: @Composable (androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit, androidx.compose.ui.unit.Dp) -> Unit = { icon, id, act, sz ->
-            Box(Modifier.size(sz).clip(androidx.compose.foundation.shape.CircleShape).background(c.line).carTap(id, act), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(sz).clip(btnShape(LocalVw.current.rich, sz)).background(c.line).carTap(id, act), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(icon, null, tint = c.text, modifier = Modifier.size(sz * 0.52f))
             }
         }
@@ -1138,7 +1139,7 @@ private fun CarHazardLine(kind: String, label: String, dist: String) {
 @Composable
 private fun ImmRound(icon: androidx.compose.ui.graphics.vector.ImageVector, id: String, action: () -> Unit, modifier: Modifier) {
     val c = LocalVw.current
-    Box(modifier.size(52.dp).panel(6.dp, androidx.compose.foundation.shape.CircleShape, c.surface).carTap(id, action), contentAlignment = Alignment.Center) {
+    Box(modifier.size(52.dp).panel(6.dp, btnShape(LocalVw.current.rich, 52.dp), c.surface).carTap(id, action), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Icon(icon, null, tint = c.text, modifier = Modifier.size(24.dp))
     }
 }
@@ -1238,7 +1239,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Eco, null, tint = Warn, modifier = Modifier.size(18.dp))
             Text(L.t("Goes into ") + z.joinToString(", ") + L.t(". A charge may apply."), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 8.dp))
-            if (!engine.prefs.b(PreferenceKeys.AVOIDZONES, false)) Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false)
+            if (!engine.prefs.b(PreferenceKeys.AVOIDZONES, false)) Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile)
                 .carTap("avoid-zones") { engine.prefs.put(PreferenceKeys.AVOIDZONES, true); engine.dest?.let { engine.startRoute(it, engine.departMin, true) } }
                 .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(L.t("Avoid zones"), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         }
@@ -1257,7 +1258,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
         }
     }
     val cancel: @Composable () -> Unit = {
-        Box(Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.tile).richSheen(androidx.compose.foundation.shape.CircleShape, c.tile, shade = false).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(46.dp).clip(btnShape(LocalVw.current.rich, 46.dp)).background(c.tile).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(22.dp))
         }
     }
@@ -1265,7 +1266,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
         Column(Modifier.fillMaxWidth().floating(24.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(engine.dest?.name ?: "", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp))
-                Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.tile).richSheen(androidx.compose.foundation.shape.CircleShape, c.tile, shade = false).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(38.dp).clip(btnShape(LocalVw.current.rich, 38.dp)).background(c.tile).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(20.dp))
                 }
             }
@@ -1355,7 +1356,7 @@ private fun CarChipsCompact(engine: NavEngine, actions: CarActions, bar: @Compos
         }
     }
     @Composable fun round(id: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, act: () -> Unit) {
-        Box(Modifier.size(40.dp * bs).clip(androidx.compose.foundation.shape.CircleShape).background(carQuickTile(c)).carTap(id, act), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp * bs).clip(btnShape(LocalVw.current.rich, 40.dp * bs)).background(carQuickTile(c)).carTap(id, act), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp * bs))
         }
     }
@@ -1405,7 +1406,7 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
         }
     }
     @Composable fun find(kind: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, sz: androidx.compose.ui.unit.Dp) {
-        Box(Modifier.size(sz).clip(androidx.compose.foundation.shape.CircleShape).background(carQuickTile(c)).carTap("n-$kind") { actions.nearby(kind) }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(sz).clip(btnShape(LocalVw.current.rich, sz)).background(carQuickTile(c)).carTap("n-$kind") { actions.nearby(kind) }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(sz * 0.48f))
         }
     }
@@ -1549,7 +1550,7 @@ private fun CarHereCard(engine: NavEngine, h: NavEngine.HereCard) {
             }
         }
         val extra = if (carDrivingOnly) "" else if (h.fuelPrice.isNotBlank()) h.fuelPrice else d?.plugs?.takeIf { it.isNotEmpty() }?.joinToString(" · ").orEmpty()
-        if (extra.isNotBlank()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).richSheen(RoundedCornerShape(12.dp), c.tile, shade = false).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (extra.isNotBlank()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Icon(if (h.fuelPrice.isNotBlank()) androidx.compose.material.icons.Icons.Rounded.LocalGasStation else androidx.compose.material.icons.Icons.Rounded.EvStation, null,
                 tint = if (h.fuelPrice.isNotBlank()) Color(0xFFEA4335) else Color(0xFF34A853), modifier = Modifier.size(18.dp))
             Text(extra, color = Good, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
@@ -1559,7 +1560,7 @@ private fun CarHereCard(engine: NavEngine, h: NavEngine.HereCard) {
                 Text(if (driving) L.t("Go here instead") else if (h.etaSecs > 0) L.t("Go · {0}", Geo.fmtDur(h.etaSecs)) else L.t("Go"),
                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (driving) Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(c.tile).richSheen(RoundedCornerShape(24.dp), c.tile, shade = false).carTap("here-stop") { engine.hereGo(true) }, contentAlignment = Alignment.Center) {
+            if (driving) Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(c.tile).carTap("here-stop") { engine.hereGo(true) }, contentAlignment = Alignment.Center) {
                 Text(L.t("Add stop"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }

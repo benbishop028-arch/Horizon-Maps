@@ -73,7 +73,7 @@ internal fun PlusDialog(onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(16.dp).heightIn(max = (conf.screenHeightDp.dp - 32.dp).coerceAtLeast(240.dp))
-                .clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).verticalScroll(rememberScrollState()).padding(20.dp),
+                .clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

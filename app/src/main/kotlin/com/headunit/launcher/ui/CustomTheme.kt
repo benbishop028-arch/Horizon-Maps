@@ -201,7 +201,7 @@ private fun ColourRow(name: String, sub: String?, hex: String?, expanded: Boolea
             Swatch(hex)
         }
         if (expanded) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).richSheen(RoundedCornerShape(12.dp), c.tile, shade = false).padding(10.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).padding(10.dp)) {
                 for (rowCols in palette.chunked(8)) {
                     Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (p in rowCols) {

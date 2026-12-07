@@ -156,7 +156,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 // phone cut the time short)
                 // (smaller than Go: the time with its picture, and "Walk" or "Cycle" under it)
                 for ((secs, bike) in listOf(walkSecs to false, bikeSecs to true)) if (secs != null) Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false)
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile)
                         .pressClick { engine.here = null; engine.walkTo(h.place.pos, h.place.name, bike = bike) }.padding(horizontal = 6.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
@@ -167,7 +167,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     Text(L.t(if (bike) "Cycle" else "Walk"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (driving) Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).pressClick { engine.hereGo(true) }.padding(horizontal = 12.dp, vertical = 12.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { engine.hereGo(true) }.padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(Icons.Rounded.AddLocationAlt, null, tint = c.text, modifier = Modifier.size(20.dp))
@@ -208,7 +208,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     engine.places.favourites().firstOrNull { Geo.dist(it.pos, h.place.pos) < 60.0 }?.let { engine.places.renameFavourite(it, cur) }
                     naming = null
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 6.dp).clip(RoundedCornerShape(12.dp)).background(c.tile).richSheen(RoundedCornerShape(12.dp), c.tile, shade = false).padding(horizontal = 10.dp, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 6.dp).clip(RoundedCornerShape(12.dp)).background(c.tile).padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(L.t("Saved as"), color = c.sub, fontSize = 13.sp, maxLines = 1)
                     Spacer(Modifier.width(8.dp))
@@ -246,7 +246,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
 private fun RoundAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
     val c = LocalVw.current
     // a chip: the picture and its word side by side (still a good size to tap: 40 dp high)
-    Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).richSheen(RoundedCornerShape(20.dp), c.tile, shade = false).pressClick(onClick).padding(horizontal = 12.dp),
+    Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).pressClick(onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Text(label, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
@@ -266,7 +266,7 @@ private fun DetailLine(icon: ImageVector, text: String) {
 @Composable
 private fun HighlightLine(icon: ImageVector, tint: Color, label: String, value: String) {
     val c = LocalVw.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).richSheen(RoundedCornerShape(12.dp), c.tile, shade = false).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, color = c.text, fontSize = 13.sp, maxLines = 1)
@@ -297,7 +297,7 @@ private fun RoadBadge(h: NavEngine.HereCard) {
 @Composable
 private fun Chip(icon: ImageVector, text: String) {
     val c = LocalVw.current
-    Row(Modifier.clip(RoundedCornerShape(50)).background(c.tile).richSheen(RoundedCornerShape(50), c.tile, shade = false).padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clip(RoundedCornerShape(50)).background(c.tile).padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = c.sub, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(3.dp))
         Text(text, color = c.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

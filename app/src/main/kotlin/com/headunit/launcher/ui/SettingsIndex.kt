@@ -27,7 +27,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Default zoom", "Your normal zoom when not on a route, and reset", "The map", 0),
     SettingRef("Auto zoom", "Zooms out at speed and in at junctions. Off keeps one steady zoom, which + and − still change", "The map", 0),
     SettingRef("Footpaths and trails", "Turn off for a cleaner driving map", "The map", 0),
-    SettingRef("App theme", "Horizon: deeper colours, shaded cards and coloured place icons, by day and by night", "Screen", 13),
+    SettingRef("App theme", "Horizon: a blue turn card, square buttons, flat panels and a blue arrow, by day and by night", "Screen", 13),
     SettingRef("Glass panels", "See-through cards tinted by the map. Off gives solid cards", "Screen", 13),
     SettingRef("New portrait layout", "Search bar at the top, places in a sheet along the bottom", "Screen", 13),
     SettingRef("Mapbox logo position", "Pick the corner for Mapbox's logo", "Screen", 13),

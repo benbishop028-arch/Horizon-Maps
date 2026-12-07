@@ -159,12 +159,12 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
         // back, the search bar (opens Android Auto's keyboard search) and the microphone
         Row(Modifier.fillMaxWidth().height(if (small) 46.dp else 54.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // back: from the results to the lists, then out of the card
-            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false).carTap("sp-back") {
+            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(btnShape(LocalVw.current.rich, if (small) 42.dp else 48.dp)).background(c.tile).carTap("sp-back") {
                 if (CarSearch.query.isNotEmpty()) CarSearch.query = "" else actions.closeSearch()
             }, contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text, modifier = Modifier.size(26.dp))
             }
-            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).background(c.tile).richSheen(RoundedCornerShape(50), c.tile, shade = false).carTap("sp-type") { actions.typeSearch() }.padding(start = 16.dp, end = 6.dp),
+            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).background(c.tile).carTap("sp-type") { actions.typeSearch() }.padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, null, tint = c.sub, modifier = Modifier.size(24.dp))
                 val listening = CarSearch.listening
@@ -183,7 +183,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
                 }
             }
             // (red while it's listening: tap again to stop)
-            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(CircleShape).background(if (CarSearch.listening) Bad else c.accent).carTap("sp-mic") { actions.voiceSearch() },
+            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(btnShape(LocalVw.current.rich, if (small) 42.dp else 48.dp)).background(if (CarSearch.listening) Bad else c.accent).carTap("sp-mic") { actions.voiceSearch() },
                 contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Mic, L.t("Voice search"), tint = Color.White, modifier = Modifier.size(24.dp))
             }
@@ -242,7 +242,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
 private fun CarSearchLine(title: String, sub: String, trail: String, icon: ImageVector, tint: Color, h: androidx.compose.ui.unit.Dp, modifier: Modifier, go: Boolean = false) {
     val c = LocalVw.current
     // a tile, as the rows in the app's panels (the 2 dp under each keeps them apart; the row's tap is the whole tile, Go included)
-    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(RoundedCornerShape(Look.TILE)).background(c.tile).richSheen(RoundedCornerShape(Look.TILE), c.tile, shade = false).then(modifier).heightIn(min = h).padding(horizontal = 8.dp, vertical = 4.dp),
+    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(RoundedCornerShape(Look.TILE)).background(c.tile).then(modifier).heightIn(min = h).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         PlaceBadge(icon, tint, 40.dp, 23.dp, 0.22f)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {

@@ -86,7 +86,7 @@ internal fun LookAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 internal fun LookRoundButton(onClick: () -> Unit, desc: String = L.t("Close"), carTag: String? = null, car: Boolean = false,
                              content: @Composable () -> Unit = { Icon(Icons.Rounded.Close, desc, tint = LocalVw.current.text, modifier = Modifier.size(22.dp)) }) {
     val c = LocalVw.current
-    Box(Modifier.size(Look.HEAD_BTN).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false).pressClick(onClick)
+    Box(Modifier.size(Look.HEAD_BTN).clip(btnShape(c.rich, Look.HEAD_BTN)).background(c.tile).pressClick(onClick)
         .then(if (car && carTag != null) Modifier.carTap(carTag, onClick) else Modifier), contentAlignment = Alignment.Center) { content() }
 }
 
@@ -136,8 +136,8 @@ internal fun LookDialogTitle(title: String, icon: androidx.compose.ui.graphics.v
 internal fun LookPrimaryButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
     val c = LocalVw.current
     val bg = if (danger) androidx.compose.ui.graphics.Color(0xFFD93025) else c.accent
-    Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(if (enabled) bg else bg.copy(alpha = 0.35f))
-        .then(if (enabled) Modifier.richGloss(RoundedCornerShape(26.dp)).pressClick(onClick) else Modifier), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(52.dp).clip(pillShape(c.rich, 52.dp)).background(if (enabled) bg else bg.copy(alpha = 0.35f))
+        .then(if (enabled) Modifier.pressClick(onClick) else Modifier), contentAlignment = Alignment.Center) {
         Text(text, color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp))
     }

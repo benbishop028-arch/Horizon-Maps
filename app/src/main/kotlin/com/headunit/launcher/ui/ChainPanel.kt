@@ -92,7 +92,7 @@ internal fun SeeAllRow(engine: NavEngine, q: String, count: Int, onOpen: () -> U
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaceLogo(first, 44.dp) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Map, null, tint = ChainBlue, modifier = Modifier.size(22.dp)) }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Map, null, tint = ChainBlue, modifier = Modifier.size(22.dp)) }
         }
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
             Text(L.t("See all {0} locations", count), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -120,7 +120,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
     val c = LocalVw.current
     val view = engine.chain
     // (solid: the map's labels and pins showed through the list's text)
-    Column(modifier.clip(Look.PanelShape).background(c.surface.copy(alpha = 1f)).richSheen(Look.PanelShape, c.surface.copy(alpha = 1f)).padding(Look.PAD)) {
+    Column(modifier.clip(Look.PanelShape).background(c.surface.copy(alpha = 1f)).padding(Look.PAD)) {
         if (view == null) {
             Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ChainBlue) }
             return@Column
@@ -138,7 +138,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
             lead = {
                 if (fromStops) LookRoundButton({ engine.closeChain(back = true) }, L.t("Back")) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text) }
                 PlaceLogo(sample, 46.dp) {
-                    Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335)) }
+                    Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335)) }
                 }
             },
         )
@@ -150,7 +150,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
             add("near" to L.t("Nearest"))
             if (view.spots.any { it.detour >= 0 }) add("route" to L.t("On my route"))
         }
-        if (sorts.size > 1) Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).padding(4.dp)) {
+        if (sorts.size > 1) Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).padding(4.dp)) {
             for ((id, label) in sorts) {
                 val on = engine.chainSort == id
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) ChainBlue else Color.Transparent).clickable { engine.sortChainBy(id) }.padding(vertical = 8.dp),
@@ -179,7 +179,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                     val body: @Composable () -> Unit = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PlaceLogo(s.place, 38.dp) {
-                                Box(Modifier.size(38.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335), modifier = Modifier.size(20.dp)) }
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335), modifier = Modifier.size(20.dp)) }
                             }
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                                 Text(s.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -231,7 +231,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                                 Spacer(Modifier.width(6.dp))
                                 Text(L.t("Go"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             }
-                            if (engine.route != null && engine.dest != null) Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).clickable { engine.chainAddStop(s) }.padding(vertical = 12.dp),
+                            if (engine.route != null && engine.dest != null) Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { engine.chainAddStop(s) }.padding(vertical = 12.dp),
                                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Add, null, tint = c.text, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))

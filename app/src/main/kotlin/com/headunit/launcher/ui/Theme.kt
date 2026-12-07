@@ -22,7 +22,7 @@ data class Vw(
     val onBg: Color = text, val onBgSub: Color = sub,
     /** Wash laid over the map so it matches non-default looks. */
     val mapTint: Color = Color.Transparent,
-    /** Settings › Screen › App theme › Horizon: deeper colours, and cards shaded with a lit top edge (see [richSheen]). */
+    /** Settings › Screen › App theme › Horizon: flat cards and rounded-square buttons, after Mapbox's navigation demo (see [richVw] and [btnShape]). */
     val rich: Boolean = false,
 )
 

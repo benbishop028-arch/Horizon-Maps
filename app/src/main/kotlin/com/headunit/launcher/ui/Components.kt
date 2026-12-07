@@ -518,7 +518,7 @@ fun rememberVoiceInput(prompt: String, onResult: (String) -> Unit): () -> Unit {
 fun Modifier.floating(radius: Dp = 24.dp): Modifier {
     val c = LocalVw.current
     val shape = RoundedCornerShape(radius)
-    // (the Horizon theme: shaded, with a lit edge, as every card on the map)
+    // (the Horizon theme: flat, with a soft shadow and no outline, as every card on the map)
     if (c.rich) return this.panel(6.dp, shape, c.surface)
     return (if (c.surface.alpha >= 0.99f) this.shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)) else this).clip(shape).background(c.surface).border(1.dp, if (c.surface.alpha < 0.9f) c.line else c.line.copy(alpha = 0.07f), shape)
 }

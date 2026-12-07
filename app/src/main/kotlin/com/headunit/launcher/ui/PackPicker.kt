@@ -55,7 +55,7 @@ internal fun PackPickerDialog(current: PackRegion, onPick: (PackRegion) -> Unit,
     fun pick(r: PackRegion) { onPick(r); onClose() }
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).padding(20.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LookDialogTitle(L.t("Choose an area"))

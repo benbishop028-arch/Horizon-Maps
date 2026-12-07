@@ -58,7 +58,7 @@ internal fun CarReportPanel(engine: NavEngine, modifier: Modifier = Modifier) {
     Column(modifier.width(280.dp).panel(8.dp, shape, c.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.t("Report here"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-            Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.tile).richSheen(androidx.compose.foundation.shape.CircleShape, c.tile, shade = false).carTap("report-x") { CarReportCard.open = false }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(38.dp).clip(btnShape(LocalVw.current.rich, 38.dp)).background(c.tile).carTap("report-x") { CarReportCard.open = false }, contentAlignment = Alignment.Center) {
                 Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(20.dp))
             }
         }

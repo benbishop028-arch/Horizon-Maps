@@ -518,7 +518,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         setBase("lightPreset", Value.valueOf(satLight(p)))
         // Horizon at night: the buildings their own colour (below). Back to day, Mapbox's own building colours return; a colour once
         // given can't be taken back while the map is showing, so the map is loaded again (only at that switch, once or twice a day)
-        if (horizonNightBuildings()) { setBase("colorBuildings", Value.valueOf(hzBuildings())); setBase("colorLand", Value.valueOf(hzLand())); buildingsTinted = true }
+        if (horizonNightBuildings()) { setBase("colorBuildings", Value.valueOf(nightBuildings())); setBase("colorLand", Value.valueOf(hzLand())); buildingsTinted = true }
         else if (buildingsTinted) { buildingsTinted = false; if (isMapboxStyle(wantedStyle)) { loadedStyle = null; setStyleUrl(baseStyle()) } }
         applyLights()
         applyCustom()
@@ -733,6 +733,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return mix(land, if (twilight()) 0xF7F2FF else 0xEEF4FF, 0.15 + 0.85 * hzBld / 100.0)
     }
     private var buildingsTinted = false
+    /** The buildings at night: the Horizon map colours' pale slate, or in the Horizon app theme warm brown, as Mapbox's demo has them. */
+    private fun nightBuildings(): String = if (richRoute) "#9C7B63" else hzBuildings()
 
     private fun horizonNightBuildings(): Boolean = hzFamily() && !satellite && (lightPreset == "night" || lightPreset == "dusk")
 
@@ -770,7 +772,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             else -> if (colours in ThemeLut.ids) ThemeLut.lut(colours, carTint, carTintStr)?.let { c.put("theme", "custom"); c.put("theme-data", it) }
         }
         buildingsTinted = !sat && horizonNightBuildings()
-        if (buildingsTinted) { c.put("colorBuildings", hzBuildings()); c.put("colorLand", hzLand()) }
+        if (buildingsTinted) { c.put("colorBuildings", nightBuildings()); c.put("colorLand", hzLand()) }
         return c
     }
 
@@ -1115,13 +1117,39 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The same locator picture the map uses (for the current map colours), for drawing it small elsewhere. Points up. */
     fun locatorBitmap(): Bitmap {
-        locatorCache?.let { if (it.first == theme) return it.second }
-        val b = if (theme == "immersive") arrowBitmapImmersive() else arrowBitmap()
-        locatorCache = theme to b
+        val key = theme + (if (richRoute) "-h" else "")
+        locatorCache?.let { if (it.first == key) return it.second }
+        val b = if (richRoute) arrowBitmapHorizon() else if (theme == "immersive") arrowBitmapImmersive() else arrowBitmap()
+        locatorCache = key to b
         return b
     }
 
     /** Google Maps locator: a chunky white chevron with a visible edge, lying flat on the map. Points up; the badge is rotated by heading. */
+    /**
+     * The Horizon theme's locator, as Mapbox's navigation demo draws it: a big blue arrowhead with a thick white edge and a soft
+     * shadow, laid flat on the map. The same size as [arrowBitmapImmersive], so it sits in the same place. Points up.
+     */
+    private fun arrowBitmapHorizon(): Bitmap {
+        val n = 384
+        val cx = 192f; val cy = 192f
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val head = Path().apply {
+            moveTo(cx, cy - 128f)
+            lineTo(cx + 104f, cy + 92f)
+            quadTo(cx, cy + 46f, cx - 104f, cy + 92f)
+            close()
+        }
+        val round = android.graphics.CornerPathEffect(22f)
+        c.drawPath(Path(head).apply { offset(0f, 18f) }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x70000000; pathEffect = round; maskFilter = android.graphics.BlurMaskFilter(16f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
+        c.drawPath(head, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 30f; strokeJoin = Paint.Join.ROUND; pathEffect = round })
+        c.drawPath(head, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            pathEffect = round
+            shader = android.graphics.LinearGradient(0f, cy - 128f, 0f, cy + 92f, 0xFF5A9BFF.toInt(), 0xFF2A62F0.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        return bmp
+    }
+
     private fun arrowBitmapImmersive(): Bitmap {
         // the whole locator in one picture (translucent ring plus a soft 3D slab arrow), laid flat on the map, so the ring and the arrow always keep the
         // same proportions and squash together as the view tilts. Drawn 4x larger than it is shown (the layer's icon size scales it back down).
@@ -2121,15 +2149,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun installPoiIcons(st: Style) {
         try {
-            addImg(st, "dl-poi-fuel", poiBitmap(0xFFE0582B.toInt(), 0))
-            addImg(st, "dl-poi-ev", poiBitmap(0xFF1F9D55.toInt(), 1))
-            addImg(st, "dl-poi-park", poiBitmap(0xFF2F6FBF.toInt(), 2))
+            addPoiImgs(st)
             val icon = Expression.fromRaw("[\"match\",[\"get\",\"maki\"],\"fuel\",\"dl-poi-fuel\",\"charging-station\",\"dl-poi-ev\",\"dl-poi-park\"]")
             // (the name under it only close in, so a town view isn't covered in words; the icons keep clear of each other)
             val text = Expression.fromRaw("[\"step\",[\"zoom\"],\"\",15.5,[\"get\",\"name\"]]")
             val l = SymbolLayer("dl-poi-icons", "dl-streets").sourceLayer("poi_label").inSlot(TOP)
                 .iconImage(icon).iconAllowOverlap(false).iconIgnorePlacement(false).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
-                .iconEmissiveStrength(1.0)
+                .iconEmissiveStrength(1.0).iconAnchor(if (richRoute) IconAnchor.BOTTOM else IconAnchor.CENTER)
                 // (sized like the other signs, from the app's own screen scale: a fixed picture size came out far bigger on a head
                 // unit's low-density screen than on a phone, where it was right)
                 .iconSize(sized("dl-poi-icons") { signSize("dl-poi-fuel", SIGN_POI, routeMin = false) })
@@ -2142,15 +2168,32 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "place icons", e) }
     }
 
-    /** A round icon in [col] with a white edge: 0 a petrol pump, 1 a lightning bolt (a charger), 2 a "P" (parking). */
+    private fun addPoiImgs(st: Style) {
+        addImg(st, "dl-poi-fuel", poiBitmap(0xFFE0582B.toInt(), 0))
+        addImg(st, "dl-poi-ev", poiBitmap(0xFF1F9D55.toInt(), 1))
+        addImg(st, "dl-poi-park", poiBitmap(0xFF2F6FBF.toInt(), 2))
+    }
+
+    /**
+     * A round icon in [col] with a white edge: 0 a petrol pump, 1 a lightning bolt (a charger), 2 a "P" (parking). In the Horizon
+     * theme, as Mapbox's demo: a rounded square in the colour standing on a small dot that marks the spot (anchored at its bottom).
+     */
     private fun poiBitmap(col: Int, kind: Int): Bitmap {
         val n = 72
-        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val hz = richRoute
+        val bmp = Bitmap.createBitmap(n, if (hz) 92 else n, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val cx = n / 2f
+        if (hz) {
+            c.drawRoundRect(RectF(6f, 7.5f, 66f, 67.5f), 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 })
+            c.drawRoundRect(RectF(6f, 6f, 66f, 66f), 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+            c.drawCircle(cx, 83f, 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+            c.drawCircle(cx, 83f, 4.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+        } else {
         c.drawCircle(cx, cx + 1.5f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 })
         c.drawCircle(cx, cx, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
         c.drawCircle(cx, cx, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+        }
         val w = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
         when (kind) {
             0 -> {
@@ -3297,7 +3340,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         pushTap()
         // (a style change, day to night say, drops the searched place's building highlight: put it back)
         hlStyled = false; pushHl()
-        flatArrow = if (im) arrowBitmapImmersive() else arrowBitmap()
+        flatArrow = if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()
         addImg(st, "dl-arrow", flatArrow!!)
         addL(st, SymbolLayer("dl-me-arrow", "dl-me")
             .iconImage("dl-arrow").iconRotate(Expression.get("h"))
@@ -4010,15 +4053,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             return "\"rgba(${android.graphics.Color.red(c)},${android.graphics.Color.green(c)},${android.graphics.Color.blue(c)},${String.format(java.util.Locale.US, "%.3f", android.graphics.Color.alpha(c) / 255.0)})\"" }
         // (by day on TomTom's map in the Horizon colours a deeper blue, with a white edge, as in TomTom's own examples)
         // (the Horizon app theme: a deeper blue, as Mapbox's navigation demo draws it)
-        val base = rgba(customRouteCol() ?: if (richRoute) (if (day) "#3159E0" else "#4C8DFF")
+        val base = rgba(customRouteCol() ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
             else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF")
         return Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"to-number\",[\"get\",\"sev\"],0],0,$base,1,${rgba(if (im) "#F9AB00" else "#FFB020")},2,${rgba(if (im) "#D93025" else "#FF4D4D")}]")
     }
 
     /** Settings › On the map › Blend traffic colours (#334). */
-    /** Settings › Screen › App theme › Horizon: the route in a deeper blue with a dark navy edge at night (white by day). */
+    /**
+     * Settings › Screen › App theme › Horizon, on the map: the route in a deeper blue with a dark edge at night (white by day), a big
+     * blue arrow for you, fuel / charger / car park markers as squares on a dot, flat route-time cards and warm brown buildings at night.
+     */
     @Volatile private var richRoute = false
-    private fun routeCaseRich(day: Boolean) = if (day) "#FFFFFF" else "#0A2A7A"
+    private fun routeCaseRich(day: Boolean) = if (day) "#FFFFFF" else "#1C56C4"
     fun setRichRoute(on: Boolean) {
         if (on == richRoute) return
         richRoute = on
@@ -4031,6 +4077,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (st.styleLayerExists("dl-route-casing")) st.setStyleLayerProperty("dl-route-casing", "line-color", Value.valueOf(
                     if (on && customRouteCol() == null) routeCaseRich(day)
                     else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
+                // your arrow, the fuel / charger / car park markers and the buildings' colour at night
+                locatorCache = null
+                if (st.styleLayerExists("dl-me-arrow")) { flatArrow = if (on) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap(); addImg(st, "dl-arrow", flatArrow!!) }
+                if (st.styleLayerExists("dl-poi-icons")) {
+                    addPoiImgs(st)
+                    st.setStyleLayerProperty("dl-poi-icons", "icon-anchor", Value.valueOf(if (on) "bottom" else "center"))
+                }
+                if (buildingsTinted) setBase("colorBuildings", Value.valueOf(nightBuildings()))
             } catch (e: Throwable) { android.util.Log.w("MapBinding", "rich route: ${e.message}") }
         }
     }
@@ -4589,7 +4643,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         b.density = mapView.resources.displayMetrics.densityDpi
         val c = Canvas(b)
         val ox = 3f * d; val oy = 3f * d
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (green) 0xFF1E9E5A.toInt() else if (day) 0xFFF7F8FB.toInt() else 0xFF2B3142.toInt() }
+        // (the Horizon theme: as Mapbox's demo, a flat card with no edge, the quicker way blue, the others near-black, or white by day)
+        val hz = richRoute
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (green) (if (hz) 0xFF2F6BF6.toInt() else 0xFF1E9E5A.toInt()) else if (day) (if (hz) 0xFFFFFFFF.toInt() else 0xFFF7F8FB.toInt()) else if (hz) 0xFF1D1E23.toInt() else 0xFF2B3142.toInt() }
         val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (lightCard) 0x40141A24 else 0xE6FFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = (if (lightCard) 1.4f else 2.2f) * d }
         val path = Path().apply {
             addRoundRect(RectF(ox, oy, ox + w, oy + bh), 14f * d, 14f * d, Path.Direction.CW)
@@ -4599,7 +4655,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         c.save(); c.translate(0f, 1.5f * d)
         c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0x30000000 else 0x40000000 })
         c.restore()
-        c.drawPath(path, fill); c.drawPath(path, edge)
+        c.drawPath(path, fill); if (!hz || lightCard) c.drawPath(path, edge)
         c.drawText(top, ox + (w - tp.measureText(top)) / 2f, oy + 22f * d, tp)
         // the traffic line, with a little coloured dot: green less, amber similar, red more
         val dotCol = if (lightCard) when (traffic) { -1 -> 0xFF1E9E5A.toInt(); 1 -> 0xFFE0453A.toInt(); else -> 0xFFE09A00.toInt() }
@@ -4731,7 +4787,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val p = if (i < cardSpots.size) (cardSpots[i] ?: return@forEachIndexed) else p0
                 val diff = liveDiffs.getOrElse(i) { 0 }
                 val tr = liveTraffic.getOrElse(i) { 0 }
-                val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}"
+                val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}${if (richRoute) "-h" else ""}"
                 if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr))
                 fb += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("i", i); it.addStringProperty("img", nm) }
                 shown += i to p
