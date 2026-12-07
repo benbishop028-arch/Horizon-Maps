@@ -495,7 +495,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                             exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                             val lc = LocalVw.current
                             val flat = remember(lc) { lc.copy(surface = lc.surface.copy(alpha = minOf(lc.surface.alpha, 0.985f))) }
-                            Column(Modifier.fillMaxWidth().panel(12.dp, Look.PanelShape, lc.surface).heightIn(max = (maxHeight - 120.dp).coerceAtLeast(200.dp))
+                            Column(Modifier.fillMaxWidth().panel(12.dp, Look.PanelShape, lc.surface).heightIn(max = (screenH - 120.dp).coerceAtLeast(200.dp))
                                 .verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 CompositionLocalProvider(LocalVw provides flat) {
                                     ImmChips(engine, round = true) { try { focus.requestFocus() } catch (_: Exception) {} }
