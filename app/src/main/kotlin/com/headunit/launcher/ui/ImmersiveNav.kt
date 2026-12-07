@@ -433,7 +433,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // Settings › Trip card › On an upright screen › Search bar at the bottom: the search is a bar just above the home sheet, within
         // reach, with its results above it and the keyboard under it. While a place's card, a list of places nearby or "all locations"
         // is up it goes back to the top, where those leave it.
-        val searchAtBottom = sheetMode && !walking && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, true) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
+        val searchAtBottom = sheetMode && !walking && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, false) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
         // a wide screen with no route (Tesla's way): the map has just the search bar, with Home and Work in it. Tapping the bar, or
         // its arrow, slides a panel out under it with the round buttons, the notices and your places; moving the map, driving off or
         // the arrow again puts it away. (A place sent from your phone, or a trip to carry on with, opens it so it's seen.)
@@ -929,22 +929,12 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     .heightIn(max = (screenH - imeDp - tripH - 56.dp).coerceAtLeast(140.dp))) { ImmResults(engine, q) { q = "" } }
                 val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 val sheetBelow = homeSheetUp && !searchFocused
-                // the search bar is the top of the home sheet: one panel, the bar a flat grey field in it. While you type the sheet
-                // goes and the bar is a panel of its own just above the keyboard. (The bar stays at the same place in the layout
-                // throughout, with only its look changing, so typing into it never loses the keyboard.)
-                val cc = LocalVw.current
-                val flatBar = remember(cc) { cc.copy(surface = cc.tile.copy(alpha = minOf(cc.tile.alpha, 0.985f))) }
                 Column(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().imePadding()
-                    .onSizeChanged { tripPx = it.height; tripWPx = it.width }.onGloballyPositioned { report(1, it.boundsInParent()) }
-                    .then(if (sheetBelow) Modifier.panel(12.dp, Look.SheetShape, cc.surface) else Modifier)) {
-                    if (sheetBelow) HomeSheetHandle(engine)
+                    .onSizeChanged { tripPx = it.height; tripWPx = it.width }.onGloballyPositioned { report(1, it.boundsInParent()) }) {
                     // (the sheet has the navigation bar's room itself; without it, and with no keyboard, the bar keeps clear of it)
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = if (sheetBelow) 0.dp else 8.dp, bottom = if (sheetBelow) 2.dp else 8.dp)
-                        .then(if (sheetBelow || imeUp) Modifier else Modifier.navigationBarsPadding())) {
-                        CompositionLocalProvider(LocalVw provides (if (sheetBelow) flatBar else cc)) { searchBar() }
-                    }
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).then(if (sheetBelow || imeUp) Modifier else Modifier.navigationBarsPadding())) { searchBar() }
                     if (sheetBelow) HomeSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH,
-                        { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }, embedded = true) { try { focus.requestFocus() } catch (_: Exception) { } }
+                        { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { try { focus.requestFocus() } catch (_: Exception) { } }
                 }
             } else if (nearbySheet) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
@@ -2402,7 +2392,7 @@ private fun SlotTraffic(engine: NavEngine) {
  * handle tapped) your recent places. While you drive it stays folded.
  */
 @Composable
-private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline: () -> Unit, embedded: Boolean = false, focusSearch: () -> Unit) {
+private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline: () -> Unit, focusSearch: () -> Unit) {
     val c = LocalVw.current
     var open by engine::homeSheetOpen
     val cruising = engine.cruising
@@ -2414,8 +2404,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
     val shape = Look.SheetShape
     // a swipe up or down anywhere on the sheet opens or folds it (only on the handle before, and a swipe elsewhere went through to
     // the map, which moved it and so folded the sheet straight back); the sheet also keeps taps and drags off the map under it
-    // ([embedded]: under the search bar, in the panel drawn round both, with the handle above the bar)
-    Column(Modifier.fillMaxWidth().then(if (embedded) Modifier else Modifier.panel(12.dp, shape, c.surface))
+    Column(Modifier.fillMaxWidth().panel(12.dp, shape, c.surface)
         .pointerInput(cruising) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
@@ -2424,21 +2413,23 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
         .navigationBarsPadding()
-        .padding(start = 16.dp, end = 16.dp, top = if (embedded) 10.dp else 0.dp, bottom = 16.dp).animateContentSize(),
+        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // (inside the sheet nothing casts its own shadow: cards on a card looked cheap with solid panels. Its cards are white on the
-        // white sheet, a touch see-through so they're drawn without a shadow, so they read as plain rows rather than grey boxes;
-        // their icon circles keep the light grey)
-        val flat = remember(c) { c.copy(surface = c.surface.copy(alpha = minOf(c.surface.alpha, 0.985f))) }
+        // (inside the sheet nothing casts its own shadow: cards on a card looked cheap with solid panels. Its cards take the light
+        // grey fill instead, which is a touch see-through so they're drawn without a shadow; their icon circles take the white)
+        val flat = remember(c) { c.copy(surface = c.tile.copy(alpha = minOf(c.tile.alpha, 0.985f)), tile = c.surface) }
         CompositionLocalProvider(LocalVw provides flat) {
-        if (!embedded) HomeSheetHandle(engine)
+        // the handle: tap to open or fold
+        Box(Modifier.fillMaxWidth().height(24.dp).clickable { if (!cruising) { open = !open; if (open) engine.homeTucked = false } }, contentAlignment = Alignment.Center) {
+            LookHandle()
+        }
         if (engine.cruisePillWanted) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }
         if (media) MediaBar()
         // Home, Work and your saved places always; then the notices, most important first: a planned trip, where you left the car,
         // when to leave, the weather and fuel, the offline map, updates. Folded, only the first two show on a normal screen (none on
         // a short one: just how many there are), and a line says how many more there are: pull the sheet up, or tap it, for the rest.
         // Settings › Trip card › On an upright screen › Show every notice keeps them all showing, as before.
-        ImmChips(engine, round = true, focusSearch = focusSearch)
+        ImmChips(engine, focusSearch = focusSearch)
         val noticeLevel = com.headunit.launcher.ScreenFit.heightClass(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
         val noticeBudget = when {
             open || engine.prefs.b(PreferenceKeys.SHEET_ALL_NOTICES, false) || noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.TALL -> Int.MAX_VALUE
@@ -2488,22 +2479,6 @@ private fun BarSlot(engine: NavEngine, slot: String, icon: ImageVector, tint: Co
         Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         if (timed) Text(Geo.fmtDur(mins!! * 60.0), color = col, fontSize = Look.T_MIN, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
             modifier = Modifier.padding(start = 5.dp))
-    }
-}
-
-/** The home sheet's handle: tap to open or fold it, or swipe it. */
-@Composable
-private fun HomeSheetHandle(engine: NavEngine) {
-    val cruising = engine.cruising
-    Box(Modifier.fillMaxWidth().height(24.dp)
-        .pointerInput(cruising) {
-            var dragged = 0f
-            detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
-                if (dragged < -40f && !cruising) { engine.homeSheetOpen = true; engine.homeTucked = false } else if (dragged > 40f) engine.homeSheetOpen = false
-            }) { ch, dy: Float -> ch.consume(); dragged += dy }
-        }
-        .clickable { if (!cruising) { engine.homeSheetOpen = !engine.homeSheetOpen; if (engine.homeSheetOpen) engine.homeTucked = false } }, contentAlignment = Alignment.Center) {
-        LookHandle()
     }
 }
 
