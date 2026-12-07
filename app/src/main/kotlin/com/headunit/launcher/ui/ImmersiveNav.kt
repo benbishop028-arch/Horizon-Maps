@@ -340,11 +340,6 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         var mediaHPx by remember { mutableStateOf(0) }
         // where the speedometer starts (in pixels), so zoom only moves beside the panel when it would really touch it
         var speedTopPx by remember { mutableStateOf(-1) }
-        // the speed's left edge, and the report button's top (-1: not shown), so the button sits above the speed and the map
-        // buttons stop above the report button rather than the speed
-        var speedLeftPx by remember { mutableStateOf(-1) }
-        var fabTopPx by remember { mutableStateOf(-1) }
-        val stackTopPx = if (fabTopPx >= 0 && speedTopPx >= 0) minOf(fabTopPx, speedTopPx) else speedTopPx
         // the map buttons' width down the speed's side (for the speed display set to Middle or Top, which sits just inside them)
         var buttonsWPx by remember { mutableStateOf(0) }
         // Settings > Screen & sizes > Speed position: bottom (as it always was), middle or top of the side away from the cards.
@@ -680,13 +675,15 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val unit = 52.dp * mainButtonScale
             // the top of the speedometer (measured; a fair guess until it has been laid out)
             // (only in the way at the bottom: in the middle or at the top it sits beside the buttons instead)
-            val speedTop = if (speedPos != "bottom" || landReach) maxHeight else if (stackTopPx >= 0) with(dens) { stackTopPx.toDp() } else maxHeight - 190.dp
+            val speedTop = if (speedPos != "bottom" || landReach) maxHeight else if (speedTopPx >= 0) with(dens) { speedTopPx.toDp() } else maxHeight - 190.dp
             // landscape: Settings sits to the left of the panel (to the right when mirrored) so the panel starts at the very top, with
             // zoom straight under it. Portrait: Settings above the panel, as there's no room beside it next to the search bar.
             val settingsAbove = narrow && showSettings
             val top = 16.dp * mainButtonScale + (if (settingsAbove) unit + 10.dp * mainButtonScale else 0.dp)
             // (with zoom hidden there's nothing to fit under the panel)
-            val zoomH = (2 * 52 + 1).dp * mainButtonScale
+            // (the report button sits under zoom, so it's counted with it)
+            val reportOn = "report" !in railHidden
+            val zoomH = ((2 * 52 + 1).dp + (if (reportOn) (54 + 10).dp else 0.dp)) * mainButtonScale
             // zoom goes under the panel unless that would touch the speedometer; then it moves beside the panel, and on a really short
             // screen the panel splits into two columns rather than run into the speedometer
             val railH = unit * shownRail.size
@@ -699,7 +696,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                         CompositionLocalProvider(LocalInRail provides true) { for (item in part) item() }
                     }
                 }
-                val zoom: @Composable () -> Unit = {
+                // zoom, and under it the report button (#275: apart from the others, as in Google Maps; Settings > Map buttons >
+                // Report hides it). The report button stays when zoom hides itself on the move.
+                val zoom: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AnimatedVisibility(showZoom, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(220)), exit = fadeOut(tween(250)) + androidx.compose.animation.shrinkVertically(tween(260))) {
                         Column(Modifier.panel(6.dp, RoundedCornerShape(26.dp), c.surface), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(52.dp).pressClick { engine.zoom(1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, L.t("Zoom in"), tint = c.text, modifier = Modifier.size(26.dp)) }
@@ -707,7 +706,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                             Box(Modifier.size(52.dp).pressClick { engine.zoom(-1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, L.t("Zoom out"), tint = c.text, modifier = Modifier.size(26.dp)) }
                         }
                     }
-                }
+                    if (reportOn) ReportFab(quickReportOpen, 54.dp) { sheet = false; quickReportOpen = !quickReportOpen }
+                } }
                 val settings: @Composable () -> Unit = { if (showSettings) ImmIcon(Icons.Rounded.Settings, { sheet = false; onSettings() }, desc = L.t("Settings")) }
                 // the panel against the screen edge with zoom under it (or beside it), in as many columns as it needs
                 val panelAndZoom: @Composable () -> Unit = {
@@ -734,20 +734,20 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     val px1 = 1.dp.toPx() / mainButtonScale
                     val gapTop = (if (searchAtBottom) 16f else 16f + 60f + 16f) * px1
                     val sheetTop = boxH - tripPx - 12f * px1
-                    val gapBottom = (if (stackTopPx > 0) minOf(sheetTop, stackTopPx.toFloat()) else sheetTop) - 10f * px1
+                    val gapBottom = (if (speedTopPx > 0) minOf(sheetTop, speedTopPx.toFloat()) else sheetTop) - 10f * px1
                     (gapBottom - railHPx * 0.9f).coerceAtLeast(gapTop).toDp()
                 } else if (sheetMode) with(LocalDensity.current) {
                     // (in real pixels: this density has the buttons' size in it, which the search bar and the sheet don't)
                     val px1 = 1.dp.toPx() / mainButtonScale
                     val gapTop = (16f + 60f + 16f) * px1
                     val sheetTop = boxH - tripPx - 12f * px1
-                    val gapBottom = (if (stackTopPx > 0) minOf(sheetTop, stackTopPx.toFloat()) else sheetTop) - 10f * px1
+                    val gapBottom = (if (speedTopPx > 0) minOf(sheetTop, speedTopPx.toFloat()) else sheetTop) - 10f * px1
                     val h = railHPx.toFloat()
                     ((gapTop + gapBottom) / 2f - h / 2f).coerceAtMost(gapBottom - h).coerceAtLeast(gapTop).toDp()
                 } else if (!railBelow) 16.dp else with(LocalDensity.current) {
                     val gapTop = turnBottomPx - boxTopPx + 10.dp.toPx()
                     val tripTop = boxH - tripPx - 16.dp.toPx()
-                    val gapBottom = (if (stackTopPx > 0) minOf(tripTop, stackTopPx.toFloat()) else tripTop) - 10.dp.toPx()
+                    val gapBottom = (if (speedTopPx > 0) minOf(tripTop, speedTopPx.toFloat()) else tripTop) - 10.dp.toPx()
                     if (railReach) {
                         // (its bottom just above the speed, where a thumb reaches; the panel is drawn at 90% of its size, from its top)
                         (gapBottom - railHPx * 0.9f).coerceAtLeast(gapTop).coerceAtLeast(16.dp.toPx()).toDp()
@@ -836,7 +836,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 speedPos == "middle" -> Modifier.align(side(Alignment.CenterEnd)).sides(end = besideButtons)
                 else -> Modifier.align(side(Alignment.BottomEnd)).sides(end = if (landReach) besideButtons else 16.dp, bottom = if ((narrow || speedShareTrip) && tripPx > 0) tripH + if (narrow) 4.dp else 8.dp else 16.dp)
             }
-                .onGloballyPositioned { val t = it.boundsInParent().top.toInt(); if (it.size.height > 0 && t != speedTopPx) speedTopPx = t; val l = it.boundsInParent().left.toInt(); if (l != speedLeftPx) speedLeftPx = l; if (it.size.width != speedWPx) speedWPx = it.size.width; if (it.size.height != speedHPx) speedHPx = it.size.height }
+                .onGloballyPositioned { val t = it.boundsInParent().top.toInt(); if (it.size.height > 0 && t != speedTopPx) speedTopPx = t; if (it.size.width != speedWPx) speedWPx = it.size.width; if (it.size.height != speedHPx) speedHPx = it.size.height }
         ) {
             val baseSpeedDensity = LocalDensity.current
             // (sized by Settings > Screen & sizes > Speed limit and speedometer size, inside ImmSpeed)
@@ -847,25 +847,6 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val speedCorner = if (!previewing && !altFocus && !hudOff && !walkUp && (routeSheet || speedOnCardSide || (speedPos != "top" && speedPos != "middle")))
             with(dens) { speedWPx.toDp() }.value.toInt() else 0
         androidx.compose.runtime.SideEffect { if (engine.speedCornerDp != speedCorner) engine.speedCornerDp = speedCorner }
-
-        // ---- the report button: light orange, on its own just above the speed (as Google Maps keeps it apart from the other
-        // buttons), or in the speed's corner when the speed isn't at the bottom. Settings > Map buttons > Report hides it.
-        val fabShown = !previewing && !altFocus && !hudOff && !walkUp && engine.chain == null && !engine.chainBusy &&
-            "report" !in engine.prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
-        val fabAboveSpeed = speedCorner > 0 && speedTopPx > 0 && speedLeftPx >= 0
-        if (fabShown) {
-            var fabWPx by remember { mutableStateOf(0) }
-            var fabHPx by remember { mutableStateOf(0) }
-            val gapPx = with(dens) { 12.dp.roundToPx() }
-            val speedRight = speedLeftPx + speedWPx / 2 > boxW / 2
-            Box(
-                (if (fabAboveSpeed) Modifier.align(Alignment.TopStart).offset {
-                    // (the button's outer edge lines up with the speed's, so it reads as one stack in the corner)
-                    androidx.compose.ui.unit.IntOffset(if (speedRight) speedLeftPx + speedWPx - fabWPx else speedLeftPx, speedTopPx - fabHPx - gapPx)
-                } else Modifier.align(side(Alignment.BottomEnd)).sides(end = 16.dp, bottom = if (narrow && tripPx > 0) tripH + 12.dp else 16.dp))
-                    .onGloballyPositioned { fabWPx = it.size.width; fabHPx = it.size.height; val t = it.boundsInParent().top.toInt(); if (t != fabTopPx) fabTopPx = t }
-            ) { ReportFab(quickReportOpen, 64.dp * mainButtonScale) { sheet = false; quickReportOpen = !quickReportOpen } }
-        } else androidx.compose.runtime.SideEffect { if (fabTopPx != -1) fabTopPx = -1 }
 
         // ---- the report menu: slides up from the bottom on an upright phone, in the middle of the screen otherwise, over a dimmed map
         AnimatedVisibility(
@@ -1089,16 +1070,35 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     }
 }
 
-/** The light orange report button: a megaphone with a small plus. [open]: the menu is showing. */
+/**
+ * The report button: a solid orange warning triangle with a "!" cut out of it and a small plus, on a button the colour of the
+ * other map buttons with an orange edge (a deeper orange on the day map, so it shows on white). [open]: the menu is showing.
+ */
 @Composable
 private fun ReportFab(open: Boolean, size: Dp, onClick: () -> Unit) {
-    val orange = Color(0xFFFFB15C); val ink = Color(0xFF3A1D00)
-    Box(Modifier.size(size).panel(10.dp, CircleShape, if (open) Color(0xFFFF9F3A) else orange).pressClick(onClick), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Campaign, L.t("Report"), tint = ink, modifier = Modifier.size(size * 0.5f).offset(x = -size * 0.03f, y = size * 0.02f))
-        // the small plus, top right of the megaphone
-        Box(Modifier.align(Alignment.Center).offset(x = size * 0.2f, y = -size * 0.2f).size(size * 0.28f).clip(CircleShape).background(ink).padding(size * 0.03f).clip(CircleShape).background(orange),
-            contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Add, null, tint = ink, modifier = Modifier.size(size * 0.2f))
+    val c = LocalVw.current
+    val orange = if (c.dark) Color(0xFFFFB15C) else Color(0xFFF28C28)
+    val bg = if (!open) c.surface else if (c.dark) Color(0xFF3A2A17) else Color(0xFFFFF1E2)
+    Box(
+        Modifier.size(size).panel(6.dp, CircleShape, bg).border(2.dp, orange, CircleShape)
+            .then(if (open) Modifier.border(5.dp, orange.copy(alpha = 0.25f), CircleShape) else Modifier).pressClick(onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(size * 0.58f)) {
+            // drawn in a 24 x 24 box, as the mockup
+            val k = this.size.width / 24f
+            fun o(x: Float, y: Float) = Offset(x * k, y * k)
+            val tri = androidx.compose.ui.graphics.Path().apply {
+                moveTo(10.4f * k, 3.4f * k); lineTo(1.0f * k, 19.6f * k); lineTo(19.8f * k, 19.6f * k); close()
+            }
+            drawPath(tri, orange)
+            drawPath(tri, orange, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * k, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawLine(bg, o(10.4f, 9f), o(10.4f, 13.9f), strokeWidth = 2.3f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(bg, 1.35f * k, o(10.4f, 16.9f))
+            drawCircle(bg, 5.3f * k, o(19.2f, 5.6f))
+            drawCircle(orange, 4.1f * k, o(19.2f, 5.6f))
+            drawLine(bg, o(19.2f, 3.6f), o(19.2f, 7.6f), strokeWidth = 1.7f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(bg, o(17.2f, 5.6f), o(21.2f, 5.6f), strokeWidth = 1.7f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }

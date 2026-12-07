@@ -117,7 +117,7 @@ The things most people look for first.
 - **3D street lamps, traffic lights and cameras**: real-size 3D models with lit lamps (Full 3D). Off shows simpler badges.
 - **Street lamps** and **Street lamp spacing**.
 
-**Map buttons**: which buttons show on the map (Compass, Report (the orange button above the speed), and while navigating Sound, Other routes, Clean view and Overview). Map options is always there.
+**Map buttons**: which buttons show on the map (Compass, Report (the orange warning button under zoom), and while navigating Sound, Other routes, Clean view and Overview). Map options is always there.
 
 ## Your arrow & route line
 *Arrow or car, colours, route look*
