@@ -1425,7 +1425,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
         }
         eta?.let { e ->
             val dc = delayTint(e.delayMin, c.surface)
-            val shape = RoundedCornerShape(22.dp)
+            val shape = Look.CardShape
             // landscape: the card is only as wide as its contents (figures, then the buttons close by), and the route bar matches that width.
             // portrait: full width, with the buttons under the figures.
             val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -1871,7 +1871,7 @@ internal fun ImmTurnCard(
     footer: (@Composable () -> Unit)? = null,
 ) { TextSides {
     // (24: rounder again; 20 looked a little square)
-    val shape = RoundedCornerShape(24.dp)
+    val shape = Look.CardShape
     val frac = ((450.0 - t.dist) / 450.0).coerceIn(0.0, 1.0).toFloat()
     // living card: it grows a touch and starts to glow as the turn comes up, and pulses in the last 80 m
     val alive = engine.prefs.b(PreferenceKeys.LIVECARD, true)
@@ -2303,7 +2303,7 @@ private fun DepartureNudge(engine: NavEngine) {
     val d = engine.slotDelay[k] ?: 0
     val (icon, tint) = if (k == "home") Icons.Rounded.Home to Color(0xFF4C8DFF) else Icons.Rounded.Work to Color(0xFFF29900)
     val at = String.format(java.util.Locale.UK, "%02d:%02d", ((leave % 1440) + 1440) % 1440 / 60, ((leave % 60) + 60) % 60)
-    Row(Modifier.fillMaxWidth().panel(6.dp, RoundedCornerShape(22.dp), c.surface).clickable { engine.startRoute(p) }.padding(horizontal = 14.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().panel(6.dp, Look.CardShape, c.surface).clickable { engine.startRoute(p) }.padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
         Column(Modifier.padding(start = 10.dp).weight(1f)) {
@@ -2344,7 +2344,7 @@ private fun SlotTraffic(engine: NavEngine) {
     val rows = listOf("home" to Pair(Icons.Rounded.Home, Color(0xFF4C8DFF)), "work" to Pair(Icons.Rounded.Work, Color(0xFFF29900)))
         .mapNotNull { (k, look) -> val m = engine.slotMins[k] ?: return@mapNotNull null; val p = engine.places.slot(k) ?: return@mapNotNull null; if (m <= 0) null else Triple(k, look, Pair(m, p)) }
     if (rows.isEmpty()) return
-    Column(Modifier.fillMaxWidth().panel(6.dp, RoundedCornerShape(22.dp), c.surface).padding(vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().panel(6.dp, Look.CardShape, c.surface).padding(vertical = 4.dp)) {
         Text(L.t("Traffic now"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 2.dp))
         for ((k, look, mp) in rows) {
             val (m, p) = mp
@@ -2483,7 +2483,7 @@ private fun ImmResults(engine: NavEngine, q: String, onPicked: () -> Unit) {
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val c = LocalVw.current
-    val shape = RoundedCornerShape(26.dp)
+    val shape = Look.CardShape
     val here = engine.fix?.pos
     // several branches of what was searched nearby (Lidl, Sainsbury's…): "See all N locations" at the top
     val chainN = remember(engine.results, q) { if (q.trim().length >= 2) engine.chainCount(q.trim()) else 0 }
@@ -2676,7 +2676,7 @@ private fun PhoneDestCard(engine: NavEngine, p: com.headunit.launcher.Place) {
     val c = LocalVw.current
     var left by remember(p) { mutableStateOf(8) }
     LaunchedEffect(p) { while (left > 0) { delay(1000); left-- }; engine.takePhoneDest(true) }
-    Row(Modifier.fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.PhoneAndroid, null, tint = c.accent, modifier = Modifier.size(21.dp))
@@ -2709,7 +2709,7 @@ private fun ParkedCard(engine: NavEngine) {
         // in use then, and the spot is saved by itself when you unplug with the car stopped
         if (here == null || !engine.justParked()) return
         if (!engine.isCar && com.headunit.launcher.RouteSync.carConnected()) return
-        Row(Modifier.fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = c.accent, modifier = Modifier.size(21.dp))
@@ -2730,7 +2730,7 @@ private fun ParkedCard(engine: NavEngine) {
     // (not while you're still at the car)
     if (here != null && Geo.dist(here, spot) < 80.0) return
     val ago = when { ageMin < 1 -> L.t("just now"); ageMin < 60 -> L.t("{0} min ago", ageMin); ageMin < 24 * 60 -> L.t("{0} h ago", ageMin / 60); else -> "yesterday" }
-    Row(Modifier.fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.DirectionsCar, null, tint = c.accent, modifier = Modifier.size(21.dp))
@@ -2782,7 +2782,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
         if (parked) ParkedCard(engine)
         engine.resume?.let { rp ->
             Row(
-                Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(TealDeep).clickable { engine.startRoute(rp) }.padding(horizontal = 16.dp, vertical = 13.dp),
+                Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, TealDeep).clickable { engine.startRoute(rp) }.padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Route, null, tint = Color.White, modifier = Modifier.size(26.dp))
@@ -2797,7 +2797,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
         LaunchedEffect(engine.fix != null) { while (true) { engine.refreshPrediction(); delay(60_000) } }
         val pr = engine.prediction?.takeIf { engine.prefs.b(PreferenceKeys.PREDICT, true) && it.title != "Home" && it.title != "Work" }
         if (pr != null) Row(
-            Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(Teal).clickable { engine.startRoute(pr.place) }.padding(horizontal = 16.dp, vertical = 13.dp),
+            Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, Teal).clickable { engine.startRoute(pr.place) }.padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(when (pr.title) { "Home" -> Icons.Rounded.Home; "Work" -> Icons.Rounded.Work; else -> Icons.Rounded.History }, null, tint = Color.White, modifier = Modifier.size(26.dp))
@@ -2812,7 +2812,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
         // (Settings "Suggest where you're going" switches this one off too: it used to stay on regardless, GitHub #73)
         val suggestion = remember { engine.habits.suggest(System.currentTimeMillis()) }?.takeIf { engine.prefs.b(PreferenceKeys.PREDICT, true) }
         if (pr == null && suggestion != null) Row(
-            Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(Teal).clickable { engine.startRoute(suggestion) }.padding(horizontal = 16.dp, vertical = 13.dp),
+            Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, Teal).clickable { engine.startRoute(suggestion) }.padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.History, null, tint = Color.White, modifier = Modifier.size(26.dp))
@@ -2825,7 +2825,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
         // three places on show to keep the map clear; "All" opens the rest (it used to be a list up to five tall)
         AnimatedVisibility(showSaved && (listAlways || engine.prefs.b(PreferenceKeys.QUICKLIST, true)),
             enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
-        Column(Modifier.fillMaxWidth().panel(10.dp, RoundedCornerShape(26.dp), c.surface).padding(vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(vertical = 6.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(L.t("Recent").uppercase(L.locale), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
             }

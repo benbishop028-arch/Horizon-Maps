@@ -34,8 +34,9 @@ import com.headunit.launcher.L
 object Look {
     /** Big panels and sheets (map options, routes, stops, the report menu...): their corners. */
     val PANEL = 28.dp
-    /** Cards that sit on the map (turn card, place card on a head unit, small route cards). */
-    val CARD = 20.dp
+    /** Cards that sit on the map (turn card, trip card, place card, the camera, parking and planned-trip cards...). 24, as the turn
+     *  card has had for a while (20 looked a little square there). */
+    val CARD = 24.dp
     /** Rows, tiles and fields inside a panel. */
     val TILE = 14.dp
     /** Inside every panel, and between its parts. */

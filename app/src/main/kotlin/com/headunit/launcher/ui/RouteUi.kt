@@ -247,7 +247,7 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
     val c = LocalVw.current
     val k = if (engine.imperial) 2.23694 else 3.6
     val unit = if (engine.imperial) "mph" else "km/h"
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     // (deeper red, amber and green on a light card, so they read in daylight: magnazan, #177)
     val red = delayTint(10, c.surface); val amber = delayTint(5, c.surface); val green = delayTint(0, c.surface)
     Row(
@@ -628,7 +628,7 @@ fun PlannedCard(engine: NavEngine) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(p) { while (true) { now = System.currentTimeMillis(); delay(30_000) } }
     val mins = ((p.leaveBy - now) / 60_000L).toInt()
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     Row(
         Modifier.fillMaxWidth().panel(8.dp, shape, if (mins <= 10) c.accent else c.surface).clickable { engine.startPlanned() }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -694,7 +694,7 @@ fun HazardRadar(engine: NavEngine, modifier: Modifier = Modifier) {
     val c = LocalVw.current
     val reach = 3219.0
     val near = items.first()
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     Column(modifier.widthIn(max = 540.dp).fillMaxWidth().panel(8.dp, shape, c.surface).padding(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(radarIcon(near.kind), null, tint = radarColor(near.kind), modifier = Modifier.size(20.dp).graphicsFlip(near.kind == "bend" && near.label.endsWith("left")))
@@ -739,7 +739,7 @@ fun DataUpdateCard(engine: NavEngine) {
     val name = com.headunit.launcher.PackRegions.byId(id).name
     val wifi = remember(id) { engine.onWifi() }
     val more = engine.dataUpdates.size - 1
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     Row(
         Modifier.fillMaxWidth().panel(8.dp, shape, c.surface).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -764,7 +764,7 @@ fun PackAgeCard(engine: NavEngine) {
     val c = LocalVw.current
     val wifi = remember(rev) { engine.onWifi() }
     val months = (age / 30).coerceAtLeast(4)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     Row(
         Modifier.fillMaxWidth().panel(8.dp, shape, c.surface).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -809,7 +809,7 @@ fun AppUpdateCard(engine: NavEngine) {
     val items = remember(notes) { try { parseNotes(notes) } catch (e: Exception) { emptyList() } }
     val summary = remember(items) { if (items.isEmpty()) "" else try { notesSummary(notes) } catch (e: Exception) { "" } }
     var open by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(24.dp)
+    val shape = Look.CardShape
     Column(Modifier.fillMaxWidth().panel(8.dp, shape, c.surface).padding(if (short) 10.dp else 12.dp)) {
         // the header, as on the What's new card
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(headBg).padding(horizontal = 14.dp, vertical = if (short) 9.dp else 12.dp),
