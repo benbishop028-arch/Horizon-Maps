@@ -189,7 +189,7 @@ The things most people look for first.
 - **Full-size route bar**, **Always show the next stop**, **Always show services and weather**, **Always show fuel cost**: keep that part showing all the time (all off to start with).
 - **Map buttons within reach** (off to start with): at the bottom right, above the speed, with the less used ones (and zoom) under a *More* button (on a short upright screen, only *More*). On a phone held sideways on a route they're at the bottom right too, with the speed beside them. Off keeps them at the side or the top, with the speed against the edge.
 - **Show every notice**: with no route, the folded home sheet shows the two most important notices and how many more; this keeps them all showing.
-- **Search bar at the bottom**: with no route, the search sits just above the home sheet within reach, with the results above it and the keyboard under it (off to start with).
+- **Search bar at the bottom**: with no route, the search bar is the top of the home sheet, within reach, with the results above it and the keyboard under it (on to start with). Off puts it back at the top of the screen.
 
 **Arriving**
 - **Arrival moment**: the camera swoops to your destination and shows the nearest parking.

@@ -433,7 +433,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // Settings › Trip card › On an upright screen › Search bar at the bottom: the search is a bar just above the home sheet, within
         // reach, with its results above it and the keyboard under it. While a place's card, a list of places nearby or "all locations"
         // is up it goes back to the top, where those leave it.
-        val searchAtBottom = sheetMode && !walking && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, false) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
+        val searchAtBottom = sheetMode && !walking && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, true) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
         val searchBar: @Composable () -> Unit = {
             ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
                 onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis() })
@@ -902,12 +902,22 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     .heightIn(max = (screenH - imeDp - tripH - 56.dp).coerceAtLeast(140.dp))) { ImmResults(engine, q) { q = "" } }
                 val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 val sheetBelow = homeSheetUp && !searchFocused
+                // the search bar is the top of the home sheet: one panel, the bar a flat grey field in it. While you type the sheet
+                // goes and the bar is a panel of its own just above the keyboard. (The bar stays at the same place in the layout
+                // throughout, with only its look changing, so typing into it never loses the keyboard.)
+                val cc = LocalVw.current
+                val flatBar = remember(cc) { cc.copy(surface = cc.tile.copy(alpha = minOf(cc.tile.alpha, 0.985f))) }
                 Column(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().imePadding()
-                    .onSizeChanged { tripPx = it.height; tripWPx = it.width }.onGloballyPositioned { report(1, it.boundsInParent()) }) {
+                    .onSizeChanged { tripPx = it.height; tripWPx = it.width }.onGloballyPositioned { report(1, it.boundsInParent()) }
+                    .then(if (sheetBelow) Modifier.panel(12.dp, Look.SheetShape, cc.surface) else Modifier)) {
+                    if (sheetBelow) HomeSheetHandle(engine)
                     // (the sheet has the navigation bar's room itself; without it, and with no keyboard, the bar keeps clear of it)
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).then(if (sheetBelow || imeUp) Modifier else Modifier.navigationBarsPadding())) { searchBar() }
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = if (sheetBelow) 0.dp else 8.dp, bottom = if (sheetBelow) 2.dp else 8.dp)
+                        .then(if (sheetBelow || imeUp) Modifier else Modifier.navigationBarsPadding())) {
+                        CompositionLocalProvider(LocalVw provides (if (sheetBelow) flatBar else cc)) { searchBar() }
+                    }
                     if (sheetBelow) HomeSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH,
-                        { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { try { focus.requestFocus() } catch (_: Exception) { } }
+                        { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }, embedded = true) { try { focus.requestFocus() } catch (_: Exception) { } }
                 }
             } else if (nearbySheet) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
@@ -2365,7 +2375,7 @@ private fun SlotTraffic(engine: NavEngine) {
  * handle tapped) your recent places. While you drive it stays folded.
  */
 @Composable
-private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline: () -> Unit, focusSearch: () -> Unit) {
+private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline: () -> Unit, embedded: Boolean = false, focusSearch: () -> Unit) {
     val c = LocalVw.current
     var open by engine::homeSheetOpen
     val cruising = engine.cruising
@@ -2377,7 +2387,8 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
     val shape = Look.SheetShape
     // a swipe up or down anywhere on the sheet opens or folds it (only on the handle before, and a swipe elsewhere went through to
     // the map, which moved it and so folded the sheet straight back); the sheet also keeps taps and drags off the map under it
-    Column(Modifier.fillMaxWidth().panel(12.dp, shape, c.surface)
+    // ([embedded]: under the search bar, in the panel drawn round both, with the handle above the bar)
+    Column(Modifier.fillMaxWidth().then(if (embedded) Modifier else Modifier.panel(12.dp, shape, c.surface))
         .pointerInput(cruising) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
@@ -2386,23 +2397,21 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
         .navigationBarsPadding()
-        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).animateContentSize(),
+        .padding(start = 16.dp, end = 16.dp, top = if (embedded) 10.dp else 0.dp, bottom = 16.dp).animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // (inside the sheet nothing casts its own shadow: cards on a card looked cheap with solid panels. Its cards take the light
-        // grey fill instead, which is a touch see-through so they're drawn without a shadow; their icon circles take the white)
-        val flat = remember(c) { c.copy(surface = c.tile.copy(alpha = minOf(c.tile.alpha, 0.985f)), tile = c.surface) }
+        // (inside the sheet nothing casts its own shadow: cards on a card looked cheap with solid panels. Its cards are white on the
+        // white sheet, a touch see-through so they're drawn without a shadow, so they read as plain rows rather than grey boxes;
+        // their icon circles keep the light grey)
+        val flat = remember(c) { c.copy(surface = c.surface.copy(alpha = minOf(c.surface.alpha, 0.985f))) }
         CompositionLocalProvider(LocalVw provides flat) {
-        // the handle: tap to open or fold
-        Box(Modifier.fillMaxWidth().height(24.dp).clickable { if (!cruising) { open = !open; if (open) engine.homeTucked = false } }, contentAlignment = Alignment.Center) {
-            LookHandle()
-        }
+        if (!embedded) HomeSheetHandle(engine)
         if (engine.cruisePillWanted) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }
         if (media) MediaBar()
         // Home, Work and your saved places always; then the notices, most important first: a planned trip, where you left the car,
         // when to leave, the weather and fuel, the offline map, updates. Folded, only the first two show on a normal screen (none on
         // a short one: just how many there are), and a line says how many more there are: pull the sheet up, or tap it, for the rest.
         // Settings › Trip card › On an upright screen › Show every notice keeps them all showing, as before.
-        ImmChips(engine, focusSearch = focusSearch)
+        ImmChips(engine, round = true, focusSearch = focusSearch)
         val noticeLevel = com.headunit.launcher.ScreenFit.heightClass(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
         val noticeBudget = when {
             open || engine.prefs.b(PreferenceKeys.SHEET_ALL_NOTICES, false) || noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.TALL -> Int.MAX_VALUE
@@ -2429,6 +2438,22 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
                 ImmQuick(engine, showSaved = true, listAlways = true, parked = false) }
         }
         }
+    }
+}
+
+/** The home sheet's handle: tap to open or fold it, or swipe it. */
+@Composable
+private fun HomeSheetHandle(engine: NavEngine) {
+    val cruising = engine.cruising
+    Box(Modifier.fillMaxWidth().height(24.dp)
+        .pointerInput(cruising) {
+            var dragged = 0f
+            detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
+                if (dragged < -40f && !cruising) { engine.homeSheetOpen = true; engine.homeTucked = false } else if (dragged > 40f) engine.homeSheetOpen = false
+            }) { ch, dy: Float -> ch.consume(); dragged += dy }
+        }
+        .clickable { if (!cruising) { engine.homeSheetOpen = !engine.homeSheetOpen; if (engine.homeSheetOpen) engine.homeTucked = false } }, contentAlignment = Alignment.Center) {
+        LookHandle()
     }
 }
 
@@ -2531,7 +2556,7 @@ internal fun ImmChip(icon: ImageVector, tint: Color, label: String, onClick: () 
 
 /** Under the search bar: Home and Work as two tiles with the drive time, then five round buttons to find things nearby. */
 @Composable
-private fun ImmChips(engine: NavEngine, slim: Boolean = false, focusSearch: () -> Unit) {
+private fun ImmChips(engine: NavEngine, slim: Boolean = false, round: Boolean = false, focusSearch: () -> Unit) {
     val home = engine.places.slot("home")
     val work = engine.places.slot("work")
     // the drive times: the engine throttles this itself (online only, every 10 minutes or after moving 3 km), so a minute's tick is cheap
@@ -2558,6 +2583,29 @@ private fun ImmChips(engine: NavEngine, slim: Boolean = false, focusSearch: () -
         }
         var adding by remember { mutableStateOf(false) }
         if (adding) AddPlaceDialog(engine, null) { adding = false }
+        // the home sheet: one row of round buttons with their names under them: Home and Work (their drive time under the name, in
+        // the traffic's colour), the things to find nearby, then your saved places and routes and Add a place. Five fit across; with
+        // more, the row scrolls sideways and the sixth peeks in at the edge so it's clear there's more.
+        if (round) {
+            val picks = chosenShortcuts(engine)
+            val count = (if (showHome) 1 else 0) + (if (showWork) 1 else 0) + picks.size + extra.size + routes.size + 1
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val itemW = if (count <= 5) maxWidth / count.coerceAtLeast(1) else maxWidth / 5.5f
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    if (showHome) RoundPlace(engine, Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, engine.slotMins["home"], "home", itemW) {
+                        if (home != null) engine.startRoute(home) else { engine.pendingSave = "home"; engine.toast(L.t("Search for your home address"), 3500); focusSearch() }
+                    }
+                    if (showWork) RoundPlace(engine, Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work, engine.slotMins["work"], "work", itemW) {
+                        if (work != null) engine.startRoute(work) else { engine.pendingSave = "work"; engine.toast(L.t("Search for your work address"), 3500); focusSearch() }
+                    }
+                    for (sc in picks) RoundButton(sc.icon, sc.color, L.t(sc.name), null, Color.Unspecified, L.t(sc.desc), itemW) { engine.loadNearby(sc.kind, false) }
+                    for ((label, pl) in extra) RoundButton(Icons.Rounded.Star, Color(0xFF12A4B4), label, null, Color.Unspecified, label, itemW) { engine.startRoute(pl) }
+                    for (sr in routes) RoundButton(Icons.Rounded.Route, LocalVw.current.accent, sr.name, null, Color.Unspecified, sr.name, itemW) { engine.startSavedRoute(sr) }
+                    RoundButton(Icons.Rounded.Add, LocalVw.current.accent, L.t("Add a place"), null, Color.Unspecified, L.t("Add a place"), itemW) { adding = true }
+                }
+            }
+            return@Column
+        }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val half = (maxWidth - 8.dp) / 2
             val fixed = (if (showHome) 1 else 0) + (if (showWork) 1 else 0)
@@ -2590,6 +2638,38 @@ private fun ImmChips(engine: NavEngine, slim: Boolean = false, focusSearch: () -
             // (fewer than four: they keep a tile's width rather than stretching across)
             repeat((4 - picks.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
         }
+    }
+}
+
+/** Home or Work as a round button in the home sheet: the drive time under its name, in the traffic's colour. */
+@Composable
+private fun RoundPlace(engine: NavEngine, icon: ImageVector, tint: Color, label: String, place: com.headunit.launcher.Place?, mins: Int?, slot: String, w: Dp, onClick: () -> Unit) {
+    val c = LocalVw.current
+    val timed = place != null && mins != null && mins > 0
+    val delay = if (timed) engine.slotDelay[slot] else null
+    val sub = when {
+        place == null -> L.t("Tap to set")
+        mins == 0 -> L.t("You're here")
+        timed -> Geo.fmtDur(mins!! * 60.0)
+        else -> null
+    }
+    val subCol = when { !timed -> c.sub; delay == null -> c.accent; delay >= 1 -> Warn; else -> Good }
+    RoundButton(icon, tint, label, sub, subCol, if (sub != null) "$label, $sub" else label, w, onClick)
+}
+
+/** A round button with its name under it (and, for Home and Work, a second line), as wide as [w]. */
+@Composable
+private fun RoundButton(icon: ImageVector, tint: Color, label: String, sub: String?, subCol: Color, desc: String, w: Dp, onClick: () -> Unit) {
+    val c = LocalVw.current
+    Column(Modifier.width(w).clip(RoundedCornerShape(Look.TILE)).pressClick(onClick).semantics(mergeDescendants = true) { contentDescription = desc }.padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(52.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
+        }
+        Text(label, color = c.text, fontSize = Look.T_MIN, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp))
+        if (sub != null) Text(sub, color = subCol, fontSize = Look.T_MIN, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp))
     }
 }
 
