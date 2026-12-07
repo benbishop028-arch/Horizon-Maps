@@ -67,6 +67,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Search
@@ -595,9 +598,8 @@ fun ArriveByDialog(engine: NavEngine, onClose: () -> Unit) {
     var ms by remember { mutableStateOf(cal.timeInMillis) }
     val f = com.headunit.launcher.Clock.format("EEE ")
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(L.t("Arrive by"), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(engine.dest?.name ?: "", color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LookDialogTitle(L.t("Arrive by"), Icons.Rounded.Schedule, sub = engine.dest?.name)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Pill("−15", false, { ms -= 15 * 60_000L })
                 Text(f.format(java.util.Date(ms)), color = c.text, fontSize = 34.sp, fontWeight = FontWeight.Bold)
@@ -611,10 +613,8 @@ fun ArriveByDialog(engine: NavEngine, onClose: () -> Unit) {
                 })
             }
             Text(L.t("Horizon Nav works out when to leave with the traffic expected then, checks again half an hour before, and reminds you 10 minutes before and when it's time to go (while the app is open)."), color = c.sub, fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(L.t("Plan it"), true, { if (ms > System.currentTimeMillis()) { engine.planArriveBy(ms); onClose() } })
-                Pill(L.t("Cancel"), false, onClose)
-            }
+            LookDialogButtons(L.t("Plan it"), { if (ms > System.currentTimeMillis()) { engine.planArriveBy(ms); onClose() } },
+                others = listOf(L.t("Cancel") to onClose))
         }
     }
 }
@@ -904,9 +904,10 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
     }
     fun close() { onClose() }
     Dialog(onDismissRequest = { close() }) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).border(1.dp, c.line, RoundedCornerShape(26.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // [slot] "home" or "work": setting Home or Work from Settings (no name to type, it's saved straight into that slot)
-            Text(if (slot == "home") L.t("Set Home") else if (slot == "work") L.t("Set Work") else if (preset != null) L.t("Save this place") else L.t("Add a place"), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            LookDialogTitle(if (slot == "home") L.t("Set Home") else if (slot == "work") L.t("Set Work") else if (preset != null) L.t("Save this place") else L.t("Add a place"),
+                if (slot == "home") Icons.Rounded.Home else if (slot == "work") Icons.Rounded.Work else Icons.Rounded.AddLocationAlt)
             if (slot == null) SField(label, { label = it.take(24) }, placeholder = L.t("Name, e.g. Mum's, Gym, Office 2"), width = 476.dp, fill = true)
             val pk = picked
             if (pk != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -958,14 +959,11 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(L.t("Save"), pk != null, {
-                    val p = picked
-                    if (p != null && slot != null) { engine.places.setSlot(slot, p); engine.toast(if (slot == "home") L.t("Home saved") else L.t("Work saved"), 2500); close() }
-                    else if (p != null) { engine.places.addCustom(label, p); engine.toast(L.t("Saved as {0}", label.trim().ifBlank { p.name }), 2500); close() }
-                })
-                Pill(L.t("Cancel"), false, { close() })
-            }
+            LookDialogButtons(L.t("Save"), {
+                val p = picked
+                if (p != null && slot != null) { engine.places.setSlot(slot, p); engine.toast(if (slot == "home") L.t("Home saved") else L.t("Work saved"), 2500); close() }
+                else if (p != null) { engine.places.addCustom(label, p); engine.toast(L.t("Saved as {0}", label.trim().ifBlank { p.name }), 2500); close() }
+            }, enabled = pk != null, others = listOf(L.t("Cancel") to { close() }))
         }
     }
 }
@@ -979,9 +977,9 @@ fun MapboxKeyDialog(prefs: com.headunit.launcher.Prefs, refused: Boolean = false
     val c = LocalVw.current
     var k by remember { mutableStateOf(prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")) }
     Dialog(onDismissRequest = {}) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).padding(22.dp)
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp)
             .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (refused) L.t("Mapbox turned down your key") else L.t("Add your Mapbox key"), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            LookDialogTitle(if (refused) L.t("Mapbox turned down your key") else L.t("Add your Mapbox key"), Icons.Rounded.Map, tint = if (refused) Warn else c.accent)
             if (refused) Text(why.ifBlank { L.t("Mapbox answered \"401\" for the key you saved, so the map can't load. Make a fresh one at account.mapbox.com › Tokens › ") +
                 L.t("Create a token: name it Horizon Nav, leave the public scopes ticked and the secret ones unticked, then paste it below.") }, color = Warn, fontSize = 14.sp)
             Text(L.t("Horizon Nav now draws its map with Mapbox. Your free Mapbox key adds the 3D map with buildings, trees and lane markings, ") +
@@ -995,10 +993,8 @@ fun MapboxKeyDialog(prefs: com.headunit.launcher.Prefs, refused: Boolean = false
                 t.isNotEmpty() && !com.headunit.launcher.MapboxRest.looksWhole(t) -> Text(L.t("Part of that token looks missing or mistyped. Copy it again with the copy button at account.mapbox.com › Tokens."), color = Warn, fontSize = 13.sp)
                 t.isEmpty() -> Text(L.t("Without it the map stays blank, but routes and search still work from your offline pack."), color = c.sub, fontSize = 13.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(L.t("Save"), true, { if (t.isNotEmpty() && !t.startsWith("sk.")) { prefs.setMapboxToken(t); onClose() } })
-                Pill(L.t("Later"), false, onClose)
-            }
+            LookDialogButtons(L.t("Save"), { if (t.isNotEmpty() && !t.startsWith("sk.")) { prefs.setMapboxToken(t); onClose() } },
+                enabled = t.isNotEmpty() && !t.startsWith("sk."), others = listOf(L.t("Later") to onClose))
         }
     }
 }

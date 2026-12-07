@@ -682,15 +682,12 @@ internal fun SaveMyRouteDialog(suggested: String, onSave: (String) -> Unit, onCl
     val c = LocalVw.current
     var name by remember { mutableStateOf(suggested) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel)
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(L.t("Save this route"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            LookDialogTitle(L.t("Save this route"), Icons.Rounded.Route)
             SField(name, { name = it.take(60) }, placeholder = L.t("e.g. School run"), width = 436.dp, fill = true)
             Text(L.t("Offered next time you go from near here to the same place. Settings › Places & trips › My routes to rename or delete it."), color = c.sub, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                SButton(L.t("Cancel")) { onClose() }
-                SButton(L.t("Save"), primary = true) { onSave(name.ifBlank { suggested }) }
-            }
+            LookDialogButtons(L.t("Save"), { onSave(name.ifBlank { suggested }) }, others = listOf(L.t("Cancel") to onClose))
         }
     }
 }

@@ -55,10 +55,10 @@ internal fun PackPickerDialog(current: PackRegion, onPick: (PackRegion) -> Unit,
     fun pick(r: PackRegion) { onPick(r); onClose() }
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).border(1.dp, c.line, RoundedCornerShape(26.dp)).padding(20.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(L.t("Choose an area"), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            LookDialogTitle(L.t("Choose an area"))
             SField(q, { q = it }, placeholder = L.t("Search, e.g. France, Texas, Bavaria"), width = 520.dp, fill = true)
             // near you: the smallest area that covers where you are, and (beside it) the whole country
             val nr = near

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -112,4 +113,52 @@ internal fun LookHeader(title: String, sub: String? = null, onClose: (() -> Unit
 @Composable
 internal fun LookHandle(modifier: Modifier = Modifier) {
     Box(modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(LocalVw.current.line))
+}
+
+/**
+ * The one pop-up look: its picture in a tinted circle, then the title (20, bold). Put at the top of every dialog, so they all start
+ * the same way.
+ */
+@Composable
+internal fun LookDialogTitle(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+                             tint: androidx.compose.ui.graphics.Color = LocalVw.current.accent, sub: String? = null) {
+    val c = LocalVw.current
+    Column {
+        if (icon != null) Box(Modifier.padding(bottom = 12.dp).size(48.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        }
+        Text(title, color = c.text, fontSize = Look.T_TITLE, fontWeight = FontWeight.Bold)
+        if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** A pop-up's main action: a big full-width button (red for something that can't be undone), greyed while it can't be used yet. */
+@Composable
+internal fun LookPrimaryButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    val c = LocalVw.current
+    val bg = if (danger) androidx.compose.ui.graphics.Color(0xFFD93025) else c.accent
+    Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(if (enabled) bg else bg.copy(alpha = 0.35f))
+        .then(if (enabled) Modifier.pressClick(onClick) else Modifier), contentAlignment = Alignment.Center) {
+        Text(text, color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp))
+    }
+}
+
+/** A pop-up's other actions (Cancel, Later…): plain words in the accent colour, full width under the main button. */
+@Composable
+internal fun LookTextButton(text: String, onClick: () -> Unit) {
+    val c = LocalVw.current
+    Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).pressClick(onClick), contentAlignment = Alignment.Center) {
+        Text(text, color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The bottom of every pop-up: the main button, then any others under it. */
+@Composable
+internal fun LookDialogButtons(primary: String, onPrimary: () -> Unit, enabled: Boolean = true, danger: Boolean = false,
+                               others: List<Pair<String, () -> Unit>> = emptyList()) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LookPrimaryButton(primary, enabled, danger, onPrimary)
+        for ((t, go) in others) LookTextButton(t, go)
+    }
 }
