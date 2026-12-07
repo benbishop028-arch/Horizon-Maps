@@ -4066,8 +4066,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile private var richRoute = false
     private fun routeCaseRich(day: Boolean) = if (day) "#FFFFFF" else "#1C56C4"
     fun setRichRoute(on: Boolean) {
-        if (on == richRoute) return
-        richRoute = on
+        // the map itself looks the same in both app themes (owner's choice): only the panels and buttons change, so this stays off
+        val want = false
+        if (want == richRoute) return
+        richRoute = want
         // the route's colours changed in place (no reload of the map)
         main0.post {
             try {
@@ -4075,14 +4077,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val im = theme == "immersive"; val day = !nightStyle
                 for (id in listOf("dl-route-line", "dl-route-glow", "dl-route-xray")) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-color", sevColor(im, day))
                 if (st.styleLayerExists("dl-route-casing")) st.setStyleLayerProperty("dl-route-casing", "line-color", Value.valueOf(
-                    if (on && customRouteCol() == null) routeCaseRich(day)
+                    if (want && customRouteCol() == null) routeCaseRich(day)
                     else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
                 // your arrow, the fuel / charger / car park markers and the buildings' colour at night
                 locatorCache = null
-                if (st.styleLayerExists("dl-me-arrow")) { flatArrow = if (on) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap(); addImg(st, "dl-arrow", flatArrow!!) }
+                if (st.styleLayerExists("dl-me-arrow")) { flatArrow = if (want) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap(); addImg(st, "dl-arrow", flatArrow!!) }
                 if (st.styleLayerExists("dl-poi-icons")) {
                     addPoiImgs(st)
-                    st.setStyleLayerProperty("dl-poi-icons", "icon-anchor", Value.valueOf(if (on) "bottom" else "center"))
+                    st.setStyleLayerProperty("dl-poi-icons", "icon-anchor", Value.valueOf(if (want) "bottom" else "center"))
                 }
                 if (buildingsTinted) setBase("colorBuildings", Value.valueOf(nightBuildings()))
             } catch (e: Throwable) { android.util.Log.w("MapBinding", "rich route: ${e.message}") }

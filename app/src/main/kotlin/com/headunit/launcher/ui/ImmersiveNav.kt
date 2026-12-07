@@ -154,6 +154,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -201,9 +203,11 @@ private fun ImmCircle(onClick: () -> Unit, size: Dp = 52.dp, active: Boolean = f
 }
 
 @Composable
-private fun ImmIcon(icon: ImageVector, onClick: () -> Unit, active: Boolean = false, size: Dp = 52.dp, desc: String? = null) {
+private fun ImmIcon(icon: ImageVector, onClick: () -> Unit, active: Boolean = false, size: Dp = 52.dp, desc: String? = null, tint: Color? = null) {
     val c = LocalVw.current
-    ImmCircle(onClick, size, active) { Icon(icon, desc, tint = if (active) Color.White else c.text, modifier = Modifier.size(size * 0.46f)) }
+    ImmCircle(onClick, size, active) {
+        Icon(icon, desc, tint = if (active) Color.White else (if (c.rich) tint else null) ?: c.text, modifier = Modifier.size(size * (if (c.rich) 0.5f else 0.46f)))
+    }
 }
 
 @Composable
@@ -687,7 +691,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 })
                 railItems.add(@Composable { ImmIcon(Icons.Rounded.SkipNext, { engine.skipTurn() }, desc = L.t("Skip to the next turn")) })
                 railItems.add(@Composable { ImmIcon(Icons.Rounded.Stop, { engine.stopSim() }, desc = L.t("End demo")) })
-            } else if (!simple && engine.prefs.b(PreferenceKeys.DEMO, false)) railItems.add(@Composable { ImmIcon(Icons.Rounded.PlayArrow, { engine.cycleSim() }, desc = L.t("Demo drive")) })
+            } else if (!simple && engine.prefs.b(PreferenceKeys.DEMO, false)) railItems.add(@Composable { ImmIcon(Icons.Rounded.PlayArrow, { engine.cycleSim() }, desc = L.t("Demo drive"), tint = Color(0xFF34C759)) })
             // zoom: hidden while the map is following you on the move (it zooms itself); back as soon as you touch or zoom the map, or
             // whenever you're stopped. (A little hysteresis on the speed, so it doesn't flicker at walking pace.)
             // The upright screen, Settings › Screen › On an upright screen › Map buttons within reach: the buttons sit at the bottom right
@@ -728,7 +732,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // (the report button sits under zoom, so it's counted with it)
             val reportOn = "report" !in railHidden
             // (room for re-centre counted always, so zoom doesn't jump about as it comes and goes)
-            val zoomH = ((3 * 52 + 2).dp + (if (reportOn) (54 + 10).dp else 0.dp)) * mainButtonScale
+            val zoomH = ((3 * 52 + (if (c.rich) 20 else 2)).dp + (if (reportOn) (54 + 10).dp else 0.dp)) * mainButtonScale
             // zoom goes under the panel unless that would touch the speedometer; then it moves beside the panel, and on a really short
             // screen the panel splits into two columns rather than run into the speedometer
             val railH = unit * shownRail.size
@@ -747,7 +751,12 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // Report hides it). The report button stays when zoom hides itself on the move.
                 val zoom: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AnimatedVisibility(showZoom, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(220)), exit = fadeOut(tween(250)) + androidx.compose.animation.shrinkVertically(tween(260))) {
-                        Column(Modifier.panel(6.dp, RoundedCornerShape(26.dp), c.surface), horizontalAlignment = Alignment.CenterHorizontally) {
+                        // (Horizon: each its own rounded square with a gap, as the buttons in Mapbox's navigation demo)
+                        if (c.rich) Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            ImmIcon(Icons.Rounded.Add, { engine.zoom(1.0) }, desc = L.t("Zoom in"))
+                            ImmIcon(Icons.Rounded.Remove, { engine.zoom(-1.0) }, desc = L.t("Zoom out"))
+                            if (away) ImmIcon(Icons.Rounded.MyLocation, { engine.recenter(byUser = true) }, desc = L.t("Re-centre"), tint = c.accent)
+                        } else Column(Modifier.panel(6.dp, RoundedCornerShape(26.dp), c.surface), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(52.dp).pressClick { engine.zoom(1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, L.t("Zoom in"), tint = c.text, modifier = Modifier.size(26.dp)) }
                             Box(Modifier.width(26.dp).height(1.dp).background(c.line))
                             Box(Modifier.size(52.dp).pressClick { engine.zoom(-1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, L.t("Zoom out"), tint = c.text, modifier = Modifier.size(26.dp)) }
@@ -1150,10 +1159,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
 private fun ReportFab(open: Boolean, size: Dp, onClick: () -> Unit) {
     val c = LocalVw.current
     val orange = if (c.dark) Color(0xFFFFB15C) else Color(0xFFF28C28)
-    val bg = if (!open) c.surface else if (c.dark) Color(0xFF3A2A17) else Color(0xFFFFF1E2)
+    // (Horizon: filled orange with the sign in white, as the solid coloured squares in Mapbox's navigation demo; open, a shade darker)
+    val solid = Color(if (open) 0xFFD9770F else 0xFFF28C28)
+    val bg = if (c.rich) solid else if (!open) c.surface else if (c.dark) Color(0xFF3A2A17) else Color(0xFFFFF1E2)
+    val sign = if (c.rich) Color.White else orange
     Box(
-        Modifier.size(size).panel(6.dp, btnShape(c.rich, size), bg).border(2.dp, orange, btnShape(c.rich, size))
-            .then(if (open) Modifier.border(5.dp, orange.copy(alpha = 0.25f), btnShape(c.rich, size)) else Modifier).pressClick(onClick),
+        Modifier.size(size).panel(6.dp, btnShape(c.rich, size), bg).then(if (c.rich) Modifier else Modifier.border(2.dp, orange, btnShape(c.rich, size)))
+            .then(if (open && !c.rich) Modifier.border(5.dp, orange.copy(alpha = 0.25f), btnShape(c.rich, size)) else Modifier).pressClick(onClick),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Canvas(Modifier.size(size * 0.58f)) {
@@ -1163,12 +1175,12 @@ private fun ReportFab(open: Boolean, size: Dp, onClick: () -> Unit) {
             val tri = androidx.compose.ui.graphics.Path().apply {
                 moveTo(10.4f * k, 3.4f * k); lineTo(1.0f * k, 19.6f * k); lineTo(19.8f * k, 19.6f * k); close()
             }
-            drawPath(tri, orange)
-            drawPath(tri, orange, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * k, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawPath(tri, sign)
+            drawPath(tri, sign, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * k, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             drawLine(bg, o(10.4f, 9f), o(10.4f, 13.9f), strokeWidth = 2.3f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
             drawCircle(bg, 1.35f * k, o(10.4f, 16.9f))
             drawCircle(bg, 5.3f * k, o(19.2f, 5.6f))
-            drawCircle(orange, 4.1f * k, o(19.2f, 5.6f))
+            drawCircle(sign, 4.1f * k, o(19.2f, 5.6f))
             drawLine(bg, o(19.2f, 3.6f), o(19.2f, 7.6f), strokeWidth = 1.7f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
             drawLine(bg, o(17.2f, 5.6f), o(21.2f, 5.6f), strokeWidth = 1.7f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
@@ -1582,10 +1594,23 @@ private fun ImmCompass(engine: NavEngine) {
         (if (LocalInRail.current) Modifier.size(52.dp) else Modifier.size(52.dp).panel(6.dp, btnShape(c.rich, 52.dp), c.surface)).pressClick { engine.toggleNorthUp() },
         contentAlignment = Alignment.Center,
     ) {
-        Text("N", color = if (engine.northUp) c.accent else c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        // the red mark rides round the edge and always points at real north
-        val a = Math.toRadians(-engine.compassDeg)
-        Box(Modifier.offset(x = (20 * kotlin.math.sin(a)).dp, y = (-20 * kotlin.math.cos(a)).dp).size(8.dp).clip(CircleShape).background(Bad))
+        if (c.rich) {
+            // (Horizon: a needle as in Mapbox's navigation demo, its light half pointing at real north; blue while north stays up)
+            val tip = if (engine.northUp) c.accent else c.text
+            val tail = c.sub.copy(alpha = 0.7f)
+            // (the paths made once for the size; the bearing read only while drawing, so turning redraws without recomposing)
+            Box(Modifier.size(28.dp).drawWithCache {
+                val w = size.width; val h = size.height; val cx = w / 2f; val cy = h / 2f
+                val n = androidx.compose.ui.graphics.Path().apply { moveTo(cx, 0f); lineTo(cx + w * 0.22f, cy); lineTo(cx - w * 0.22f, cy); close() }
+                val so = androidx.compose.ui.graphics.Path().apply { moveTo(cx, h); lineTo(cx + w * 0.22f, cy); lineTo(cx - w * 0.22f, cy); close() }
+                onDrawBehind { rotate(-engine.compassDeg.toFloat()) { drawPath(so, tail); drawPath(n, tip) } }
+            })
+        } else {
+            Text("N", color = if (engine.northUp) c.accent else c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            // the red mark rides round the edge and always points at real north
+            val a = Math.toRadians(-engine.compassDeg)
+            Box(Modifier.offset(x = (20 * kotlin.math.sin(a)).dp, y = (-20 * kotlin.math.cos(a)).dp).size(8.dp).clip(CircleShape).background(Bad))
+        }
     }
 }
 
@@ -2345,8 +2370,8 @@ private fun WeatherChip(engine: NavEngine) {
     val w = engine.weather ?: return
     val f = isImperial(engine.prefs)
     val t = if (f) Math.round(w.tempC * 9 / 5 + 32) else Math.round(w.tempC)
-    Row(Modifier.height(40.dp).panel(6.dp, RoundedCornerShape(20.dp), c.surface).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(wxIcon(w.code), null, tint = wxTint(w.code), modifier = Modifier.size(20.dp))
+    Row(Modifier.height(40.dp).panel(6.dp, if (c.rich) RoundedCornerShape(14.dp) else RoundedCornerShape(20.dp), c.surface).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(wxIcon(w.code), null, tint = wxTint(w.code), modifier = Modifier.size(if (c.rich) 22.dp else 20.dp))
         Text("$t°" + (if (f) "F" else "C"), color = c.text, fontSize = Look.T_SUB, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
     }
 }

@@ -269,7 +269,7 @@ internal object PreferenceKeys {
     const val LIVE_FUEL = "livefuel"
     const val FURNITURE3D = "furniture3d"
     const val GLASS = "glass"
-    /** Settings › Screen › App theme: "classic" (flat cards) or "horizon" (after Mapbox's navigation demo: flat panels, rounded-square buttons, a blue turn card). */
+    /** Settings › Screen › App theme: "classic" (flat cards) or "horizon" (after Mapbox's navigation demo: flat panels, rounded-square buttons). */
     const val APP_STYLE = "appstyle"
     const val HABITS = "habits"
     const val HAZARDRADAR = "hazardradar"
@@ -625,7 +625,7 @@ class Prefs(ctx: Context) {
     fun f(k: String, d: Float) = state(k).value?.toFloatOrNull() ?: d
 
     /** Settings › Turn card colour: what you picked, or with none picked blue in the Horizon theme and the road signs' colours in Classic. */
-    fun turnCardColour(): String = s(PreferenceKeys.TURN_CARD_COLOUR, if (AppLook.rich) "blue" else "signs")
+    fun turnCardColour(): String = s(PreferenceKeys.TURN_CARD_COLOUR, "signs")
 
     /**
      * Everything as JSON text (settings, saved places, logs...). The API keys go in only with [includeKeys] (Settings > Backup >
@@ -790,7 +790,7 @@ fun Prefs.mapDetail(): String = s(PreferenceKeys.MAP_DETAIL, if (b(PreferenceKey
 
 /** Your arrow: the real 3D model on a strong device, the 3D arrow (a picture of a 3D shape) on a weaker one, until you choose. */
 // (the Horizon theme starts with the flat arrow, drawn as the big blue one in Mapbox's demo; a locator you've picked is kept)
-fun Prefs.locatorStyle(): String = s(PreferenceKeys.LOCATOR, if (AppLook.rich) "flat" else if (DeviceClass.strong()) "model" else "arrow")
+fun Prefs.locatorStyle(): String = s(PreferenceKeys.LOCATOR, if (DeviceClass.strong()) "model" else "arrow")
 
 
 /** Whether Mapbox's HD roads are wanted: the setting, or by itself only in the UK (elsewhere they could hide the ordinary streets). */
