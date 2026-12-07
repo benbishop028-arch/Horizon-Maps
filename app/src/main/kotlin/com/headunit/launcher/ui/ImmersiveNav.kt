@@ -1038,7 +1038,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     val cv = ((boxH - it.boundsInParent().top + with(dens) { (26.dp * roadK).toPx() }) / boxH).toDouble().coerceIn(0.0, 0.5)
                     if (kotlin.math.abs(cv - engine.idleBottomCover) > 0.005) engine.idleBottomCover = cv
                 }
-            }.padding(16.dp).widthIn(max = landColW)) { PlaceChips(engine) { try { focus.requestFocus() } catch (_: Exception) {} } }
+            }.padding(16.dp).widthIn(max = screenW * 0.9f)) { PlaceChips(engine, landColW) { try { focus.requestFocus() } catch (_: Exception) {} } }
         }
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
@@ -2657,7 +2657,7 @@ private fun FindRow(engine: NavEngine) {
 /** A wide screen: your saved places as slim chips along the bottom (Home, Work, starred places and favourites, saved routes, then
  *  Add). Each place shows its drive time in the traffic's colour; the row slides sideways when there are more than fit. */
 @Composable
-private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
+private fun PlaceChips(engine: NavEngine, lineW: Dp, focusSearch: () -> Unit) {
     val home = engine.places.slot("home")
     val work = engine.places.slot("work")
     // (every few seconds until your position is known, so the times don't wait a whole minute when the map opens before it)
@@ -2682,17 +2682,34 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
     // (a soft fade where the row runs on past its edge, rather than a hard cut; on the other edge too once it's been slid along.
     // Drawn as a mask over the row, read while drawing, so sliding it doesn't recompose anything)
     val sc = rememberScrollState()
-    Row(Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    // How far it reaches: the places that fit whole before the end of the search bar ([lineW]), then the start of the next one with its
+    // icon in full, then the fade. All of them when they fit. (Where each one ends is measured as they're laid out.)
+    val count = (if (showHome) 1 else 0) + (if (showWork) 1 else 0) + extra.size + routes.size + 1
+    val ends = remember { androidx.compose.runtime.mutableStateMapOf<Int, Float>() }
+    val dens = LocalDensity.current
+    val fadeW = 30.dp
+    val reach: Modifier = run {
+        val known = (0 until count).map { ends[it] }
+        if (count == 0 || known.any { it == null }) return@run Modifier.widthIn(max = lineW)
+        val limit = with(dens) { lineW.toPx() }
+        if (known.last()!! <= limit) return@run Modifier
+        val whole = known.filterNotNull().filter { it <= limit }.maxOrNull()
+        // (the gap, then the next one's edge and icon: 7 + 30 dp, and a little room before the fade starts)
+        Modifier.width((if (whole != null) with(dens) { whole.toDp() } + 8.dp else 0.dp) + 41.dp + fadeW)
+    }
+    var idx = 0
+    fun mark(): Modifier { val i = idx++; return Modifier.onGloballyPositioned { val e = it.boundsInParent().right; if (ends[i]?.let { o -> kotlin.math.abs(o - e) < 1f } != true) ends[i] = e } }
+    Row(reach.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
-            val f = 34.dp.toPx().coerceAtMost(size.width / 3f)
+            val f = fadeW.toPx().coerceAtMost(size.width / 3f)
             if (sc.canScrollForward) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - f, endX = size.width),
                 topLeft = Offset(size.width - f, 0f), size = androidx.compose.ui.geometry.Size(f, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             if (sc.canScrollBackward) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = f),
                 topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(f, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
         }
         .horizontalScroll(sc).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        @Composable fun slot(id: String, icon: ImageVector, tint: Color, label: String, place: com.headunit.launcher.Place?) {
+        @Composable fun slot(id: String, icon: ImageVector, tint: Color, label: String, place: com.headunit.launcher.Place?, m: Modifier) {
             val mins = engine.slotMins[id]
             val delay = engine.slotDelay[id]
             val (sub, col) = when {
@@ -2702,13 +2719,13 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
                 // (how far it is until the drive time comes in, or when it can't be worked out, e.g. offline)
                 else -> here?.let { if (Geo.dist(it, place.pos) < 800.0) L.t("You're here") else Geo.fmtDist(Geo.dist(it, place.pos), engine.imperial) } to c.sub
             }
-            PlaceChip(icon, tint, label, sub, col) {
+            PlaceChip(icon, tint, label, sub, col, m) {
                 if (place != null) engine.startRoute(place)
                 else { engine.pendingSave = id; engine.toast(L.t(if (id == "home") "Search for your home address" else "Search for your work address"), 3500); focusSearch() }
             }
         }
-        if (showHome) slot("home", Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home)
-        if (showWork) slot("work", Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work)
+        if (showHome) slot("home", Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, mark())
+        if (showWork) slot("work", Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work, mark())
         // your other places show their drive time too (the first few; any further along, or not worked out yet, show the distance)
         for ((label, pl) in extra) {
             val k = engine.placeTimeKey(pl.pos)
@@ -2718,17 +2735,17 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
                 mins != null && mins > 0 -> Geo.fmtDur(mins * 60.0) to (when { delay == null -> c.accent; delay >= 1 -> Warn; else -> Good })
                 else -> here?.let { Geo.fmtDist(Geo.dist(it, pl.pos), engine.imperial) } to c.sub
             }
-            PlaceChip(Icons.Rounded.Star, Color(0xFF12A4B4), label, sub, col) { engine.startRoute(pl) }
+            PlaceChip(Icons.Rounded.Star, Color(0xFF12A4B4), label, sub, col, mark()) { engine.startRoute(pl) }
         }
-        for (sr in routes) PlaceChip(Icons.Rounded.Route, c.accent, sr.name, null, c.sub) { engine.startSavedRoute(sr) }
-        PlaceChip(Icons.Rounded.Add, c.accent, L.t("Add"), null, c.sub) { adding = true }
+        for (sr in routes) PlaceChip(Icons.Rounded.Route, c.accent, sr.name, null, c.sub, mark()) { engine.startSavedRoute(sr) }
+        PlaceChip(Icons.Rounded.Add, c.accent, L.t("Add"), null, c.sub, mark()) { adding = true }
     }
 }
 
 @Composable
-private fun PlaceChip(icon: ImageVector, tint: Color, label: String, sub: String?, subCol: Color, onClick: () -> Unit) {
+private fun PlaceChip(icon: ImageVector, tint: Color, label: String, sub: String?, subCol: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = LocalVw.current
-    Row(Modifier.height(44.dp).panel(6.dp, RoundedCornerShape(22.dp), c.surface).pressClick(onClick)
+    Row(modifier.height(44.dp).panel(6.dp, RoundedCornerShape(22.dp), c.surface).pressClick(onClick)
         .semantics(mergeDescendants = true) { contentDescription = if (sub != null) "$label, $sub" else label }
         .padding(start = 7.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)) }
