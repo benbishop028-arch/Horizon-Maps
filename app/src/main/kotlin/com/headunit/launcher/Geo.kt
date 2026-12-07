@@ -5,8 +5,6 @@ import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import kotlin.math.*
 
@@ -263,20 +261,9 @@ object TomTomRest {
         else -> "HTTP $code ${body.take(140)}"
     })
 
-    private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String {
+    private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String =
         // Horizon Maps Plus: through the key server, which adds the real key
-        val via = com.headunit.launcher.KeyServer.tomtomVia(url0)
-        val url = via?.first ?: url0
-        val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        if (via != null) c.setRequestProperty("X-Plus-Session", via.second)
-        c.connectTimeout = connectMs
-        c.readTimeout = readMs
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        val code = c.responseCode
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw httpError(code, body)
-        return body
-    }
+        Http.text(url0, connectMs = connectMs, readMs = readMs, what = "TomTom", tomtomPlus = true, errors = { code, text -> httpError(code, text) })
 
     private fun parsePlaces(arr: JSONArray, q: String, out: MutableList<Place>) {
         for (i in 0 until arr.length()) {
@@ -360,7 +347,7 @@ object TomTomRest {
      */
     private fun searchLang(): String = when (com.headunit.launcher.L.lang) {
         "en" -> "en-GB"; "zh", "zhhk" -> "zh-TW"; "zhs" -> "zh-CN"; "esar", "esmx" -> "es-MX"; "bs" -> "hr-HR"; "nb" -> "no-NO"
-        "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "ko", "ca", "th", "he", "ar", "eu", "ms", "id", "sr", "bg", "el", "mk" -> "NGT"
+        "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "ko", "ca", "th", "he", "ar", "eu", "ms", "id", "sr", "bg", "el", "mk", "sq" -> "NGT"
         else -> com.headunit.launcher.L.locale.toLanguageTag()
     }
 
@@ -434,23 +421,8 @@ object TomTomRest {
     /** True when the last request had to drop the areas to avoid to find a route at all. */
     @Volatile var avoidDropped = false
 
-    private fun post(url0: String, body: String, connectMs: Int, readMs: Int): String {
-        val via = com.headunit.launcher.KeyServer.tomtomVia(url0)
-        val url = via?.first ?: url0
-        val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        if (via != null) c.setRequestProperty("X-Plus-Session", via.second)
-        c.connectTimeout = connectMs
-        c.readTimeout = readMs
-        c.requestMethod = "POST"
-        c.doOutput = true
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        c.setRequestProperty("Content-Type", "application/json")
-        c.outputStream.use { it.write(body.toByteArray()) }
-        val code = c.responseCode
-        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw httpError(code, text)
-        return text
-    }
+    private fun post(url0: String, body: String, connectMs: Int, readMs: Int): String =
+        Http.text(url0, "POST", body, "application/json", connectMs = connectMs, readMs = readMs, what = "TomTom", tomtomPlus = true, errors = { code, text -> httpError(code, text) })
 
     private fun avoidBody(rects: List<Pair<LL, LL>>): String {
         val arr = JSONArray()
@@ -518,7 +490,7 @@ object TomTomRest {
         val dep = if (iso.isNotEmpty()) "&departAt=$iso" else ""
         // (TomTom's routing has no Japanese: an unknown language would fail the route, so British English is asked for there)
         // (and Traditional Chinese guidance is Taiwan's, whatever the phone's region)
-        val lang = "&language=" + URLEncoder.encode(when (L.lang) { "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "mk" -> "en-GB"; "bs" -> "hr-HR"; "nb" -> "no-NO"; "esar", "esmx" -> "es-MX"; "zh" -> "zh-TW"; "zhhk" -> "zh-HK"; "zhs" -> "zh-CN"; else -> L.locale.toLanguageTag() }, "UTF-8")
+        val lang = "&language=" + URLEncoder.encode(when (L.lang) { "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "mk", "sq" -> "en-GB"; "bs" -> "hr-HR"; "nb" -> "no-NO"; "esar", "esmx" -> "es-MX"; "zh" -> "zh-TW"; "zhhk" -> "zh-HK"; "zhs" -> "zh-CN"; else -> L.locale.toLanguageTag() }, "UTF-8")
         // The classic routing API is tried first: it returns turn-by-turn instructions, roundabout exits and lane data.
         // The newer Orbis routing API does not return any guidance, so it is only a fallback for the line itself.
         val prefs = avoid.joinToString("") { "&avoid=$it" } + (if (routeType != "fastest") "&routeType=$routeType" else "")
@@ -742,17 +714,14 @@ object TomTomRest {
         val url0 = "$API/traffic/incidents/details?apiVersion=2&timeValidity=present" + (if (noLang) "" else "&language=$ttLang") + "&bbox=$minLon,$minLat,$maxLon,$maxLat"
         // (Horizon Maps Plus: through the key server, which adds the real key)
         val via = if (key == com.headunit.launcher.KeyServer.TT) com.headunit.launcher.KeyServer.tomtomVia("$url0&key=$key") else null
-        val c = URL(via?.first ?: url0).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        c.connectTimeout = 15000; c.readTimeout = 25000
-        if (via != null) c.setRequestProperty("X-Plus-Session", via.second) else c.setRequestProperty("TomTom-Api-Key", key)
         // (TomTom turns down the whole request for a field it doesn't know: the delay is "delayInSeconds", and asking for "delay"
         // failed almost every incident check with a 400, bijindas #225)
-        c.setRequestProperty("Attributes", "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,from,to,roadNumbers,events(description)))")
-        c.setRequestProperty("TomTom-Api-Version", "2")
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        val code = c.responseCode
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw IOException("HTTP $code ${body.take(120)}")
+        val body = Http.text(via?.first ?: url0, connectMs = 15000, readMs = 25000, what = "TomTom incidents",
+            headers = mapOf(
+                (if (via != null) "X-Plus-Session" else "TomTom-Api-Key") to (via?.second ?: key),
+                "Attributes" to "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,from,to,roadNumbers,events(description)))",
+                "TomTom-Api-Version" to "2"),
+            errors = { code, b -> IOException("HTTP $code ${b.take(120)}") })
         val arr = JSONObject(body).optJSONArray("incidents") ?: JSONArray()
         val out = ArrayList<Incident>()
         for (i in 0 until arr.length()) {
@@ -955,9 +924,7 @@ object Weather {
         // falling now, and in this quarter hour, are asked for too, and rain or snow is shown whenever any is coming down
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}" +
             "&current=temperature_2m,weather_code,precipitation,rain,showers,snowfall&minutely_15=precipitation,snowfall&forecast_minutely_15=2&past_minutely_15=1"
-        val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 10000
-        val root = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        val root = JSONObject(Http.text(url, connectMs = 10000, readMs = 10000, what = "open-meteo"))
         val cur = root.getJSONObject("current")
         val code = cur.getInt("weather_code")
         var wet = cur.optDouble("precipitation", 0.0).takeIf { !it.isNaN() } ?: 0.0
@@ -996,9 +963,7 @@ object Weather {
             "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m" +
             "&hourly=temperature_2m,weather_code,precipitation_probability" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=6&timezone=auto"
-        val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 15000
-        val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        val j = JSONObject(Http.text(url, connectMs = 10000, readMs = 15000, what = "open-meteo"))
         val cur = j.getJSONObject("current")
         val nowHour = cur.getString("time").substring(0, 13)
         val h = j.getJSONObject("hourly")
@@ -1038,16 +1003,8 @@ object Weather {
  * then Nominatim). Free, no key; used together with the downloaded place names and your saved places.
  */
 object OsmSearch {
-    private fun get(url: String): String {
-        val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 15000
-        // both services ask apps to say who they are
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0 (Android navigation app)")
-        val code = c.responseCode
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw IOException("HTTP $code")
-        return body
-    }
+    // (both services ask apps to say who they are: Http sends the app's name)
+    private fun get(url: String): String = Http.text(url, connectMs = 10000, readMs = 15000, what = "OpenStreetMap search")
 
     /** Either service turned us away (too many requests, or blocked): both are left alone for a while. */
     @Volatile private var restUntil = 0L

@@ -5,8 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Horizon Maps Plus (the Google Play edition only). Without it, the Play edition runs on OpenStreetMap: its map, its search and
@@ -104,15 +102,8 @@ object KeyServer {
                 .put("product", Plus.productId)
                 .put("package", ctx.packageName)
                 .put("version", BuildConfig.VERSION_NAME)
-            val c = URL(BuildConfig.KEY_SERVER.trimEnd('/') + "/session").also { Net.check() }.openConnection() as HttpURLConnection
-            c.connectTimeout = 10_000; c.readTimeout = 15_000
-            c.requestMethod = "POST"; c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toString().toByteArray()) }
-            val code = c.responseCode
-            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            c.disconnect()
-            if (code !in 200..299) throw java.io.IOException("HTTP $code")
+            val text = Http.text(BuildConfig.KEY_SERVER.trimEnd('/') + "/session", "POST", body.toString(), "application/json",
+                connectMs = 10_000, readMs = 15_000, what = "key server")
             val o = JSONObject(text)
             val mb = o.optString("mapbox")
             if (mb.isBlank()) throw java.io.IOException("no token")

@@ -119,14 +119,12 @@ object MapboxRest {
     })
 
     private fun get(url: String, connectMs: Int = 12000, readMs: Int = 20000): String {
-        val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        c.connectTimeout = connectMs
-        c.readTimeout = readMs
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        val code = try { c.responseCode } catch (e: IOException) { NetHealth.note(e, "Mapbox " + (try { URL(url).path.split('/').filter { it.isNotBlank() }.take(2).joinToString("/") } catch (x: Exception) { "" })); throw IOException("no signal") }
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw httpError(code, body)
-        return body
+        // (the service named in the report is the start of the path, never the address itself: it holds the token)
+        val what = "Mapbox " + (try { URL(url).path.split('/').filter { it.isNotBlank() }.take(2).joinToString("/") } catch (x: Exception) { "" })
+        val r = try { Http.request(url, connectMs = connectMs, readMs = readMs, what = what) }
+        catch (e: IOException) { if (com.headunit.launcher.Net.offline) throw e else throw IOException("no signal") }
+        if (!r.ok) throw httpError(r.code, r.body)
+        return r.body
     }
 
     // ------------------------------------------------------------------ the map
@@ -387,7 +385,7 @@ object MapboxRest {
         val ex = listOf(excludes(TomTomRest.avoid), enc(pointEx)).filter { it.isNotEmpty() }.joinToString(",")
         // (Mapbox's directions have no Thai, Bulgarian, Slovenian, Basque or Traditional Chinese: an unknown language would fail the
         // route, so English instructions are asked for there, and for Romanian, Greek, Czech and Finnish too; the app speaks its own translated directions anyway)
-        val lang = if (L.lang in setOf("th", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "zhhk", "mk")) "en" else if (L.lang == "esar" || L.lang == "esmx") "es" else if (L.lang == "ptbr") "pt-BR" else L.lang
+        val lang = if (L.lang in setOf("th", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "zhhk", "mk", "sq")) "en" else if (L.lang == "esar" || L.lang == "esmx") "es" else if (L.lang == "ptbr") "pt-BR" else L.lang
         // (roundabout_exits: a step of its own where you leave a roundabout, so the exit's real direction is known. Without it the
         // roundabout's step ran on to the next turn, and the direction taken there drew the turn card's roundabout arrow, which
         // pointed the wrong way most of the time: mjdshibly #230. The extra "exit roundabout" steps are folded back in below)

@@ -3,8 +3,6 @@ package com.headunit.launcher
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /** A place found nearby or along the route. [price] is pence per litre (fuel), [detourMin] the rough extra time to call there (-1 when not known). */
@@ -72,17 +70,8 @@ object Overpass {
             val ep = endpoints[idx]
             val host = ep.removePrefix("https://").substringBefore('/')
             try {
-                val c = URL(ep).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-                c.connectTimeout = connectMs
-                c.readTimeout = readMs
-                c.requestMethod = "POST"
-                c.doOutput = true
-                c.setRequestProperty("User-Agent", "HorizonNav/1.0 (Android navigation app)")
-                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                c.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray()) }
-                val code = c.responseCode
-                if (code !in 200..299) throw IOException("HTTP $code")
-                val body = c.inputStream.bufferedReader().use { it.readText() }
+                val body = Http.text(ep, "POST", "data=" + URLEncoder.encode(query, "UTF-8"), "application/x-www-form-urlencoded",
+                    connectMs = connectMs, readMs = readMs, what = "Overpass " + label(host))
                 val j = JSONObject(body)
                 // a busy server often answers "OK" with no results and a note saying it gave up: that's a failure, not "nothing here"
                 val remark = j.optString("remark")

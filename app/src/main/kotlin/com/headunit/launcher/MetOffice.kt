@@ -6,8 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.abs
 
 /**
@@ -35,17 +33,13 @@ object MetOffice {
         try {
             val url = "$URL_HOURLY?latitude=${"%.4f".format(java.util.Locale.US, p.lat)}&longitude=${"%.4f".format(java.util.Locale.US, p.lon)}" +
                 "&includeLocationName=true"
-            val c = URL(url).also { Net.check() }.openConnection() as HttpURLConnection
-            c.connectTimeout = 10000; c.readTimeout = 15000
-            c.setRequestProperty("apikey", key.trim())
-            c.setRequestProperty("accept", "application/json")
-            val code = c.responseCode
-            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code !in 200..299) {
-                // 401/403: key wrong or not subscribed to Site-Specific; 429: the day's calls are used up
-                val why = when (code) { 401, 403 -> "key refused (check it's subscribed to Site-Specific Forecast)"; 429 -> "daily limit reached"; else -> "error" }
-                throw IOException("HTTP $code $why ${body.take(160)}")
-            }
+            val body = Http.text(url, connectMs = 10000, readMs = 15000, what = "Met Office",
+                headers = mapOf("apikey" to key.trim(), "accept" to "application/json"),
+                errors = { code, text ->
+                    // 401/403: key wrong or not subscribed to Site-Specific; 429: the day's calls are used up
+                    val why = when (code) { 401, 403 -> "key refused (check it's subscribed to Site-Specific Forecast)"; 429 -> "daily limit reached"; else -> "error" }
+                    IOException("HTTP $code $why ${text.take(160)}")
+                })
             val props = JSONObject(body).getJSONArray("features").getJSONObject(0).getJSONObject("properties")
             val site = props.optJSONObject("location")?.optString("name").orEmpty()
             val ts = props.getJSONArray("timeSeries")
