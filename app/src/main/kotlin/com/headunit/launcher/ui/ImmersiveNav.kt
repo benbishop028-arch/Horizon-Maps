@@ -434,9 +434,18 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // reach, with its results above it and the keyboard under it. While a place's card, a list of places nearby or "all locations"
         // is up it goes back to the top, where those leave it.
         val searchAtBottom = sheetMode && !walking && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, true) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
+        // a wide screen with no route (Tesla's way): the map has just the search bar, with Home and Work in it. Tapping the bar, or
+        // its arrow, slides a panel out under it with the round buttons, the notices and your places; moving the map, driving off or
+        // the arrow again puts it away. (A place sent from your phone, or a trip to carry on with, opens it so it's seen.)
+        var landOpen by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(engine.homeTucked, engine.cruising) { if (engine.homeTucked || engine.cruising) landOpen = false }
+        LaunchedEffect(engine.resume != null, engine.phoneDest) { if ((engine.resume != null || engine.phoneDest != null) && !engine.cruising) landOpen = true }
         val searchBar: @Composable () -> Unit = {
             ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
-                onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis() })
+                onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
+                foldOpen = if (narrow) null else landOpen && !engine.homeTucked,
+                onFold = if (narrow) null else ({ if (landOpen && !engine.homeTucked) landOpen = false else { landOpen = true; engine.homeTucked = false } }),
+                slots = !narrow && !routing && !previewing)
         }
         LaunchedEffect(searchOpen, searchBusy) { if (searchOpen && !searchBusy) { delay(20_000); searchOpen = false } }
         LaunchedEffect(routing) { if (routing) { searchOpen = false; engine.homeTucked = false } }
@@ -480,6 +489,24 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     ImmResults(engine, q) { q = "" }
                 }
                 AnimatedVisibility(engine.walk == null && !sheetMode && !showResults && q.isEmpty() && engine.nearbyKind == null && !tucked, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
+                    if (!narrow) {
+                        // (a wide screen: the panel that slides out from under the search bar, see landOpen)
+                        AnimatedVisibility(landOpen && !engine.cruising, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
+                            exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
+                            val lc = LocalVw.current
+                            val flat = remember(lc) { lc.copy(surface = lc.surface.copy(alpha = minOf(lc.surface.alpha, 0.985f))) }
+                            Column(Modifier.fillMaxWidth().panel(12.dp, Look.PanelShape, lc.surface).heightIn(max = (maxHeight - 120.dp).coerceAtLeast(200.dp))
+                                .verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                CompositionLocalProvider(LocalVw provides flat) {
+                                    ImmChips(engine, round = true) { try { focus.requestFocus() } catch (_: Exception) {} }
+                                    NoticeStack(Int.MAX_VALUE, { n -> L.t("{0} more", n) }, onMore = {},
+                                        notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { DepartureNudge(engine) }, { SheetGlance(engine) },
+                                            { AppUpdateCard(engine) }, { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
+                                    ImmQuick(engine, showSaved = true, listAlways = true, parked = false)
+                                }
+                            }
+                        }
+                    } else
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // your places (Home, Work...) always stay under the search bar; while you drive with no route, the suggestion and
                         // resume cards stay too and the rest folds away
@@ -2441,6 +2468,29 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
     }
 }
 
+/** Home or Work inside the search bar (a wide screen): its picture and drive time, in the traffic's colour; tap to go. */
+@Composable
+private fun BarSlot(engine: NavEngine, slot: String, icon: ImageVector, tint: Color, label: String, focus: FocusRequester) {
+    if (!engine.prefs.b(if (slot == "home") PreferenceKeys.HOME_BTN else PreferenceKeys.WORK_BTN, true)) return
+    val c = LocalVw.current
+    val place = engine.places.slot(slot)
+    val mins = engine.slotMins[slot]
+    val timed = place != null && mins != null && mins > 0
+    val delay = if (timed) engine.slotDelay[slot] else null
+    val col = when { delay == null -> c.accent; delay >= 1 -> Warn; else -> Good }
+    Row(Modifier.padding(end = 6.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(tint.copy(alpha = 0.16f))
+        .pressClick {
+            if (place != null) engine.startRoute(place)
+            else { engine.pendingSave = slot; engine.toast(L.t(if (slot == "home") "Search for your home address" else "Search for your work address"), 3500); try { focus.requestFocus() } catch (_: Exception) {} }
+        }
+        .semantics(mergeDescendants = true) { contentDescription = if (timed) label + ", " + Geo.fmtDur(mins!! * 60.0) else label }
+        .padding(horizontal = if (timed) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        if (timed) Text(Geo.fmtDur(mins!! * 60.0), color = col, fontSize = Look.T_MIN, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+            modifier = Modifier.padding(start = 5.dp))
+    }
+}
+
 /** The home sheet's handle: tap to open or fold it, or swipe it. */
 @Composable
 private fun HomeSheetHandle(engine: NavEngine) {
@@ -2458,7 +2508,8 @@ private fun HomeSheetHandle(engine: NavEngine) {
 }
 
 @Composable
-private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: FocusRequester, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {}) { TextSides {
+private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: FocusRequester, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {},
+    foldOpen: Boolean? = null, onFold: (() -> Unit)? = null, slots: Boolean = false) { TextSides {
     val c = LocalVw.current
     val shape = RoundedCornerShape(30.dp)
     Box(Modifier.fillMaxWidth().height(60.dp).panel(10.dp, shape, c.surface)) {
@@ -2471,12 +2522,16 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     // folds Saved & recent up under the bar, and back down again
                     // (tucked away by moving the map: the arrow points down, and brings it all back)
-                    val open = engine.prefs.b(PreferenceKeys.QUICKLIST, true) && !engine.homeTucked
+                    val open = foldOpen ?: (engine.prefs.b(PreferenceKeys.QUICKLIST, true) && !engine.homeTucked)
+                    // (a wide screen: Home and Work in the bar itself, with their drive times, so they're one tap away with nothing
+                    // else covering the map)
+                    if (slots) { BarSlot(engine, "home", Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), focus); BarSlot(engine, "work", Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), focus) }
                     // (the portrait sheet: Settings here instead, the places being in the sheet at the bottom)
                     if (onSettings != null) Box(Modifier.padding(end = 4.dp).size(40.dp).clip(CircleShape).clickable { onSettings() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Settings, L.t("Settings"), tint = c.sub, modifier = Modifier.size(24.dp))
                     } else if (showFold) Box(Modifier.padding(end = 4.dp).size(40.dp).clip(CircleShape).clickable {
-                        if (engine.homeTucked) { engine.homeTucked = false; engine.prefs.put(PreferenceKeys.QUICKLIST, true) }
+                        if (onFold != null) onFold()
+                        else if (engine.homeTucked) { engine.homeTucked = false; engine.prefs.put(PreferenceKeys.QUICKLIST, true) }
                         else engine.prefs.put(PreferenceKeys.QUICKLIST, !open)
                     }, contentAlignment = Alignment.Center) {
                         Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) L.t("Hide saved and recent") else L.t("Show saved and recent"), tint = c.sub, modifier = Modifier.size(26.dp))
