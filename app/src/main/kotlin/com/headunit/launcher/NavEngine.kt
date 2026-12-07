@@ -8218,6 +8218,49 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
+    /**
+     * Drive times to your other saved places (the chips along the bottom of a wide screen), keyed by [placeTimeKey]. Works like
+     * [refreshSlotTimes] (online only, at most every 10 minutes unless you've moved 3 km or the list changed), but only for the first
+     * [PLACE_TIMES_MAX] places, one small route request after another, so a long list never sends a burst of requests.
+     */
+    val placeMins = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    val placeDelay = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    private var placeMinsAt = 0L
+    private var placeMinsFrom: LL? = null
+    private var placeMinsKey = ""
+    private var placeMinsJob: Job? = null
+    private val PLACE_TIMES_MAX = 6
+
+    fun placeTimeKey(p: LL): String = "%.5f,%.5f".format(java.util.Locale.ROOT, p.lat, p.lon)
+
+    fun refreshPlaceTimes(list: List<LL>) {
+        if (route != null || previewing || !hasOnline) return
+        val here = fix?.pos ?: return
+        val want = list.take(PLACE_TIMES_MAX)
+        val key = want.joinToString("|") { placeTimeKey(it) }
+        val now = System.currentTimeMillis()
+        val moved = placeMinsFrom?.let { Geo.dist(it, here) > 3000.0 } ?: true
+        if (key == placeMinsKey && !moved && now - placeMinsAt < 600_000L) return
+        if (placeMinsJob?.isActive == true) return
+        if (key != placeMinsKey) { val keep = want.map { placeTimeKey(it) }.toSet(); placeMins.keys.retainAll(keep); placeDelay.keys.retainAll(keep) }
+        placeMinsAt = now; placeMinsFrom = here; placeMinsKey = key
+        if (want.isEmpty()) return
+        placeMinsJob = scope.launch {
+            for (p in want) {
+                val k = placeTimeKey(p)
+                if (Geo.dist(here, p) < 800.0) { placeMins[k] = 0; continue }
+                val r = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                    withContext(Dispatchers.IO) {
+                        try { if (online()) netRoutes(here, p, false, 0L, emptyList(), -1.0, true).firstOrNull() else null } catch (e: Exception) { null }
+                    }
+                }
+                if (route != null) return@launch
+                placeMins[k] = r?.let { Math.round(it.time / 60.0).toInt() } ?: -1
+                placeDelay[k] = r?.let { Math.round(it.delay / 60.0).toInt().coerceAtLeast(0) } ?: 0
+            }
+        }
+    }
+
     // ---- turn arrow on the route ----
     private var turnArrowKey = -1
 

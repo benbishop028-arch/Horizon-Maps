@@ -272,19 +272,23 @@ fun HazardBadge(kind: String, label: String, dist: String) {
 /** UK-style speed limit roundel for the current road; pulses when the limit changes and tints when you're over it. */
 @Composable
 fun SpeedLimitSign(engine: NavEngine, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val l = engine.speedLimit ?: return
+    val l = shownLimit(engine) ?: return
     val k = if (engine.imperial) 2.23694 else 3.6
     val n = (Math.round(l * k / 5.0) * 5).toInt()
-    val pulse by rememberPulse(engine.limitPulse, 450, 1f, 1.18f)
-    val sc = if (engine.limitPulse) pulse else 1f
-    val over = engine.overLimit
+    // (the Settings preview's example sign never pulses or flashes)
+    val demo = LocalSpeedDemo.current != null
+    val pulsing = engine.limitPulse && !demo
+    val pulse by rememberPulse(pulsing, 450, 1f, 1.18f)
+    val sc = if (pulsing) pulse else 1f
+    val over = shownOver(engine)
+    val est = shownEstimated(engine)
     val board = engine.limitSignStyle
     // flashing while you're over by more than the margin set in Settings › Alerts (desko1973 #323); read while drawing, so the
     // flash repaints the sign without recomposing it
-    val flash = rememberPulse(engine.flashOver, 420, 1f, 0.25f)
+    val flash = rememberPulse(engine.flashOver && !demo, 420, 1f, 0.25f)
     val fm = modifier.graphicsLayer { alpha = flash.value }
-    if (board != "round") { LimitBoard(n, board == "ca", over, engine.limitEstimated, size, sc, fm, onClick); return }
-    Roundel(n, size, over, engine.limitEstimated, fm.graphicsLayer { scaleX = sc; scaleY = sc }, onClick)
+    if (board != "round") { LimitBoard(n, board == "ca", over, est, size, sc, fm, onClick); return }
+    Roundel(n, size, over, est, fm.graphicsLayer { scaleX = sc; scaleY = sc }, onClick)
 }
 
 /**

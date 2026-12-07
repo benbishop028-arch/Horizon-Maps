@@ -164,13 +164,36 @@ fun RollText(
     ) { t -> Text(t, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
 }
 
+/**
+ * Example figures for the speedometer in the Settings preview (limit and speed in metres a second, and whether it stands for the car
+ * screen), so the preview draws the app's own speedometer, with every speed setting, without a real drive. [onLeft]: it sits on the
+ * preview's left side (its limit sign then goes on its right). Null on the real screens.
+ */
+class SpeedDemo(val limit: Double?, val speed: Double, val car: Boolean, val onLeft: Boolean)
+val LocalSpeedDemo = androidx.compose.runtime.staticCompositionLocalOf<SpeedDemo?> { null }
+
+// what the speedometer shows: the example figures in the Settings preview, else the real ones
+// (the preview has no next limit, is never over the limit, and its limit is never a guess)
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownLimit(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.limit else engine.speedLimit }
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownSpeed(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.speed else engine.fix?.speed }
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownNext(engine: com.headunit.launcher.NavEngine): Pair<Double, Double>? = if (LocalSpeedDemo.current != null) null else engine.nextLimit
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownOver(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current == null && engine.overLimit
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownEstimated(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current == null && engine.limitEstimated
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownCar(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current.let { if (it != null) it.car else engine.isCar }
+
 /** Speed colour that warms from white to amber as you near the limit (red once over it); null when there is no reason to tint. */
 @Composable
 fun speedTint(engine: com.headunit.launcher.NavEngine): Color? {
-    if (engine.overLimit) return Bad
-    val lim = engine.speedLimit ?: return null
-    val sp = engine.fix?.speed ?: return null
-    if (engine.limitEstimated || lim <= 0) return null
+    if (shownOver(engine)) return Bad
+    val lim = shownLimit(engine) ?: return null
+    val sp = shownSpeed(engine) ?: return null
+    if (shownEstimated(engine) || lim <= 0) return null
     val r = (sp / lim).toFloat()
     if (r < 0.85f) return null
     return androidx.compose.ui.graphics.lerp(LocalVw.current.text, Warn, ((r - 0.85f) / 0.12f).coerceIn(0f, 1f))

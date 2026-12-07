@@ -1580,9 +1580,9 @@ private fun ImmCompass(engine: NavEngine) {
 internal fun ImmSpeed(engine: NavEngine) {
     // a clock with the speedometer (Settings › While driving › Clock on the map): on the side away from the screen edge it sits against, so
     // it never pushes the speedometer off the screen. Not on the car screen, which has its own clock (bijindas)
-    if (!engine.isCar && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)) {
+    if (!shownCar(engine) && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)) {
         val atTop = LocalSpeedAtTop.current
-        val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && engine.speedLimit != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true)
+        val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true)
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
             if (!atTop) MapClock()
             ImmSpeedOnly(engine)
@@ -1592,9 +1592,9 @@ internal fun ImmSpeed(engine: NavEngine) {
     }
     // the phone's battery level with the speedometer on the car screen (Settings › Android Auto › Phone battery), the same way
     // (joel941703-hash #430)
-    if (engine.isCar && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
+    if (shownCar(engine) && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
         val atTop = LocalSpeedAtTop.current
-        val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && engine.speedLimit != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true)
+        val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true)
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
             if (!atTop) PhoneBattery()
             ImmSpeedOnly(engine)
@@ -1674,16 +1674,16 @@ internal val LocalSpeedAtTop = androidx.compose.runtime.staticCompositionLocalOf
 @Composable
 private fun SpeedWithNext(engine: NavEngine) {
     val atTop = LocalSpeedAtTop.current
-    val nx = engine.nextLimit
+    val nx = shownNext(engine)
     // (the compact pill on the car carries the next limit inside it: a second chip stacked on the pill looked like two odd bits)
     if (nx == null || !engine.prefs.b(PreferenceKeys.NEXT_LIMIT, true) || carCompactSpeed(engine)) { SpeedBlock(engine); return }
     val c = LocalVw.current
     val k = if (engine.imperial) 2.23694 else 3.6
     // with the speedometer ring, the limit sign pokes up above the ring's top corner: the gap leaves room for it, so the two
     // don't overlap (on the car screen they did)
-    val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && engine.speedLimit != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !carCompactSpeed(engine)
+    val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !carCompactSpeed(engine)
     // (on the car screen the upcoming limit follows Speed-limit sign size, like the main sign: it was small on an 8-inch screen)
-    val ls = if (engine.isCar) engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
+    val ls = if (shownCar(engine)) engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
     val dNext = LocalDensity.current
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign) 26.dp else 6.dp)) {
         if (atTop) SpeedBlock(engine)
@@ -1702,7 +1702,8 @@ private fun SpeedWithNext(engine: NavEngine) {
 }
 
 /** The compact speedometer is picked for the Android Auto screen (Settings > Android Auto > Speedometer style). */
-private fun carCompactSpeed(engine: NavEngine): Boolean = engine.isCar && engine.prefs.s(PreferenceKeys.CAR_SPEED_STYLE, "app") == "compact"
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+private fun carCompactSpeed(engine: NavEngine): Boolean = shownCar(engine) && engine.prefs.s(PreferenceKeys.CAR_SPEED_STYLE, "app") == "compact"
 
 /**
  * The compact speedometer for the car screen: one small dark pill with the limit sign (when the limit is known) and your speed
@@ -1712,7 +1713,7 @@ private fun carCompactSpeed(engine: NavEngine): Boolean = engine.isCar && engine
 @Composable
 private fun SpeedPill(engine: NavEngine, show: Boolean, k: Double) {
     val c = LocalVw.current
-    val lim = engine.speedLimit
+    val lim = shownLimit(engine)
     Row(
         Modifier.height(60.dp).widthIn(min = 60.dp).panel(6.dp, RoundedCornerShape(30.dp), c.surface).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
@@ -1722,11 +1723,11 @@ private fun SpeedPill(engine: NavEngine, show: Boolean, k: Double) {
         if (lim != null) SpeedLimitSign(engine, if (swap) 54.dp else 48.dp)
         // (the same width with or without the sign, so the pill doesn't change size as the figures do)
         if (show) Column(Modifier.widthIn(min = if (swap) 38.dp else 48.dp).padding(horizontal = if (lim != null) 6.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${Math.round((engine.fix?.speed ?: 0.0) * k)}", color = speedTint(engine) ?: c.text, fontSize = if (swap) 16.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Text("${Math.round((shownSpeed(engine) ?: 0.0) * k)}", color = speedTint(engine) ?: c.text, fontSize = if (swap) 16.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             Text(if (engine.imperial) "mph" else "km/h", color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
         // the next limit on the route, in the same pill after a thin line: a smaller sign with how far it is under it
-        val nx = engine.nextLimit
+        val nx = shownNext(engine)
         if (nx != null && engine.prefs.b(PreferenceKeys.NEXT_LIMIT, true)) {
             Box(Modifier.padding(start = if (lim != null || show) 4.dp else 0.dp, end = 8.dp).width(1.dp).height(34.dp).background(c.sub.copy(alpha = 0.35f)))
             Column(Modifier.padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -1753,7 +1754,7 @@ private fun SpeedBlock(engine: NavEngine) {
 private fun SpeedBlockFixedText(engine: NavEngine) {
     val c = LocalVw.current
     val show = engine.prefs.b(PreferenceKeys.MAPSPEED, true)
-    val lim = engine.speedLimit
+    val lim = shownLimit(engine)
     if (lim == null && !show) return
     val k = if (engine.imperial) 2.23694 else 3.6
     if (carCompactSpeed(engine)) { SpeedPill(engine, show, k); return }
@@ -1763,15 +1764,15 @@ private fun SpeedBlockFixedText(engine: NavEngine) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // Keep the speed cluster in the same screen position, but mirror the sign's
         // relationship to the speed readout for left-hand-drive layouts.
-        if (show && engine.mirrored && !engine.isCar && lim != null) SpeedLimitSign(engine, 70.dp)
+        if (show && engine.mirrored && !shownCar(engine) && lim != null) SpeedLimitSign(engine, 70.dp)
         if (show) Column(
             Modifier.width(78.dp).panel(8.dp, RoundedCornerShape(24.dp), c.surface).padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("${Math.round((engine.fix?.speed ?: 0.0) * k)}", color = speedTint(engine) ?: c.text, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("${Math.round((shownSpeed(engine) ?: 0.0) * k)}", color = speedTint(engine) ?: c.text, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(if (engine.imperial) "mph" else "km/h", color = c.sub, fontSize = 12.sp)
         }
-        if (lim != null && !(show && engine.mirrored && !engine.isCar)) SpeedLimitSign(engine, 70.dp)
+        if (lim != null && !(show && engine.mirrored && !shownCar(engine))) SpeedLimitSign(engine, 70.dp)
     }
 }
 
@@ -1787,7 +1788,8 @@ private fun SwappedSpeed(engine: NavEngine, k: Double) {
         // (the ring's space, so the layout is the same size as usual; the sign itself is drawn last, below, so it's always in front)
         Box(Modifier.size(104.dp))
         // (on the side towards the middle of the screen, worked out as for the usual layout, so it never runs off the edge)
-        var onLeftHalf by remember { mutableStateOf(engine.mirrored && !engine.isCar) }
+        val carNow = shownCar(engine)
+        var onLeftHalf by remember { mutableStateOf(engine.mirrored && !carNow) }
         Box(Modifier.matchParentSize().onGloballyPositioned { lc ->
             val rootW = lc.findRootCoordinates().size.width
             if (rootW > 0) {
@@ -1795,7 +1797,7 @@ private fun SwappedSpeed(engine: NavEngine, k: Double) {
                 if (left != onLeftHalf) onLeftHalf = left
             }
         })
-        val signRight = onLeftHalf
+        val signRight = LocalSpeedDemo.current?.onLeft ?: onLeftHalf
         val atTop = LocalSpeedAtTop.current
         Column(
             Modifier.align(if (atTop) (if (signRight) Alignment.BottomEnd else Alignment.BottomStart) else if (signRight) Alignment.TopEnd else Alignment.TopStart)
@@ -1803,7 +1805,7 @@ private fun SwappedSpeed(engine: NavEngine, k: Double) {
                 .size(56.dp).panel(8.dp, CircleShape, c.surface),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            val num = "${Math.round((engine.fix?.speed ?: 0.0) * k)}"
+            val num = "${Math.round((shownSpeed(engine) ?: 0.0) * k)}"
             Text(num, color = speedTint(engine) ?: c.text, fontSize = if (num.length >= 3) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 20.sp)
             Text(if (engine.imperial) "mph" else "km/h", color = c.sub, fontSize = 9.sp, maxLines = 1, lineHeight = 10.sp)
         }
@@ -1819,14 +1821,14 @@ private fun SwappedSpeed(engine: NavEngine, k: Double) {
 @Composable
 private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
     val c = LocalVw.current
-    val lim = engine.speedLimit
-    val sp = engine.fix?.speed ?: 0.0
+    val lim = shownLimit(engine)
+    val sp = shownSpeed(engine) ?: 0.0
     val full = if (lim != null && lim > 0) lim * 1.2 else 31.3          // the ring is full at 20% over the limit (or 70 mph with no limit)
     val target = (sp / full).toFloat().coerceIn(0f, 1f)
     val frac by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(350), label = "ring")
-    val ratio = if (lim != null && lim > 0 && !engine.limitEstimated) (sp / lim).toFloat() else 0f
+    val ratio = if (lim != null && lim > 0 && !shownEstimated(engine)) (sp / lim).toFloat() else 0f
     val col = when {
-        engine.overLimit || ratio > 1.04f -> Bad
+        shownOver(engine) || ratio > 1.04f -> Bad
         ratio >= 0.9f -> androidx.compose.ui.graphics.lerp(Warn, Bad, ((ratio - 0.9f) / 0.14f).coerceIn(0f, 1f))
         else -> c.accent
     }
@@ -1866,7 +1868,8 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
         // always on the right.
         // (decided by where the speed really is on screen: with the speed set to the right on a left-hand-drive layout, the
         // sign went off the right edge, GitHub)
-        var onLeftHalf by remember { mutableStateOf(engine.mirrored && !engine.isCar) }
+        val carNow = shownCar(engine)
+        var onLeftHalf by remember { mutableStateOf(engine.mirrored && !carNow) }
         Box(Modifier.matchParentSize().onGloballyPositioned { lc ->
             val rootW = lc.findRootCoordinates().size.width
             if (rootW > 0) {
@@ -1875,11 +1878,12 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
                 if (left != onLeftHalf) onLeftHalf = left
             }
         })
-        val signRight = onLeftHalf
+        // (the Settings preview says which side its speedometer is on: it isn't laid out across the whole screen)
+        val signRight = LocalSpeedDemo.current?.onLeft ?: onLeftHalf
         // (on the ring's top corner; its bottom corner where the speed is at the top of the screen)
         val atTop = LocalSpeedAtTop.current
         // (the car screen's own sign size, 80 to 170%; the sign grows outwards from the ring's corner, so it moves out a little too)
-        val ls = if (engine.isCar) engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
+        val ls = if (shownCar(engine)) engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
         val extra = ((ls - 1f) * 25f).dp
         if (lim != null) Box(
             Modifier.align(if (!show) Alignment.Center else if (atTop) (if (signRight) Alignment.BottomEnd else Alignment.BottomStart) else if (signRight) Alignment.TopEnd else Alignment.TopStart)
@@ -2640,7 +2644,7 @@ private fun FindRow(engine: NavEngine) {
 }
 
 /** A wide screen: your saved places as slim chips along the bottom (Home, Work, starred places and favourites, saved routes, then
- *  Add). Home and Work show their drive time in the traffic's colour; the row slides sideways when there are more than fit. */
+ *  Add). Each place shows its drive time in the traffic's colour; the row slides sideways when there are more than fit. */
 @Composable
 private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
     val home = engine.places.slot("home")
@@ -2658,6 +2662,7 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
             listOfNotNull(home, work).none { Geo.dist(it.pos, f.pos) < 60 } }
         (mine.map { it.label to it.place } + favs.map { it.name to it }).take(40)
     }
+    LaunchedEffect(extra) { val pts = extra.map { it.second.pos }; while (true) { engine.refreshPlaceTimes(pts); delay(60_000) } }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }
     val c = LocalVw.current
@@ -2679,8 +2684,17 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
         }
         if (showHome) slot("home", Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home)
         if (showWork) slot("work", Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work)
-        // (your other places show how far away they are: drive times are only worked out for Home and Work)
-        for ((label, pl) in extra) PlaceChip(Icons.Rounded.Star, Color(0xFF12A4B4), label, here?.let { Geo.fmtDist(Geo.dist(it, pl.pos), engine.imperial) }, c.sub) { engine.startRoute(pl) }
+        // your other places show their drive time too (the first few; any further along, or not worked out yet, show the distance)
+        for ((label, pl) in extra) {
+            val k = engine.placeTimeKey(pl.pos)
+            val mins = engine.placeMins[k]; val delay = engine.placeDelay[k]
+            val (sub, col) = when {
+                mins == 0 -> L.t("You're here") to c.sub
+                mins != null && mins > 0 -> Geo.fmtDur(mins * 60.0) to (when { delay == null -> c.accent; delay >= 1 -> Warn; else -> Good })
+                else -> here?.let { Geo.fmtDist(Geo.dist(it, pl.pos), engine.imperial) } to c.sub
+            }
+            PlaceChip(Icons.Rounded.Star, Color(0xFF12A4B4), label, sub, col) { engine.startRoute(pl) }
+        }
         for (sr in routes) PlaceChip(Icons.Rounded.Route, c.accent, sr.name, null, c.sub) { engine.startSavedRoute(sr) }
         PlaceChip(Icons.Rounded.Add, c.accent, L.t("Add"), null, c.sub) { adding = true }
     }
@@ -3350,7 +3364,8 @@ private fun SheetMoreRow(icon: ImageVector, text: String, onClick: () -> Unit) {
  * The screen is laid out at its real size, in its real units, with the turn card at the width and size the driving screen gives it
  * (the same rules), the trip card and the speed sign in their places, and the whole of it then drawn smaller to fit, so the cards
  * keep their true size against the screen. (A first version drew only the cards a little smaller in a short box, and they filled
- * it: nothing like the real screen.) Only the turn card is the app's own card (fed an example turn); the trip card shows example
+ * it: nothing like the real screen.) The turn card, the speedometer and the map buttons are the app's own (fed an example turn and
+ * example speeds), and the road name is drawn as the map draws it, so every size setting shows; the trip card shows example
  * figures in the same style, and the map is a simple drawing. Touches stop at the preview. [car]: the car screen as it was last
  * seen (or a usual one), with its own sizes; [maxHeightDp]: the most it may take of the screen's height (in the screen's own dp, so it
  * stays the same height whatever Text and button size is).
@@ -3382,6 +3397,7 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
         if (pw > 0 && ph > 0) (pw / d) to (ph / d) else 800f to 480f
     }
     val carEff = com.headunit.launcher.CarScalePolicy.resolve(carPct, car100.first, car100.second).effective
+    val carDpi = engine.carScreenSize.third.let { if (it > 0) it / 160f else 1f }
     // (the phone or head unit: in the app's own units, which Text and button size makes bigger or smaller than the screen's dp)
     val appDens = LocalDensity.current
     val uiK = appDens.density / (conf.densityDpi / 160f).coerceAtLeast(0.1f)
@@ -3408,7 +3424,8 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
         .let { if (it == "top" && upright) "middle" else it }
         .let { if (!upright && sp != "auto" && ((sp == "left") != mir)) "bottom" else it }
     val speedOnCardSide = (speedAt == "left") != mir
-    val railW = 52f * prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, if (car) 100 else buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 150) / 100f + 26f
+    val railBtnPct = prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, if (car) 100 else buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 150)
+    val railW = 52f * railBtnPct / 100f + 26f
     val landK = if (upright || car) 1f else (0.30f * scrW / 380f).coerceIn(if (engine.onPhone()) 0.9f else 1f, 1.25f)
     val cardScale = (if (car) prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100) else prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100)).coerceIn(70, 150) / 100f * landK * (if (routeSheet) 0.92f else 1f)
     val speedScale = (if (car) prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100).coerceIn(40, 180) else prefs.i(PreferenceKeys.SPEED_SIZE, 100).coerceIn(50, 200)) / 100f
@@ -3478,11 +3495,18 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
                                 ImmStat(Geo.fmtDist(8400.0, engine.imperial), L.t("to go"), c.text)
                             }
                         }
-                        // the speed limit sign (above the trip card when they share a corner)
+                        // the speedometer: the app's own, with example figures (just under the limit), so every speed setting shows
+                        // as on the road: its size, the ring, the big sign, the clock (above the trip card when they share a corner)
                         val tripTop = (if (sheetLike) 8.dp else 24.dp) + with(inner) { tripH.toDp() }
                         val awayStart = mir   // (the side away from the turn card)
-                        LimitSignFace(if (engine.imperial) 30 else 50, engine.limitSignStyle, 64.dp * speedScale,
-                            when {
+                        val speedLeft = if (car || routeSheet || speedOnCardSide) speedAt == "left" else awayStart
+                        // (no limit sign with Show speed limits off, as on the road)
+                        val limitsOn = prefs.b(PreferenceKeys.SHOW_LIMITS, true)
+                        val demo = remember(engine.imperial, car, speedLeft, limitsOn) {
+                            val k = if (engine.imperial) 2.23694 else 3.6
+                            SpeedDemo(if (!limitsOn) null else if (engine.imperial) 30 / k else 50 / k, (if (engine.imperial) 28 else 46) / k, car, speedLeft)
+                        }
+                        Box(when {
                                 car || routeSheet || speedOnCardSide -> Modifier.align(if (speedAt == "left") Alignment.BottomStart else Alignment.BottomEnd)
                                     .padding(start = 16.dp, end = 16.dp, bottom = if (routeSheet || speedAt == tripAt) tripTop else 16.dp)
                                 speedPos == "top" -> Modifier.align(if (awayStart) Alignment.TopStart else Alignment.TopEnd)
@@ -3491,10 +3515,50 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
                                     .padding(start = if (awayStart) railW.dp else 0.dp, end = if (awayStart) 0.dp else railW.dp)
                                 else -> Modifier.align(if (awayStart) Alignment.BottomStart else Alignment.BottomEnd)
                                     .padding(start = 16.dp, end = 16.dp, bottom = if (upright || tripAt == (if (awayStart) "left" else "right")) tripTop else 16.dp)
-                            })
+                            }) {
+                            // (the car screen sizes it from outside, as the car screen does; the phone's size is applied inside)
+                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
+                        }
+                        // the road you're on, under your arrow, at Road name size. The map draws it in the screen's own pixels (40 high
+                        // at 100%), so it's turned into this preview's units the same way
+                        val roadK = prefs.i(if (car) PreferenceKeys.CAR_ROAD_NAME_SIZE else PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
+                        val pxPerUnit = (if (car) carEff * carDpi else uiK * conf.densityDpi / 160f).coerceAtLeast(0.1f)
+                        val roadH = 40f * roadK / pxPerUnit
+                        Box(Modifier.fillMaxWidth().padding(top = (scrH * 0.7f + 26f * 0.7f + 6f).dp), contentAlignment = Alignment.TopCenter) {
+                            Box(Modifier.offset(x = (scrW * 0.008f).dp).height(roadH.dp).clip(RoundedCornerShape(50))
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3B8BD0), Color(0xFF2A72B5))))
+                                .padding(horizontal = (16f * roadK / pxPerUnit).dp), contentAlignment = Alignment.Center) {
+                                Text("Station Road", color = Color.White, fontSize = with(inner) { (roadH / 2f).dp.toSp() }, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+                        }
                         // the turn card itself, at the width and size the driving screen gives it
-                        Box(Modifier.align(if (sheetLike) Alignment.TopCenter else if (mir) Alignment.TopEnd else Alignment.TopStart).padding(16.dp).width(turnW.dp)) {
+                        var turnH by remember { mutableStateOf(0) }
+                        Box(Modifier.align(if (sheetLike) Alignment.TopCenter else if (mir) Alignment.TopEnd else Alignment.TopStart).padding(16.dp).width(turnW.dp).onSizeChanged { turnH = it.height }) {
                             CompositionLocalProvider(LocalDensity provides Density(inner.density * cardScale, inner.fontScale)) { ImmTurnCard(engine, t, car = car) }
+                        }
+                        // the map buttons at Button size (phone and head unit; the car screen's buttons are Android Auto's own): the
+                        // panel on the side away from the turn card, under the turn card on an upright screen, with Report under it
+                        if (!car) {
+                            val railHidden = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
+                            val btnK = railBtnPct / 100f
+                            val below = if (upright) with(inner) { (16.dp + turnH.toDp() + 10.dp).value } else 0f
+                            Box(Modifier.align(if (mir) Alignment.TopStart else Alignment.TopEnd).padding(top = below.dp)) {
+                                CompositionLocalProvider(LocalDensity provides Density(inner.density * btnK, inner.fontScale)) {
+                                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (upright) 0.dp else 16.dp).graphicsLayer {
+                                        if (routeSheet) { scaleX = 0.90f; scaleY = 0.90f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (mir) 0f else 1f, 0f) }
+                                    }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = if (mir) Alignment.Start else Alignment.End) {
+                                        Column(Modifier.panel(6.dp, RoundedCornerShape(26.dp), c.surface), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            CompositionLocalProvider(LocalInRail provides true) {
+                                                if ("compass" !in railHidden) ImmCompass(engine)
+                                                ImmIcon(Icons.Rounded.Layers, {})
+                                                if ("sound" !in railHidden) ImmCircle({}, 52.dp) { Icon(soundIcon(engine.soundMode), null, tint = if (engine.soundMode == 2) Bad else c.text, modifier = Modifier.size(24.dp)) }
+                                                if ("routes" !in railHidden) ImmIcon(Icons.Rounded.AltRoute, {})
+                                            }
+                                        }
+                                        if (!routeSheet && "report" !in railHidden) ReportFab(false, 54.dp) {}
+                                    }
+                                }
+                            }
                         }
                     }
                 }
