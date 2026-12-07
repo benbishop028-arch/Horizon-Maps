@@ -3166,7 +3166,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconImage(Expression.switchCase(Expression.eq(Expression.get("rl"), lit(1)), Expression.literal("dl-hz-camrl"), Expression.literal("dl-hz-cam")))
             .iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
-            .iconSize(sized("dl-cams") { camsSize() }))
+            .iconSize(sized("dl-cams") { camsSize() }).minZoom(12.0))
         // (the report pins stand on their tail's tip; the fixed camera's round sign sits on its middle as before)
         addL(st, SymbolLayer("dl-hazards", "dl-hazards")
             .iconAnchor(Expression.switchCase(Expression.eq(Expression.get("img"), Expression.literal("dl-hz-cam")), Expression.literal("center"), Expression.literal("bottom")))
