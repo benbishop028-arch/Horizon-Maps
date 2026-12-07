@@ -110,6 +110,8 @@ private val carDrivingOnly: Boolean get() = com.headunit.launcher.BuildConfig.ST
 
 private fun carQuickSurface(c: Vw): Color = c.surface.copy(alpha = maxOf(c.surface.alpha, 0.92f))
 private fun carQuickTile(c: Vw): Color = c.tile.copy(alpha = maxOf(c.tile.alpha, 0.92f))
+/** Home's or Work's drive time colour: green when the road is clear, orange when held up, the accent when not known. */
+private fun carSlotTint(engine: NavEngine, id: String, c: Vw): Color = when (engine.slotDelay[id]) { null -> c.accent; 0 -> Good; else -> Warn }
 
 @Composable
 fun CarOverlay(engine: NavEngine, area: State<android.graphics.Rect?>, dark: State<Boolean>, scale: State<Float>, actions: CarActions, onCover: (Int) -> Unit = {}) {
@@ -618,7 +620,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // unless "Not now" is tapped, as Waze does (pc4096). It takes the search bar's place while it's up
         val resumeTo = if (engine.route == null && !arriving && !covered && !engine.busy) engine.resume else null
         if (resumeTo != null) Column(Modifier.padding(start = left, top = top).width(topW).onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
-            .panel(10.dp, RoundedCornerShape(22.dp), c.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            .panel(10.dp, Look.CardShape, c.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
             val left10 = remember(resumeTo) { androidx.compose.animation.core.Animatable(1f) }
             LaunchedEffect(resumeTo) {
                 left10.animateTo(0f, androidx.compose.animation.core.tween(10_000, easing = androidx.compose.animation.core.LinearEasing))
@@ -649,7 +651,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         }
         else if (engine.route == null && !arriving && !covered && mapUi) Column(Modifier.padding(start = left, top = top).width(topW).onSizeChanged { topBlockH = it.height }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) },
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth().height((if (small) 48.dp else 60.dp) * (engine.prefs.i(PreferenceKeys.CAR_BAR_HEIGHT, 100).coerceIn(70, 100) / 100f)).panel(10.dp, RoundedCornerShape(30.dp), carQuickSurface(c)).padding(end = 8.dp),
+            // the search bar: on its own it's a panel; with Home / Work and the round buttons under it, all of them share one panel
+            // and the bar is a flat tile in it (the panel's 5 dp edges and gaps take the room the 10 dp gaps did, so it's no taller)
+            val bar: @Composable (Boolean) -> Unit = { flat -> Row(Modifier.fillMaxWidth().height((if (small) 48.dp else 60.dp) * (engine.prefs.i(PreferenceKeys.CAR_BAR_HEIGHT, 100).coerceIn(70, 100) / 100f))
+                .then(if (flat) Modifier.clip(RoundedCornerShape(30.dp)).background(carQuickTile(c)) else Modifier.panel(10.dp, RoundedCornerShape(30.dp), carQuickSurface(c))).padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 // the bar opens the search; the arrow folds Home / Work, the round buttons and Saved & recent away and back (as in the app),
                 // so it has a tap area of its own
@@ -664,11 +669,11 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 Box(Modifier.size(if (small) 38.dp else 44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.accent).carTap("search-mic") { actions.voiceSearch() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Mic, null, tint = Color.White, modifier = Modifier.size(23.dp))
                 }
-            }
+            } }
             // (folded away, with everything in it, by the arrow in the bar)
             if (engine.prefs.b(PreferenceKeys.QUICKLIST, true) && !tile) {
-                if (short) CarChipsCompact(engine, actions) else Box(Modifier.onSizeChanged { chipsPx = it.height }) { CarChips(engine, actions, chipsBudget) }
-            }
+                if (short) CarChipsCompact(engine, actions) { bar(true) } else Box(Modifier.onSizeChanged { chipsPx = it.height }) { CarChips(engine, actions, chipsBudget) { bar(true) } }
+            } else bar(false)
         }
 
         // alerts (cameras, limits, hazards...): beside the turn card on wide screens, under it on tall ones
@@ -973,7 +978,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
     val dens = LocalDensity.current
     val w = if (fill) Modifier.fillMaxWidth() else Modifier.width(if (rowW > 0) with(dens) { rowW.toDp() } else 400.dp)
     // ([docked]: sitting on the bottom edge of the screen, so only its top corners are rounded)
-    Column((if (fill) Modifier.fillMaxWidth() else Modifier.widthIn(min = minW)).panel(10.dp, if (docked) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(22.dp),
+    Column((if (fill) Modifier.fillMaxWidth() else Modifier.widthIn(min = minW)).panel(10.dp, if (docked) RoundedCornerShape(topStart = Look.CARD, topEnd = Look.CARD) else Look.CardShape,
         // (docked on the bottom edge it sits over the road's name on the map: solid there even with glass panels on, or the
         // name showed through its figures)
         if (docked) c.surface.copy(alpha = 1f) else c.surface)) {
@@ -1173,12 +1178,12 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
             androidx.compose.material3.Icon(if (ev) androidx.compose.material.icons.Icons.Rounded.EvStation else androidx.compose.material.icons.Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(13.dp))
             Text((if (ev) L.t("Charging about ") else L.t("Fuel about ")) + formatMoney(engine.prefs, 
                 if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
-                color = c.text.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+                color = c.text.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
         }
     }
     val dest: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            Text(L.t("Destination"), color = c.sub, fontSize = 12.sp)
+            Text(L.t("Destination"), color = c.sub, fontSize = 13.sp)
             Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -1187,14 +1192,14 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
             val sel = i == engine.active
             val label = L.t(if (r.mine.isNotBlank()) "Your route" else if (i == fastest) "Fastest" else if (rs[i].mainRoads) "Main roads" else if (rs[i].simpler) "Simplest" else if (i == shortest) "Shortest" else "Alternative")
             Column(Modifier.weight(1f).inset(18.dp, if (sel) c.accent else null).carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
                 Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("${Geo.fmtDist(r.len, engine.imperial)} · ${L.t("arrive {0}", fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))}", color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${Geo.fmtDist(r.len, engine.imperial)} · ${L.t("arrive {0}", fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))}", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val via = viaOf(r)
                 val delayMin = Math.round(r.delay / 60.0).toInt()
                 val mine = mineLine(rs, r)
                 Text(mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays"),
-                    color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 cost(r)
                 LorryBadge(r)
                 if (i == engine.active) LorryCheck(engine, r)
@@ -1207,7 +1212,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(L.t(if (engine.demoNext && !carDrivingOnly) "Start demo drive" else if (side) "Start" else "Start navigation"), color = Color.White, fontSize = if (side) 15.sp else 17.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (autoStart && !engine.voiceHold) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * countdownSeconds).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+                Text(if (autoStart && !engine.voiceHold) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * countdownSeconds).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
             }
         }
@@ -1238,7 +1243,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
         if (withWeather && !carDrivingOnly && engine.routeWx.isNotEmpty()) {
             val fahr = isImperial(engine.prefs)
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(L.t("Weather on route"), color = c.sub, fontSize = 12.sp, maxLines = 1)
+                Text(L.t("Weather on route"), color = c.sub, fontSize = 13.sp, maxLines = 1)
                 engine.routeWx.take(3).forEach { w ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.Icon(wxIcon(w.code), null, tint = wxTint(w.code), modifier = Modifier.size(18.dp))
@@ -1274,12 +1279,12 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
                 Column(Modifier.fillMaxWidth().inset(14.dp, if (sel) c.accent else null).carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = 10.dp, vertical = 5.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(Geo.fmtDur(r.time), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("${Geo.fmtDist(r.len, engine.imperial)} · ${fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong()))}", color = c.sub, fontSize = 12.sp, maxLines = 1,
+                        Text("${Geo.fmtDist(r.len, engine.imperial)} · ${fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong()))}", color = c.sub, fontSize = 13.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
                     }
                     val mine = mineLine(rs, r)
                     Text(mine ?: (label + " · " + (if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays"))),
-                        color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else if (sel) c.accent else c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else if (sel) c.accent else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // (just the chosen route's, so the list doesn't grow past a short screen)
                     if (sel) cost(r)
                     LorryBadge(r)
@@ -1332,27 +1337,29 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
  * and ⋯ (the rest, and Saved & recent, are in Places).
  */
 @Composable
-private fun CarChipsCompact(engine: NavEngine, actions: CarActions) {
+private fun CarChipsCompact(engine: NavEngine, actions: CarActions, bar: @Composable () -> Unit) {
     val c = LocalVw.current
     val home = engine.places.slot("home"); val work = engine.places.slot("work")
     // (capped: five of them share one row of a short screen)
     val bs = carButtonScale(engine).coerceAtMost(1.25f)
     LaunchedEffect(Unit) { while (true) { engine.refreshSlotTimes(); kotlinx.coroutines.delay(60_000) } }
     @Composable fun pill(id: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, label: String, place: com.headunit.launcher.Place?, mins: Int?) {
-        Row(Modifier.height(38.dp).panel(6.dp, RoundedCornerShape(19.dp), carQuickSurface(c)).carTap(id) { if (place != null) engine.startRoute(place) else { engine.pendingSave = id; actions.search() } }
+        Row(Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(carQuickTile(c)).carTap(id) { if (place != null) engine.startRoute(place) else { engine.pendingSave = id; actions.search() } }
             .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
             Text(if (place == null) L.t(if (id == "work") "Set work" else "Set home") else label, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
-            if (place != null && mins != null && mins > 0) Text(Geo.fmtDur(mins * 60.0), color = c.sub, fontSize = 14.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+            if (place != null && mins != null && mins > 0) Text(Geo.fmtDur(mins * 60.0), color = carSlotTint(engine, id, c), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
         }
     }
     @Composable fun round(id: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, act: () -> Unit) {
-        Box(Modifier.size(40.dp * bs).panel(6.dp, androidx.compose.foundation.shape.CircleShape, carQuickSurface(c)).carTap(id, act), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp * bs).clip(androidx.compose.foundation.shape.CircleShape).background(carQuickTile(c)).carTap(id, act), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp * bs))
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // (one panel: the search bar, Home / Work and the round buttons, flat inside it)
+    Column(Modifier.panel(10.dp, RoundedCornerShape(Look.CARD), carQuickSurface(c)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        bar()
         // (each can be left off: Settings > Android Auto, or the car's own settings)
         val showHome = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val showWork = engine.prefs.b(PreferenceKeys.WORK_BTN, true)
         if (showHome || showWork) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1368,7 +1375,7 @@ private fun CarChipsCompact(engine: NavEngine, actions: CarActions) {
 }
 
 @Composable
-private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.compose.ui.unit.Dp) {
+private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.compose.ui.unit.Dp, bar: @Composable () -> Unit) {
     val c = LocalVw.current
     val home = engine.places.slot("home"); val work = engine.places.slot("work")
     // the drive times (the engine throttles this itself: online only, every 10 minutes or after moving 3 km)
@@ -1382,19 +1389,21 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
             here != null -> Geo.fmtDist(Geo.dist(here, place.pos), engine.imperial)
             else -> place.sub
         }
-        Row(m.height(58.dp).panel(6.dp, RoundedCornerShape(20.dp), carQuickSurface(c)).carTap(id) { if (place != null) engine.startRoute(place) else { engine.pendingSave = id; actions.search() } }
+        Row(m.height(58.dp).clip(RoundedCornerShape(Look.TILE)).background(carQuickTile(c)).carTap(id) { if (place != null) engine.startRoute(place) else { engine.pendingSave = id; actions.search() } }
             .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Text(if (place == null) L.t(if (id == "work") "Set work" else "Set home") else label, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // (the drive time in the traffic's colour: green clear, orange held up)
+                val timed = place != null && mins != null && mins > 0
+                Text(sub, color = if (timed) carSlotTint(engine, id, c) else c.sub, fontSize = 13.sp, fontWeight = if (timed) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
     @Composable fun find(kind: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, sz: androidx.compose.ui.unit.Dp) {
-        Box(Modifier.size(sz).panel(6.dp, androidx.compose.foundation.shape.CircleShape, carQuickSurface(c)).carTap("n-$kind") { actions.nearby(kind) }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(sz).clip(androidx.compose.foundation.shape.CircleShape).background(carQuickTile(c)).carTap("n-$kind") { actions.nearby(kind) }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(sz * 0.48f))
         }
     }
@@ -1416,7 +1425,10 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
         val dens = LocalDensity.current
         var fixedPx by remember { mutableStateOf(0) }
         var predPx by remember { mutableStateOf(0) }
-        Column(Modifier.fillMaxWidth().onSizeChanged { fixedPx = it.height }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // (one panel: the search bar, Home / Work / saved places and the round buttons, flat inside it; measured with the bar)
+        Column(Modifier.fillMaxWidth().onSizeChanged { fixedPx = it.height }.panel(10.dp, RoundedCornerShape(Look.CARD), carQuickSurface(c)).padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        bar()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fixed = (if (showHome) 1 else 0) + (if (showWork) 1 else 0)
             val allW = 50.dp
@@ -1427,11 +1439,11 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
                 if (showHome) tile("home", androidx.compose.material.icons.Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, engine.slotMins["home"], Modifier.weight(1f))
                 if (showWork) tile("work", androidx.compose.material.icons.Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work, engine.slotMins["work"], Modifier.weight(1f))
                 for ((i, sp) in shownSaved.withIndex()) tile("row-$i", androidx.compose.material.icons.Icons.Rounded.Star, Warn, sp.first, sp.second, null, Modifier.weight(1f))
-                if (savedRow.size > shownSaved.size) Box(Modifier.width(allW).height(58.dp).panel(6.dp, RoundedCornerShape(20.dp), carQuickSurface(c)).carTap("row-all") { actions.places() },
+                if (savedRow.size > shownSaved.size) Box(Modifier.width(allW).height(58.dp).clip(RoundedCornerShape(Look.TILE)).background(carQuickTile(c)).carTap("row-all") { actions.places() },
                     contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.MoreHoriz, null, tint = c.accent, modifier = Modifier.size(22.dp))
-                        Text(L.t("All"), color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(L.t("All"), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -1462,7 +1474,7 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
         val headH = with(dens) { 24.dp + maxOf(22.dp, 19.sp.toDp()) }
         val fitRows = ((left - 10.dp - headH) / rowH).toInt().coerceIn(0, if (pr != null) 2 else 3)
         if (pr != null) Row(
-            Modifier.fillMaxWidth().onSizeChanged { predPx = it.height }.clip(RoundedCornerShape(22.dp)).background(GmGreen).carTap("predict") { engine.startRoute(pr.place) }.padding(horizontal = 16.dp, vertical = 11.dp),
+            Modifier.fillMaxWidth().onSizeChanged { predPx = it.height }.clip(Look.CardShape).background(GmGreen).carTap("predict") { engine.startRoute(pr.place) }.padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Icon(when (pr.title) { "Home" -> androidx.compose.material.icons.Icons.Rounded.Home; "Work" -> androidx.compose.material.icons.Icons.Rounded.Work
@@ -1471,7 +1483,7 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
                 Text(listOfNotNull(L.t(pr.title), if (pr.mins >= 0) Geo.fmtDur(pr.mins * 60.0) else null, L.t(pr.note).ifBlank { null }).joinToString(" · "),
                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val arrive = if (pr.mins >= 0) L.t("Arrive about ") + com.headunit.launcher.Clock.hm(System.currentTimeMillis() + pr.mins * 60_000L) else pr.place.sub
-                Text(arrive, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(arrive, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(L.t("Go"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -1482,9 +1494,9 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
         }
         val listRows = fitRows
         // (folded away with the arrow in the search bar)
-        if (engine.prefs.b(PreferenceKeys.QUICKLIST, true) && recents.isNotEmpty() && listRows > 0) Column(Modifier.fillMaxWidth().panel(10.dp, RoundedCornerShape(24.dp), carQuickSurface(c)).padding(vertical = 2.dp)) {
+        if (engine.prefs.b(PreferenceKeys.QUICKLIST, true) && recents.isNotEmpty() && listRows > 0) Column(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, carQuickSurface(c)).padding(vertical = 2.dp)) {
             Row(Modifier.fillMaxWidth().carTap("saved") { actions.places() }.padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(L.t("Recent").uppercase(), color = c.sub, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                Text(L.t("Recent").uppercase(), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
                 Text(L.t("Open"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             for ((i, p) in recents.take(listRows).withIndex()) {

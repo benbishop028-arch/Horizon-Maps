@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.LocalCafe
@@ -89,13 +88,14 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
     val btn = if (small) 40.dp else 46.dp
     fun change(l: List<Place>) { CarStops.draft = l }
     // (solid even with glass panels on: it's a list to read, over most of the map)
-    Column(modifier.panel(12.dp, RoundedCornerShape(24.dp), c.surface.copy(alpha = 1f)).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.panel(12.dp, Look.PanelShape, c.surface.copy(alpha = 1f)).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // the title, and the round ✕ in the corner, as the app's panels
         Row(Modifier.fillMaxWidth().height(if (small) 44.dp else 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(btn).clip(CircleShape).carTap("stp-back") { actions.closeSearch() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text, modifier = Modifier.size(26.dp))
-            }
             Text(L.t("Stops on the way"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Box(Modifier.size(btn).clip(CircleShape).background(c.tile).carTap("stp-back") { actions.closeSearch() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, L.t("Close"), tint = c.text, modifier = Modifier.size(24.dp))
+            }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             if (stops.isEmpty()) item {
@@ -204,7 +204,7 @@ private fun StopPill(id: String, text: String, fill: Color, fg: Color, modifier:
 @Composable
 internal fun CarChooseCard(engine: NavEngine, p: Place, modifier: Modifier = Modifier) {
     val c = LocalVw.current
-    Column(modifier.widthIn(max = 460.dp).panel(12.dp, RoundedCornerShape(24.dp), c.surface.copy(alpha = 1f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.widthIn(max = 460.dp).panel(12.dp, Look.CardShape, c.surface.copy(alpha = 1f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(p.name, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         StopPill("ch-stop", L.t("Add as a stop"), c.accent, Color.White, Modifier.fillMaxWidth()) { engine.chooseStop() }

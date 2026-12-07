@@ -1,7 +1,6 @@
 package com.headunit.launcher.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,12 +53,12 @@ object CarReportCard {
 internal fun CarReportPanel(engine: NavEngine, modifier: Modifier = Modifier) {
     val c = LocalVw.current
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(8000); CarReportCard.open = false }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.CardShape
     fun send(kind: String) { engine.report(kind); CarReportCard.open = false }
-    Column(modifier.width(280.dp).panel(8.dp, shape, c.surface).border(1.dp, c.line, shape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.width(280.dp).panel(8.dp, shape, c.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L.t("Report here"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-            Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.line).carTap("report-x") { CarReportCard.open = false }, contentAlignment = Alignment.Center) {
+            Text(L.t("Report here"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.tile).carTap("report-x") { CarReportCard.open = false }, contentAlignment = Alignment.Center) {
                 Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(20.dp))
             }
         }

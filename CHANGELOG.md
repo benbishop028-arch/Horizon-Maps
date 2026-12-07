@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Roadworks and Road closed reports: two new buttons in the report panel, on the phone, the head unit and Android Auto
 
 ### Improved
+- Android Auto matches the app: with no route, the search bar, Home and Work and the round buttons sit together in one panel, no bigger than before, and Home and Work show their drive time in green when the road is clear or orange when there are hold-ups. Search, Stops and Settings have the same rounded corners as the app, a round close button and places as tiles with a Go button, and small writing is a little bigger. The trip card is the same size as before
 - The cards on the map (trip card, average speed check, planned trip, map updates, the suggestion and resume cards, recent places and search results) now have the same rounded corners as the turn card, and the green suggestion cards have one soft shadow like the rest
 - Settings, setup and what's new match the rest of the app: bigger titles and a taller search box in Settings, taller rows with bigger writing, readable section headings, cards without outlines, and setup's Next as a big button across the bottom with Back under it
 - Pop-ups look the same everywhere: the same rounded corners as the panels, a picture at the top, a bigger title, and the main action as a big button across the bottom with Cancel under it (Add a place, Set Home and Work, Arrive by, Save this route, the Mapbox key and others)
