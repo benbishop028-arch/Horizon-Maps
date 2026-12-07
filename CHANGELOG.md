@@ -30,6 +30,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Moonlight on the TomTom and OpenStreetMap maps: Moonlight at night and Moon strength (Settings > Light & 3D) now work there too. A pale blue light from the moon lights one side of each building and casts long soft shadows, with the night colours kept as they are
 
 ### Fixed
+- Petrol stations, chargers and car parks: tapping their round icons on the map now opens the place card, as other places do, with the price of your fuel where the app can get it (the UK with Fuel Finder, and France, Austria, Italy, Spain, Germany and parts of Australia) and a charger's plugs or a car park's details from OpenStreetMap
 - Speed cameras zoomed out: the camera signs showed over whole counties when zoomed right out, covering the map. They now show from town level in, like the other road signs
 - Settings kept jumping: changing Text and button size or Text size made the page jump up or down, so you lost your place. It now stays where you were
 - Moonlight at night: with "Sun in its real place" on, Moonlight did nothing while the real moon was down (most evenings around a new moon). Now there's always a moon with Moonlight on: from where the real one is when it's up, otherwise a low moon in the south-west

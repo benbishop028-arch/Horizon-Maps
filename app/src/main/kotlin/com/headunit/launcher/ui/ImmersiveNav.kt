@@ -504,7 +504,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                                     NoticeStack(Int.MAX_VALUE, { n -> L.t("{0} more", n) }, onMore = {},
                                         notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { DepartureNudge(engine) }, { SheetGlance(engine) },
                                             { AppUpdateCard(engine) }, { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
-                                    ImmQuick(engine, showSaved = false, listAlways = true, parked = false)
+                                    ImmQuick(engine, showSaved = true, listAlways = true, parked = false)
                                 }
                             }
                         }
@@ -1027,7 +1027,15 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null) {
             val atEnd = speedOnCardSide && speedAt == "left"
             val placesAlign = if (speedOnCardSide) (if (atEnd) Alignment.BottomEnd else Alignment.BottomStart) else side(Alignment.BottomStart)
-            Box(Modifier.align(placesAlign).padding(16.dp).widthIn(max = screenW * 0.62f)) { PlaceChips(engine) { try { focus.requestFocus() } catch (_: Exception) {} } }
+            // (your arrow is kept above them, with room for the road name under it at its size in Settings, so the two never overlap)
+            val roadK = engine.prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { engine.idleBottomCover = 0.0 } }
+            Box(Modifier.align(placesAlign).onGloballyPositioned {
+                if (boxH > 0f) {
+                    val cv = ((boxH - it.boundsInParent().top + with(dens) { (26.dp * roadK).toPx() }) / boxH).toDouble().coerceIn(0.0, 0.5)
+                    if (kotlin.math.abs(cv - engine.idleBottomCover) > 0.005) engine.idleBottomCover = cv
+                }
+            }.padding(16.dp).widthIn(max = screenW * 0.62f)) { PlaceChips(engine) { try { focus.requestFocus() } catch (_: Exception) {} } }
         }
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)

@@ -214,7 +214,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val s = mbMap.pixelForCoordinate(p)
                 val pt = android.graphics.PointF(s.x.toFloat(), s.y.toFloat())
                 val handled = tapAt(pt)
-                if (!handled) classicPoiTap(pt)
+                if (!handled) { iconPoiTap(pt); classicPoiTap(pt) }
                 handled
             } catch (e: Throwable) { false }
         }
@@ -1209,7 +1209,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Told the traffic lights on the route each time they change (the engine zooms in as you come up to one). */
     var onRouteSignals: ((List<LL>) -> Unit)? = null
     /** A place on Mapbox's map you tapped (its name and spot): holding on it then routes there by name. */
-    var onPoiTap: ((String, LL) -> Unit)? = null
+    var onPoiTap: ((String, LL, String) -> Unit)? = null
 
     /**
      * Mapbox's HD roads (lane markings, turn arrows, 3D overpasses). Where Mapbox thinks it has them it hides its ordinary roads,
@@ -1991,9 +1991,29 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 }
                 if (n == null) continue
                 val g = f.geometry() as? com.mapbox.geojson.Point ?: continue
-                onPoiTap?.invoke(n, LL(g.latitude(), g.longitude()))
+                onPoiTap?.invoke(n, LL(g.latitude(), g.longitude()), "")
                 return@query
             }
+        }
+    }
+
+    /**
+     * One of the app's own petrol station, charger or car park icons tapped ([installPoiIcons]): its place card, with the price or
+     * plugs when they can be found. They sit over the map's own place labels, so Mapbox's tap on a place never saw them. A place
+     * with no name in the map's data goes by its kind.
+     */
+    private fun iconPoiTap(sp: android.graphics.PointF) {
+        val st = style ?: return
+        if (!(poiFuel || poiEv || poiPark)) return
+        if (try { !st.styleLayerExists("dl-poi-icons") } catch (e: Throwable) { true }) return
+        val r = 22f * mapView.resources.displayMetrics.density
+        query(RectF(sp.x - r, sp.y - r, sp.x + r, sp.y + r), listOf("dl-poi-icons"), 1500L) { list ->
+            val f = list?.firstOrNull() ?: return@query
+            val g = f.geometry() as? com.mapbox.geojson.Point ?: return@query
+            val n = try { f.getStringProperty("name") } catch (e: Throwable) { null }
+            val maki = try { f.getStringProperty("maki") } catch (e: Throwable) { null } ?: ""
+            val name = if (!n.isNullOrBlank()) n else when (maki) { "fuel" -> L.t("Fuel"); "charging-station" -> L.t("Charger"); else -> L.t("Car park") }
+            onPoiTap?.invoke(name, LL(g.latitude(), g.longitude()), if (maki == "fuel") "fuel" else if (maki == "charging-station") "ev" else "park")
         }
     }
 
@@ -2018,7 +2038,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 try {
                     val g = f.geometry
                     val n = try { f.name } catch (e: Throwable) { null }
-                    if (!n.isNullOrBlank()) onPoiTap?.invoke(n, LL(g.latitude(), g.longitude()))
+                    if (!n.isNullOrBlank()) onPoiTap?.invoke(n, LL(g.latitude(), g.longitude()), "")
                 } catch (e: Throwable) { android.util.Log.w("MapBinding", "place tap: ${e.message}") }
                 false
             })

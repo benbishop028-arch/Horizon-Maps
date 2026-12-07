@@ -917,10 +917,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.onAlprTap = { who -> toast(L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), 3500) }
         map.onReportTap = { p -> reportAt(p)?.let { r -> showReportCard(r) } }
         // a shop or business tapped on the map: its preview card (it used to only say to hold on it)
-        map.onPoiTap = { name, p ->
-            tappedPoi = name to p; tappedAt = android.os.SystemClock.uptimeMillis()
-            if (prefs.b(PreferenceKeys.WHATS_HERE, true)) showHere(Place(name, "", p))
+        map.onPoiTap = { name, p, kind ->
+            // (one of the app's own fuel / charger / car park icons can sit on the map's own label for the same place, and both
+            // report the tap: the card opens once)
+            val tapNow = android.os.SystemClock.uptimeMillis()
+            // (the app's icon says what kind of place it is, so it still opens the card if the map's own label got there first)
+            val again = tappedPoi?.let { (_, q) -> tapNow - tappedAt < 800L && Geo.dist(q, p) < 80.0 } == true && (kind.isEmpty() || tappedKind.isNotEmpty())
+            if (!again) {
+            tappedPoi = name to p; tappedAt = tapNow; tappedKind = kind
+            if (prefs.b(PreferenceKeys.WHATS_HERE, true)) showHere(Place(name, "", p), kind)
             else toast(L.t(if (route != null) "{0}: hold on it to add it as a stop" else "{0}: hold on it to go there", name), 3000)
+            }
         }
         // (with "all locations" open the map stays where it's moved, and "Search this area" shows)
         map.onUserGesture = {
@@ -1426,6 +1433,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The last place tapped on Mapbox's map (name and spot), and when. */
     private var tappedPoi: Pair<String, LL>? = null
     private var tappedAt = 0L
+    private var tappedKind = ""
 
     /** With no signal, Mapbox's map has started missing pieces (an area it hasn't stored): the pack's map is used until signal returns. */
     @Volatile private var mapboxGaps = false
@@ -5625,6 +5633,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var bottomCover = 0.0
     /** Extra bottom coverage from a temporary alert popup, so the locator rises above it while visible. */
     var popupCover = 0.0
+    /**
+     * A wide screen with no route: the share of the screen height taken by your saved places along the bottom, with room for the road
+     * name under your arrow. Your arrow is kept above it, so the road name never ends up behind the places (0 when they aren't shown).
+     */
+    var idleBottomCover = 0.0
     private var coverBeforePopup = 0.0
     private var leftBeforePopup = 0.0
     /** Portrait layout is known before the first trip-card measurement completes. */
@@ -6065,6 +6078,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (popupCover <= 0.0) coverBeforePopup = bottomCover
         val combinedCover = ((if (popupCover > 0.0) max(bottomCover, coverBeforePopup) else bottomCover) + popupCover).coerceIn(0.0, 0.85)
         if (combinedCover > 0.0) pad = minOf(pad, 2.0 * (1.0 - combinedCover - 0.09) - 1.0).coerceAtLeast(0.0)
+        // (not on a route, on a wide screen: your arrow and the road name under it kept above your saved places along the bottom)
+        if (!navigating && !isCar && idleBottomCover > 0.0) pad = minOf(pad, 2.0 * (1.0 - idleBottomCover.coerceAtMost(0.5) - 0.09) - 1.0).coerceAtLeast(0.0)
         // (on a walk or ride, slow or standing, the map turns with the compass as well: it stood still while only the arrow turned)
         tBMode = if (northUp) 0 else if (navigating || sp > 2.0 || faceHead != null) 1 else 2
         // stopped for 30 s (lights, a queue): a flat top-down view of the traffic round you, back to normal as soon as you move.
@@ -6907,7 +6922,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * OpenStreetMap (hours, phone, website, plugs), the drive there and a petrol station's price. Everything is free: the drive
      * comes from the downloaded map when there is one, or one route request otherwise.
      */
-    fun showHere(place: Place) {
+    fun showHere(place: Place, kind: String = "") {
         val p = place.pos
         val dist = fix?.pos?.let { Geo.dist(it, p) } ?: -1.0
         here = HereCard(place, true, distM = dist)
@@ -6915,7 +6930,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!isCar && route == null) { following = false; focusPlace = p; focusUntil = android.os.SystemClock.uptimeMillis() + 4_000L; requestFocus() }
         scope.launch {
             val token = mbToken
-            val dropped = place.name == "Dropped pin" || place.name == L.t("Dropped pin")
+            // (a station, charger or car park with no name on the map goes by its kind: its details are then looked up by where it is)
+            val dropped = place.name == "Dropped pin" || place.name == L.t("Dropped pin") ||
+                (kind.isNotEmpty() && place.name in listOf(L.t("Fuel"), L.t("Charger"), L.t("Car park")))
             val infoJob = async(Dispatchers.IO) { try { if (token.isNotBlank() && online()) MapboxRest.whatsHere(token, p) else null } catch (e: Exception) { null } }
             val limJob = async(Dispatchers.IO) { try { Overpass.speedLimit(p) } catch (e: Exception) { null } }
             val detJob = async(Dispatchers.IO) { try { if (online()) PlaceInfo.lookup(p, if (dropped) "" else place.name) else null } catch (e: Exception) { null } }
@@ -6932,7 +6949,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             here = card(null, -1.0, "")
             val det = detJob.await()
             if (here?.place !== place) return@launch
-            val price = if (det?.kind == "fuel") withContext(Dispatchers.IO) { try { fuelPriceAt(p) } catch (e: Exception) { "" } } else ""
+            // ([kind]: tapped on the app's own petrol station icon, so its price is looked for even when its details can't be found)
+            val price = if (det?.kind == "fuel" || kind == "fuel") withContext(Dispatchers.IO) { try { fuelPriceAt(p) } catch (e: Exception) { "" } } else ""
             here = card(det, -1.0, price)
             val eta = etaJob.await()
             if (here?.place !== place) return@launch
@@ -6949,13 +6967,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return netRoutes(from, to, false, 0L, emptyList(), -1.0, true).firstOrNull()?.time ?: -1.0
     }
 
-    /** A petrol station's price for your fuel at [p] (Fuel Finder in the UK), formatted, or "". */
+    /**
+     * A petrol station's price for your fuel at [p], formatted, or "": Fuel Finder in the UK, and outside it the country's own price
+     * service where the app has one (the same ones the fuel search uses). Network work: call it off the main thread.
+     */
     private fun fuelPriceAt(p: LL): String {
         val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
-        if (fuel == "EV" || !FuelFinder.configured(prefs)) return ""
-        val st = FuelFinder.stations(ctx).filter { Geo.dist(it.pos, p) < 120.0 }.minByOrNull { Geo.dist(it.pos, p) } ?: return ""
-        val pr = FuelFinder.priceOf(ctx, st.id, fuel) ?: return ""
-        return L.t(FuelFinder.fuelName(fuel)) + " " + fmtFuelPrice(pr.pence, "p")
+        if (fuel == "EV") return ""
+        if (FuelFinder.configured(prefs)) {
+            FuelFinder.stations(ctx).filter { Geo.dist(it.pos, p) < 120.0 }.minByOrNull { Geo.dist(it.pos, p) }?.let { st ->
+                FuelFinder.priceOf(ctx, st.id, fuel)?.let { pr -> return L.t(FuelFinder.fuelName(fuel)) + " " + fmtFuelPrice(pr.pence, "p") }
+            }
+        }
+        val cc = detectedCountry.uppercase()
+        if (cc == "GB" || !EuFuel.supported(cc, prefs) || !EuFuel.hasFuel(cc, fuel) || !online()) return ""
+        val st = EuFuel.near(cc, prefs, p, 1, fuel).filter { Geo.dist(it.pos, p) < 150.0 }.minByOrNull { Geo.dist(it.pos, p) } ?: return ""
+        return L.t(FuelFinder.fuelName(fuel)) + " " + fmtFuelPrice(st.cents, EuFuel.unit(cc))
     }
 
     /** "On my way to …, arriving about 10:42 (24 min)" with a map link to the destination, to send from the trip card (#213). */
