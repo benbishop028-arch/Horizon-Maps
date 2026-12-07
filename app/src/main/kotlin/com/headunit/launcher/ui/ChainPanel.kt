@@ -120,7 +120,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
     val c = LocalVw.current
     val view = engine.chain
     // (solid: the map's labels and pins showed through the list's text)
-    Column(modifier.clip(RoundedCornerShape(28.dp)).background(c.surface.copy(alpha = 1f)).padding(16.dp)) {
+    Column(modifier.clip(Look.PanelShape).background(c.surface.copy(alpha = 1f)).padding(Look.PAD)) {
         if (view == null) {
             Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ChainBlue) }
             return@Column
@@ -128,24 +128,20 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
         val sample = view.spots.first().place
         // (opened from Add a stop: the arrow goes back to it, with the map back on you; the ✕ closes both)
         val fromStops = view.forStop && engine.stopsEditor
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (fromStops) Box(Modifier.padding(end = 10.dp).size(42.dp).clip(CircleShape).background(c.tile).clickable { engine.closeChain(back = true) }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text)
-            }
-            PlaceLogo(sample, 46.dp) {
-                Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335)) }
-            }
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(if (view.forStop) L.t("Add a stop: {0}", view.name) else view.name, color = c.text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // (petrol stations with prices: which fuel the prices are for)
-                val priced = view.forStop && view.spots.any { it.price != null }
-                val fuelName = if (priced) " · " + com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(com.headunit.launcher.PreferenceKeys.FUEL_TYPE, "E10")) else ""
-                Text(if (view.forStop) L.t("{0} along your route", view.spots.size) + fuelName else L.t(if (engine.imperial) "{0} within 10 miles" else "{0} within 15 km", view.spots.size), color = c.sub, fontSize = 13.sp)
-            }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(c.tile).clickable { engine.closeChain(back = true); if (fromStops) engine.stopsEditor = false }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, L.t("Close"), tint = c.text)
-            }
-        }
+        // (petrol stations with prices: which fuel the prices are for)
+        val priced = view.forStop && view.spots.any { it.price != null }
+        val fuelName = if (priced) " · " + com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(com.headunit.launcher.PreferenceKeys.FUEL_TYPE, "E10")) else ""
+        LookHeader(
+            if (view.forStop) L.t("Add a stop: {0}", view.name) else view.name,
+            if (view.forStop) L.t("{0} along your route", view.spots.size) + fuelName else L.t(if (engine.imperial) "{0} within 10 miles" else "{0} within 15 km", view.spots.size),
+            { engine.closeChain(back = true); if (fromStops) engine.stopsEditor = false },
+            lead = {
+                if (fromStops) LookRoundButton({ engine.closeChain(back = true) }, L.t("Back")) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text) }
+                PlaceLogo(sample, 46.dp) {
+                    Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335)) }
+                }
+            },
+        )
         // the order: Quickest (drive time now), Nearest, On my route (while driving somewhere)
         // (adding a stop: least detour, soonest along the way, nearest to you)
         val sorts = if (view.forStop) listOfNotNull("route" to L.t("Least detour"), if (view.spots.any { it.price != null }) "cheap" to L.t("Cheapest") else null,

@@ -730,28 +730,28 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
     val sel = engine.nearbySel
     LaunchedEffect(sel) { if (sel >= 0) try { listState.animateScrollToItem(sel) } catch (_: Exception) { } }
     val box = if (sheet) Modifier.fillMaxWidth()
-        .panel(12.dp, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), c.surface)
+        .panel(12.dp, Look.SheetShape, c.surface)
         .pointerInput(Unit) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
                 if (dragged < -40f) tall = true else if (dragged > 40f) tall = false
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
-        .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-        else Modifier.floating(24.dp).padding(14.dp)
+        .navigationBarsPadding().padding(start = Look.PAD, end = Look.PAD, bottom = 14.dp)
+        else Modifier.floating(Look.PANEL).padding(Look.PAD)
     Column(box) {
         if (sheet) Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = !tall }, contentAlignment = Alignment.Center) {
-            Box(Modifier.width(40.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.line))
+            LookHandle()
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // in one of your folders: ‹ goes back to the folders
-            val nk = engine.nearbyKind
-            if (nk != null && nk.contains(':')) Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.accent,
-                modifier = Modifier.padding(end = 8.dp).size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { engine.loadNearby(nk.substringBefore(':'), false) }.padding(6.dp))
-            IconBadge(if (nk != null && nk.contains(':')) Icons.Rounded.FolderOpen else nearbyIcon(nk), c.accent, Modifier.padding(end = 12.dp), 36.dp)
-            Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        // in one of your folders: ‹ goes back to the folders
+        val nk = engine.nearbyKind
+        LookHeader(title, null, { engine.clearNearby(back = true) }, lead = {
+            if (nk != null && nk.contains(':')) LookRoundButton({ engine.loadNearby(nk.substringBefore(':'), false) }, L.t("Back")) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text, modifier = Modifier.size(22.dp))
+            }
+            IconBadge(if (nk != null && nk.contains(':')) Icons.Rounded.FolderOpen else nearbyIcon(nk), c.accent, Modifier, 36.dp)
+        }) {
             if (engine.nearbyBusy) CircularProgressIndicator(Modifier.size(18.dp), color = c.accent, strokeWidth = 2.dp)
-            Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.padding(start = 12.dp).size(22.dp).clickable { engine.clearNearby(back = true) })
         }
         if (engine.nearbyKind == "charging") engine.chargerFilterText().takeIf { it.isNotEmpty() }?.let { ft ->
             Text(L.t("Filter: {0}", ft), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,

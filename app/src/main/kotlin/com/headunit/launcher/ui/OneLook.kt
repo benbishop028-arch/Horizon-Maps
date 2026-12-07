@@ -1,0 +1,84 @@
+package com.headunit.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.headunit.launcher.L
+
+/**
+ * The one look every panel shares (so the app feels made as one, not put together from bits): one set of corner sizes, the same
+ * spacing, one header with the same round ✕, and the same grab handle on sheets. Use these rather than picking new numbers.
+ */
+object Look {
+    /** Big panels and sheets (map options, routes, stops, the report menu...): their corners. */
+    val PANEL = 28.dp
+    /** Cards that sit on the map (turn card, place card on a head unit, small route cards). */
+    val CARD = 20.dp
+    /** Rows, tiles and fields inside a panel. */
+    val TILE = 14.dp
+    /** Inside every panel, and between its parts. */
+    val PAD = 18.dp
+    val GAP = 14.dp
+    /** The round ✕ (and any round header button). */
+    val HEAD_BTN = 44.dp
+    val PanelShape = RoundedCornerShape(PANEL)
+    val SheetShape = RoundedCornerShape(topStart = PANEL, topEnd = PANEL)
+    val CardShape = RoundedCornerShape(CARD)
+    val TileShape = RoundedCornerShape(TILE)
+}
+
+/** The round header button: the ✕ by default. [carTag]: on the car screen, taps come through Android Auto. */
+@Composable
+internal fun LookRoundButton(onClick: () -> Unit, desc: String = L.t("Close"), carTag: String? = null, car: Boolean = false,
+                             content: @Composable () -> Unit = { Icon(Icons.Rounded.Close, desc, tint = LocalVw.current.text, modifier = Modifier.size(22.dp)) }) {
+    val c = LocalVw.current
+    Box(Modifier.size(Look.HEAD_BTN).clip(CircleShape).background(c.tile).pressClick(onClick)
+        .then(if (car && carTag != null) Modifier.carTap(carTag, onClick) else Modifier), contentAlignment = Alignment.Center) { content() }
+}
+
+/**
+ * A panel's header: an optional picture on the left, the title (20, bold) with an optional grey line under it, any extra buttons,
+ * then the round ✕ at the end ([onClose] null: none).
+ */
+@Composable
+internal fun LookHeader(title: String, sub: String? = null, onClose: (() -> Unit)? = null, modifier: Modifier = Modifier,
+                        closeTag: String? = null, car: Boolean = false, lead: (@Composable () -> Unit)? = null,
+                        trailing: @Composable RowScope.() -> Unit = {}) {
+    val c = LocalVw.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (lead != null) lead()
+        Column(Modifier.weight(1f)) {
+            Text(title, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
+        trailing()
+        if (onClose != null) LookRoundButton(onClose, carTag = closeTag, car = car)
+    }
+}
+
+/** The grab handle at the top of a sheet that comes up from the bottom. */
+@Composable
+internal fun LookHandle(modifier: Modifier = Modifier) {
+    Box(modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(LocalVw.current.line))
+}

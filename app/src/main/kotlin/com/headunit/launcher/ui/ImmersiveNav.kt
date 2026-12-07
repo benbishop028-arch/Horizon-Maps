@@ -1110,7 +1110,7 @@ private fun ReportFab(open: Boolean, size: Dp, onClick: () -> Unit) {
 @Composable
 private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () -> Unit) {
     val c = LocalVw.current
-    val shape = RoundedCornerShape(28.dp)
+    val shape = Look.PanelShape
     val disc = if (big) 64.dp else 52.dp
     val discPx = with(LocalDensity.current) { disc.roundToPx() }
     // (made once while the menu is open: eight small pictures)
@@ -1119,22 +1119,15 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
     Column(
         Modifier.fillMaxWidth().panel(12.dp, shape, c.panel).border(1.dp, c.line, shape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .verticalScroll(rememberScrollState()).padding(Look.PAD),
+        verticalArrangement = Arrangement.spacedBy(Look.GAP),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFFFB15C)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Campaign, null, tint = Color(0xFF3A1D00), modifier = Modifier.size(24.dp))
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(L.t("What do you see?"), color = c.text, fontSize = if (big) 24.sp else 21.sp, fontWeight = FontWeight.Bold)
-                ReportWhere(engine)
-            }
-            ImmIcon(Icons.Rounded.Close, close, size = 48.dp, desc = L.t("Close"))
-        }
+        // (the road is read here: the menu is only open for a moment, so its changes redrawing it cost nothing)
+        val road = engine.roadNow
+        LookHeader(L.t("What do you see?"), if (road.isNotBlank()) L.t("Here on {0}", road) else L.t("Here, where you are"), close)
         for (row in com.headunit.launcher.ReportArt.MENU.indices.chunked(4)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (i in row) Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(c.tile).border(1.dp, c.line, RoundedCornerShape(20.dp))
+                Modifier.weight(1f).clip(Look.TileShape).background(c.tile).border(1.dp, c.line, Look.TileShape)
                     .pressClick { engine.report(com.headunit.launcher.ReportArt.MENU[i].second); close() }
                     .padding(top = 14.dp, bottom = 12.dp, start = 4.dp, end = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1156,13 +1149,6 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
     }
 }
 
-/** "Here on <road>": reads the road itself, so its changes redraw only this line. */
-@Composable
-private fun ReportWhere(engine: NavEngine) {
-    val road = engine.roadNow
-    Text(if (road.isNotBlank()) L.t("Here on {0}", road) else L.t("Here, where you are"), color = LocalVw.current.sub, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
 /**
  * Map options: the map's look first (Standard or Satellite, Auto / Day / Night), then what's shown on it as tiles that light up when
  * on, then the trip tools, reports and things to find. In landscape on a wide screen it's twice as wide, in two columns, so nothing
@@ -1173,18 +1159,15 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
     val c = LocalVw.current
     val p = engine.prefs
     val routing = engine.route != null && !engine.previewing
-    val shape = RoundedCornerShape(28.dp)
+    val shape = Look.PanelShape
     Column(
         Modifier.fillMaxHeight().widthIn(max = if (wide) 760.dp else 410.dp).fillMaxWidth().padding(10.dp).shadow(16.dp, shape).clip(shape).background(c.panel)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+            .verticalScroll(rememberScrollState()).padding(Look.PAD),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L.t("Map options"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            ImmIcon(Icons.Rounded.Settings, onSettings, size = 42.dp, desc = L.t("Settings"))
-            Spacer(Modifier.width(8.dp))
-            ImmIcon(Icons.Rounded.Close, close, size = 42.dp, desc = L.t("Close"))
+        LookHeader(L.t("Map options"), null, close, Modifier.padding(bottom = 6.dp)) {
+            LookRoundButton(onSettings, L.t("Settings")) { Icon(Icons.Rounded.Settings, L.t("Settings"), tint = c.text, modifier = Modifier.size(22.dp)) }
         }
         val mapPart: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2904,21 +2887,16 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
     // on the car screen taps come through Android Auto (see CarTaps), not as touches on the box
     val car = engine.isCar
     // sheet: a phone held upright, where it's a solid panel along the bottom (the see-through one let the map's names show through it)
-    val boxMod = if (sheet) modifier.fillMaxWidth().panel(12.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), c.surface.copy(alpha = 1f))
-        .pointerInput(Unit) { detectTapGestures { } }.padding(top = 6.dp, bottom = 10.dp)
+    val boxMod = if (sheet) modifier.fillMaxWidth().panel(12.dp, Look.SheetShape, c.surface.copy(alpha = 1f))
+        .pointerInput(Unit) { detectTapGestures { } }.padding(top = 10.dp, bottom = 12.dp)
         // maxH: a phone held sideways, where it's no taller than the screen (the routes scroll inside it) and a little narrower
         else modifier.width(if (maxH != null) 300.dp else 340.dp).then(if (maxH != null) Modifier.heightIn(max = maxH) else Modifier)
-            .panel(10.dp, RoundedCornerShape(22.dp), c.surface).padding(vertical = 8.dp)
+            .panel(10.dp, Look.PanelShape, c.surface).padding(vertical = 14.dp)
     val picked = engine.altPicked
     Column(boxMod) {
-        if (sheet) Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 2.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.line))
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(L.t("Routes"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).pressClick { engine.closeAlternatives() }
-                .then(if (car) Modifier.carTap("alt-close") { engine.closeAlternatives() } else Modifier), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.size(22.dp))
-            }
-        }
+        if (sheet) LookHandle(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp))
+        LookHeader(L.t("Routes"), null, { engine.closeAlternatives() }, Modifier.fillMaxWidth().padding(start = Look.PAD, end = 12.dp, bottom = 6.dp),
+            closeTag = "alt-close", car = car)
         // the routes scroll when there isn't room for them all (a phone held sideways); the title and close button stay put.
         // (Only then: the car screen measures the box with no height limit, where a scrolling list would crash)
         Column(if (maxH != null) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier) {
@@ -2961,17 +2939,20 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
 private fun RouteRow(title: String, titleCol: Color, line2: String, line3: String, selected: Boolean, tap: String? = null, picked: Boolean = false, onClick: () -> Unit) {
     val c = LocalVw.current
     Row(
-        Modifier.fillMaxWidth().pressClick(onClick).then(if (tap != null) Modifier.carTap(tap, onClick) else Modifier)
-            // tapped once: a yellow tint, as its line on the map, until it's tapped again to switch
-            .then(if (picked) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp)).background(PickedAlt.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 10.dp)
-                  else Modifier.padding(horizontal = 18.dp, vertical = 10.dp)),
+        // (the one look: each route a tile; yours edged in blue, one tapped once tinted yellow as its line on the map, until it's
+        // tapped again to switch)
+        Modifier.fillMaxWidth().padding(horizontal = Look.PAD - 4.dp, vertical = 4.dp).clip(Look.TileShape)
+            .background(if (picked) PickedAlt.copy(alpha = 0.16f) else c.tile)
+            .border(1.dp, if (selected) c.accent else if (picked) PickedAlt else c.line, Look.TileShape)
+            .pressClick(onClick).then(if (tap != null) Modifier.carTap(tap, onClick) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(4.dp).height(46.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) c.accent else if (picked) PickedAlt else c.line))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = titleCol, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(line2, color = c.text, fontSize = 13.sp, maxLines = 1)
+            Text(title, color = titleCol, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(line2, color = c.text, fontSize = 14.sp, maxLines = 1)
             Text(line3, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (picked) Text(L.t("Tap again to switch"), color = PickedAlt, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }

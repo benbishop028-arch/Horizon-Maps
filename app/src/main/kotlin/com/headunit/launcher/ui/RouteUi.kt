@@ -420,21 +420,14 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
     }
     // (the same look as the list of places along the route it opens: the same solid panel, round buttons, tiles and blue)
     val blue = ChainBlue
-    Column(modifier.clip(RoundedCornerShape(28.dp)).background(c.surface.copy(alpha = 1f)).pointerInput(Unit) { detectTapGestures { } }
-        .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // header: as the list's, with a round icon, the title and how many stops there are, and a round ✕
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.clip(Look.PanelShape).background(c.surface.copy(alpha = 1f)).pointerInput(Unit) { detectTapGestures { } }
+        .verticalScroll(rememberScrollState()).padding(Look.PAD), verticalArrangement = Arrangement.spacedBy(Look.GAP)) {
+        // header: the one look's, with a round icon, the title and the destination, and the round ✕
+        LookHeader(if (stops.isEmpty() && engine.via.isEmpty()) L.t("Add a stop") else L.t("Stops on the way"), engine.dest?.name ?: L.t("Destination"), onClose, lead = {
             Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.AddLocationAlt, null, tint = Color(0xFFEA4335), modifier = Modifier.size(24.dp))
             }
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(if (stops.isEmpty() && engine.via.isEmpty()) L.t("Add a stop") else L.t("Stops on the way"), color = c.text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(engine.dest?.name ?: L.t("Destination"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(c.tile).clickable { onClose() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, L.t("Close"), tint = c.text)
-            }
-        }
+        })
         // search first: it's what the keyboard comes up for, so it stays in view above it
         TextField(
             value = q, onValueChange = { q = it }, singleLine = true,

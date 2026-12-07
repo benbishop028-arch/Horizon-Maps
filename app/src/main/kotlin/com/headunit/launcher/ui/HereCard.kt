@@ -96,14 +96,14 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
         (if (docked) Modifier.fillMaxWidth() else Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp))
             .then(if (tall) Modifier.fillMaxHeight() else Modifier)
             .then(if (maxH != androidx.compose.ui.unit.Dp.Unspecified) Modifier.heightIn(max = maxH) else Modifier)
-            .panel(12.dp, RoundedCornerShape(if (docked) 28.dp else 24.dp), if (docked) c.surface.copy(alpha = 1f) else c.surface),
+            .panel(12.dp, Look.PanelShape, if (docked) c.surface.copy(alpha = 1f) else c.surface),
     ) {
         Box(Modifier.fillMaxWidth().height(5.dp).background(Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.25f)))))
         // (scrolls when the screen is too short for all of it, so nothing is cut off)
-        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = Look.PAD, end = 14.dp, top = 14.dp, bottom = Look.PAD)) {
             // the name, what kind of place, and open or closed
             Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(46.dp).clip(Look.TileShape).background(accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(kindIcon ?: landIcon(h.landClass, dropped), null, tint = accent, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.width(12.dp))
@@ -132,9 +132,8 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     MiniLimitSign(Math.round(h.limitMs * if (engine.imperial) 2.23694 else 3.6).toInt())
                     if (h.limitEstimated) Text(L.t("usual"), color = c.sub, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
                 }
-                Box(Modifier.size(40.dp).clip(CircleShape).pressClick { engine.here = null }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.size(22.dp))
-                }
+                Spacer(Modifier.width(8.dp))
+                LookRoundButton({ engine.here = null })
             }
             // Go (with the drive time) and Add as a stop
             Row(Modifier.padding(top = 12.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
