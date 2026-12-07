@@ -2395,7 +2395,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         // when to leave, the weather and fuel, the offline map, updates. Folded, only the first two show on a normal screen (none on
         // a short one: just how many there are), and a line says how many more there are: pull the sheet up, or tap it, for the rest.
         // Settings › Trip card › On an upright screen › Show every notice keeps them all showing, as before.
-        ImmChips(engine, focusSearch)
+        ImmChips(engine, focusSearch = focusSearch)
         val noticeLevel = com.headunit.launcher.ScreenFit.heightClass(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
         val noticeBudget = when {
             open || engine.prefs.b(PreferenceKeys.SHEET_ALL_NOTICES, false) || noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.TALL -> Int.MAX_VALUE
