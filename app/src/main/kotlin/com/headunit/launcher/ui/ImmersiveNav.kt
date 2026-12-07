@@ -464,8 +464,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         Box(Modifier.matchParentSize().onGloballyPositioned { boxTopPx = it.positionInRoot().y })
         // Settings › sizes › Turn card width (ZarulOfficial #317): the card size slider scales what's in the cards, this how wide they are
         // (a wide screen with no route: the column with the search bar is a little wider than the turn card, so the bar has more room)
+        val landColW = 380.dp * landK * turnWK + 36.dp
         val turnWK = engine.prefs.i(PreferenceKeys.TURN_WIDTH, 100).coerceIn(60, 130) / 100f
-        if (engine.chain == null && !engine.chainBusy) Column(Modifier.align(if (routeSheet) Alignment.TopCenter else side(Alignment.TopStart)).padding(16.dp).then(if (compact) Modifier else if (narrow) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth(if (routeSheet) 1f else turnWK.coerceAtMost(1f)).sides(end = if (railBelow) 0.dp else 52.dp * mainButtonScale + 10.dp) else Modifier.width(380.dp * landK * turnWK + (if (!routing && !previewing && !walking) 36.dp else 0.dp)))
+        if (engine.chain == null && !engine.chainBusy) Column(Modifier.align(if (routeSheet) Alignment.TopCenter else side(Alignment.TopStart)).padding(16.dp).then(if (compact) Modifier else if (narrow) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth(if (routeSheet) 1f else turnWK.coerceAtMost(1f)).sides(end = if (railBelow) 0.dp else 52.dp * mainButtonScale + 10.dp) else Modifier.width(if (!routing && !previewing && !walking) landColW else 380.dp * landK * turnWK))
             .onGloballyPositioned { report(0, it.boundsInParent()) }
             // the turn list opens over the trip card below it
             // (also while choosing a route with a list of places open: the route panels along the bottom covered the list, Dixet #454)
@@ -1031,12 +1032,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // (your arrow is kept above them, with room for the road name under it at its size in Settings, so the two never overlap)
             val roadK = engine.prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { engine.idleBottomCover = 0.0 } }
+            // (as long as the search bar above them, so they end in line with it; any more slide in from under a soft fade)
             Box(Modifier.align(placesAlign).onGloballyPositioned {
                 if (boxH > 0f) {
                     val cv = ((boxH - it.boundsInParent().top + with(dens) { (26.dp * roadK).toPx() }) / boxH).toDouble().coerceIn(0.0, 0.5)
                     if (kotlin.math.abs(cv - engine.idleBottomCover) > 0.005) engine.idleBottomCover = cv
                 }
-            }.padding(16.dp).widthIn(max = screenW * 0.62f)) { PlaceChips(engine) { try { focus.requestFocus() } catch (_: Exception) {} } }
+            }.padding(16.dp).widthIn(max = landColW)) { PlaceChips(engine) { try { focus.requestFocus() } catch (_: Exception) {} } }
         }
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
@@ -2676,17 +2678,10 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
     if (adding) AddPlaceDialog(engine, null) { adding = false }
     val c = LocalVw.current
     val here = engine.fix?.pos
-    // only the first two show whole, with the third peeking in at the edge so it's plain the row slides sideways for the rest
-    // (the row's width is set from where the second one ends, measured as it's laid out)
-    var secondEnd by remember { mutableStateOf(0f) }
-    val dens = LocalDensity.current
-    val rowW = if (secondEnd > 0f) Modifier.widthIn(max = with(dens) { secondEnd.toDp() } + 8.dp + 46.dp) else Modifier
-    var idx = 0
-    fun mark(): Modifier = if (idx++ == 1) Modifier.onGloballyPositioned { val e = it.boundsInParent().right; if (kotlin.math.abs(e - secondEnd) > 1f) secondEnd = e } else Modifier
     // (a soft fade where the row runs on past its edge, rather than a hard cut; on the other edge too once it's been slid along.
     // Drawn as a mask over the row, read while drawing, so sliding it doesn't recompose anything)
     val sc = rememberScrollState()
-    Row(rowW.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    Row(Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
             val f = 34.dp.toPx().coerceAtMost(size.width / 3f)
@@ -2696,7 +2691,7 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
                 topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(f, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
         }
         .horizontalScroll(sc).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        @Composable fun slot(id: String, icon: ImageVector, tint: Color, label: String, place: com.headunit.launcher.Place?, m: Modifier) {
+        @Composable fun slot(id: String, icon: ImageVector, tint: Color, label: String, place: com.headunit.launcher.Place?) {
             val mins = engine.slotMins[id]
             val delay = engine.slotDelay[id]
             val (sub, col) = when {
@@ -2705,13 +2700,13 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
                 mins != null && mins > 0 -> Geo.fmtDur(mins * 60.0) to (when { delay == null -> c.accent; delay >= 1 -> Warn; else -> Good })
                 else -> null to c.sub
             }
-            PlaceChip(icon, tint, label, sub, col, m) {
+            PlaceChip(icon, tint, label, sub, col) {
                 if (place != null) engine.startRoute(place)
                 else { engine.pendingSave = id; engine.toast(L.t(if (id == "home") "Search for your home address" else "Search for your work address"), 3500); focusSearch() }
             }
         }
-        if (showHome) slot("home", Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, mark())
-        if (showWork) slot("work", Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work, mark())
+        if (showHome) slot("home", Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home)
+        if (showWork) slot("work", Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work)
         // your other places show their drive time too (the first few; any further along, or not worked out yet, show the distance)
         for ((label, pl) in extra) {
             val k = engine.placeTimeKey(pl.pos)
@@ -2721,17 +2716,17 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
                 mins != null && mins > 0 -> Geo.fmtDur(mins * 60.0) to (when { delay == null -> c.accent; delay >= 1 -> Warn; else -> Good })
                 else -> here?.let { Geo.fmtDist(Geo.dist(it, pl.pos), engine.imperial) } to c.sub
             }
-            PlaceChip(Icons.Rounded.Star, Color(0xFF12A4B4), label, sub, col, mark()) { engine.startRoute(pl) }
+            PlaceChip(Icons.Rounded.Star, Color(0xFF12A4B4), label, sub, col) { engine.startRoute(pl) }
         }
-        for (sr in routes) PlaceChip(Icons.Rounded.Route, c.accent, sr.name, null, c.sub, mark()) { engine.startSavedRoute(sr) }
-        PlaceChip(Icons.Rounded.Add, c.accent, L.t("Add"), null, c.sub, mark()) { adding = true }
+        for (sr in routes) PlaceChip(Icons.Rounded.Route, c.accent, sr.name, null, c.sub) { engine.startSavedRoute(sr) }
+        PlaceChip(Icons.Rounded.Add, c.accent, L.t("Add"), null, c.sub) { adding = true }
     }
 }
 
 @Composable
-private fun PlaceChip(icon: ImageVector, tint: Color, label: String, sub: String?, subCol: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun PlaceChip(icon: ImageVector, tint: Color, label: String, sub: String?, subCol: Color, onClick: () -> Unit) {
     val c = LocalVw.current
-    Row(modifier.height(44.dp).panel(6.dp, RoundedCornerShape(22.dp), c.surface).pressClick(onClick)
+    Row(Modifier.height(44.dp).panel(6.dp, RoundedCornerShape(22.dp), c.surface).pressClick(onClick)
         .semantics(mergeDescendants = true) { contentDescription = if (sub != null) "$label, $sub" else label }
         .padding(start = 7.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)) }
