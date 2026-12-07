@@ -226,7 +226,9 @@ object OfflineRouter {
         if (!fetchJoined(d, base, "places.tsv", progress)) progress(L.t("No places.tsv: streets and shops will not be searchable offline"))
         if (fetchJoined(d, base, "fonts.zip", progress)) OfflineMap.unpackFonts(File(d, "fonts.zip"), File(d, "fonts"))
         if (!fetchJoined(d, base, "map.pmtiles", progress)) progress(L.t("No map.pmtiles in this pack"))
-        if (!fetchJoined(d, base, "postcodes.tsv", progress)) progress(L.t("No postcodes.tsv in this pack"))
+        // (the England & Wales pack's postcodes from Ordnance Survey are built in the same separate release as its speed limits)
+        if (!(extras != base && fetchJoined(d, extras, "postcodes.tsv", progress)) && !fetchJoined(d, base, "postcodes.tsv", progress))
+            progress(L.t("No postcodes.tsv in this pack"))
         if (!fetchJoined(d, base, "addresses.tsv", progress)) progress(L.t("No addresses.tsv: house numbers will not be searchable offline"))
         if (fetchJoined(d, base, "names.idx", progress)) progress(L.t("Search index ready"))
         if (!fetchJoined(d, base, "lamps.tsv", progress)) progress(L.t("No lamps.tsv: night map will use estimated lamps"))
@@ -674,30 +676,24 @@ object OfflineRouter {
     }
 
     private val numRe = Regex("^\\d{1,4}[a-zA-Z]?$")
-    private val pcRe = Regex("^[a-zA-Z]{1,2}\\d[a-zA-Z\\d]?\\d?[a-zA-Z]{0,2}$")
 
     /** "12 high street" style searches: the number plus the start of a street name. Also finds postcodes like "SO14 2AB". */
     fun searchAddresses(ctx: Context, q: String, near: LL?, alive: () -> Boolean = { true }, d: File = dir(ctx)): List<Place> {
         val out = ArrayList<Place>()
         try {
             val toks = q.trim().split(Regex("[ ,]+")).filter { it.isNotEmpty() }
-            // postcode
-            val pc = q.replace(" ", "")
+            // postcode: whole ("so17 1bj", "SO171BJ"), begun ("SO17 1"), or a district ("SO17"); see OfflinePostcodes
             val pf = File(d, "postcodes.tsv")
-            if (pc.length >= 3 && pc.any { it.isDigit() } && pcRe.matches(pc) && pf.exists()) {
-                val hits = ArrayList<Pair<Double, Place>>()
-                java.io.RandomAccessFile(pf, "r").use { raf ->
-                    val t = pc.lowercase().toByteArray(Charsets.UTF_8)
-                    scanBlock(raf, lowerBound(raf, t), t, 3000) { p ->
-                        val la = p.getOrNull(2)?.toDoubleOrNull(); val lo = p.getOrNull(3)?.toDoubleOrNull()
-                        if (la != null && lo != null) {
-                            val pos = LL(la, lo)
-                            hits += (if (near != null) Geo.dist(near, pos) else 0.0) to Place(p[1], L.t("Postcode") + L.t(" · offline"), pos)
-                        }
-                    }
-                }
-                out += hits.sortedBy { it.first }.take(5).map { it.second }
+            // a house number and a postcode ("12 SO17 1BJ"): the house itself when the address list has it, otherwise the postcode
+            val hp = OfflinePostcodes.houseAndPostcode(q)
+            if (hp != null) {
+                val house = OfflinePostcodes.findHouse(File(d, "addresses.tsv"), hp.first, hp.second, alive)
+                if (house != null) return listOf(house)
+                val pc = OfflinePostcodes.lookup(pf, hp.second)
+                if (pc != null) return listOf(Place(pc.name, L.t("Postcode") + L.t(" · offline") + " · " +
+                    L.t("House {0} isn't in the offline list: the pin is the middle of the postcode", hp.first), pc.pos))
             }
+            out += OfflinePostcodes.search(pf, q, near, 6, alive)
             // house number + street
             val ni = toks.indexOfFirst { numRe.matches(it) }
             val af = File(d, "addresses.tsv")

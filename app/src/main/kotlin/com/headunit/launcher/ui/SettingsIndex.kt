@@ -291,6 +291,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Use", "", "Routes, search and traffic", 16),
     SettingRef("Donate", "Support Horizon Nav: donate with PayPal", "Support Horizon Nav", 17),
     SettingRef("Version", "", "Horizon Nav", 17),
+    SettingRef("Map and postcode data", "OpenStreetMap, and UK postcodes from Ordnance Survey and Royal Mail", "Horizon Nav", 17),
     SettingRef("Check for updates", "", "Horizon Nav", 17),
     SettingRef("Look for updates by itself", "When the app opens and there's a connection (at most every half hour)", "Horizon Nav", 17),
     SettingRef("Setup", "Go through the first-run steps again: map key, home and work, offline maps, permissions", "Horizon Nav", 17),

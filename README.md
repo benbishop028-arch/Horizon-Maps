@@ -117,7 +117,9 @@ No account, no ads, no tracking, and no Horizon Nav server. The app talks direct
 
 **Stays on the device:** saved places, recent destinations, your own reports, the trip log and your settings.
 
-**Works with no signal** (once you've downloaded an area): the map, routes, search for downloaded places, speed limits, speed cameras and traffic lights.
+**Works with no signal** (once you've downloaded an area): the map, routes, search for downloaded places and UK postcodes, speed limits, speed cameras and traffic lights.
+
+**Where the offline data comes from:** maps, places, addresses, speed limits and cameras from OpenStreetMap (© OpenStreetMap contributors, ODbL). UK postcodes in the offline packs for Great Britain from Ordnance Survey's Code-Point Open, under the Open Government Licence: Contains Ordnance Survey data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026. US ZIP codes in the US packs from the U.S. Census Bureau's ZIP Code Tabulation Areas (Gazetteer files, public domain).
 
 **Needs signal:** live traffic, online search, weather, fuel prices and updates.
 

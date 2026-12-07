@@ -10,6 +10,10 @@
 # Mode "extras only" just adds the speed limit and speed camera files to areas that are already built (minutes per area instead
 # of hours): use it to give older packs offline speed limits. The UK packs (built in HeadUnitOrbis) get theirs here too: type
 # "ew" (England & Wales) or "gb" (Great Britain) as the area, and their extras go in this repo's releases pack-ew and pack-gb.
+# The UK packs (Great Britain, England, Scotland, Wales, the English counties and "ew") also get every postcode in Great Britain
+# from Ordnance Survey's Code-Point Open, in full builds and in "extras only". It's updated in February, May, August and November:
+# an "extras only" run for ew, great-britain and the UK areas after that brings their postcodes up to date.
+# US states get every ZIP code area from the Census Bureau's Gazetteer files the same way (renewed once a year).
 # Smaller areas cut out of a bigger extract (Geofabrik has none of their own) are typed as cut/<name>: cut/singapore, cut/brunei.
 # They become pack-singapore and pack-brunei. To add another, add a line for it in each "Download the OpenStreetMap extract" step.
 # Up to 320 areas can go in one run. Every area is built as three jobs side by side (routing, map, search lists), so even big countries stay under GitHub's 6-hour limit.
@@ -22,7 +26,7 @@ on:
         required: true
         default: "europe/france"
       mode:
-        description: "full = build everything; extras only = just add speed limits and cameras to packs already built; map only = just redo the map (e.g. after map builds failed)"
+        description: "full = build everything; extras only = just add speed limits and cameras (and, for UK areas and US states, official postcodes) to packs already built; map only = just redo the map (e.g. after map builds failed)"
         type: choice
         options: ["full", "extras only", "map only"]
         default: "full"
@@ -384,6 +388,97 @@ jobs:
           LC_ALL=C sort -S 4G -T data -t "$(printf '\t')" -k1,1 data/addr.unsorted | cut -f2- > data/addresses.tsv
           rm -f data/addr.unsorted
           ls -l data/addresses.tsv data/postcodes.tsv
+      # ---------------- Great Britain postcodes from Ordnance Survey (full builds and "extras only") ----------------
+      # OpenStreetMap has postcodes on only a few addresses in the UK, so the UK packs take every postcode in England, Scotland
+      # and Wales from Ordnance Survey's Code-Point Open (free, Open Government Licence; updated in February, May, August and
+      # November). The OpenStreetMap ones are kept only where it has none (very new postcodes). Downloaded here at each build,
+      # never kept in the repo. Other countries' packs are left as they were.
+      - name: Fetch the postcode scripts from this repo
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/') || startsWith(matrix.area.path, 'north-america/us/'))
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
+      - name: Add Ordnance Survey postcodes (Great Britain)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/'))
+        run: |
+          P="${{ matrix.area.path }}"; TAG="${{ matrix.area.tag }}"
+          # which postcodes this pack gets: by country (England E, Wales W, Scotland S), and for a county by its box too
+          case "$TAG|$P" in
+            "pack-ew|"*)                                ARGS="--countries E,W" ;;
+            *"|europe/great-britain")                   ARGS="" ;;
+            *"|europe/united-kingdom/england")          ARGS="--countries E" ;;
+            *"|europe/united-kingdom/scotland")         ARGS="--countries S" ;;
+            *"|europe/united-kingdom/wales")            ARGS="--countries W" ;;
+            *"|europe/united-kingdom/england/"*)
+              B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              echo "Area box: $B"
+              ARGS="--countries E --bbox=$B" ;;
+            *) echo "Not in Great Britain (Northern Ireland, say): OpenStreetMap postcodes only"; exit 0 ;;
+          esac
+          # "extras only": this job has no OpenStreetMap postcode list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the download address and checksum come from Ordnance Survey's downloads service (no key needed for OpenData)
+          ok=""
+          for try in 1 2 3 4 5; do
+            read -r URL MD5 < <(curl -fsSL --connect-timeout 30 https://api.os.uk/downloads/v1/products/CodePointOpen/downloads \
+              | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin) if x.get("area")=="GB" and x.get("format")=="CSV"]; print(d[0]["url"], d[0]["md5"]) if d else None') || true
+            if [ -n "$URL" ] && curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/codepo_gb.zip "$URL" \
+               && [ "$(md5sum data/codepo_gb.zip | cut -d' ' -f1)" = "$MD5" ]; then ok=1; break; fi
+            rm -f data/codepo_gb.zip; sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download Ordnance Survey's Code-Point Open: this pack keeps the OpenStreetMap postcodes only"
+            # (in "extras only" that list is no better than the one the pack already has, so it isn't published)
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/gb_postcodes.py --zip data/codepo_gb.zip --osm data/postcodes.tsv --out data/postcodes.tsv $ARGS
+          rm -f data/codepo_gb.zip
+          ls -l data/postcodes.tsv
+      # ---------------- US ZIP codes from the Census Bureau (full builds and "extras only") ----------------
+      # Every ZIP code area in the US (about 34 000), each with a point inside it, from the Census Bureau's Gazetteer files (a US
+      # government work, public domain; about 1 MB). Each state's pack takes the ones inside its box. The OpenStreetMap ZIP codes
+      # are kept where the Census has none (PO-box-only ZIP codes, ZIP+4 codes). Downloaded at each build, never kept in the repo.
+      - name: Add Census ZIP codes (United States)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && startsWith(matrix.area.path, 'north-america/us/')
+        run: |
+          B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          echo "Area box: $B"
+          # "extras only": this job has no OpenStreetMap ZIP code list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the newest Gazetteer year that has the ZIP code file (a new year's folder appears each autumn)
+          G=https://www2.census.gov/geo/docs/maps-data/data/gazetteer
+          ok=""
+          for try in 1 2 3 4 5; do
+            for y in $(curl -fsSL --connect-timeout 30 "$G/" | grep -oE '20[0-9]{2}_Gazetteer' | sort -u -r | head -3); do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/zcta.zip "$G/$y/${y%_Gazetteer}_Gaz_zcta_national.zip" \
+                 && unzip -tq data/zcta.zip; then ok=1; echo "Census ZIP codes from $y"; break; fi
+              rm -f data/zcta.zip
+            done
+            [ -n "$ok" ] && break
+            sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download the Census ZIP code list: this pack keeps the OpenStreetMap ZIP codes only"
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/us_zips.py --zip data/zcta.zip --osm data/postcodes.tsv --out data/postcodes.tsv --bbox="$B"
+          rm -f data/zcta.zip
+          ls -l data/postcodes.tsv
       - name: Build street lamp and traffic light lists
         if: matrix.part == 'lists'
         run: |
@@ -826,6 +921,97 @@ jobs:
           LC_ALL=C sort -S 4G -T data -t "$(printf '\t')" -k1,1 data/addr.unsorted | cut -f2- > data/addresses.tsv
           rm -f data/addr.unsorted
           ls -l data/addresses.tsv data/postcodes.tsv
+      # ---------------- Great Britain postcodes from Ordnance Survey (full builds and "extras only") ----------------
+      # OpenStreetMap has postcodes on only a few addresses in the UK, so the UK packs take every postcode in England, Scotland
+      # and Wales from Ordnance Survey's Code-Point Open (free, Open Government Licence; updated in February, May, August and
+      # November). The OpenStreetMap ones are kept only where it has none (very new postcodes). Downloaded here at each build,
+      # never kept in the repo. Other countries' packs are left as they were.
+      - name: Fetch the postcode scripts from this repo
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/') || startsWith(matrix.area.path, 'north-america/us/'))
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
+      - name: Add Ordnance Survey postcodes (Great Britain)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/'))
+        run: |
+          P="${{ matrix.area.path }}"; TAG="${{ matrix.area.tag }}"
+          # which postcodes this pack gets: by country (England E, Wales W, Scotland S), and for a county by its box too
+          case "$TAG|$P" in
+            "pack-ew|"*)                                ARGS="--countries E,W" ;;
+            *"|europe/great-britain")                   ARGS="" ;;
+            *"|europe/united-kingdom/england")          ARGS="--countries E" ;;
+            *"|europe/united-kingdom/scotland")         ARGS="--countries S" ;;
+            *"|europe/united-kingdom/wales")            ARGS="--countries W" ;;
+            *"|europe/united-kingdom/england/"*)
+              B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              echo "Area box: $B"
+              ARGS="--countries E --bbox=$B" ;;
+            *) echo "Not in Great Britain (Northern Ireland, say): OpenStreetMap postcodes only"; exit 0 ;;
+          esac
+          # "extras only": this job has no OpenStreetMap postcode list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the download address and checksum come from Ordnance Survey's downloads service (no key needed for OpenData)
+          ok=""
+          for try in 1 2 3 4 5; do
+            read -r URL MD5 < <(curl -fsSL --connect-timeout 30 https://api.os.uk/downloads/v1/products/CodePointOpen/downloads \
+              | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin) if x.get("area")=="GB" and x.get("format")=="CSV"]; print(d[0]["url"], d[0]["md5"]) if d else None') || true
+            if [ -n "$URL" ] && curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/codepo_gb.zip "$URL" \
+               && [ "$(md5sum data/codepo_gb.zip | cut -d' ' -f1)" = "$MD5" ]; then ok=1; break; fi
+            rm -f data/codepo_gb.zip; sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download Ordnance Survey's Code-Point Open: this pack keeps the OpenStreetMap postcodes only"
+            # (in "extras only" that list is no better than the one the pack already has, so it isn't published)
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/gb_postcodes.py --zip data/codepo_gb.zip --osm data/postcodes.tsv --out data/postcodes.tsv $ARGS
+          rm -f data/codepo_gb.zip
+          ls -l data/postcodes.tsv
+      # ---------------- US ZIP codes from the Census Bureau (full builds and "extras only") ----------------
+      # Every ZIP code area in the US (about 34 000), each with a point inside it, from the Census Bureau's Gazetteer files (a US
+      # government work, public domain; about 1 MB). Each state's pack takes the ones inside its box. The OpenStreetMap ZIP codes
+      # are kept where the Census has none (PO-box-only ZIP codes, ZIP+4 codes). Downloaded at each build, never kept in the repo.
+      - name: Add Census ZIP codes (United States)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && startsWith(matrix.area.path, 'north-america/us/')
+        run: |
+          B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          echo "Area box: $B"
+          # "extras only": this job has no OpenStreetMap ZIP code list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the newest Gazetteer year that has the ZIP code file (a new year's folder appears each autumn)
+          G=https://www2.census.gov/geo/docs/maps-data/data/gazetteer
+          ok=""
+          for try in 1 2 3 4 5; do
+            for y in $(curl -fsSL --connect-timeout 30 "$G/" | grep -oE '20[0-9]{2}_Gazetteer' | sort -u -r | head -3); do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/zcta.zip "$G/$y/${y%_Gazetteer}_Gaz_zcta_national.zip" \
+                 && unzip -tq data/zcta.zip; then ok=1; echo "Census ZIP codes from $y"; break; fi
+              rm -f data/zcta.zip
+            done
+            [ -n "$ok" ] && break
+            sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download the Census ZIP code list: this pack keeps the OpenStreetMap ZIP codes only"
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/us_zips.py --zip data/zcta.zip --osm data/postcodes.tsv --out data/postcodes.tsv --bbox="$B"
+          rm -f data/zcta.zip
+          ls -l data/postcodes.tsv
       - name: Build street lamp and traffic light lists
         if: matrix.part == 'lists'
         run: |
@@ -1268,6 +1454,97 @@ jobs:
           LC_ALL=C sort -S 4G -T data -t "$(printf '\t')" -k1,1 data/addr.unsorted | cut -f2- > data/addresses.tsv
           rm -f data/addr.unsorted
           ls -l data/addresses.tsv data/postcodes.tsv
+      # ---------------- Great Britain postcodes from Ordnance Survey (full builds and "extras only") ----------------
+      # OpenStreetMap has postcodes on only a few addresses in the UK, so the UK packs take every postcode in England, Scotland
+      # and Wales from Ordnance Survey's Code-Point Open (free, Open Government Licence; updated in February, May, August and
+      # November). The OpenStreetMap ones are kept only where it has none (very new postcodes). Downloaded here at each build,
+      # never kept in the repo. Other countries' packs are left as they were.
+      - name: Fetch the postcode scripts from this repo
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/') || startsWith(matrix.area.path, 'north-america/us/'))
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
+      - name: Add Ordnance Survey postcodes (Great Britain)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/'))
+        run: |
+          P="${{ matrix.area.path }}"; TAG="${{ matrix.area.tag }}"
+          # which postcodes this pack gets: by country (England E, Wales W, Scotland S), and for a county by its box too
+          case "$TAG|$P" in
+            "pack-ew|"*)                                ARGS="--countries E,W" ;;
+            *"|europe/great-britain")                   ARGS="" ;;
+            *"|europe/united-kingdom/england")          ARGS="--countries E" ;;
+            *"|europe/united-kingdom/scotland")         ARGS="--countries S" ;;
+            *"|europe/united-kingdom/wales")            ARGS="--countries W" ;;
+            *"|europe/united-kingdom/england/"*)
+              B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              echo "Area box: $B"
+              ARGS="--countries E --bbox=$B" ;;
+            *) echo "Not in Great Britain (Northern Ireland, say): OpenStreetMap postcodes only"; exit 0 ;;
+          esac
+          # "extras only": this job has no OpenStreetMap postcode list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the download address and checksum come from Ordnance Survey's downloads service (no key needed for OpenData)
+          ok=""
+          for try in 1 2 3 4 5; do
+            read -r URL MD5 < <(curl -fsSL --connect-timeout 30 https://api.os.uk/downloads/v1/products/CodePointOpen/downloads \
+              | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin) if x.get("area")=="GB" and x.get("format")=="CSV"]; print(d[0]["url"], d[0]["md5"]) if d else None') || true
+            if [ -n "$URL" ] && curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/codepo_gb.zip "$URL" \
+               && [ "$(md5sum data/codepo_gb.zip | cut -d' ' -f1)" = "$MD5" ]; then ok=1; break; fi
+            rm -f data/codepo_gb.zip; sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download Ordnance Survey's Code-Point Open: this pack keeps the OpenStreetMap postcodes only"
+            # (in "extras only" that list is no better than the one the pack already has, so it isn't published)
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/gb_postcodes.py --zip data/codepo_gb.zip --osm data/postcodes.tsv --out data/postcodes.tsv $ARGS
+          rm -f data/codepo_gb.zip
+          ls -l data/postcodes.tsv
+      # ---------------- US ZIP codes from the Census Bureau (full builds and "extras only") ----------------
+      # Every ZIP code area in the US (about 34 000), each with a point inside it, from the Census Bureau's Gazetteer files (a US
+      # government work, public domain; about 1 MB). Each state's pack takes the ones inside its box. The OpenStreetMap ZIP codes
+      # are kept where the Census has none (PO-box-only ZIP codes, ZIP+4 codes). Downloaded at each build, never kept in the repo.
+      - name: Add Census ZIP codes (United States)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && startsWith(matrix.area.path, 'north-america/us/')
+        run: |
+          B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          echo "Area box: $B"
+          # "extras only": this job has no OpenStreetMap ZIP code list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the newest Gazetteer year that has the ZIP code file (a new year's folder appears each autumn)
+          G=https://www2.census.gov/geo/docs/maps-data/data/gazetteer
+          ok=""
+          for try in 1 2 3 4 5; do
+            for y in $(curl -fsSL --connect-timeout 30 "$G/" | grep -oE '20[0-9]{2}_Gazetteer' | sort -u -r | head -3); do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/zcta.zip "$G/$y/${y%_Gazetteer}_Gaz_zcta_national.zip" \
+                 && unzip -tq data/zcta.zip; then ok=1; echo "Census ZIP codes from $y"; break; fi
+              rm -f data/zcta.zip
+            done
+            [ -n "$ok" ] && break
+            sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download the Census ZIP code list: this pack keeps the OpenStreetMap ZIP codes only"
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/us_zips.py --zip data/zcta.zip --osm data/postcodes.tsv --out data/postcodes.tsv --bbox="$B"
+          rm -f data/zcta.zip
+          ls -l data/postcodes.tsv
       - name: Build street lamp and traffic light lists
         if: matrix.part == 'lists'
         run: |
@@ -1710,6 +1987,97 @@ jobs:
           LC_ALL=C sort -S 4G -T data -t "$(printf '\t')" -k1,1 data/addr.unsorted | cut -f2- > data/addresses.tsv
           rm -f data/addr.unsorted
           ls -l data/addresses.tsv data/postcodes.tsv
+      # ---------------- Great Britain postcodes from Ordnance Survey (full builds and "extras only") ----------------
+      # OpenStreetMap has postcodes on only a few addresses in the UK, so the UK packs take every postcode in England, Scotland
+      # and Wales from Ordnance Survey's Code-Point Open (free, Open Government Licence; updated in February, May, August and
+      # November). The OpenStreetMap ones are kept only where it has none (very new postcodes). Downloaded here at each build,
+      # never kept in the repo. Other countries' packs are left as they were.
+      - name: Fetch the postcode scripts from this repo
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/') || startsWith(matrix.area.path, 'north-america/us/'))
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
+      - name: Add Ordnance Survey postcodes (Great Britain)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && (matrix.area.path == 'europe/great-britain' || startsWith(matrix.area.path, 'europe/united-kingdom/'))
+        run: |
+          P="${{ matrix.area.path }}"; TAG="${{ matrix.area.tag }}"
+          # which postcodes this pack gets: by country (England E, Wales W, Scotland S), and for a county by its box too
+          case "$TAG|$P" in
+            "pack-ew|"*)                                ARGS="--countries E,W" ;;
+            *"|europe/great-britain")                   ARGS="" ;;
+            *"|europe/united-kingdom/england")          ARGS="--countries E" ;;
+            *"|europe/united-kingdom/scotland")         ARGS="--countries S" ;;
+            *"|europe/united-kingdom/wales")            ARGS="--countries W" ;;
+            *"|europe/united-kingdom/england/"*)
+              B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+              echo "Area box: $B"
+              ARGS="--countries E --bbox=$B" ;;
+            *) echo "Not in Great Britain (Northern Ireland, say): OpenStreetMap postcodes only"; exit 0 ;;
+          esac
+          # "extras only": this job has no OpenStreetMap postcode list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the download address and checksum come from Ordnance Survey's downloads service (no key needed for OpenData)
+          ok=""
+          for try in 1 2 3 4 5; do
+            read -r URL MD5 < <(curl -fsSL --connect-timeout 30 https://api.os.uk/downloads/v1/products/CodePointOpen/downloads \
+              | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin) if x.get("area")=="GB" and x.get("format")=="CSV"]; print(d[0]["url"], d[0]["md5"]) if d else None') || true
+            if [ -n "$URL" ] && curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/codepo_gb.zip "$URL" \
+               && [ "$(md5sum data/codepo_gb.zip | cut -d' ' -f1)" = "$MD5" ]; then ok=1; break; fi
+            rm -f data/codepo_gb.zip; sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download Ordnance Survey's Code-Point Open: this pack keeps the OpenStreetMap postcodes only"
+            # (in "extras only" that list is no better than the one the pack already has, so it isn't published)
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/gb_postcodes.py --zip data/codepo_gb.zip --osm data/postcodes.tsv --out data/postcodes.tsv $ARGS
+          rm -f data/codepo_gb.zip
+          ls -l data/postcodes.tsv
+      # ---------------- US ZIP codes from the Census Bureau (full builds and "extras only") ----------------
+      # Every ZIP code area in the US (about 34 000), each with a point inside it, from the Census Bureau's Gazetteer files (a US
+      # government work, public domain; about 1 MB). Each state's pack takes the ones inside its box. The OpenStreetMap ZIP codes
+      # are kept where the Census has none (PO-box-only ZIP codes, ZIP+4 codes). Downloaded at each build, never kept in the repo.
+      - name: Add Census ZIP codes (United States)
+        if: (matrix.part == 'lists' || matrix.part == 'extras') && startsWith(matrix.area.path, 'north-america/us/')
+        run: |
+          B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          echo "Area box: $B"
+          # "extras only": this job has no OpenStreetMap ZIP code list yet, so it's made here (as the full build makes it)
+          if [ "${{ matrix.part }}" = "extras" ] && [ ! -s data/postcodes.tsv ]; then
+            osmium tags-filter data/region.osm.pbf nwr/addr:postcode -o data/pc.osm.pbf --overwrite
+            osmium export data/pc.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/pc.geojsonseq --overwrite
+            python3 -I horizon-src/.github/scripts/osm_postcodes.py data/pc.geojsonseq data/postcodes.tsv
+            rm -f data/pc.osm.pbf data/pc.geojsonseq
+          fi
+          # the newest Gazetteer year that has the ZIP code file (a new year's folder appears each autumn)
+          G=https://www2.census.gov/geo/docs/maps-data/data/gazetteer
+          ok=""
+          for try in 1 2 3 4 5; do
+            for y in $(curl -fsSL --connect-timeout 30 "$G/" | grep -oE '20[0-9]{2}_Gazetteer' | sort -u -r | head -3); do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/zcta.zip "$G/$y/${y%_Gazetteer}_Gaz_zcta_national.zip" \
+                 && unzip -tq data/zcta.zip; then ok=1; echo "Census ZIP codes from $y"; break; fi
+              rm -f data/zcta.zip
+            done
+            [ -n "$ok" ] && break
+            sleep $(( 60 * try ))
+          done
+          if [ -z "$ok" ]; then
+            echo "::warning::Couldn't download the Census ZIP code list: this pack keeps the OpenStreetMap ZIP codes only"
+            [ "${{ matrix.part }}" = "extras" ] && rm -f data/postcodes.tsv
+            exit 0
+          fi
+          python3 -I horizon-src/.github/scripts/us_zips.py --zip data/zcta.zip --osm data/postcodes.tsv --out data/postcodes.tsv --bbox="$B"
+          rm -f data/zcta.zip
+          ls -l data/postcodes.tsv
       - name: Build street lamp and traffic light lists
         if: matrix.part == 'lists'
         run: |

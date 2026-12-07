@@ -2789,7 +2789,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 Place(t.name, L.t("GPX track") + " · " + Geo.fmtDist(t.len, imperial), t.start!!, "gpx:" + t.id)
             }
             val own = places.searchLocal(q, near)
-            val addr = OfflineRouter.searchAddresses(ctx, q, near, alive).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 30 } }
+            // (a postcode the area in use hasn't got may be in another downloaded area: a London postcode with Hampshire in use)
+            val addr0 = OfflineRouter.searchAddresses(ctx, q, near, alive).let { a ->
+                if (a.isNotEmpty() || OfflinePostcodes.parse(q) == null && OfflinePostcodes.houseAndPostcode(q) == null && !OfflinePostcodes.looksLikeAny(q)) a else {
+                    val act = OfflineRouter.activeId(ctx)
+                    OfflineRouter.installedIds(ctx).filter { it != act }.asSequence()
+                        .map { id -> if (alive()) OfflineRouter.searchAddresses(ctx, q, near, alive, OfflineRouter.packDir(ctx, id)) else emptyList() }
+                        .firstOrNull { it.isNotEmpty() }.orEmpty()
+                }
+            }
+            val addr = addr0.filter { t -> own.none { Geo.dist(it.pos, t.pos) < 30 } }
             val pack = (if (q.trim().length >= 3) {
                 // the area in use first; the other downloaded areas too when it has little (a place over the border, say)
                 val first = OfflineRouter.searchPlaces(ctx, q, near, alive)
@@ -2801,7 +2810,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             } else emptyList()).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
             val towns = OfflinePlaces.search(ctx, q, near).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 400 } && pack.none { Geo.dist(it.pos, t.pos) < 1500 && it.name.equals(t.name, true) } }
-            gpx + own + addr + pack + towns
+            // a postcode district on its own ("M25") is also how roads are named: it goes third, as online, so the motorway
+            // still comes first
+            val districtOnly = addr.isNotEmpty() && addr.all { it.sub == OfflinePostcodes.districtSub() }
+            if (districtOnly && pack.size >= 2) gpx + own + pack.take(2) + addr + pack.drop(2) + towns
+            else gpx + own + addr + pack + towns
         } catch (e: Throwable) { emptyList() }
     }
 
