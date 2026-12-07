@@ -2103,7 +2103,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
         // the four things you do on the way, as one row of same-size tiles (fuel on the way, a stop, the sound in words, end)
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = if (short) 8.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val tileH = Modifier.weight(1f).then(if (short) Modifier.height(52.dp) else Modifier)
-            LookAction(Icons.Rounded.LocalGasStation, L.t("Fuel"), tileH, tint = Warn) { touched++; engine.loadNearby("fuel", false); setOpen(false) }
+            LookAction(Icons.Rounded.LocalGasStation, L.t("Fuel"), tileH, tint = Warn) { touched++; engine.nearbySort = "detour"; engine.loadNearby("fuel", false); setOpen(false) }
             LookAction(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("Add stop") else L.t("Stops"), tileH) { engine.stopsEditor = true; setOpen(false) }
             val sm = engine.soundMode
             LookAction(soundIcon(sm), listOf(L.t("Sound on"), L.t("Alerts only"), L.t("Muted"))[sm], tileH, tint = if (sm == 2) Bad else c.accent) { touched++; engine.cycleSound() }

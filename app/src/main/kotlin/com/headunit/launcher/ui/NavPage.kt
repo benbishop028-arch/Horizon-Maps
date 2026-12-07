@@ -762,10 +762,13 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
             Pill(L.t("All"), !engine.servicesMotorwayOnly, { engine.setServicesFilter(false) })
             Pill(L.t("Motorway services"), engine.servicesMotorwayOnly, { engine.setServicesFilter(true) })
         }
-        if (hasPrices) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill(if (along) L.t("Soonest") else L.t("Nearest"), engine.nearbySort != "cheap", { engine.changeNearbySort("near") })
-            Pill(L.t("Cheapest"), engine.nearbySort == "cheap", { engine.changeNearbySort("cheap") })
-            Text(com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10")), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+        // on a route: Least detour too (the time each adds), as well as Soonest and Cheapest
+        val hasDetours = along && engine.nearby.any { it.detourMin >= 0 }
+        if (hasPrices || hasDetours) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (hasDetours) Pill(L.t("Least detour"), engine.nearbySort == "detour", { engine.changeNearbySort("detour") })
+            Pill(if (along) L.t("Soonest") else L.t("Nearest"), engine.nearbySort == "near" || (engine.nearbySort == "detour" && !hasDetours) || (engine.nearbySort == "cheap" && !hasPrices), { engine.changeNearbySort("near") })
+            if (hasPrices) Pill(L.t("Cheapest"), engine.nearbySort == "cheap", { engine.changeNearbySort("cheap") })
+            if (hasPrices) Text(com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10")), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
         val listMax = if (sheet && tall) (screenH * 0.5f).coerceAtLeast(230.dp) else 230.dp
         LazyColumn(Modifier.heightIn(max = listMax).padding(top = 6.dp), state = listState) {
@@ -802,7 +805,14 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                     if (n.place.web.startsWith("folder:")) Icon(Icons.Rounded.ChevronRight, null, tint = c.sub, modifier = Modifier.padding(start = 10.dp).size(22.dp))
                     else Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 10.dp)) {
                         Text(Geo.fmtDist(n.dist, engine.imperial), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp))
-                        if (n.detourMin >= 0) Text(L.t("+{0} min", n.detourMin), color = c.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+                        // (the time it adds: green when it's barely out of the way)
+                        if (n.detourMin >= 0) Text(L.t("+{0} min", n.detourMin), color = if (n.detourMin <= 2) Color(0xFF34A853) else c.sub, fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    // on a route: Add, in one tap (tapping the row still shows which pin it is first)
+                    if (adding && !n.place.web.startsWith("folder:") && !n.place.web.startsWith("gpx:")) Box(Modifier.padding(start = 10.dp).height(44.dp)
+                        .clip(RoundedCornerShape(22.dp)).background(c.accent).pressClick { engine.addStop(n.place) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(L.t("Add"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }

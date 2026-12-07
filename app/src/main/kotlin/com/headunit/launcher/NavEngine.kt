@@ -5189,8 +5189,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
-    private fun sortNearby(l: List<Nearby>): List<Nearby> =
-        if (nearbySort == "cheap" && l.any { it.price != null }) l.sortedWith(compareBy<Nearby> { it.price ?: 9999.0 }.thenBy { it.dist }) else l.sortedBy { it.dist }
+    private fun sortNearby(l: List<Nearby>): List<Nearby> = when {
+        nearbySort == "cheap" && l.any { it.price != null } -> l.sortedWith(compareBy<Nearby> { it.price ?: 9999.0 }.thenBy { it.dist })
+        // on a route: the least time added first (those without a detour time last), then the soonest
+        nearbySort == "detour" && l.any { it.detourMin >= 0 } -> l.sortedWith(compareBy<Nearby> { if (it.detourMin >= 0) it.detourMin else Int.MAX_VALUE }.thenBy { it.dist })
+        else -> l.sortedBy { it.dist }
+    }
 
     /** The most chargers asked about live availability at once: each one is a TomTom request on the user's own key. */
     private val MAX_LIVE_CHARGERS = 15
