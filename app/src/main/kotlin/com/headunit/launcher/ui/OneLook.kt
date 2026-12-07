@@ -46,6 +46,37 @@ object Look {
     val SheetShape = RoundedCornerShape(topStart = PANEL, topEnd = PANEL)
     val CardShape = RoundedCornerShape(CARD)
     val TileShape = RoundedCornerShape(TILE)
+
+    /** Text sizes: only these (big number, title, panel title, body, small line, the smallest anything may be). */
+    val T_HUGE = 40.sp
+    val T_BIG = 26.sp
+    val T_TITLE = 20.sp
+    val T_BODY = 17.sp
+    val T_SUB = 15.sp
+    val T_MIN = 13.sp
+    /** Map buttons and action tiles: at least this big to tap (a head unit gets [BTN_CAR]). */
+    val BTN = 56.dp
+    val BTN_CAR = 72.dp
+    /** An action tile in a sheet (icon over a word): its height. */
+    val ACT_H = 64.dp
+}
+
+/**
+ * An action tile in a sheet: an icon over one word, the same size as its neighbours ([Modifier.weight] them in a Row).
+ * [fill] colours the whole tile (End is red); otherwise it's a plain tile with the icon in [tint].
+ */
+@Composable
+internal fun LookAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier,
+                        tint: androidx.compose.ui.graphics.Color = LocalVw.current.accent, fill: androidx.compose.ui.graphics.Color? = null,
+                        onClick: () -> Unit) {
+    val c = LocalVw.current
+    val fg = if (fill != null) androidx.compose.ui.graphics.Color.White else c.text
+    Column(modifier.height(Look.ACT_H).clip(Look.TileShape).background(fill ?: c.tile).pressClick(onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, null, tint = if (fill != null) fg else tint, modifier = Modifier.size(24.dp))
+        Text(label, color = fg, fontSize = Look.T_MIN, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp))
+    }
 }
 
 /** The round header button: the ✕ by default. [carTag]: on the car screen, taps come through Android Auto. */

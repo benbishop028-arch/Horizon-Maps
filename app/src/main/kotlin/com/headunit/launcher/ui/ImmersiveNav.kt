@@ -154,6 +154,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -465,6 +467,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 if (!searchAtBottom) searchBar()
                 // (moving the map tucks everything under the search bar away, apart from search results: [NavEngine.homeTucked])
                 val tucked = engine.homeTucked
+                // the weather where you are, small, just under the search bar (not while you search)
+                if (!tucked && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null) WeatherChip(engine)
                 if (!tucked && !sheetMode) engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
                 // a GPX track you're looking at (Settings › Places & trips › GPX tracks › Show)
                 if (!tucked) engine.shownTrack?.let { t -> TrackCard(engine, t) }
@@ -591,6 +595,10 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             if (engine.nearbyKind != null && (!previewing || engine.stopMode) && !nearbySheet) NearbyCard(engine)
         }
 
+        // (re-centre sits with zoom, as its third button, once you've panned or zoomed away; the pill at the bottom stays only
+        // when zoom is folded away under More, so there's always a way back)
+        val away = !altFocus && (!engine.following || engine.zoomedAway()) && engine.arrival == null
+        var recentreWithZoom = false
         // ---- right side: the map buttons grouped in one panel at the top, zoom under it, and Settings beside it
         if (!previewing) {
             val buttonBaseDensity = LocalDensity.current
@@ -670,7 +678,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             var stopped by remember { mutableStateOf(true) }
             val spNow = engine.fix?.speed ?: 0.0
             androidx.compose.runtime.SideEffect { if (spNow > 3.0) stopped = false else if (spNow < 1.0) stopped = true }
-            val showZoom = (stopped || !engine.following || kotlin.math.abs(engine.zoomOffset) > 0.01) && !railFolded
+            val showZoom = (stopped || !engine.following || away || kotlin.math.abs(engine.zoomOffset) > 0.01) && !railFolded
+            recentreWithZoom = !railFolded
             val showSettings = !routing && !sheetMode
             val unit = 52.dp * mainButtonScale
             // the top of the speedometer (measured; a fair guess until it has been laid out)
@@ -683,7 +692,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // (with zoom hidden there's nothing to fit under the panel)
             // (the report button sits under zoom, so it's counted with it)
             val reportOn = "report" !in railHidden
-            val zoomH = ((2 * 52 + 1).dp + (if (reportOn) (54 + 10).dp else 0.dp)) * mainButtonScale
+            // (room for re-centre counted always, so zoom doesn't jump about as it comes and goes)
+            val zoomH = ((3 * 52 + 2).dp + (if (reportOn) (54 + 10).dp else 0.dp)) * mainButtonScale
             // zoom goes under the panel unless that would touch the speedometer; then it moves beside the panel, and on a really short
             // screen the panel splits into two columns rather than run into the speedometer
             val railH = unit * shownRail.size
@@ -704,6 +714,12 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                             Box(Modifier.size(52.dp).pressClick { engine.zoom(1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, L.t("Zoom in"), tint = c.text, modifier = Modifier.size(26.dp)) }
                             Box(Modifier.width(26.dp).height(1.dp).background(c.line))
                             Box(Modifier.size(52.dp).pressClick { engine.zoom(-1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, L.t("Zoom out"), tint = c.text, modifier = Modifier.size(26.dp)) }
+                            if (away) {
+                                Box(Modifier.width(26.dp).height(1.dp).background(c.line))
+                                Box(Modifier.size(52.dp).pressClick { engine.recenter(byUser = true) }, contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.MyLocation, L.t("Re-centre"), tint = c.accent, modifier = Modifier.size(25.dp))
+                                }
+                            }
                         }
                     }
                     if (reportOn) ReportFab(quickReportOpen, 54.dp) { sheet = false; quickReportOpen = !quickReportOpen }
@@ -974,13 +990,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
         AnimatedVisibility(
-            !previewing && !altFocus && (!engine.following || engine.zoomedAway()) && engine.arrival == null, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift)
+            !previewing && away && (!recentreWithZoom || (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift)
                 // (on a walk: above the walk's bottom card, which is measured by the card itself; read at layout time, so the screen isn't redrawn)
                 .offset { androidx.compose.ui.unit.IntOffset(0, -engine.walkBarPx) },
             enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.85f), exit = fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(150), targetScale = 0.9f),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ImmPill(L.t("Re-centre"), { engine.recenter(byUser = true) }, Icons.Rounded.MyLocation, filled = true)
+                if (!recentreWithZoom) ImmPill(L.t("Re-centre"), { engine.recenter(byUser = true) }, Icons.Rounded.MyLocation, filled = true)
                 // zoomed with + and - while following you, with no route: keep this as your normal zoom
                 if (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01) ImmPill(L.t("Make this my default"), { engine.saveZoomAsDefault() }, Icons.Rounded.ZoomIn)
             }
@@ -2039,7 +2055,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
     val showNext = open || tall || prefs.b(PreferenceKeys.SHEET_NEXT_STOP, false)
     val showChips = open || tall || prefs.b(PreferenceKeys.SHEET_CHIPS, false)
     val showFuel = open || tall || prefs.b(PreferenceKeys.SHEET_FUEL, false)
-    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    val shape = Look.SheetShape
     val dc = delayTint(e.delayMin, c.surface)
     val shareCtx = androidx.compose.ui.platform.LocalContext.current
     val canShare = (engine.fix?.speed ?: 0.0) < 2.0
@@ -2058,7 +2074,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
         .navigationBarsPadding()
         .animateContentSize()) {
         Box(Modifier.fillMaxWidth().height(if (short) 14.dp else 20.dp).clickable { setOpen(!open); touched++ }, contentAlignment = Alignment.Center) {
-            Box(Modifier.width(40.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.line))
+            LookHandle()
         }
         // (well in from the screen's edges: 22 dp each side)
         FasterStrip(engine, Modifier.fillMaxWidth(), edge = 22.dp, readable = true)
@@ -2075,16 +2091,15 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                 ImmStat(e.arrive, L.t("arrival"), c.text, readable = true)
                 ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, readable = true)
             }
-            // add a stop, then End: both big enough to hit while driving
-            // (panel: no shadow under a see-through tile, where Android drew it as a ragged octagon round the button)
-            Box(Modifier.size(50.dp).panel(6.dp, CircleShape, c.tile).pressClick { engine.stopsEditor = true; setOpen(false) },
-                contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("Add stop") else L.t("Stops"), tint = c.accent, modifier = Modifier.size(25.dp))
-            }
-            // (a round red X, as everywhere else End is: the wide "End" button was missed, Dotancom #318)
-            Box(Modifier.size(50.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(Bad).pressClick { engine.endRoute() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, L.t("End route"), tint = Color.White, modifier = Modifier.size(26.dp))
-            }
+        }
+        // the four things you do on the way, as one row of same-size tiles (fuel on the way, a stop, the sound in words, end)
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = if (short) 8.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val tileH = Modifier.weight(1f).then(if (short) Modifier.height(52.dp) else Modifier)
+            LookAction(Icons.Rounded.LocalGasStation, L.t("Fuel"), tileH, tint = Warn) { touched++; engine.loadNearby("fuel", false); setOpen(false) }
+            LookAction(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("Add stop") else L.t("Stops"), tileH) { engine.stopsEditor = true; setOpen(false) }
+            val sm = engine.soundMode
+            LookAction(soundIcon(sm), listOf(L.t("Sound on"), L.t("Alerts only"), L.t("Muted"))[sm], tileH, tint = if (sm == 2) Bad else c.accent) { touched++; engine.cycleSound() }
+            LookAction(Icons.Rounded.Close, L.t("End"), tileH, fill = Bad) { engine.endRoute() }
         }
         // what the trip has cost so far (#316)
         if (showFuel) LiveFuelLine(engine, Modifier.padding(start = 22.dp, end = 18.dp, bottom = 10.dp))
@@ -2208,7 +2223,6 @@ private fun SheetChips(engine: NavEngine) {
 private fun SheetGlance(engine: NavEngine) {
     val c = LocalVw.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val wx = engine.weather
     val fuel = engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
     val here = engine.fix?.pos
     // (worked out away from the screen thread, again only after moving about half a kilometre)
@@ -2223,16 +2237,8 @@ private fun SheetGlance(engine: NavEngine) {
             } catch (e: Exception) { null }
         }
     }
-    if (wx == null && cheapest == null) return
+    if (cheapest == null) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        wx?.let { w ->
-            val f = isImperial(engine.prefs)
-            val t = if (f) Math.round(w.tempC * 9 / 5 + 32) else Math.round(w.tempC)
-            Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(wxIcon(w.code), null, tint = wxTint(w.code), modifier = Modifier.size(20.dp))
-                Text("$t°" + (if (f) "F" else "C"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-            }
-        }
         cheapest?.let { (s, p) ->
             Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile)
                 .clickable { engine.startRoute(com.headunit.launcher.Place(s.brand.ifBlank { s.name }, s.postcode, s.pos)) }.padding(horizontal = 12.dp),
@@ -2242,6 +2248,19 @@ private fun SheetGlance(engine: NavEngine) {
                 Text(" · " + s.brand.ifBlank { s.name } + " · " + Geo.fmtDist(Geo.dist(here ?: s.pos, s.pos), engine.imperial), color = c.sub, fontSize = 13.sp, maxLines = 1)
             }
         }
+    }
+}
+
+/** The weather where you are, as a small chip on the map under the search bar (only once it's known). */
+@Composable
+private fun WeatherChip(engine: NavEngine) {
+    val c = LocalVw.current
+    val w = engine.weather ?: return
+    val f = isImperial(engine.prefs)
+    val t = if (f) Math.round(w.tempC * 9 / 5 + 32) else Math.round(w.tempC)
+    Row(Modifier.height(40.dp).panel(6.dp, RoundedCornerShape(20.dp), c.surface).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(wxIcon(w.code), null, tint = wxTint(w.code), modifier = Modifier.size(20.dp))
+        Text("$t°" + (if (f) "F" else "C"), color = c.text, fontSize = Look.T_SUB, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -2344,7 +2363,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
     LaunchedEffect(engine.resume != null) { if (engine.resume != null && !cruising) open = true }
     // a place sent from your phone opens it too, so it's seen straight away
     LaunchedEffect(engine.phoneDest) { if (engine.phoneDest != null && !cruising) open = true }
-    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    val shape = Look.SheetShape
     // a swipe up or down anywhere on the sheet opens or folds it (only on the handle before, and a swipe elsewhere went through to
     // the map, which moved it and so folded the sheet straight back); the sheet also keeps taps and drags off the map under it
     Column(Modifier.fillMaxWidth().panel(12.dp, shape, c.surface)
@@ -2360,7 +2379,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // the handle: tap to open or fold
         Box(Modifier.fillMaxWidth().height(24.dp).clickable { if (!cruising) { open = !open; if (open) engine.homeTucked = false } }, contentAlignment = Alignment.Center) {
-            Box(Modifier.width(40.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.line))
+            LookHandle()
         }
         if (engine.cruisePillWanted) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }
         if (media) MediaBar()
@@ -2405,7 +2424,12 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
         TextField(
             value = q, onValueChange = onQ, enabled = !locked,
             placeholder = { Text(if (locked) L.t("Tap the mic to search while driving") else L.t("Where to?"), fontSize = if (locked) 15.sp else 18.sp) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = c.sub) },
+            // (the mic first, where the thumb and the eye go first: voice is the way to search while driving)
+            leadingIcon = {
+                Box(Modifier.padding(start = 8.dp).size(44.dp).clip(CircleShape).background(c.accent).pressClick { voice() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Mic, L.t("Voice search"), tint = Color.White, modifier = Modifier.size(23.dp))
+                }
+            },
             trailingIcon = {
                 if (q.isNotEmpty()) Icon(Icons.Rounded.Close, L.t("Clear"), tint = c.sub, modifier = Modifier.padding(end = 8.dp).clickable { onQ(""); engine.results = emptyList() })
                 else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2420,9 +2444,6 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
                         else engine.prefs.put(PreferenceKeys.QUICKLIST, !open)
                     }, contentAlignment = Alignment.Center) {
                         Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) L.t("Hide saved and recent") else L.t("Show saved and recent"), tint = c.sub, modifier = Modifier.size(26.dp))
-                    }
-                    Box(Modifier.padding(end = 8.dp).size(44.dp).clip(CircleShape).background(c.accent).pressClick { voice() }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Mic, L.t("Voice search"), tint = Color.White, modifier = Modifier.size(23.dp))
                     }
                 }
             },
@@ -2537,8 +2558,11 @@ private fun ImmChips(engine: NavEngine, focusSearch: () -> Unit) {
         // things to find nearby: the ones picked in Settings › Places & trips (up to five, all on show, no scrolling sideways);
         // as before when none are picked (Charging and Toilets in place of Fuel for an electric car, lorry parks for a lorry)
         val picks = chosenShortcuts(engine)
-        if (picks.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = if (picks.size >= 4) Arrangement.SpaceBetween else Arrangement.spacedBy(14.dp)) {
-            for (s in picks) FindButton(s.icon, s.color, L.t(s.desc)) { engine.loadNearby(s.kind, false) }
+        // (each with its name under it, so it's clear what it finds without guessing from the picture)
+        if (picks.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (s in picks) FindTile(s.icon, s.color, L.t(s.name), L.t(s.desc), Modifier.weight(1f)) { engine.loadNearby(s.kind, false) }
+            // (fewer than four: they keep a tile's width rather than stretching across)
+            repeat((4 - picks.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -2547,13 +2571,13 @@ private fun ImmChips(engine: NavEngine, focusSearch: () -> Unit) {
 @Composable
 private fun RouteTile(engine: NavEngine, modifier: Modifier, sr: NavEngine.SavedRoute) {
     val c = LocalVw.current
-    Row(modifier.height(58.dp).panel(6.dp, RoundedCornerShape(20.dp), c.surface).pressClick { engine.startSavedRoute(sr) }.padding(horizontal = 10.dp),
+    Row(modifier.height(76.dp).panel(6.dp, Look.CardShape, c.surface).pressClick { engine.startSavedRoute(sr) }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Route, null, tint = c.accent, modifier = Modifier.size(20.dp)) }
-        Column(Modifier.padding(start = 10.dp).weight(1f)) {
-            Text(sr.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Route, null, tint = c.accent, modifier = Modifier.size(24.dp)) }
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(sr.name, color = c.text, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(when (sr.stops.size) { 0 -> L.t("Saved route"); 1 -> L.t("Saved route · 1 stop"); else -> L.t("Saved route · {0} stops", sr.stops.size) },
-                color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = c.sub, fontSize = Look.T_SUB, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -2562,12 +2586,12 @@ private fun RouteTile(engine: NavEngine, modifier: Modifier, sr: NavEngine.Saved
 @Composable
 private fun AddPlaceTile(modifier: Modifier, onClick: () -> Unit) {
     val c = LocalVw.current
-    Row(modifier.height(58.dp).panel(6.dp, RoundedCornerShape(20.dp), c.surface).border(1.5.dp, c.accent.copy(alpha = 0.5f), RoundedCornerShape(20.dp)).pressClick(onClick).padding(horizontal = 10.dp),
+    Row(modifier.height(76.dp).panel(6.dp, Look.CardShape, c.surface).border(1.5.dp, c.accent.copy(alpha = 0.5f), Look.CardShape).pressClick(onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null, tint = c.accent, modifier = Modifier.size(22.dp)) }
-        Column(Modifier.padding(start = 10.dp).weight(1f)) {
-            Text(L.t("Add a place"), color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("Save somewhere"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null, tint = c.accent, modifier = Modifier.size(25.dp)) }
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(L.t("Add a place"), color = c.accent, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Save somewhere"), color = c.sub, fontSize = Look.T_SUB, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -2583,21 +2607,24 @@ private fun PlaceTile(engine: NavEngine, modifier: Modifier, icon: ImageVector, 
         here != null -> Geo.fmtDist(Geo.dist(here, place.pos), engine.imperial)
         else -> place.sub
     }
-    Row(modifier.height(58.dp).panel(6.dp, RoundedCornerShape(20.dp), c.surface).pressClick(onClick).padding(horizontal = 10.dp),
+    Row(modifier.height(76.dp).panel(6.dp, Look.CardShape, c.surface).pressClick(onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
-        Column(Modifier.padding(start = 10.dp).weight(1f)) {
-            Text(if (place == null) L.t("Set {0}", if (L.en) label.lowercase() else label) else label, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(if (place == null) L.t("Set {0}", if (L.en) label.lowercase() else label) else label, color = c.text, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = if (mins != null && mins > 0) c.accent else c.sub, fontSize = Look.T_SUB, fontWeight = if (mins != null && mins > 0) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun FindButton(icon: ImageVector, tint: Color, desc: String, onClick: () -> Unit) {
+private fun FindTile(icon: ImageVector, tint: Color, label: String, desc: String, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalVw.current
-    Box(Modifier.size(50.dp).panel(6.dp, CircleShape, c.surface).pressClick(onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, desc, tint = tint, modifier = Modifier.size(24.dp))
+    Column(modifier.height(Look.ACT_H).panel(6.dp, Look.TileShape, c.surface).pressClick(onClick).semantics { contentDescription = desc },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Text(label, color = c.text, fontSize = Look.T_MIN, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp))
     }
 }
 
