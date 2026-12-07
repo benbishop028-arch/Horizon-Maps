@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -57,7 +58,9 @@ internal fun SGroup(title: String? = null, footer: String? = null, content: @Com
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         if (title != null) Text(title.uppercase(), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
         // the same card look as the map screen: soft surface with a hairline edge
-        Column(Modifier.fillMaxWidth().clip(Look.CardShape).background(c.panel).padding(horizontal = 18.dp, vertical = 6.dp).animateContentSize(), content = content)
+        // (the Horizon theme: a soft shadow, shading and a lit edge, as the cards on the map have)
+        Column(Modifier.fillMaxWidth().then(if (c.rich) Modifier.shadow(5.dp, Look.CardShape) else Modifier).clip(Look.CardShape).background(c.panel)
+            .richSheen(Look.CardShape, c.panel).padding(horizontal = 18.dp, vertical = 6.dp).animateContentSize(), content = content)
         if (footer != null) Text(footer, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp))
     }
 }
@@ -150,7 +153,7 @@ internal fun SToggle(prefs: Prefs, title: String, key: String, def: Boolean, sub
 @Composable
 internal fun Segmented(options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
     val c = LocalVw.current
-    Row(Modifier.clip(RoundedCornerShape(50)).background(c.tile).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
+    Row(Modifier.clip(RoundedCornerShape(50)).background(c.tile).richSheen(RoundedCornerShape(50), c.tile, shade = false).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
         for ((k, label) in options) {
             val sel = k == value
             val bg by androidx.compose.animation.animateColorAsState(if (sel) c.accent else c.accent.copy(alpha = 0f), androidx.compose.animation.core.tween(180), label = "seg")
@@ -220,7 +223,8 @@ internal fun SButton(text: String, primary: Boolean = false, danger: Boolean = f
     val c = LocalVw.current
     val bg = if (danger) Bad.copy(alpha = 0.16f) else if (primary) c.accent else c.tile
     val fg = if (danger) Bad else if (primary) (if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White) else c.text
-    Box(Modifier.clip(RoundedCornerShape(50)).background(bg).pressClick(onClick).padding(horizontal = 16.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(bg).then(if (primary && !danger) Modifier.richGloss(RoundedCornerShape(50)) else Modifier)
+        .pressClick(onClick).padding(horizontal = 16.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
         if (icon == null) Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         else androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))

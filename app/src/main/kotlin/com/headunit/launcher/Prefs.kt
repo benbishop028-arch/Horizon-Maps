@@ -269,6 +269,8 @@ internal object PreferenceKeys {
     const val LIVE_FUEL = "livefuel"
     const val FURNITURE3D = "furniture3d"
     const val GLASS = "glass"
+    /** Settings › Screen › App theme: "classic" (flat cards) or "horizon" (deeper colours, shaded cards with a lit edge). */
+    const val APP_STYLE = "appstyle"
     const val HABITS = "habits"
     const val HAZARDRADAR = "hazardradar"
     const val INCIDENTS = "incidents"
@@ -579,6 +581,15 @@ internal object PreferenceKeys {
  * Every key has its own state, so changing one setting only redraws the screens that actually read that setting
  * (a single shared map would redraw everything that read any setting).
  */
+/**
+ * The app theme (Settings › Screen › App theme), readable from anywhere, the drawing helpers included. All [Prefs] share one set of
+ * values, so any of them will do. Reading [rich] while drawing a screen redraws it when the setting changes.
+ */
+internal object AppLook {
+    @Volatile var prefs: Prefs? = null
+    val rich: Boolean get() = prefs?.s(PreferenceKeys.APP_STYLE, "classic") == "horizon"
+}
+
 class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("drive_launcher", Context.MODE_PRIVATE)
     // values written often while driving (the "carry on with this trip" note, every 20 s) live in a small file of their own: saved
@@ -592,7 +603,7 @@ class Prefs(ctx: Context) {
         }.also { RAW = it }
     }
     private val states get() = STATES
-    init { DeviceClass.init(ctx) }
+    init { DeviceClass.init(ctx); AppLook.prefs = this }
 
     private companion object {
         val LOCK = Any()

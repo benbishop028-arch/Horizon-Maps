@@ -879,6 +879,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nRecentPlaces.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCarFit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nDimTunnel.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nAppTheme.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOsmCheck.rows(code))
         // (Macedonian's share of the per-feature files above, kept together, #432)
         own("mk") { I18nMkExtra.rows() }

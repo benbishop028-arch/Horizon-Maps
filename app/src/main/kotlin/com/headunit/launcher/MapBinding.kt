@@ -3062,7 +3062,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .lineOpacity(if (im) 0.62 else 0.4).visibility(vis(!lite))
         addL(st, glow, labelBelow); glowLayer = glow
         // by day a light blue edge, but deep enough to show against the light map
-        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (dayLook) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff")
+        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (richRoute && customRouteCol() == null) routeCaseRich(dayLook) else if (dayLook) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff")
             .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (dayLook) 1.0 else if (im) 0.95 else 0.92), labelBelow)
         addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)), labelBelow)
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
@@ -4009,11 +4009,32 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         fun rgba(hex: String): String { val c = android.graphics.Color.parseColor(hex)
             return "\"rgba(${android.graphics.Color.red(c)},${android.graphics.Color.green(c)},${android.graphics.Color.blue(c)},${String.format(java.util.Locale.US, "%.3f", android.graphics.Color.alpha(c) / 255.0)})\"" }
         // (by day on TomTom's map in the Horizon colours a deeper blue, with a white edge, as in TomTom's own examples)
-        val base = rgba(customRouteCol() ?: if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF")
+        // (the Horizon app theme: a deeper blue, as Mapbox's navigation demo draws it)
+        val base = rgba(customRouteCol() ?: if (richRoute) (if (day) "#3159E0" else "#4C8DFF")
+            else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF")
         return Expression.fromRaw("[\"interpolate\",[\"linear\"],[\"to-number\",[\"get\",\"sev\"],0],0,$base,1,${rgba(if (im) "#F9AB00" else "#FFB020")},2,${rgba(if (im) "#D93025" else "#FF4D4D")}]")
     }
 
     /** Settings › On the map › Blend traffic colours (#334). */
+    /** Settings › Screen › App theme › Horizon: the route in a deeper blue with a dark navy edge at night (white by day). */
+    @Volatile private var richRoute = false
+    private fun routeCaseRich(day: Boolean) = if (day) "#FFFFFF" else "#0A2A7A"
+    fun setRichRoute(on: Boolean) {
+        if (on == richRoute) return
+        richRoute = on
+        // the route's colours changed in place (no reload of the map)
+        main0.post {
+            try {
+                val st = style ?: return@post
+                val im = theme == "immersive"; val day = !nightStyle
+                for (id in listOf("dl-route-line", "dl-route-glow", "dl-route-xray")) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-color", sevColor(im, day))
+                if (st.styleLayerExists("dl-route-casing")) st.setStyleLayerProperty("dl-route-casing", "line-color", Value.valueOf(
+                    if (on && customRouteCol() == null) routeCaseRich(day)
+                    else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
+            } catch (e: Throwable) { android.util.Log.w("MapBinding", "rich route: ${e.message}") }
+        }
+    }
+
     @Volatile private var blendTraffic = true
     fun setBlendTraffic(on: Boolean) { if (on == blendTraffic) return; blendTraffic = on; main0.post { try { setLine(main) } catch (e: Exception) { } } }
 

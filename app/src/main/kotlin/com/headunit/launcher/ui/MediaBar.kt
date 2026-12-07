@@ -65,7 +65,7 @@ internal fun MediaBar(modifier: Modifier = Modifier) {
             Modifier.weight(1f).then(if (!MediaNow.hasAccess && MediaNow.songInfoPossible) Modifier.pressClick { MediaNow.openAccessSettings(ctx) } else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(c.tile), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(c.tile).richSheen(RoundedCornerShape(10.dp), c.tile, shade = false), contentAlignment = Alignment.Center) {
                 val a = MediaNow.art
                 if (a != null) Image(a, null, Modifier.size(40.dp), contentScale = ContentScale.Crop)
                 else Icon(Icons.Rounded.MusicNote, null, tint = c.sub, modifier = Modifier.size(22.dp))

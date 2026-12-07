@@ -44,9 +44,7 @@ internal fun CarConnectedScreen(engine: NavEngine, onShowMap: () -> Unit, onSett
     val e = engine.eta
     Box(Modifier.fillMaxSize().background(c.bg).padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Box(Modifier.size(84.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.DirectionsCar, null, tint = c.accent, modifier = Modifier.size(44.dp))
-            }
+            PlaceBadge(Icons.Rounded.DirectionsCar, c.accent, 84.dp, 44.dp, 0.16f)
             Text(if (guiding) L.t("Navigating on your car screen") else L.t("Horizon Nav is on your car screen"), color = c.text, fontSize = 24.sp,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             if (guiding && e != null) {

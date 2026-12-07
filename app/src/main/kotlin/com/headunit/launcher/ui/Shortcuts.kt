@@ -131,7 +131,7 @@ internal fun ShortcutsGroup(engine: NavEngine) {
                 order.forEachIndexed { i, id ->
                     val s = all.firstOrNull { it.id == id } ?: return@forEachIndexed
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.tile).richSheen(RoundedCornerShape(12.dp), c.tile, shade = false).padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("${i + 1}", color = c.sub, fontSize = 14.sp, modifier = Modifier.width(22.dp))

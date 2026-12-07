@@ -181,18 +181,18 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
     Row(Modifier.fillMaxSize().background(c.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         // the list of sections
         if (!narrowS || showList) Column(
-            Modifier.then(if (narrowS) Modifier.fillMaxWidth() else Modifier.width(290.dp)).fillMaxHeight().clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(12.dp),
+            Modifier.then(if (narrowS) Modifier.fillMaxWidth() else Modifier.width(290.dp)).fillMaxHeight().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(Look.HEAD_BTN).clip(CircleShape).background(c.tile).pressClick(onClose), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(Look.HEAD_BTN).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false).pressClick(onClose), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.ArrowBack, L.t("Back to the map"), tint = c.text, modifier = Modifier.size(24.dp))
                 }
                 Text(L.t("Settings"), color = c.text, fontSize = Look.T_BIG, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp))
             }
             // search every setting by name
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp).height(52.dp).clip(RoundedCornerShape(50)).background(c.tile).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp).height(52.dp).clip(RoundedCornerShape(50)).background(c.tile).richSheen(RoundedCornerShape(50), c.tile, shade = false).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Search, null, tint = c.sub, modifier = Modifier.size(20.dp))
@@ -279,7 +279,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                 Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(50)).clickable { showList = true }.padding(end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.ArrowBack, L.t("All settings"), tint = c.text, modifier = Modifier.size(22.dp))
                 }
                 Text(sections[cat].title, color = c.text, fontSize = Look.T_BIG, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1462,6 +1462,8 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Dim the screen in tunnels"), PreferenceKeys.DIMTUNNEL, false, L.t("While your route goes through a tunnel, day or night, so the screen doesn't dazzle"))
         SToggle(prefs, L.t("Keep the screen on"), "keepon", true)
         SToggle(prefs, L.t("Keep the screen on without a route"), PreferenceKeys.KEEPON_NOROUTE, false, L.t("On a phone the screen stays on only while you navigate. Turn this on to keep it on while you just watch the map and traffic. Uses more battery"))
+        SChoice(L.t("App theme"), listOf("classic" to L.t("Classic"), "horizon" to L.t("Horizon")), prefs.s(PreferenceKeys.APP_STYLE, "classic"),
+            L.t("Horizon: deeper colours, shaded cards and coloured place icons, by day and by night")) { prefs.put(PreferenceKeys.APP_STYLE, it) }
         SToggle(prefs, L.t("Glass panels"), "glass", false, L.t("See-through cards tinted by the map. Off gives solid cards"))
         SToggle(prefs, L.t("New portrait layout"), PreferenceKeys.PORTRAIT_SHEET, true, L.t("On an upright screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom"))
         SChoice(L.t("Mapbox logo position"), listOf("tl" to L.t("Top left"), "tr" to L.t("Top right"), "bl" to L.t("Bottom left"), "br" to L.t("Bottom right")), prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr"),
@@ -1959,7 +1961,7 @@ private fun FeedbackDialog(engine: NavEngine, onClose: () -> Unit) {
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         // (scrolls: on a short, wide head unit screen the buttons were below the bottom of the screen and couldn't be reached, bluelions25 #329)
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             LookDialogTitle(L.t("Feedback or a problem"), Icons.Rounded.Info)
             val nv = newer
             if (nv != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Warn.copy(alpha = 0.16f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2006,7 +2008,7 @@ private fun LanguageRequestDialog(engine: NavEngine, onClose: () -> Unit) {
     var helper by remember { mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         // (scrolls: on a short, wide head unit screen the buttons were below the bottom of the screen and couldn't be reached, bluelions25 #329)
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             LookDialogTitle(L.t("Request a language"), Icons.Rounded.VolumeUp)
             Text(L.t("Which language would you like Horizon Nav in? If you can speak it, say so: you could help check the wording."), color = c.sub, fontSize = 14.sp)
             SField(lang, { lang = it.take(40) }, placeholder = L.t("e.g. Swedish"), width = 516.dp, fill = true)
@@ -2071,7 +2073,7 @@ private fun MapColoursPicker(value: String, only: Set<String>? = null, onPick: (
             for ((id, name, cols) in sets.filter { only == null || it.first in only }) {
                 val sel = id == value
                 Column(
-                    Modifier.width(124.dp).clip(RoundedCornerShape(14.dp)).background(c.tile)
+                    Modifier.width(124.dp).clip(RoundedCornerShape(14.dp)).background(c.tile).richSheen(RoundedCornerShape(14.dp), c.tile, shade = false)
                         .border(2.dp, if (sel) c.accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(14.dp))
                         .clickable { onPick(id) },
                 ) {

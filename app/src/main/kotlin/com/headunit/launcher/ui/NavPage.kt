@@ -620,7 +620,7 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
         }
         engine.arrivalParking?.let { pk ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { engine.dismissArrival(); engine.parkAt(pk, startNow = false) }
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).clickable { engine.dismissArrival(); engine.parkAt(pk, startNow = false) }
                     .then(if (car) Modifier.carTap("arr-park") { engine.dismissArrival(); engine.parkAt(pk, startNow = false) } else Modifier)
                     .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -682,7 +682,7 @@ internal fun SaveMyRouteDialog(suggested: String, onSave: (String) -> Unit, onCl
     val c = LocalVw.current
     var name by remember { mutableStateOf(suggested) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel)
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             LookDialogTitle(L.t("Save this route"), Icons.Rounded.Route)
             SField(name, { name = it.take(60) }, placeholder = L.t("e.g. School run"), width = 436.dp, fill = true)
@@ -1213,7 +1213,7 @@ private fun StepPill(text: String, step: () -> Unit, done: () -> Unit) {
     val c = LocalVw.current
     val scope = rememberCoroutineScope()
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(c.tile)
+        Modifier.clip(RoundedCornerShape(50)).background(c.tile).richSheen(RoundedCornerShape(50), c.tile, shade = false)
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     step()

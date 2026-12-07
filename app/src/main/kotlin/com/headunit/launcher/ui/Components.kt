@@ -113,7 +113,9 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? 
 fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val c = LocalVw.current
     val wash = if (tint == c.text) c.tile else androidx.compose.ui.graphics.lerp(c.tile, tint, if (c.dark) 0.18f else 0.16f)
-    Box(
+    // (the Horizon theme: the same coloured square as the places on the map screen)
+    if (c.rich && tint != c.text) Box(modifier) { PlaceBadge(icon, tint, size, size * 0.55f) }
+    else Box(
         modifier.size(size).clip(RoundedCornerShape(size * 0.34f)).background(wash),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.55f)) }
@@ -516,6 +518,8 @@ fun rememberVoiceInput(prompt: String, onResult: (String) -> Unit): () -> Unit {
 fun Modifier.floating(radius: Dp = 24.dp): Modifier {
     val c = LocalVw.current
     val shape = RoundedCornerShape(radius)
+    // (the Horizon theme: shaded, with a lit edge, as every card on the map)
+    if (c.rich) return this.panel(6.dp, shape, c.surface)
     return (if (c.surface.alpha >= 0.99f) this.shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)) else this).clip(shape).background(c.surface).border(1.dp, if (c.surface.alpha < 0.9f) c.line else c.line.copy(alpha = 0.07f), shape)
 }
 

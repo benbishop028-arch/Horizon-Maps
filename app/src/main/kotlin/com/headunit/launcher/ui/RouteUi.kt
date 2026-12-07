@@ -423,11 +423,11 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
     }
     // (the same look as the list of places along the route it opens: the same solid panel, round buttons, tiles and blue)
     val blue = ChainBlue
-    Column(modifier.clip(Look.PanelShape).background(c.surface.copy(alpha = 1f)).pointerInput(Unit) { detectTapGestures { } }
+    Column(modifier.clip(Look.PanelShape).background(c.surface.copy(alpha = 1f)).richSheen(Look.PanelShape, c.surface.copy(alpha = 1f)).pointerInput(Unit) { detectTapGestures { } }
         .verticalScroll(rememberScrollState()).padding(Look.PAD), verticalArrangement = Arrangement.spacedBy(Look.GAP)) {
         // header: the one look's, with a round icon, the title and the destination, and the round ✕
         LookHeader(if (stops.isEmpty() && engine.via.isEmpty()) L.t("Add a stop") else L.t("Stops on the way"), engine.dest?.name ?: L.t("Destination"), onClose, lead = {
-            Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.AddLocationAlt, null, tint = Color(0xFFEA4335), modifier = Modifier.size(24.dp))
             }
         })
@@ -459,7 +459,7 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                 Text(L.t("On the map, with the time each adds"), color = c.sub, fontSize = 13.sp)
             }
         }
-        if (results.isNotEmpty()) Column(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile)) {
+        if (results.isNotEmpty()) Column(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false)) {
             results.forEach { p ->
                 Row(Modifier.fillMaxWidth().clickable { stops = (stops + p).take(8); q = ""; results = emptyList() }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Add, null, tint = blue, modifier = Modifier.size(22.dp))
@@ -485,7 +485,7 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
             // (each gets an equal share of the width, up to 56 dp, so six still fit on a small phone)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (k in kinds) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxWidth().widthIn(max = 56.dp).aspectRatio(1f).clip(CircleShape).background(c.tile)
+                    Box(Modifier.fillMaxWidth().widthIn(max = 56.dp).aspectRatio(1f).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false)
                         .clickable { engine.openStopSearch(k.term, title = k.name, category = true) }, contentAlignment = Alignment.Center) {
                         Icon(k.icon, k.name, tint = k.tint, modifier = Modifier.size(26.dp))
                     }
@@ -498,7 +498,7 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
         if (mine.isNotEmpty()) {
             Text(L.t("Your places"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((name, p) in mine) Box(Modifier.clip(RoundedCornerShape(12.dp)).background(c.tile).clickable { stops = (stops + p).take(8) }
+                for ((name, p) in mine) Box(Modifier.clip(RoundedCornerShape(12.dp)).background(c.tile).richSheen(RoundedCornerShape(12.dp), c.tile, shade = false).clickable { stops = (stops + p).take(8) }
                     .padding(horizontal = 16.dp, vertical = 10.dp)) { Text(name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
             }
         }
@@ -537,7 +537,7 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Text(L.t("Update route"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { stops = engine.via }.padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).clickable { stops = engine.via }.padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Text(L.t("Undo changes"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -598,7 +598,7 @@ fun ArriveByDialog(engine: NavEngine, onClose: () -> Unit) {
     var ms by remember { mutableStateOf(cal.timeInMillis) }
     val f = com.headunit.launcher.Clock.format("EEE ")
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             LookDialogTitle(L.t("Arrive by"), Icons.Rounded.Schedule, sub = engine.dest?.name)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Pill("−15", false, { ms -= 15 * 60_000L })
@@ -904,13 +904,13 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
     }
     fun close() { onClose() }
     Dialog(onDismissRequest = { close() }) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // [slot] "home" or "work": setting Home or Work from Settings (no name to type, it's saved straight into that slot)
             LookDialogTitle(if (slot == "home") L.t("Set Home") else if (slot == "work") L.t("Set Work") else if (preset != null) L.t("Save this place") else L.t("Add a place"),
                 if (slot == "home") Icons.Rounded.Home else if (slot == "work") Icons.Rounded.Work else Icons.Rounded.AddLocationAlt)
             if (slot == null) SField(label, { label = it.take(24) }, placeholder = L.t("Name, e.g. Mum's, Gym, Office 2"), width = 476.dp, fill = true)
             val pk = picked
-            if (pk != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (pk != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Place, null, tint = c.accent, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp).weight(1f)) {
                     Text(pk.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -937,9 +937,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                             picked = hereNow?.takeIf { Geo.dist(it.pos, f.pos) < 100.0 } ?: Place(L.t("Your location"), "", f.pos)
                             if (slot == null && label.isBlank()) label = picked?.name.orEmpty().take(24)
                         }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.MyLocation, null, tint = c.accent, modifier = Modifier.size(20.dp))
-                        }
+                        PlaceBadge(Icons.Rounded.MyLocation, c.accent, 36.dp, 20.dp, 0.25f)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(L.t("Use where I am now"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (subLine.isNotBlank()) Text(subLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -977,7 +975,7 @@ fun MapboxKeyDialog(prefs: com.headunit.launcher.Prefs, refused: Boolean = false
     val c = LocalVw.current
     var k by remember { mutableStateOf(prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")) }
     Dialog(onDismissRequest = {}) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp)
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).richSheen(Look.PanelShape, c.panel).padding(22.dp)
             .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             LookDialogTitle(if (refused) L.t("Mapbox turned down your key") else L.t("Add your Mapbox key"), Icons.Rounded.Map, tint = if (refused) Warn else c.accent)
             if (refused) Text(why.ifBlank { L.t("Mapbox answered \"401\" for the key you saved, so the map can't load. Make a fresh one at account.mapbox.com › Tokens › ") +

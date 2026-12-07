@@ -285,7 +285,7 @@ private fun PermissionStep() {
     val notif = android.os.Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)
     @Composable
     fun row(title: String, sub: String, ok: Boolean, perms: Array<String>) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.tile).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.tile).richSheen(RoundedCornerShape(18.dp), c.tile, shade = false).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(sub, color = c.sub, fontSize = 13.sp)

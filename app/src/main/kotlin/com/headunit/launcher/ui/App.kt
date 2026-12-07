@@ -263,6 +263,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(trafficGreen) { map.setTrafficGreen(trafficGreen) }
     val blendTraffic = prefs.b(PreferenceKeys.BLEND_TRAFFIC, true)
     LaunchedEffect(blendTraffic) { map.setBlendTraffic(blendTraffic) }
+    val richLook = prefs.s(PreferenceKeys.APP_STYLE, "classic") == "horizon"
+    LaunchedEffect(richLook) { map.setRichRoute(richLook) }
     val roadNamePct = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200)
     LaunchedEffect(roadNamePct) { map.setRoadNameScale(roadNamePct / 100f) }
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)

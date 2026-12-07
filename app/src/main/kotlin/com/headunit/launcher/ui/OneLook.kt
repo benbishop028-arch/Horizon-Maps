@@ -86,7 +86,7 @@ internal fun LookAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 internal fun LookRoundButton(onClick: () -> Unit, desc: String = L.t("Close"), carTag: String? = null, car: Boolean = false,
                              content: @Composable () -> Unit = { Icon(Icons.Rounded.Close, desc, tint = LocalVw.current.text, modifier = Modifier.size(22.dp)) }) {
     val c = LocalVw.current
-    Box(Modifier.size(Look.HEAD_BTN).clip(CircleShape).background(c.tile).pressClick(onClick)
+    Box(Modifier.size(Look.HEAD_BTN).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false).pressClick(onClick)
         .then(if (car && carTag != null) Modifier.carTap(carTag, onClick) else Modifier), contentAlignment = Alignment.Center) { content() }
 }
 
@@ -125,9 +125,7 @@ internal fun LookDialogTitle(title: String, icon: androidx.compose.ui.graphics.v
                              tint: androidx.compose.ui.graphics.Color = LocalVw.current.accent, sub: String? = null) {
     val c = LocalVw.current
     Column {
-        if (icon != null) Box(Modifier.padding(bottom = 12.dp).size(48.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
-        }
+        if (icon != null) Box(Modifier.padding(bottom = 12.dp)) { PlaceBadge(icon, tint, 48.dp, 24.dp, 0.16f) }
         Text(title, color = c.text, fontSize = Look.T_TITLE, fontWeight = FontWeight.Bold)
         if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
@@ -139,7 +137,7 @@ internal fun LookPrimaryButton(text: String, enabled: Boolean = true, danger: Bo
     val c = LocalVw.current
     val bg = if (danger) androidx.compose.ui.graphics.Color(0xFFD93025) else c.accent
     Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(if (enabled) bg else bg.copy(alpha = 0.35f))
-        .then(if (enabled) Modifier.pressClick(onClick) else Modifier), contentAlignment = Alignment.Center) {
+        .then(if (enabled) Modifier.richGloss(RoundedCornerShape(26.dp)).pressClick(onClick) else Modifier), contentAlignment = Alignment.Center) {
         Text(text, color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp))
     }

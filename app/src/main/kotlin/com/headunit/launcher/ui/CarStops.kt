@@ -93,7 +93,7 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
         Row(Modifier.fillMaxWidth().height(if (small) 44.dp else 52.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(L.t("Stops on the way"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 8.dp))
-            Box(Modifier.size(btn).clip(CircleShape).background(c.tile).carTap("stp-back") { actions.closeSearch() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(btn).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false).carTap("stp-back") { actions.closeSearch() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, L.t("Close"), tint = c.text, modifier = Modifier.size(24.dp))
             }
         }

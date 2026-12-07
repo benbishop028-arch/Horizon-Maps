@@ -1230,7 +1230,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
     val routing = engine.route != null && !engine.previewing
     val shape = Look.PanelShape
     Column(
-        Modifier.fillMaxHeight().widthIn(max = if (wide) 760.dp else 410.dp).fillMaxWidth().padding(10.dp).shadow(16.dp, shape).clip(shape).background(c.panel)
+        Modifier.fillMaxHeight().widthIn(max = if (wide) 760.dp else 410.dp).fillMaxWidth().padding(10.dp).shadow(16.dp, shape).clip(shape).background(c.panel).richSheen(shape, c.panel)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .verticalScroll(rememberScrollState()).padding(Look.PAD),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1351,7 +1351,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
 @Composable
 private fun Segments(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
     val c = LocalVw.current
-    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp)).background(c.tile).padding(3.dp)) {
+    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp)).background(c.tile).richSheen(RoundedCornerShape(14.dp), c.tile, shade = false).padding(3.dp)) {
         for ((i, label) in labels.withIndex()) {
             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(if (i == selected) c.accent else Color.Transparent)
                 .clickable { onPick(i) }, contentAlignment = Alignment.Center) {
@@ -1410,7 +1410,7 @@ private fun WideTiles(cols: Int, tiles: List<TileSpec>, compact: Boolean = false
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in tiles.chunked(cols)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
             for (t in row) Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick(t.onClick).padding(vertical = if (compact) 9.dp else 11.dp, horizontal = 2.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).pressClick(t.onClick).padding(vertical = if (compact) 9.dp else 11.dp, horizontal = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.size(if (compact) 32.dp else 38.dp).clip(CircleShape).background(t.tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -1432,7 +1432,7 @@ private fun NextStopLine(engine: NavEngine, modifier: Modifier) {
     val s = engine.stopEtas.firstOrNull() ?: return
     val c = LocalVw.current
     val n = (engine.via.indexOfFirst { it === s.place } + 1).coerceAtLeast(1)
-    Row(modifier.clip(RoundedCornerShape(14.dp)).background(c.tile).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.clip(RoundedCornerShape(14.dp)).background(c.tile).richSheen(RoundedCornerShape(14.dp), c.tile, shade = false).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White).padding(2.dp).clip(CircleShape).background(Color(0xFFFF8A00)), contentAlignment = Alignment.Center) {
             Text("$n", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
@@ -1906,6 +1906,11 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
     }
 }
 
+// (the Horizon theme's turn card: made once)
+private val RichCardRow = Color.Black.copy(alpha = 0.22f)
+private val RichArrowTile = RoundedCornerShape(18.dp)
+private val RichArrowFill = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.07f)))
+
 @Composable
 internal fun ImmTurnCard(
     engine: NavEngine, t: com.headunit.launcher.TurnInfo, compact: Boolean = false,
@@ -1918,6 +1923,9 @@ internal fun ImmTurnCard(
 ) { TextSides {
     // (24: rounder again; 20 looked a little square)
     val shape = Look.CardShape
+    // Settings › Screen › App theme › Horizon: the card shaded with a lit top edge, the arrow on a tile of its own, and the rows under
+    // the writing (Then, lanes) a darker band of the card's own colour
+    val rich = LocalVw.current.rich
     val frac = ((450.0 - t.dist) / 450.0).coerceIn(0.0, 1.0).toFloat()
     // living card: it grows a touch and starts to glow as the turn comes up, and pulses in the last 80 m
     val alive = engine.prefs.b(PreferenceKeys.LIVECARD, true)
@@ -1949,6 +1957,7 @@ internal fun ImmTurnCard(
     // (worked out once per sign, not on every distance update)
     val signPlaces = remember(t.sign, t.street, ukSign) { if (ukSign) junctionSignPlaces(t.sign, t.street) else "" }
     var placesBelow by remember(signPlaces) { mutableStateOf(false) }
+    val rowBg = if (rich) RichCardRow else TealDeep
     Column(
         Modifier.fillMaxWidth()
             // (grows from its top middle, evenly both ways: grown from its left edge, a card the full width of an upright phone went off
@@ -1957,7 +1966,8 @@ internal fun ImmTurnCard(
             .shadow((if (compact) 5f else 12f + 14f * glow).dp, shape, ambientColor = glowCol, spotColor = glowCol)
             .clip(shape)
             .background(androidx.compose.ui.graphics.lerp(Teal, Color(0xFF14C9A6), 0.35f * glow))
-            .border(1.5.dp, Color.White.copy(alpha = 0.18f + 0.25f * glow), shape)
+            .then(if (rich) Modifier.background(GlossShade) else Modifier)
+            .then(if (rich && glow < 0.01f) Modifier.border(1.dp, GlossEdge, shape) else Modifier.border(1.5.dp, Color.White.copy(alpha = 0.18f + 0.25f * glow), shape))
             .drawWithContent {
                 drawContent()
                 val pv = pulse.value
@@ -1994,7 +2004,9 @@ internal fun ImmTurnCard(
         val botB = (if (compact) 8.dp else 12.dp) * padK
         val shift = if (hasBelow) 0.dp else ((botB + barSpace - topB) / 2).coerceIn(0.dp, botB)
         Row(Modifier.padding(start = if (compact) 12.dp else 18.dp, end = if (compact) 12.dp else 16.dp, top = topB + shift, bottom = botB - shift), verticalAlignment = Alignment.CenterVertically) {
-            ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size((if (compact) 42.dp else 60.dp) * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), exitNumber = t.exit, sides = t.sides)
+            val arrow: @Composable () -> Unit = { ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size((if (compact) 42.dp else 60.dp) * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), exitNumber = t.exit, sides = t.sides) }
+            if (rich) Box(Modifier.clip(RichArrowTile).background(RichArrowFill).border(1.dp, GlossEdge, RichArrowTile).padding(if (compact) 4.dp else 7.dp)) { arrow() }
+            else arrow()
             Column(Modifier.padding(start = if (compact) 9.dp else 16.dp).weight(1f)) {
                 // at traffic lights or a stop sign: that in big ("At the lights"), and the distance moves down beside the road name
                 val lmk = t.landmark.isNotBlank()
@@ -2016,7 +2028,7 @@ internal fun ImmTurnCard(
                 if (lmk) Text(t.landmark, color = Color.White, fontSize = if (compact) 24.sp else 31.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // the distance and the exit (roundabout exit, motorway junction, sign) on the top line; the road number and street underneath (#511)
                 else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RollText(Geo.fmtDist(t.dist, engine.imperial), Color.White, if (compact) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
+                    RollText(Geo.fmtDist(t.dist, engine.imperial), Color.White, if (compact) 28.sp else 38.sp, fontWeight = if (rich) FontWeight.ExtraBold else FontWeight.Bold)
                     chipsRow()
                 }
                 Row(Modifier.heightIn(min = if (compact) 20.dp else 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2035,7 +2047,7 @@ internal fun ImmTurnCard(
             // the turn straight after, as a small arrow (the "Then" line below is used instead when that style is chosen); the arrows of both
             // follow Settings > Turn arrow size with the main one (they stayed tiny whatever it was set to, fahadfadi #589)
             if (thenIcon && t.thenManeuver != null) Column(Modifier.padding(start = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(48.dp * arrowK).clip(RoundedCornerShape(12.dp)).background(TealDeep), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp * arrowK).clip(RoundedCornerShape(12.dp)).background(rowBg), contentAlignment = Alignment.Center) {
                     ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size(32.dp * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 }
                 Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
@@ -2058,13 +2070,13 @@ internal fun ImmTurnCard(
             // (the Road picture follows Settings > Sizes > Turn card height, and sits lower on a short screen)
             val laneK = engine.prefs.i(PreferenceKeys.TURN_HEIGHT, 100).coerceIn(70, 130) / 100f
             if (hero) FixedSides { LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, k = if (shortScreen) laneK * 0.75f else laneK) }
-            else Box(Modifier.fillMaxWidth().background(TealDeep).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
+            else Box(Modifier.fillMaxWidth().background(rowBg).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
         }
         val heroShown = !car && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
-        if (!compact && !heroShown && !(car && t.lanes != null && engine.prefs.b(PreferenceKeys.LANE_STRIP, true))) t.laneAdvice?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(TealDeep).padding(horizontal = 18.dp, vertical = 6.dp)) }
+        if (!compact && !heroShown && !(car && t.lanes != null && engine.prefs.b(PreferenceKeys.LANE_STRIP, true))) t.laneAdvice?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(rowBg).padding(horizontal = 18.dp, vertical = 6.dp)) }
         // (the "then" line stays on a small car screen too)
         if ((!compact || car) && t.thenManeuver != null && !thenIcon) {
-            Row(Modifier.fillMaxWidth().background(TealDeep).padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(rowBg).padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a roundabout next: its exit number goes in the icon, so the line only needs the road ("Then A3057 Romsey Road");
                 // "Then take the 3rd exit onto …" ran out of room on long names (karthikeyansr)
                 val rbShort = t.thenExit > 0 && t.thenStreet.isNotBlank() && t.thenManeuver.uppercase().contains("ROUNDABOUT")
@@ -2173,7 +2185,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                     Text(L.t(if (side == "left") "On the left" else "On the right"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
                 }
                 parks.take(3).forEach { n ->
-                    Row(Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(c.tile).clickable { engine.parkAt(n) }.padding(horizontal = 12.dp),
+                    Row(Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(c.tile).richSheen(RoundedCornerShape(19.dp), c.tile, shade = false).clickable { engine.parkAt(n) }.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E6FD8)), contentAlignment = Alignment.Center) {
                             Text("P", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
@@ -2193,7 +2205,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                 val evPct = engine.evArrivalPct()
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val act: @Composable (ImageVector, String, Color, () -> Unit) -> Unit = { icon, label, tint, go ->
-                        Column(Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { touched++; go() }.padding(vertical = 10.dp),
+                        Column(Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false).clickable { touched++; go() }.padding(vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
                             Text(label, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -2212,7 +2224,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                 }
                 // the next few turns
                 val rows = engine.itinerary().take(4)
-                if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.tile)) {
+                if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.tile).richSheen(RoundedCornerShape(18.dp), c.tile, shade = false)) {
                     rows.forEachIndexed { i, row ->
                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(c.line))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2260,14 +2272,14 @@ private fun SheetChips(engine: NavEngine) {
     if (svc == null && advice == null) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         svc?.let { s ->
-            Row(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.tile).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.tile).richSheen(RoundedCornerShape(18.dp), c.tile, shade = false).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.LocalCafe, null, tint = Color(0xFF4C8DFF), modifier = Modifier.size(18.dp))
                 Text(s.name + " · " + Geo.fmtDist(s.dist, engine.imperial), color = c.text, fontSize = legible(13f), fontWeight = FontWeight.SemiBold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 230.dp))
             }
         }
         advice?.let { a ->
-            Row(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.tile).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.tile).richSheen(RoundedCornerShape(18.dp), c.tile, shade = false).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.WaterDrop, null, tint = Color(0xFF7FB2FF), modifier = Modifier.size(18.dp))
                 Text(a, color = c.text, fontSize = legible(13f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 230.dp))
             }
@@ -2297,7 +2309,7 @@ private fun SheetGlance(engine: NavEngine) {
     if (cheapest == null) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cheapest?.let { (s, p) ->
-            Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile)
+            Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).richSheen(RoundedCornerShape(20.dp), c.tile, shade = false)
                 .clickable { engine.startRoute(com.headunit.launcher.Place(s.brand.ifBlank { s.name }, s.postcode, s.pos)) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.LocalGasStation, null, tint = Color(0xFFEA4335), modifier = Modifier.size(20.dp))
@@ -2351,7 +2363,7 @@ private fun DepartureNudge(engine: NavEngine) {
     val at = String.format(java.util.Locale.UK, "%02d:%02d", ((leave % 1440) + 1440) % 1440 / 60, ((leave % 60) + 60) % 60)
     Row(Modifier.fillMaxWidth().panel(6.dp, Look.CardShape, c.surface).clickable { engine.startRoute(p) }.padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
+        PlaceBadge(icon, tint, 34.dp, 20.dp, 0.18f)
         Column(Modifier.padding(start = 10.dp).weight(1f)) {
             Text(L.t("Leave by {0} for {1}", at, L.t(if (k == "home") "Home" else "Work")), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text((if (mins != null && mins > 0) Geo.fmtDur(mins * 60.0) + " · " else "") + (if (d >= 1) L.t("+{0} min traffic", d) else L.t("No delays")),
@@ -2396,7 +2408,7 @@ private fun SlotTraffic(engine: NavEngine) {
             val (m, p) = mp
             val d = engine.slotDelay[k] ?: 0
             Row(Modifier.fillMaxWidth().clickable { engine.startRoute(p) }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(30.dp).clip(CircleShape).background(look.second.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(look.first, null, tint = look.second, modifier = Modifier.size(18.dp)) }
+                PlaceBadge(look.first, look.second, 30.dp, 18.dp, 0.18f)
                 Text(L.t(if (k == "home") "Home" else "Work"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp).weight(1f))
                 Text(Geo.fmtDur(m * 60.0), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(if (d >= 1) "  " + L.t("+{0} min traffic", d) else "  " + L.t("No delays"), color = delayTint(d, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -2504,7 +2516,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
                     }, contentAlignment = Alignment.Center) {
                         Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) L.t("Hide saved and recent") else L.t("Show saved and recent"), tint = c.sub, modifier = Modifier.size(26.dp))
                     }
-                    Box(Modifier.padding(end = 8.dp).size(44.dp).clip(CircleShape).background(c.accent).pressClick { voice() }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(end = 8.dp).size(44.dp).clip(CircleShape).background(c.accent).richGloss(CircleShape).pressClick { voice() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Mic, L.t("Voice search"), tint = Color.White, modifier = Modifier.size(23.dp))
                     }
                 }
@@ -2544,7 +2556,7 @@ private fun ImmResults(engine: NavEngine, q: String, onPicked: () -> Unit) {
                     Icon(Icons.Rounded.Route, null, tint = Color(0xFFD4537E), modifier = Modifier.size(22.dp))
                 }
                 else PlaceLogo(p, 42.dp) {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(42.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335), modifier = Modifier.size(22.dp))
                     }
                 }
@@ -2572,7 +2584,7 @@ internal fun ImmChip(icon: ImageVector, tint: Color, label: String, onClick: () 
         Modifier.height(46.dp).panel(6.dp, shape, c.surface).pressClick(onClick).padding(start = 8.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)) }
+        PlaceBadge(icon, tint, 30.dp, 18.dp, 0.18f)
         Text(label, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -2748,7 +2760,7 @@ private fun PlaceChip(icon: ImageVector, tint: Color, label: String, sub: String
     Row(modifier.height(44.dp).panel(6.dp, RoundedCornerShape(22.dp), c.surface).pressClick(onClick)
         .semantics(mergeDescendants = true) { contentDescription = if (sub != null) "$label, $sub" else label }
         .padding(start = 7.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)) }
+        PlaceBadge(icon, tint, 30.dp, 18.dp, 0.18f)
         Text(label, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
         if (sub != null) Text(sub, color = subCol, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
     }
@@ -2760,9 +2772,7 @@ private fun RoundButton(icon: ImageVector, tint: Color, label: String, sub: Stri
     val c = LocalVw.current
     Column(Modifier.width(w).clip(RoundedCornerShape(Look.TILE)).pressClick(onClick).semantics(mergeDescendants = true) { contentDescription = desc }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(52.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
-        }
+        PlaceBadge(icon, tint, 52.dp, 26.dp, 0.16f)
         Text(label, color = c.text, fontSize = Look.T_MIN, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp))
         if (sub != null) Text(sub, color = subCol, fontSize = Look.T_MIN, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -2776,7 +2786,7 @@ private fun RouteTile(engine: NavEngine, modifier: Modifier, sr: NavEngine.Saved
     val c = LocalVw.current
     Row(modifier.height(76.dp).panel(6.dp, Look.CardShape, c.surface).pressClick { engine.startSavedRoute(sr) }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Route, null, tint = c.accent, modifier = Modifier.size(24.dp)) }
+        PlaceBadge(Icons.Rounded.Route, c.accent, 44.dp, 24.dp, 0.18f)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(sr.name, color = c.text, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(when (sr.stops.size) { 0 -> L.t("Saved route"); 1 -> L.t("Saved route · 1 stop"); else -> L.t("Saved route · {0} stops", sr.stops.size) },
@@ -2791,7 +2801,7 @@ private fun AddPlaceTile(modifier: Modifier, onClick: () -> Unit) {
     val c = LocalVw.current
     Row(modifier.height(76.dp).panel(6.dp, Look.CardShape, c.surface).border(1.5.dp, c.accent.copy(alpha = 0.5f), Look.CardShape).pressClick(onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null, tint = c.accent, modifier = Modifier.size(25.dp)) }
+        PlaceBadge(Icons.Rounded.Add, c.accent, 44.dp, 25.dp, 0.18f)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(L.t("Add a place"), color = c.accent, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(L.t("Save somewhere"), color = c.sub, fontSize = Look.T_SUB, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2812,7 +2822,7 @@ private fun PlaceTile(engine: NavEngine, modifier: Modifier, icon: ImageVector, 
     }
     Row(modifier.height(76.dp).panel(6.dp, Look.CardShape, c.surface).pressClick(onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
+        PlaceBadge(icon, tint, 44.dp, 24.dp, 0.18f)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(if (place == null) L.t("Set {0}", if (L.en) label.lowercase() else label) else label, color = c.text, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val delay = if (place != null && mins != null && mins > 0) slotDelayFor(engine, label) else null
@@ -2855,9 +2865,7 @@ private fun PhoneDestCard(engine: NavEngine, p: com.headunit.launcher.Place) {
     LaunchedEffect(p) { while (left > 0) { delay(1000); left-- }; engine.takePhoneDest(true) }
     Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.PhoneAndroid, null, tint = c.accent, modifier = Modifier.size(21.dp))
-        }
+        PlaceBadge(Icons.Rounded.PhoneAndroid, c.accent, 38.dp, 21.dp, 0.18f)
         Column(Modifier.weight(1f)) {
             Text(L.t("From your phone: {0}", p.name), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // the whole trip came along: say how many stops, so it's clear they're coming too
@@ -2888,9 +2896,7 @@ private fun ParkedCard(engine: NavEngine) {
         if (!engine.isCar && com.headunit.launcher.RouteSync.carConnected()) return
         Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.DirectionsCar, null, tint = c.accent, modifier = Modifier.size(21.dp))
-            }
+            PlaceBadge(Icons.Rounded.DirectionsCar, c.accent, 38.dp, 21.dp, 0.18f)
             Column(Modifier.weight(1f)) {
                 Text(L.t("Your car"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(L.t("Not saved yet"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2909,9 +2915,7 @@ private fun ParkedCard(engine: NavEngine) {
     val ago = when { ageMin < 1 -> L.t("just now"); ageMin < 60 -> L.t("{0} min ago", ageMin); ageMin < 24 * 60 -> L.t("{0} h ago", ageMin / 60); else -> "yesterday" }
     Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.DirectionsCar, null, tint = c.accent, modifier = Modifier.size(21.dp))
-        }
+        PlaceBadge(Icons.Rounded.DirectionsCar, c.accent, 38.dp, 21.dp, 0.18f)
         Column(Modifier.weight(1f)) {
             Text(L.t("Your car"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(L.t("Parked {0}", ago) + (if (here != null) " · " + Geo.fmtDist(Geo.dist(here, spot), engine.imperial) else ""), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -3013,7 +3017,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
                     if (kind == 4) {
                         val open = label == openGroup
                         Row(Modifier.fillMaxWidth().clickable { openGroup = if (open) "" else label }.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) {
                                 Icon(if (open) Icons.Rounded.FolderOpen else Icons.Rounded.Folder, null, tint = c.accent, modifier = Modifier.size(22.dp))
                             }
                             Column(Modifier.padding(start = 14.dp).weight(1f)) {
@@ -3051,7 +3055,7 @@ private fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: B
                         .graphicsLayer { translationX = shown; alpha = 1f - (kotlin.math.abs(shown) / w.toFloat()).coerceIn(0f, 0.7f) }
                         .clickable { when { sr != null -> engine.startSavedRoute(sr); jr != null -> engine.startJourneyHistory(jr); else -> engine.startRoute(p) } }
                         .padding(start = if (kind == 0 && label in inOpen) 34.dp else 16.dp, end = 16.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile).richSheen(CircleShape, c.tile, shade = false), contentAlignment = Alignment.Center) {
                             if (kind == 3 || kind == 5) Icon(Icons.Rounded.Route, null, tint = c.accent, modifier = Modifier.size(22.dp))
                             else Icon(if (fav) Icons.Rounded.Star else Icons.Rounded.History, null, tint = if (fav) Warn else c.sub, modifier = Modifier.size(22.dp))
                         }
@@ -3392,9 +3396,7 @@ private fun SheetMoreRow(icon: ImageVector, text: String, onClick: () -> Unit) {
     val c = LocalVw.current
     Row(Modifier.fillMaxWidth().panel(6.dp, RoundedCornerShape(16.dp), c.surface).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
-        }
+        PlaceBadge(icon, c.accent, 30.dp, 18.dp, 0.18f)
         Text(text, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 10.dp).weight(1f))
         Icon(Icons.Rounded.ChevronRight, null, tint = c.sub, modifier = Modifier.size(22.dp))
@@ -3491,7 +3493,7 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
             // what it is, and the day and night looks (Day / Night: the drawn map only, the cards keep their own colours)
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(L.t("Example turn"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile)) {
+                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).richSheen(RoundedCornerShape(16.dp), c.tile, shade = false)) {
                     for ((n, label) in listOf(false to L.t("Day"), true to L.t("Night"))) {
                         val sel = n == night
                         Box(Modifier.background(if (sel) c.accent else Color.Transparent).clickable { night = n }.padding(horizontal = 12.dp, vertical = 5.dp)) {
