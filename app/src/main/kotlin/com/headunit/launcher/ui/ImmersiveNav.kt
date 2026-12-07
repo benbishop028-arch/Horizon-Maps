@@ -2660,7 +2660,8 @@ private fun FindRow(engine: NavEngine) {
 private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
     val home = engine.places.slot("home")
     val work = engine.places.slot("work")
-    LaunchedEffect(Unit) { while (true) { engine.refreshSlotTimes(); delay(60_000) } }
+    // (every few seconds until your position is known, so the times don't wait a whole minute when the map opens before it)
+    LaunchedEffect(Unit) { while (true) { engine.refreshSlotTimes(); delay(if (engine.fix == null) 5_000 else 60_000) } }
     val showHome = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val showWork = engine.prefs.b(PreferenceKeys.WORK_BTN, true)
     val rawCustom = engine.prefs.s(PreferenceKeys.PLACES_CUSTOM, ""); val rawFav = engine.prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
     val rawRoutes = engine.prefs.s(PreferenceKeys.PLACES_ROUTES, "[]")
@@ -2673,7 +2674,7 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
             listOfNotNull(home, work).none { Geo.dist(it.pos, f.pos) < 60 } }
         (mine.map { it.label to it.place } + favs.map { it.name to it }).take(40)
     }
-    LaunchedEffect(extra) { val pts = extra.map { it.second.pos }; while (true) { engine.refreshPlaceTimes(pts); delay(60_000) } }
+    LaunchedEffect(extra) { val pts = extra.map { it.second.pos }; while (true) { engine.refreshPlaceTimes(pts); delay(if (engine.fix == null) 5_000 else 60_000) } }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }
     val c = LocalVw.current
@@ -2698,7 +2699,8 @@ private fun PlaceChips(engine: NavEngine, focusSearch: () -> Unit) {
                 place == null -> L.t("Tap to set") to c.sub
                 mins == 0 -> L.t("You're here") to c.sub
                 mins != null && mins > 0 -> Geo.fmtDur(mins * 60.0) to (when { delay == null -> c.accent; delay >= 1 -> Warn; else -> Good })
-                else -> null to c.sub
+                // (how far it is until the drive time comes in, or when it can't be worked out, e.g. offline)
+                else -> here?.let { if (Geo.dist(it, place.pos) < 800.0) L.t("You're here") else Geo.fmtDist(Geo.dist(it, place.pos), engine.imperial) } to c.sub
             }
             PlaceChip(icon, tint, label, sub, col) {
                 if (place != null) engine.startRoute(place)

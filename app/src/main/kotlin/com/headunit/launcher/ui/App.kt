@@ -315,10 +315,18 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             out
         }
     }
-    LaunchedEffect(savedOnMap, favsSmall, savedScale) {
-        map.setFavourites(savedOnMap.map { it.first.pos to it.second }, favsSmall, savedOnMap.map { it.third }, savedScale)
+    // (a saved place you're at, Home when you're home, is left off the map: its icon and name sat right under your arrow and the
+    // road name. Worked out from your position here, but only a change in which places are that close redraws anything)
+    val savedList = androidx.compose.runtime.rememberUpdatedState(savedOnMap)
+    val atPlaces by remember { androidx.compose.runtime.derivedStateOf {
+        val here = engine.fix?.pos
+        if (here == null) emptySet() else savedList.value.indices.filter { com.headunit.launcher.Geo.dist(savedList.value[it].first.pos, here) < 100.0 }.toSet()
+    } }
+    val savedShown = remember(savedOnMap, atPlaces) { savedOnMap.filterIndexed { i, _ -> i !in atPlaces } }
+    LaunchedEffect(savedShown, favsSmall, savedScale) {
+        map.setFavourites(savedShown.map { it.first.pos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
     }
-    val savedNow = androidx.compose.runtime.rememberUpdatedState(savedOnMap)
+    val savedNow = androidx.compose.runtime.rememberUpdatedState(savedShown)
     androidx.compose.runtime.DisposableEffect(map) {
         map.onFavTap = { i -> savedNow.value.getOrNull(i)?.let { engine.showHere(it.first) } }
         onDispose { map.onFavTap = null }

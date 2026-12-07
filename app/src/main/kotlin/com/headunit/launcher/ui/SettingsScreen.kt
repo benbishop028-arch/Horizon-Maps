@@ -989,7 +989,7 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Break reminder after 2 hours"), "breakremind", true)
     }
     SharedReportsSettings(prefs, engine)
-    SGroup(L.t("Your reports"), footer = L.t(if (com.headunit.launcher.SharedReportSync.available) "Make a report from the map options button. Reports fade after a few hours." else "Make a report from the map options button. Reports stay on this unit and fade after a few hours.")) {
+    SGroup(L.t("Your reports"), footer = L.t(if (com.headunit.launcher.SharedReportSync.available) "Make a report with the orange Report button on the map. Reports fade after a few hours." else "Make a report with the orange Report button on the map. Reports stay on this unit and fade after a few hours.")) {
         SToggle(prefs, L.t("Warn about reports ahead"), "policealerts", true)
         SItem(L.t("Reports still active"), "${engine.reportsActive().size}") { SButton(L.t("Clear"), danger = true) { engine.clearReports() } }
     }
@@ -1972,14 +1972,8 @@ private fun FeedbackDialog(engine: NavEngine, onClose: () -> Unit) {
             Text(L.t("What happened, or what would you like? Where you were and what you tapped helps."), color = c.sub, fontSize = 14.sp)
             SField(note, { note = it.take(600) }, placeholder = L.t("e.g. Rerouted the wrong way near Southampton"), width = 516.dp, fill = true)
             Text(L.t("Sent with it: the app version, your head unit, the main settings, your downloaded areas and the last crash (no places or API keys)."), color = c.sub, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                SButton(L.t("Close")) { onClose() }
-                SButton(L.t("Copy")) {
-                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                    cm?.setPrimaryClip(android.content.ClipData.newPlainText(L.t("Horizon Nav report"), engine.feedbackReport(note)))
-                    engine.toast(L.t("Report copied: paste it into a message or a Reddit comment"), 3500)
-                }
-                SButton(if (newer != null) L.t("Send anyway") else L.t("Send on GitHub"), primary = newer == null) {
+            // (the buttons every pop-up has: the main one full width, the others under it)
+            LookDialogButtons(if (newer != null) L.t("Send anyway") else L.t("Send on GitHub"), {
                     val title = note.lineSequence().firstOrNull()?.take(80)?.ifBlank { null } ?: L.t("Report from Horizon Nav {0}", com.headunit.launcher.BuildConfig.VERSION_NAME)
                     // a link has a length limit, so a very long report is cut down (Copy always has all of it)
                     val body = engine.feedbackReport(note).take(5000)
@@ -1987,8 +1981,14 @@ private fun FeedbackDialog(engine: NavEngine, onClose: () -> Unit) {
                     try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     catch (e: Exception) { engine.toast(L.t("No browser on this unit: use Copy instead"), 3500) }
                     onClose()
-                }
-            }
+                }, others = listOf(
+                    L.t("Copy") to {
+                        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText(L.t("Horizon Nav report"), engine.feedbackReport(note)))
+                        engine.toast(L.t("Report copied: paste it into a message or a Reddit comment"), 3500)
+                    },
+                    L.t("Close") to onClose,
+                ))
         }
     }
 }
@@ -2016,11 +2016,9 @@ private fun LanguageRequestDialog(engine: NavEngine, onClose: () -> Unit) {
                 Text(L.t("I can help check the wording"), color = c.text, fontSize = 15.sp)
             }
             Text(L.t("Opens GitHub with the request filled in: tap Submit there to send it."), color = c.sub, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                SButton(L.t("Close")) { onClose() }
-                SButton(L.t("Send on GitHub"), primary = true) {
+            LookDialogButtons(L.t("Send on GitHub"), send@{
                     val want = lang.trim()
-                    if (want.isEmpty()) { engine.toast(L.t("Type the language first"), 2500); return@SButton }
+                    if (want.isEmpty()) { engine.toast(L.t("Type the language first"), 2500); return@send }
                     val phone = java.util.Locale.getDefault()
                     val body = buildString {
                         append("**Language requested:** ").append(want).append("\n\n")
@@ -2037,8 +2035,7 @@ private fun LanguageRequestDialog(engine: NavEngine, onClose: () -> Unit) {
                     try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     catch (e: Exception) { engine.toast(L.t("No browser on this unit: use Copy instead"), 3500) }
                     onClose()
-                }
-            }
+                }, others = listOf(L.t("Close") to onClose))
         }
     }
 }

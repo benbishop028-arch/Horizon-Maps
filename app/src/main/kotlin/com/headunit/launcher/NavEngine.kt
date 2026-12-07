@@ -8256,7 +8256,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var placeMinsFrom: LL? = null
     private var placeMinsKey = ""
     private var placeMinsJob: Job? = null
-    private val PLACE_TIMES_MAX = 6
+    private val PLACE_TIMES_MAX = 10
 
     fun placeTimeKey(p: LL): String = "%.5f,%.5f".format(java.util.Locale.ROOT, p.lat, p.lon)
 
