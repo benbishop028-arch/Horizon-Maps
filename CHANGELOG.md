@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- TomTom SDK map (experimental, GitHub version only): a new switch in Settings > Map style opens a test screen with TomTom's own map and your position, using your TomTom key. It needs a 64-bit phone or head unit, and Mapbox stays the map for everything else
+
 ### Improved
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 

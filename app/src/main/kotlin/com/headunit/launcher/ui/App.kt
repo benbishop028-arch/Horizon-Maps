@@ -397,6 +397,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             // so a route in progress keeps going (and the map is ready straight away when you come back).
             BackHandler(enabled = settings) { settings = false }
             BackHandler(enabled = !settings) { findActivity(hostCtx)?.moveTaskToBack(true) }
+            // (the TomTom SDK test screen: Back returns to the settings; registered last so it wins)
+            BackHandler(enabled = TomTomSdkTest.open) { TomTomSdkTest.open = false }
 
             // while the car screen is connected the phone shows a brief trip screen instead of a second map (unless asked for)
             val carOn = com.headunit.launcher.RouteSync.carOn
@@ -416,6 +418,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 } else if (!settings && carOn && !phoneMap) {
                     // Android Auto is connected: the car screen has the map, so the phone shows the trip in brief
                     CarConnectedScreen(engine, onShowMap = { phoneMap = true }, onSettings = { settings = true })
+                } else if (settings && TomTomSdkTest.open) {
+                    TomTomSdkScreen(engine)
                 } else if (settings && !PipUi.on) {
                     // the map is taken off screen while the settings are open, so it is not drawing underneath them.
                     // The settings rise and fade in over a moment, so opening them doesn't feel like a jump.
