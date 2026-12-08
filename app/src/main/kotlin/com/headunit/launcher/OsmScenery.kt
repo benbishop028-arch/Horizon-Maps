@@ -102,7 +102,7 @@ object OsmScenery {
             "(nwr[\"wikidata\"][\"building\"~\"^(cathedral|church|chapel|castle)$\"]($bb);" +
             "nwr[\"wikidata\"][\"historic\"~\"^(castle|fort)$\"]($bb);" +
             "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb);)->.l;" +
-            "(way[\"natural\"~\"^(wood|scrub)$\"]($bb);way[\"landuse\"=\"forest\"]($bb);way[\"leisure\"~\"^(park|garden|nature_reserve)$\"]($bb);)->.w;" +
+            "(nwr[\"natural\"~\"^(wood|scrub)$\"]($bb);nwr[\"landuse\"=\"forest\"]($bb);nwr[\"leisure\"~\"^(park|garden|nature_reserve|common)$\"]($bb);)->.w;" +
             ".t out skel qt;.l out tags center qt;.w out tags geom qt;"
         val els = Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2)
         val trees = JSONArray(); val lms = JSONArray()
@@ -113,7 +113,19 @@ object OsmScenery {
             // woods, scrub and parks: trees spread over the inside of the area (single trees are rarely mapped in a park)
             val geom = o.optJSONArray("geometry")
             if (tags != null && geom != null && o.optString("type") == "way") {
-                if (scattered < MAX_SCATTER) scattered += scatter(geom, tags, trees)
+                if (scattered < MAX_SCATTER) scattered += scatter(listOf(geom), emptyList(), tags, trees)
+                continue
+            }
+            // (a park or wood drawn as several pieces: its closed outer rings, minus any closed inner rings)
+            val members = o.optJSONArray("members")
+            if (tags != null && members != null && o.optString("type") == "relation") {
+                val outers = ArrayList<JSONArray>(); val inners = ArrayList<JSONArray>()
+                for (y in 0 until members.length()) {
+                    val mm = members.optJSONObject(y) ?: continue
+                    val g = mm.optJSONArray("geometry") ?: continue
+                    if (mm.optString("role") == "inner") inners += g else outers += g
+                }
+                if (scattered < MAX_SCATTER) for (ring in outers) scattered += scatter(listOf(ring), inners, tags, trees)
                 continue
             }
             if (tags == null) {
@@ -143,12 +155,23 @@ object OsmScenery {
     private const val MAX_SCATTER = 4000
 
     /** Puts trees on a loose grid inside the closed way [geom] (lat, lon points) into [out]; returns how many. Thicker in woods than in parks. */
-    private fun scatter(geom: JSONArray, tags: JSONObject, out: JSONArray): Int {
+    private fun scatter(rings: List<JSONArray>, holes: List<JSONArray>, tags: JSONObject, out: JSONArray): Int {
+        val geom = rings[0]
         val n = geom.length()
         if (n < 4) return 0
         val la = DoubleArray(n); val lo = DoubleArray(n)
         for (i in 0 until n) { val p = geom.optJSONObject(i) ?: return 0; la[i] = p.optDouble("lat"); lo[i] = p.optDouble("lon") }
         if (Math.abs(la[0] - la[n - 1]) > 1e-7 || Math.abs(lo[0] - lo[n - 1]) > 1e-7) return 0
+        // closed inner rings (clearings, ponds) as arrays, to keep trees out of them
+        val holeLa = ArrayList<DoubleArray>(); val holeLo = ArrayList<DoubleArray>()
+        for (h in holes) {
+            val m = h.length()
+            if (m < 4) continue
+            val a = DoubleArray(m); val b = DoubleArray(m)
+            var ok = true
+            for (i in 0 until m) { val p = h.optJSONObject(i); if (p == null) { ok = false; break }; a[i] = p.optDouble("lat"); b[i] = p.optDouble("lon") }
+            if (ok && Math.abs(a[0] - a[m - 1]) < 1e-7 && Math.abs(b[0] - b[m - 1]) < 1e-7) { holeLa += a; holeLo += b }
+        }
         val wood = tags.optString("natural") == "wood" || tags.optString("landuse") == "forest"
         val spacing = if (wood) 10.0 else if (tags.optString("natural") == "scrub") 16.0 else 22.0
         var minLa = la[0]; var maxLa = la[0]; var minLo = lo[0]; var maxLo = lo[0]
@@ -165,7 +188,7 @@ object OsmScenery {
                 val h = ((r * 73856093L) xor (c * 19349663L)) and 0xFFFF
                 val ty = y + ((h and 0xFF) / 255.0 - 0.5) * dLa * 0.8
                 val tx = x + (((h shr 8) and 0xFF) / 255.0 - 0.5) * dLo * 0.8
-                if (inside(ty, tx, la, lo)) { out.put(round(ty)).put(round(tx)); count++ }
+                if (inside(ty, tx, la, lo) && holeLa.indices.none { inside(ty, tx, holeLa[it], holeLo[it]) }) { out.put(round(ty)).put(round(tx)); count++ }
                 x += dLo; c++
             }
             y += dLa; r++
