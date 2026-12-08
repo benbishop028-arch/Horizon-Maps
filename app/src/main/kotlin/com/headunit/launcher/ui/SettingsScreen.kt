@@ -328,7 +328,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                 Column(Modifier.widthIn(max = 820.dp)) {
                     when (cat) {
                         0 -> MapStyleSection(prefs, engine)
-                        1 -> LightSection(prefs)
+                        1 -> LightSection(prefs, engine)
                         2 -> WeatherSection(prefs)
                         3 -> OnTheMapSection(prefs, engine)
                         4 -> ArrowSection(prefs, engine)
@@ -483,7 +483,7 @@ private fun TomTomSdkRow(engine: NavEngine) {
 }
 
 @Composable
-private fun LightSection(prefs: Prefs) {
+private fun LightSection(prefs: Prefs, engine: NavEngine) {
     // (on the TomTom and OpenStreetMap maps the shadows, the sun's place and Moonlight apply: they have the app's own soft light)
     val src = prefs.mapSource()
     SGroup(L.t("Light")) {
