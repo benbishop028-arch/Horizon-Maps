@@ -1360,7 +1360,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             for (id in furnCamIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", cv)
             for (id in furnLampIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", lv)
             if (sceneryOn) {
-                for ((id, m) in listOf("dl-tree-0" to ts * 0.9, "dl-tree-1" to ts * 1.2, "dl-lm-0" to ls, "dl-lm-1" to ls, "dl-lm-2" to ls))
+                for ((id, m) in listOf("dl-tree-0" to ts * treeScale[0], "dl-tree-1" to ts * treeScale[1], "dl-tree-2" to ts * treeScale[2], "dl-lm-0" to ls, "dl-lm-1" to ls, "dl-lm-2" to ls))
                     if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", Value(listOf(Value(m), Value(m), Value(m))))
             }
         } catch (e: Throwable) { }
@@ -2345,25 +2345,31 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // ---- 3D scenery on the OpenStreetMap map: mapped trees and well-known buildings as small 3D models ----
     private val treeSize = arrayOf(15.5 to 2.6, 16.0 to 2.0, 17.0 to 1.4, 18.0 to 1.1, 19.0 to 1.0, 20.0 to 1.0)
     private val landmarkSize = arrayOf(14.5 to 3.0, 15.0 to 2.2, 16.0 to 1.5, 17.0 to 1.15, 18.0 to 1.0, 20.0 to 1.0)
+    private val treeScale = doubleArrayOf(0.9, 1.2, 1.0)
     private var sceneryCentre: LL? = null
     private var sceneryAt = 0L
     @Volatile private var sceneryBusy = false
     @Volatile private var sceneryOn = false
     private val sceneryExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "scenery").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
 
+    /** What the scenery is doing now, for Settings. */
+    @Volatile var sceneryStage = "waiting for the map"
+    fun sceneryInfo(): String = sceneryStage
+
     private fun installScenery(st: Style) {
         sceneryCentre = null
         sceneryOn = false
+        sceneryStage = if (!isOsmMap()) "only on the OpenStreetMap map" else if (satellite) "not on satellite" else if (lite) "needs the Full map detail" else "waiting for the map"
         // (only on the app's own OpenStreetMap map, and not on the lighter map details, which have less to draw with)
         if (!isOsmMap() || satellite || lite) return
         try {
-            for ((id, f) in listOf("dl-m-tree" to "tree", "dl-m-lm0" to "landmark_tower", "dl-m-lm1" to "landmark_spire", "dl-m-lm2" to "landmark_castle"))
+            for ((id, f) in listOf("dl-m-tree" to "tree", "dl-m-pine" to "tree_pine", "dl-m-lm0" to "landmark_tower", "dl-m-lm1" to "landmark_spire", "dl-m-lm2" to "landmark_castle"))
                 if (!st.hasStyleModel(id)) st.addStyleModel(id, "asset://models/$f.glb")
             addS(st, GeoJsonSource.Builder("dl-trees").featureCollection(empty()).build())
             addS(st, GeoJsonSource.Builder("dl-landmarks").featureCollection(empty()).build())
             val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }
             val ts = Furniture.sizeAt(treeSize, z); val ls = Furniture.sizeAt(landmarkSize, z)
-            for (v in 0..1) addL(st, Furniture.layer("dl-tree-$v", "dl-trees", "dl-m-tree", 0.0, 15.5, ts * (if (v == 0) 0.9 else 1.2))
+            for (v in 0..2) addL(st, Furniture.layer("dl-tree-$v", "dl-trees", if (v == 2) "dl-m-pine" else "dl-m-tree", 0.0, 15.5, ts * treeScale[v])
                 .filter(Expression.eq(Expression.get("v"), Expression.literal(v.toLong()))).inSlot(MID))
             for (k in 0..2) addL(st, Furniture.layer("dl-lm-$k", "dl-landmarks", "dl-m-lm$k", 0.0, 14.5, ls)
                 .filter(Expression.eq(Expression.get("k"), Expression.literal(k.toLong()))).inSlot(MID))
@@ -2384,10 +2390,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val c = LL(cam.center.latitude(), cam.center.longitude())
         val last = sceneryCentre
         if (!wantTrees && !wantLms) {
+            sceneryStage = "off"
             if (last != null || force) { sceneryCentre = null; src("dl-trees")?.featureCollection(empty()); src("dl-landmarks")?.featureCollection(empty()) }
             return
         }
-        if (cam.zoom < 14.0) return
+        if (cam.zoom < 14.0) { sceneryStage = "zoom in closer to see them"; return }
         val now = android.os.SystemClock.uptimeMillis()
         if (!(force || last == null || Geo.dist(last, c) > 150.0) || now - sceneryAt < 1500L) return
         sceneryBusy = true; sceneryAt = now; sceneryCentre = c
@@ -2415,7 +2422,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         for (t in near.take(maxTrees)) {
                             val h = ((t[0] * 7919.0 + t[1] * 104729.0) * 1000.0).toLong()
                             val f = Furniture.point(t[0], t[1], Math.abs(h % 360).toDouble())
-                            f.addNumberProperty("v", Math.abs(h / 7 % 2))
+                            f.addNumberProperty("v", Math.abs(h / 7 % 10).let { if (it < 4) 0 else if (it < 8) 1 else 2 })
                             trees += f
                         }
                     }
@@ -2429,6 +2436,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                             lms += f
                         }
                     }
+                    sceneryStage = if (areas.isEmpty()) "loading from OpenStreetMap" else "${trees.size} trees, ${lms.size} landmarks near you (trees show from zoom 15.5)"
                     main0.post {
                         sceneryBusy = false
                         if (destroyed) return@post

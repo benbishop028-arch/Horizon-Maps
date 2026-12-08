@@ -11,7 +11,7 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
 private val githubHidden = setOf("Song and artwork")
 
 /** Not in the Google Play edition (no updater, no PayPal, no Android Auto workarounds). */
-private val playHidden = setOf("TomTom SDK map (experimental)", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
+private val playHidden = setOf("TomTom SDK map (experimental)", "MapLibre map (experimental)", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
 
 private val allSettingsIndex = listOf(
     SettingRef("Day and night", "", "Day and night", 0),
@@ -47,6 +47,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Hill shading", "Shading on hillsides, even on a flat map", "3D", 1),
     SettingRef("Detailed building fronts", "Windows and shopfronts on buildings", "3D", 1),
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
+    SettingRef("MapLibre map (experimental)", "", "The map", 0),
     SettingRef("Soft rounded buildings", "Rounded corners and soft shading on 3D buildings", "3D", 1),
     SettingRef("3D hills and valleys", "Terrain", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),

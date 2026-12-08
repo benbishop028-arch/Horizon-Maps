@@ -451,9 +451,18 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         DefaultZoomRow(prefs)
         // (GitHub edition only: the Play edition doesn't include TomTom's SDK yet)
         if (com.headunit.launcher.TomTomSdkEngine.COMPILED_IN) TomTomSdkRow(engine)
+        if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) MapLibreRow()
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
         SChoice(L.t("HD roads"), listOf("auto" to L.t("Automatic"), "on" to L.t("On"), "off" to L.t("Off")), prefs.s(PreferenceKeys.HD_ROADS, "auto"),
             sub = L.t("Lane markings, turn arrows and 3D overpasses where Mapbox has them (Full 3D). Automatic: on in the UK only, as in some countries they hide the ordinary streets")) { prefs.put(PreferenceKeys.HD_ROADS, it) }
+    }
+}
+
+/** The switch for the MapLibre test map (its own full-screen test page; never saved, see [MapLibreTest]). */
+@Composable
+private fun MapLibreRow() {
+    SItem(L.t("MapLibre map (experimental)"), L.t("Shows the OpenStreetMap map drawn by MapLibre, a free map engine, on a separate test screen, with rounded buildings, trees and landmarks"), onClick = { MapLibreTest.open = true }) {
+        Switch(MapLibreTest.open, { MapLibreTest.open = it })
     }
 }
 
@@ -512,6 +521,7 @@ private fun LightSection(prefs: Prefs) {
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", true, if (prefs.mapSource() == "mapbox") L.t("Detailed models of well-known buildings, bridges and stadiums") else L.t("Simple 3D models of well-known churches, castles and towers on the OpenStreetMap map"))
         SToggle(prefs, L.t("3D hills and valleys"), "terrain", false, L.t("Real terrain. Lovely in hilly areas, but harder work for a slow head unit"))
         SToggle(prefs, L.t("Trees in parks"), "trees", true, if (prefs.mapSource() == "mapbox") L.t("Mapbox's 3D trees in parks and along streets") else L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
+        if (prefs.mapSource() != "mapbox" && (prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong()) || prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()))) SNote(L.t("Now: ") + engine.map.sceneryInfo())
         if (prefs.mapSource() != "mapbox") SToggle(prefs, L.t("Soft rounded buildings"), PreferenceKeys.SOFT_BUILDINGS, com.headunit.launcher.DeviceClass.strong(), L.t("Rounded corners and a soft shade at the foot of 3D buildings on the OpenStreetMap map. Off is lighter for a slow head unit"))
         SToggle(prefs, L.t("Keep the road ahead clear"), "clearview", true, L.t("Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it"))
         SToggle(prefs, L.t("Tap to highlight"), "tapselect", true, L.t("Tap a building to light it up; tap a shop or place, then hold on it to go there"))

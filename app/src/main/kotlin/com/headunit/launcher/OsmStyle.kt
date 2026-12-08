@@ -126,9 +126,10 @@ object OsmStyle {
         }
         // buildings: flat footprints (kept for when 3D buildings are turned off), solid 3D blocks from close in, day and night
         L.put(layer("building", "fill", "building", JSONObject().put("fill-color", p.bld).put("fill-opacity", lin(13 to 0.0, 14 to 1.0)), minz = 13))
-        // (buildings with no mapped height come from the tiles as a flat 5 m: shown a little taller, as most real ones are)
+        // (buildings with no mapped height come from the tiles as a flat 5 m, and 2-storey ones as 6 m: both drawn at 9 m, as most
+        // real houses and shops are; taller and lower-block parts are left as mapped)
         val h0 = arr("coalesce", get("render_height"), 5)
-        val h = arr("case", arr("all", arr("==", h0, 5), arr("==", arr("coalesce", get("render_min_height"), 0), 0)), 8.5, h0)
+        val h = arr("case", arr("all", arr(">=", h0, 4.5), arr("<=", h0, 6.5), arr("==", arr("coalesce", get("render_min_height"), 0), 0)), 9, h0)
         L.put(layer("building-3d", "fill-extrusion", "building",
             JSONObject().put("fill-extrusion-color", arr("interpolate", arr("linear"), h, 0, p.ext[0], 20, p.ext[1], 60, p.ext[2], 150, p.ext[3]))
                 .put("fill-extrusion-opacity", if (dark) 0.9 else 0.96).put("fill-extrusion-vertical-gradient", true)

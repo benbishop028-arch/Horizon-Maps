@@ -5,10 +5,11 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
+- MapLibre map (experimental, GitHub version only): a new switch in Settings > Map style opens a test screen with the OpenStreetMap map drawn by MapLibre, a free map engine, with rounded buildings, trees and landmarks
 - TomTom SDK map (experimental, GitHub version only): a new switch in Settings > Map style opens a test screen with TomTom's own map and your position, using your TomTom key. It needs a 64-bit phone or head unit, and Mapbox stays the map for everything else
 
 ### Improved
-- Richer 3D on the OpenStreetMap map: buildings with no mapped height are drawn a little taller, building corners are rounded with a soft shade at the foot (new switch: Soft rounded buildings), and simple 3D trees and well-known churches, castles and towers now appear when you zoom in (the Trees in parks and 3D landmarks switches now work on this map too). All of it can be turned off for a slow head unit
+- Richer 3D on the OpenStreetMap map: houses and shops with no mapped height are drawn a little taller (9 m), building corners are rounded with a soft shade at the foot (new switch: Soft rounded buildings), and simple 3D trees (broadleaf and conifer) and well-known churches, castles and towers appear when you zoom in (the Trees in parks and 3D landmarks switches now work on this map too). Settings shows what the trees and landmarks are doing. All of it can be turned off for a slow head unit
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
 ## 1.0.1202 — 7 Dec 2026

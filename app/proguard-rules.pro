@@ -32,3 +32,5 @@
 # TomTom's Maps and Navigation SDK (GitHub edition): its native code calls back into its own classes, so they are left whole.
 -keep class com.tomtom.sdk.** { *; }
 -dontwarn com.tomtom.**
+-keep class org.maplibre.** { *; }
+-dontwarn org.maplibre.**
