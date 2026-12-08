@@ -24,6 +24,8 @@ android {
         resValue("string", "app_name", "Horizon Nav")
         // only the chips head units and phones use (the Mapbox map comes with a copy for each, so this keeps the APK much smaller)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // TomTom's Maps and Navigation SDK comes in "complete" and "extended" versions: this picks the complete one (the public one)
+        missingDimensionStrategy("tomtom-sdk-version", "complete")
     }
 
     // Sign every build with the same key: the signing.keystore the build puts next to the project from GitHub Secrets (found by
@@ -151,6 +153,12 @@ dependencies {
     // Offline routing engine (Valhalla) that runs on downloaded road data, with the libraries it needs at run time
     implementation("io.github.rallista:valhalla-mobile:0.6.4")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
+
+    // TomTom's Maps and Navigation SDK 2.7.2 (the map, for testing beside Mapbox's). GitHub edition only for now: TomTom ships it for
+    // 64-bit chips only (no armeabi-v7a), and it hasn't been checked for Google Play's 16 KB memory pages, so Play doesn't get it yet.
+    // "init" starts it; the Compose map is the premium one. The user's own TomTom key is passed in at run time, never built in.
+    "publicImplementation"("com.tomtom.sdk:init:2.7.2")
+    "publicImplementation"("com.tomtom.sdk.maps:map-display-compose-premium:2.7.2")
 
     // Google Play edition only: Google's billing library, for the Horizon Maps subscription. (It also tells Play Console the app
     // sells something, which Play needs to see in an uploaded build before a subscription can be set up there.) The GitHub edition

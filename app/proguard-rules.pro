@@ -28,3 +28,7 @@
 # back in full screen when the rotary knob was turned or the map was tapped (#521, #455).
 -keep class androidx.car.app.** { *; }
 -dontwarn androidx.car.app.**
+
+# TomTom's Maps and Navigation SDK (GitHub edition): its native code calls back into its own classes, so they are left whole.
+-keep class com.tomtom.sdk.** { *; }
+-dontwarn com.tomtom.**
