@@ -101,8 +101,8 @@ object OsmScenery {
         val q = "[out:json][timeout:25];node[\"natural\"=\"tree\"]($bb)->.t;" +
             "(nwr[\"wikidata\"][\"building\"~\"^(cathedral|church|chapel|castle)$\"]($bb);" +
             "nwr[\"wikidata\"][\"historic\"~\"^(castle|fort)$\"]($bb);" +
-            "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb););->.l;" +
-            "(way[\"natural\"~\"^(wood|scrub)$\"]($bb);way[\"landuse\"=\"forest\"]($bb);way[\"leisure\"~\"^(park|garden|nature_reserve)$\"]($bb););->.w;" +
+            "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb);)->.l;" +
+            "(way[\"natural\"~\"^(wood|scrub)$\"]($bb);way[\"landuse\"=\"forest\"]($bb);way[\"leisure\"~\"^(park|garden|nature_reserve)$\"]($bb);)->.w;" +
             ".t out skel qt;.l out tags center qt;.w out tags geom qt;"
         val els = Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2)
         val trees = JSONArray(); val lms = JSONArray()
