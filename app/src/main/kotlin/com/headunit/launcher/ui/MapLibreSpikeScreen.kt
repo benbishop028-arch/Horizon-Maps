@@ -70,7 +70,14 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
         Box(
             Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp).clip(RoundedCornerShape(12.dp)).background(c.surface)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) { Text(L.t("MapLibre map (test)"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        ) {
+            androidx.compose.foundation.layout.Column {
+                Text(L.t("MapLibre map (test)"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                // (what it's doing, for the problem report: shapes are the trees and landmarks drawn)
+                Text(if (scenery == null) "scenery: loading" else "scenery: ready", color = c.sub, fontSize = 11.sp)
+                if (status.isNotBlank()) Text(status, color = c.sub, fontSize = 11.sp)
+            }
+        }
         Box(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(16.dp)).background(c.accent)
                 .clickable { MapLibreTest.open = false }.padding(horizontal = 24.dp, vertical = 15.dp),

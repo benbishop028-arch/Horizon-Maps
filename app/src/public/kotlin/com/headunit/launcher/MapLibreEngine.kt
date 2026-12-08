@@ -84,7 +84,7 @@ object MapLibreEngine {
                     map.setStyle(Style.Builder().fromJson(styleJson)) { st ->
                         try {
                             // rounded building corners, if this version of MapLibre has the setting (it's reported either way)
-                            (st.getLayer("building-3d") as? FillExtrusionLayer)?.setProperties(PropertyFactory.fillExtrusionRoundedCornerDistance(1.5f))
+                            (st.getLayer("building-3d") as? FillExtrusionLayer)?.setProperties(PropertyFactory.fillExtrusionRoundedCornerDistance(2.5f))
                             lastStatus = "style loaded, rounded corners set"
                         } catch (e: Throwable) { lastStatus = "style loaded, no rounded corners: ${e.javaClass.simpleName}" }
                         onStatus(lastStatus)

@@ -92,7 +92,7 @@ object OsmScenery {
     private fun fromDisk(ctx: Context, k: String): Area? {
         val f = file(ctx, k)
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > KEEP_MS) return null
-        return try { parse(JSONObject(f.readText())) } catch (e: Exception) { null }
+        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 2) parse(it) else null } } catch (e: Exception) { null }
     }
 
     private fun download(ctx: Context, i: Int, j: Int, k: String): Area? {
@@ -102,12 +102,20 @@ object OsmScenery {
             "(nwr[\"wikidata\"][\"building\"~\"^(cathedral|church|chapel|castle)$\"]($bb);" +
             "nwr[\"wikidata\"][\"historic\"~\"^(castle|fort)$\"]($bb);" +
             "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb););->.l;" +
-            ".t out skel qt;.l out tags center qt;"
+            "(way[\"natural\"~\"^(wood|scrub)$\"]($bb);way[\"landuse\"=\"forest\"]($bb);way[\"leisure\"~\"^(park|garden|nature_reserve)$\"]($bb););->.w;" +
+            ".t out skel qt;.l out tags center qt;.w out tags geom qt;"
         val els = Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2)
         val trees = JSONArray(); val lms = JSONArray()
+        var scattered = 0
         for (x in 0 until els.length()) {
             val o = els.optJSONObject(x) ?: continue
             val tags = o.optJSONObject("tags")
+            // woods, scrub and parks: trees spread over the inside of the area (single trees are rarely mapped in a park)
+            val geom = o.optJSONArray("geometry")
+            if (tags != null && geom != null && o.optString("type") == "way") {
+                if (scattered < MAX_SCATTER) scattered += scatter(geom, tags, trees)
+                continue
+            }
             if (tags == null) {
                 if (o.optString("type") == "node") trees.put(round(o.optDouble("lat"))).put(round(o.optDouble("lon")))
                 continue
@@ -126,9 +134,53 @@ object OsmScenery {
             }
             if (!dup) lms.put(JSONArray().put(round(lat)).put(round(lon)).put(kind).put(h))
         }
-        val got = JSONObject().put("t", trees).put("l", lms)
-        try { file(ctx, k).writeText(got.toString()) } catch (e: Exception) { }
+        val got = JSONObject().put("v", 2).put("t", trees).put("l", lms)
+        // (an empty answer isn't kept on the unit: it may be a busy server, and would otherwise hide the trees for a month)
+        if (trees.length() > 0 || lms.length() > 0) try { file(ctx, k).writeText(got.toString()) } catch (e: Exception) { }
         return parse(got)
+    }
+
+    private const val MAX_SCATTER = 4000
+
+    /** Puts trees on a loose grid inside the closed way [geom] (lat, lon points) into [out]; returns how many. Thicker in woods than in parks. */
+    private fun scatter(geom: JSONArray, tags: JSONObject, out: JSONArray): Int {
+        val n = geom.length()
+        if (n < 4) return 0
+        val la = DoubleArray(n); val lo = DoubleArray(n)
+        for (i in 0 until n) { val p = geom.optJSONObject(i) ?: return 0; la[i] = p.optDouble("lat"); lo[i] = p.optDouble("lon") }
+        if (Math.abs(la[0] - la[n - 1]) > 1e-7 || Math.abs(lo[0] - lo[n - 1]) > 1e-7) return 0
+        val wood = tags.optString("natural") == "wood" || tags.optString("landuse") == "forest"
+        val spacing = if (wood) 10.0 else if (tags.optString("natural") == "scrub") 16.0 else 22.0
+        var minLa = la[0]; var maxLa = la[0]; var minLo = lo[0]; var maxLo = lo[0]
+        for (i in 1 until n) { minLa = Math.min(minLa, la[i]); maxLa = Math.max(maxLa, la[i]); minLo = Math.min(minLo, lo[i]); maxLo = Math.max(maxLo, lo[i]) }
+        val dLa = spacing / 111320.0; val dLo = spacing / (111320.0 * Math.cos(Math.toRadians((minLa + maxLa) / 2)))
+        var count = 0
+        var r = 0
+        var y = minLa + dLa / 2
+        while (y < maxLa && count < 1500) {
+            var c = 0
+            var x = minLo + dLo / 2
+            while (x < maxLo && count < 1500) {
+                // a repeatable wobble, so the trees don't stand in rows
+                val h = ((r * 73856093L) xor (c * 19349663L)) and 0xFFFF
+                val ty = y + ((h and 0xFF) / 255.0 - 0.5) * dLa * 0.8
+                val tx = x + (((h shr 8) and 0xFF) / 255.0 - 0.5) * dLo * 0.8
+                if (inside(ty, tx, la, lo)) { out.put(round(ty)).put(round(tx)); count++ }
+                x += dLo; c++
+            }
+            y += dLa; r++
+        }
+        return count
+    }
+
+    private fun inside(y: Double, x: Double, la: DoubleArray, lo: DoubleArray): Boolean {
+        var ins = false
+        var j = la.size - 1
+        for (i in la.indices) {
+            if ((la[i] > y) != (la[j] > y) && x < (lo[j] - lo[i]) * (y - la[i]) / (la[j] - la[i]) + lo[i]) ins = !ins
+            j = i
+        }
+        return ins
     }
 
     private fun kindOf(t: JSONObject): Int? {
