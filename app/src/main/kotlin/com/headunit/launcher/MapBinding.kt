@@ -245,13 +245,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             placeAltCards(false)
             // the compass on the side follows the map's real turn, however it was turned (your heading, your fingers, north up)
             try { onBearing?.invoke(mbMap.cameraState.bearing) } catch (e: Throwable) { }
-            refreshLamps(); refreshSignals(); sizeFurniture()
+            refreshLamps(); refreshSignals(); refreshScenery(); sizeFurniture()
             // (while you drive the map never stops moving, so the roads on screen are read on the move too, every few seconds)
             refreshRoads()
             // the 3D locator is sized from the zoom: rebuild it when you zoom, even if you are standing still
             if (locatorStyle != "flat") pushModel(false) else placeLocator()
         }
-        subs += mbMap.subscribeMapIdle { placeAltCards(true); refreshLamps(); refreshSignals(); refreshRoads() }
+        subs += mbMap.subscribeMapIdle { placeAltCards(true); refreshLamps(); refreshSignals(); refreshScenery(); refreshRoads() }
         installTapSelect()
         // Mapbox must receive Android's memory-pressure callbacks; otherwise native/GPU tile caches
         // can retain memory after the system has started reclaiming it.
@@ -1254,7 +1254,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     fun setExtras(facades: Boolean, landmarks: Boolean, paths: Boolean, terrain: Boolean, tapSelect: Boolean, furniture: Boolean, clear: Boolean) {
         val rebuild = terrain != terrainOn || furniture != furnitureOn || clear != clearOn
+        val oldLandmarks = landmarksOn
         facadesOn = facades; landmarksOn = landmarks; pathsOn = paths; terrainOn = terrain; furnitureOn = furniture; clearOn = clear
+        if (landmarks != oldLandmarks) sceneryChanged()
         if (tapSelect != tapSelectOn) { tapSelectOn = tapSelect; if (!tapSelect) clearSelection() }
         main0.post {
             setBase("show3dFacades", Value.valueOf(facadesOn && buildings3d && MapStylePolicy.supportsFullDetailFeatures(mapDetail)))
@@ -1349,6 +1351,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val furnSigIds = arrayOf("dl-sig-model", "dl-sig-lens", "dl-sign-model", "dl-sign-lens")
         val furnCamIds = arrayOf("dl-cam-model", "dl-avgcam-model")
         val furnLampIds = arrayOf("dl-lamp-post", "dl-lamp-light")
+        val ts = Furniture.sizeAt(treeSize, z); val ls = Furniture.sizeAt(landmarkSize, z)
         val s0 = Furniture.sizeAt(Furniture.SIGNAL_SIZE, z); val cv = Value(listOf(Value(s0), Value(s0), Value(s0)))
         val s = s0 * lightScale * carBoost; val sv = Value(listOf(Value(s), Value(s), Value(s)))
         val l = Furniture.sizeAt(Furniture.LAMP_SIZE, z); val lv = Value(listOf(Value(l), Value(l), Value(l)))
@@ -1356,6 +1359,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             for (id in furnSigIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", sv)
             for (id in furnCamIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", cv)
             for (id in furnLampIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", lv)
+            if (sceneryOn) {
+                for ((id, m) in listOf("dl-tree-0" to ts * 0.9, "dl-tree-1" to ts * 1.2, "dl-lm-0" to ls, "dl-lm-1" to ls, "dl-lm-2" to ls))
+                    if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", Value(listOf(Value(m), Value(m), Value(m))))
+            }
         } catch (e: Throwable) { }
     }
 
@@ -2327,6 +2334,115 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.postDelayed({ refreshLamps(true) }, 300L)
     }
 
+    /** Settings > Soft rounded buildings (the OpenStreetMap map): rounded building corners with a deeper soft shade. */
+    @Volatile private var softBuildings = true
+    fun softBuildingsEnabled(on: Boolean) {
+        if (on == softBuildings) return
+        softBuildings = on
+        main0.post { val st = style; if (st != null && ownLookMap()) tomTomLook(st) }
+    }
+
+    // ---- 3D scenery on the OpenStreetMap map: mapped trees and well-known buildings as small 3D models ----
+    private val treeSize = arrayOf(15.5 to 2.6, 16.0 to 2.0, 17.0 to 1.4, 18.0 to 1.1, 19.0 to 1.0, 20.0 to 1.0)
+    private val landmarkSize = arrayOf(14.5 to 3.0, 15.0 to 2.2, 16.0 to 1.5, 17.0 to 1.15, 18.0 to 1.0, 20.0 to 1.0)
+    private var sceneryCentre: LL? = null
+    private var sceneryAt = 0L
+    @Volatile private var sceneryBusy = false
+    @Volatile private var sceneryOn = false
+    private val sceneryExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "scenery").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+
+    private fun installScenery(st: Style) {
+        sceneryCentre = null
+        sceneryOn = false
+        // (only on the app's own OpenStreetMap map, and not on the lighter map details, which have less to draw with)
+        if (!isOsmMap() || satellite || lite) return
+        try {
+            for ((id, f) in listOf("dl-m-tree" to "tree", "dl-m-lm0" to "landmark_tower", "dl-m-lm1" to "landmark_spire", "dl-m-lm2" to "landmark_castle"))
+                if (!st.hasStyleModel(id)) st.addStyleModel(id, "asset://models/$f.glb")
+            addS(st, GeoJsonSource.Builder("dl-trees").featureCollection(empty()).build())
+            addS(st, GeoJsonSource.Builder("dl-landmarks").featureCollection(empty()).build())
+            val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }
+            val ts = Furniture.sizeAt(treeSize, z); val ls = Furniture.sizeAt(landmarkSize, z)
+            for (v in 0..1) addL(st, Furniture.layer("dl-tree-$v", "dl-trees", "dl-m-tree", 0.0, 15.5, ts * (if (v == 0) 0.9 else 1.2))
+                .filter(Expression.eq(Expression.get("v"), Expression.literal(v.toLong()))).inSlot(MID))
+            for (k in 0..2) addL(st, Furniture.layer("dl-lm-$k", "dl-landmarks", "dl-m-lm$k", 0.0, 14.5, ls)
+                .filter(Expression.eq(Expression.get("k"), Expression.literal(k.toLong()))).inSlot(MID))
+            sceneryOn = true
+            main0.postDelayed({ refreshScenery(true) }, 400L)
+        } catch (e: Throwable) { android.util.Log.w("MapBinding", "scenery", e) }
+    }
+
+    /** Called when the Trees or 3D landmarks switch changes. */
+    private fun sceneryChanged() { sceneryCentre = null; main0.post { refreshScenery(true) } }
+
+    private fun refreshScenery(force: Boolean = false) {
+        if (!sceneryOn || sceneryBusy) return
+        val st = style ?: return
+        if (!st.styleSourceExists("dl-trees")) return
+        val wantTrees = treesOn; val wantLms = landmarksOn && buildings3d
+        val cam = try { mbMap.cameraState } catch (e: Throwable) { return }
+        val c = LL(cam.center.latitude(), cam.center.longitude())
+        val last = sceneryCentre
+        if (!wantTrees && !wantLms) {
+            if (last != null || force) { sceneryCentre = null; src("dl-trees")?.featureCollection(empty()); src("dl-landmarks")?.featureCollection(empty()) }
+            return
+        }
+        if (cam.zoom < 14.0) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!(force || last == null || Geo.dist(last, c) > 150.0) || now - sceneryAt < 1500L) return
+        sceneryBusy = true; sceneryAt = now; sceneryCentre = c
+        val maxTrees = if (DeviceClass.strong()) 500 else 220
+        try {
+            sceneryExec.execute {
+                try {
+                    val dLat = 0.02; val dLon = dLat / Math.cos(Math.toRadians(c.lat))
+                    val areas = OsmScenery.around(ctx, c.lat - dLat, c.lon - dLon, c.lat + dLat, c.lon + dLon) { main0.post { sceneryCentre = null; refreshScenery(true) } }
+                    val kx = 111320.0 * Math.cos(Math.toRadians(c.lat)); val ky = 111320.0
+                    val trees = ArrayList<Feature>()
+                    if (wantTrees) {
+                        // the nearest trees within about 600 m
+                        val near = ArrayList<DoubleArray>()
+                        for (a in areas) {
+                            var i = 0
+                            while (i + 1 < a.trees.size) {
+                                val dx = (a.trees[i + 1] - c.lon) * kx; val dy = (a.trees[i] - c.lat) * ky
+                                val d2 = dx * dx + dy * dy
+                                if (d2 < 600.0 * 600.0) near += doubleArrayOf(a.trees[i], a.trees[i + 1], d2)
+                                i += 2
+                            }
+                        }
+                        near.sortBy { it[2] }
+                        for (t in near.take(maxTrees)) {
+                            val h = ((t[0] * 7919.0 + t[1] * 104729.0) * 1000.0).toLong()
+                            val f = Furniture.point(t[0], t[1], Math.abs(h % 360).toDouble())
+                            f.addNumberProperty("v", Math.abs(h / 7 % 2))
+                            trees += f
+                        }
+                    }
+                    val lms = ArrayList<Feature>()
+                    if (wantLms) {
+                        val all = areas.flatMap { it.landmarks }.sortedBy { Geo.dist(LL(it[0], it[1]), c) }.take(14)
+                        for (l in all) {
+                            val k = l[2].toInt()
+                            val f = Furniture.point(l[0], l[1], 0.0)
+                            f.addNumberProperty("k", k)
+                            lms += f
+                        }
+                    }
+                    main0.post {
+                        sceneryBusy = false
+                        if (destroyed) return@post
+                        src("dl-trees")?.featureCollection(FeatureCollection.fromFeatures(trees))
+                        src("dl-landmarks")?.featureCollection(FeatureCollection.fromFeatures(lms))
+                    }
+                } catch (e: Throwable) {
+                    android.util.Log.w("MapBinding", "scenery", e)
+                    main0.post { sceneryBusy = false }
+                }
+            }
+        } catch (e: Throwable) { sceneryBusy = false }
+    }
+
     /** Looks for the lamps round the middle of the screen again once you've moved on a bit (the work is done in the background). */
     private fun refreshLamps(force: Boolean = false) {
         if (lampsBusy) return
@@ -3184,6 +3300,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .minZoom(13.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
+        installScenery(st)
         installRoadData(st)
         installHills(st)
         // (the route line was just made with the colour wanted now)
@@ -3723,9 +3840,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             set(id, "fill-extrusion-vertical-gradient", Value.valueOf(true))
             // a soft shade at the foot of each wall (the ground part only on the full map by day: it adds a little drawing, and
             // on the dark night map it left a black ring round every building)
-            set(id, "fill-extrusion-ambient-occlusion-intensity", Value.valueOf(if (nightStyle) 0.15 else 0.3))
-            set(id, "fill-extrusion-ambient-occlusion-wall-radius", Value.valueOf(3.0))
-            set(id, "fill-extrusion-ambient-occlusion-ground-radius", Value.valueOf(if (full && !nightStyle) 3.0 else 0.0))
+            // (on the OpenStreetMap map with "Soft rounded buildings": rounded corners and a deeper, wider soft shade,)
+            val soft = softBuildings && isOsmMap() && full && id == "dl-building-3d"
+            set(id, "fill-extrusion-edge-radius", Value.valueOf(if (soft) 0.4 else 0.0))
+            set(id, "fill-extrusion-ambient-occlusion-intensity", Value.valueOf(if (soft) (if (nightStyle) 0.25 else 0.5) else if (nightStyle) 0.15 else 0.3))
+            set(id, "fill-extrusion-ambient-occlusion-wall-radius", Value.valueOf(if (soft) 5.0 else 3.0))
+            set(id, "fill-extrusion-ambient-occlusion-ground-radius", Value.valueOf(if (soft && !nightStyle) 5.0 else if (full && !nightStyle) 3.0 else 0.0))
             // far buildings fade out before the map stops drawing them (and the head unit has less to draw)
             set(id, "fill-extrusion-cutoff-fade-range", Value.valueOf(0.4))
             // at night a faint warm street-light glow low on the walls
@@ -3827,6 +3947,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (treesOn == on) return
         treesOn = on
         if (!satellite) setBase("show3dTrees", Value.valueOf(on))
+        sceneryChanged()
     }
 
 

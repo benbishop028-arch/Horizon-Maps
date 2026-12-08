@@ -429,7 +429,7 @@ private fun safeStart(boot: android.content.SharedPreferences, prefs: Prefs): In
     // the heaviest drawing: 3D street furniture and lamps, real terrain, rain and snow on the map, the 3D model locator, facades
     // and landmarks, and an uncapped frame rate
     for (k in listOf(PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.TERRAIN, PreferenceKeys.RAIN_EFFECTS,
-        PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D)) prefs.put(k, false)
+        PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D, PreferenceKeys.TREES, PreferenceKeys.SOFT_BUILDINGS)) prefs.put(k, false)
     if (prefs.locatorStyle() == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
     prefs.put(PreferenceKeys.MAP_FPS, "30")
     if (bad >= 4) { prefs.put(PreferenceKeys.MAP_DETAIL, "lightest"); return 2 }
