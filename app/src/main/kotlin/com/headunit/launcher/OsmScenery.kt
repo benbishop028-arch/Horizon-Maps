@@ -15,8 +15,13 @@ import java.io.File
 object OsmScenery {
     const val TOWER = 0; const val SPIRE = 1; const val CASTLE = 2
 
-    /** A square's trees as lat, lon pairs, and its landmarks as lat, lon, kind, height in metres (0 if unknown). */
-    class Area(val trees: DoubleArray, val landmarks: List<DoubleArray>)
+    /**
+     * A square's trees as lat, lon pairs, and its landmarks as lat, lon, kind, height in metres (0 if unknown). [details] are the
+     * mapped parts of a landmark building (by its place in [landmarks]), each as: lowest height, top of the walls, roof shape code,
+     * roof height, wall colour, roof colour, 1 if it's the whole outline rather than a part, the height tag (0 if none), then
+     * lat, lon pairs. See [LandmarkShapes].
+     */
+    class Area(val trees: DoubleArray, val landmarks: List<DoubleArray>, val details: Map<Int, List<DoubleArray>> = emptyMap())
 
     private const val T = 0.02
     private const val KEEP_MS = 30L * 86_400_000L
@@ -92,7 +97,7 @@ object OsmScenery {
     private fun fromDisk(ctx: Context, k: String): Area? {
         val f = file(ctx, k)
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > KEEP_MS) return null
-        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 2) parse(it) else null } } catch (e: Exception) { null }
+        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 3) parse(it) else null } } catch (e: Exception) { null }
     }
 
     private fun download(ctx: Context, i: Int, j: Int, k: String): Area? {
@@ -103,22 +108,26 @@ object OsmScenery {
             "nwr[\"wikidata\"][\"historic\"~\"^(castle|fort)$\"]($bb);" +
             "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb);)->.l;" +
             "(nwr[\"natural\"~\"^(wood|scrub)$\"]($bb);nwr[\"landuse\"=\"forest\"]($bb);nwr[\"leisure\"~\"^(park|garden|nature_reserve|common)$\"]($bb);)->.w;" +
-            ".t out skel qt;.l out tags center qt;.w out tags geom qt;"
+            "(way(around.l:25)[\"building:part\"];way.l;)->.g;" +
+            ".t out skel qt;.l out tags center qt;.w out tags geom qt;.g out tags geom qt;"
         val els = Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2)
         val trees = JSONArray(); val lms = JSONArray()
         var scattered = 0
+        val shapeWays = ArrayList<JSONObject>()
         for (x in 0 until els.length()) {
             val o = els.optJSONObject(x) ?: continue
             val tags = o.optJSONObject("tags")
             // woods, scrub and parks: trees spread over the inside of the area (single trees are rarely mapped in a park)
             val geom = o.optJSONArray("geometry")
-            if (tags != null && geom != null && o.optString("type") == "way") {
+            // the outline of a landmark and its mapped parts: kept to draw its real shape
+            if (tags != null && geom != null && o.optString("type") == "way" && (tags.has("building:part") || kindOf(tags) != null)) { shapeWays += o; continue }
+            if (tags != null && geom != null && o.optString("type") == "way" && isGreen(tags)) {
                 if (scattered < MAX_SCATTER) scattered += scatter(listOf(geom), emptyList(), tags, trees)
                 continue
             }
             // (a park or wood drawn as several pieces: its closed outer rings, minus any closed inner rings)
             val members = o.optJSONArray("members")
-            if (tags != null && members != null && o.optString("type") == "relation") {
+            if (tags != null && members != null && o.optString("type") == "relation" && isGreen(tags)) {
                 val outers = ArrayList<JSONArray>(); val inners = ArrayList<JSONArray>()
                 for (y in 0 until members.length()) {
                     val mm = members.optJSONObject(y) ?: continue
@@ -146,13 +155,96 @@ object OsmScenery {
             }
             if (!dup) lms.put(JSONArray().put(round(lat)).put(round(lon)).put(kind).put(h))
         }
-        val got = JSONObject().put("v", 2).put("t", trees).put("l", lms)
+        // each outline or part goes with the nearest landmark (within 120 m)
+        val details = JSONObject()
+        for (w in shapeWays) {
+            val tags = w.optJSONObject("tags") ?: continue
+            val g = w.optJSONArray("geometry") ?: continue
+            if (g.length() < 4) continue
+            var cla = 0.0; var clo = 0.0
+            for (y in 0 until g.length()) { val p = g.optJSONObject(y) ?: continue; cla += p.optDouble("lat"); clo += p.optDouble("lon") }
+            cla /= g.length(); clo /= g.length()
+            var best = -1; var bd = 120.0
+            for (y in 0 until lms.length()) {
+                val p = lms.optJSONArray(y) ?: continue
+                val d = Math.hypot((p.optDouble(0) - cla) * 111320.0, (p.optDouble(1) - clo) * 111320.0 * Math.cos(Math.toRadians(cla)))
+                if (d < bd) { bd = d; best = y }
+            }
+            if (best < 0) continue
+            val part = partOf(tags, g, kindOf(tags) != null && !tags.has("building:part"), lms.optJSONArray(best)?.optDouble(3) ?: 0.0) ?: continue
+            val arr = details.optJSONArray(best.toString()) ?: JSONArray().also { details.put(best.toString(), it) }
+            if (arr.length() < 60) arr.put(part)
+        }
+        val got = JSONObject().put("v", 3).put("t", trees).put("l", lms).put("d", details)
         // (an empty answer isn't kept on the unit: it may be a busy server, and would otherwise hide the trees for a month)
         if (trees.length() > 0 || lms.length() > 0) try { file(ctx, k).writeText(got.toString()) } catch (e: Exception) { }
         return parse(got)
     }
 
     private const val MAX_SCATTER = 4000
+
+    private fun isGreen(t: JSONObject): Boolean {
+        val n = t.optString("natural"); val l = t.optString("landuse"); val le = t.optString("leisure")
+        return n == "wood" || n == "scrub" || l == "forest" || le == "park" || le == "garden" || le == "nature_reserve" || le == "common"
+    }
+
+    private fun num(s: String): Double? = s.trim().removeSuffix("m").trim().replace(',', '.').toDoubleOrNull()
+
+    private val colourNames = mapOf("white" to 0xF2F0EA, "black" to 0x303030, "grey" to 0x9A9A98, "gray" to 0x9A9A98, "red" to 0xB5483C, "blue" to 0x4F6FA5,
+        "green" to 0x5E8A5A, "yellow" to 0xE0C25A, "brown" to 0x8B6247, "beige" to 0xD9CBAA, "tan" to 0xC8B08A, "cream" to 0xEDE3C8, "orange" to 0xD98A4A,
+        "pink" to 0xD9A5A5, "silver" to 0xB8BCC0, "gold" to 0xC9A84C, "maroon" to 0x7A3A3A, "darkgrey" to 0x6A6A6A, "lightgrey" to 0xBDBDBB)
+    private val wallMaterials = mapOf("brick" to 0xA0603C, "stone" to 0xBDB09A, "sandstone" to 0xC9B48E, "glass" to 0x9FC1D3, "concrete" to 0xB8B8B4,
+        "wood" to 0xA67B5B, "metal" to 0x9AA0A6, "plaster" to 0xE6DCC8, "limestone" to 0xD2C7AE, "granite" to 0x9A9893, "marble" to 0xE0DDD6, "slate" to 0x5C646C)
+    private val roofMaterials = mapOf("roof_tiles" to 0x9A5B45, "tiles" to 0x9A5B45, "slate" to 0x555F69, "copper" to 0x6FA38C, "metal" to 0x7F8A93,
+        "thatch" to 0xA38B5A, "glass" to 0x9FC1D3, "concrete" to 0x9A9A96, "lead" to 0x6B717A, "stone" to 0x9A9488, "tar_paper" to 0x4E4A48, "eternit" to 0x7A7A78)
+
+    private fun colourOf(c: String, mat: String, byMat: Map<String, Int>, default: Int): Int {
+        val s = c.trim().lowercase()
+        if (s.startsWith("#") && (s.length == 7 || s.length == 4)) {
+            return try {
+                if (s.length == 7) s.substring(1).toInt(16) else s.substring(1).map { "$it$it" }.joinToString("").toInt(16)
+            } catch (e: Exception) { default }
+        }
+        colourNames[s.replace(" ", "")]?.let { return it }
+        byMat[mat.trim().lowercase()]?.let { return it }
+        return default
+    }
+
+    /** One outline or part of a landmark as the array described at [Area]; null if it can't be used. */
+    private fun partOf(tags: JSONObject, g: JSONArray, isFoot: Boolean, landmarkH: Double): DoubleArray? {
+        val n = g.length()
+        val la = DoubleArray(n); val lo = DoubleArray(n)
+        for (i in 0 until n) { val p = g.optJSONObject(i) ?: return null; la[i] = p.optDouble("lat"); lo[i] = p.optDouble("lon") }
+        if (Math.abs(la[0] - la[n - 1]) > 1e-7 || Math.abs(lo[0] - lo[n - 1]) > 1e-7) return null
+        val kx = 111320.0 * Math.cos(Math.toRadians(la[0])); val ky = 111320.0
+        var minX = 1e18; var maxX = -1e18; var minY = 1e18; var maxY = -1e18
+        for (i in 0 until n) { minX = Math.min(minX, lo[i] * kx); maxX = Math.max(maxX, lo[i] * kx); minY = Math.min(minY, la[i] * ky); maxY = Math.max(maxY, la[i] * ky) }
+        val shortSide = Math.min(maxX - minX, maxY - minY)
+        val tagH = num(tags.optString("height")) ?: 0.0
+        val levels = num(tags.optString("building:levels")) ?: 0.0
+        val minH = num(tags.optString("min_height")) ?: ((num(tags.optString("building:min_level")) ?: 0.0) * 3.2)
+        val shape = tags.optString("roof:shape")
+        val code = when (shape) {
+            "gabled", "gambrel", "saltbox", "round", "barrel", "half-hipped", "mansard" -> 1
+            "hipped", "pyramidal", "pavilion" -> 2
+            "dome" -> 3
+            "cone", "onion" -> 4
+            else -> 0
+        }
+        var roofH = num(tags.optString("roof:height")) ?: 0.0
+        if (code != 0 && roofH <= 0.0) roofH = (shortSide * if (code == 1) 0.35 else 0.55).coerceIn(1.5, 16.0)
+        val top = if (tagH > 0) tagH else if (levels > 0) levels * 3.2 + roofH else if (isFoot && landmarkH > 0) landmarkH else if (isFoot) 14.0 else 10.0
+        var wallTop = top - roofH
+        if (tagH <= 0 && levels <= 0) wallTop = top - roofH
+        if (wallTop < minH + 1.0) { wallTop = Math.max(minH + 1.0, top); roofH = Math.max(0.0, top - wallTop) }
+        val wall = colourOf(tags.optString("building:colour").ifEmpty { tags.optString("colour") }, tags.optString("building:material"), wallMaterials, 0xCBBFA9)
+        val roof = colourOf(tags.optString("roof:colour"), tags.optString("roof:material"), roofMaterials, 0x7A6A60)
+        val out = DoubleArray(8 + n * 2)
+        out[0] = minH; out[1] = wallTop; out[2] = code.toDouble(); out[3] = roofH; out[4] = wall.toDouble(); out[5] = roof.toDouble()
+        out[6] = if (isFoot) 1.0 else 0.0; out[7] = tagH
+        for (i in 0 until n) { out[8 + i * 2] = Math.round(la[i] * 1e6) / 1e6; out[9 + i * 2] = Math.round(lo[i] * 1e6) / 1e6 }
+        return out
+    }
 
     /** Puts trees on a loose grid inside the closed way [geom] (lat, lon points) into [out]; returns how many. Thicker in woods than in parks. */
     private fun scatter(rings: List<JSONArray>, holes: List<JSONArray>, tags: JSONObject, out: JSONArray): Int {
@@ -226,6 +318,13 @@ object OsmScenery {
             val a = l.optJSONArray(x) ?: return@mapNotNull null
             doubleArrayOf(a.optDouble(0), a.optDouble(1), a.optDouble(2), a.optDouble(3))
         }
-        return Area(trees, lms)
+        val details = HashMap<Int, List<DoubleArray>>()
+        val d = j.optJSONObject("d")
+        if (d != null) for (key in d.keys()) {
+            val arr = d.optJSONArray(key) ?: continue
+            val parts = (0 until arr.length()).mapNotNull { x -> arr.optJSONArray(x)?.let { a -> DoubleArray(a.length()) { a.optDouble(it) } } }
+            key.toIntOrNull()?.let { details[it] = parts }
+        }
+        return Area(trees, lms, details)
     }
 }

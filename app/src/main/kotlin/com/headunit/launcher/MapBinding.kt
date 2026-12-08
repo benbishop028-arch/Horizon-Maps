@@ -2347,6 +2347,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val landmarkSize = arrayOf(14.5 to 3.0, 15.0 to 2.2, 16.0 to 1.5, 17.0 to 1.15, 18.0 to 1.0, 20.0 to 1.0)
     private val treeScale = doubleArrayOf(0.9, 1.2, 1.0)
     private var sceneryCentre: LL? = null
+    /** The filter now on the map's own building layers that hides the blocks drawn as real landmark shapes (null: none). */
+    private var lmHideApplied: String? = null
     private var sceneryAt = 0L
     @Volatile private var sceneryBusy = false
     @Volatile private var sceneryOn = false
@@ -2367,6 +2369,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (!st.hasStyleModel(id)) st.addStyleModel(id, "asset://models/$f.glb")
             addS(st, GeoJsonSource.Builder("dl-trees").featureCollection(empty()).build())
             addS(st, GeoJsonSource.Builder("dl-landmarks").featureCollection(empty()).build())
+            // landmarks drawn from their real mapped shape (walls and roofs as blocks), where OpenStreetMap has it; the rest use a model
+            addS(st, GeoJsonSource.Builder("dl-lmshapes").featureCollection(empty()).build())
+            addL(st, FillExtrusionLayer("dl-lm-shapes", "dl-lmshapes").inSlot(MID).minZoom(14.5)
+                .fillExtrusionColor(Expression.get("c")).fillExtrusionHeight(Expression.get("h")).fillExtrusionBase(Expression.get("b"))
+                .fillExtrusionOpacity(1.0).fillExtrusionVerticalGradient(true))
+            lmHideApplied = null
             val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }
             val ts = Furniture.sizeAt(treeSize, z); val ls = Furniture.sizeAt(landmarkSize, z)
             for (v in 0..2) addL(st, Furniture.layer("dl-tree-$v", "dl-trees", if (v == 2) "dl-m-pine" else "dl-m-tree", 0.0, 15.5, ts * treeScale[v])
@@ -2376,6 +2384,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             sceneryOn = true
             main0.postDelayed({ refreshScenery(true) }, 400L)
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "scenery", e) }
+    }
+
+    /** Leaves the map's own blocks for the landmark parts drawn here out of its building layers ([filter] null: shows them all again). */
+    private fun applyLmHide(filter: String?) {
+        if (filter == lmHideApplied) return
+        val st = style ?: return
+        lmHideApplied = filter
+        for (id in listOf("building-3d")) {
+            try {
+                if (!st.styleLayerExists(id)) continue
+                val l = st.getLayer(id) as? FillExtrusionLayer ?: continue
+                if (filter != null) l.filter(Expression.fromRaw(filter)) else l.filter(Expression.literal(true))
+            } catch (e: Throwable) { android.util.Log.w("MapBinding", "landmark hide", e) }
+        }
     }
 
     /** Called when the Trees or 3D landmarks switch changes. */
@@ -2427,21 +2449,30 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         }
                     }
                     val lms = ArrayList<Feature>()
+                    var shapes: LandmarkShapes.Result? = null
+                    var shaped = 0
                     if (wantLms) {
-                        val all = areas.flatMap { it.landmarks }.sortedBy { Geo.dist(LL(it[0], it[1]), c) }.take(14)
-                        for (l in all) {
-                            val k = l[2].toInt()
+                        val all = areas.flatMap { a -> a.landmarks.mapIndexed { i, l -> Pair(l, a.details[i]) } }.sortedBy { Geo.dist(LL(it.first[0], it.first[1]), c) }.take(14)
+                        val drawn = ArrayList<List<DoubleArray>>()
+                        for ((l, parts) in all) {
+                            // (its real mapped shape where there is one, else a generic model of that kind)
+                            if (parts != null && LandmarkShapes.usable(parts)) { drawn += parts; continue }
                             val f = Furniture.point(l[0], l[1], 0.0)
-                            f.addNumberProperty("k", k)
+                            f.addNumberProperty("k", l[2].toInt())
                             lms += f
                         }
+                        shaped = drawn.size
+                        if (drawn.isNotEmpty()) shapes = LandmarkShapes.build(drawn)
                     }
-                    sceneryStage = if (areas.isEmpty()) "loading from OpenStreetMap" else "${trees.size} trees, ${lms.size} landmarks near you (trees show from zoom 15.5)"
+                    sceneryStage = if (areas.isEmpty()) "loading from OpenStreetMap" else "${trees.size} trees, ${lms.size} generic landmarks, $shaped drawn from their mapped shape (trees show from zoom 15.5)"
+                    val shapeFc = try { shapes?.let { FeatureCollection.fromJson(it.geoJson) } } catch (e: Throwable) { null }
                     main0.post {
                         sceneryBusy = false
                         if (destroyed) return@post
                         src("dl-trees")?.featureCollection(FeatureCollection.fromFeatures(trees))
                         src("dl-landmarks")?.featureCollection(FeatureCollection.fromFeatures(lms))
+                        src("dl-lmshapes")?.featureCollection(shapeFc ?: empty())
+                        applyLmHide(if (shapeFc != null) shapes?.hideFilter else null)
                     }
                 } catch (e: Throwable) {
                     android.util.Log.w("MapBinding", "scenery", e)
@@ -3849,7 +3880,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // a soft shade at the foot of each wall (the ground part only on the full map by day: it adds a little drawing, and
             // on the dark night map it left a black ring round every building)
             // (on the OpenStreetMap map with "Soft rounded buildings": rounded corners and a deeper, wider soft shade,)
-            val soft = softBuildings && isOsmMap() && full && id == "dl-building-3d"
+            val soft = softBuildings && isOsmMap() && full && (id == "dl-building-3d" || id == "building-3d")
             set(id, "fill-extrusion-edge-radius", Value.valueOf(if (soft) 0.4 else 0.0))
             set(id, "fill-extrusion-ambient-occlusion-intensity", Value.valueOf(if (soft) (if (nightStyle) 0.25 else 0.5) else if (nightStyle) 0.15 else 0.3))
             set(id, "fill-extrusion-ambient-occlusion-wall-radius", Value.valueOf(if (soft) 5.0 else 3.0))
