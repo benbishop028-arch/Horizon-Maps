@@ -18,6 +18,9 @@ import com.tomtom.sdk.map.display.compose.model.MapDisplayInfrastructure
 import com.tomtom.sdk.map.display.compose.state.rememberMapViewState
 import com.tomtom.sdk.telemetry.UserConsent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -35,7 +38,7 @@ object TomTomSdkEngine {
 
     /** Why the last start failed: the kind of error only, never the key (the problem report shows it). */
     @Volatile var lastError: String = ""
-        private set
+        internal set
 
     /** What stops the SDK running on this device, or null if nothing does. */
     fun problem(ctx: Context): TomTomSdkPolicy.Problem? {
@@ -77,9 +80,12 @@ object TomTomSdkEngine {
         }
     }
 
+    /** Problems the SDK reports once it's running (a key it refuses, a map it can't read), as short names: nothing personal in them. */
+    fun failures(): Flow<String> = TomTomSdk.failures.map { it.javaClass.simpleName }.distinctUntilChanged()
+
     /** TomTom's own map, with the car's position. Call [start] first and show this only once it returned true. */
     @Composable
-    fun Map(modifier: Modifier = Modifier.fillMaxSize(), latitude: Double, longitude: Double, zoom: Double = 14.0) {
+    fun Map(modifier: Modifier = Modifier.fillMaxSize(), latitude: Double, longitude: Double, zoom: Double = 14.0, onReady: () -> Unit = {}) {
         val infrastructure = remember {
             MapDisplayInfrastructure(TomTomSdk.sdkContext) {
                 locationInfrastructure = MapLocationInfrastructure { locationProvider = TomTomSdk.locationProvider }
@@ -88,6 +94,6 @@ object TomTomSdkEngine {
         val state = rememberMapViewState(
             initialCameraOptions = InitialCameraOptions.LocationBased(position = GeoPoint(latitude, longitude), zoom = zoom),
         )
-        TomTomMap(infrastructure = infrastructure, state = state, modifier = modifier)
+        TomTomMap(infrastructure = infrastructure, state = state, modifier = modifier, onMapReady = onReady)
     }
 }

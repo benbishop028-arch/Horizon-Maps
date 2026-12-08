@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.headunit.launcher.L
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.TomTomSdkEngine
@@ -51,8 +53,18 @@ fun TomTomSdkScreen(engine: NavEngine) {
         if (TomTomSdkEngine.start(ctx, engine.apiKey)) ready = true
         else { engine.toast(L.t("TomTom's map couldn't start")); TomTomSdkTest.open = false }
     }
+    var mapReady by remember { mutableStateOf(false) }
+    // A blank map with no error is the usual sign of a key that doesn't include TomTom's map: say so (the detail goes in the problem report)
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        val hint = L.t("TomTom's map is a separate product from its routes and search: check it's switched on for your key at developer.tomtom.com")
+        kotlinx.coroutines.coroutineScope {
+            launch { TomTomSdkEngine.failures().collect { TomTomSdkEngine.lastError = it; engine.toast(hint, 8000) } }
+            launch { delay(15_000); if (!mapReady) { TomTomSdkEngine.lastError = "map did not draw"; engine.toast(hint, 8000) } }
+        }
+    }
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        if (ready) TomTomSdkEngine.Map(Modifier.fillMaxSize(), start?.lat ?: 51.5074, start?.lon ?: -0.1278)
+        if (ready) TomTomSdkEngine.Map(Modifier.fillMaxSize(), start?.lat ?: 51.5074, start?.lon ?: -0.1278, onReady = { mapReady = true })
         else Text(L.t("Starting…"), color = c.sub, fontSize = 16.sp, modifier = Modifier.align(Alignment.Center))
         Box(
             Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp).clip(RoundedCornerShape(12.dp)).background(c.surface)
