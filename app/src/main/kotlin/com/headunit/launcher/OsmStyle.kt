@@ -74,6 +74,16 @@ object OsmStyle {
 
     private val round get() = JSONObject().put("line-cap", "round").put("line-join", "round")
 
+    /** A building's height: as mapped, except the tiles' flat 5 m and 6 m (no height mapped, or 2 storeys), which are drawn as 9 m. */
+    private fun heightExpr(): JSONArray {
+        val h0 = arr("coalesce", get("render_height"), 5)
+        return arr("case", arr("all", arr(">=", h0, 4.5), arr("<=", h0, 6.5), arr("==", arr("coalesce", get("render_min_height"), 0), 0)), 9, h0)
+    }
+
+    /** The 3D building height setting: rising out of the ground between zoom 14.5 and 15.5, at [factor] (0 to 1) of full height. */
+    fun buildingHeight(factor: Double): JSONArray =
+        arr("interpolate", arr("linear"), arr("zoom"), 14.5, 0, 15.5, if (factor >= 1.0) heightExpr() else arr("*", factor, heightExpr()))
+
     /** [dusk]: the evening look (at dusk and dawn, or all night with "Night looks like dusk"), only with [dark]. */
     fun json(dark: Boolean, dusk: Boolean = false): String {
         val p = if (!dark) day else if (dusk) this.dusk else night
@@ -128,12 +138,11 @@ object OsmStyle {
         L.put(layer("building", "fill", "building", JSONObject().put("fill-color", p.bld).put("fill-opacity", lin(13 to 0.0, 14 to 1.0)), minz = 13))
         // (buildings with no mapped height come from the tiles as a flat 5 m, and 2-storey ones as 6 m: both drawn at 9 m, as most
         // real houses and shops are; taller and lower-block parts are left as mapped)
-        val h0 = arr("coalesce", get("render_height"), 5)
-        val h = arr("case", arr("all", arr(">=", h0, 4.5), arr("<=", h0, 6.5), arr("==", arr("coalesce", get("render_min_height"), 0), 0)), 9, h0)
+        val h = heightExpr()
         L.put(layer("building-3d", "fill-extrusion", "building",
             JSONObject().put("fill-extrusion-color", arr("interpolate", arr("linear"), h, 0, p.ext[0], 20, p.ext[1], 60, p.ext[2], 150, p.ext[3]))
                 .put("fill-extrusion-opacity", if (dark) 0.9 else 0.96).put("fill-extrusion-vertical-gradient", true)
-                .put("fill-extrusion-height", arr("interpolate", arr("linear"), arr("zoom"), 14.5, 0, 15.5, h))
+                .put("fill-extrusion-height", buildingHeight(1.0))
                 .put("fill-extrusion-base", arr("coalesce", get("render_min_height"), 0)), minz = 14.5))
         // labels
         val reg = arr("Noto Sans Regular")

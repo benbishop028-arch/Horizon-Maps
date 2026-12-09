@@ -2334,6 +2334,28 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.postDelayed({ refreshLamps(true) }, 300L)
     }
 
+    // ---- the 3D buildings rising out of the ground when the map opens or 3D buildings are switched on (OpenStreetMap map) ----
+    private var riseToken = 0
+
+    /** A short one-off rise, about a second, on the Full map of a strong device only; the height is set in a few steps (not every frame). */
+    private fun riseBuildings() {
+        if (!isOsmMap() || satellite || lite || !buildings3d || !DeviceClass.strong()) return
+        val st = style ?: return
+        val l = (try { st.getLayer("building-3d") } catch (e: Throwable) { null }) as? FillExtrusionLayer ?: return
+        val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { return }
+        if (z < 14.5) return                         // (nothing to see yet: they rise as you zoom in)
+        val token = ++riseToken
+        val steps = 8
+        for (i in 0..steps) {
+            main0.postDelayed({
+                if (token != riseToken || destroyed || style !== st) return@postDelayed
+                val t = i / steps.toDouble()
+                val f = 1 - (1 - t) * (1 - t) * (1 - t)       // fast at first, then settling
+                try { l.fillExtrusionHeight(Expression.fromRaw(OsmStyle.buildingHeight(if (i == steps) 1.0 else Math.max(0.02, f)).toString())) } catch (e: Throwable) { }
+            }, i * 110L)
+        }
+    }
+
     /** Settings > Soft rounded buildings (the OpenStreetMap map): rounded building corners with a deeper soft shade. */
     @Volatile private var softBuildings = true
     fun softBuildingsEnabled(on: Boolean) {
@@ -3340,6 +3362,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
         installScenery(st)
+        main0.postDelayed({ riseBuildings() }, 700L)
         installRoadData(st)
         installHills(st)
         // (the route line was just made with the colour wanted now)
@@ -3522,8 +3545,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     fun setView(sat: Boolean, b3d: Boolean) {
         val satChanged = sat != satellite
+        val was3d = buildings3d
         satellite = sat
         buildings3d = b3d
+        if (b3d && !was3d) main0.postDelayed({ riseBuildings() }, 300L)
         // satellite is Mapbox's Standard Satellite style (a style of its own, so the map reloads); 3D buildings is one of Standard's settings
         if (satChanged && wantedStyle != null) { val r = onRestyle; if (r != null) r() else setStyleUrl(baseStyle()) }
         else if (!sat && slotsOn) {
