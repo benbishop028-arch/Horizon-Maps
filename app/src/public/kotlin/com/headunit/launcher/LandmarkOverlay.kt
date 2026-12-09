@@ -17,7 +17,7 @@ import javax.microedition.khronos.opengles.GL10
  * Real 3D landmark models drawn on top of the MapLibre map (MapLibre Native has no model layer). A see-through OpenGL surface sits over
  * the map and draws each model at its real position, from the map's own camera (copied after every map frame, the same maths the map
  * uses to project itself). The models are flat-shaded triangle meshes converted from Codriver's CC BY 4.0 models (assets/landmarks/CREDITS.txt),
- * in their own colours. They are drawn over the map, so a map building in front of one doesn't hide it.
+ * in their own colours. They are drawn over the map, so a map building in front of one doesn't hide it. They grow in with the map's buildings.
  */
 class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSurfaceView(ctx) {
     private class Model(val lat: Double, val lon: Double, val count: Int, val q: Float, val top: Float, val data: ByteBuffer) {
@@ -116,7 +116,9 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
         override fun onDrawFrame(gl: GL10?) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val c = cam ?: return
-            if (prog == 0 || models.isEmpty() || c.zoom < 13.0) return
+            // the models rise out of the ground over the same zoom range as the map's own 3D buildings (14.5 to 15.5)
+            val rise = Math.min(1.0, c.zoom - 14.5).toFloat()
+            if (prog == 0 || models.isEmpty() || rise <= 0.01f) return
             try {
                 // the map's own camera maths, in "points" (the map is 512 points wide at zoom 0), the same as the map uses
                 val density = resources.displayMetrics.density.toDouble()
@@ -149,7 +151,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                     val ppm = (worldSize / (40075016.686 * Math.cos(Math.toRadians(m.lat)))).toFloat()
                     System.arraycopy(vp, 0, tmp, 0, 16)
                     Matrix.translateM(tmp, 0, dx.toFloat(), dy.toFloat(), 0f)
-                    Matrix.scaleM(tmp, 0, ppm, ppm, ppm)
+                    Matrix.scaleM(tmp, 0, ppm, ppm, ppm * rise)
                     System.arraycopy(tmp, 0, mv, 0, 16)
                     GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
                     GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)

@@ -19,6 +19,7 @@ import org.maplibre.android.geometry.LatLng
 import android.widget.FrameLayout
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -48,6 +49,23 @@ object MapLibreEngine {
             if (best > 30000.0 && eye != null) return eye
         } catch (e: Throwable) { }
         return Pair(lat, lon)
+    }
+
+    /** Hides the map's own building blocks wherever a landmark stands (each landmark's footprint is in the index), so they don't show round it. */
+    private fun hideUnderLandmarks(ctx: Context, st: Style): String {
+        val idx = JSONArray(ctx.assets.open("landmarks/index.json").bufferedReader().use { it.readText() })
+        val polys = JSONArray()
+        for (i in 0 until idx.length()) {
+            val fp = idx.getJSONObject(i).optJSONArray("fp") ?: continue
+            for (k in 0 until fp.length()) polys.put(JSONArray().put(fp.getJSONArray(k)))
+        }
+        if (polys.length() == 0) return "no footprints"
+        val mp = org.maplibre.geojson.MultiPolygon.fromJson(JSONObject().put("type", "MultiPolygon").put("coordinates", polys).toString())
+        val layer = st.getLayer("building-3d") as? FillExtrusionLayer ?: return "no building layer"
+        val hide = Expression.not(Expression.lt(Expression.distance(mp), Expression.literal(0.5)))
+        val old = layer.filter
+        layer.setFilter(if (old == null) hide else Expression.all(old, hide))
+        return "${polys.length()} footprints hidden"
     }
 
     private fun withScenery(style: String): String {
@@ -105,12 +123,16 @@ object MapLibreEngine {
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
-                // after every map frame, the landmarks are drawn again from the map's camera (so they follow it)
+                // the landmarks are drawn from the map's camera: copied the moment it changes (before the map redraws, so both draw the
+                // same camera) and again after every map frame (to catch anything else)
+                val follow = {
+                    val cp = map.cameraPosition; val t = cp.target
+                    if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
+                }
+                map.addOnCameraMoveListener { follow() }
+                map.addOnCameraIdleListener { follow() }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
-                    override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) {
-                        val cp = map.cameraPosition; val t = cp.target ?: return
-                        overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
-                    }
+                    override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { follow() }
                 })
                 map.setStyle(Style.Builder().fromJson(styleJson)) { st ->
                     try {
@@ -118,6 +140,7 @@ object MapLibreEngine {
                         (st.getLayer("building-3d") as? FillExtrusionLayer)?.setProperties(PropertyFactory.fillExtrusionRoundedCornerDistance(2.5f))
                         lastStatus = "style loaded, rounded corners set"
                     } catch (e: Throwable) { lastStatus = "style loaded, no rounded corners: ${e.javaClass.simpleName}" }
+                    try { lastStatus += "; " + hideUnderLandmarks(c, st) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                     onStatus(lastStatus)
                 }
             }
