@@ -1,7 +1,7 @@
 package com.headunit.launcher
 
 /**
- * Trees and landmarks drawn as stacked flat-topped 3D shapes (map "extrusions") instead of 3D model files, for map engines that have
+ * Trees drawn as stacked flat-topped 3D shapes (map "extrusions") instead of 3D model files, for map engines that have
  * no model layer (MapLibre). Builds one GeoJSON string: each piece is a small polygon with a base height "b", a top height "h" and a
  * colour "c", for a fill-extrusion layer that reads those three.
  */
@@ -43,8 +43,8 @@ object ExtrusionScenery {
         fun done(): String = sb.append("]}").toString()
     }
 
-    /** The nearest [maxTrees] trees within [radius] metres and the nearest [maxLandmarks] landmarks round ([lat], [lon]). */
-    fun build(areas: List<OsmScenery.Area>, lat: Double, lon: Double, maxTrees: Int = 400, radius: Double = 500.0, maxLandmarks: Int = 12): String {
+    /** The nearest [maxTrees] trees within [radius] metres round ([lat], [lon]). */
+    fun build(areas: List<OsmScenery.Area>, lat: Double, lon: Double, maxTrees: Int = 400, radius: Double = 500.0): String {
         val o = Out(lat, lon)
         val kx = 111320.0 * Math.cos(Math.toRadians(lat)); val ky = 111320.0
         val near = ArrayList<DoubleArray>()
@@ -59,12 +59,6 @@ object ExtrusionScenery {
         }
         near.sortBy { it[2] }
         for (t in near.take(maxTrees)) tree(o, t[0], t[1])
-        val lms = areas.flatMap { it.landmarks }.sortedBy { Math.hypot((it[0] - lat) * ky, (it[1] - lon) * kx) }.take(maxLandmarks)
-        for (l in lms) when (l[2].toInt()) {
-            OsmScenery.SPIRE -> church(o, l[0], l[1])
-            OsmScenery.CASTLE -> castle(o, l[0], l[1])
-            else -> tower(o, l[0], l[1])
-        }
         return o.done()
     }
 
@@ -84,39 +78,5 @@ object ExtrusionScenery {
             o.ngon(lat, lon, 2.2 * s, 8, rot, 7.0 * s, 9.6 * s, "#4A8A40")
             o.ngon(lat, lon, 1.2 * s, 8, rot, 9.6 * s, 11.8 * s, "#62AB54")
         }
-    }
-
-    private fun tower(o: Out, lat: Double, lon: Double) {
-        o.ngon(lat, lon, 3.6, 8, 0.39, 0.0, 34.0, "#C9C2B6")
-        o.ngon(lat, lon, 5.8, 8, 0.39, 34.0, 38.0, "#8E8679")
-        o.ngon(lat, lon, 1.2, 6, 0.0, 38.0, 50.0, "#7A8691")
-    }
-
-    private fun church(o: Out, lat: Double, lon: Double) {
-        val dy = 1.0 / 111320.0
-        o.rect(lat, lon, 12.0, 32.0, 0.0, 10.0, "#CBBFA9")
-        o.rect(lat, lon, 6.0, 32.0, 10.0, 14.0, "#6F5A4E")
-        o.rect(lat, lon, 28.0, 10.0, 0.0, 9.0, "#CBBFA9")
-        val tLat = lat + 18.0 * dy
-        o.rect(tLat, lon, 8.0, 8.0, 0.0, 24.0, "#CBBFA9")
-        o.rect(tLat, lon, 6.6, 6.6, 24.0, 30.0, "#4E5F68")
-        o.rect(tLat, lon, 4.6, 4.6, 30.0, 36.0, "#4E5F68")
-        o.rect(tLat, lon, 3.0, 3.0, 36.0, 42.0, "#4E5F68")
-        o.rect(tLat, lon, 1.4, 1.4, 42.0, 50.0, "#4E5F68")
-    }
-
-    private fun castle(o: Out, lat: Double, lon: Double) {
-        val dy = 1.0 / 111320.0; val dx = 1.0 / (111320.0 * Math.cos(Math.toRadians(lat)))
-        o.rect(lat, lon, 20.0, 20.0, 0.0, 18.0, "#A89D8D")
-        o.rect(lat, lon, 8.0, 8.0, 18.0, 24.0, "#6B5A52")
-        for (sx in intArrayOf(-1, 1)) for (sz in intArrayOf(-1, 1)) {
-            val la = lat + sz * 16.0 * dy; val lo = lon + sx * 16.0 * dx
-            o.ngon(la, lo, 5.0, 10, 0.0, 0.0, 20.0, "#B6AB9A")
-            o.ngon(la, lo, 5.6, 10, 0.0, 20.0, 23.0, "#6B5A52")
-            o.ngon(la, lo, 3.8, 10, 0.0, 23.0, 26.0, "#6B5A52")
-            o.ngon(la, lo, 2.0, 10, 0.0, 26.0, 29.0, "#6B5A52")
-        }
-        for (sz in intArrayOf(-1, 1)) o.rect(lat + sz * 16.0 * dy, lon, 32.0, 2.4, 0.0, 9.0, "#9E9383")
-        for (sx in intArrayOf(-1, 1)) o.rect(lat, lon + sx * 16.0 * dx, 2.4, 32.0, 0.0, 9.0, "#9E9383")
     }
 }

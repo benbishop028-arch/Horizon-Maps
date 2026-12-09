@@ -22,7 +22,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
  * MapLibre Native (the free, open-source map engine) drawing the app's own OpenStreetMap map, for the test screen in Settings
- * (GitHub edition). The building layer gets rounded corners; trees and landmarks are extruded shapes ([ExtrusionScenery]).
+ * (GitHub edition). The building layer gets rounded corners; trees are extruded shapes ([ExtrusionScenery]).
  */
 object MapLibreEngine {
     const val COMPILED_IN = true
