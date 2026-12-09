@@ -56,21 +56,20 @@ object MapLibreEngine {
     }
 
     /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
-    private val DAY_BUILDING = arrayOf("#ECE8E3", "#E8E3DD", "#E2DDD6", "#DBD6CE")
+    private val DAY_BUILDING = arrayOf("#F2EEE9", "#EFEAE5", "#EDE8E3", "#E7E2DC")
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
 
-    // Where a landmark stands, the map's own building block is faded out as the landmark's model fades in (a copy of the building layer
-    // holds just those blocks, and the main layer and the shading skip them). Only the landmarks near the map are in the filters, and they
+    // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
+    // the main layer and the shading skip those blocks). Only the landmarks near the map are in the filters, and they
     // are changed only when the map has moved a long way, because testing every building against hundreds of outlines would be slow and
     // a changed filter makes the map redo its building tiles.
-    private val groups = arrayOf("building-3d", "building-ao", "building-3d-lm")
+    private val groups = arrayOf("building-3d", "building-ao")
     private val baseFilters = HashMap<String, Expression?>()
     private var hiddenLat = 999.0; private var hiddenLon = 999.0
 
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false): String {
         if (force) { baseFilters.clear(); hiddenLat = 999.0 }
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = if (l is FillExtrusionLayer) l.filter else (l as? org.maplibre.android.style.layers.LineLayer)?.filter }
-        baseFilters["building-3d-lm"] = baseFilters["building-3d"]
         if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 3000.0) return ""
         hiddenLat = lat; hiddenLon = lon
         val near = LandmarkIndex.get(ctx).filter { it.footprint != null }
@@ -86,7 +85,7 @@ object MapLibreEngine {
         }
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
         for (id in groups) {
-            val f = both(baseFilters[id], if (id == "building-3d-lm") inside else outside) ?: continue
+            val f = both(baseFilters[id], outside) ?: continue
             when (val l = st.getLayer(id)) { is FillExtrusionLayer -> l.setFilter(f); is org.maplibre.android.style.layers.LineLayer -> l.setFilter(f) }
         }
         return "${polys.length()} footprints near"
@@ -140,6 +139,10 @@ object MapLibreEngine {
         val layers = j.getJSONArray("layers"); val out = JSONArray()
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i)
+            if (!dark) when (l.optString("id")) {
+                "water" -> l.getJSONObject("paint").put("fill-color", "#9ED0F1")
+                "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
+            }
             if (l.optString("id") == "building-3d") {
                 if (!dark) { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); for (k in 0 until 4) col.put(4 + 2 * k, DAY_BUILDING[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
@@ -152,12 +155,7 @@ object MapLibreEngine {
                         .put("line-opacity", z(15.3, 0, 16.2, if (dark) 0.4 else 0.2, 19, if (dark) 0.4 else 0.2)))
                 l.opt("filter")?.let { ao.put("filter", it) }
                 out.put(ao)
-                // a copy for the blocks where a landmark stands: it fades out between zoom 15 and 16 while the landmark's model fades in
-                val lm = JSONObject(l.toString()); lm.put("id", "building-3d-lm")
-                lm.getJSONObject("paint").put("fill-extrusion-opacity", z(15, if (dark) 0.9 else 0.96, 16, 0, 16.5, 0))
-                lm.put("filter", JSONArray().put("==").put(JSONArray().put("literal").put(1)).put(JSONArray().put("literal").put(0)))   // (nothing, until the landmarks near the map are known)
-                // (placed after the main layer below)
-                out.put(l); out.put(lm); continue
+                out.put(l); continue
             }
             out.put(l)
         }
@@ -256,8 +254,8 @@ object MapLibreEngine {
         // haze: the far end of a tilted map fades into the sky colour, like Mapbox's (MapLibre 13.8 has no fog setting, so it is drawn over the map)
         val haze = if (dark) Color(0xFF151A28) else Color(0xFFDCE6EF)
         Canvas(modifier) {
-            val a = Math.min(1.0, Math.max(0.0, (tiltDeg.intValue - 35) / 25.0)).toFloat() * 0.9f
-            if (a > 0.01f) drawRect(Brush.verticalGradient(0f to haze.copy(alpha = a), 0.1f to haze.copy(alpha = a * 0.75f), 0.42f to haze.copy(alpha = 0f), startY = 0f, endY = size.height))
+            val a = Math.min(1.0, Math.max(0.0, (tiltDeg.intValue - 35) / 25.0)).toFloat() * 0.55f
+            if (a > 0.01f) drawRect(Brush.verticalGradient(0f to haze.copy(alpha = a), 0.08f to haze.copy(alpha = a * 0.7f), 0.3f to haze.copy(alpha = 0f), startY = 0f, endY = size.height))
         }
         LaunchedEffect(scenery) {
             val data = scenery ?: return@LaunchedEffect

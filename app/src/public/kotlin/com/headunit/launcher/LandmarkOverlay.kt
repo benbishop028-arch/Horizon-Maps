@@ -131,24 +131,28 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             precision highp float;
             uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light;
             attribute vec4 a_pos; attribute vec4 a_nrm; attribute vec4 a_col;
-            varying float v_l; varying float v_h; varying vec3 v_c;
+            varying float v_l; varying float v_h; varying vec3 v_c; varying float v_nz;
             void main() {
               vec3 p = a_pos.xyz * u_q;
               gl_Position = u_mvp * vec4(p, 1.0);
               v_c = a_col.rgb;
               vec3 n = normalize(a_nrm.xyz);
               float d = max(dot(n, u_light), 0.0);
-              v_l = 0.62 + 0.38 * d; v_h = p.z;
+              v_l = 0.62 + 0.38 * d; v_h = p.z; v_nz = n.z;
             }""".trimIndent()
         private val fs = """
             precision mediump float;
             uniform float u_top; uniform vec3 u_tint; uniform float u_night; uniform float u_alpha;
-            varying float v_l; varying float v_h; varying vec3 v_c;
+            varying float v_l; varying float v_h; varying vec3 v_c; varying float v_nz;
             void main() {
               // like Mapbox's landmarks: not the real colours but blended into the map's building colour, keeping some of the model's colour and shade
               float lum = dot(v_c, vec3(0.299, 0.587, 0.114));
               vec3 soft = mix(vec3(lum), v_c, 0.6);
               vec3 col = mix(u_tint, soft, 0.34) + (lum - 0.35) * mix(0.24, 0.2, u_night);
+              // windows (dark, grey, on upright walls) are blue, as in Mapbox's landmarks
+              float sat = max(v_c.r, max(v_c.g, v_c.b)) - min(v_c.r, min(v_c.g, v_c.b));
+              float glass = (1.0 - smoothstep(0.42, 0.56, lum)) * (1.0 - smoothstep(0.14, 0.26, sat)) * (1.0 - smoothstep(0.25, 0.5, abs(v_nz)));
+              col = mix(col, mix(vec3(0.60, 0.74, 0.90), vec3(0.22, 0.30, 0.46), u_night), glass);
               float k = mix(0.78, 0.62, u_night) + (1.0 - mix(0.78, 0.62, u_night)) * v_l;
               col *= k * (0.92 + 0.08 * clamp(v_h / u_top, 0.0, 1.0));
               gl_FragColor = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);   // (premultiplied: the surface is see-through)
