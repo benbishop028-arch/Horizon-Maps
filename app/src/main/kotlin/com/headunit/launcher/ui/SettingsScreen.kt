@@ -449,9 +449,9 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         }
         if (!com.headunit.launcher.Plus.free) SToggle(prefs, L.t("Satellite"), "satellite", false)
         DefaultZoomRow(prefs)
-        // (GitHub edition only: the Play edition doesn't include TomTom's SDK yet)
-        if (com.headunit.launcher.TomTomSdkEngine.COMPILED_IN) TomTomSdkRow(engine)
+        // (GitHub edition only)
         if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) MapLibreRow()
+        if (com.headunit.launcher.VtmEngine.COMPILED_IN) VtmRow()
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
         SChoice(L.t("HD roads"), listOf("auto" to L.t("Automatic"), "on" to L.t("On"), "off" to L.t("Off")), prefs.s(PreferenceKeys.HD_ROADS, "auto"),
             sub = L.t("Lane markings, turn arrows and 3D overpasses where Mapbox has them (Full 3D). Automatic: on in the UK only, as in some countries they hide the ordinary streets")) { prefs.put(PreferenceKeys.HD_ROADS, it) }
@@ -466,19 +466,11 @@ private fun MapLibreRow() {
     }
 }
 
-/** The switch for the TomTom SDK test map (opens its own full-screen test page; never saved, see [TomTomSdkTest]). */
+/** The switch for the VTM test map (its own full-screen test page; never saved, see [VtmTest]). */
 @Composable
-private fun TomTomSdkRow(engine: NavEngine) {
-    val ctx = LocalContext.current
-    val problem = remember { com.headunit.launcher.TomTomSdkEngine.problem(ctx) }
-    val can = problem == null && engine.hasKey
-    val sub = when {
-        problem != null -> L.t("This device can't run it. It needs a 64-bit chip, Vulkan and 2 GB of memory")
-        !engine.hasKey -> L.t("Add your TomTom key in Settings > {0} first", L.t("Keys & accounts"))
-        else -> L.t("Shows TomTom's own map on a separate test screen, using your TomTom key from Settings > {0}. Needs a 64-bit phone or head unit", L.t("Keys & accounts"))
-    }
-    SItem(L.t("TomTom SDK map (experimental)"), sub, onClick = if (can) ({ TomTomSdkTest.open = true }) else null) {
-        Switch(TomTomSdkTest.open, if (can) ({ TomTomSdkTest.open = it }) else null, enabled = can)
+private fun VtmRow() {
+    SItem(L.t("VTM map (experimental)"), L.t("Shows the OpenStreetMap map drawn by VTM, a free map engine, on a separate test screen, with 3D buildings and landmark models"), onClick = { VtmTest.open = true }) {
+        Switch(VtmTest.open, { VtmTest.open = it })
     }
 }
 

@@ -12,7 +12,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://repositories.tomtom.com/artifactory/maven") }
         // the Mapbox Maps SDK
         maven {
             url = uri("https://api.mapbox.com/downloads/v2/releases/maven")

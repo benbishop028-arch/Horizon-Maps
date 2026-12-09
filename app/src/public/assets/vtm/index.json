@@ -1,0 +1,72 @@
+[
+{
+"id": "london-eye",
+"name": "London Eye",
+"lon": -0.1196765,
+"lat": 51.5033416,
+"h": 135.2
+},
+{
+"id": "palace-of-westminster",
+"name": "Palace of Westminster and Elizabeth Tower",
+"lon": -0.1245759,
+"lat": 51.4993173,
+"h": 120.8
+},
+{
+"id": "tower-bridge",
+"name": "Tower Bridge",
+"lon": -0.0753637,
+"lat": 51.5055166,
+"h": 65.0
+},
+{
+"id": "buckingham-palace",
+"name": "Buckingham Palace",
+"lon": -0.14194,
+"lat": 51.50083,
+"h": 33.0
+},
+{
+"id": "bt-tower-london",
+"name": "BT Tower",
+"lon": -0.138804,
+"lat": 51.521442,
+"h": 189.0
+},
+{
+"id": "tower-of-london",
+"name": "Tower of London",
+"lon": -0.07611,
+"lat": 51.50806,
+"h": 35.0
+},
+{
+"id": "paris-tour-eiffel",
+"name": "Tour Eiffel",
+"lon": 2.294498492540051,
+"lat": 48.85826056721498,
+"h": 330.0
+},
+{
+"id": "paris-arc-de-triomphe",
+"name": "Arc de Triomphe",
+"lon": 2.2950404519841263,
+"lat": 48.87377871888875,
+"h": 50.3
+},
+{
+"id": "cn-tower",
+"name": "CN Tower",
+"lon": -79.3870872,
+"lat": 43.6425888,
+"h": 553.3
+},
+{
+"id": "colosseum",
+"name": "Colosseum",
+"lon": 12.49229914,
+"lat": 41.89019898,
+"h": 48.5
+}
+]

@@ -24,8 +24,6 @@ android {
         resValue("string", "app_name", "Horizon Nav")
         // only the chips head units and phones use (the Mapbox map comes with a copy for each, so this keeps the APK much smaller)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
-        // TomTom's Maps and Navigation SDK comes in "complete" and "extended" versions: this picks the complete one (the public one)
-        missingDimensionStrategy("tomtom-sdk-version", "complete")
     }
 
     // Sign every build with the same key: the signing.keystore the build puts next to the project from GitHub Secrets (found by
@@ -130,6 +128,18 @@ androidComponents {
 
 kotlin { jvmToolchain(17) }
 
+// VTM's native library: unpack the per-chip jars into folders the GitHub edition packs as its own native libraries
+val vtmNatives by configurations.creating
+val copyVtmNatives by tasks.registering(Copy::class) {
+    from({ vtmNatives.files.map { zipTree(it) } })
+    include("lib/**/*.so")
+    eachFile { path = path.removePrefix("lib/") }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("vtmJni"))
+}
+android.sourceSets.getByName("public").jniLibs.srcDir(layout.buildDirectory.dir("vtmJni"))
+tasks.matching { it.name.contains("JniLibFolders") || it.name.contains("NativeLibs") }.configureEach { dependsOn(copyVtmNatives) }
+
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2025.06.00")
     implementation(bom)
@@ -154,14 +164,17 @@ dependencies {
     implementation("io.github.rallista:valhalla-mobile:0.6.4")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
 
-    // TomTom's Maps and Navigation SDK 2.7.2 (the map, for testing beside Mapbox's). GitHub edition only for now: TomTom ships it for
-    // 64-bit chips only (no armeabi-v7a), and it hasn't been checked for Google Play's 16 KB memory pages, so Play doesn't get it yet.
-    // "init" starts it; the Compose map is the premium one. The user's own TomTom key is passed in at run time, never built in.
     // MapLibre Native (the free, open-source map engine) for the test map beside Mapbox's. GitHub edition only for now. Its 64-bit
     // libraries are made for 16 KB memory pages; it also has 32-bit ones.
     "publicImplementation"("org.maplibre.gl:android-sdk:13.8.0")
-    "publicImplementation"("com.tomtom.sdk:init:2.7.2")
-    "publicImplementation"("com.tomtom.sdk.maps:map-display-compose-premium:2.7.2")
+    // VTM (OpenScienceMap's free OpenGL map library, LGPL) for the second test map. GitHub edition only. Its small native library comes
+    // in separate "natives" jars, which are unpacked into the APK's lib folders (see copyVtmNatives); the 64-bit one is made for 16 KB pages.
+    "publicImplementation"("org.mapsforge:vtm:0.25.0")
+    "publicImplementation"("org.mapsforge:vtm-android:0.25.0")
+    "publicImplementation"("org.mapsforge:vtm-themes:0.25.0")
+    "publicImplementation"("org.mapsforge:vtm-mvt:0.25.0")
+    "vtmNatives"("org.mapsforge:vtm-android:0.25.0:natives-arm64-v8a@jar")
+    "vtmNatives"("org.mapsforge:vtm-android:0.25.0:natives-armeabi-v7a@jar")
 
     // Google Play edition only: Google's billing library, for the Horizon Maps subscription. (It also tells Play Console the app
     // sells something, which Play needs to see in an uploaded build before a subscription can be set up there.) The GitHub edition
