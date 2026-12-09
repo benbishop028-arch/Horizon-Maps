@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -41,7 +42,7 @@ object MapLibreTest {
 
 /**
  * A full-screen test of the free MapLibre engine drawing the app's own OpenStreetMap map, beside the Mapbox one (GitHub edition):
- * just the map, with rounded building corners and trees and landmarks as stacked shapes. No search, routes or guidance.
+ * just the map, with rounded building corners, trees and a few real 3D landmark models. No search, routes or guidance.
  */
 @Composable
 fun MapLibreSpikeScreen(engine: NavEngine) {
@@ -49,7 +50,7 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     val c = LocalVw.current
     // (read once, when the screen opens: the position changes all the time, and the screen must not redraw with it)
     val start = remember { engine.fix?.pos }
-    val lat = start?.lat ?: 51.5074; val lon = start?.lon ?: -0.1278
+    val (lat, lon) = remember { MapLibreEngine.startFor(ctx, start?.lat ?: 51.5074, start?.lon ?: -0.1278) }
     val style = remember { OsmStyle.json(c.bg.luminance() < 0.4f) }
     var scenery by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
@@ -77,6 +78,9 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
                 Text(if (scenery == null) "scenery: loading" else "scenery: ready", color = c.sub, fontSize = 11.sp)
                 if (status.isNotBlank()) Text(status, color = c.sub, fontSize = 11.sp)
             }
+        }
+        Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(16.dp).fillMaxWidth(0.5f).clip(RoundedCornerShape(8.dp)).background(c.surface).padding(8.dp)) {
+            Text(L.t("Landmark models by Codriver (CC BY 4.0). Map data © OpenStreetMap contributors"), color = c.sub, fontSize = 10.sp)
         }
         Box(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(16.dp)).background(c.accent)

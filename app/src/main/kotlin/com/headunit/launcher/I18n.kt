@@ -859,7 +859,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nRoutePrefs.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTomTomMap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOsmScenery.rows(code))
-        for (code in m.keys) addOwn(m, code, I18nVtm.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nLandmarks.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSizes.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOrbit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nZebras.rows(code))

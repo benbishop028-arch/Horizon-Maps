@@ -401,7 +401,6 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             BackHandler(enabled = !settings) { findActivity(hostCtx)?.moveTaskToBack(true) }
             // (the MapLibre test screen: Back returns to the settings; registered last so it wins)
             BackHandler(enabled = MapLibreTest.open) { MapLibreTest.open = false }
-            BackHandler(enabled = VtmTest.open) { VtmTest.open = false }
 
             // while the car screen is connected the phone shows a brief trip screen instead of a second map (unless asked for)
             val carOn = com.headunit.launcher.RouteSync.carOn
@@ -423,8 +422,6 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     CarConnectedScreen(engine, onShowMap = { phoneMap = true }, onSettings = { settings = true })
                 } else if (settings && MapLibreTest.open) {
                     MapLibreSpikeScreen(engine)
-                } else if (settings && VtmTest.open) {
-                    VtmSpikeScreen(engine)
                 } else if (settings && !PipUi.on) {
                     // the map is taken off screen while the settings are open, so it is not drawing underneath them.
                     // The settings rise and fade in over a moment, so opening them doesn't feel like a jump.

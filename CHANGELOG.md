@@ -5,8 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
-- MapLibre map (experimental, GitHub version only): a new switch in Settings > Map style opens a test screen with the OpenStreetMap map drawn by MapLibre, a free map engine, with rounded buildings, trees and landmarks
-- VTM map (experimental, GitHub version only): a second test screen in Settings > Map style draws the OpenStreetMap map with VTM, another free map engine, with 3D buildings and a few real 3D landmark models (the London Eye, Eiffel Tower and others; models by Codriver, CC BY 4.0)
+- MapLibre map (experimental, GitHub version only): a new switch in Settings > Map style opens a test screen with the OpenStreetMap map drawn by MapLibre, a free map engine, with rounded buildings, trees and a few real 3D landmark models (the London Eye, Eiffel Tower and others; models by Codriver, CC BY 4.0)
 
 ### Improved
 - Richer 3D on the OpenStreetMap map: houses and shops with no mapped height are drawn a little taller (9 m), building corners are rounded with a soft shade at the foot (new switch: Soft rounded buildings), and simple 3D trees (broadleaf and conifer) and well-known churches, castles and towers appear when you zoom in (drawn from their real mapped shape, with roofs, where OpenStreetMap has it, in the same colour as the other 3D buildings; ones with no mapped shape are left out) (the Trees in parks and 3D landmarks switches now work on this map too). Buildings now rise out of the ground for about a second when the map opens or 3D buildings are switched on (strong devices, Full map detail). Settings shows what the trees and landmarks are doing. All of it can be turned off for a slow head unit

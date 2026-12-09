@@ -1,5 +1,6 @@
 package com.headunit.launcher
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -10,10 +11,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import android.widget.FrameLayout
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.FillExtrusionLayer
@@ -22,13 +25,30 @@ import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
  * MapLibre Native (the free, open-source map engine) drawing the app's own OpenStreetMap map, for the test screen in Settings
- * (GitHub edition). The building layer gets rounded corners; trees are extruded shapes ([ExtrusionScenery]).
+ * (GitHub edition). The building layer gets rounded corners; trees are extruded shapes ([ExtrusionScenery]); real 3D landmark models are
+ * drawn over the map by [LandmarkOverlay].
  */
 object MapLibreEngine {
     const val COMPILED_IN = true
 
     /** For the problem report: what the last run said. */
     @Volatile var lastStatus = ""
+
+    /** Where the test screen opens: here if one of the test landmarks is within 30 km, else at the London Eye (the landmarks are in London, Paris, Rome and Toronto). */
+    fun startFor(ctx: Context, lat: Double, lon: Double): Pair<Double, Double> {
+        try {
+            val idx = JSONArray(ctx.assets.open("landmarks/index.json").bufferedReader().use { it.readText() })
+            var best = Double.MAX_VALUE; var eye: Pair<Double, Double>? = null
+            for (i in 0 until idx.length()) {
+                val o = idx.getJSONObject(i)
+                val d = Geo.dist(LL(lat, lon), LL(o.getDouble("lat"), o.getDouble("lon")))
+                if (d < best) best = d
+                if (o.getString("id") == "london-eye") eye = Pair(o.getDouble("lat"), o.getDouble("lon"))
+            }
+            if (best > 30000.0 && eye != null) return eye
+        } catch (e: Throwable) { }
+        return Pair(lat, lon)
+    }
 
     private fun withScenery(style: String): String {
         val j = JSONObject(style)
@@ -48,18 +68,19 @@ object MapLibreEngine {
             MapLibre.getInstance(ctx.applicationContext)
             MapView(ctx)
         }
+        val overlay = remember { LandmarkOverlay(ctx) { n -> lastStatus = "landmarks: $n loaded"; onStatus(lastStatus) } }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
-        DisposableEffect(lifecycle, view) {
+        DisposableEffect(lifecycle, view, overlay) {
             // (each step only once, in order, however the screen and the app end up closing)
             var stage = 0
             fun upTo(s: Int) {
                 while (stage < s) {
-                    when (stage) { 0 -> view.onCreate(null); 1 -> view.onStart(); 2 -> view.onResume() }
+                    when (stage) { 0 -> view.onCreate(null); 1 -> view.onStart(); 2 -> { view.onResume(); overlay.onResume() } }
                     stage++
                 }
                 while (stage > s) {
                     stage--
-                    when (stage) { 2 -> view.onPause(); 1 -> view.onStop(); 0 -> view.onDestroy() }
+                    when (stage) { 2 -> { overlay.onPause(); view.onPause() }; 1 -> view.onStop(); 0 -> view.onDestroy() }
                 }
             }
             val obs = LifecycleEventObserver { _, e ->
@@ -77,20 +98,30 @@ object MapLibreEngine {
             onDispose { lifecycle.removeObserver(obs); upTo(0) }
         }
         val styleJson = remember(style) { withScenery(style) }
-        AndroidView(factory = {
-            view.also { mv ->
-                mv.getMapAsync { map ->
-                    map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
-                    map.setStyle(Style.Builder().fromJson(styleJson)) { st ->
-                        try {
-                            // rounded building corners, if this version of MapLibre has the setting (it's reported either way)
-                            (st.getLayer("building-3d") as? FillExtrusionLayer)?.setProperties(PropertyFactory.fillExtrusionRoundedCornerDistance(2.5f))
-                            lastStatus = "style loaded, rounded corners set"
-                        } catch (e: Throwable) { lastStatus = "style loaded, no rounded corners: ${e.javaClass.simpleName}" }
-                        onStatus(lastStatus)
+        AndroidView(factory = { c ->
+            val box = FrameLayout(c)
+            box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            box.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            overlay.load(c.applicationContext.assets)
+            view.getMapAsync { map ->
+                map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
+                // after every map frame, the landmarks are drawn again from the map's camera (so they follow it)
+                view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
+                    override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) {
+                        val cp = map.cameraPosition; val t = cp.target ?: return
+                        overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                     }
+                })
+                map.setStyle(Style.Builder().fromJson(styleJson)) { st ->
+                    try {
+                        // rounded building corners, if this version of MapLibre has the setting (it's reported either way)
+                        (st.getLayer("building-3d") as? FillExtrusionLayer)?.setProperties(PropertyFactory.fillExtrusionRoundedCornerDistance(2.5f))
+                        lastStatus = "style loaded, rounded corners set"
+                    } catch (e: Throwable) { lastStatus = "style loaded, no rounded corners: ${e.javaClass.simpleName}" }
+                    onStatus(lastStatus)
                 }
             }
+            box
         }, modifier = modifier, update = { })
         LaunchedEffect(scenery) {
             val data = scenery ?: return@LaunchedEffect

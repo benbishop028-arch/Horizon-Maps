@@ -451,7 +451,6 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         DefaultZoomRow(prefs)
         // (GitHub edition only)
         if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) MapLibreRow()
-        if (com.headunit.launcher.VtmEngine.COMPILED_IN) VtmRow()
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
         SChoice(L.t("HD roads"), listOf("auto" to L.t("Automatic"), "on" to L.t("On"), "off" to L.t("Off")), prefs.s(PreferenceKeys.HD_ROADS, "auto"),
             sub = L.t("Lane markings, turn arrows and 3D overpasses where Mapbox has them (Full 3D). Automatic: on in the UK only, as in some countries they hide the ordinary streets")) { prefs.put(PreferenceKeys.HD_ROADS, it) }
@@ -463,14 +462,6 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
 private fun MapLibreRow() {
     SItem(L.t("MapLibre map (experimental)"), L.t("Shows the OpenStreetMap map drawn by MapLibre, a free map engine, on a separate test screen, with rounded buildings, trees and landmarks"), onClick = { MapLibreTest.open = true }) {
         Switch(MapLibreTest.open, { MapLibreTest.open = it })
-    }
-}
-
-/** The switch for the VTM test map (its own full-screen test page; never saved, see [VtmTest]). */
-@Composable
-private fun VtmRow() {
-    SItem(L.t("VTM map (experimental)"), L.t("Shows the OpenStreetMap map drawn by VTM, a free map engine, on a separate test screen, with 3D buildings and landmark models"), onClick = { VtmTest.open = true }) {
-        Switch(VtmTest.open, { VtmTest.open = it })
     }
 }
 

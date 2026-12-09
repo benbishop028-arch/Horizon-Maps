@@ -31,12 +31,3 @@
 
 -keep class org.maplibre.** { *; }
 -dontwarn org.maplibre.**
-
-# VTM (the second test map, GitHub edition): its native code calls back into its own classes, so they are left whole.
--keep class org.oscim.** { *; }
--dontwarn org.oscim.**
--dontwarn org.locationtech.**
--dontwarn com.caverock.**
--dontwarn org.slf4j.**
--dontwarn okhttp3.**
--dontwarn okio.**
