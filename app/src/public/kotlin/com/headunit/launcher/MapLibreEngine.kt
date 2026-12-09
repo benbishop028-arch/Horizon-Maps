@@ -137,8 +137,13 @@ object MapLibreEngine {
             .put("intensity", if (dark) 0.4 else 0.34).put("color", "#FFFFFF"))
         val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
         val layers = j.getJSONArray("layers"); val out = JSONArray()
+        // day colours measured from Mapbox's own map: light grey-white ground, white roads with blue-grey edges
+        val swap = mapOf("#EEEDE8" to "#E9E8E6", "#ECEBE6" to "#E7E6E3", "#C5CDDA" to "#F6F6F3", "#AFB9C9" to "#C5CBD8", "#A9B5C8" to "#FFFFFF", "#95A1B5" to "#B4BBCB")
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i)
+            if (!dark) l.optJSONObject("paint")?.let { pt ->
+                for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) swap[v.uppercase()]?.let { pt.put(key, it) } }
+            }
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9ED0F1")
                 "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
