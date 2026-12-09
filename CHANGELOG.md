@@ -8,7 +8,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
 ### Fixed
-- Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward. The arrow now moves at the speed from the car's GPS, worked out straight away from the car's last two positions when the car sends none, instead of an old or missing reading from the car's speed sensor (thanks to SonicBjork)
+- Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward. The arrow now moves at the speed from the car's GPS, worked out straight away from the car's last two positions when the car sends none, instead of an old or missing reading from the car's speed sensor (thanks to SonicBjork, #530)
 
 ## 1.0.1202 — 7 Dec 2026
 
