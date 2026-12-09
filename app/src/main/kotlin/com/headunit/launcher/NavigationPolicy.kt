@@ -172,4 +172,17 @@ internal object NavigationPolicy {
         val step = maxStep.coerceAtLeast(0.0)
         return current + (target - current).coerceIn(-step, step)
     }
+
+    /**
+     * A speed worked out from two GPS fixes, for fixes that come without one (the car's own GPS over Android Auto often has no
+     * speed). Null when the two fixes are too close together or too far apart in time to say. Moves of under 3 m count as
+     * standing still, so GPS wander while parked doesn't read as driving off.
+     */
+    fun derivedSpeedMps(distanceMeters: Double, elapsedSeconds: Double): Double? {
+        if (!distanceMeters.isFinite() || !elapsedSeconds.isFinite()) return null
+        if (elapsedSeconds < 0.3 || elapsedSeconds > 5.0) return null
+        if (distanceMeters < 3.0) return 0.0
+        val v = distanceMeters / elapsedSeconds
+        return if (v > 70.0) null else v
+    }
 }
