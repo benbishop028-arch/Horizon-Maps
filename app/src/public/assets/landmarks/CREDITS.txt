@@ -2,3 +2,4 @@
 licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://codriver-3d-assets.pages.dev .
 The models were converted to a compact triangle format (flat shading, their own colours and quantised coordinates); no other changes.
 Placement data: (c) OpenStreetMap contributors, ODbL 1.0.
+The models are listed by name and position in index.json (679 landmarks and bridges in 69 places).

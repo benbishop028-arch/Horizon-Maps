@@ -20,7 +20,14 @@ import javax.microedition.khronos.opengles.GL10
  * in their own colours. They are drawn over the map, so a map building in front of one doesn't hide it. They grow in with the map's buildings.
  */
 class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSurfaceView(ctx) {
-    private class Model(val lat: Double, val lon: Double, val count: Int, val q: Float, val top: Float, val data: ByteBuffer) {
+    /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
+    private class Model(val id: String, val lat: Double, val lon: Double) {
+        @Volatile var data: ByteBuffer? = null
+        @Volatile var count = 0
+        @Volatile var q = 1f
+        @Volatile var top = 1f
+        @Volatile var loading = false
+        @Volatile var evict = false
         var vbo = 0
         val mx = (lon + 180.0) / 360.0
         val my = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat) / 2)) / (2 * Math.PI)
@@ -57,32 +64,63 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
 
     fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double) {
         cam = Cam(lat, lon, zoom, bearing, tilt)
+        ensureNear(lat, lon, zoom)
         // while the map is moving, draw on every screen refresh (with the newest camera) instead of waiting to be asked; stop shortly after it stops
         if (renderMode != RENDERMODE_CONTINUOUSLY) renderMode = RENDERMODE_CONTINUOUSLY
         removeCallbacks(calm); postDelayed(calm, 300L)
         requestRender()
     }
 
-    /** Reads the models from the app's files (in the background). */
+    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmark-loader").apply { priority = Thread.MIN_PRIORITY } }
+    private var assets: AssetManager? = null
+    private var lastEnsureLat = 999.0; private var lastEnsureLon = 999.0
+
+    /** Reads the landmark list (not the models themselves) in the background. */
     fun load(assets: AssetManager) {
         if (models.isNotEmpty()) return
-        Thread {
+        this.assets = assets
+        loader.execute {
             try {
-                val idx = JSONArray(assets.open("landmarks/index.json").bufferedReader().use { it.readText() })
-                for (i in 0 until idx.length()) {
-                    val o = idx.getJSONObject(i)
-                    val raw = assets.open("landmarks/${o.getString("id")}.lm").use { it.readBytes() }
-                    val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
-                    val n = bb.getInt(0); val q = bb.getFloat(4); val top = bb.getFloat(8)
-                    val data = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
-                    data.put(raw, 12, n * 12); data.position(0)
-                    models += Model(o.getDouble("lat"), o.getDouble("lon"), n, q, top, data)
-                }
+                for (e in LandmarkIndex.get(context)) models += Model(e.id, e.lat, e.lon)
                 onLoaded(models.size)
-                requestRender()
+                cam?.let { ensureNear(it.lat, it.lon, it.zoom, true) }
             } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmarks: ${e.javaClass.simpleName} ${e.message?.take(60)}" }
-        }.start()
+        }
     }
+
+    /**
+     * Keeps only the models near the map in memory (within 4 km are read; ones further than 8 km are let go), so hundreds of landmarks
+     * don't fill a slow head unit's memory. Called when the camera has moved a fair way; the reading happens in the background.
+     */
+    private fun ensureNear(lat: Double, lon: Double, zoom: Double, force: Boolean = false) {
+        if (zoom < 13.5 || models.isEmpty()) return
+        if (!force && LandmarkIndex.metres(lat, lon, lastEnsureLat, lastEnsureLon) < 400.0) return
+        lastEnsureLat = lat; lastEnsureLon = lon
+        loader.execute {
+            val am = assets ?: return@execute
+            for (m in models) {
+                val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
+                if (d > 8000.0) { if (m.data != null && !m.evict) { m.evict = true; requestRender() } ; continue }
+                if (d > 4000.0 || m.data != null || m.loading) continue
+                m.loading = true
+                try {
+                    val raw = am.open("landmarks/${m.id}.lm").use { it.readBytes() }
+                    val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
+                    val n = bb.getInt(0)
+                    val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
+                    buf.put(raw, 12, n * 12); buf.position(0)
+                    m.q = bb.getFloat(4); m.top = bb.getFloat(8); m.count = n
+                    m.evict = false
+                    m.data = buf
+                    requestRender()
+                } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmark ${m.id}: ${e.javaClass.simpleName}" }
+                m.loading = false
+            }
+        }
+    }
+
+    /** How many landmarks are in memory right now (for the status line). */
+    fun loadedCount(): Int = models.count { it.data != null }
 
     private inner class Renderer : GLSurfaceView.Renderer {
         private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0; private var uTint = 0; private var uNight = 0
@@ -125,7 +163,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             prog = 0
-            for (m in models) m.vbo = 0   // (a new drawing context lost the old buffers)
+            for (m in models) m.vbo = 0   // (a new drawing context lost the old buffers; the data in memory is uploaded again)
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
             if (v == 0 || f == 0) return
             prog = GLES20.glCreateProgram(); GLES20.glAttachShader(prog, v); GLES20.glAttachShader(prog, f); GLES20.glLinkProgram(prog)
@@ -142,7 +180,12 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             val c = cam ?: return
             // the models rise out of the ground over the same zoom range as the map's own 3D buildings (14.5 to 15.5)
             val rise = Math.min(1.0, c.zoom - 14.5).toFloat()
-            if (prog == 0 || models.isEmpty() || rise <= 0.01f) return
+            if (prog == 0 || models.isEmpty()) return
+            for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
+                if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
+                m.data = null; m.count = 0; m.evict = false
+            }
+            if (rise <= 0.01f) return
             try {
                 // the map's own camera maths, in "points" (the map is 512 points wide at zoom 0), the same as the map uses
                 val density = resources.displayMetrics.density.toDouble()
@@ -160,16 +203,18 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                 val cy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(c.lat) / 2)) / (2 * Math.PI)
 
                 GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glDisable(GLES20.GL_BLEND)
+                val reach = hp * 10   // (the view at 60 degrees tilt reaches about this far, in map points)
                 GLES20.glUseProgram(prog)
                 val tn = tint; GLES20.glUniform3f(uTint, tn[0], tn[1], tn[2]); GLES20.glUniform1f(uNight, night)
                 GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
                 for (m in models) {
                     val dx = ((m.mx - cx) * worldSize); val dy = ((m.my - cy) * worldSize)
-                    if (Math.abs(dx) > 40000 || Math.abs(dy) > 40000) continue
+                    if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue
+                    val data = m.data ?: continue
                     if (m.vbo == 0) {
                         val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.vbo = ids[0]
                         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
-                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, m.data.capacity(), m.data, GLES20.GL_STATIC_DRAW)
+                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.capacity(), data, GLES20.GL_STATIC_DRAW)
                     }
                     GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
                     // metres to map points at the model's latitude, the same for width, depth and height

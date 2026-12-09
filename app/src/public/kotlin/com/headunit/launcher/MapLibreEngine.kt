@@ -35,35 +35,41 @@ object MapLibreEngine {
     /** For the problem report: what the last run said. */
     @Volatile var lastStatus = ""
 
-    /** Where the test screen opens: here if one of the test landmarks is within 30 km, else at the London Eye (the landmarks are in London, Paris, Rome and Toronto). */
+    /** Where the test screen opens: here if a landmark is within 30 km, else at the London Eye (the landmarks are in 69 cities, listed in the credits). */
     fun startFor(ctx: Context, lat: Double, lon: Double): Pair<Double, Double> {
         try {
-            val idx = JSONArray(ctx.assets.open("landmarks/index.json").bufferedReader().use { it.readText() })
+            val l = LandmarkIndex.get(ctx)
             var best = Double.MAX_VALUE; var eye: Pair<Double, Double>? = null
-            for (i in 0 until idx.length()) {
-                val o = idx.getJSONObject(i)
-                val d = Geo.dist(LL(lat, lon), LL(o.getDouble("lat"), o.getDouble("lon")))
+            for (e in l) {
+                val d = LandmarkIndex.metres(lat, lon, e.lat, e.lon)
                 if (d < best) best = d
-                if (o.getString("id") == "london-eye") eye = Pair(o.getDouble("lat"), o.getDouble("lon"))
+                if (e.id == "london-eye") eye = Pair(e.lat, e.lon)
             }
             if (best > 30000.0 && eye != null) return eye
         } catch (e: Throwable) { }
         return Pair(lat, lon)
     }
 
-    /** Hides the map's own building blocks wherever a landmark stands (each landmark's footprint is in the index), so they don't show round it. */
-    private fun hideUnderLandmarks(ctx: Context, st: Style): String {
-        val idx = JSONArray(ctx.assets.open("landmarks/index.json").bufferedReader().use { it.readText() })
+    // the map's own building blocks are hidden wherever a landmark stands; only the landmarks near the map are in the filter (and it is
+    // changed when the map has moved a fair way), because testing every building against hundreds of outlines would be slow
+    private var baseFilter: Expression? = null
+    private var hiddenLat = 999.0; private var hiddenLon = 999.0
+
+    private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false): String {
+        val layer = st.getLayer("building-3d") as? FillExtrusionLayer ?: return "no building layer"
+        if (force || baseFilter == null && hiddenLat == 999.0) baseFilter = layer.filter
+        if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 1000.0) return ""
+        hiddenLat = lat; hiddenLon = lon
         val polys = JSONArray()
-        for (i in 0 until idx.length()) {
-            val fp = idx.getJSONObject(i).optJSONArray("fp") ?: continue
+        for (e in LandmarkIndex.get(ctx)) {
+            if (LandmarkIndex.metres(lat, lon, e.lat, e.lon) > 3500.0) continue
+            val fp = e.footprint ?: continue
             for (k in 0 until fp.length()) polys.put(JSONArray().put(fp.getJSONArray(k)))
         }
-        if (polys.length() == 0) return "no footprints"
+        val old = baseFilter
+        if (polys.length() == 0) { layer.setFilter(old ?: Expression.literal(true)); return "0 footprints hidden here" }
         val mp = org.maplibre.geojson.MultiPolygon.fromJson(JSONObject().put("type", "MultiPolygon").put("coordinates", polys).toString())
-        val layer = st.getLayer("building-3d") as? FillExtrusionLayer ?: return "no building layer"
         val hide = Expression.not(Expression.lt(Expression.distance(mp), Expression.literal(0.5)))
-        val old = layer.filter
         layer.setFilter(if (old == null) hide else Expression.all(old, hide))
         return "${polys.length()} footprints hidden"
     }
@@ -131,7 +137,11 @@ object MapLibreEngine {
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                 }
                 map.addOnCameraMoveListener { follow() }
-                map.addOnCameraIdleListener { follow() }
+                map.addOnCameraIdleListener {
+                    follow()
+                    val t = map.cameraPosition.target
+                    if (t != null && map.cameraPosition.zoom >= 13.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
+                }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
                     override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { follow() }
                 })
@@ -146,7 +156,7 @@ object MapLibreEngine {
                         (st.getLayer("building") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillRoundedCornerDistance(2f))
                         lastStatus += "; flat outlines rounded"
                     } catch (e: Throwable) { lastStatus += "; flat outlines not rounded: ${e.javaClass.simpleName}" }
-                    try { lastStatus += "; " + hideUnderLandmarks(c, st) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
+                    try { baseFilter = null; hiddenLat = 999.0; lastStatus += "; " + hideUnderLandmarks(c, st, lat, lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                     onStatus(lastStatus)
                 }
             }
