@@ -123,13 +123,13 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     fun loadedCount(): Int = models.count { it.data != null }
 
     private inner class Renderer : GLSurfaceView.Renderer {
-        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0; private var uTint = 0; private var uNight = 0
+        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0; private var uTint = 0; private var uNight = 0; private var uLight = 0
         private var w = 1; private var h = 1
         private val vp = FloatArray(16); private val mv = FloatArray(16); private val tmp = FloatArray(16)
 
         private val vs = """
             precision highp float;
-            uniform mat4 u_mvp; uniform float u_q;
+            uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light;
             attribute vec4 a_pos; attribute vec4 a_nrm; attribute vec4 a_col;
             varying float v_l; varying float v_h; varying vec3 v_c;
             void main() {
@@ -137,7 +137,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
               gl_Position = u_mvp * vec4(p, 1.0);
               v_c = a_col.rgb;
               vec3 n = normalize(a_nrm.xyz);
-              float d = max(dot(n, normalize(vec3(-0.35, -0.5, 0.8))), 0.0);
+              float d = max(dot(n, u_light), 0.0);
               v_l = 0.62 + 0.38 * d; v_h = p.z;
             }""".trimIndent()
         private val fs = """
@@ -169,7 +169,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             prog = GLES20.glCreateProgram(); GLES20.glAttachShader(prog, v); GLES20.glAttachShader(prog, f); GLES20.glLinkProgram(prog)
             aPos = GLES20.glGetAttribLocation(prog, "a_pos"); aNrm = GLES20.glGetAttribLocation(prog, "a_nrm"); aCol = GLES20.glGetAttribLocation(prog, "a_col")
             uMvp = GLES20.glGetUniformLocation(prog, "u_mvp"); uQ = GLES20.glGetUniformLocation(prog, "u_q"); uTop = GLES20.glGetUniformLocation(prog, "u_top")
-            uTint = GLES20.glGetUniformLocation(prog, "u_tint"); uNight = GLES20.glGetUniformLocation(prog, "u_night")
+            uTint = GLES20.glGetUniformLocation(prog, "u_tint"); uNight = GLES20.glGetUniformLocation(prog, "u_night"); uLight = GLES20.glGetUniformLocation(prog, "u_light")
             GLES20.glClearColor(0f, 0f, 0f, 0f)
         }
 
@@ -206,6 +206,14 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                 val reach = hp * 10   // (the view at 60 degrees tilt reaches about this far, in map points)
                 GLES20.glUseProgram(prog)
                 val tn = tint; GLES20.glUniform3f(uTint, tn[0], tn[1], tn[2]); GLES20.glUniform1f(uNight, night)
+                // the same light as the map's buildings (a fixed direction on the screen, so it turns with the map): the style's position
+                // (azimuth, polar), as a direction towards the light on the ground (east, south) and up, turned by the map's bearing
+                val az = Math.toRadians(MapLibreEngine.LIGHT_AZIMUTH + 90.0); val po = Math.toRadians(MapLibreEngine.LIGHT_POLAR)
+                val lx0 = Math.cos(az) * Math.sin(po); val ly0 = Math.sin(az) * Math.sin(po); val lz0 = Math.cos(po)
+                val bb = Math.toRadians(c.bearing); val cb = Math.cos(bb); val sb = Math.sin(bb)
+                val lx = cb * lx0 - sb * ly0; val ly = sb * lx0 + cb * ly0
+                val ll = Math.sqrt(lx * lx + ly * ly + lz0 * lz0)
+                GLES20.glUniform3f(uLight, (lx / ll).toFloat(), (ly / ll).toFloat(), (lz0 / ll).toFloat())
                 GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
                 for (m in models) {
                     val dx = ((m.mx - cx) * worldSize); val dy = ((m.my - cy) * worldSize)

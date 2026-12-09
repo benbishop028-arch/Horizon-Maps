@@ -5,6 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -74,8 +79,34 @@ object MapLibreEngine {
         return "${polys.length()} footprints hidden"
     }
 
-    private fun withScenery(style: String): String {
+    /** Light direction for the 3D buildings, the same numbers the style's light uses (radial, azimuth, polar), shared with the landmark drawing. */
+    const val LIGHT_AZIMUTH = 215.0
+    const val LIGHT_POLAR = 48.0
+
+    private fun withScenery(style: String, dark: Boolean): String {
         val j = JSONObject(style)
+        // lighting: a stronger, warm sun by day and a cool light at night, so building walls have clearer light and dark sides
+        j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
+            .put("intensity", if (dark) 0.5 else 0.55).put("color", if (dark) "#C4CFFF" else "#FFF1DC"))
+        // soft shading at the foot of every building (a blurred dark outline under the 3D shapes), like the ambient occlusion Mapbox has
+        val layers = j.getJSONArray("layers"); val withAo = JSONArray()
+        for (i in 0 until layers.length()) {
+            val l = layers.getJSONObject(i)
+            if (l.optString("id") == "building-3d") {
+                val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
+                val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))
+                    .put("minzoom", 14.5)
+                    .put("layout", JSONObject().put("line-join", "round"))
+                    .put("paint", JSONObject().put("line-color", if (dark) "#000000" else "#3A3F55")
+                        .put("line-width", z(14.5, 5, 17, 11, 19, 18))
+                        .put("line-blur", z(14.5, 4, 17, 8, 19, 12))
+                        .put("line-opacity", z(14.5, 0, 15.5, if (dark) 0.55 else 0.3, 19, if (dark) 0.55 else 0.3)))
+                l.opt("filter")?.let { ao.put("filter", it) }
+                withAo.put(ao)
+            }
+            withAo.put(l)
+        }
+        j.put("layers", withAo)
         j.getJSONObject("sources").put("scenery", JSONObject().put("type", "geojson")
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         val get = { k: String -> org.json.JSONArray().put("get").put(k) }
@@ -121,7 +152,8 @@ object MapLibreEngine {
             lifecycle.addObserver(obs)
             onDispose { lifecycle.removeObserver(obs); upTo(0) }
         }
-        val styleJson = remember(style) { withScenery(style) }
+        val tiltDeg = remember { mutableIntStateOf(60) }
+        val styleJson = remember(style) { withScenery(style, dark) }
         AndroidView(factory = { c ->
             val box = FrameLayout(c)
             box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -135,6 +167,7 @@ object MapLibreEngine {
                 val follow = {
                     val cp = map.cameraPosition; val t = cp.target
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
+                    val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                 }
                 map.addOnCameraMoveListener { follow() }
                 map.addOnCameraIdleListener {
@@ -162,6 +195,12 @@ object MapLibreEngine {
             }
             box
         }, modifier = modifier, update = { })
+        // haze: the far end of a tilted map fades into the sky colour, like Mapbox's (MapLibre 13.8 has no fog setting, so it is drawn over the map)
+        val haze = if (dark) Color(0xFF151A28) else Color(0xFFDCE6EF)
+        Canvas(modifier) {
+            val a = Math.min(1.0, Math.max(0.0, (tiltDeg.intValue - 35) / 25.0)).toFloat() * 0.9f
+            if (a > 0.01f) drawRect(Brush.verticalGradient(0f to haze.copy(alpha = a), 0.1f to haze.copy(alpha = a * 0.75f), 0.42f to haze.copy(alpha = 0f), startY = 0f, endY = size.height))
+        }
         LaunchedEffect(scenery) {
             val data = scenery ?: return@LaunchedEffect
             view.getMapAsync { map -> map.getStyle { st -> try { st.getSourceAs<GeoJsonSource>("scenery")?.setGeoJson(data) } catch (e: Throwable) { lastStatus = "scenery: ${e.javaClass.simpleName}" } } }
