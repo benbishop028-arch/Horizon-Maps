@@ -123,7 +123,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     fun loadedCount(): Int = models.count { it.data != null }
 
     private inner class Renderer : GLSurfaceView.Renderer {
-        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0; private var uTint = 0; private var uNight = 0; private var uLight = 0
+        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0; private var uTint = 0; private var uNight = 0; private var uLight = 0; private var uAlpha = 0
         private var w = 1; private var h = 1
         private val vp = FloatArray(16); private val mv = FloatArray(16); private val tmp = FloatArray(16)
 
@@ -142,16 +142,16 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             }""".trimIndent()
         private val fs = """
             precision mediump float;
-            uniform float u_top; uniform vec3 u_tint; uniform float u_night;
+            uniform float u_top; uniform vec3 u_tint; uniform float u_night; uniform float u_alpha;
             varying float v_l; varying float v_h; varying vec3 v_c;
             void main() {
               // like Mapbox's landmarks: not the real colours but blended into the map's building colour, keeping some of the model's colour and shade
               float lum = dot(v_c, vec3(0.299, 0.587, 0.114));
               vec3 soft = mix(vec3(lum), v_c, 0.6);
-              vec3 col = mix(u_tint, soft, 0.42) + (lum - 0.35) * mix(0.32, 0.22, u_night);
+              vec3 col = mix(u_tint, soft, 0.34) + (lum - 0.35) * mix(0.24, 0.2, u_night);
               float k = mix(0.78, 0.62, u_night) + (1.0 - mix(0.78, 0.62, u_night)) * v_l;
               col *= k * (0.92 + 0.08 * clamp(v_h / u_top, 0.0, 1.0));
-              gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+              gl_FragColor = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);   // (premultiplied: the surface is see-through)
             }""".trimIndent()
 
         private fun shader(type: Int, src: String): Int {
@@ -169,7 +169,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             prog = GLES20.glCreateProgram(); GLES20.glAttachShader(prog, v); GLES20.glAttachShader(prog, f); GLES20.glLinkProgram(prog)
             aPos = GLES20.glGetAttribLocation(prog, "a_pos"); aNrm = GLES20.glGetAttribLocation(prog, "a_nrm"); aCol = GLES20.glGetAttribLocation(prog, "a_col")
             uMvp = GLES20.glGetUniformLocation(prog, "u_mvp"); uQ = GLES20.glGetUniformLocation(prog, "u_q"); uTop = GLES20.glGetUniformLocation(prog, "u_top")
-            uTint = GLES20.glGetUniformLocation(prog, "u_tint"); uNight = GLES20.glGetUniformLocation(prog, "u_night"); uLight = GLES20.glGetUniformLocation(prog, "u_light")
+            uTint = GLES20.glGetUniformLocation(prog, "u_tint"); uNight = GLES20.glGetUniformLocation(prog, "u_night"); uLight = GLES20.glGetUniformLocation(prog, "u_light"); uAlpha = GLES20.glGetUniformLocation(prog, "u_alpha")
             GLES20.glClearColor(0f, 0f, 0f, 0f)
         }
 
@@ -178,14 +178,15 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
         override fun onDrawFrame(gl: GL10?) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val c = cam ?: return
-            // the models rise out of the ground over the same zoom range as the map's own 3D buildings (14.5 to 15.5)
-            val rise = Math.min(1.0, c.zoom - 14.5).toFloat()
+            // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, from zoom 14.5 to 16; the map's own block under each one fades out over 15 to 16
+            val t = Math.min(1.0, Math.max(0.0, (c.zoom - 14.5) / 1.5))
+            val alpha = (t * t * (3 - 2 * t)).toFloat()
             if (prog == 0 || models.isEmpty()) return
             for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
                 if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
                 m.data = null; m.count = 0; m.evict = false
             }
-            if (rise <= 0.01f) return
+            if (alpha <= 0.01f) return
             try {
                 // the map's own camera maths, in "points" (the map is 512 points wide at zoom 0), the same as the map uses
                 val density = resources.displayMetrics.density.toDouble()
@@ -202,7 +203,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                 val cx = (c.lon + 180.0) / 360.0
                 val cy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(c.lat) / 2)) / (2 * Math.PI)
 
-                GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glDisable(GLES20.GL_BLEND)
+                GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
                 val reach = hp * 10   // (the view at 60 degrees tilt reaches about this far, in map points)
                 GLES20.glUseProgram(prog)
                 val tn = tint; GLES20.glUniform3f(uTint, tn[0], tn[1], tn[2]); GLES20.glUniform1f(uNight, night)
@@ -215,6 +216,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                 val ll = Math.sqrt(lx * lx + ly * ly + lz0 * lz0)
                 GLES20.glUniform3f(uLight, (lx / ll).toFloat(), (ly / ll).toFloat(), (lz0 / ll).toFloat())
                 GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
+                fun drawAll() {
                 for (m in models) {
                     val dx = ((m.mx - cx) * worldSize); val dy = ((m.my - cy) * worldSize)
                     if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue
@@ -229,7 +231,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                     val ppm = (worldSize / (40075016.686 * Math.cos(Math.toRadians(m.lat)))).toFloat()
                     System.arraycopy(vp, 0, tmp, 0, 16)
                     Matrix.translateM(tmp, 0, dx.toFloat(), dy.toFloat(), 0f)
-                    Matrix.scaleM(tmp, 0, ppm, ppm, ppm * rise)
+                    Matrix.scaleM(tmp, 0, ppm, ppm, ppm)
                     System.arraycopy(tmp, 0, mv, 0, 16)
                     GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
                     GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
@@ -238,6 +240,16 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                     GLES20.glVertexAttribPointer(aCol, 3, GLES20.GL_UNSIGNED_BYTE, true, 12, 9)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, m.count)
                 }
+                }
+                if (alpha < 0.98f) {
+                    // while fading, first fill in the depth alone, so only each model's nearest surface is blended (not the insides showing through)
+                    GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
+                    drawAll()
+                    GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
+                }
+                GLES20.glUniform1f(uAlpha, alpha)
+                drawAll()
+                GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
             } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmark draw: ${e.javaClass.simpleName}" }
         }

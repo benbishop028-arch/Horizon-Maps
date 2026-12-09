@@ -55,28 +55,76 @@ object MapLibreEngine {
         return Pair(lat, lon)
     }
 
-    // the map's own building blocks are hidden wherever a landmark stands; only the landmarks near the map are in the filter (and it is
-    // changed when the map has moved a fair way), because testing every building against hundreds of outlines would be slow
-    private var baseFilter: Expression? = null
+    /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
+    private val DAY_BUILDING = arrayOf("#ECE8E3", "#E8E3DD", "#E2DDD6", "#DBD6CE")
+    fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
+
+    // Where a landmark stands, the map's own building block is faded out as the landmark's model fades in (a copy of the building layer
+    // holds just those blocks, and the main layer and the shading skip them). Only the landmarks near the map are in the filters, and they
+    // are changed only when the map has moved a long way, because testing every building against hundreds of outlines would be slow and
+    // a changed filter makes the map redo its building tiles.
+    private val groups = arrayOf("building-3d", "building-ao", "building-3d-lm")
+    private val baseFilters = HashMap<String, Expression?>()
     private var hiddenLat = 999.0; private var hiddenLon = 999.0
 
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false): String {
-        val layer = st.getLayer("building-3d") as? FillExtrusionLayer ?: return "no building layer"
-        if (force || baseFilter == null && hiddenLat == 999.0) baseFilter = layer.filter
-        if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 1000.0) return ""
+        if (force) { baseFilters.clear(); hiddenLat = 999.0 }
+        if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = if (l is FillExtrusionLayer) l.filter else (l as? org.maplibre.android.style.layers.LineLayer)?.filter }
+        baseFilters["building-3d-lm"] = baseFilters["building-3d"]
+        if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 3000.0) return ""
         hiddenLat = lat; hiddenLon = lon
+        val near = LandmarkIndex.get(ctx).filter { it.footprint != null }
+            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 8000.0 }.sortedBy { it.first }.take(150)
         val polys = JSONArray()
-        for (e in LandmarkIndex.get(ctx)) {
-            if (LandmarkIndex.metres(lat, lon, e.lat, e.lon) > 3500.0) continue
-            val fp = e.footprint ?: continue
-            for (k in 0 until fp.length()) polys.put(JSONArray().put(fp.getJSONArray(k)))
+        for ((_, e) in near) { val fp = e.footprint ?: continue; for (k in 0 until fp.length()) polys.put(JSONArray().put(fp.getJSONArray(k))) }
+        var inside: Expression = Expression.literal(false)
+        var outside: Expression? = null
+        if (polys.length() > 0) {
+            val mp = org.maplibre.geojson.MultiPolygon.fromJson(JSONObject().put("type", "MultiPolygon").put("coordinates", polys).toString())
+            inside = Expression.lt(Expression.distance(mp), Expression.literal(0.5))
+            outside = Expression.not(inside)
         }
-        val old = baseFilter
-        if (polys.length() == 0) { layer.setFilter(old ?: Expression.literal(true)); return "0 footprints hidden here" }
-        val mp = org.maplibre.geojson.MultiPolygon.fromJson(JSONObject().put("type", "MultiPolygon").put("coordinates", polys).toString())
-        val hide = Expression.not(Expression.lt(Expression.distance(mp), Expression.literal(0.5)))
-        layer.setFilter(if (old == null) hide else Expression.all(old, hide))
-        return "${polys.length()} footprints hidden"
+        fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
+        for (id in groups) {
+            val f = both(baseFilters[id], if (id == "building-3d-lm") inside else outside) ?: continue
+            when (val l = st.getLayer(id)) { is FillExtrusionLayer -> l.setFilter(f); is org.maplibre.android.style.layers.LineLayer -> l.setFilter(f) }
+        }
+        return "${polys.length()} footprints near"
+    }
+
+    /** A round landmark badge (a pale blue disc with a white ring and a small columned building), like Mapbox's landmark icons. */
+    private fun badge(): android.graphics.Bitmap {
+        val n = 96; val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp); val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val m = n / 2f
+        p.color = 0x33000000; c.drawCircle(m, m + 2f, 44f, p)
+        p.color = android.graphics.Color.WHITE; c.drawCircle(m, m, 44f, p)
+        p.shader = android.graphics.LinearGradient(0f, 8f, 0f, n - 8f, 0xFFD6E8F8.toInt(), 0xFF9CC4E8.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawCircle(m, m, 38f, p); p.shader = null
+        p.color = android.graphics.Color.WHITE
+        val path = android.graphics.Path(); path.moveTo(m, 24f); path.lineTo(m + 22f, 40f); path.lineTo(m - 22f, 40f); path.close(); c.drawPath(path, p)
+        c.drawRect(m - 22f, 43f, m + 22f, 47f, p)
+        for (k in -1..1) c.drawRect(m + k * 14f - 3.5f, 49f, m + k * 14f + 3.5f, 66f, p)
+        c.drawRect(m - 24f, 68f, m + 24f, 72f, p)
+        return bmp
+    }
+
+    private fun addPins(ctx: Context, st: Style, dark: Boolean): String {
+        st.addImage("lm-badge", badge())
+        val fc = JSONObject().put("type", "FeatureCollection"); val fs = JSONArray()
+        for (e in LandmarkIndex.get(ctx)) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
+            .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(e.lon).put(e.lat))))
+        st.getSourceAs<GeoJsonSource>("landmark-pins")?.setGeoJson(fc.put("features", fs).toString())
+        val layer = org.maplibre.android.style.layers.SymbolLayer("landmark-pins", "landmark-pins").withProperties(
+            PropertyFactory.iconImage("lm-badge"), PropertyFactory.iconAllowOverlap(false), PropertyFactory.iconPadding(3f),
+            PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 0.42f), Expression.stop(14, 0.62f), Expression.stop(18, 0.5f))),
+            PropertyFactory.textField(Expression.get("name")), PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+            PropertyFactory.textSize(11f), PropertyFactory.textOffset(arrayOf(0f, 1.5f)), PropertyFactory.textAnchor(org.maplibre.android.style.layers.Property.TEXT_ANCHOR_TOP),
+            PropertyFactory.textOptional(true), PropertyFactory.textMaxWidth(7f),
+            PropertyFactory.textColor(if (dark) "#E9A6D6" else "#B2478F"), PropertyFactory.textHaloColor(if (dark) "#212831" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.4f))
+        layer.minZoom = 10f
+        st.addLayer(layer)
+        return "pins"
     }
 
     /** Light direction for the 3D buildings, the same numbers the style's light uses (radial, azimuth, polar), shared with the landmark drawing. */
@@ -85,34 +133,43 @@ object MapLibreEngine {
 
     private fun withScenery(style: String, dark: Boolean): String {
         val j = JSONObject(style)
-        // lighting: a stronger, warm sun by day and a cool light at night, so building walls have clearer light and dark sides
+        // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
-            .put("intensity", if (dark) 0.5 else 0.55).put("color", if (dark) "#C4CFFF" else "#FFF1DC"))
-        // soft shading at the foot of every building (a blurred dark outline under the 3D shapes), like the ambient occlusion Mapbox has
-        val layers = j.getJSONArray("layers"); val withAo = JSONArray()
+            .put("intensity", if (dark) 0.4 else 0.34).put("color", "#FFFFFF"))
+        val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
+        val layers = j.getJSONArray("layers"); val out = JSONArray()
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i)
             if (l.optString("id") == "building-3d") {
-                val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
+                if (!dark) { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); for (k in 0 until 4) col.put(4 + 2 * k, DAY_BUILDING[k]) }
+                // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
                 val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))
-                    .put("minzoom", 14.5)
+                    .put("minzoom", 15)
                     .put("layout", JSONObject().put("line-join", "round"))
-                    .put("paint", JSONObject().put("line-color", if (dark) "#000000" else "#3A3F55")
-                        .put("line-width", z(14.5, 5, 17, 11, 19, 18))
-                        .put("line-blur", z(14.5, 4, 17, 8, 19, 12))
-                        .put("line-opacity", z(14.5, 0, 15.5, if (dark) 0.55 else 0.3, 19, if (dark) 0.55 else 0.3)))
+                    .put("paint", JSONObject().put("line-color", if (dark) "#000000" else "#4A4F63")
+                        .put("line-width", z(15, 3, 17, 6, 19, 10))
+                        .put("line-blur", z(15, 3, 17, 5, 19, 8))
+                        .put("line-opacity", z(15.3, 0, 16.2, if (dark) 0.4 else 0.2, 19, if (dark) 0.4 else 0.2)))
                 l.opt("filter")?.let { ao.put("filter", it) }
-                withAo.put(ao)
+                out.put(ao)
+                // a copy for the blocks where a landmark stands: it fades out between zoom 15 and 16 while the landmark's model fades in
+                val lm = JSONObject(l.toString()); lm.put("id", "building-3d-lm")
+                lm.getJSONObject("paint").put("fill-extrusion-opacity", z(15, if (dark) 0.9 else 0.96, 16, 0, 16.5, 0))
+                lm.put("filter", JSONArray().put("==").put(JSONArray().put("literal").put(1)).put(JSONArray().put("literal").put(0)))   // (nothing, until the landmarks near the map are known)
+                // (placed after the main layer below)
+                out.put(l); out.put(lm); continue
             }
-            withAo.put(l)
+            out.put(l)
         }
-        j.put("layers", withAo)
+        j.put("layers", out)
         j.getJSONObject("sources").put("scenery", JSONObject().put("type", "geojson")
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         val get = { k: String -> org.json.JSONArray().put("get").put(k) }
         j.getJSONArray("layers").put(JSONObject().put("id", "scenery").put("type", "fill-extrusion").put("source", "scenery").put("minzoom", 15)
             .put("paint", JSONObject().put("fill-extrusion-color", get("c")).put("fill-extrusion-height", get("h"))
                 .put("fill-extrusion-base", get("b")).put("fill-extrusion-opacity", 1).put("fill-extrusion-vertical-gradient", true)))
+        // landmark pins: a round badge and the name at each landmark (they show from far out, like Mapbox's landmark icons)
+        j.getJSONObject("sources").put("landmark-pins", JSONObject().put("type", "geojson").put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         return j.toString()
     }
 
@@ -158,7 +215,7 @@ object MapLibreEngine {
             val box = FrameLayout(c)
             box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             box.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            overlay.setLook(dark, OsmStyle.landmarkColour(dark))
+            overlay.setLook(dark, landmarkTint(dark))
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
@@ -189,7 +246,8 @@ object MapLibreEngine {
                         (st.getLayer("building") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillRoundedCornerDistance(2f))
                         lastStatus += "; flat outlines rounded"
                     } catch (e: Throwable) { lastStatus += "; flat outlines not rounded: ${e.javaClass.simpleName}" }
-                    try { baseFilter = null; hiddenLat = 999.0; lastStatus += "; " + hideUnderLandmarks(c, st, lat, lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
+                    try { lastStatus += "; " + hideUnderLandmarks(c, st, lat, lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
+                    try { lastStatus += "; " + addPins(c, st, dark) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
                     onStatus(lastStatus)
                 }
             }
