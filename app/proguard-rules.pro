@@ -38,3 +38,5 @@
 -dontwarn org.locationtech.**
 -dontwarn com.caverock.**
 -dontwarn org.slf4j.**
+-dontwarn okhttp3.**
+-dontwarn okio.**

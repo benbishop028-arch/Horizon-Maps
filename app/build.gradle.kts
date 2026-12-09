@@ -173,6 +173,8 @@ dependencies {
     "publicImplementation"("org.mapsforge:vtm-android:0.25.0")
     "publicImplementation"("org.mapsforge:vtm-themes:0.25.0")
     "publicImplementation"("org.mapsforge:vtm-mvt:0.25.0")
+    // (VTM's own tile downloader can't do https; this one, with OkHttp, can)
+    "publicImplementation"("org.mapsforge:vtm-http:0.25.0")
     "vtmNatives"("org.mapsforge:vtm-android:0.25.0:natives-arm64-v8a@jar")
     "vtmNatives"("org.mapsforge:vtm-android:0.25.0:natives-armeabi-v7a@jar")
 

@@ -32,6 +32,7 @@ import org.oscim.renderer.GLState
 import org.oscim.renderer.GLViewport
 import org.oscim.renderer.LayerRenderer
 import org.oscim.theme.internal.VtmThemes
+import org.oscim.tiling.source.OkHttpEngine
 import org.oscim.tiling.source.mvt.OpenMapTilesMvtTileSource
 import java.net.HttpURLConnection
 import java.net.URL
@@ -91,12 +92,13 @@ object VtmEngine {
             val base = tileBase ?: return@LaunchedEffect
             try {
                 val map = view.map()
-                val src = OpenMapTilesMvtTileSource.builder().url(base).build()
+                val src = OpenMapTilesMvtTileSource.builder().url(base).httpFactory(OkHttpEngine.OkHttpFactory()).build()
                 val tiles = map.setBaseMap(src)
                 // 3D buildings from zoom 15 (VTM's own default is only 17)
                 map.layers().add(BuildingLayer(map, tiles, 15, 17, false, false))
                 val colour = try { android.graphics.Color.parseColor(OsmStyle.landmarkColour(dark)) } catch (e: Throwable) { 0xFFCFC9BE.toInt() }
-                val lms = VtmLandmarkLayer(map, ctx.applicationContext.assets, colour) { n -> lastStatus = "landmarks: $n loaded"; onStatus(lastStatus) }
+                // (their own colours for now; true would tint them all in the colour of the map's 3D buildings)
+                val lms = VtmLandmarkLayer(map, ctx.applicationContext.assets, colour, false) { n -> lastStatus = "landmarks: $n loaded"; onStatus(lastStatus) }
                 map.layers().add(lms)
                 map.layers().add(LabelLayer(map, tiles))
                 map.setTheme(VtmThemes.OPENMAPTILES)
@@ -115,7 +117,7 @@ object VtmEngine {
  * assets/vtm/CREDITS.txt) placed at its real position and drawn with its own small OpenGL shader, in the single colour of the map's
  * 3D buildings. VTM's own model layer needs libGDX, which has no Android support in this version, so this draws them itself.
  */
-class VtmLandmarkLayer(map: Map, assets: AssetManager, colour: Int, onLoaded: (Int) -> Unit) : Layer(map) {
+class VtmLandmarkLayer(map: Map, assets: AssetManager, colour: Int, tint: Boolean, onLoaded: (Int) -> Unit) : Layer(map) {
     private class Model(val name: String, val lat: Double, val lon: Double, val count: Int, val q: Float, val top: Float, val data: ByteBuffer) {
         var vbo: BufferObject? = null
         val x = MercatorProjection.longitudeToX(lon)
@@ -125,7 +127,7 @@ class VtmLandmarkLayer(map: Map, assets: AssetManager, colour: Int, onLoaded: (I
     private val models = CopyOnWriteArrayList<Model>()
 
     init {
-        mRenderer = Renderer(colour)
+        mRenderer = Renderer(colour, tint)
         Thread {
             try {
                 val idx = JSONArray(assets.open("vtm/index.json").bufferedReader().use { it.readText() })
@@ -144,14 +146,15 @@ class VtmLandmarkLayer(map: Map, assets: AssetManager, colour: Int, onLoaded: (I
         }.start()
     }
 
-    private inner class Renderer(val colour: Int) : LayerRenderer() {
-        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var uMvp = 0; private var uQ = 0; private var uColor = 0; private var uTop = 0
+    private inner class Renderer(val colour: Int, val tint: Boolean) : LayerRenderer() {
+        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMix = 0; private var uMvp = 0; private var uQ = 0; private var uColor = 0; private var uTop = 0
         private val vs = """
             precision highp float;
             uniform mat4 u_mvp; uniform float u_q;
-            attribute vec4 a_pos; attribute vec4 a_nrm;
-            varying float v_l; varying float v_h;
+            attribute vec4 a_pos; attribute vec4 a_nrm; attribute vec4 a_col;
+            varying float v_l; varying float v_h; varying vec3 v_c;
             void main() {
+              v_c = a_col.rgb;
               vec3 p = a_pos.xyz * u_q;
               gl_Position = u_mvp * vec4(p, 1.0);
               vec3 n = normalize(a_nrm.xyz);
@@ -160,14 +163,14 @@ class VtmLandmarkLayer(map: Map, assets: AssetManager, colour: Int, onLoaded: (I
             }""".trimIndent()
         private val fs = """
             precision mediump float;
-            uniform vec4 u_color; uniform float u_top;
-            varying float v_l; varying float v_h;
-            void main() { gl_FragColor = vec4(u_color.rgb * v_l * (0.9 + 0.1 * clamp(v_h / u_top, 0.0, 1.0)), 1.0); }""".trimIndent()
+            uniform vec4 u_color; uniform float u_top; uniform float u_mix;
+            varying float v_l; varying float v_h; varying vec3 v_c;
+            void main() { gl_FragColor = vec4(mix(v_c, u_color.rgb, u_mix) * v_l * (0.9 + 0.1 * clamp(v_h / u_top, 0.0, 1.0)), 1.0); }""".trimIndent()
 
         private val shader = object : GLShader() {
             fun init(): Boolean {
                 if (!create(vs, fs)) return false
-                aPos = getAttrib("a_pos"); aNrm = getAttrib("a_nrm")
+                aPos = getAttrib("a_pos"); aNrm = getAttrib("a_nrm"); aCol = getAttrib("a_col"); uMix = getUniform("u_mix")
                 uMvp = getUniform("u_mvp"); uQ = getUniform("u_q"); uColor = getUniform("u_color"); uTop = getUniform("u_top")
                 prog = program
                 return true
@@ -188,9 +191,10 @@ class VtmLandmarkLayer(map: Map, assets: AssetManager, colour: Int, onLoaded: (I
                 GLState.blend(false)
                 shader.useProgram()
                 GLState.enableVertexArrays(aPos, aNrm)
+                gl.enableVertexAttribArray(aCol)
                 val curScale = Tile.SIZE * v.pos.scale
                 val r = ((colour shr 16) and 255) / 255f; val g = ((colour shr 8) and 255) / 255f; val b = (colour and 255) / 255f
-                gl.uniform4f(uColor, r, g, b, 1f)
+                gl.uniform4f(uColor, r, g, b, 1f); gl.uniform1f(uMix, if (tint) 1f else 0f)
                 for (m in models) {
                     val dx = ((m.x - v.pos.x) * curScale).toFloat(); val dy = ((m.y - v.pos.y) * curScale).toFloat()
                     // (skip the ones far outside the screen)
@@ -210,8 +214,10 @@ class VtmLandmarkLayer(map: Map, assets: AssetManager, colour: Int, onLoaded: (I
                     gl.uniform1f(uQ, m.q); gl.uniform1f(uTop, m.top)
                     gl.vertexAttribPointer(aPos, 3, GL.SHORT, false, 12, 0)
                     gl.vertexAttribPointer(aNrm, 3, GL.BYTE, true, 12, 6)
+                    gl.vertexAttribPointer(aCol, 3, GL.UNSIGNED_BYTE, true, 12, 9)
                     gl.drawArrays(GL.TRIANGLES, 0, m.count)
                 }
+                gl.disableVertexAttribArray(aCol)
                 gl.depthMask(false)
                 GLState.test(false, false)
                 GLState.bindBuffer(GL.ARRAY_BUFFER, GLState.UNBIND)

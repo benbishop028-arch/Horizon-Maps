@@ -1,4 +1,4 @@
 3D landmark models in this folder (*.lm) are converted from models by Codriver / 9570-6198 Québec inc.,
 licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://codriver-3d-assets.pages.dev .
-The models were converted to a compact triangle format (flat shading and quantised coordinates); no other changes.
+The models were converted to a compact triangle format (flat shading, their own colours and quantised coordinates); no other changes.
 Placement data: (c) OpenStreetMap contributors, ODbL 1.0.
