@@ -466,7 +466,7 @@ object MapboxRest {
             val o2 = JSONObject(get("$base&exclude=$ex2" + (if (departApplied) dep else ""), 8000, 15000))
             val nt = if (o2.optString("code") == "Ok") o2.optJSONArray("routes")?.optJSONObject(0)?.let { parseT(it, leftHand) } else null
             val top = got0[0]
-            if (nt != null && !nt.toll && (Math.abs(nt.len - top.len) > 0.01 * top.len || Math.abs(nt.time - top.time) > 30.0) && nt.time <= top.time * 2.0 + 900.0) {
+            if (nt != null && TollPolicy.worthOffering(top.len, top.time, nt.len, nt.time, nt.toll)) {
                 nt.noToll = true
                 (listOf(top, nt) + got0.drop(1)).take(3)
             } else got0
