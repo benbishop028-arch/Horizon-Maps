@@ -43,8 +43,23 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
+    /** The map's own building colour (day or night); the models are blended towards it so they sit in the map like Mapbox's do. */
+    @Volatile private var tint = floatArrayOf(0.89f, 0.85f, 0.80f)
+    @Volatile private var night = 0f
+    fun setLook(dark: Boolean, hex: String) {
+        val c = android.graphics.Color.parseColor(hex)
+        tint = floatArrayOf(android.graphics.Color.red(c) / 255f, android.graphics.Color.green(c) / 255f, android.graphics.Color.blue(c) / 255f)
+        night = if (dark) 1f else 0f
+        requestRender()
+    }
+
+    private val calm = Runnable { renderMode = RENDERMODE_WHEN_DIRTY; requestRender() }
+
     fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double) {
         cam = Cam(lat, lon, zoom, bearing, tilt)
+        // while the map is moving, draw on every screen refresh (with the newest camera) instead of waiting to be asked; stop shortly after it stops
+        if (renderMode != RENDERMODE_CONTINUOUSLY) renderMode = RENDERMODE_CONTINUOUSLY
+        removeCallbacks(calm); postDelayed(calm, 300L)
         requestRender()
     }
 
@@ -70,7 +85,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     }
 
     private inner class Renderer : GLSurfaceView.Renderer {
-        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0
+        private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0; private var uTint = 0; private var uNight = 0
         private var w = 1; private var h = 1
         private val vp = FloatArray(16); private val mv = FloatArray(16); private val tmp = FloatArray(16)
 
@@ -89,9 +104,17 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             }""".trimIndent()
         private val fs = """
             precision mediump float;
-            uniform float u_top;
+            uniform float u_top; uniform vec3 u_tint; uniform float u_night;
             varying float v_l; varying float v_h; varying vec3 v_c;
-            void main() { gl_FragColor = vec4(v_c * v_l * (0.9 + 0.1 * clamp(v_h / u_top, 0.0, 1.0)), 1.0); }""".trimIndent()
+            void main() {
+              // like Mapbox's landmarks: not the real colours but blended into the map's building colour, keeping some of the model's colour and shade
+              float lum = dot(v_c, vec3(0.299, 0.587, 0.114));
+              vec3 soft = mix(vec3(lum), v_c, 0.6);
+              vec3 col = mix(u_tint, soft, 0.42) + (lum - 0.35) * mix(0.32, 0.22, u_night);
+              float k = mix(0.78, 0.62, u_night) + (1.0 - mix(0.78, 0.62, u_night)) * v_l;
+              col *= k * (0.92 + 0.08 * clamp(v_h / u_top, 0.0, 1.0));
+              gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+            }""".trimIndent()
 
         private fun shader(type: Int, src: String): Int {
             val s = GLES20.glCreateShader(type); GLES20.glShaderSource(s, src); GLES20.glCompileShader(s)
@@ -108,6 +131,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             prog = GLES20.glCreateProgram(); GLES20.glAttachShader(prog, v); GLES20.glAttachShader(prog, f); GLES20.glLinkProgram(prog)
             aPos = GLES20.glGetAttribLocation(prog, "a_pos"); aNrm = GLES20.glGetAttribLocation(prog, "a_nrm"); aCol = GLES20.glGetAttribLocation(prog, "a_col")
             uMvp = GLES20.glGetUniformLocation(prog, "u_mvp"); uQ = GLES20.glGetUniformLocation(prog, "u_q"); uTop = GLES20.glGetUniformLocation(prog, "u_top")
+            uTint = GLES20.glGetUniformLocation(prog, "u_tint"); uNight = GLES20.glGetUniformLocation(prog, "u_night")
             GLES20.glClearColor(0f, 0f, 0f, 0f)
         }
 
@@ -137,6 +161,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
 
                 GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glDisable(GLES20.GL_BLEND)
                 GLES20.glUseProgram(prog)
+                val tn = tint; GLES20.glUniform3f(uTint, tn[0], tn[1], tn[2]); GLES20.glUniform1f(uNight, night)
                 GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
                 for (m in models) {
                     val dx = ((m.mx - cx) * worldSize); val dy = ((m.my - cy) * worldSize)

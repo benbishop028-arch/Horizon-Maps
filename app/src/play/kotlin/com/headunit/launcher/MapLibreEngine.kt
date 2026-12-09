@@ -11,5 +11,5 @@ object MapLibreEngine {
     fun startFor(ctx: android.content.Context, lat: Double, lon: Double): Pair<Double, Double> = Pair(lat, lon)
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, onStatus: (String) -> Unit) { }
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, onStatus: (String) -> Unit) { }
 }

@@ -51,7 +51,8 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     // (read once, when the screen opens: the position changes all the time, and the screen must not redraw with it)
     val start = remember { engine.fix?.pos }
     val (lat, lon) = remember { MapLibreEngine.startFor(ctx, start?.lat ?: 51.5074, start?.lon ?: -0.1278) }
-    val style = remember { OsmStyle.json(c.bg.luminance() < 0.4f) }
+    val dark = remember { c.bg.luminance() < 0.4f }
+    val style = remember { OsmStyle.json(dark) }
     var scenery by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     // the trees and landmarks round the start (fetched in the background; looked for again every few seconds until they arrive)
@@ -67,7 +68,7 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
         }
     }
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, scenery) { status = it }
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, scenery, dark) { status = it }
         Box(
             Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp).clip(RoundedCornerShape(12.dp)).background(c.surface)
                 .padding(horizontal = 14.dp, vertical = 10.dp),

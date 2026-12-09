@@ -80,7 +80,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, onStatus: (String) -> Unit) {
         val ctx = LocalContext.current
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
@@ -120,6 +120,7 @@ object MapLibreEngine {
             val box = FrameLayout(c)
             box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             box.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            overlay.setLook(dark, OsmStyle.landmarkColour(dark))
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
