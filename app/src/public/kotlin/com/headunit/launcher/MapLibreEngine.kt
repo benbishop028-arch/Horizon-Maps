@@ -141,6 +141,11 @@ object MapLibreEngine {
                         (st.getLayer("building-3d") as? FillExtrusionLayer)?.setProperties(PropertyFactory.fillExtrusionRoundedCornerDistance(2.5f))
                         lastStatus = "style loaded, rounded corners set"
                     } catch (e: Throwable) { lastStatus = "style loaded, no rounded corners: ${e.javaClass.simpleName}" }
+                    // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
+                    try {
+                        (st.getLayer("building") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillRoundedCornerDistance(2f))
+                        lastStatus += "; flat outlines rounded"
+                    } catch (e: Throwable) { lastStatus += "; flat outlines not rounded: ${e.javaClass.simpleName}" }
                     try { lastStatus += "; " + hideUnderLandmarks(c, st) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                     onStatus(lastStatus)
                 }
