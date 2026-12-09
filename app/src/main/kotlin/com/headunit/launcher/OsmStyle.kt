@@ -74,6 +74,15 @@ object OsmStyle {
 
     private val round get() = JSONObject().put("line-cap", "round").put("line-join", "round")
 
+    /** The colour landmarks are drawn in: the same as the other 3D buildings (the colour of a tall one), so they fit in. */
+    fun landmarkColour(dark: Boolean): String = (if (!dark) day else night).ext[2]
+
+    /** The 3D building colour by height, as an expression on the feature's "h" (the same blend the map's own buildings use). */
+    fun extrusionColourJson(dark: Boolean): String {
+        val p = if (!dark) day else night
+        return arr("interpolate", arr("linear"), get("h"), 0, p.ext[0], 20, p.ext[1], 60, p.ext[2], 150, p.ext[3]).toString()
+    }
+
     /** A building's height: as mapped, except the tiles' flat 5 m and 6 m (no height mapped, or 2 storeys), which are drawn as 9 m. */
     private fun heightExpr(): JSONArray {
         val h0 = arr("coalesce", get("render_height"), 5)

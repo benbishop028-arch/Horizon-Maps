@@ -14,6 +14,8 @@ import java.io.File
  */
 object OsmScenery {
     const val TOWER = 0; const val SPIRE = 1; const val CASTLE = 2
+    // famous ones with a model of their own, found by name
+    const val EIFFEL = 3; const val LONDON_EYE = 4; const val ARC = 5; const val BIG_BEN = 6; const val PETRONAS = 7; const val CN_TOWER = 8
 
     /**
      * A square's trees as lat, lon pairs, and its landmarks as lat, lon, kind, height in metres (0 if unknown). [details] are the
@@ -106,7 +108,8 @@ object OsmScenery {
         val q = "[out:json][timeout:25];node[\"natural\"=\"tree\"]($bb)->.t;" +
             "(nwr[\"wikidata\"][\"building\"~\"^(cathedral|church|chapel|castle)$\"]($bb);" +
             "nwr[\"wikidata\"][\"historic\"~\"^(castle|fort)$\"]($bb);" +
-            "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb);)->.l;" +
+            "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb);" +
+            "nwr[\"wikidata\"][\"name\"~\"^(Eiffel Tower|Tour Eiffel|London Eye|Arc de Triomphe.*|Elizabeth Tower|Big Ben|Petronas.*|CN Tower)$\"]($bb);)->.l;" +
             "(nwr[\"natural\"~\"^(wood|scrub)$\"]($bb);nwr[\"landuse\"=\"forest\"]($bb);nwr[\"leisure\"~\"^(park|garden|nature_reserve|common)$\"]($bb);)->.w;" +
             "(way(around.l:25)[\"building:part\"];way.l;)->.g;" +
             ".t out skel qt;.l out tags center qt;.w out tags geom qt;.g out tags geom qt;"
@@ -300,6 +303,15 @@ object OsmScenery {
 
     private fun kindOf(t: JSONObject): Int? {
         val b = t.optString("building"); val hi = t.optString("historic"); val mm = t.optString("man_made")
+        val nm = t.optString("name:en").ifEmpty { t.optString("name") }
+        if (t.has("wikidata")) when {
+            nm.contains("Eiffel") -> return EIFFEL
+            nm == "London Eye" -> return LONDON_EYE
+            nm.startsWith("Arc de Triomphe") -> return ARC
+            nm == "Elizabeth Tower" || nm == "Big Ben" -> return BIG_BEN
+            nm.startsWith("Petronas") && nm.contains("Tower") -> return PETRONAS
+            nm == "CN Tower" -> return CN_TOWER
+        }
         return when {
             hi == "castle" || hi == "fort" || b == "castle" -> CASTLE
             b == "cathedral" || b == "church" || b == "chapel" -> SPIRE

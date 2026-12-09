@@ -1351,7 +1351,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val furnSigIds = arrayOf("dl-sig-model", "dl-sig-lens", "dl-sign-model", "dl-sign-lens")
         val furnCamIds = arrayOf("dl-cam-model", "dl-avgcam-model")
         val furnLampIds = arrayOf("dl-lamp-post", "dl-lamp-light")
-        val ts = Furniture.sizeAt(treeSize, z); val ls = Furniture.sizeAt(landmarkSize, z)
+        val ts = Furniture.sizeAt(treeSize, z); val ls = Furniture.sizeAt(landmarkSize, z); val ns = Furniture.sizeAt(namedSize, z)
         val s0 = Furniture.sizeAt(Furniture.SIGNAL_SIZE, z); val cv = Value(listOf(Value(s0), Value(s0), Value(s0)))
         val s = s0 * lightScale * carBoost; val sv = Value(listOf(Value(s), Value(s), Value(s)))
         val l = Furniture.sizeAt(Furniture.LAMP_SIZE, z); val lv = Value(listOf(Value(l), Value(l), Value(l)))
@@ -1360,7 +1360,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             for (id in furnCamIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", cv)
             for (id in furnLampIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", lv)
             if (sceneryOn) {
-                for ((id, m) in listOf("dl-tree-0" to ts * treeScale[0], "dl-tree-1" to ts * treeScale[1], "dl-tree-2" to ts * treeScale[2], "dl-lm-0" to ls, "dl-lm-1" to ls, "dl-lm-2" to ls))
+                for ((id, m) in listOf("dl-tree-0" to ts * treeScale[0], "dl-tree-1" to ts * treeScale[1], "dl-tree-2" to ts * treeScale[2], "dl-lm-0" to ls, "dl-lm-1" to ls, "dl-lm-2" to ls,
+                    "dl-lm-3" to ns, "dl-lm-4" to ns, "dl-lm-5" to ns, "dl-lm-6" to ns, "dl-lm-7" to ns, "dl-lm-8" to ns))
                     if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", Value(listOf(Value(m), Value(m), Value(m))))
             }
         } catch (e: Throwable) { }
@@ -2366,6 +2367,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     // ---- 3D scenery on the OpenStreetMap map: mapped trees and well-known buildings as small 3D models ----
     private val treeSize = arrayOf(15.5 to 2.6, 16.0 to 2.0, 17.0 to 1.4, 18.0 to 1.1, 19.0 to 1.0, 20.0 to 1.0)
+    /** The famous landmarks are already tall: they grow much less than the plain ones as you zoom out. */
+    private val namedSize = arrayOf(14.5 to 1.5, 16.0 to 1.2, 17.0 to 1.0, 20.0 to 1.0)
+    /** Which way each famous model faces on the map (degrees clockwise from north), where it matters: the arch's passage, the wheel's flat side. */
+    private val namedBearing = mapOf(OsmScenery.ARC to 107.0, OsmScenery.LONDON_EYE to 20.0)
     private val landmarkSize = arrayOf(14.5 to 3.0, 15.0 to 2.2, 16.0 to 1.5, 17.0 to 1.15, 18.0 to 1.0, 20.0 to 1.0)
     private val treeScale = doubleArrayOf(0.9, 1.2, 1.0)
     private var sceneryCentre: LL? = null
@@ -2387,22 +2392,25 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // (only on the app's own OpenStreetMap map, and not on the lighter map details, which have less to draw with)
         if (!isOsmMap() || satellite || lite) return
         try {
-            for ((id, f) in listOf("dl-m-tree" to "tree", "dl-m-pine" to "tree_pine", "dl-m-lm0" to "landmark_tower", "dl-m-lm1" to "landmark_spire", "dl-m-lm2" to "landmark_castle"))
+            for ((id, f) in listOf("dl-m-tree" to "tree", "dl-m-pine" to "tree_pine", "dl-m-lm0" to "landmark_tower", "dl-m-lm1" to "landmark_spire", "dl-m-lm2" to "landmark_castle",
+                "dl-m-lm3" to "eiffel", "dl-m-lm4" to "london_eye", "dl-m-lm5" to "arc_triomphe", "dl-m-lm6" to "big_ben", "dl-m-lm7" to "petronas", "dl-m-lm8" to "cn_tower"))
                 if (!st.hasStyleModel(id)) st.addStyleModel(id, "asset://models/$f.glb")
             addS(st, GeoJsonSource.Builder("dl-trees").featureCollection(empty()).build())
             addS(st, GeoJsonSource.Builder("dl-landmarks").featureCollection(empty()).build())
             // landmarks drawn from their real mapped shape (walls and roofs as blocks), where OpenStreetMap has it; the rest use a model
             addS(st, GeoJsonSource.Builder("dl-lmshapes").featureCollection(empty()).build())
             addL(st, FillExtrusionLayer("dl-lm-shapes", "dl-lmshapes").inSlot(MID).minZoom(14.5)
-                .fillExtrusionColor(Expression.get("c")).fillExtrusionHeight(Expression.get("h")).fillExtrusionBase(Expression.get("b"))
+                .fillExtrusionColor(Expression.fromRaw(OsmStyle.extrusionColourJson(nightStyle))).fillExtrusionHeight(Expression.get("h")).fillExtrusionBase(Expression.get("b"))
                 .fillExtrusionOpacity(1.0).fillExtrusionVerticalGradient(true))
             lmHideApplied = null
             val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }
             val ts = Furniture.sizeAt(treeSize, z); val ls = Furniture.sizeAt(landmarkSize, z)
             for (v in 0..2) addL(st, Furniture.layer("dl-tree-$v", "dl-trees", if (v == 2) "dl-m-pine" else "dl-m-tree", 0.0, 15.5, ts * treeScale[v])
                 .filter(Expression.eq(Expression.get("v"), Expression.literal(v.toLong()))).inSlot(MID))
-            for (k in 0..2) addL(st, Furniture.layer("dl-lm-$k", "dl-landmarks", "dl-m-lm$k", 0.0, 14.5, ls)
-                .filter(Expression.eq(Expression.get("k"), Expression.literal(k.toLong()))).inSlot(MID))
+            // (all in the colour of the map's own 3D buildings, so they fit in rather than standing out)
+            val lmCol = OsmStyle.landmarkColour(nightStyle)
+            for (k in 0..8) addL(st, Furniture.layer("dl-lm-$k", "dl-landmarks", "dl-m-lm$k", 0.0, 14.5, if (k >= 3) Furniture.sizeAt(namedSize, z) else ls)
+                .filter(Expression.eq(Expression.get("k"), Expression.literal(k.toLong()))).modelColor(lmCol).modelColorMixIntensity(0.8).inSlot(MID))
             sceneryOn = true
             main0.postDelayed({ refreshScenery(true) }, 400L)
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "scenery", e) }
@@ -2478,8 +2486,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         val drawn = ArrayList<List<DoubleArray>>()
                         for ((l, parts) in all) {
                             // (its real mapped shape where there is one, else a generic model of that kind)
-                            if (parts != null && LandmarkShapes.usable(parts)) { drawn += parts; continue }
-                            val f = Furniture.point(l[0], l[1], 0.0)
+                            val kind = l[2].toInt()
+                            if (kind < 3 && parts != null && LandmarkShapes.usable(parts)) { drawn += parts; continue }
+                            val f = Furniture.point(l[0], l[1], namedBearing[kind] ?: 0.0)
                             f.addNumberProperty("k", l[2].toInt())
                             lms += f
                         }
