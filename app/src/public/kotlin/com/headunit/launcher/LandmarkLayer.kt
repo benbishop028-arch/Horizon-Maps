@@ -32,6 +32,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile var viewHeightPx = 0
     /** How the landmarks are being placed (for the status line). */
     @Volatile var drawMode = "waiting for the map"
+    /** Set by the map: whether the layer was added (for the status line). */
+    @Volatile var layerState = "not added"
+    @Volatile private var initState = "not started"
+    @Volatile private var frames = 0
+    @Volatile private var drawnLast = 0
+    @Volatile private var glErr = 0
+    /** One line about the landmark layer, for the status box (so a problem on a phone can be seen in a screenshot). */
+    fun diag(): String = "layer $layerState, $initState, frames $frames, drawn $drawnLast" + (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode"
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
     private class Model(val id: String, val lat: Double, val lon: Double, val remote: Boolean) {
@@ -368,14 +376,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             prog = 0
             for (m in models) { m.vbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
-            if (v == 0 || f == 0) return
+            if (v == 0 || f == 0) { initState = "shader failed"; return }
             val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, f); GLES20.glLinkProgram(p)
             GLES20.glDeleteShader(v); GLES20.glDeleteShader(f)
             aPos = GLES20.glGetAttribLocation(p, "a_pos"); aNrm = GLES20.glGetAttribLocation(p, "a_nrm"); aCol = GLES20.glGetAttribLocation(p, "a_col")
             uMvp = GLES20.glGetUniformLocation(p, "u_mvp"); uQ = GLES20.glGetUniformLocation(p, "u_q"); uTop = GLES20.glGetUniformLocation(p, "u_top")
             uTint = GLES20.glGetUniformLocation(p, "u_tint"); uNight = GLES20.glGetUniformLocation(p, "u_night"); uLight = GLES20.glGetUniformLocation(p, "u_light"); uAlpha = GLES20.glGetUniformLocation(p, "u_alpha")
+            val ok = IntArray(1); GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
+            if (ok[0] == 0) { initState = "link failed"; return }
             prog = p
-        } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmark layer: ${e.javaClass.simpleName}" }
+            initState = "ready"
+        } catch (e: Throwable) { initState = "init ${e.javaClass.simpleName}" }
     }
 
     /** MapLibre: its drawing context was lost (the buffers went with it; the models in memory are uploaded again). */
@@ -401,7 +412,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * (column by column, for world positions in the map's pixels at this zoom).
      */
     fun nativeRender(p: DoubleArray) {
-        try { draw(p) } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmark draw: ${e.javaClass.simpleName}" }
+        frames++
+        if (prog == 0 && initState != "shader failed" && initState != "link failed") nativeInit()   // (in case MapLibre drew before it said the layer was ready)
+        try { draw(p) } catch (e: Throwable) { drawMode = "draw ${e.javaClass.simpleName}" }
     }
 
     /** Our own camera maths (the map's, as in mapbox-gl-js), camera-centred, in points; used until MapLibre's projection checks out, and to check it. */
@@ -427,6 +440,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         out[0] = (tc[0] / tc[3]).toDouble(); out[1] = (tc[1] / tc[3]).toDouble(); out[2] = tc[3].toDouble()
     }
     private val a1 = DoubleArray(3); private val a2 = DoubleArray(3)
+    private var drawn = 0
 
     private fun draw(p: DoubleArray) {
         val c = cam
@@ -440,7 +454,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             m.occ = null; m.occN = 0
             m.data = null; m.count = 0; m.evict = false
         }
-        if (prog == 0 || models.isEmpty() || alpha <= 0.01f) return
+        if (prog == 0 || models.isEmpty() || alpha <= 0.01f) { drawnLast = 0; if (prog != 0) drawMode = if (alpha <= 0.01f) "zoom in to see them" else drawMode; return }
 
         // sizes in points (MapLibre may give pixels)
         val density = context.resources.displayMetrics.density.toDouble()
@@ -555,10 +569,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
                 point()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, m.count)
+                drawn++
             }
         }
-        // the map's depth is left as it is (its own buildings may already be in it); ours is added to it
+        // a clean depth buffer for the landmarks (the map's flat layers have filled it with their own values, which the landmarks would fail
+        // against); the map's buildings are stood in for by the hiding shapes
         GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(true)
+        GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        drawn = 0
         drawOccluders()
         if (alpha < 0.98f) {
             // while fading, first fill in the depth alone, so only each model's nearest surface is blended (not the insides showing through)
@@ -567,8 +585,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         } else GLES20.glColorMask(true, true, true, true)
         GLES20.glUniform1f(uAlpha, alpha)
         drawAll()
-        // leave things tidy for the map's next layers
+        drawnLast = if (alpha < 0.98f) drawn / 2 else drawn
+        // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)
+        GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        val err = GLES20.glGetError(); if (err != 0) glErr = err
         GLES20.glDisableVertexAttribArray(aPos); GLES20.glDisableVertexAttribArray(aNrm); GLES20.glDisableVertexAttribArray(aCol)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glUseProgram(0)
