@@ -43,7 +43,13 @@ object LandmarkStore {
 
     private fun root(ctx: Context) = File(ctx.applicationContext.cacheDir, "landmark-library").apply { mkdirs() }
     fun modelFile(ctx: Context, id: String) = File(root(ctx), "m/$id.lm.gz")
-    fun isCached(ctx: Context, id: String) = modelFile(ctx, id).length() > 0L
+    private val kept = ConcurrentHashMap.newKeySet<String>()   // (ids known to be on disk, so the map needn't ask the file system again and again)
+    fun isCached(ctx: Context, id: String): Boolean {
+        if (id in kept) return true
+        val ok = modelFile(ctx, id).length() > 0L
+        if (ok) kept += id
+        return ok
+    }
 
     private fun fetch(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -88,7 +94,7 @@ object LandmarkStore {
             val j = JSONObject(text)
             val old = File(root(ctx), "version.txt")
             val v = j.optString("version")
-            if (old.exists() && old.readText() != v) { File(root(ctx), "index").deleteRecursively(); File(root(ctx), "m").deleteRecursively(); tileDone.clear() }
+            if (old.exists() && old.readText() != v) { File(root(ctx), "index").deleteRecursively(); File(root(ctx), "m").deleteRecursively(); tileDone.clear(); kept.clear() }
             old.writeText(v)
             val a = j.getJSONArray("tiles"); val s = HashSet<String>(a.length() * 2)
             for (i in 0 until a.length()) s += a.getString(i)
@@ -151,7 +157,7 @@ object LandmarkStore {
             var ok = false
             try {
                 val b = fetch("${BASE_URL}models/$id.lm.gz")
-                if (b.size > 12) { write(modelFile(app, id), b); ok = true }
+                if (b.size > 12) { write(modelFile(app, id), b); kept += id; ok = true }
             } catch (e: Throwable) { failedAt["m$id"] = System.currentTimeMillis() }
             modelBusy.remove(id)
             done(ok)

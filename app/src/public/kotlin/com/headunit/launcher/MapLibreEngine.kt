@@ -66,17 +66,21 @@ object MapLibreEngine {
     private val groups = arrayOf("building-3d", "building-ao")
     private val baseFilters = HashMap<String, Expression?>()
     private var hiddenLat = 999.0; private var hiddenLon = 999.0
+    private var hiddenSig = ""   // which landmarks the filters were last made for (a changed filter makes the map redo its building tiles, so don't redo it for nothing)
 
     /** Landmarks whose model is ready to draw: the bundled ones, and the library's once downloaded (a block is hidden only where a model will be). */
     private fun ready(ctx: Context): List<LandmarkIndex.Entry> = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) }
 
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false, keepBase: Boolean = false): String {
-        if (force) { if (!keepBase) baseFilters.clear(); hiddenLat = 999.0 }
+        if (force) { if (!keepBase) { baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = if (l is FillExtrusionLayer) l.filter else (l as? org.maplibre.android.style.layers.LineLayer)?.filter }
         if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 3000.0) return ""
         hiddenLat = lat; hiddenLon = lon
         val near = ready(ctx).filter { it.footprint != null }
-            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 8000.0 }.sortedBy { it.first }.take(150)
+            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 6000.0 }.sortedBy { it.first }.take(80)
+        val sig = near.joinToString(",") { it.second.id }
+        if (keepBase && sig == hiddenSig) return ""
+        hiddenSig = sig
         val polys = JSONArray()
         for ((_, e) in near) { val fp = e.footprint ?: continue; for (k in 0 until fp.length()) polys.put(JSONArray().put(fp.getJSONArray(k))) }
         var inside: Expression = Expression.literal(false)
@@ -215,7 +219,7 @@ object MapLibreEngine {
         DisposableEffect(lifecycle, view, overlay) {
             // landmarks newly listed or downloaded by the library: the overlay picks them up, and the hidden blocks and badges are redone (after a short wait, once, for a burst)
             LandmarkStore.onChanged = { overlay.sync() }
-            refreshHook = { main.removeCallbacks(refresh); main.postDelayed(refresh, 700L) }
+            refreshHook = { main.removeCallbacks(refresh); main.postDelayed(refresh, 2500L) }
             // (each step only once, in order, however the screen and the app end up closing)
             var stage = 0
             fun upTo(s: Int) {
@@ -252,6 +256,9 @@ object MapLibreEngine {
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
+                // fewer, lighter tiles far from the camera when the map is tilted (the far ones use a lower zoom, so no 3D buildings there, as in Mapbox):
+                // far fewer building tiles to fetch and draw, so the near ones arrive sooner and the map is smoother
+                try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(2.0); map.setTileLodScale(1.3) } catch (e: Throwable) { }
                 // the landmarks are drawn from the map's camera: copied the moment it changes (before the map redraws, so both draw the
                 // same camera) and again after every map frame (to catch anything else)
                 val follow = {

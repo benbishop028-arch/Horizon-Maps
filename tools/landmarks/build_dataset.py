@@ -85,10 +85,10 @@ def convert(job):
             xy = tri[:, :2]; ar = abs((xy[1, 0] - xy[0, 0]) * (xy[2, 1] - xy[0, 1]) - (xy[2, 0] - xy[0, 0]) * (xy[1, 1] - xy[0, 1]))
             if ar > 0.05: polys.append(Polygon(xy))
         try:
-            u = unary_union(polys).buffer(3.0, join_style=2).simplify(1.5)
+            u = unary_union(polys).buffer(4.0, join_style=2).simplify(2.5)
         except Exception:
             from shapely.geometry import MultiPoint
-            u = MultiPoint([tuple(p) for p in T.reshape(-1, 3)[:, :2]]).convex_hull.buffer(3.0, join_style=2).simplify(1.5)
+            u = MultiPoint([tuple(p) for p in T.reshape(-1, 3)[:, :2]]).convex_hull.buffer(4.0, join_style=2).simplify(2.5)
         geoms = list(u.geoms) if isinstance(u, MultiPolygon) else [u]
         lon0, lat0 = a["anchor"]; kx = 111320 * math.cos(math.radians(lat0)); ky = 110574
         rings = []
@@ -128,7 +128,7 @@ def main():
     for (x, y), items in tiles.items():
         os.makedirs(f"{out}/index/{ZOOM}/{x}", exist_ok=True)
         json.dump(items, open(f"{out}/index/{ZOOM}/{x}/{y}.json", "w"), separators=(",", ":"))
-    json.dump(dict(version=latest["release"], count=len(ok), zoom=ZOOM, tiles=[f"{x}/{y}" for (x, y) in sorted(tiles)],
+    json.dump(dict(version=latest["release"] + "-r2", count=len(ok), zoom=ZOOM, tiles=[f"{x}/{y}" for (x, y) in sorted(tiles)],
                    attribution="3D models: landmarks.barrelman.dev (CC0). Placement data (c) OpenStreetMap contributors, ODbL."),
               open(out + "/manifest.json", "w"), separators=(",", ":"))
     print("tiles", len(tiles), "model MB", sum(r["size"] for r in ok) / 1e6, flush=True)
