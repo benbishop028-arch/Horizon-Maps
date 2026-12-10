@@ -31,3 +31,12 @@
 
 -keep class org.maplibre.** { *; }
 -dontwarn org.maplibre.**
+
+# The MapLibre test map's landmark layer: called from native code (src/main/cpp/landmark_layer.cpp) by name
+-keep class com.headunit.launcher.LandmarkLayer {
+    public void nativeInit();
+    public void nativeRender(double[]);
+    public void nativeContextLost();
+    public void nativeDeinit();
+    native <methods>;
+}

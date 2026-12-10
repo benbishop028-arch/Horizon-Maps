@@ -24,6 +24,8 @@ android {
         resValue("string", "app_name", "Horizon Nav")
         // only the chips head units and phones use (the Mapbox map comes with a copy for each, so this keeps the APK much smaller)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // the small native bridge that lets the MapLibre test map draw its 3D landmarks inside the map (src/main/cpp)
+        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"); cppFlags += "-std=c++17" } }
     }
 
     // Sign every build with the same key: the signing.keystore the build puts next to the project from GitHub Secrets (found by
@@ -109,6 +111,7 @@ android {
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
         }
     }
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

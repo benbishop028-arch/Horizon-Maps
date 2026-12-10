@@ -33,7 +33,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 /**
  * MapLibre Native (the free, open-source map engine) drawing the app's own OpenStreetMap map, for the test screen in Settings
  * (GitHub edition). The building layer gets rounded corners; trees are extruded shapes ([ExtrusionScenery]); real 3D landmark models are
- * drawn over the map by [LandmarkOverlay].
+ * drawn inside the map by [LandmarkLayer].
  */
 object MapLibreEngine {
     const val COMPILED_IN = true
@@ -133,7 +133,7 @@ object MapLibreEngine {
             PropertyFactory.textField(Expression.get("name")), PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
             PropertyFactory.textSize(11f), PropertyFactory.textOffset(arrayOf(0f, 1.5f)), PropertyFactory.textAnchor(org.maplibre.android.style.layers.Property.TEXT_ANCHOR_TOP),
             PropertyFactory.textOptional(true), PropertyFactory.textMaxWidth(7f),
-            PropertyFactory.textColor(if (dark) "#E9A6D6" else "#B2478F"), PropertyFactory.textHaloColor(if (dark) "#212831" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.4f))
+            PropertyFactory.textColor(if (dark) "#CDD1DE" else "#B2478F"), PropertyFactory.textHaloColor(if (dark) "#212831" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.4f))
         layer.minZoom = 10f
         st.addLayer(layer)
         return "pins"
@@ -147,7 +147,7 @@ object MapLibreEngine {
      * the camera moves). [full]: when the map has stopped (every landmark in view, up to 8); while it moves, only up to 2 landmarks that have none yet,
      * and not more often than every 1.5 s.
      */
-    private fun updateOccluders(map: MapLibreMap, view: MapView, overlay: LandmarkOverlay, full: Boolean) {
+    private fun updateOccluders(map: MapLibreMap, view: MapView, overlay: LandmarkLayer, full: Boolean) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
         if (cp.zoom < 14.6) return
         val now = android.os.SystemClock.uptimeMillis()
@@ -231,7 +231,7 @@ object MapLibreEngine {
             MapLibre.getInstance(ctx.applicationContext)
             MapView(ctx)
         }
-        val overlay = remember { LandmarkOverlay(ctx) { n -> lastStatus = "landmarks: $n listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else ""); onStatus(lastStatus) } }
+        val overlay = remember { LandmarkLayer(ctx) { n -> lastStatus = "landmarks: $n listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else ""); onStatus(lastStatus) } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         val refresh = remember {
             Runnable {
@@ -252,12 +252,12 @@ object MapLibreEngine {
             var stage = 0
             fun upTo(s: Int) {
                 while (stage < s) {
-                    when (stage) { 0 -> view.onCreate(null); 1 -> view.onStart(); 2 -> { view.onResume(); overlay.onResume() } }
+                    when (stage) { 0 -> view.onCreate(null); 1 -> view.onStart(); 2 -> view.onResume() }
                     stage++
                 }
                 while (stage > s) {
                     stage--
-                    when (stage) { 2 -> { overlay.onPause(); view.onPause() }; 1 -> view.onStop(); 0 -> view.onDestroy() }
+                    when (stage) { 2 -> view.onPause(); 1 -> view.onStop(); 0 -> view.onDestroy() }
                 }
             }
             val obs = LifecycleEventObserver { _, e ->
@@ -279,18 +279,20 @@ object MapLibreEngine {
         AndroidView(factory = { c ->
             val box = FrameLayout(c)
             box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            box.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             overlay.setLook(dark, landmarkTint(dark))
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
                 // fewer, lighter tiles far from the camera when the map is tilted (the far ones use a lower zoom, so no 3D buildings there, as in Mapbox):
                 // far fewer building tiles to fetch and draw, so the near ones arrive sooner and the map is smoother
+                // (a model that finished loading asks the map for a new frame)
+                overlay.repaint = { main.post { try { map.triggerRepaint() } catch (e: Throwable) { } } }
                 try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(2.0); map.setTileLodScale(1.3) } catch (e: Throwable) { }
                 // the landmarks are drawn from the map's camera: copied the moment it changes (before the map redraws, so both draw the
                 // same camera) and again after every map frame (to catch anything else)
                 val follow = {
                     val cp = map.cameraPosition; val t = cp.target
+                    overlay.viewHeightPx = view.height
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                     try { updateOccluders(map, view, overlay, false) } catch (e: Throwable) { }
@@ -316,6 +318,16 @@ object MapLibreEngine {
                         (st.getLayer("building") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillRoundedCornerDistance(2f))
                         lastStatus += "; flat outlines rounded"
                     } catch (e: Throwable) { lastStatus += "; flat outlines not rounded: ${e.javaClass.simpleName}" }
+                    // the landmarks: a layer of the map's own, just under its first labels (so names and icons stay on top)
+                    try {
+                        if (!LandmarkLayer.available) lastStatus += "; landmark layer missing"
+                        else {
+                            val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
+                            val cl = org.maplibre.android.style.layers.CustomLayer("landmarks-3d", LandmarkLayer.createHost(overlay))
+                            if (below != null) st.addLayerBelow(cl, below) else st.addLayer(cl)
+                            lastStatus += "; landmarks in the map"
+                        }
+                    } catch (e: Throwable) { lastStatus += "; landmark layer failed: ${e.javaClass.simpleName}" }
                     try { lastStatus += "; " + hideUnderLandmarks(c, st, lat, lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                     try { lastStatus += "; " + addPins(c, st, dark) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
                     onStatus(lastStatus)

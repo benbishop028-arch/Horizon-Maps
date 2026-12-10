@@ -164,7 +164,7 @@ object LandmarkStore {
         }
     }
 
-    /** The model's bytes (the .lm layout, see LandmarkOverlay), or null if it isn't kept or is damaged (a damaged file is removed so it's fetched again). */
+    /** The model's bytes (the .lm layout, see LandmarkLayer), or null if it isn't kept or is damaged (a damaged file is removed so it's fetched again). */
     fun readModel(ctx: Context, id: String): ByteArray? {
         val f = modelFile(ctx, id)
         if (!f.exists()) return null
