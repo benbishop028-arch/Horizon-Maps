@@ -186,3 +186,37 @@ internal object NavigationPolicy {
         return if (v > 70.0) null else v
     }
 }
+
+/**
+ * Works out a speed for GPS positions that come without one, from the previous position of the same feed (one for the car's
+ * GPS, one for the phone's). Keeps only three numbers, so nothing is allocated per position. The time between the two is taken
+ * from the positions' own fix times when both have one and the gap is sensible: the time they reach the app jitters (Android Auto
+ * passes them on in bursts), which made the worked-out speed jump about. Otherwise the arrival times are used.
+ */
+internal class FixSpeed {
+    private var lat = Double.NaN
+    private var lon = Double.NaN
+    private var fixNs = 0L
+    private var arrivedMs = 0L
+
+    /** Speed (m/s) from the last position to this one, or null when it can't be told. Doesn't remember this one: call [note]. */
+    fun speedTo(lat: Double, lon: Double, fixNs: Long, arrivedMs: Long): Double? {
+        if (this.lat.isNaN()) return null
+        val byFix = if (fixNs > 0L && this.fixNs > 0L) (fixNs - this.fixNs) / 1e9 else Double.NaN
+        val secs = if (byFix in 0.3..5.0) byFix else (arrivedMs - this.arrivedMs) / 1000.0
+        return NavigationPolicy.derivedSpeedMps(metres(this.lat, this.lon, lat, lon), secs)
+    }
+
+    fun note(lat: Double, lon: Double, fixNs: Long, arrivedMs: Long) {
+        this.lat = lat; this.lon = lon; this.fixNs = fixNs; this.arrivedMs = arrivedMs
+    }
+
+    private companion object {
+        /** Flat-earth distance: exact enough over the few hundred metres between two positions, and cheaper than great-circle. */
+        fun metres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+            val dN = (lat2 - lat1) * 111_195.0
+            val dE = (lon2 - lon1) * 111_195.0 * Math.cos(Math.toRadians((lat1 + lat2) / 2.0))
+            return Math.sqrt(dN * dN + dE * dE)
+        }
+    }
+}

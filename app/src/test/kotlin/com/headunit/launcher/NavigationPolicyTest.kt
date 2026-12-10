@@ -211,4 +211,17 @@ class NavigationPolicyTest {
         assertEquals(null, NavigationPolicy.derivedSpeedMps(500.0, 1.0))
         assertEquals(null, NavigationPolicy.derivedSpeedMps(Double.NaN, 1.0))
     }
+
+    @Test fun fixSpeedUsesFixTimesAndFallsBackToArrival() {
+        val f = FixSpeed()
+        assertEquals(null, f.speedTo(51.0, -1.0, 1_000_000_000L, 1_000L))
+        f.note(51.0, -1.0, 1_000_000_000L, 1_000L)
+        // 20 m north, fixes 1 s apart though they arrived 2 s apart: the fix times win
+        val north = 51.0 + 20.0 / 111_195.0
+        assertEquals(20.0, f.speedTo(north, -1.0, 2_000_000_000L, 3_000L)!!, 0.05)
+        // no fix times: the arrival times are used
+        assertEquals(10.0, f.speedTo(north, -1.0, 0L, 3_000L)!!, 0.05)
+        // fix times that make no sense (gap under 0.3 s): the arrival times again
+        assertEquals(10.0, f.speedTo(north, -1.0, 1_100_000_000L, 3_000L)!!, 0.05)
+    }
 }

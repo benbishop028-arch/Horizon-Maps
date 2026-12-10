@@ -1681,23 +1681,19 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             (if (location.hasSpeed()) "with speed" else "no speed") + ", car speed sensor " + (if (carSpeedMs != null) "yes" else "no")
         // (a slow car feed with the phone's GPS standing in: the car's positions wait, #483. Each one is still kept as the last car
         // position for working out the speed, so the first one used after the phone's GPS stops pairs with the one just before it)
-        if (carFeedSlow() && now - phoneGpsAt < 3000L) { lastCarFix = Location(location); lastCarFixAt = android.os.SystemClock.elapsedRealtime(); return }
+        if (carFeedSlow() && now - phoneGpsAt < 3000L) { carSpeedFix.note(location.latitude, location.longitude, location.elapsedRealtimeNanos, android.os.SystemClock.elapsedRealtime()); return }
         val copy = Location(location).apply { provider = LocationManager.GPS_PROVIDER }
         // The car's GPS often sends no speed. On a route the arrow is moved along the route at the fix's speed and only eased
         // towards each new fix at a capped rate, so with no speed it crawled along well behind the car until it was 60 m back and
         // jumped (with no route it follows the fixes directly, so it looked right there). Missing speed is worked out from the
         // previous car fix instead
         val tNow = android.os.SystemClock.elapsedRealtime()
-        val prev = lastCarFix
-        if (!copy.hasSpeed() && prev != null) {
-            val d = Geo.dist(LL(prev.latitude, prev.longitude), LL(copy.latitude, copy.longitude))
-            NavigationPolicy.derivedSpeedMps(d, (tNow - lastCarFixAt) / 1000.0)?.let { copy.speed = it.toFloat() }
-        }
-        lastCarFix = Location(location); lastCarFixAt = tNow
+        if (!copy.hasSpeed()) carSpeedFix.speedTo(location.latitude, location.longitude, location.elapsedRealtimeNanos, tNow)?.let { copy.speed = it.toFloat() }
+        carSpeedFix.note(location.latitude, location.longitude, location.elapsedRealtimeNanos, tNow)
         handleLocation(copy, false)
     }
-    private var lastCarFix: Location? = null
-    private var lastCarFixAt = 0L
+    /** The last car position, for working out a speed when the car sends none. */
+    private val carSpeedFix = FixSpeed()
 
     /** Speed from the car (Car App API 3, m/s, the dashboard's figure): shown in the problem report only. The arrow moves at the
      *  position's own speed (or one worked out in onCarLocation): with this figure first it fell behind the car whenever the
@@ -1722,18 +1718,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         var use = l
         if (l.provider == LocationManager.GPS_PROVIDER) {
             val tNow = android.os.SystemClock.elapsedRealtime()
-            val prev = lastPhoneFix
-            if (!l.hasSpeed() && prev != null) {
-                val d = Geo.dist(LL(prev.latitude, prev.longitude), LL(l.latitude, l.longitude))
-                NavigationPolicy.derivedSpeedMps(d, (tNow - lastPhoneFixAt) / 1000.0)?.let { v -> use = Location(l).apply { speed = v.toFloat() } }
-            }
-            lastPhoneFix = Location(l); lastPhoneFixAt = tNow
+            if (!l.hasSpeed()) phoneSpeedFix.speedTo(l.latitude, l.longitude, l.elapsedRealtimeNanos, tNow)?.let { v -> use = Location(l).apply { speed = v.toFloat() } }
+            phoneSpeedFix.note(l.latitude, l.longitude, l.elapsedRealtimeNanos, tNow)
         }
         if (isCar && now - carLocationAt < 5000L && !usePhone) return
         handleLocation(use, false)
     }
-    private var lastPhoneFix: Location? = null
-    private var lastPhoneFixAt = 0L
+    /** The phone's last GPS position, for working out a speed when it comes with none. */
+    private val phoneSpeedFix = FixSpeed()
     // Android 10 and older have no built-in versions of these: without them the app crashed as soon as GPS was switched off or on
     override fun onProviderDisabled(provider: String) {}
     override fun onProviderEnabled(provider: String) {}
