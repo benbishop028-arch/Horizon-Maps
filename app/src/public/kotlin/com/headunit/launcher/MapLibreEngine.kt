@@ -67,12 +67,15 @@ object MapLibreEngine {
     private val baseFilters = HashMap<String, Expression?>()
     private var hiddenLat = 999.0; private var hiddenLon = 999.0
 
-    private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false): String {
-        if (force) { baseFilters.clear(); hiddenLat = 999.0 }
+    /** Landmarks whose model is ready to draw: the bundled ones, and the library's once downloaded (a block is hidden only where a model will be). */
+    private fun ready(ctx: Context): List<LandmarkIndex.Entry> = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) }
+
+    private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false, keepBase: Boolean = false): String {
+        if (force) { if (!keepBase) baseFilters.clear(); hiddenLat = 999.0 }
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = if (l is FillExtrusionLayer) l.filter else (l as? org.maplibre.android.style.layers.LineLayer)?.filter }
         if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 3000.0) return ""
         hiddenLat = lat; hiddenLon = lon
-        val near = LandmarkIndex.get(ctx).filter { it.footprint != null }
+        val near = ready(ctx).filter { it.footprint != null }
             .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 8000.0 }.sortedBy { it.first }.take(150)
         val polys = JSONArray()
         for ((_, e) in near) { val fp = e.footprint ?: continue; for (k in 0 until fp.length()) polys.put(JSONArray().put(fp.getJSONArray(k))) }
@@ -108,12 +111,17 @@ object MapLibreEngine {
         return bmp
     }
 
-    private fun addPins(ctx: Context, st: Style, dark: Boolean): String {
-        st.addImage("lm-badge", badge())
+    /** The landmark badges and names (only for landmarks whose model is ready). */
+    private fun setPins(ctx: Context, st: Style) {
         val fc = JSONObject().put("type", "FeatureCollection"); val fs = JSONArray()
-        for (e in LandmarkIndex.get(ctx)) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
+        for (e in ready(ctx)) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
             .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(e.lon).put(e.lat))))
         st.getSourceAs<GeoJsonSource>("landmark-pins")?.setGeoJson(fc.put("features", fs).toString())
+    }
+
+    private fun addPins(ctx: Context, st: Style, dark: Boolean): String {
+        st.addImage("lm-badge", badge())
+        setPins(ctx, st)
         val layer = org.maplibre.android.style.layers.SymbolLayer("landmark-pins", "landmark-pins").withProperties(
             PropertyFactory.iconImage("lm-badge"), PropertyFactory.iconAllowOverlap(false), PropertyFactory.iconPadding(3f),
             PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 0.42f), Expression.stop(14, 0.62f), Expression.stop(18, 0.5f))),
@@ -125,6 +133,10 @@ object MapLibreEngine {
         st.addLayer(layer)
         return "pins"
     }
+
+    /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
+    @Volatile private var refreshHook: (() -> Unit)? = null
+    fun libraryChanged() { refreshHook?.invoke() }
 
     /** Light direction for the 3D buildings, the same numbers the style's light uses (radial, azimuth, polar), shared with the landmark drawing. */
     const val LIGHT_AZIMUTH = 215.0
@@ -187,9 +199,23 @@ object MapLibreEngine {
             MapLibre.getInstance(ctx.applicationContext)
             MapView(ctx)
         }
-        val overlay = remember { LandmarkOverlay(ctx) { n -> lastStatus = "landmarks: $n loaded"; onStatus(lastStatus) } }
+        val overlay = remember { LandmarkOverlay(ctx) { n -> lastStatus = "landmarks: $n listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else ""); onStatus(lastStatus) } }
+        val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+        val refresh = remember {
+            Runnable {
+                view.getMapAsync { map ->
+                    val t = map.cameraPosition.target
+                    if (t != null) map.getStyle { st ->
+                        try { hideUnderLandmarks(ctx, st, t.latitude, t.longitude, true, true); setPins(ctx, st) } catch (e: Throwable) { }
+                    }
+                }
+            }
+        }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         DisposableEffect(lifecycle, view, overlay) {
+            // landmarks newly listed or downloaded by the library: the overlay picks them up, and the hidden blocks and badges are redone (after a short wait, once, for a burst)
+            LandmarkStore.onChanged = { overlay.sync() }
+            refreshHook = { main.removeCallbacks(refresh); main.postDelayed(refresh, 700L) }
             // (each step only once, in order, however the screen and the app end up closing)
             var stage = 0
             fun upTo(s: Int) {
@@ -214,7 +240,7 @@ object MapLibreEngine {
                 }
             }
             lifecycle.addObserver(obs)
-            onDispose { lifecycle.removeObserver(obs); upTo(0) }
+            onDispose { lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
         val styleJson = remember(style) { withScenery(style, dark) }

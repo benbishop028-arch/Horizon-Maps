@@ -1,0 +1,172 @@
+package com.headunit.launcher
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.zip.GZIPInputStream
+
+/**
+ * The downloadable landmark library: about 3,000 more landmarks (mostly in the US), hosted on the owner's own storage (the files made by
+ * tools/landmarks/build_dataset.py and published by .github/workflows/landmarks.yml). Nothing is bundled in the app: the map asks for the
+ * small list of landmarks around where it is looking (one file per ~10 km square), then downloads each model the first time the map is
+ * near it. Everything is kept in the app's cache folder, so a place seen once works again without a connection. If the address is empty or
+ * can't be reached, the app just uses the bundled landmarks.
+ *
+ * All the work happens on background threads; [onChanged] is called (from one of them) after new landmarks or models arrive.
+ */
+object LandmarkStore {
+    /** Where the published files live (GitHub Pages of this repository's `landmark-data` branch). Empty turns downloading off. */
+    const val BASE_URL = "https://benbishop028-arch.github.io/Horizon-Maps/"
+
+    private const val ZOOM = 12
+    private const val RETRY_MS = 60_000L
+    private const val MAX_BYTES = 8 * 1024 * 1024
+
+    @Volatile var onChanged: (() -> Unit)? = null
+    /** For the status line and the problem report. */
+    @Volatile var status = ""
+
+    private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "landmark-net").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    private val tileDone = ConcurrentHashMap.newKeySet<String>()
+    private val tileBusy = ConcurrentHashMap.newKeySet<String>()
+    private val failedAt = ConcurrentHashMap<String, Long>()
+    private val modelBusy = ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var tiles: Set<String>? = null
+    @Volatile private var manifestTried = 0L
+
+    private fun root(ctx: Context) = File(ctx.applicationContext.cacheDir, "landmark-library").apply { mkdirs() }
+    fun modelFile(ctx: Context, id: String) = File(root(ctx), "m/$id.lm.gz")
+    fun isCached(ctx: Context, id: String) = modelFile(ctx, id).length() > 0L
+
+    private fun fetch(url: String): ByteArray {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8000; c.readTimeout = 10000; c.instanceFollowRedirects = true
+            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+            val out = ByteArrayOutputStream(maxOf(c.contentLength, 4096))
+            c.inputStream.use { copyLimited(it, out) }
+            return out.toByteArray()
+        } finally { c.disconnect() }
+    }
+
+    private fun copyLimited(i: InputStream, o: ByteArrayOutputStream) {
+        val b = ByteArray(16 * 1024); var total = 0
+        while (true) {
+            val n = i.read(b); if (n < 0) break
+            total += n; if (total > MAX_BYTES) throw java.io.IOException("too big")
+            o.write(b, 0, n)
+        }
+    }
+
+    private fun write(f: File, data: ByteArray) {
+        f.parentFile?.mkdirs()
+        val t = File(f.path + ".part"); t.writeBytes(data)
+        if (!t.renameTo(f)) { f.delete(); t.renameTo(f) }
+    }
+
+    /** True if a file is worth asking for again (not asked and failed within the last minute). */
+    private fun mayTry(key: String): Boolean = (failedAt[key] ?: 0L) + RETRY_MS < System.currentTimeMillis()
+
+    private fun loadManifest(ctx: Context): Set<String>? {
+        tiles?.let { return it }
+        val f = File(root(ctx), "manifest.json")
+        var text: String? = null
+        if (System.currentTimeMillis() - manifestTried > RETRY_MS) {
+            manifestTried = System.currentTimeMillis()
+            try { val b = fetch(BASE_URL + "manifest.json"); text = String(b, Charsets.UTF_8); JSONObject(text); write(f, b) } catch (e: Throwable) { text = null }
+        }
+        if (text == null && f.exists()) text = try { f.readText() } catch (e: Throwable) { null }
+        if (text == null) return null
+        return try {
+            val j = JSONObject(text)
+            val old = File(root(ctx), "version.txt")
+            val v = j.optString("version")
+            if (old.exists() && old.readText() != v) { File(root(ctx), "index").deleteRecursively(); File(root(ctx), "m").deleteRecursively(); tileDone.clear() }
+            old.writeText(v)
+            val a = j.getJSONArray("tiles"); val s = HashSet<String>(a.length() * 2)
+            for (i in 0 until a.length()) s += a.getString(i)
+            tiles = s; s
+        } catch (e: Throwable) { null }
+    }
+
+    private fun tileOf(lat: Double, lon: Double): Pair<Int, Int> {
+        val n = 1 shl ZOOM
+        val x = Math.floor((lon + 180.0) / 360.0 * n).toInt()
+        val y = Math.floor((1.0 - Math.log(Math.tan(Math.toRadians(lat)) + 1.0 / Math.cos(Math.toRadians(lat))) / Math.PI) / 2.0 * n).toInt()
+        return Pair(x.coerceIn(0, n - 1), y.coerceIn(0, n - 1))
+    }
+
+    /** Makes sure the landmark lists for the map's tile and its eight neighbours are loaded (downloading what is missing). Returns at once. */
+    fun nearTiles(ctx: Context, lat: Double, lon: Double) {
+        if (BASE_URL.isEmpty()) return
+        val app = ctx.applicationContext
+        net.execute {
+            try {
+                val have = loadManifest(app) ?: run { status = "landmark library: not reachable"; return@execute }
+                val (cx, cy) = tileOf(lat, lon)
+                for (dx in -1..1) for (dy in -1..1) {
+                    val key = "${cx + dx}/${cy + dy}"
+                    if (key !in have || key in tileDone || !tileBusy.add(key)) continue
+                    try { loadTile(app, key) } finally { tileBusy.remove(key) }
+                }
+            } catch (e: Throwable) { status = "landmark library: ${e.javaClass.simpleName}" }
+        }
+    }
+
+    private fun loadTile(ctx: Context, key: String) {
+        val f = File(root(ctx), "index/$ZOOM/$key.json")
+        var text: String? = null
+        if (f.exists()) text = try { f.readText() } catch (e: Throwable) { null }
+        if (text == null) {
+            if (!mayTry("t$key")) return
+            try { val b = fetch("${BASE_URL}index/$ZOOM/$key.json"); text = String(b, Charsets.UTF_8); JSONArray(text); write(f, b) }
+            catch (e: Throwable) { failedAt["t$key"] = System.currentTimeMillis(); return }
+        }
+        val a = try { JSONArray(text) } catch (e: Throwable) { f.delete(); return }
+        val l = ArrayList<LandmarkIndex.Entry>(a.length())
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            val id = o.optString("id"); if (id.isEmpty() || !id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) continue
+            l += LandmarkIndex.Entry(id, o.optString("name"), o.optDouble("lat"), o.optDouble("lon"), o.optJSONArray("fp"), remote = true)
+        }
+        tileDone += key
+        val added = LandmarkIndex.addRemote(l)
+        status = "landmark library: ${LandmarkIndex.remoteCount()} nearby"
+        if (added > 0) onChanged?.invoke()
+    }
+
+    /** Downloads one model if it isn't already kept; [done] is called (on a background thread) with whether the model is now on disk. */
+    fun fetchModel(ctx: Context, id: String, done: (Boolean) -> Unit) {
+        val app = ctx.applicationContext
+        if (isCached(app, id)) { done(true); return }
+        if (BASE_URL.isEmpty() || !mayTry("m$id") || !modelBusy.add(id)) { done(false); return }
+        net.execute {
+            var ok = false
+            try {
+                val b = fetch("${BASE_URL}models/$id.lm.gz")
+                if (b.size > 12) { write(modelFile(app, id), b); ok = true }
+            } catch (e: Throwable) { failedAt["m$id"] = System.currentTimeMillis() }
+            modelBusy.remove(id)
+            done(ok)
+        }
+    }
+
+    /** The model's bytes (the .lm layout, see LandmarkOverlay), or null if it isn't kept or is damaged (a damaged file is removed so it's fetched again). */
+    fun readModel(ctx: Context, id: String): ByteArray? {
+        val f = modelFile(ctx, id)
+        if (!f.exists()) return null
+        return try {
+            val raw = f.readBytes()
+            val bytes = if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) GZIPInputStream(raw.inputStream()).use { it.readBytes() } else raw
+            val n = (bytes[0].toInt() and 255) or ((bytes[1].toInt() and 255) shl 8) or ((bytes[2].toInt() and 255) shl 16) or ((bytes[3].toInt() and 255) shl 24)
+            if (n <= 0 || n % 3 != 0 || bytes.size != 12 + n * 12) { f.delete(); null } else bytes
+        } catch (e: Throwable) { f.delete(); null }
+    }
+}

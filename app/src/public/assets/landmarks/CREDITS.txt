@@ -3,3 +3,7 @@ licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), from https://
 The models were converted to a compact triangle format (flat shading, their own colours and quantised coordinates); no other changes.
 Placement data: (c) OpenStreetMap contributors, ODbL 1.0.
 The models are listed by name and position in index.json (679 landmarks and bridges in 69 places).
+
+More landmarks are downloaded while you use the MapLibre test map, from the Landmarks library (https://landmarks.barrelman.dev) by
+Alex Wohlbruck, whose models are released as CC0 1.0 (public domain, no credit needed; credited anyway). They are converted to the same
+compact format and hosted on this project's own GitHub Pages (see .github/workflows/landmarks.yml). Placement data: (c) OpenStreetMap contributors, ODbL 1.0.

@@ -1,0 +1,51 @@
+name: Publish landmark library
+
+# Builds the downloadable 3D landmark files (see tools/landmarks/build_dataset.py) from the free Landmarks library (landmarks.barrelman.dev,
+# CC0) and puts them on the `landmark-data` branch, which GitHub Pages serves to the app (Settings > Pages > Deploy from a branch).
+on:
+  push:
+    branches: [main, claude/tomtom-sdk-integration-choice-7wx5ep]
+    paths:
+      - "tools/landmarks/**"
+      - ".github/workflows/landmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: landmark-data
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy shapely
+      - name: Build the files
+        run: python tools/landmarks/build_dataset.py "$RUNNER_TEMP/out" --glb-dir "$RUNNER_TEMP/glb"
+      - name: Check them
+        run: |
+          python - <<'PY'
+          import json, os
+          out = os.environ["RUNNER_TEMP"] + "/out"
+          m = json.load(open(out + "/manifest.json"))
+          n = len(os.listdir(out + "/models"))
+          print("manifest", m["version"], m["count"], "models on disk", n)
+          assert n >= 2500 and m["count"] == n, "too few models, not publishing"
+          PY
+      - name: Publish to the landmark-data branch
+        run: |
+          cd "$RUNNER_TEMP/out"
+          touch .nojekyll
+          git init -q -b landmark-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Landmark library files"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" landmark-data

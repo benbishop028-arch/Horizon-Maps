@@ -3,6 +3,7 @@ package com.headunit.launcher.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -81,7 +82,11 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
             }
         }
         Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(16.dp).fillMaxWidth(0.5f).clip(RoundedCornerShape(8.dp)).background(c.surface).padding(8.dp)) {
-            Text(L.t("Landmark models by Codriver (CC BY 4.0). Map data © OpenStreetMap contributors"), color = c.sub, fontSize = 10.sp)
+            Column {
+                Text(L.t("Landmark models by Codriver (CC BY 4.0). Map data © OpenStreetMap contributors"), color = c.sub, fontSize = 10.sp)
+                // (names and a licence only, nothing to translate)
+                Text("barrelman.dev · Alex Wohlbruck (CC0)", color = c.sub, fontSize = 10.sp)
+            }
         }
         Box(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(16.dp)).background(c.accent)

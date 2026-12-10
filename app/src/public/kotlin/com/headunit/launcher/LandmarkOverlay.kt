@@ -16,18 +16,19 @@ import javax.microedition.khronos.opengles.GL10
 /**
  * Real 3D landmark models drawn on top of the MapLibre map (MapLibre Native has no model layer). A see-through OpenGL surface sits over
  * the map and draws each model at its real position, from the map's own camera (copied after every map frame, the same maths the map
- * uses to project itself). The models are flat-shaded triangle meshes converted from Codriver's CC BY 4.0 models (assets/landmarks/CREDITS.txt),
+ * uses to project itself). The models are flat-shaded triangle meshes converted from Codriver's CC BY 4.0 models (assets/landmarks/CREDITS.txt) and from the downloadable CC0 landmarks library ([LandmarkStore]),
  * in their own colours. They are drawn over the map, so a map building in front of one doesn't hide it. They grow in with the map's buildings.
  */
 class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSurfaceView(ctx) {
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
-    private class Model(val id: String, val lat: Double, val lon: Double) {
+    private class Model(val id: String, val lat: Double, val lon: Double, val remote: Boolean) {
         @Volatile var data: ByteBuffer? = null
         @Volatile var count = 0
         @Volatile var q = 1f
         @Volatile var top = 1f
         @Volatile var loading = false
         @Volatile var evict = false
+        @Volatile var asked = false   // (a library model whose download has been started)
         var vbo = 0
         val mx = (lon + 180.0) / 360.0
         val my = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat) / 2)) / (2 * Math.PI)
@@ -38,6 +39,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     @Volatile private var cam: Cam? = null
 
     private val models = CopyOnWriteArrayList<Model>()
+    private companion object { const val MAX_IN_MEMORY = 150 }
 
     init {
         setEGLContextClientVersion(2)
@@ -75,14 +77,21 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     private var assets: AssetManager? = null
     private var lastEnsureLat = 999.0; private var lastEnsureLon = 999.0
 
+    private val known = HashSet<String>()   // (only touched on the loader thread)
+
     /** Reads the landmark list (not the models themselves) in the background. */
     fun load(assets: AssetManager) {
-        if (models.isNotEmpty()) return
         this.assets = assets
+        sync()
+    }
+
+    /** Picks up landmarks newly listed by the downloadable library (called after the library lists a new area). */
+    fun sync() {
         loader.execute {
             try {
-                for (e in LandmarkIndex.get(context)) models += Model(e.id, e.lat, e.lon)
-                onLoaded(models.size)
+                var n = 0
+                for (e in LandmarkIndex.get(context)) if (known.add(e.id)) { models += Model(e.id, e.lat, e.lon, e.remote); n++ }
+                if (n > 0) onLoaded(models.size)
                 cam?.let { ensureNear(it.lat, it.lon, it.zoom, true) }
             } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmarks: ${e.javaClass.simpleName} ${e.message?.take(60)}" }
         }
@@ -96,27 +105,47 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
         if (zoom < 13.0 || models.isEmpty()) return
         if (!force && LandmarkIndex.metres(lat, lon, lastEnsureLat, lastEnsureLon) < 400.0) return
         lastEnsureLat = lat; lastEnsureLon = lon
+        LandmarkStore.nearTiles(context, lat, lon)   // (asks the library about this area; returns at once)
         loader.execute {
             val am = assets ?: return@execute
+            var inMemory = 0
+            val want = ArrayList<Pair<Double, Model>>()
             for (m in models) {
                 val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
                 if (d > 8000.0) { if (m.data != null && !m.evict) { m.evict = true; requestRender() } ; continue }
-                if (d > 4000.0 || m.data != null || m.loading) continue
-                m.loading = true
-                try {
-                    val raw = am.open("landmarks/${m.id}.lm").use { it.readBytes() }
-                    val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
-                    val n = bb.getInt(0)
-                    val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
-                    buf.put(raw, 12, n * 12); buf.position(0)
-                    m.q = bb.getFloat(4); m.top = bb.getFloat(8); m.count = n
-                    m.evict = false
-                    m.data = buf
-                    requestRender()
-                } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmark ${m.id}: ${e.javaClass.simpleName}" }
-                m.loading = false
+                if (m.data != null) { inMemory++; continue }
+                if (d <= 4000.0 && !m.loading) want.add(Pair(d, m))
+            }
+            // nearest first, and never more than MAX_IN_MEMORY models at once (a slow head unit's memory)
+            want.sortBy { it.first }
+            for ((_, m) in want) {
+                if (inMemory >= MAX_IN_MEMORY) break
+                if (m.remote && !LandmarkStore.isCached(context, m.id)) {
+                    if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> if (ok) { m.asked = false; loader.execute { readInto(m, am); MapLibreEngine.libraryChanged() } } else m.asked = false } }
+                    continue
+                }
+                if (readInto(m, am)) inMemory++
             }
         }
+    }
+
+    /** Reads one model into memory (from the app's files for bundled ones, from the library's downloads for the others). Loader thread. */
+    private fun readInto(m: Model, am: AssetManager): Boolean {
+        if (m.data != null || m.loading) return m.data != null
+        m.loading = true
+        try {
+            val raw = if (m.remote) LandmarkStore.readModel(context, m.id) ?: return false else am.open("landmarks/${m.id}.lm").use { it.readBytes() }
+            val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
+            val n = bb.getInt(0)
+            val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
+            buf.put(raw, 12, n * 12); buf.position(0)
+            m.q = bb.getFloat(4); m.top = bb.getFloat(8); m.count = n
+            m.evict = false
+            m.data = buf
+            requestRender()
+            return true
+        } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmark ${m.id}: ${e.javaClass.simpleName}"; return false }
+        finally { m.loading = false }
     }
 
     /** How many landmarks are in memory right now (for the status line). */
@@ -152,6 +181,8 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
               // windows (dark, grey, on upright walls) are blue, as in Mapbox's landmarks
               float sat = max(v_c.r, max(v_c.g, v_c.b)) - min(v_c.r, min(v_c.g, v_c.b));
               float glass = (1.0 - smoothstep(0.42, 0.56, lum)) * (1.0 - smoothstep(0.14, 0.26, sat)) * (1.0 - smoothstep(0.25, 0.5, abs(v_nz)));
+              // (the downloadable library marks its window parts with pure blue)
+              glass = max(glass, step(0.95, v_c.b) * step(v_c.r, 0.05) * step(v_c.g, 0.05));
               col = mix(col, mix(vec3(0.60, 0.74, 0.90), vec3(0.22, 0.30, 0.46), u_night), glass);
               float k = mix(0.78, 0.62, u_night) + (1.0 - mix(0.78, 0.62, u_night)) * v_l;
               col *= k * (0.92 + 0.08 * clamp(v_h / u_top, 0.0, 1.0));
