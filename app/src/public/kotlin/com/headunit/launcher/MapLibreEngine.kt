@@ -150,18 +150,18 @@ object MapLibreEngine {
                 "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
             }
             if (l.optString("id") == "building-3d") {
-                // 3D buildings from zoom 13.6, full height by 14.6, a zoom level earlier than the Mapbox-engine map (about where Mapbox's own map shows them)
-                l.put("minzoom", 13.5)
-                l.getJSONObject("paint").getJSONArray("fill-extrusion-height").let { it.put(3, 13.6); it.put(5, 14.6) }
+                // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
+                l.put("minzoom", 14.0)
+                l.getJSONObject("paint").getJSONArray("fill-extrusion-height").let { it.put(3, 14.1); it.put(5, 15.1) }
                 if (!dark) { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); for (k in 0 until 4) col.put(4 + 2 * k, DAY_BUILDING[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
                 val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))
-                    .put("minzoom", 14.2)
+                    .put("minzoom", 15.3)
                     .put("layout", JSONObject().put("line-join", "round"))
                     .put("paint", JSONObject().put("line-color", if (dark) "#000000" else "#4A4F63")
-                        .put("line-width", z(14.2, 3, 17, 6, 19, 10))
-                        .put("line-blur", z(14.2, 3, 17, 5, 19, 8))
-                        .put("line-opacity", z(14.4, 0, 15.3, if (dark) 0.4 else 0.2, 19, if (dark) 0.4 else 0.2)))
+                        .put("line-width", z(15.3, 3, 17, 6, 19, 10))
+                        .put("line-blur", z(15.3, 3, 17, 5, 19, 8))
+                        .put("line-opacity", z(15.4, 0, 16.0, if (dark) 0.4 else 0.2, 19, if (dark) 0.4 else 0.2)))
                 l.opt("filter")?.let { ao.put("filter", it) }
                 out.put(ao)
                 out.put(l); continue

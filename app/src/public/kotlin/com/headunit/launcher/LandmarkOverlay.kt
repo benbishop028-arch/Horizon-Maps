@@ -182,8 +182,8 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
         override fun onDrawFrame(gl: GL10?) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val c = cam ?: return
-            // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, fully solid by zoom 14.5, as the 3D buildings are
-            val t = Math.min(1.0, Math.max(0.0, (c.zoom - 13.6) / 0.9))
+            // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, fully solid by zoom 14.9, with the 3D buildings
+            val t = Math.min(1.0, Math.max(0.0, (c.zoom - 14.0) / 0.9))
             val alpha = (t * t * (3 - 2 * t)).toFloat()
             if (prog == 0 || models.isEmpty()) return
             for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
