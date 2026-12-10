@@ -183,6 +183,34 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             try {
                 val m = models.firstOrNull { it.id == id } ?: return@execute
                 val t = Math.min(1.0, Math.max(0.0, zoom - 14.1))
+                // the landmark's own outline: a building block that overlaps it is the landmark's own building (hidden in the map, or about to be),
+                // so it must not become a hiding shape (it would cut the landmark itself)
+                val own = LandmarkIndex.get(context).firstOrNull { it.id == id }?.footprint
+                fun insideOwn(lon: Double, lat: Double): Boolean {
+                    if (own == null) return false
+                    for (k in 0 until own.length()) {
+                        val r = own.optJSONArray(k) ?: continue
+                        var c = false; var j = r.length() - 1
+                        for (i in 0 until r.length()) {
+                            val a = r.getJSONArray(i); val b = r.getJSONArray(j)
+                            if ((a.getDouble(1) > lat) != (b.getDouble(1) > lat) &&
+                                lon < (b.getDouble(0) - a.getDouble(0)) * (lat - a.getDouble(1)) / (b.getDouble(1) - a.getDouble(1)) + a.getDouble(0)) c = !c
+                            j = i
+                        }
+                        if (c) return true
+                    }
+                    return false
+                }
+                fun ringInside(ring: List<org.maplibre.geojson.Point>, lon: Double, lat: Double): Boolean {
+                    var c = false; var j = ring.size - 1
+                    for (i in ring.indices) {
+                        val a = ring[i]; val b = ring[j]
+                        if ((a.latitude() > lat) != (b.latitude() > lat) &&
+                            lon < (b.longitude() - a.longitude()) * (lat - a.latitude()) / (b.latitude() - a.latitude()) + a.longitude()) c = !c
+                        j = i
+                    }
+                    return c
+                }
                 val kx = 111320.0 * Math.cos(Math.toRadians(m.lat)); val ky = 110574.0
                 val out = java.io.ByteArrayOutputStream()
                 val rec = ByteBuffer.allocate(12).order(ByteOrder.nativeOrder())
@@ -227,6 +255,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                     }
                     for (r in rings) {
                         if (r.isEmpty()) continue
+                        if (ringInside(r, m.lon, m.lat) || r.any { insideOwn(it.longitude(), it.latitude()) }) continue
                         val d = LandmarkIndex.metres(m.lat, m.lon, r[0].latitude(), r[0].longitude())
                         items.add(Triple(d, r, Pair(base, top)))
                     }
