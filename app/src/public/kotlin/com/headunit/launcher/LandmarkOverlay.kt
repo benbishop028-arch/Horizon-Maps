@@ -7,6 +7,9 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import org.json.JSONArray
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.MultiPolygon
+import org.maplibre.geojson.Polygon
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
@@ -28,6 +31,11 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
         @Volatile var top = 1f
         @Volatile var loading = false
         @Volatile var evict = false
+        // simplified copies of the map's own buildings around this landmark, drawn into the depth buffer only, so buildings in front hide it
+        @Volatile var occ: ByteBuffer? = null
+        @Volatile var occN = 0
+        @Volatile var occVer = 0
+        var occVbo = 0; var occVboVer = -1
         @Volatile var asked = false   // (a library model whose download has been started)
         var vbo = 0
         val mx = (lon + 180.0) / 360.0
@@ -39,7 +47,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     @Volatile private var cam: Cam? = null
 
     private val models = CopyOnWriteArrayList<Model>()
-    private companion object { const val MAX_IN_MEMORY = 150 }
+    private companion object { const val MAX_IN_MEMORY = 150; const val OCC_Q = 0.02f; const val OCC_RANGE = 400.0; const val OCC_MAX = 150; const val OCC_KEEP = 10 }
 
     init {
         setEGLContextClientVersion(2)
@@ -148,6 +156,127 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
         finally { m.loading = false }
     }
 
+    // ---- the map's own buildings as hiding shapes ----
+
+    class OccTarget(val id: String, val lat: Double, val lon: Double)
+
+    /** Landmarks that are drawn now and near the map's centre (nearest first), for the map to look up the buildings around ([onlyMissing]: only those without any yet). */
+    fun occlusionTargets(lat: Double, lon: Double, max: Int, onlyMissing: Boolean): List<OccTarget> {
+        val l = ArrayList<Pair<Double, Model>>()
+        for (m in models) {
+            if (m.data == null || (onlyMissing && m.occ != null)) continue
+            val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
+            if (d < 2500.0) l.add(Pair(d, m))
+        }
+        l.sortBy { it.first }
+        return l.take(max).map { OccTarget(it.second.id, it.second.lat, it.second.lon) }
+    }
+
+    private val occOrder = ArrayList<Model>()   // (loader thread only) oldest first
+
+    /**
+     * The map's building blocks around landmark [id] (the rendered features of its building layer, from the map), as simple walls and roofs for the
+     * depth buffer. Heights follow the map's own rule at [zoom] (rising out of the ground between zoom 14.1 and 15.1). Built in the background.
+     */
+    fun setOccluders(id: String, zoom: Double, feats: List<Feature>) {
+        loader.execute {
+            try {
+                val m = models.firstOrNull { it.id == id } ?: return@execute
+                val t = Math.min(1.0, Math.max(0.0, zoom - 14.1))
+                val kx = 111320.0 * Math.cos(Math.toRadians(m.lat)); val ky = 110574.0
+                val out = java.io.ByteArrayOutputStream()
+                val rec = ByteBuffer.allocate(12).order(ByteOrder.nativeOrder())
+                var verts = 0; var buildings = 0
+                fun v(x: Double, y: Double, z: Double) {
+                    rec.clear()
+                    rec.putShort(Math.round(x / OCC_Q).coerceIn(-32767L, 32767L).toInt().toShort())
+                    rec.putShort(Math.round(y / OCC_Q).coerceIn(-32767L, 32767L).toInt().toShort())
+                    rec.putShort(Math.round(z / OCC_Q).coerceIn(-32767L, 32767L).toInt().toShort())
+                    rec.put(0.toByte()).put(0.toByte()).put(127.toByte()).put(200.toByte()).put(200.toByte()).put(200.toByte())
+                    out.write(rec.array(), 0, 12); verts++
+                }
+                fun building(ring: List<org.maplibre.geojson.Point>, base: Double, top: Double) {
+                    val n0 = ring.size - (if (ring.size > 1 && ring.first().longitude() == ring.last().longitude() && ring.first().latitude() == ring.last().latitude()) 1 else 0)
+                    if (n0 < 3 || n0 > 150) return
+                    val px = DoubleArray(n0) { (ring[it].longitude() - m.lon) * kx }
+                    val py = DoubleArray(n0) { -(ring[it].latitude() - m.lat) * ky }
+                    if (px.any { Math.abs(it) > OCC_RANGE } || py.any { Math.abs(it) > OCC_RANGE }) return
+                    for (i in 0 until n0) {
+                        val j = (i + 1) % n0
+                        v(px[i], py[i], base); v(px[j], py[j], base); v(px[j], py[j], top)
+                        v(px[i], py[i], base); v(px[j], py[j], top); v(px[i], py[i], top)
+                    }
+                    val tri = triangulate(px, py)
+                    var k = 0
+                    while (k + 2 < tri.size) { v(px[tri[k]], py[tri[k]], top); v(px[tri[k + 1]], py[tri[k + 1]], top); v(px[tri[k + 2]], py[tri[k + 2]], top); k += 3 }
+                    buildings++
+                }
+                // nearest first, so the cap keeps the ones that matter
+                val items = ArrayList<Triple<Double, List<org.maplibre.geojson.Point>, Pair<Double, Double>>>()
+                for (f in feats) {
+                    val h0 = f.getNumberProperty("render_height")?.toDouble() ?: 5.0
+                    val base = f.getNumberProperty("render_min_height")?.toDouble() ?: 0.0
+                    val hh = if (h0 >= 4.5 && h0 <= 6.5 && base == 0.0) 9.0 else h0
+                    val top = Math.max(base, hh * t)
+                    if (top <= 0.5) continue
+                    val rings = ArrayList<List<org.maplibre.geojson.Point>>()
+                    when (val g = f.geometry()) {
+                        is Polygon -> g.coordinates().firstOrNull()?.let { rings.add(it) }
+                        is MultiPolygon -> for (poly in g.coordinates()) poly.firstOrNull()?.let { rings.add(it) }
+                        else -> {}
+                    }
+                    for (r in rings) {
+                        if (r.isEmpty()) continue
+                        val d = LandmarkIndex.metres(m.lat, m.lon, r[0].latitude(), r[0].longitude())
+                        items.add(Triple(d, r, Pair(base, top)))
+                    }
+                }
+                items.sortBy { it.first }
+                for (e in items) { if (buildings >= OCC_MAX) break; building(e.second, e.third.first, e.third.second) }
+                val bytes = out.toByteArray()
+                val buf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()); buf.put(bytes); buf.position(0)
+                m.occ = if (verts > 0) buf else null; m.occN = verts; m.occVer++
+                occOrder.remove(m); occOrder.add(m)
+                while (occOrder.size > OCC_KEEP) { val old = occOrder.removeAt(0); old.occ = null; old.occN = 0; old.occVer++ }
+                requestRender()
+            } catch (e: Throwable) { MapLibreEngine.lastStatus = "occluders: ${e.javaClass.simpleName}" }
+        }
+    }
+
+    /** Ear-clipping: the triangles (as index triples) that fill a simple outline. Roofs of big or odd outlines may be rough; they only hide things. */
+    private fun triangulate(px: DoubleArray, py: DoubleArray): IntArray {
+        val n = px.size
+        if (n < 3) return IntArray(0)
+        var area = 0.0
+        for (i in 0 until n) { val j = (i + 1) % n; area += px[i] * py[j] - px[j] * py[i] }
+        val idx = ArrayList<Int>(n)
+        if (area > 0) for (i in 0 until n) idx.add(i) else for (i in n - 1 downTo 0) idx.add(i)
+        val res = ArrayList<Int>((n - 2) * 3)
+        fun inTri(x: Double, y: Double, a: Int, b: Int, c: Int): Boolean {
+            val d1 = (x - px[b]) * (py[a] - py[b]) - (px[a] - px[b]) * (y - py[b])
+            val d2 = (x - px[c]) * (py[b] - py[c]) - (px[b] - px[c]) * (y - py[c])
+            val d3 = (x - px[a]) * (py[c] - py[a]) - (px[c] - px[a]) * (y - py[a])
+            return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
+        }
+        var guard = 0
+        while (idx.size > 3 && guard++ < n * n) {
+            var clipped = false
+            for (k in 0 until idx.size) {
+                val a = idx[(k + idx.size - 1) % idx.size]; val b = idx[k]; val c = idx[(k + 1) % idx.size]
+                val cross = (px[b] - px[a]) * (py[c] - py[a]) - (py[b] - py[a]) * (px[c] - px[a])
+                // (the list was put in counter-clockwise order above, so a corner that can be cut off turns the same way)
+                if (cross <= 1e-9) continue
+                var inside = false
+                for (q in idx) { if (q == a || q == b || q == c) continue; if (inTri(px[q], py[q], a, b, c)) { inside = true; break } }
+                if (inside) continue
+                res.add(a); res.add(b); res.add(c); idx.removeAt(k); clipped = true; break
+            }
+            if (!clipped) break
+        }
+        if (idx.size >= 3) { for (k in 1 until idx.size - 1) { res.add(idx[0]); res.add(idx[k]); res.add(idx[k + 1]) } }   // (what's left: a fan)
+        return res.toIntArray()
+    }
+
     /** How many landmarks are in memory right now (for the status line). */
     fun loadedCount(): Int = models.count { it.data != null }
 
@@ -198,7 +327,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             prog = 0
-            for (m in models) m.vbo = 0   // (a new drawing context lost the old buffers; the data in memory is uploaded again)
+            for (m in models) { m.vbo = 0; m.occVbo = 0; m.occVboVer = -1 }   // (a new drawing context lost the old buffers; the data in memory is uploaded again)
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
             if (v == 0 || f == 0) return
             prog = GLES20.glCreateProgram(); GLES20.glAttachShader(prog, v); GLES20.glAttachShader(prog, f); GLES20.glLinkProgram(prog)
@@ -219,6 +348,8 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             if (prog == 0 || models.isEmpty()) return
             for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
                 if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
+                if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0 }
+                m.occ = null; m.occN = 0
                 m.data = null; m.count = 0; m.evict = false
             }
             if (alpha <= 0.01f) return
@@ -251,17 +382,10 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                 val ll = Math.sqrt(lx * lx + ly * ly + lz0 * lz0)
                 GLES20.glUniform3f(uLight, (lx / ll).toFloat(), (ly / ll).toFloat(), (lz0 / ll).toFloat())
                 GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
-                fun drawAll() {
-                for (m in models) {
+                // (the pieces of drawing that are the same for each model: where it stands, and its buffers)
+                fun place(m: Model): Boolean {
                     val dx = ((m.mx - cx) * worldSize); val dy = ((m.my - cy) * worldSize)
-                    if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue
-                    val data = m.data ?: continue
-                    if (m.vbo == 0) {
-                        val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.vbo = ids[0]
-                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
-                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.capacity(), data, GLES20.GL_STATIC_DRAW)
-                    }
-                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
+                    if (Math.abs(dx) > reach || Math.abs(dy) > reach) return false
                     // metres to map points at the model's latitude, the same for width, depth and height
                     val ppm = (worldSize / (40075016.686 * Math.cos(Math.toRadians(m.lat)))).toFloat()
                     System.arraycopy(vp, 0, tmp, 0, 16)
@@ -269,19 +393,49 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                     Matrix.scaleM(tmp, 0, ppm, ppm, ppm)
                     System.arraycopy(tmp, 0, mv, 0, 16)
                     GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
-                    GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
+                    return true
+                }
+                fun point() {
                     GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_SHORT, false, 12, 0)
                     GLES20.glVertexAttribPointer(aNrm, 3, GLES20.GL_BYTE, true, 12, 6)
                     GLES20.glVertexAttribPointer(aCol, 3, GLES20.GL_UNSIGNED_BYTE, true, 12, 9)
+                }
+                // the map's own buildings near each landmark, into the depth buffer only (nothing visible), so a building in front hides the landmark
+                fun drawOccluders() {
+                    for (m in models) {
+                        val oc = m.occ
+                        if (oc == null || m.occN == 0) { if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0 }; continue }
+                        if (!place(m)) continue
+                        if (m.occVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.occVbo = ids[0]; m.occVboVer = -1 }
+                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.occVbo)
+                        if (m.occVboVer != m.occVer) { oc.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, oc.capacity(), oc, GLES20.GL_STATIC_DRAW); m.occVboVer = m.occVer }
+                        GLES20.glUniform1f(uQ, OCC_Q); GLES20.glUniform1f(uTop, 1f)
+                        point()
+                        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, m.occN)
+                    }
+                }
+                fun drawAll() {
+                for (m in models) {
+                    val data = m.data ?: continue
+                    if (!place(m)) continue
+                    if (m.vbo == 0) {
+                        val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.vbo = ids[0]
+                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
+                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.capacity(), data, GLES20.GL_STATIC_DRAW)
+                    }
+                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
+                    GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
+                    point()
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, m.count)
                 }
                 }
+                GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
+                drawOccluders()
                 if (alpha < 0.98f) {
                     // while fading, first fill in the depth alone, so only each model's nearest surface is blended (not the insides showing through)
-                    GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
                     drawAll()
                     GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
-                }
+                } else GLES20.glColorMask(true, true, true, true)
                 GLES20.glUniform1f(uAlpha, alpha)
                 drawAll()
                 GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)

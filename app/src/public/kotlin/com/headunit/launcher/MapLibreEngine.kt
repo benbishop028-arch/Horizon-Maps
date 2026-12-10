@@ -22,6 +22,7 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import android.widget.FrameLayout
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -136,6 +137,33 @@ object MapLibreEngine {
         layer.minZoom = 10f
         st.addLayer(layer)
         return "pins"
+    }
+
+    private var lastOccAt = 0L
+
+    /**
+     * Landmarks are drawn over the map, so a map building in front of one wouldn't hide it. This asks the map for the building blocks it is drawing
+     * around the landmarks in view and hands them to the landmark layer as hiding shapes (the buildings stay put in the world, so a lookup stays good as
+     * the camera moves). [full]: when the map has stopped (every landmark in view, up to 8); while it moves, only up to 2 landmarks that have none yet,
+     * and not more often than every 1.5 s.
+     */
+    private fun updateOccluders(map: MapLibreMap, view: MapView, overlay: LandmarkOverlay, full: Boolean) {
+        val cp = map.cameraPosition; val tg = cp.target ?: return
+        if (cp.zoom < 14.6) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!full && now - lastOccAt < 1500L) return
+        lastOccAt = now
+        val d = view.resources.displayMetrics.density
+        val w = view.width.toFloat(); val h = view.height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        for (c in overlay.occlusionTargets(tg.latitude, tg.longitude, if (full) 8 else 2, !full)) {
+            val p = map.projection.toScreenLocation(LatLng(c.lat, c.lon))
+            if (p.x < -300f * d || p.x > w + 300f * d || p.y < -300f * d || p.y > h + 300f * d) continue
+            val r = android.graphics.RectF((p.x - 320f * d).coerceAtLeast(0f), (p.y - 380f * d).coerceAtLeast(0f), (p.x + 320f * d).coerceAtMost(w), (p.y + 260f * d).coerceAtMost(h))
+            if (r.width() < 4f || r.height() < 4f) continue
+            val feats = map.queryRenderedFeatures(r, "building-3d")
+            overlay.setOccluders(c.id, cp.zoom, feats)
+        }
     }
 
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
@@ -265,10 +293,12 @@ object MapLibreEngine {
                     val cp = map.cameraPosition; val t = cp.target
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
+                    try { updateOccluders(map, view, overlay, false) } catch (e: Throwable) { }
                 }
                 map.addOnCameraMoveListener { follow() }
                 map.addOnCameraIdleListener {
                     follow()
+                    try { updateOccluders(map, view, overlay, true) } catch (e: Throwable) { lastStatus = "occluders: ${e.javaClass.simpleName}" }
                     val t = map.cameraPosition.target
                     if (t != null && map.cameraPosition.zoom >= 13.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                 }
