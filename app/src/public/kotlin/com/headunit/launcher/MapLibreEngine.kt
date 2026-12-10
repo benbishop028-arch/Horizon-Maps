@@ -64,7 +64,7 @@ object MapLibreEngine {
     // the main layer and the shading skip those blocks). Only the landmarks near the map are in the filters, and they
     // are changed only when the map has moved a long way, because testing every building against hundreds of outlines would be slow and
     // a changed filter makes the map redo its building tiles.
-    private val groups = arrayOf("building-3d", "building-ao")
+    private val groups = arrayOf("building-3d")
     private val baseFilters = HashMap<String, Expression?>()
     private var hiddenLat = 999.0; private var hiddenLon = 999.0
     private var hiddenSig = ""   // which landmarks the filters were last made for (a changed filter makes the map redo its building tiles, so don't redo it for nothing)
@@ -78,7 +78,7 @@ object MapLibreEngine {
         if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 3000.0) return ""
         hiddenLat = lat; hiddenLon = lon
         val near = ready(ctx).filter { it.footprint != null }
-            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 4000.0 }.sortedBy { it.first }.take(60)
+            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 2500.0 }.sortedBy { it.first }.take(40)
         val sig = near.joinToString(",") { it.second.id }
         if (keepBase && sig == hiddenSig) return ""
         hiddenSig = sig
@@ -207,7 +207,7 @@ object MapLibreEngine {
                         .put("line-blur", z(15.3, 3, 17, 5, 19, 8))
                         .put("line-opacity", z(15.4, 0, 16.0, if (dark) 0.4 else 0.2, 19, if (dark) 0.4 else 0.2)))
                 l.opt("filter")?.let { ao.put("filter", it) }
-                out.put(ao)
+                // (the soft shading is no longer added: a blurred outline round every building was too much work in dense cities like New York)
                 out.put(l); continue
             }
             out.put(l)
@@ -293,7 +293,7 @@ object MapLibreEngine {
                 // far fewer building tiles to fetch and draw, so the near ones arrive sooner and the map is smoother
                 // (a model that finished loading asks the map for a new frame)
                 overlay.repaint = { main.post { try { map.triggerRepaint() } catch (e: Throwable) { } } }
-                try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(2.0); map.setTileLodScale(1.3) } catch (e: Throwable) { }
+                try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(1.5); map.setTileLodScale(1.6) } catch (e: Throwable) { }
                 // the landmarks are drawn from the map's camera: copied the moment it changes (before the map redraws, so both draw the
                 // same camera) and again after every map frame (to catch anything else)
                 val follow = {

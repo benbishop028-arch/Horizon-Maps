@@ -66,7 +66,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     private val models = CopyOnWriteArrayList<Model>()
     companion object {
-        private const val MAX_IN_MEMORY = 60; private const val OCC_Q = 0.02f; private const val OCC_RANGE = 400.0; private const val OCC_MAX = 100; private const val OCC_KEEP = 10
+        private const val MAX_IN_MEMORY = 40; private const val OCC_Q = 0.02f; private const val OCC_RANGE = 400.0; private const val OCC_MAX = 100; private const val OCC_KEEP = 10
 
         /** False if the native bridge couldn't be loaded (then no landmarks are drawn; the status line says so). */
         val available: Boolean = try { System.loadLibrary("landmarklayer"); true } catch (e: Throwable) { false }
@@ -131,7 +131,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
                 if (d > 5000.0) { if (m.data != null && !m.evict) { m.evict = true; requestRender() } ; continue }
                 if (m.data != null) { inMemory++; continue }
-                if (d <= 3000.0 && !m.loading) want.add(Pair(d, m))
+                if (d <= 2500.0 && !m.loading) want.add(Pair(d, m))
             }
             // nearest first, and never more than MAX_IN_MEMORY models at once (a slow head unit's memory)
             want.sortBy { it.first }
