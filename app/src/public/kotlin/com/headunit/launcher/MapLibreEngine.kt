@@ -138,26 +138,30 @@ object MapLibreEngine {
         val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
         val layers = j.getJSONArray("layers"); val out = JSONArray()
         // day colours measured from Mapbox's own map: light grey-white ground, white roads with blue-grey edges
-        val swap = mapOf("#EEEDE8" to "#E9E8E6", "#ECEBE6" to "#E7E6E3", "#C5CDDA" to "#F6F6F3", "#AFB9C9" to "#C5CBD8", "#A9B5C8" to "#FFFFFF", "#95A1B5" to "#B4BBCB")
+        val swap = mapOf("#EEEDE8" to "#E7E5EB", "#ECEBE6" to "#E4E4EA", "#C5CDDA" to "#F6F6F4", "#AFB9C9" to "#CDCDD4", "#A9B5C8" to "#FFFFFF", "#95A1B5" to "#BDBFCC",
+            "#C6E4B4" to "#B4DEAE", "#A3D28F" to "#AED8A2", "#B8DEA3" to "#B7E0AE", "#B6DDF5" to "#9CCCF0")
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i)
             if (!dark) l.optJSONObject("paint")?.let { pt ->
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) swap[v.uppercase()]?.let { pt.put(key, it) } }
             }
             if (!dark) when (l.optString("id")) {
-                "water" -> l.getJSONObject("paint").put("fill-color", "#9ED0F1")
+                "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
                 "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
             }
             if (l.optString("id") == "building-3d") {
+                // 3D buildings from zoom 13.6, full height by 14.6, a zoom level earlier than the Mapbox-engine map (about where Mapbox's own map shows them)
+                l.put("minzoom", 13.5)
+                l.getJSONObject("paint").getJSONArray("fill-extrusion-height").let { it.put(3, 13.6); it.put(5, 14.6) }
                 if (!dark) { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); for (k in 0 until 4) col.put(4 + 2 * k, DAY_BUILDING[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
                 val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))
-                    .put("minzoom", 15)
+                    .put("minzoom", 14.2)
                     .put("layout", JSONObject().put("line-join", "round"))
                     .put("paint", JSONObject().put("line-color", if (dark) "#000000" else "#4A4F63")
-                        .put("line-width", z(15, 3, 17, 6, 19, 10))
-                        .put("line-blur", z(15, 3, 17, 5, 19, 8))
-                        .put("line-opacity", z(15.3, 0, 16.2, if (dark) 0.4 else 0.2, 19, if (dark) 0.4 else 0.2)))
+                        .put("line-width", z(14.2, 3, 17, 6, 19, 10))
+                        .put("line-blur", z(14.2, 3, 17, 5, 19, 8))
+                        .put("line-opacity", z(14.4, 0, 15.3, if (dark) 0.4 else 0.2, 19, if (dark) 0.4 else 0.2)))
                 l.opt("filter")?.let { ao.put("filter", it) }
                 out.put(ao)
                 out.put(l); continue
