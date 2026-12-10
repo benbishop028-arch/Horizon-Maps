@@ -38,8 +38,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var frames = 0
     @Volatile private var drawnLast = 0
     @Volatile private var glErr = 0
+    @Volatile private var initDetail = ""
+    @Volatile private var initTries = 0
+    private var lastTryFrame = -1000
+    /** True once the landmarks can be drawn (the map's work for them, such as finding the buildings in front, is skipped until then). */
+    val drawing: Boolean get() = prog != 0
     /** One line about the landmark layer, for the status box (so a problem on a phone can be seen in a screenshot). */
-    fun diag(): String = "layer $layerState, $initState, frames $frames, drawn $drawnLast" + (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode"
+    fun diag(): String = "layer $layerState, $initState" + (if (initTries > 1) " (try $initTries)" else "") + ", frames $frames, drawn $drawnLast" +
+        (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "")
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
     private class Model(val id: String, val lat: Double, val lon: Double, val remote: Boolean) {
@@ -364,28 +370,41 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }""".trimIndent()
 
     private fun shader(type: Int, src: String): Int {
-        val s = GLES20.glCreateShader(type); GLES20.glShaderSource(s, src); GLES20.glCompileShader(s)
+        val kind = if (type == GLES20.GL_VERTEX_SHADER) "vertex" else "fragment"
+        val s = GLES20.glCreateShader(type)
+        if (s == 0) {
+            // (no shader at all: usually no drawing context on this thread at this moment; it's tried again from a drawing call)
+            val ctxNow = try { if (android.opengl.EGL14.eglGetCurrentContext() == android.opengl.EGL14.EGL_NO_CONTEXT) "none" else "yes" } catch (e: Throwable) { "?" }
+            initDetail = "$kind shader not created: GL error 0x" + Integer.toHexString(GLES20.glGetError()) + ", drawing context $ctxNow"
+            return 0
+        }
+        GLES20.glShaderSource(s, src); GLES20.glCompileShader(s)
         val ok = IntArray(1); GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0)
-        if (ok[0] == 0) { MapLibreEngine.lastStatus = "landmark shader: " + GLES20.glGetShaderInfoLog(s).take(80); GLES20.glDeleteShader(s); return 0 }
+        if (ok[0] == 0) {
+            val log = (GLES20.glGetShaderInfoLog(s) ?: "").trim()
+            initDetail = "$kind shader: " + (if (log.isEmpty()) "no message" else log.take(140)) + "; GL " + (GLES20.glGetString(GLES20.GL_VERSION) ?: "?").take(40)
+            GLES20.glDeleteShader(s); return 0
+        }
         return s
     }
 
     /** MapLibre: the layer was added (its drawing context is current). */
     fun nativeInit() {
+        initTries++; lastTryFrame = frames
         try {
             prog = 0
             for (m in models) { m.vbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
-            if (v == 0 || f == 0) { initState = "shader failed"; return }
+            if (v == 0 || f == 0) { if (v != 0) GLES20.glDeleteShader(v); if (f != 0) GLES20.glDeleteShader(f); initState = "shader failed"; return }
             val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, f); GLES20.glLinkProgram(p)
             GLES20.glDeleteShader(v); GLES20.glDeleteShader(f)
             aPos = GLES20.glGetAttribLocation(p, "a_pos"); aNrm = GLES20.glGetAttribLocation(p, "a_nrm"); aCol = GLES20.glGetAttribLocation(p, "a_col")
             uMvp = GLES20.glGetUniformLocation(p, "u_mvp"); uQ = GLES20.glGetUniformLocation(p, "u_q"); uTop = GLES20.glGetUniformLocation(p, "u_top")
             uTint = GLES20.glGetUniformLocation(p, "u_tint"); uNight = GLES20.glGetUniformLocation(p, "u_night"); uLight = GLES20.glGetUniformLocation(p, "u_light"); uAlpha = GLES20.glGetUniformLocation(p, "u_alpha")
             val ok = IntArray(1); GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
-            if (ok[0] == 0) { initState = "link failed"; return }
+            if (ok[0] == 0) { initDetail = "link: " + (GLES20.glGetProgramInfoLog(p) ?: "").trim().take(140); GLES20.glDeleteProgram(p); initState = "link failed"; return }
             prog = p
-            initState = "ready"
+            initState = "ready"; initDetail = ""
         } catch (e: Throwable) { initState = "init ${e.javaClass.simpleName}" }
     }
 
@@ -413,7 +432,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      */
     fun nativeRender(p: DoubleArray) {
         frames++
-        if (prog == 0 && initState != "shader failed" && initState != "link failed") nativeInit()   // (in case MapLibre drew before it said the layer was ready)
+        // set up (again) from inside a drawing call, where the map's drawing context is surely current: MapLibre may announce the layer
+        // before that, and a failed set-up is retried a few times, a second apart, rather than every frame (which would slow the map)
+        if (prog == 0 && initTries < 6 && frames - lastTryFrame >= 60) nativeInit()
         try { draw(p) } catch (e: Throwable) { drawMode = "draw ${e.javaClass.simpleName}" }
     }
 

@@ -40,6 +40,18 @@ object MapLibreEngine {
 
     /** For the problem report: what the last run said. */
     @Volatile var lastStatus = ""
+    @Volatile private var tiltNote = ""
+
+    /**
+     * MapLibre's public setting won't allow more than 60 degrees of tilt (Mapbox goes to 85, which is how its sky shows), so the
+     * limit is asked of MapLibre's native part directly. It may refuse that too; the result is reported, never assumed.
+     */
+    private fun liftTilt(map: MapLibreMap): String = try {
+        val f = MapLibreMap::class.java.getDeclaredField("nativeMapView"); f.isAccessible = true
+        val nm = f.get(map) ?: throw IllegalStateException()
+        nm.javaClass.getMethod("setMaxPitch", Double::class.javaPrimitiveType).invoke(nm, 80.0)
+        "tilt limit ${Math.round(map.maxPitch)}"
+    } catch (e: Throwable) { "tilt limit 60 (${e.javaClass.simpleName})" }
 
     /** Where the test screen opens: here if a landmark is within 30 km, else at the London Eye (the landmarks are in 69 cities, listed in the credits). */
     fun startFor(ctx: Context, lat: Double, lon: Double): Pair<Double, Double> {
@@ -68,6 +80,18 @@ object MapLibreEngine {
     private val baseFilters = HashMap<String, Expression?>()
     private var hiddenLat = 999.0; private var hiddenLon = 999.0
     private var hiddenSig = ""   // which landmarks the filters were last made for (a changed filter makes the map redo its building tiles, so don't redo it for nothing)
+    private var hiddenAt = 0L    // when the filter last changed (each change makes the map rebuild every building tile, which is what delayed the buildings)
+    private var hiddenPending = false
+
+    /** A footprint ring with at most [max] corners (every building is tested against these, so fewer corners is much less work for the map). */
+    private fun thin(ring: JSONArray, max: Int): JSONArray {
+        val n = ring.length() - 1   // (the last corner repeats the first)
+        if (n <= max) return ring
+        val out = JSONArray(); val step = n.toDouble() / max
+        for (k in 0 until max) out.put(ring.getJSONArray((k * step).toInt()))
+        out.put(ring.getJSONArray(0))
+        return out
+    }
 
     /** Landmarks whose model is ready to draw: the bundled ones, and the library's once downloaded (a block is hidden only where a model will be). */
     private fun ready(ctx: Context): List<LandmarkIndex.Entry> = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) }
@@ -75,15 +99,21 @@ object MapLibreEngine {
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false, keepBase: Boolean = false): String {
         if (force) { if (!keepBase) { baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = if (l is FillExtrusionLayer) l.filter else (l as? org.maplibre.android.style.layers.LineLayer)?.filter }
-        if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 3000.0) return ""
+        if (!force && !hiddenPending && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 800.0) return ""
+        // (not more than once every 10 seconds: in a big city the downloads keep arriving, and every change made the map rebuild all its buildings)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (keepBase && now - hiddenAt < 10_000L) { hiddenPending = true; return "" }
         hiddenLat = lat; hiddenLon = lon
+        // only the closest dozen within 1.5 km: every building in every tile is tested against these outlines, so this is kept small
         val near = ready(ctx).filter { it.footprint != null }
-            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 2500.0 }.sortedBy { it.first }.take(40)
+            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 1500.0 }.sortedBy { it.first }.take(12)
         val sig = near.joinToString(",") { it.second.id }
+        hiddenPending = false
         if (keepBase && sig == hiddenSig) return ""
-        hiddenSig = sig
+        if (!force && sig == hiddenSig) return ""
+        hiddenSig = sig; hiddenAt = now
         val polys = JSONArray()
-        for ((_, e) in near) { val fp = e.footprint ?: continue; for (k in 0 until fp.length()) polys.put(JSONArray().put(fp.getJSONArray(k))) }
+        for ((_, e) in near) { val fp = e.footprint ?: continue; for (k in 0 until fp.length()) polys.put(JSONArray().put(thin(fp.getJSONArray(k), 16))) }
         var inside: Expression = Expression.literal(false)
         var outside: Expression? = null
         if (polys.length() > 0) {
@@ -234,7 +264,7 @@ object MapLibreEngine {
         val listed = remember { intArrayOf(0) }
         lateinit var overlay: LandmarkLayer
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
-        val line = { "landmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus }
+        val line = { "landmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         val refresh = remember {
@@ -286,9 +316,11 @@ object MapLibreEngine {
             overlay.setLook(dark, landmarkTint(dark))
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
-                // tilted far enough to see the sky over the horizon, like Mapbox (MapLibre allows up to 60 degrees unless told otherwise)
-                try { map.setMaxPitchPreference(80.0) } catch (e: Throwable) { }
+                // tilted far enough to see the sky over the horizon, like Mapbox. MapLibre's own setting refuses more than 60 degrees, so the
+                // limit is asked of its native part directly; whether that was accepted is shown in the status box
+                tiltNote = liftTilt(map)
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(72.0).build())
+                tiltNote += ", now ${Math.round(map.cameraPosition.tilt)}"
                 // fewer, lighter tiles far from the camera when the map is tilted (the far ones use a lower zoom, so no 3D buildings there, as in Mapbox):
                 // far fewer building tiles to fetch and draw, so the near ones arrive sooner and the map is smoother
                 // (a model that finished loading asks the map for a new frame)
@@ -301,13 +333,13 @@ object MapLibreEngine {
                     overlay.viewHeightPx = view.height
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
-                    try { updateOccluders(map, view, overlay, false) } catch (e: Throwable) { }
                 }
                 map.addOnCameraMoveListener { follow() }
                 map.addOnCameraIdleListener {
                     follow()
                     onStatus(line())
-                    try { updateOccluders(map, view, overlay, true) } catch (e: Throwable) { lastStatus = "occluders: ${e.javaClass.simpleName}" }
+                    // (finding the buildings in front of the landmarks is slow in a big city, so it's only done when the map stops, and only once they draw)
+                    if (overlay.drawing) try { updateOccluders(map, view, overlay, true) } catch (e: Throwable) { lastStatus = "occluders: ${e.javaClass.simpleName}" }
                     val t = map.cameraPosition.target
                     if (t != null && map.cameraPosition.zoom >= 13.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                 }
@@ -315,11 +347,8 @@ object MapLibreEngine {
                     override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { follow() }
                 })
                 map.setStyle(Style.Builder().fromJson(styleJson)) { st ->
-                    try {
-                        // rounded building corners, if this version of MapLibre has the setting (it's reported either way)
-                        (st.getLayer("building-3d") as? FillExtrusionLayer)?.setProperties(PropertyFactory.fillExtrusionRoundedCornerDistance(2.5f))
-                        lastStatus = "style loaded, rounded corners set"
-                    } catch (e: Throwable) { lastStatus = "style loaded, no rounded corners: ${e.javaClass.simpleName}" }
+                    // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
+                    lastStatus = "style loaded"
                     // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
                     try {
                         (st.getLayer("building") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillRoundedCornerDistance(2f))
