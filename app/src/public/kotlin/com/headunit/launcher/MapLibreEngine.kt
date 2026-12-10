@@ -78,7 +78,7 @@ object MapLibreEngine {
         if (!force && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 3000.0) return ""
         hiddenLat = lat; hiddenLon = lon
         val near = ready(ctx).filter { it.footprint != null }
-            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 6000.0 }.sortedBy { it.first }.take(80)
+            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 4000.0 }.sortedBy { it.first }.take(60)
         val sig = near.joinToString(",") { it.second.id }
         if (keepBase && sig == hiddenSig) return ""
         hiddenSig = sig
@@ -156,7 +156,7 @@ object MapLibreEngine {
         val d = view.resources.displayMetrics.density
         val w = view.width.toFloat(); val h = view.height.toFloat()
         if (w <= 0f || h <= 0f) return
-        for (c in overlay.occlusionTargets(tg.latitude, tg.longitude, if (full) 8 else 2, !full)) {
+        for (c in overlay.occlusionTargets(tg.latitude, tg.longitude, if (full) 5 else 2, !full)) {
             val p = map.projection.toScreenLocation(LatLng(c.lat, c.lon))
             if (p.x < -300f * d || p.x > w + 300f * d || p.y < -300f * d || p.y > h + 300f * d) continue
             val r = android.graphics.RectF((p.x - 320f * d).coerceAtLeast(0f), (p.y - 380f * d).coerceAtLeast(0f), (p.x + 320f * d).coerceAtMost(w), (p.y + 260f * d).coerceAtMost(h))

@@ -47,7 +47,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     @Volatile private var cam: Cam? = null
 
     private val models = CopyOnWriteArrayList<Model>()
-    private companion object { const val MAX_IN_MEMORY = 150; const val OCC_Q = 0.02f; const val OCC_RANGE = 400.0; const val OCC_MAX = 150; const val OCC_KEEP = 10 }
+    private companion object { const val MAX_IN_MEMORY = 60; const val OCC_Q = 0.02f; const val OCC_RANGE = 400.0; const val OCC_MAX = 100; const val OCC_KEEP = 10 }
 
     init {
         setEGLContextClientVersion(2)
@@ -120,9 +120,9 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
             val want = ArrayList<Pair<Double, Model>>()
             for (m in models) {
                 val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
-                if (d > 8000.0) { if (m.data != null && !m.evict) { m.evict = true; requestRender() } ; continue }
+                if (d > 5000.0) { if (m.data != null && !m.evict) { m.evict = true; requestRender() } ; continue }
                 if (m.data != null) { inMemory++; continue }
-                if (d <= 4000.0 && !m.loading) want.add(Pair(d, m))
+                if (d <= 3000.0 && !m.loading) want.add(Pair(d, m))
             }
             // nearest first, and never more than MAX_IN_MEMORY models at once (a slow head unit's memory)
             want.sortBy { it.first }
@@ -312,7 +312,7 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
     private inner class Renderer : GLSurfaceView.Renderer {
         private var prog = 0; private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var uMvp = 0; private var uQ = 0; private var uTop = 0; private var uTint = 0; private var uNight = 0; private var uLight = 0; private var uAlpha = 0
         private var w = 1; private var h = 1
-        private val vp = FloatArray(16); private val mv = FloatArray(16); private val tmp = FloatArray(16)
+        private val vp = FloatArray(16); private val mv = FloatArray(16); private val tmp = FloatArray(16); private val tv = FloatArray(4); private val tc = FloatArray(4)
 
         private val vs = """
             precision highp float;
@@ -412,11 +412,20 @@ class LandmarkOverlay(ctx: Context, private val onLoaded: (Int) -> Unit) : GLSur
                 GLES20.glUniform3f(uLight, (lx / ll).toFloat(), (ly / ll).toFloat(), (lz0 / ll).toFloat())
                 GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
                 // (the pieces of drawing that are the same for each model: where it stands, and its buffers)
+                val fy = (1.0 / Math.tan(fov / 2)).toFloat(); val fmax = Math.max(fy, fy / (wp / hp).toFloat())
                 fun place(m: Model): Boolean {
                     val dx = ((m.mx - cx) * worldSize); val dy = ((m.my - cy) * worldSize)
                     if (Math.abs(dx) > reach || Math.abs(dy) > reach) return false
                     // metres to map points at the model's latitude, the same for width, depth and height
                     val ppm = (worldSize / (40075016.686 * Math.cos(Math.toRadians(m.lat)))).toFloat()
+                    // not drawn at all when off the screen, behind the camera, or too small to see (many landmarks in view would otherwise all cost drawing time)
+                    tv[0] = dx.toFloat(); tv[1] = dy.toFloat(); tv[2] = 0f; tv[3] = 1f
+                    Matrix.multiplyMV(tc, 0, vp, 0, tv, 0)
+                    val cw = tc[3]
+                    if (cw <= 0f) return false
+                    val r = Math.max(150f, m.top) * ppm * fmax / cw
+                    if (Math.abs(tc[0] / cw) > 1f + r || Math.abs(tc[1] / cw) > 1f + r) return false
+                    if (m.top < 150f && m.top * ppm * fy / cw < 0.004f) return false
                     System.arraycopy(vp, 0, tmp, 0, 16)
                     Matrix.translateM(tmp, 0, dx.toFloat(), dy.toFloat(), 0f)
                     Matrix.scaleM(tmp, 0, ppm, ppm, ppm)
