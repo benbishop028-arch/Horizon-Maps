@@ -204,17 +204,17 @@ object MapLibreEngine {
 
     @Volatile private var lmOutside: Expression? = null
     /** Where our own 3D buildings are made (west, south, east, north): the map's own are switched off there, so each is drawn once. */
-    @Volatile private var ownArea: DoubleArray? = null
-    private var ownSet: DoubleArray? = null
+    @Volatile private var ownArea: List<DoubleArray> = emptyList()
+    private var ownSet: List<DoubleArray> = emptyList()
 
     /** The map's building filter: its own, less the blocks under landmarks, less our own buildings' area. */
     private fun applyFilters(st: Style) {
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = (l as? FillExtrusionLayer)?.filter }
-        val a = ownArea
-        ownSet = a
-        val own = if (a == null) null else Expression.not(Expression.within(org.maplibre.geojson.Polygon.fromLngLats(listOf(listOf(
+        val areas = ownArea
+        ownSet = areas
+        val own = if (areas.isEmpty()) null else Expression.not(Expression.any(*areas.map { a -> Expression.within(org.maplibre.geojson.Polygon.fromLngLats(listOf(listOf(
             org.maplibre.geojson.Point.fromLngLat(a[0], a[1]), org.maplibre.geojson.Point.fromLngLat(a[2], a[1]), org.maplibre.geojson.Point.fromLngLat(a[2], a[3]),
-            org.maplibre.geojson.Point.fromLngLat(a[0], a[3]), org.maplibre.geojson.Point.fromLngLat(a[0], a[1]))))))
+            org.maplibre.geojson.Point.fromLngLat(a[0], a[3]), org.maplibre.geojson.Point.fromLngLat(a[0], a[1]))))) }.toTypedArray()))
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
         for (id in groups) {
             val f = both(both(baseFilters[id], lmOutside), own) ?: Expression.literal(true)
@@ -372,6 +372,16 @@ object MapLibreEngine {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
                 "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
             }
+            // roads a little wider close in, with softer edges, as Mapbox's are at street level
+            val rid = l.optString("id")
+            if (rid.startsWith("road-") && rid != "road-label" && rid != "road-tunnel" && l.optString("type") == "line") {
+                val w = l.optJSONObject("paint")?.optJSONArray("line-width")
+                if (w != null && w.optString(0) == "interpolate") {
+                    var k = 3
+                    while (k + 1 < w.length()) { val zz = w.optDouble(k); val f = if (zz >= 16.0) 1.25 else if (zz >= 14.0) 1.12 else 1.0; w.put(k + 1, w.optDouble(k + 1) * f); k += 2 }
+                }
+                if (rid.endsWith("-casing")) l.getJSONObject("paint").put("line-blur", z(14, 0, 16, 0.8, 19, 1.6))
+            }
             // fewer labels, as Mapbox's 3D view has: street names only close in, spaced out; district names only from further out
             when (l.optString("id")) {
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14) }
@@ -519,9 +529,9 @@ object MapLibreEngine {
                 // our own buildings' area changed: the map's own are switched off there (only once all its tiles are made)
                 overlay.onBuildings = {
                     main.post {
-                        val a = if (overlay.showBuildings) overlay.buildings.covered else null
+                        val a = if (overlay.showBuildings) listOfNotNull(overlay.buildings.covered, overlay.farBuildings.covered) else emptyList()
                         val old = ownSet
-                        if (!(a == null && old == null) && !(a != null && old != null && a.contentEquals(old))) {
+                        if (a.size != old.size || a.indices.any { !a[it].contentEquals(old[it]) }) {
                             ownArea = a
                             map.getStyle { st -> try { applyFilters(st) } catch (e: Throwable) { lastStatus = "own buildings: ${e.javaClass.simpleName}" } }
                         }

@@ -42,6 +42,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** Our own 3D buildings (the map's are switched off where these are made): see [BuildingTiles]. [onBuildings] is told when the area changes. */
     @Volatile var onBuildings: (() -> Unit)? = null
     val buildings = BuildingTiles(ctx) { onBuildings?.invoke(); requestRender() }
+    /** The distant buildings (plain blocks from the larger tiles, out to about 4.5 km ahead when the map is tilted). */
+    val farBuildings = BuildingTiles(ctx, 13, true) { onBuildings?.invoke(); requestRender() }
+    private val cut = FloatArray(48)
+    private fun mercY(lat: Double) = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat) / 2)) / (2 * Math.PI)
     /** The map's 3D building colours by height (0, 20, 60, 150 m), as the style has them. */
     @Volatile private var bCols = floatArrayOf(0.95f, 0.93f, 0.91f, 0.94f, 0.92f, 0.90f, 0.93f, 0.91f, 0.89f, 0.91f, 0.89f, 0.86f)
     fun setBuildingColours(hex: Array<String>) {
@@ -147,32 +151,39 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             faces = faces.flatMap { f -> val a = half(f[0], f[1]); val b = half(f[1], f[2]); val c = half(f[2], f[0])
                 listOf(intArrayOf(f[0], a, c), intArrayOf(f[1], b, a), intArrayOf(f[2], c, b), intArrayOf(a, b, c)) }
-            // a full, slightly lumpy crown (a perfect ball looks like a lollipop), lit by its real surface
-            val cp = pts.map { pt ->
-                val lump = 1.0 + 0.13 * Math.sin(7.0 * pt[0] + 3.0) * Math.sin(5.0 * pt[1] + 1.0) * Math.sin(6.0 * pt[2] + 2.0)
-                doubleArrayOf(pt[0] * 3.1 * lump, pt[1] * 3.1 * lump, 5.4 + pt[2] * 3.2 * lump)
+            // a full, rounded clump like Mapbox's trees: a main ball with three smaller ones pushed out of it (a single ball looks like a
+            // lollipop), each slightly lumpy and lit by its real surface
+            fun lobe(ox: Double, oy: Double, oz: Double, rr: Double, rz: Double, seed: Double) {
+                val first = v.size / 9
+                val cp = pts.map { pt ->
+                    val lump = 1.0 + 0.12 * Math.sin(7.0 * pt[0] + 3.0 + seed) * Math.sin(5.0 * pt[1] + 1.0 + seed) * Math.sin(6.0 * pt[2] + 2.0)
+                    doubleArrayOf(ox + pt[0] * rr * lump, oy + pt[1] * rr * lump, oz + pt[2] * rz * lump)
+                }
+                val nrm = Array(cp.size) { DoubleArray(3) }
+                for (f in faces) {
+                    val a = cp[f[0]]; val b = cp[f[1]]; val c = cp[f[2]]
+                    val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]; val wx = c[0] - a[0]; val wy = c[1] - a[1]; val wz = c[2] - a[2]
+                    var nx = uy * wz - uz * wy; var ny = uz * wx - ux * wz; var nz = ux * wy - uy * wx
+                    val mx = (a[0] + b[0] + c[0]) / 3 - ox; val my = (a[1] + b[1] + c[1]) / 3 - oy; val mz = (a[2] + b[2] + c[2]) / 3 - oz
+                    if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz }
+                    for (i in f) { nrm[i][0] += nx; nrm[i][1] += ny; nrm[i][2] += nz }
+                }
+                for (i in cp.indices) {
+                    val p = cp[i]; val nn = nrm[i]; val l = Math.sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).coerceAtLeast(1e-9)
+                    // a soft, light green, darker underneath and lower down (where the clump shades itself)
+                    val k = ((0.72 + 0.22 * (pts[i][2] * 0.5 + 0.5)) * (0.9 + 0.1 * Math.min(1.0, (p[2] - 2.5) / 6.0))).toFloat()
+                    v.add(p[0].toFloat()); v.add(p[1].toFloat()); v.add(p[2].toFloat())
+                    v.add((nn[0] / l).toFloat()); v.add((nn[1] / l).toFloat()); v.add((nn[2] / l).toFloat())
+                    v.add(0.55f * k); v.add(0.78f * k); v.add(0.43f * k)
+                }
+                for (f in faces) for (i in f) idx.add((first + i).toShort())
             }
-            val nrm = Array(cp.size) { DoubleArray(3) }
-            for (f in faces) {
-                val a = cp[f[0]]; val b = cp[f[1]]; val c = cp[f[2]]
-                val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]; val wx = c[0] - a[0]; val wy = c[1] - a[1]; val wz = c[2] - a[2]
-                var nx = uy * wz - uz * wy; var ny = uz * wx - ux * wz; var nz = ux * wy - uy * wx
-                // (outward, whichever way the face list winds)
-                val mx = (a[0] + b[0] + c[0]) / 3; val my = (a[1] + b[1] + c[1]) / 3; val mz = (a[2] + b[2] + c[2]) / 3 - 5.4
-                if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz }
-                for (i in f) { nrm[i][0] += nx; nrm[i][1] += ny; nrm[i][2] += nz }
-            }
-            for (i in cp.indices) {
-                val p = cp[i]; val nn = nrm[i]; val l = Math.sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).coerceAtLeast(1e-9)
-                // a soft, light green like Mapbox's trees, darker underneath (where the crown shades itself)
-                val k = (0.74 + 0.26 * (pts[i][2] * 0.5 + 0.5)).toFloat()
-                v.add(p[0].toFloat()); v.add(p[1].toFloat()); v.add(p[2].toFloat())
-                v.add((nn[0] / l).toFloat()); v.add((nn[1] / l).toFloat()); v.add((nn[2] / l).toFloat())
-                v.add(0.55f * k); v.add(0.78f * k); v.add(0.43f * k)
-            }
-            for (f in faces) for (i in f) idx.add(i.toShort())
+            lobe(0.0, 0.0, 5.4, 3.0, 2.9, 0.0)
+            lobe(1.7, 0.5, 4.8, 2.2, 2.1, 1.3)
+            lobe(-1.3, -1.3, 5.0, 2.1, 2.0, 2.6)
+            lobe(0.2, 0.5, 7.3, 2.0, 1.9, 3.9)
             // the trunk: five sides, mostly hidden under the crown
-            val base = pts.size
+            val base = v.size / 9
             for (i in 0 until 5) {
                 val a = 2 * Math.PI * i / 5; val cx = Math.cos(a).toFloat(); val cy = Math.sin(a).toFloat()
                 for (z in floatArrayOf(0f, 3.0f)) { v.add(cx * 0.35f); v.add(cy * 0.35f); v.add(z); v.add(cx); v.add(cy); v.add(0f); v.add(0.46f); v.add(0.37f); v.add(0.29f) }
@@ -207,7 +218,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double) {
         cam = Cam(lat, lon, zoom, bearing, tilt)
-        if (showBuildings) buildings.update(lat, lon, zoom)
+        if (showBuildings) { buildings.update(lat, lon, zoom); farBuildings.update(lat, lon, zoom, bearing, tilt) }
         ensureNear(lat, lon, zoom)
         ensureTrees(lat, lon, zoom)
     }
@@ -230,7 +241,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             try {
                 var n = 0
                 for (e in LandmarkIndex.get(context)) if (known.add(e.id)) { models += Model(e.id, e.lat, e.lon, e.remote); n++ }
-                if (n > 0) { onLoaded(models.size); buildings.landmarksChanged() }
+                if (n > 0) { onLoaded(models.size); buildings.landmarksChanged(); farBuildings.landmarksChanged() }
                 cam?.let { ensureNear(it.lat, it.lon, it.zoom, true) }
             } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmarks: ${e.javaClass.simpleName} ${e.message?.take(60)}" }
         }
@@ -817,15 +828,18 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         for (g in t.gl) GLES20.glDeleteBuffers(2, intArrayOf(g[0], g[1]), 0)
         t.gl.clear(); t.bytes = 0
     }
-    private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0; private var bPass = 0
+    private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0; private var bPass = 0; private var bCut = 0; private var bNcut = 0
     private val bvs = """
         precision highp float;
-        uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light; uniform float u_night; uniform vec3 u_cols[4];
+        uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light; uniform float u_night; uniform vec3 u_cols[4]; uniform float u_pass;
         attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_ext;
-        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out;
+        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy;
         void main() {
           vec3 p = a_pos * u_q;
           gl_Position = u_mvp * vec4(p, 1.0);
+          // (the roof-edge lines a hair nearer than the roof, so they aren't lost in it)
+          if (u_pass < -0.5) gl_Position.z -= 0.0006 * gl_Position.w;
+          v_xy = p.xy;
           float h = a_ext.x * 150.0;
           vec3 c = h < 20.0 ? mix(u_cols[0], u_cols[1], h / 20.0) : (h < 60.0 ? mix(u_cols[1], u_cols[2], (h - 20.0) / 40.0) : mix(u_cols[2], u_cols[3], (h - 60.0) / 90.0));
           // (each building a shade lighter or darker, so a street isn't one flat colour)
@@ -837,16 +851,24 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float dir = mix(1.0 - I, max(1.0 - lum + I, 1.0), l);
           v_wall = abs(a_nrm.z) < 0.5 ? 1.0 : 0.0;
           if (v_wall > 0.5) dir *= clamp(a_ext.y, mix(0.7, 0.98, 1.0 - I), 1.0);
+          // (roofs a touch brighter, and walls turned from the sun a little cooler and bluer, as Mapbox's buildings are by day)
+          if (a_nrm.z > 0.5) dir *= mix(1.035, 1.0, u_night);
           v_col = clamp(c * dir, 0.0, 1.0);
+          v_col = mix(v_col, v_col * vec3(0.93, 0.96, 1.05), (1.0 - l) * v_wall * 0.7 * (1.0 - u_night));
           v_z = p.z;
           // (the ground shade: 0 along the foot of the wall, 1 at its outer edge)
           v_out = a_nrm.z < -0.5 ? 1.0 : 0.0;
         }""".trimIndent()
     private val bfs = """
-        precision mediump float;
-        uniform float u_pass;
-        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out;
+        precision highp float;
+        uniform float u_pass; uniform vec4 u_cut[12]; uniform float u_ncut;
+        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy;
         void main() {
+          // (a distant tile: nothing where a near tile is drawn)
+          for (int i = 0; i < 12; i++) {
+            if (float(i) < u_ncut) { vec4 r = u_cut[i]; if (v_xy.x > r.x && v_xy.x < r.z && v_xy.y > r.y && v_xy.y < r.w) discard; }
+          }
+          if (u_pass < -0.5) { gl_FragColor = vec4(v_col * 0.86, 1.0); return; }
           if (u_pass > 0.0) {
             // the shade on the ground: darkest along the wall, fading out (u_pass is its strength)
             float a = (1.0 - v_out); a = a * a * u_pass;
@@ -964,11 +986,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     bPos = GLES20.glGetAttribLocation(bp, "a_pos"); bNrm = GLES20.glGetAttribLocation(bp, "a_nrm"); bExt = GLES20.glGetAttribLocation(bp, "a_ext")
                     bMvp = GLES20.glGetUniformLocation(bp, "u_mvp"); bQ = GLES20.glGetUniformLocation(bp, "u_q"); bLight = GLES20.glGetUniformLocation(bp, "u_light")
                     bNight = GLES20.glGetUniformLocation(bp, "u_night"); bCol = GLES20.glGetUniformLocation(bp, "u_cols"); bPass = GLES20.glGetUniformLocation(bp, "u_pass")
+                    bCut = GLES20.glGetUniformLocation(bp, "u_cut"); bNcut = GLES20.glGetUniformLocation(bp, "u_ncut")
                     bProg = bp
                 } else { bNote = "buildings: link failed " + (GLES20.glGetProgramInfoLog(bp) ?: "").trim().take(80); GLES20.glDeleteProgram(bp) }
             } else bNote = "buildings: shader failed $initDetail"
             if (bv0 != 0) GLES20.glDeleteShader(bv0); if (bf0 != 0) GLES20.glDeleteShader(bf0)
-            buildings.contextReset()
+            buildings.contextReset(); farBuildings.contextReset()
             // the soft ground shadows' own program (without it there are just no shadows)
             sProg = 0; shadowVbo = 0
             val sv0 = shader(GLES20.GL_VERTEX_SHADER, svs); val sf0 = shader(GLES20.GL_FRAGMENT_SHADER, sfs)
@@ -1007,8 +1030,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (tProg != 0) GLES20.glDeleteProgram(tProg)
             if (sProg != 0) GLES20.glDeleteProgram(sProg)
             if (bProg != 0) GLES20.glDeleteProgram(bProg)
-            for (t in buildings.tiles.values) freeTile(t)
-            while (true) { val t = buildings.gone.poll() ?: break; freeTile(t) }
+            for (mgr in arrayOf(buildings, farBuildings)) {
+                for (t in mgr.tiles.values) freeTile(t)
+                while (true) { val t = mgr.gone.poll() ?: break; freeTile(t) }
+            }
         } catch (e: Throwable) { }
         prog = 0; tProg = 0; sProg = 0; bProg = 0; shadowVbo = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
     }
@@ -1084,11 +1109,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             m.far = null; m.farCount = 0; m.evictFar = false
         }
         // our own buildings let go (the map moved away from them): free their buffers
-        while (true) { val t = buildings.gone.poll() ?: break; freeTile(t) }
+        for (mgr in arrayOf(buildings, farBuildings)) while (true) { val t = mgr.gone.poll() ?: break; freeTile(t) }
         // trees fade in close up, with the map's 3D buildings
         val tt = Math.min(1.0, Math.max(0.0, (zoom - 14.6) / 0.6))
         val treeAlpha = if (tProg != 0 && treeN > 0) (tt * tt * (3 - 2 * tt)).toFloat() else 0f
-        val bOn = showBuildings && bProg != 0 && zoom >= 14.1 && buildings.tiles.isNotEmpty()
+        val bOn = showBuildings && bProg != 0 && zoom >= 14.1 && (buildings.tiles.isNotEmpty() || farBuildings.tiles.isNotEmpty())
         if (prog == 0 || ((!showLandmarks || models.isEmpty() || alpha <= 0.01f) && (!showTrees || treeAlpha <= 0.01f) && !bOn)) {
             drawnLast = 0; earlyExit = if (prog == 0) "no program" else if (models.isEmpty()) "no models" else "zoom ${"%.2f".format(java.util.Locale.US, zoom)} too far out"
             if (prog != 0) drawMode = if (alpha <= 0.01f) "zoom in to see them" else drawMode; return
@@ -1374,43 +1399,48 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniform3fv(bCol, 4, bCols, 0)
             GLES20.glEnableVertexAttribArray(bPos); GLES20.glEnableVertexAttribArray(bNrm); GLES20.glEnableVertexAttribArray(bExt)
             var n = 0; var uploads = 0
-            val shown = ArrayList<BuildingTiles.Tile>()
-            for (t in buildings.tiles.values) {
-                if (t.dead) continue
-                val mesh = t.mesh
-                // onto the graphics chip (at most two a frame, so a burst of tiles doesn't stall the map)
-                if (mesh != null && uploads < 2) {
-                    freeTile(t)
-                    for (c in mesh.chunks) {
-                        val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
-                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0])
-                        val vb = ByteBuffer.allocateDirect(c.nVerts * BuildingMesh.STRIDE).order(ByteOrder.nativeOrder()); vb.put(c.verts, 0, c.nVerts * BuildingMesh.STRIDE); vb.position(0)
-                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, c.nVerts * BuildingMesh.STRIDE, vb, GLES20.GL_STATIC_DRAW)
-                        // (solid triangles first, then the ground shade's, in one buffer)
-                        val ib = ByteBuffer.allocateDirect((c.nSolid + c.nShade) * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
-                        ib.put(c.solid, 0, c.nSolid); ib.put(c.shade, 0, c.nShade); ib.position(0)
-                        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1])
-                        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, (c.nSolid + c.nShade) * 2, ib, GLES20.GL_STATIC_DRAW)
-                        t.gl.add(intArrayOf(ids[0], ids[1], c.nSolid, c.nShade))
-                        t.bytes += c.nVerts * BuildingMesh.STRIDE.toLong() + (c.nSolid + c.nShade) * 2L
+            val shown = ArrayList<BuildingTiles.Tile>(); val shownFar = ArrayList<BuildingTiles.Tile>()
+            fun prep(mgr: BuildingTiles, out: ArrayList<BuildingTiles.Tile>) {
+                for (t in mgr.tiles.values) {
+                    if (t.dead) continue
+                    val mesh = t.mesh
+                    // onto the graphics chip (at most two a frame, so a burst of tiles doesn't stall the map)
+                    if (mesh != null && uploads < 2) {
+                        freeTile(t)
+                        for (c in mesh.chunks) {
+                            val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
+                            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0])
+                            val vb = ByteBuffer.allocateDirect(c.nVerts * BuildingMesh.STRIDE).order(ByteOrder.nativeOrder()); vb.put(c.verts, 0, c.nVerts * BuildingMesh.STRIDE); vb.position(0)
+                            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, c.nVerts * BuildingMesh.STRIDE, vb, GLES20.GL_STATIC_DRAW)
+                            // (solid triangles first, then the ground shade's, then the roof-edge lines, in one buffer)
+                            val total = c.nSolid + c.nShade + c.nLines
+                            val ib = ByteBuffer.allocateDirect(total * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+                            ib.put(c.solid, 0, c.nSolid); ib.put(c.shade, 0, c.nShade); ib.put(c.lines, 0, c.nLines); ib.position(0)
+                            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1])
+                            GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, total * 2, ib, GLES20.GL_STATIC_DRAW)
+                            t.gl.add(intArrayOf(ids[0], ids[1], c.nSolid, c.nShade, c.nLines))
+                            t.bytes += c.nVerts * BuildingMesh.STRIDE.toLong() + total * 2L
+                        }
+                        t.buildings = mesh.buildings
+                        if (t.mesh === mesh) t.mesh = null
+                        if (t.shownAt == 0L) t.shownAt = now
+                        uploads++
+                        if (mgr.tiles.values.any { it.mesh != null }) requestRender()
                     }
-                    t.buildings = mesh.buildings
-                    if (t.mesh === mesh) t.mesh = null
-                    if (t.shownAt == 0L) t.shownAt = now
-                    uploads++
-                    if (buildings.tiles.values.any { it.mesh != null }) requestRender()
+                    if (t.gl.isEmpty()) continue
+                    anchor(t.lat, t.lon)
+                    // (not drawn if the whole tile is well off the screen)
+                    val w = mv[15]
+                    val half = 40075016.686 * Math.cos(Math.toRadians(t.lat)) / (1 shl mgr.Z) * 0.86
+                    if (w > 0f) {
+                        val ppmT = worldSize / (40075016.686 * Math.cos(Math.toRadians(t.lat)))
+                        val r = (half * ppmT * fmax / w).toFloat()
+                        if (w > half * ppmT && (Math.abs(mv[12] / w) > 1f + r || Math.abs(mv[13] / w) > 1f + r)) continue
+                    }
+                    out.add(t)
                 }
-                if (t.gl.isEmpty()) continue
-                anchor(t.lat, t.lon)
-                // (not drawn if the whole tile is well off the screen)
-                val w = mv[15]
-                if (w > 0f) {
-                    val ppmT = worldSize / (40075016.686 * Math.cos(Math.toRadians(t.lat)))
-                    val r = (1300.0 * ppmT * fmax / w).toFloat()
-                    if (w > 1300.0 * ppmT && (Math.abs(mv[12] / w) > 1f + r || Math.abs(mv[13] / w) > 1f + r)) continue
-                }
-                shown.add(t)
             }
+            prep(buildings, shown); prep(farBuildings, shownFar)
             fun tileMatrix(t: BuildingTiles.Tile) {
                 anchor(t.lat, t.lon)
                 val grow = Math.min(1f, (now - t.shownAt) / 700f)
@@ -1426,12 +1456,42 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 GLES20.glVertexAttribPointer(bExt, 3, GLES20.GL_UNSIGNED_BYTE, true, BuildingMesh.STRIDE, 9)
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, g[1])
             }
-            // the buildings (colour and depth)...
-            GLES20.glUniform1f(bPass, 0f)
+            // the buildings near (colour and depth)...
+            GLES20.glUniform1f(bPass, 0f); GLES20.glUniform1f(bNcut, 0f)
             for (t in shown) {
                 tileMatrix(t)
                 for (g in t.gl) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[2], GLES20.GL_UNSIGNED_SHORT, 0) }
                 n++
+            }
+            // ...the distant ones (plain blocks), left out where a near tile is drawn (so each building is drawn once)
+            if (shownFar.isNotEmpty()) {
+                for (t in shownFar) {
+                    val kx = 40075016.686 * Math.cos(Math.toRadians(t.lat))
+                    val cxw = (t.lon + 180.0) / 360.0; val cyw = mercY(t.lat)
+                    var k = 0
+                    for (nt in shown) {
+                        if (k >= 12) break
+                        cut[4 * k] = ((nt.w + 180.0) / 360.0 - cxw).times(kx).toFloat(); cut[4 * k + 1] = ((mercY(nt.n) - cyw) * kx).toFloat()
+                        cut[4 * k + 2] = ((nt.e + 180.0) / 360.0 - cxw).times(kx).toFloat(); cut[4 * k + 3] = ((mercY(nt.s) - cyw) * kx).toFloat()
+                        k++
+                    }
+                    GLES20.glUniform4fv(bCut, 12, cut, 0); GLES20.glUniform1f(bNcut, k.toFloat())
+                    tileMatrix(t)
+                    for (g in t.gl) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[2], GLES20.GL_UNSIGNED_SHORT, 0) }
+                    n++
+                }
+                GLES20.glUniform1f(bNcut, 0f)
+            }
+            // ...a faint line along the near roofs' edges...
+            if (shown.isNotEmpty()) {
+                GLES20.glUniform1f(bPass, -1f)
+                GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+                GLES20.glLineWidth(Math.max(1f, context.resources.displayMetrics.density * 0.6f))
+                for (t in shown) {
+                    tileMatrix(t)
+                    for (g in t.gl) if (g[4] > 0) { bind(g); GLES20.glDrawElements(GLES20.GL_LINES, g[4], GLES20.GL_UNSIGNED_SHORT, (g[2] + g[3]) * 2) }
+                }
+                GLES20.glLineWidth(1f)
             }
             // ...then the soft shade on the ground around them (blended, not written to the depth, hidden by buildings in front)
             if (shown.isNotEmpty()) {
@@ -1441,8 +1501,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     tileMatrix(t)
                     for (g in t.gl) if (g[3] > 0) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[3], GLES20.GL_UNSIGNED_SHORT, g[2] * 2) }
                 }
-                GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
             }
+            GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
             GLES20.glDisableVertexAttribArray(bPos); GLES20.glDisableVertexAttribArray(bNrm); GLES20.glDisableVertexAttribArray(bExt)
             GLES20.glUseProgram(prog)
@@ -1482,7 +1542,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
         // (keep drawing frames while something is fading in)
         if (fading) requestRender()
-        if (frames % 30 == 0) why = buildings.status() + ", $bDrawnLast drawn" + (if (bNote.isNotEmpty()) "; $bNote" else "") + "\n" + (if (treeNote.isNotEmpty()) "$treeNote" + (if (areaOccN > 0) ", buildings in front hide them" else ", nothing hides them yet") +
+        if (frames % 30 == 0) why = buildings.status() + ", $bDrawnLast drawn; far: " + farBuildings.status() + (if (bNote.isNotEmpty()) "; $bNote" else "") + "\n" + (if (treeNote.isNotEmpty()) "$treeNote" + (if (areaOccN > 0) ", buildings in front hide them" else ", nothing hides them yet") +
             (if (OsmScenery.lastError.isNotEmpty()) "; tree data failed: ${OsmScenery.lastError}" else "") + "\n" else "") +
             "landmarks: ${models.count { it.data != null }} full, ${models.count { it.data == null && it.far != null }} distant; " + "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
         drawnLast = if (alpha < 0.98f) drawn / 2 else drawn

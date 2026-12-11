@@ -115,7 +115,7 @@ object OsmScenery {
             "(nwr[\"natural\"~\"^(wood|scrub)$\"]($bb);nwr[\"landuse\"=\"forest\"]($bb);nwr[\"leisure\"~\"^(park|garden|nature_reserve|common)$\"]($bb);)->.w;" +
             "(way(around.l:25)[\"building:part\"];way.l;)->.g;" +
             ".t out skel qt;.r out tags geom qt;.l out tags center qt;.w out tags geom qt;.g out tags geom qt;"
-        val els = try { Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2) } catch (e: Throwable) { lastError = (e.message ?: e.javaClass.simpleName).take(80); throw e }
+        val els = try { Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 4) } catch (e: Throwable) { lastError = (e.message ?: e.javaClass.simpleName).take(80); throw e }
         lastError = ""
         val trees = JSONArray(); val lms = JSONArray()
         // green areas are gathered first and filled afterwards, all at an even spacing chosen so the whole square stays under

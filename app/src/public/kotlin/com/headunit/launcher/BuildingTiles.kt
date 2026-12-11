@@ -16,13 +16,11 @@ import org.json.JSONObject
  * are put on the graphics chip and drawn by [LandmarkLayer]. Inside [covered] the map's own buildings are switched off, so each
  * building is drawn once, by us, in the same depth as the landmarks and trees.
  */
-class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
+class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = false, private val onChanged: () -> Unit) {
     private val context = ctx.applicationContext
 
-    class Tile(val x: Int, val y: Int) {
-        val key = "$Z/$x/$y"
-        /** The tile's middle: the shape is in metres around it. */
-        val lat = tileLat(y + 0.5); val lon = tileLon(x + 0.5)
+    /** One map tile; [lat], [lon]: its middle (the shape is in metres around it); [w], [s], [e], [n]: its edges. */
+    class Tile(val x: Int, val y: Int, val key: String, val lat: Double, val lon: Double, val w: Double, val s: Double, val e: Double, val n: Double) {
         @Volatile var mesh: BuildingMesh.Mesh? = null    // made, waiting to go onto the graphics chip
         @Volatile var built = false
         @Volatile var dead = false
@@ -49,9 +47,7 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
     private val work = Executors.newSingleThreadExecutor { r -> Thread(r, "buildings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "buildings-net").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
-    companion object {
-        const val Z = 14
-        private const val MAX_FILES = 400
+    companion object { private const val MAX_FILES = 400 }
         fun tileLon(x: Double) = x / (1 shl Z) * 360.0 - 180.0
         fun tileLat(y: Double): Double { val n = Math.PI - 2.0 * Math.PI * y / (1 shl Z); return Math.toDegrees(Math.atan(Math.sinh(n))) }
         fun tileX(lon: Double) = (lon + 180.0) / 360.0 * (1 shl Z)
@@ -62,15 +58,26 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
      * The map moved: works out the tiles wanted around [lat], [lon] (a square of them reaching about 2 km when zoomed out, 1 km close up;
      * at most 4 x 4) and asks for any not made yet. Cheap when nothing changed (called for every camera move).
      */
-    fun update(lat: Double, lon: Double, zoom: Double) {
+    fun update(lat: Double, lon: Double, zoom: Double, bearing: Double = 0.0, tilt: Double = 0.0) {
         if (zoom < 13.5) return
-        val reach = if (zoom <= 15.0) 1500.0 else if (zoom >= 16.5) 900.0 else 1500.0 - (zoom - 15.0) * 400.0
         val mPerTile = 40075016.686 * Math.cos(Math.toRadians(lat)) / (1 shl Z)
-        val fx = tileX(lon); val fy = tileY(lat); val d = reach / mPerTile
+        val reach: Double; var fx = tileX(lon); var fy = tileY(lat); val side: Int
+        if (far) {
+            // the distant buildings: only when the map is tilted (looking towards the horizon), two by two of the larger tiles, centred 2 km
+            // ahead in the direction the map faces
+            if (tilt < 35.0 || zoom < 14.0) { if (wanted != null && wanted!!.isNotEmpty()) { wanted = IntArray(0); work.execute { refresh() } }; return }
+            val b = Math.toRadians(bearing)
+            fx += Math.sin(b) * 2000.0 / mPerTile; fy -= Math.cos(b) * 2000.0 / mPerTile
+            reach = 2500.0; side = 2
+        } else {
+            reach = if (zoom <= 15.0) 1500.0 else if (zoom >= 16.5) 900.0 else 1500.0 - (zoom - 15.0) * 400.0
+            side = 3
+        }
+        val d = reach / mPerTile
         var x0 = Math.floor(fx - d).toInt(); var x1 = Math.floor(fx + d).toInt(); var y0 = Math.floor(fy - d).toInt(); var y1 = Math.floor(fy + d).toInt()
         // (at most 3 a side, kept around the centre: a tile in the middle of a big city holds 10,000 buildings or more)
-        while (x1 - x0 >= 3) { if (fx - x0 > x1 + 1 - fx) x0++ else x1-- }
-        while (y1 - y0 >= 3) { if (fy - y0 > y1 + 1 - fy) y0++ else y1-- }
+        while (x1 - x0 >= side) { if (fx - x0 > x1 + 1 - fx) x0++ else x1-- }
+        while (y1 - y0 >= side) { if (fy - y0 > y1 + 1 - fy) y0++ else y1-- }
         val w = intArrayOf(x0, y0, x1, y1)
         val old = wanted
         if (old != null && old.contentEquals(w)) return
@@ -90,6 +97,11 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
 
     private fun refresh() {
         val w = wanted ?: return
+        if (w.isEmpty()) {
+            for (t in tiles.values) { t.dead = true; tiles.remove(t.key); gone.add(t) }
+            if (covered != null) { covered = null; coveredT = null; onChanged() }
+            return
+        }
         // keep what is wanted, and the area where the map's own buildings are off until the new area is ready (so nothing goes missing
         // in between); let the rest go (they stay on the unit's storage, so coming back is quick)
         val c = coveredT
@@ -98,7 +110,7 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
         val cx = (w[0] + w[2]) / 2.0; val cy = (w[1] + w[3]) / 2.0
         val need = ArrayList<Tile>()
         for (x in w[0]..w[2]) for (y in w[1]..w[3]) {
-            val t = tiles.getOrPut("$Z/$x/$y") { Tile(x, y) }
+            val t = tiles.getOrPut("$Z/$x/$y") { Tile(x, y, "$Z/$x/$y", tileLat(y + 0.5), tileLon(x + 0.5), tileLon(x.toDouble()), tileLat(y + 1.0), tileLon(x + 1.0), tileLat(y.toDouble())) }
             if (!t.built && !t.busy) need.add(t)
         }
         need.sortBy { (it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy) }
@@ -108,6 +120,7 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
 
     private fun checkCovered() {
         val w = wanted ?: return
+        if (w.isEmpty()) return
         for (x in w[0]..w[2]) for (y in w[1]..w[3]) if (tiles["$Z/$x/$y"]?.built != true) return
         val c = doubleArrayOf(tileLon(w[0].toDouble()), tileLat(w[3] + 1.0), tileLon(w[2] + 1.0), tileLat(w[1].toDouble()))
         val old = covered
@@ -145,7 +158,7 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
             val unit = 40075016.686 * Math.cos(Math.toRadians(t.lat)) / (1 shl Z) / extent
             val sig = sigFor(t)
             val skip = landmarkSkip(t, unit, extent)
-            val m = BuildingMesh.build(blds, extent, unit, skip)
+            val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0)
             t.lmSig = sig
             t.mesh = m; t.built = true
             f.setLastModified(System.currentTimeMillis())

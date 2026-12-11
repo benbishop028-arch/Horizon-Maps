@@ -16,7 +16,7 @@ object BuildingMesh {
     const val Q = 0.05
 
     /** Part of a tile's shapes (at most 65,535 corners, so 16-bit numbers can name them): corners, then the solid triangles and the ground-shade ones. */
-    class Chunk(val verts: ByteArray, val nVerts: Int, val solid: ShortArray, val nSolid: Int, val shade: ShortArray, val nShade: Int)
+    class Chunk(val verts: ByteArray, val nVerts: Int, val solid: ShortArray, val nSolid: Int, val shade: ShortArray, val nShade: Int, val lines: ShortArray, val nLines: Int)
     class Mesh(val chunks: List<Chunk>, val buildings: Int)
 
     // ---------- reading a vector tile (Mapbox Vector Tile, protocol buffers) ----------
@@ -216,12 +216,14 @@ object BuildingMesh {
      * soft shade on the ground around it (drawn in a second pass, see [Chunk.nSolid]). Corners have one normal each (blended between the
      * walls they join), so the light runs smoothly round a rounded corner.
      */
-    fun build(blds: List<Bld>, extent: Int, unit: Double, skip: (DoubleArray) -> Boolean): Mesh {
+    fun build(blds: List<Bld>, extent: Int, unit: Double, skip: (DoubleArray) -> Boolean, simple: Boolean = false, minArea: Double = 0.0): Mesh {
+        // [simple]: for buildings far away (plain blocks: no rounding, no shade, no outline; buildings under [minArea] square metres left out)
         val half = extent / 2.0
+        val K = if (simple) 3 else 4   // corners stored per outline corner
         val eW = extent * unit / 2 - 0.01
         val chunks = ArrayList<Chunk>()
-        var v = ByteBuf(); var solid = ShortBuf(); var shade = ShortBuf()
-        fun close() { if (v.n > 0) chunks.add(Chunk(v.b, v.n, solid.a, solid.n, shade.a, shade.n)); v = ByteBuf(); solid = ShortBuf(); shade = ShortBuf() }
+        var v = ByteBuf(); var solid = ShortBuf(); var shade = ShortBuf(); var lines = ShortBuf()
+        fun close() { if (v.n > 0) chunks.add(Chunk(v.b, v.n, solid.a, solid.n, shade.a, shade.n, lines.a, lines.n)); v = ByteBuf(); solid = ShortBuf(); shade = ShortBuf(); lines = ShortBuf() }
         var nb = 0
         for (b in blds) {
             val rings = ArrayList<DoubleArray>(b.rings.size)
@@ -232,6 +234,7 @@ object BuildingMesh {
                 rings.add(dedupe(c) ?: if (k == 0) break else continue)
             }
             if (rings.isEmpty()) continue
+            if (minArea > 0.0 && Math.abs(areaD(rings[0])) < minArea) continue
             if (skip(rings[0])) continue
             val top = b.height; val base = b.base
             val hc = (Math.min(top, 150.0) / 150.0 * 255).toInt()
@@ -240,14 +243,14 @@ object BuildingMesh {
             // (a building cut by the tile's edge goes on in the next tile: no rounding or rounded top there, so the two halves meet)
             var cut = false
             for (r in rings) for (i in 0 until r.size / 2) if (Math.abs(r[2 * i]) >= eW || Math.abs(r[2 * i + 1]) >= eW) cut = true
-            val ents = rings.mapIndexed { k, r -> corners(r, k == 0, !cut) }
+            val ents = rings.mapIndexed { k, r -> corners(r, k == 0, !cut && !simple) }
             var minEdge = Double.MAX_VALUE
             for (e in ents) for (i in 0 until e.size / 4) { val j = (i + 1) % (e.size / 4); val d = Math.hypot(e[4 * j] - e[4 * i], e[4 * j + 1] - e[4 * i + 1]); if (d > 0.05) minEdge = Math.min(minEdge, d) }
-            val bev = if (cut) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.2 * (top - base), 0.3 * minEdge)))
-            val shadeW = if (base > 0.0) 0.0 else Math.min(4.0, Math.max(1.5, 0.25 * top))
+            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.2 * (top - base), 0.3 * minEdge)))
+            val shadeW = if (base > 0.0 || simple) 0.0 else Math.min(4.0, Math.max(1.5, 0.25 * top))
             val total = ents.sumOf { it.size / 4 }
-            if (total * 4 > 65000) continue   // (a single enormous outline: left to the map)
-            if (v.n + total * 4 > 65535) close()
+            if (total * K > 65000) continue   // (a single enormous outline: left to the map)
+            if (v.n + total * K > 65535) close()
             val start = v.n
             // per corner: foot of the wall, top of the wall (below the rounded edge), the roof's edge (set in by the rounding), the shade's outer edge
             for (e in ents) for (i in 0 until e.size / 4) {
@@ -255,7 +258,7 @@ object BuildingMesh {
                 v.put(x, y, base, nx, ny, 0.0, hc, gBot, tone)
                 v.put(x, y, top - bev, nx, ny, 0.0, hc, gTop, tone)
                 v.put(x - nx * bev, y - ny * bev, top, 0.0, 0.0, 1.0, hc, 255, tone)
-                v.put(x + nx * shadeW, y + ny * shadeW, base, 0.0, 0.0, -1.0, hc, 0, tone)
+                if (!simple) v.put(x + nx * shadeW, y + ny * shadeW, base, 0.0, 0.0, -1.0, hc, 0, tone)
             }
             var off = 0
             for (e in ents) {
@@ -263,7 +266,7 @@ object BuildingMesh {
                 for (i in 0 until n) {
                     val j = (i + 1) % n
                     val ax = e[4 * i]; val ay = e[4 * i + 1]; val bx = e[4 * j]; val by = e[4 * j + 1]
-                    val a0 = start + 4 * (off + i); val b0 = start + 4 * (off + j)
+                    val a0 = start + K * (off + i); val b0 = start + K * (off + j)
                     val onEdge = (ax <= -eW && bx <= -eW) || (ax >= eW && bx >= eW) || (ay <= -eW && by <= -eW) || (ay >= eW && by >= eW)
                     val long = Math.hypot(bx - ax, by - ay) >= 0.05
                     if (!onEdge && long) {
@@ -273,6 +276,8 @@ object BuildingMesh {
                     }
                     // the shade on the ground (also across a sharp corner's gap, where the two corners stand at the same place)
                     if (shadeW > 0.0 && !onEdge) { shade.tri(a0, b0, b0 + 3); shade.tri(a0, b0 + 3, a0 + 3) }
+                    // a faint line along the roof's edge (helps the buildings read apart from a distance, as Mapbox's do)
+                    if (!simple && !onEdge && long) lines.pair(a0 + 2, b0 + 2)
                 }
                 off += n
             }
@@ -285,7 +290,7 @@ object BuildingMesh {
             }
             val tri = Earcut.triangulate(flat, holes.toIntArray())
             var t = 0
-            while (t + 2 < tri.size) { solid.tri(start + 4 * tri[t] + 2, start + 4 * tri[t + 1] + 2, start + 4 * tri[t + 2] + 2); t += 3 }
+            while (t + 2 < tri.size) { solid.tri(start + K * tri[t] + 2, start + K * tri[t + 1] + 2, start + K * tri[t + 2] + 2); t += 3 }
             nb++
         }
         close()
@@ -365,6 +370,7 @@ object BuildingMesh {
     }
     private class ShortBuf {
         var a = ShortArray(4096); var n = 0
+        fun pair(x: Int, y: Int) { if (n + 2 > a.size) a = a.copyOf(a.size * 2); a[n++] = x.toShort(); a[n++] = y.toShort() }
         fun tri(x: Int, y: Int, z: Int) { if (n + 3 > a.size) a = a.copyOf(a.size * 2); a[n++] = x.toShort(); a[n++] = y.toShort(); a[n++] = z.toShort() }
     }
 }
