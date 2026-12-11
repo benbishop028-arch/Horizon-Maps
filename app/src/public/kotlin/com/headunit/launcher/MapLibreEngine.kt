@@ -80,6 +80,8 @@ object MapLibreEngine {
 
     /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
     private val DAY_BUILDING = arrayOf("#F2EEE9", "#EFEAE5", "#EDE8E3", "#E7E2DC")
+    // night: measured from Mapbox's own map, whose towers are a lighter, bluer slate (about #5A667E) than ours were (#424759), getting lighter with height
+    private val NIGHT_BUILDING = arrayOf("#363C52", "#3D4562", "#4A5474", "#586484")
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
@@ -239,7 +241,7 @@ object MapLibreEngine {
                 // solid, not see-through (Mapbox's are solid; 90 to 96 percent made overlapping buildings show through each other, and is slower to draw)
                 l.getJSONObject("paint").put("fill-extrusion-opacity", 1.0)
                 l.getJSONObject("paint").getJSONArray("fill-extrusion-height").let { it.put(3, 14.1); it.put(5, 15.1) }
-                if (!dark) { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); for (k in 0 until 4) col.put(4 + 2 * k, DAY_BUILDING[k]) }
+                run { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); val set = if (dark) NIGHT_BUILDING else DAY_BUILDING; for (k in 0 until 4) col.put(4 + 2 * k, set[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
                 val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))
                     .put("minzoom", 15.3)

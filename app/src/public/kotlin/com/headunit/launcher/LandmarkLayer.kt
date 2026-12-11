@@ -47,6 +47,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var why = ""
     @Volatile private var lastEx = ""      // the last problem thrown while drawing (class, message, where)
     @Volatile private var completed = 0    // frames in which the drawing ran to its end
+    @Volatile private var nInit = 0; @Volatile private var nLost = 0; @Volatile private var nDeinit = 0
     @Volatile private var earlyExit = ""   // why the last frame stopped early, if it did
     /** True once the landmarks can be drawn (the map's work for them, such as finding the buildings in front, is skipped until then). */
     val drawing: Boolean get() = prog != 0
@@ -54,7 +55,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     fun diag(): String = "layer $layerState, $initState" + (if (initTries > 1) " (try $initTries)" else "") + ", frames $frames, drawn $drawnLast" +
         (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "") +
         (if (given.isNotEmpty()) "\nmap gives: $given" else "") + (if (why.isNotEmpty()) "\n$why" else "") +
-        "\nprogram ${if (prog != 0) "ok" else "none"}, ran to the end $completed of $frames frames" + (if (earlyExit.isNotEmpty()) ", stopped early: $earlyExit" else "") +
+        "\nprogram ${if (prog != 0) "ok" else "none"} (made $nInit, map said lost $nLost, removed $nDeinit), ran to the end $completed of $frames frames" + (if (earlyExit.isNotEmpty()) ", stopped early: $earlyExit" else "") +
         (if (lastEx.isNotEmpty()) "\nerror: $lastEx" else "")
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
@@ -400,7 +401,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     /** MapLibre: the layer was added (its drawing context is current). */
     fun nativeInit() {
-        initTries++; lastTryFrame = frames
+        initTries++; nInit++; lastTryFrame = frames
         try {
             prog = 0
             for (m in models) { m.vbo = 0; m.occVbo = 0; m.occVboVer = -1 }
@@ -420,12 +421,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     /** MapLibre: its drawing context was lost (the buffers went with it; the models in memory are uploaded again). */
     fun nativeContextLost() {
+        nLost++
         prog = 0
         for (m in models) { m.vbo = 0; m.occVbo = 0; m.occVboVer = -1 }
     }
 
     /** MapLibre: the layer is being removed (its drawing context is current). */
     fun nativeDeinit() {
+        nDeinit++
         try {
             for (m in models) {
                 if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
@@ -444,7 +447,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         frames++
         // set up (again) from inside a drawing call, where the map's drawing context is surely current: MapLibre may announce the layer
         // before that, and a failed set-up is retried a few times, a second apart, rather than every frame (which would slow the map)
-        if (prog == 0 && frames - lastTryFrame >= 60) nativeInit()
+        // (straight away if the last set-up worked and the program was dropped since: the map may only be re-making its drawing state)
+        if (prog == 0 && frames - lastTryFrame >= (if (initState == "ready") 3 else 60)) nativeInit()
         try { draw(p) } catch (e: Throwable) {
             drawMode = "draw ${e.javaClass.simpleName}"
             val at = e.stackTrace.firstOrNull { it.className.contains("headunit") }
