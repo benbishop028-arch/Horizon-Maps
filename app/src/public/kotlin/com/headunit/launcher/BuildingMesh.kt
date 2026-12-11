@@ -15,7 +15,9 @@ object BuildingMesh {
     const val STRIDE = 12
     const val Q = 0.05
 
-    class Mesh(val verts: ByteArray, val nVerts: Int, val index: IntArray, val nIndex: Int, val buildings: Int)
+    /** Part of a tile's shapes (at most 65,535 corners, so 16-bit numbers can name them): corners, then the solid triangles and the ground-shade ones. */
+    class Chunk(val verts: ByteArray, val nVerts: Int, val solid: ShortArray, val nSolid: Int, val shade: ShortArray, val nShade: Int)
+    class Mesh(val chunks: List<Chunk>, val buildings: Int)
 
     // ---------- reading a vector tile (Mapbox Vector Tile, protocol buffers) ----------
 
@@ -207,19 +209,25 @@ object BuildingMesh {
     }
 
     /**
-     * The tile's buildings as one shape, in metres around the tile's middle (x east, y south, z up). [unit]: metres per tile unit.
+     * The tile's buildings as shapes, in metres around the tile's middle (x east, y south, z up). [unit]: metres per tile unit.
      * [skip]: buildings to leave out (a landmark's own block: the model stands there instead); it gets the outer ring in metres.
+     *
+     * Like Mapbox's: the upright corners are rounded, the top edge is rounded over onto the roof, and each building on the ground has a
+     * soft shade on the ground around it (drawn in a second pass, see [Chunk.nSolid]). Corners have one normal each (blended between the
+     * walls they join), so the light runs smoothly round a rounded corner.
      */
     fun build(blds: List<Bld>, extent: Int, unit: Double, skip: (DoubleArray) -> Boolean): Mesh {
         val half = extent / 2.0
-        val v = ByteBuf(); val idx = IntBuf()
+        val eW = extent * unit / 2 - 0.01
+        val chunks = ArrayList<Chunk>()
+        var v = ByteBuf(); var solid = ShortBuf(); var shade = ShortBuf()
+        fun close() { if (v.n > 0) chunks.add(Chunk(v.b, v.n, solid.a, solid.n, shade.a, shade.n)); v = ByteBuf(); solid = ShortBuf(); shade = ShortBuf() }
         var nb = 0
         for (b in blds) {
             val rings = ArrayList<DoubleArray>(b.rings.size)
             for ((k, r) in b.rings.withIndex()) {
                 val c = clip(r, extent)
                 if (c == null) { if (k == 0) break else continue }
-                // to metres around the tile's middle
                 for (i in 0 until c.size / 2) { c[2 * i] = (c[2 * i] - half) * unit; c[2 * i + 1] = (c[2 * i + 1] - half) * unit }
                 rings.add(dedupe(c) ?: if (k == 0) break else continue)
             }
@@ -227,39 +235,101 @@ object BuildingMesh {
             if (skip(rings[0])) continue
             val top = b.height; val base = b.base
             val hc = (Math.min(top, 150.0) / 150.0 * 255).toInt()
-            // (each building a shade lighter or darker, by where it stands, so a street of them isn't one flat colour)
             val tone = ((rings[0][0] * 7.31 + rings[0][1] * 3.17).let { Math.abs(it * 1000.0).toLong() } % 256).toInt()
             val gTop = grad(1.0 + base, top); val gBot = grad(base, top)
-            val eW = extent * unit / 2 - 0.01
-            for ((k, r) in rings.withIndex()) {
-                val n = r.size / 2
-                val a = areaD(r)
-                val s = if ((k == 0) == (a > 0)) 1.0 else -1.0
+            // (a building cut by the tile's edge goes on in the next tile: no rounding or rounded top there, so the two halves meet)
+            var cut = false
+            for (r in rings) for (i in 0 until r.size / 2) if (Math.abs(r[2 * i]) >= eW || Math.abs(r[2 * i + 1]) >= eW) cut = true
+            val ents = rings.mapIndexed { k, r -> corners(r, k == 0, !cut) }
+            var minEdge = Double.MAX_VALUE
+            for (e in ents) for (i in 0 until e.size / 4) { val j = (i + 1) % (e.size / 4); val d = Math.hypot(e[4 * j] - e[4 * i], e[4 * j + 1] - e[4 * i + 1]); if (d > 0.05) minEdge = Math.min(minEdge, d) }
+            val bev = if (cut) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.2 * (top - base), 0.3 * minEdge)))
+            val shadeW = if (base > 0.0) 0.0 else Math.min(4.0, Math.max(1.5, 0.25 * top))
+            val total = ents.sumOf { it.size / 4 }
+            if (total * 4 > 65000) continue   // (a single enormous outline: left to the map)
+            if (v.n + total * 4 > 65535) close()
+            val start = v.n
+            // per corner: foot of the wall, top of the wall (below the rounded edge), the roof's edge (set in by the rounding), the shade's outer edge
+            for (e in ents) for (i in 0 until e.size / 4) {
+                val x = e[4 * i]; val y = e[4 * i + 1]; val nx = e[4 * i + 2]; val ny = e[4 * i + 3]
+                v.put(x, y, base, nx, ny, 0.0, hc, gBot, tone)
+                v.put(x, y, top - bev, nx, ny, 0.0, hc, gTop, tone)
+                v.put(x - nx * bev, y - ny * bev, top, 0.0, 0.0, 1.0, hc, 255, tone)
+                v.put(x + nx * shadeW, y + ny * shadeW, base, 0.0, 0.0, -1.0, hc, 0, tone)
+            }
+            var off = 0
+            for (e in ents) {
+                val n = e.size / 4
                 for (i in 0 until n) {
                     val j = (i + 1) % n
-                    val ax = r[2 * i]; val ay = r[2 * i + 1]; val bx = r[2 * j]; val by = r[2 * j + 1]
-                    // (no wall along the tile's edge: the building goes on in the next tile)
-                    if ((ax <= -eW && bx <= -eW) || (ax >= eW && bx >= eW) || (ay <= -eW && by <= -eW) || (ay >= eW && by >= eW)) continue
-                    val dx = bx - ax; val dy = by - ay; val len = Math.sqrt(dx * dx + dy * dy)
-                    if (len < 0.05) continue
-                    val nx = s * dy / len; val ny = -s * dx / len
-                    val i0 = v.n
-                    v.put(ax, ay, base, nx, ny, 0.0, hc, gBot, tone); v.put(bx, by, base, nx, ny, 0.0, hc, gBot, tone)
-                    v.put(bx, by, top, nx, ny, 0.0, hc, gTop, tone); v.put(ax, ay, top, nx, ny, 0.0, hc, gTop, tone)
-                    idx.add(i0); idx.add(i0 + 1); idx.add(i0 + 2); idx.add(i0); idx.add(i0 + 2); idx.add(i0 + 3)
+                    val ax = e[4 * i]; val ay = e[4 * i + 1]; val bx = e[4 * j]; val by = e[4 * j + 1]
+                    val a0 = start + 4 * (off + i); val b0 = start + 4 * (off + j)
+                    val onEdge = (ax <= -eW && bx <= -eW) || (ax >= eW && bx >= eW) || (ay <= -eW && by <= -eW) || (ay >= eW && by >= eW)
+                    val long = Math.hypot(bx - ax, by - ay) >= 0.05
+                    if (!onEdge && long) {
+                        // the wall, and the rounded strip from its top onto the roof
+                        solid.tri(a0, b0, b0 + 1); solid.tri(a0, b0 + 1, a0 + 1)
+                        if (bev > 0.0) { solid.tri(a0 + 1, b0 + 1, b0 + 2); solid.tri(a0 + 1, b0 + 2, a0 + 2) }
+                    }
+                    // the shade on the ground (also across a sharp corner's gap, where the two corners stand at the same place)
+                    if (shadeW > 0.0 && !onEdge) { shade.tri(a0, b0, b0 + 3); shade.tri(a0, b0 + 3, a0 + 3) }
                 }
+                off += n
             }
-            // the roof
-            val flat = ArrayList<Double>(); val holes = ArrayList<Int>()
-            for ((k, r) in rings.withIndex()) { if (k > 0) holes.add(flat.size / 2); for (d in r) flat.add(d) }
-            val fa = flat.toDoubleArray()
-            val tri = Earcut.triangulate(fa, holes.toIntArray())
-            val r0 = v.n
-            for (i in 0 until fa.size / 2) v.put(fa[2 * i], fa[2 * i + 1], top, 0.0, 0.0, 1.0, hc, 255, tone)
-            for (t in tri) idx.add(r0 + t)
+            // the roof, on the set-in edge, courtyards left open
+            val flat = DoubleArray(total * 2); val holes = ArrayList<Int>()
+            var q = 0
+            for ((k, e) in ents.withIndex()) {
+                if (k > 0) holes.add(q)
+                for (i in 0 until e.size / 4) { flat[2 * q] = e[4 * i] - e[4 * i + 2] * bev; flat[2 * q + 1] = e[4 * i + 1] - e[4 * i + 3] * bev; q++ }
+            }
+            val tri = Earcut.triangulate(flat, holes.toIntArray())
+            var t = 0
+            while (t + 2 < tri.size) { solid.tri(start + 4 * tri[t] + 2, start + 4 * tri[t + 1] + 2, start + 4 * tri[t + 2] + 2); t += 3 }
             nb++
         }
-        return Mesh(v.b, v.n, idx.a, idx.n, nb)
+        close()
+        return Mesh(chunks, nb)
+    }
+
+    /**
+     * A ring's corners for drawing: x, y and the outward normal (nx, ny), four numbers each. With [round], a corner turning more than
+     * 25 degrees is cut back along both walls (up to 1.8 m) and replaced by two (or for a sharp one, three) corners whose normals blend from
+     * one wall to the other, which the light shows as a rounded corner; a smaller turn keeps its corner, sharp; a slight bend is smoothed.
+     */
+    private fun corners(r: DoubleArray, outer: Boolean, round: Boolean): DoubleArray {
+        val n = r.size / 2
+        val sgn = if (outer == (areaD(r) > 0)) 1.0 else -1.0
+        val ex = DoubleArray(n); val ey = DoubleArray(n); val len = DoubleArray(n); val nx = DoubleArray(n); val ny = DoubleArray(n)
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val dx = r[2 * j] - r[2 * i]; val dy = r[2 * j + 1] - r[2 * i + 1]; val l = Math.max(Math.hypot(dx, dy), 1e-9)
+            ex[i] = dx / l; ey[i] = dy / l; len[i] = l; nx[i] = sgn * ey[i]; ny[i] = -sgn * ex[i]
+        }
+        val o = ArrayList<Double>(n * 12)
+        fun add(x: Double, y: Double, a: Double, b: Double) { o.add(x); o.add(y); o.add(a); o.add(b) }
+        for (i in 0 until n) {
+            val p = (i + n - 1) % n   // the edge coming in
+            val px = r[2 * i]; val py = r[2 * i + 1]
+            val cos = (ex[p] * ex[i] + ey[p] * ey[i]).coerceIn(-1.0, 1.0)
+            val turn = Math.toDegrees(Math.acos(cos))
+            val s = Math.min(1.8, 0.35 * Math.min(len[p], len[i]))
+            if (round && turn > 25.0 && s >= 0.3) {
+                val t1x = px - ex[p] * s; val t1y = py - ey[p] * s; val t2x = px + ex[i] * s; val t2y = py + ey[i] * s
+                add(t1x, t1y, nx[p], ny[p])
+                if (turn > 100.0) {
+                    var mx = nx[p] + nx[i]; var my = ny[p] + ny[i]; val ml = Math.hypot(mx, my)
+                    if (ml > 1e-6) { mx /= ml; my /= ml; add(0.25 * t1x + 0.5 * px + 0.25 * t2x, 0.25 * t1y + 0.5 * py + 0.25 * t2y, mx, my) }
+                }
+                add(t2x, t2y, nx[i], ny[i])
+            } else if (turn > 8.0) {
+                add(px, py, nx[p], ny[p]); add(px, py, nx[i], ny[i])
+            } else {
+                var mx = nx[p] + nx[i]; var my = ny[p] + ny[i]; val ml = Math.max(Math.hypot(mx, my), 1e-9); mx /= ml; my /= ml
+                add(px, py, mx, my)
+            }
+        }
+        return o.toDoubleArray()
     }
 
     /** MapLibre's darkening towards the foot of tall buildings' walls (as a 0..255 fraction; the drawing keeps it above its floor). */
@@ -293,9 +363,9 @@ object BuildingMesh {
             n++
         }
     }
-    private class IntBuf {
-        var a = IntArray(4096); var n = 0
-        fun add(v: Int) { if (n == a.size) a = a.copyOf(n * 2); a[n++] = v }
+    private class ShortBuf {
+        var a = ShortArray(4096); var n = 0
+        fun tri(x: Int, y: Int, z: Int) { if (n + 3 > a.size) a = a.copyOf(a.size * 2); a[n++] = x.toShort(); a[n++] = y.toShort(); a[n++] = z.toShort() }
     }
 }
 

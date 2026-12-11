@@ -29,7 +29,9 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
         @Volatile var busy = false
         @Volatile var lmSig = 0
         // (graphics side: only touched on the map's drawing thread)
-        var vbo = 0; var ibo = 0; var nIdx = 0; var bytes = 0L; var shownAt = 0L; var buildings = 0
+        /** Per part on the graphics chip: corner buffer, triangle buffer, solid triangle numbers, ground-shade triangle numbers. */
+        val gl = ArrayList<IntArray>()
+        var bytes = 0L; var shownAt = 0L; var buildings = 0
     }
 
     val tiles = ConcurrentHashMap<String, Tile>()
@@ -81,7 +83,7 @@ class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
 
     /** The drawing context was made again (the shapes on the graphics chip went with the old one): make them all again. */
     fun contextReset() {
-        for (t in tiles.values) { t.vbo = 0; t.ibo = 0; t.nIdx = 0; t.bytes = 0; t.mesh = null; t.built = false }
+        for (t in tiles.values) { t.gl.clear(); t.bytes = 0; t.mesh = null; t.built = false }
         covered = null; coveredT = null; onChanged()
         work.execute { refresh() }
     }

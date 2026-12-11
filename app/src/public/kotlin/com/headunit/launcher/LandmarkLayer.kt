@@ -262,7 +262,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             for (m in models) if (m.data != null && !m.evict && m !in fullSet) { m.evict = true; requestRender() }
             fun ready(m: Model): Boolean {
                 if (!m.remote || LandmarkStore.isCached(context, m.id)) return true
-                if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> m.asked = false; if (ok) { cam?.let { c -> lastEnsureLat = 999.0; ensureNear(c.lat, c.lon, c.zoom, true) }; MapLibreEngine.libraryChanged() } } }
+                if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> m.asked = false; if (ok) { MapLibreEngine.libraryChanged(); cam?.let { c -> lastEnsureLat = 999.0; ensureNear(c.lat, c.lon, c.zoom, true) }; MapLibreEngine.libraryChanged() } } }
                 return false
             }
             for ((_, m) in inReach) if (m in fullSet && (m.data == null || m.evict) && ready(m)) readInto(m, am, true)
@@ -270,7 +270,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             var nFar = models.count { it.far != null && !it.evictFar }
             fun farReady(m: Model): Boolean {
                 if (m.farFailed || LandmarkStore.isCached(context, m.id + ".far")) return true
-                if (!m.farAsked) { m.farAsked = true; LandmarkStore.fetchModel(context, m.id + ".far") { ok -> m.farAsked = false; if (!ok) m.farFailed = true
+                if (!m.farAsked) { m.farAsked = true; LandmarkStore.fetchModel(context, m.id + ".far") { ok -> m.farAsked = false; if (!ok) m.farFailed = true else MapLibreEngine.libraryChanged()
                     cam?.let { c -> lastEnsureLat = 999.0; ensureNear(c.lat, c.lon, c.zoom, true) } } }
                 return false
             }
@@ -814,16 +814,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var bNote = ""
     @Volatile private var bDrawnLast = 0
     private fun freeTile(t: BuildingTiles.Tile) {
-        if (t.vbo != 0) GLES20.glDeleteBuffers(1, intArrayOf(t.vbo), 0)
-        if (t.ibo != 0) GLES20.glDeleteBuffers(1, intArrayOf(t.ibo), 0)
-        t.vbo = 0; t.ibo = 0; t.nIdx = 0; t.bytes = 0
+        for (g in t.gl) GLES20.glDeleteBuffers(2, intArrayOf(g[0], g[1]), 0)
+        t.gl.clear(); t.bytes = 0
     }
-    private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0
+    private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0; private var bPass = 0
     private val bvs = """
         precision highp float;
         uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light; uniform float u_night; uniform vec3 u_cols[4];
         attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_ext;
-        varying vec3 v_col; varying float v_z; varying float v_wall;
+        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out;
         void main() {
           vec3 p = a_pos * u_q;
           gl_Position = u_mvp * vec4(p, 1.0);
@@ -840,11 +839,20 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           if (v_wall > 0.5) dir *= clamp(a_ext.y, mix(0.7, 0.98, 1.0 - I), 1.0);
           v_col = clamp(c * dir, 0.0, 1.0);
           v_z = p.z;
+          // (the ground shade: 0 along the foot of the wall, 1 at its outer edge)
+          v_out = a_nrm.z < -0.5 ? 1.0 : 0.0;
         }""".trimIndent()
     private val bfs = """
         precision mediump float;
-        varying vec3 v_col; varying float v_z; varying float v_wall;
+        uniform float u_pass;
+        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out;
         void main() {
+          if (u_pass > 0.0) {
+            // the shade on the ground: darkest along the wall, fading out (u_pass is its strength)
+            float a = (1.0 - v_out); a = a * a * u_pass;
+            gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+            return;
+          }
           // soft shade at the foot of the walls (the bottom four metres)
           float ao = mix(1.0, mix(0.8, 1.0, smoothstep(0.0, 4.0, v_z)), v_wall);
           gl_FragColor = vec4(v_col * ao, 1.0);
@@ -955,7 +963,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 if (bok[0] != 0) {
                     bPos = GLES20.glGetAttribLocation(bp, "a_pos"); bNrm = GLES20.glGetAttribLocation(bp, "a_nrm"); bExt = GLES20.glGetAttribLocation(bp, "a_ext")
                     bMvp = GLES20.glGetUniformLocation(bp, "u_mvp"); bQ = GLES20.glGetUniformLocation(bp, "u_q"); bLight = GLES20.glGetUniformLocation(bp, "u_light")
-                    bNight = GLES20.glGetUniformLocation(bp, "u_night"); bCol = GLES20.glGetUniformLocation(bp, "u_cols")
+                    bNight = GLES20.glGetUniformLocation(bp, "u_night"); bCol = GLES20.glGetUniformLocation(bp, "u_cols"); bPass = GLES20.glGetUniformLocation(bp, "u_pass")
                     bProg = bp
                 } else { bNote = "buildings: link failed " + (GLES20.glGetProgramInfoLog(bp) ?: "").trim().take(80); GLES20.glDeleteProgram(bp) }
             } else bNote = "buildings: shader failed $initDetail"
@@ -1366,20 +1374,25 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniform3fv(bCol, 4, bCols, 0)
             GLES20.glEnableVertexAttribArray(bPos); GLES20.glEnableVertexAttribArray(bNrm); GLES20.glEnableVertexAttribArray(bExt)
             var n = 0; var uploads = 0
+            val shown = ArrayList<BuildingTiles.Tile>()
             for (t in buildings.tiles.values) {
                 if (t.dead) continue
                 val mesh = t.mesh
                 // onto the graphics chip (at most two a frame, so a burst of tiles doesn't stall the map)
                 if (mesh != null && uploads < 2) {
                     freeTile(t)
-                    if (mesh.nIndex > 0) {
-                        val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0); t.vbo = ids[0]; t.ibo = ids[1]
-                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, t.vbo)
-                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, mesh.nVerts * BuildingMesh.STRIDE, ByteBuffer.allocateDirect(mesh.nVerts * BuildingMesh.STRIDE).order(ByteOrder.nativeOrder()).put(mesh.verts, 0, mesh.nVerts * BuildingMesh.STRIDE).position(0), GLES20.GL_STATIC_DRAW)
-                        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, t.ibo)
-                        val ib = ByteBuffer.allocateDirect(mesh.nIndex * 4).order(ByteOrder.nativeOrder()).asIntBuffer(); ib.put(mesh.index, 0, mesh.nIndex); ib.position(0)
-                        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, mesh.nIndex * 4, ib, GLES20.GL_STATIC_DRAW)
-                        t.nIdx = mesh.nIndex; t.bytes = mesh.nVerts * BuildingMesh.STRIDE.toLong() + mesh.nIndex * 4L
+                    for (c in mesh.chunks) {
+                        val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
+                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0])
+                        val vb = ByteBuffer.allocateDirect(c.nVerts * BuildingMesh.STRIDE).order(ByteOrder.nativeOrder()); vb.put(c.verts, 0, c.nVerts * BuildingMesh.STRIDE); vb.position(0)
+                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, c.nVerts * BuildingMesh.STRIDE, vb, GLES20.GL_STATIC_DRAW)
+                        // (solid triangles first, then the ground shade's, in one buffer)
+                        val ib = ByteBuffer.allocateDirect((c.nSolid + c.nShade) * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+                        ib.put(c.solid, 0, c.nSolid); ib.put(c.shade, 0, c.nShade); ib.position(0)
+                        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1])
+                        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, (c.nSolid + c.nShade) * 2, ib, GLES20.GL_STATIC_DRAW)
+                        t.gl.add(intArrayOf(ids[0], ids[1], c.nSolid, c.nShade))
+                        t.bytes += c.nVerts * BuildingMesh.STRIDE.toLong() + (c.nSolid + c.nShade) * 2L
                     }
                     t.buildings = mesh.buildings
                     if (t.mesh === mesh) t.mesh = null
@@ -1387,7 +1400,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     uploads++
                     if (buildings.tiles.values.any { it.mesh != null }) requestRender()
                 }
-                if (t.vbo == 0 || t.nIdx == 0) continue
+                if (t.gl.isEmpty()) continue
                 anchor(t.lat, t.lon)
                 // (not drawn if the whole tile is well off the screen)
                 val w = mv[15]
@@ -1396,18 +1409,39 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     val r = (1300.0 * ppmT * fmax / w).toFloat()
                     if (w > 1300.0 * ppmT && (Math.abs(mv[12] / w) > 1f + r || Math.abs(mv[13] / w) > 1f + r)) continue
                 }
+                shown.add(t)
+            }
+            fun tileMatrix(t: BuildingTiles.Tile) {
+                anchor(t.lat, t.lon)
                 val grow = Math.min(1f, (now - t.shownAt) / 700f)
                 if (grow < 1f) fading = true
                 val g = (1f - (1f - grow) * (1f - grow) * (1f - grow)) * tz
                 for (i in 8..11) mv[i] *= g
                 GLES20.glUniformMatrix4fv(bMvp, 1, false, mv, 0)
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, t.vbo)
+            }
+            fun bind(g: IntArray) {
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, g[0])
                 GLES20.glVertexAttribPointer(bPos, 3, GLES20.GL_SHORT, false, BuildingMesh.STRIDE, 0)
                 GLES20.glVertexAttribPointer(bNrm, 3, GLES20.GL_BYTE, true, BuildingMesh.STRIDE, 6)
                 GLES20.glVertexAttribPointer(bExt, 3, GLES20.GL_UNSIGNED_BYTE, true, BuildingMesh.STRIDE, 9)
-                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, t.ibo)
-                GLES20.glDrawElements(GLES20.GL_TRIANGLES, t.nIdx, GLES20.GL_UNSIGNED_INT, 0)
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, g[1])
+            }
+            // the buildings (colour and depth)...
+            GLES20.glUniform1f(bPass, 0f)
+            for (t in shown) {
+                tileMatrix(t)
+                for (g in t.gl) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[2], GLES20.GL_UNSIGNED_SHORT, 0) }
                 n++
+            }
+            // ...then the soft shade on the ground around them (blended, not written to the depth, hidden by buildings in front)
+            if (shown.isNotEmpty()) {
+                GLES20.glUniform1f(bPass, if (night > 0.5f) 0.3f else 0.2f)
+                GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+                for (t in shown) {
+                    tileMatrix(t)
+                    for (g in t.gl) if (g[3] > 0) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[3], GLES20.GL_UNSIGNED_SHORT, g[2] * 2) }
+                }
+                GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
             }
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
             GLES20.glDisableVertexAttribArray(bPos); GLES20.glDisableVertexAttribArray(bNrm); GLES20.glDisableVertexAttribArray(bExt)

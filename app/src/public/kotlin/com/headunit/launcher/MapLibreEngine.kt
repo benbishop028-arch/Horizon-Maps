@@ -145,7 +145,8 @@ object MapLibreEngine {
     private fun refreshReady(ctx: Context, main: android.os.Handler, then: () -> Unit) {
         bg.execute {
             try {
-                val l = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) }
+                // (every landmark drawn, with its full model or its distant copy, gets its badge and name)
+                val l = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) || LandmarkStore.isCached(ctx, it.id + ".far") }
                 val fs = JSONArray()
                 for (e in l) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
                     .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(e.lon).put(e.lat))))
@@ -370,6 +371,11 @@ object MapLibreEngine {
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
                 "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
+            }
+            // fewer labels, as Mapbox's 3D view has: street names only close in, spaced out; district names only from further out
+            when (l.optString("id")) {
+                "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14) }
+                "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
