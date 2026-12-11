@@ -236,7 +236,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     // (the trees have their own: queued behind landmark downloads they took a long time to appear)
     private val treeWork = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "trees").apply { priority = Thread.NORM_PRIORITY - 1 } }
     private var assets: AssetManager? = null
-    private var lastEnsureLat = 999.0; private var lastEnsureLon = 999.0
+    private var lastEnsureLat = 999.0; private var lastEnsureLon = 999.0; private var lastAheadLat = 999.0; private var lastAheadLon = 999.0
 
     private val known = HashSet<String>()   // (only touched on the loader thread)
 
@@ -265,22 +265,33 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      */
     private fun ensureNear(lat: Double, lon: Double, zoom: Double, force: Boolean = false) {
         if (zoom < 12.0 || models.isEmpty()) return
+        // (tilted, the view reaches well ahead of the map's middle: landmarks are also gathered round a point up to 2.5 km ahead in the
+        // direction the map faces, so far-off towers down the street don't drop out, and turning on the spot brings in what comes into view)
+        val c = cam
+        val tk = if (c == null) 0.0 else Math.min(1.0, Math.max(0.0, (c.tilt - 20.0) / 30.0))
+        val ahead = 2500.0 * tk
+        val br = Math.toRadians(c?.bearing ?: 0.0)
+        val aLat = lat + Math.cos(br) * ahead / 111320.0
+        val aLon = lon + Math.sin(br) * ahead / (111320.0 * Math.max(0.2, Math.cos(Math.toRadians(lat))))
         val reachM = 3000.0 + Math.max(0.0, Math.min(3.0, 15.0 - zoom)) * 1500.0
-        if (!force && LandmarkIndex.metres(lat, lon, lastEnsureLat, lastEnsureLon) < 300.0) return
-        lastEnsureLat = lat; lastEnsureLon = lon
+        if (!force && LandmarkIndex.metres(lat, lon, lastEnsureLat, lastEnsureLon) < 300.0 && LandmarkIndex.metres(aLat, aLon, lastAheadLat, lastAheadLon) < 300.0) return
+        lastEnsureLat = lat; lastEnsureLon = lon; lastAheadLat = aLat; lastAheadLon = aLon
         LandmarkStore.nearTiles(context, lat, lon)   // (asks the library about this area; returns at once)
         loader.execute {
             val am = assets ?: return@execute
             val inReach = ArrayList<Pair<Double, Model>>()
             for (m in models) {
-                val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
+                val d0 = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
+                // (distance for the light copies: from the middle or from the point ahead, whichever is nearer; the full models still
+                // go to the ones nearest the middle)
+                val d = if (ahead > 0.0) Math.min(d0, LandmarkIndex.metres(aLat, aLon, m.lat, m.lon)) else d0
                 if (d > reachM + 2500.0) { if (m.far != null && !m.evictFar) { m.evictFar = true; requestRender() } }
                 if (d <= reachM + 2500.0) inReach.add(Pair(d, m))
             }
             inReach.sortBy { it.first }
             // the nearest ones get their full model (only they: a full model further out is let go, so the near ones always have room)
             val fullSet = HashSet<Model>()
-            for ((d, m) in inReach) { if (d > NEAR_M || fullSet.size >= MAX_NEAR) break; fullSet.add(m) }
+            for ((d, m) in inReach.map { Pair(LandmarkIndex.metres(lat, lon, it.second.lat, it.second.lon), it.second) }.sortedBy { it.first }) { if (d > NEAR_M || fullSet.size >= MAX_NEAR) break; fullSet.add(m) }
             for (m in models) if (m.data != null && !m.evict && m !in fullSet) { m.evict = true; requestRender() }
             fun ready(m: Model): Boolean {
                 if (!m.remote || LandmarkStore.isCached(context, m.id)) return true
@@ -1020,7 +1031,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // than the panes; and stone landmarks' windows dark recesses in the floodlit walls, not lights
           vec3 silver = mix(vec3(0.22, 0.225, 0.26), vec3(0.58, 0.58, 0.62), smoothstep(0.0, 1.0, up));
           vec3 glassNight = mix(silver * 1.12, mix(silver * 1.35 + 0.04, silver * 0.92, pane), near);
-          vec3 stoneNight = vec3(0.10, 0.10, 0.135);
+          vec3 stoneNight = col * vec3(0.42, 0.42, 0.46);
           vec3 glassN = mix(stoneNight, glassNight, step(0.5, wall));
           col = mix(col, mix(glassDay, glassN, u_night), glass);
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
@@ -1031,6 +1042,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           if (abs(v_nz) < 0.7) dir *= clamp(up * pow(max(u_top, 1.0) / 150.0, 0.5), mix(0.7, 0.98, 1.0 - I), 1.0);
           // (at night the floodlights light every side, so the sun's shading is mostly gone)
           col *= mix(dir, 0.92 + 0.12 * v_l, u_night * 0.75);
+          // at night, small bright lamps along the foot of the walls (every seven metres or so), each throwing a fan of warm light up
+          // the wall above it, as on Mapbox's landmarks
+          if (u_night > 0.5 && uprightW > 0.5) {
+            float ls = s / 7.0 + 0.5; float dl = (fract(ls) - 0.5) * 7.0;
+            float glow = exp(-dl * dl / (2.0 * (0.6 + 0.12 * v_h) * (0.6 + 0.12 * v_h))) * (1.0 - smoothstep(0.0, 9.0, v_h));
+            col += vec3(0.30, 0.25, 0.19) * glow * (1.0 - glass * 0.5);
+            float lampNear = 1.0 - smoothstep(0.25, 0.6, u_gk * v_w);
+            float bulb = (1.0 - smoothstep(0.18, 0.32, abs(dl))) * (1.0 - smoothstep(0.15, 0.3, abs(v_h - 0.5)));
+            col = mix(col, vec3(1.0, 0.95, 0.84), bulb * lampNear);
+          }
           // a crease: a faint darker line, close up only (it fades out where lines would crowd together)
           float ea = 1.0;
           if (u_edge > 0.5) { col *= mix(0.7, 0.62, u_night); ea = (1.0 - smoothstep(0.08, 0.3, u_gk * v_w)) * 0.55; if (ea < 0.01) discard; }
