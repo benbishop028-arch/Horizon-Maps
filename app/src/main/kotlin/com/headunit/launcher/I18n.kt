@@ -896,6 +896,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nCarData.rows(code))
         for (code in m.keys) addOwn(m, code, I18nBasics.rows(code))
         for (code in m.keys) addOwn(m, code, I18nUpToDate.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nEvLearn.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRouteColour.rows(code))
         for (code in m.keys) addOwn(m, code, I18nKeepZoom.rows(code))
         // Brazilian Portuguese: everything Portuguese has, in Brazil's words, then the whole-phrase fixes. A phrase written by

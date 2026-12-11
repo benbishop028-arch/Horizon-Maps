@@ -1798,6 +1798,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (d in 3.0..200.0) { tripDist += d; tripMoving += 1.0 }
         }
         if (speed > tripMax) tripMax = speed
+        try { evLearnTick(l, cur, speed, now) } catch (e: Exception) { }
         val firstFix = fix == null
         onPosition(realFix, firstFix || first)
         if (firstFix) {
@@ -3444,11 +3445,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         TomTomRest.routeType = if (prefs.b(PreferenceKeys.ROUTE_ECO, false)) "eco" else "fastest"
         // electric: TomTom's eco route for an electric car uses the least battery, from how much the car uses at different speeds
         TomTomRest.evParams = if (isEv && prefs.b(PreferenceKeys.ROUTE_ECO, false)) {
-            val k = evKwhPerKm() * 100.0
             val batt = evBatteryKwh()
             val now = batt * evNowPct().coerceIn(5, 100) / 100.0
-            String.format(java.util.Locale.US, "&vehicleEngineType=electric&constantSpeedConsumptionInkWhPerHundredkm=50,%.1f:90,%.1f:130,%.1f&currentChargeInkWh=%.1f&maxChargeInkWh=%.1f",
-                k * 0.7, k, k * 1.45, now, batt)
+            EvModel.tomTom(EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh()), Weather.shared?.tempC, now, batt)
         } else ""
         // tolls avoided only in chosen countries (when "Avoid toll roads" itself is off)
         MapboxRest.offerNoToll = prefs.b(PreferenceKeys.OFFER_NO_TOLL, true) && !prefs.b(PreferenceKeys.AVOID_TOLL, false)
@@ -7922,6 +7921,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             etaSmoothSecs = secs; etaSmoothAt = nowMs; etaSmoothFor = r
             val arrive = Clock.hm(nowMs + (secs * 1000).toLong())
+            if (isEv) evPlanStart(r)
             eta = EtaInfo(arrive, rem, secs, delayMin)
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
@@ -8123,6 +8123,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
                 tripBase = 0.0
                 arrival = a
+                evPieceEnd()
                 navStartMs = 0L
                 arrivalMoment(a)
                 scope.launch { delay(20_000); if (arrival === a) dismissArrival() }
@@ -8713,8 +8714,81 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val start = evNowPct().coerceIn(1, 100)
         // (the car's live battery level already has what's been driven taken off)
         val driven = if (CarData.soc == null && navStartMs > 0) max(0.0, tripDist - navStartDist) else 0.0
-        val usedPct = (driven + e.dist) / 1000.0 * evKwhPerKm() / evBatteryKwh() * 100.0
+        // the route's own battery use (speed, cold, hills) once it's worked out; until then the flat figure
+        val r = route
+        val kwh = r?.let { rt -> evCum?.takeIf { evPlanFor === rt && evLen(rt) > 0.0 }?.let { pl ->
+            val len = evLen(rt)
+            // what's left, plus what's been driven on this route (its own modelled use), plus any earlier driving (before a reroute) at the route's average
+            val at = (rt.len - e.dist).coerceIn(0.0, len) // (the remaining distance is on the route's own length scale)
+            EvModel.between(pl, len, at, len) + EvModel.at(pl, len, min(at, driven)) + max(0.0, driven - at) / 1000.0 * pl.last() / (len / 1000.0)
+        } } ?: ((driven + e.dist) / 1000.0 * evKwhPerKm())
+        val usedPct = kwh / evBatteryKwh() * 100.0
         return Math.round(start - usedPct).toInt().coerceIn(-50, 100)
+    }
+
+    /** The length the battery plan is laid out on: the distance of the route's last point, which is what route progress is measured in. */
+    private fun evLen(r: Route): Double = r.cum.lastOrNull()?.takeIf { it > 0.0 } ?: r.len
+
+    /** The route [evCum] is for, and the battery use along it ([EvModel.plan]: speed, cold and hills; null while it's being worked out). */
+    @Volatile private var evPlanFor: Route? = null
+    @Volatile private var evCum: DoubleArray? = null
+    @Volatile private var evJob: kotlinx.coroutines.Deferred<DoubleArray?>? = null
+    /** The heights along [evPlanFor] (kept so working the plan out again, once the weather is known, doesn't ask again) and whether the plan knew the temperature. */
+    @Volatile private var evHeightsOf: Pair<Route, DoubleArray?>? = null
+    @Volatile private var evPlanHadTemp = false
+    @Volatile private var evPlanGen = 0
+    @Volatile private var evHeightsTriedAt = 0L
+
+    /** Starts working out [r]'s battery use, once per route (again once the temperature is known), off the main thread (the heights come from the internet). */
+    private fun evPlanStart(r: Route): kotlinx.coroutines.Deferred<DoubleArray?> {
+        // (a plan still being worked out is reused; only a finished one that lacked the temperature is done again)
+        // (a finished plan that has no heights, because the lookup failed, is tried again once a minute while there's a connection)
+        val noHeights = { r.len > 3000.0 && evHeightsOf?.first !== r && System.currentTimeMillis() - evHeightsTriedAt > 60_000L && online() && prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong()) }
+        evJob?.takeIf { evPlanFor === r && (it.isActive || ((evPlanHadTemp || Weather.shared == null) && !noHeights())) }?.let { return it }
+        if (evPlanFor !== r) { evPlanFor = r; evCum = null; evPlanHadTemp = false }
+        val gen = ++evPlanGen
+        val job = scope.async(Dispatchers.Default) {
+            try {
+                val p = EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh())
+                // (under 3 km hills make no difference to speak of, so no lookup; offline, or with Live weather off, there are none either)
+                val have = evHeightsOf?.takeIf { it.first === r }
+                val h = if (have != null) have.second else if (r.len > 3000.0 && online() && prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong())) {
+                    evHeightsTriedAt = System.currentTimeMillis()
+                    // (only heights that came back are kept; a failure is tried again later)
+                    withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r))) }
+                        ?.also { if (evPlanFor === r) evHeightsOf = r to it }
+                } else null
+                val temp = Weather.shared?.tempC
+                val e = EvModel.plan(r.cum, r.segmentTimes, evLen(r), r.time, h, temp, p)
+                // (only the newest plan for the current route is kept: an older one finishing late, after a route change and back, is dropped)
+                if (evPlanFor === r && gen == evPlanGen) {
+                    val old = evCum
+                    evCum = e; evPlanHadTemp = temp != null
+                    // the plan changed by more than 1 % (the temperature or the heights came in): look again for a charging stop, so the old answer doesn't stay
+                    if (old != null && abs(e.last() - old.last()) > 0.01 * old.last() && route === r && prefs.b(PreferenceKeys.SMARTFUEL, true)) scope.launch { if (route === r) suggestFuel(r) }
+                }
+                e
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
+        }
+        evJob = job
+        return job
+    }
+
+    // ---- electric cars: learning your car from its battery level (Android Auto, when the car shares it) ----
+    // The driving is cut into pieces of 5 % of battery (a piece starts when the level first drops, so the car's whole-number
+    // rounding only counts at one end). Each piece keeps the distance at each speed, hours, cold and hills, and the kWh it took.
+    private val evLearner = EvLearner { p -> prefs.put(PreferenceKeys.EV_SAMPLES, EvModel.add(prefs.s(PreferenceKeys.EV_SAMPLES, ""), p)) }
+    private var pcPos: LL? = null
+
+    private fun evPieceEnd() = evLearner.end(if (isCar) CarData.soc else null)
+
+    /** Every real position, in the Android Auto engine only (the phone's would count each drive twice). */
+    private fun evLearnTick(l: Location, cur: LL, speed: Double, now: Long) {
+        val prev = pcPos; pcPos = cur
+        val soc = CarData.soc
+        if (!isCar || soc == null || !isEv) { evLearner.off(); return }
+        evLearner.tick(soc, now, if (prev != null) Geo.dist(prev, cur) else 0.0, speed,
+            if (l.hasAltitude()) l.altitude else Double.NaN, EvModel.coldDeg(Weather.shared?.tempC))
     }
 
     /** The battery level now: the car's own (Android Auto) when it gives one, otherwise the one set on the route options. */
@@ -8722,6 +8796,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** The battery level or the charge to arrive with changed on the route options: look again for a charging stop. */
     fun refreshEvPlan() { val r = route ?: return; fuelSuggestion = null; suggestFuel(r) }
+
+    /** Counts the charging-stop searches, so an older one that finishes late can't replace a newer answer. */
+    @Volatile private var evSearchGen = 0
 
     private fun suggestFuel(r: Route) {
         val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
@@ -8731,11 +8808,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // detour, and how much you'll have when you get there. Only when the trip needs one.
         if (fuel == "EV") {
             val cons = evKwhPerKm(); val batt = evBatteryKwh()
-            val startPct = evNowPct().coerceIn(1, 100); val minPct = prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20).coerceIn(0, 60)
-            val rangeM = max(0.0, (startPct - minPct) / 100.0 * batt / cons * 1000.0)
-            if (r.len <= rangeM) { fuelSuggestion = null; return }
-            a = max(5_000.0, rangeM * 0.5); b = max(a + 5_000.0, rangeM * 0.92)
+            val minPct = prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20).coerceIn(0, 60)
+            val gen = ++evSearchGen
             scope.launch {
+                // the route's own battery use (speed, cold, hills) when it can be worked out, else the flat figure
+                val plan = try { evPlanStart(r).await() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
+                val len = evLen(r)
+                val p0 = if (navStartMs > 0L && route === r) curProgress.coerceIn(0.0, len) else 0.0
+                // the level is read now, after the wait, with the position; a level set in Settings is the one at departure, so what's been used since comes off
+                val used0 = if (CarData.soc != null || p0 <= 0.0) 0.0 else if (plan != null) EvModel.at(plan, len, p0) else p0 / 1000.0 * cons
+                val startPct = (evNowPct().coerceIn(1, 100) - used0 / batt * 100.0).coerceAtLeast(0.0)
+                val usable = max(0.0, (startPct - minPct) / 100.0 * batt)
+                val rangeM = if (plan != null) EvModel.reach(plan, len, p0, usable) else p0 + usable / cons * 1000.0
+                if (len <= rangeM) { if (route === r && gen == evSearchGen) fuelSuggestion = null; return@launch }
+                a = max(5_000.0, p0 + (rangeM - p0) * 0.5); b = max(a + 5_000.0, p0 + (rangeM - p0) * 0.92)
                 val best = withContext(Dispatchers.IO) {
                     try {
                         val out = ArrayList<Nearby>()
@@ -8756,7 +8842,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                             }
                         }
                         out.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin }?.let { n ->
-                            val arr = Math.round(startPct - n.dist / 1000.0 * cons / batt * 100.0).toInt().coerceAtLeast(0)
+                            val used = if (plan != null) EvModel.between(plan, len, p0, n.dist) else (n.dist - p0) / 1000.0 * cons
+                            val arr = Math.round(startPct - used / batt * 100.0).toInt().coerceAtLeast(0)
                             val mins = Math.round((80 - arr).coerceAtLeast(10) / 100.0 * batt / 50.0 * 60.0).toInt()
                             // how many are free there now, where the operator shares it
                             val freeNow = if (n.chargeId.isNotBlank() && hasKey) TomTomRest.chargingFree(apiKey, n.chargeId)?.let { (f, t) -> " · $f of $t free now" } ?: "" else ""
@@ -8764,7 +8851,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         }
                     } catch (e: Exception) { null }
                 }
-                if (route === r) fuelSuggestion = best
+                if (route === r && gen == evSearchGen) fuelSuggestion = best
             }
             return
         }
