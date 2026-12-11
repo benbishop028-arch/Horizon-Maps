@@ -1559,7 +1559,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             if (drawn) m.ckWhy = why
         }
-        fun drawAll(colour: Boolean) {
+        fun drawAll(colour: Boolean, overDepth: Boolean = false) {
             for (m in models) {
                 val full = m.data
                 val data = full ?: m.far
@@ -1614,7 +1614,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     GLES20.glUniform1f(uEdge, 1f)
                     GLES20.glDrawArrays(GLES20.GL_LINES, 0, m.lineCount)
                     GLES20.glUniform1f(uEdge, 0f)
-                    GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDepthMask(true)
+                    // (back to this pass's own depth test: after a depth-only first pass the colour pass must keep "equal or nearer" and
+                    // not write; going back to "nearer only" here hid every landmark drawn after this one, on any frame something was fading)
+                    if (overDepth) { GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false) } else { GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDepthMask(true) }
                 }
                 drawn++
             }
@@ -1913,13 +1915,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glColorMask(false, false, false, false)
         if (lmOn) {
             val anyFade = models.any { (it.data != null || it.far != null) && now - it.shownAt < 500L }
-            if (alpha < 0.98f || anyFade) {
+            val pre = alpha < 0.98f || anyFade
+            if (pre) {
                 // while fading, first fill in the depth alone, so only each model's nearest surface is blended (not the insides showing through)
                 drawAll(false)
                 GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
             } else GLES20.glColorMask(true, true, true, true)
             rFar = 0; rBehind = 0; rOff = 0; rSmall = 0; rOk = 0
-            drawAll(true)
+            drawAll(true, pre)
+            GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDepthMask(true)
         } else { cSkip++; skipWhy = if (!showLandmarks) "switched off" else if (alpha <= 0.01f) "zoomed out" else "none listed" }
         if (!own) cNoOwn++
         if (standIns) cStand++
