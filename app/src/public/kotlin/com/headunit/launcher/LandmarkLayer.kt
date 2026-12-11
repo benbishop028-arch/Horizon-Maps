@@ -43,12 +43,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var initDetail = ""
     @Volatile private var initTries = 0
     private var lastTryFrame = -1000
+    private var rFar = 0; private var rBehind = 0; private var rOff = 0; private var rSmall = 0; private var rOk = 0
+    @Volatile private var why = ""
     /** True once the landmarks can be drawn (the map's work for them, such as finding the buildings in front, is skipped until then). */
     val drawing: Boolean get() = prog != 0
     /** One line about the landmark layer, for the status box (so a problem on a phone can be seen in a screenshot). */
     fun diag(): String = "layer $layerState, $initState" + (if (initTries > 1) " (try $initTries)" else "") + ", frames $frames, drawn $drawnLast" +
         (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "") +
-        (if (given.isNotEmpty()) "\nmap gives: $given" else "")
+        (if (given.isNotEmpty()) "\nmap gives: $given" else "") + (if (why.isNotEmpty()) "\n$why" else "")
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
     private class Model(val id: String, val lat: Double, val lon: Double, val remote: Boolean) {
@@ -541,7 +543,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // where a model stands: its matrix (into [mv]), or false if it is off the screen, behind the camera or too small to see
         fun place(m: Model): Boolean {
             val dx = ((m.mx - cx) * worldSize); val dy = ((m.my - cy) * worldSize)
-            if (Math.abs(dx) > reach || Math.abs(dy) > reach) return false
+            if (Math.abs(dx) > reach || Math.abs(dy) > reach) { rFar++; return false }
             // metres to map points at the model's latitude, the same for width, depth and height
             val ppm = worldSize / (40075016.686 * Math.cos(Math.toRadians(m.lat)))
             val cw: Double; val ccx: Double; val ccy: Double
@@ -560,10 +562,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 System.arraycopy(tmp, 0, mv, 0, 16)
                 ccx = mv[12].toDouble(); ccy = mv[13].toDouble(); cw = mv[15].toDouble()
             }
-            if (cw <= 0.0) return false
+            if (cw <= 0.0) { rBehind++; return false }
             val r = Math.max(150f, m.top) * ppm * fmax / cw
-            if (Math.abs(ccx / cw) > 1.0 + r || Math.abs(ccy / cw) > 1.0 + r) return false
-            if (m.top < 150f && m.top * ppm * fy / cw < 0.004) return false
+            if (Math.abs(ccx / cw) > 1.0 + r || Math.abs(ccy / cw) > 1.0 + r) { rOff++; return false }
+            if (m.top < 150f && m.top * ppm * fy / cw < 0.004) { rSmall++; return false }
+            rOk++
             GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
             return true
         }
@@ -614,7 +617,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
         } else GLES20.glColorMask(true, true, true, true)
         GLES20.glUniform1f(uAlpha, alpha)
+        rFar = 0; rBehind = 0; rOff = 0; rSmall = 0; rOk = 0
         drawAll()
+        if (frames % 30 == 0) why = "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
         drawnLast = if (alpha < 0.98f) drawn / 2 else drawn
         // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)

@@ -41,6 +41,7 @@ object MapLibreEngine {
     /** For the problem report: what the last run said. */
     @Volatile var lastStatus = ""
     @Volatile private var tiltNote = ""
+    @Volatile private var tiltMap: MapLibreMap? = null
 
     /**
      * MapLibre's public setting won't allow more than 60 degrees of tilt (Mapbox goes to 85, which is how its sky shows), so the
@@ -235,6 +236,8 @@ object MapLibreEngine {
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
                 l.put("minzoom", 14.0)
+                // solid, not see-through (Mapbox's are solid; 90 to 96 percent made overlapping buildings show through each other, and is slower to draw)
+                l.getJSONObject("paint").put("fill-extrusion-opacity", 1.0)
                 l.getJSONObject("paint").getJSONArray("fill-extrusion-height").let { it.put(3, 14.1); it.put(5, 15.1) }
                 if (!dark) { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); for (k in 0 until 4) col.put(4 + 2 * k, DAY_BUILDING[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
@@ -315,12 +318,41 @@ object MapLibreEngine {
                 }
             }
             lifecycle.addObserver(obs)
-            onDispose { lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
+            onDispose { tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
         val styleJson = remember(style) { withScenery(style, dark) }
         AndroidView(factory = { c ->
-            val box = FrameLayout(c)
+            // two fingers dragged up or down tilt the map. MapLibre's own tilt gesture stops at 60 degrees (and snaps back to it if the map
+            // is tilted further), so it is turned off and replaced by this one, which goes to 80 through MapLibre's native part
+            val box = object : FrameLayout(c) {
+                var lastY = 0f; var lastDist = 0f; var tilting = false; var tiltNow = 0.0
+                override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+                    try {
+                        val map = tiltMap
+                        if (map != null) when (e.actionMasked) {
+                            android.view.MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2) {
+                                lastY = (e.getY(0) + e.getY(1)) / 2f; lastDist = Math.hypot((e.getX(0) - e.getX(1)).toDouble(), (e.getY(0) - e.getY(1)).toDouble()).toFloat()
+                                tilting = false; tiltNow = map.cameraPosition.tilt
+                            }
+                            android.view.MotionEvent.ACTION_MOVE -> if (e.pointerCount == 2) {
+                                val y = (e.getY(0) + e.getY(1)) / 2f
+                                val dist = Math.hypot((e.getX(0) - e.getX(1)).toDouble(), (e.getY(0) - e.getY(1)).toDouble()).toFloat()
+                                val dy = y - lastY
+                                // a tilt is both fingers moving the same way up or down, with the gap between them staying about the same
+                                if (Math.abs(dy) > 2f && Math.abs(dist - lastDist) < Math.abs(dy)) {
+                                    tilting = true
+                                    tiltNow = (tiltNow - dy * 0.12).coerceIn(0.0, 80.0)
+                                    tiltTo(map, tiltNow)
+                                }
+                                lastY = y; lastDist = dist
+                            }
+                            android.view.MotionEvent.ACTION_POINTER_UP, android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> tilting = false
+                        }
+                    } catch (t: Throwable) { }
+                    return super.dispatchTouchEvent(e)
+                }
+            }
             box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             overlay.setLook(dark, landmarkTint(dark))
             overlay.load(c.applicationContext.assets)
@@ -328,6 +360,8 @@ object MapLibreEngine {
                 // tilted far enough to see the sky over the horizon, like Mapbox. MapLibre's own setting refuses more than 60 degrees, so the
                 // limit is asked of its native part directly; whether that was accepted is shown in the status box
                 tiltNote = liftTilt(map)
+                tiltMap = map
+                try { map.uiSettings.isTiltGesturesEnabled = false } catch (t: Throwable) { }
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
                 tiltTo(map, 72.0)
                 tiltNote += ", now ${Math.round(map.cameraPosition.tilt)}"
