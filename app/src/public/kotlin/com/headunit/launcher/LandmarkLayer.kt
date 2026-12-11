@@ -992,8 +992,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // at night Mapbox's landmarks are a cool neutral grey, clearly lighter than the city's buildings and with none of the stone's own
           // colour, floodlit warm along their foot (the light fading out over the first fifteen metres or so of the walls)
           float uprightW = 1.0 - smoothstep(0.3, 0.6, abs(v_nz));
-          float flood = (1.0 - smoothstep(0.0, clamp(u_top * 0.3, 6.0, 16.0), v_h)) * uprightW;
-          vec3 lit = vec3(0.335, 0.33, 0.36) + (lum - 0.55) * 0.1 + vec3(0.26, 0.19, 0.10) * flood * flood;
+          // (Mapbox floodlights the whole landmark: a pale warm grey, brightest at the foot and fading over the lower half, roofs darker)
+          float flood = (1.0 - smoothstep(0.0, clamp(u_top * 0.55, 10.0, 40.0), v_h)) * uprightW;
+          vec3 lit = vec3(0.37, 0.355, 0.39) + (lum - 0.55) * 0.08 + vec3(0.25, 0.22, 0.19) * pow(flood, 1.4);
+          if (v_nz > 0.7) lit = vec3(0.27, 0.265, 0.30);
           vec3 col = mix(day, lit, u_night);
           // windows (dark, grey, on upright walls) are blue by day and lit warm at night, as in Mapbox's landmarks
           float sat = max(v_c.r, max(v_c.g, v_c.b)) - min(v_c.r, min(v_c.g, v_c.b));
@@ -1014,24 +1016,21 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           vec3 paneC = vec3(0.58, 0.75, 0.93); vec3 frameC = vec3(0.94, 0.95, 0.97);
           vec3 glassDay = mix(mix(frameC, paneC, 0.72), mix(frameC, paneC, pane), near);
           // at night: dark glass in grey frames, with one pane in five or so lit warm (as Mapbox's), evened out where too small to see
-          // (lit in short runs along a floor, as offices are, and few of them, rather than a chequerboard of single panes)
-          float fl = floor(v_p.z / 3.6); float seed = dot(floor(v_p.xy * 0.01), vec2(3.1, 7.7));
-          float run = fract(sin(dot(vec2(floor(s / 2.2 / 5.0), fl) + seed, vec2(12.9898, 78.233))) * 43758.5453);
-          float one = fract(sin(dot(vec2(floor(s / 2.2), fl) + seed, vec2(39.346, 11.135))) * 24634.6345);
-          float on = max(step(0.9, run), step(0.975, one));
-          vec3 paneN = mix(vec3(0.17, 0.19, 0.25), vec3(0.80, 0.62, 0.38), on);
-          vec3 glassNight = mix(vec3(0.24, 0.245, 0.29) + vec3(0.05, 0.035, 0.015), mix(vec3(0.36, 0.36, 0.40), paneN, pane), near);
-          // (stone landmarks' own windows: dark with a soft warm glow, some a little brighter, rather than whole walls glowing)
-          vec3 stoneNight = mix(col * 0.55, vec3(0.80, 0.62, 0.38), 0.18 + 0.3 * step(0.7, run));
+          // at night, as Mapbox: glass towers a silvery grey that brightens towards the top (the sky in the glass), the frames lighter
+          // than the panes; and stone landmarks' windows dark recesses in the floodlit walls, not lights
+          vec3 silver = mix(vec3(0.22, 0.225, 0.26), vec3(0.58, 0.58, 0.62), smoothstep(0.0, 1.0, up));
+          vec3 glassNight = mix(silver * 1.12, mix(silver * 1.35 + 0.04, silver * 0.92, pane), near);
+          vec3 stoneNight = vec3(0.10, 0.10, 0.135);
           vec3 glassN = mix(stoneNight, glassNight, step(0.5, wall));
-          col = mix(col, mix(glassDay, glassN, u_night), glass * mix(1.0, 0.85, u_night));
+          col = mix(col, mix(glassDay, glassN, u_night), glass);
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
           // slight darkening towards the foot of the walls), so a landmark doesn't look pasted on
           float I = mix(0.1, 0.4, u_night);
           float lumc = dot(col, vec3(0.299, 0.587, 0.114));
           float dir = mix(1.0 - I, max(1.0 - lumc + I, 1.0), v_l);
           if (abs(v_nz) < 0.7) dir *= clamp(up * pow(max(u_top, 1.0) / 150.0, 0.5), mix(0.7, 0.98, 1.0 - I), 1.0);
-          col *= dir;
+          // (at night the floodlights light every side, so the sun's shading is mostly gone)
+          col *= mix(dir, 0.92 + 0.12 * v_l, u_night * 0.75);
           // a crease: a faint darker line, close up only (it fades out where lines would crowd together)
           float ea = 1.0;
           if (u_edge > 0.5) { col *= mix(0.7, 0.62, u_night); ea = (1.0 - smoothstep(0.08, 0.3, u_gk * v_w)) * 0.55; if (ea < 0.01) discard; }
