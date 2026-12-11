@@ -110,6 +110,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         var occVbo = 0; var occVboVer = -1
         @Volatile var asked = false   // (a library model whose download has been started)
         var vbo = 0
+        // the model's creases (where two faces meet at a clear angle), drawn as faint darker lines close up so its shape reads crisply
+        @Volatile var lines: ByteBuffer? = null
+        @Volatile var lineCount = 0
+        var lineVbo = 0
         val mx = (lon + 180.0) / 360.0
         val my = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat) / 2)) / (2 * Math.PI)
     }
@@ -322,6 +326,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (full) {
                 val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
                 buf.put(raw, 12, n * 12); buf.position(0)
+                val (lb, lc) = try { creases(bb, n, m.q) } catch (e: Throwable) { Pair(null, 0) }
+                m.lines = lb; m.lineCount = lc
                 m.count = n; m.evict = false; m.data = buf
             } else if (ready != null) {
                 val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
@@ -336,6 +342,69 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             return true
         } catch (e: Throwable) { MapLibreEngine.lastStatus = "landmark ${m.id}: ${e.javaClass.simpleName}"; return false }
         finally { m.loading = false }
+    }
+
+    /**
+     * The model's creases: edges shared by two faces that meet at more than about 35 degrees, at least 0.8 m long (so window frames and
+     * small trim don't turn into a mesh of lines). Returned as line ends in the model's own 12-byte format. Loader thread.
+     */
+    private fun creases(bb: ByteBuffer, n: Int, q: Float): Pair<ByteBuffer?, Int> {
+        val tris = n / 3
+        if (tris == 0) return Pair(null, 0)
+        val fn = FloatArray(tris * 3)
+        val ids = HashMap<Long, Int>(n)
+        val vid = IntArray(n)
+        for (i in 0 until n) {
+            val o = 12 + i * 12
+            val k = (bb.getShort(o).toLong() and 0xFFFF) or ((bb.getShort(o + 2).toLong() and 0xFFFF) shl 16) or ((bb.getShort(o + 4).toLong() and 0xFFFF) shl 32)
+            vid[i] = ids.getOrPut(k) { ids.size }
+        }
+        for (t in 0 until tris) {
+            val o0 = 12 + t * 36; val o1 = o0 + 12; val o2 = o1 + 12
+            val ax = bb.getShort(o0).toFloat(); val ay = bb.getShort(o0 + 2).toFloat(); val az = bb.getShort(o0 + 4).toFloat()
+            val ux = bb.getShort(o1) - ax; val uy = bb.getShort(o1 + 2) - ay; val uz = bb.getShort(o1 + 4) - az
+            val vx = bb.getShort(o2) - ax; val vy = bb.getShort(o2 + 2) - ay; val vz = bb.getShort(o2 + 4) - az
+            val nx = uy * vz - uz * vy; val ny = uz * vx - ux * vz; val nz = ux * vy - uy * vx
+            val l = Math.sqrt((nx * nx + ny * ny + nz * nz).toDouble()).toFloat()
+            if (l > 1e-6f) { fn[t * 3] = nx / l; fn[t * 3 + 1] = ny / l; fn[t * 3 + 2] = nz / l }
+        }
+        val minLen = 0.8f / q
+        val open = HashMap<Long, Int>(n)
+        val out = java.io.ByteArrayOutputStream()
+        val tmp = ByteBuffer.allocate(24).order(ByteOrder.nativeOrder())
+        var count = 0
+        for (t in 0 until tris) {
+            if (fn[t * 3] == 0f && fn[t * 3 + 1] == 0f && fn[t * 3 + 2] == 0f) continue
+            for (e in 0 until 3) {
+                val i0 = t * 3 + e; val i1 = t * 3 + (e + 1) % 3
+                val a = vid[i0]; val b = vid[i1]
+                if (a == b) continue
+                val key = (Math.min(a, b).toLong() shl 32) or Math.max(a, b).toLong()
+                val other = open.remove(key)
+                if (other == null) { open[key] = t; continue }
+                val d = fn[t * 3] * fn[other * 3] + fn[t * 3 + 1] * fn[other * 3 + 1] + fn[t * 3 + 2] * fn[other * 3 + 2]
+                if (d > 0.82f) continue
+                val o0 = 12 + i0 * 12; val o1 = 12 + i1 * 12
+                val dx = (bb.getShort(o0) - bb.getShort(o1)).toFloat(); val dy = (bb.getShort(o0 + 2) - bb.getShort(o1 + 2)).toFloat(); val dz = (bb.getShort(o0 + 4) - bb.getShort(o1 + 4)).toFloat()
+                if (dx * dx + dy * dy + dz * dz < minLen * minLen) continue
+                // (lit as the average of the two faces, in the colour of this one)
+                var mx = fn[t * 3] + fn[other * 3]; var my = fn[t * 3 + 1] + fn[other * 3 + 1]; var mz = fn[t * 3 + 2] + fn[other * 3 + 2]
+                val ml = Math.sqrt((mx * mx + my * my + mz * mz).toDouble()).toFloat()
+                if (ml > 1e-4f) { mx /= ml; my /= ml; mz /= ml } else { mx = fn[t * 3]; my = fn[t * 3 + 1]; mz = fn[t * 3 + 2] }
+                tmp.clear()
+                for (o in intArrayOf(o0, o1)) {
+                    tmp.putShort(bb.getShort(o)).putShort(bb.getShort(o + 2)).putShort(bb.getShort(o + 4))
+                    tmp.put((mx * 127).toInt().toByte()).put((my * 127).toInt().toByte()).put((mz * 127).toInt().toByte())
+                    tmp.put(bb.get(o0 + 9)).put(bb.get(o0 + 10)).put(bb.get(o0 + 11))
+                }
+                out.write(tmp.array(), 0, 24)
+                count += 2
+            }
+        }
+        if (count == 0) return Pair(null, 0)
+        val bytes = out.toByteArray()
+        val buf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()); buf.put(bytes); buf.position(0)
+        return Pair(buf, count)
     }
 
     /**
@@ -797,6 +866,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float a = (1.0 - smoothstep(0.15, 1.0, length(v_c))) * u_strength;
           gl_FragColor = vec4(0.0, 0.0, 0.0, a);
         }""".trimIndent()
+    private var uEdge = 0; private var lineW = 0f
     private var uGk = 0; private var uHaze = 0; private var uFog = 0; private var tHaze = 0; private var tFog = 0
 
     private val tvs = """
@@ -905,7 +975,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }""".trimIndent()
     private val fs = """
         precision highp float;
-        uniform float u_top; uniform vec3 u_tint; uniform float u_night; uniform float u_alpha; uniform vec3 u_haze; uniform vec3 u_fog; uniform float u_gk;
+        uniform float u_top; uniform vec3 u_tint; uniform float u_night; uniform float u_alpha; uniform vec3 u_haze; uniform vec3 u_fog; uniform float u_gk; uniform float u_edge;
         varying float v_l; varying float v_h; varying vec3 v_c; varying float v_nz; varying float v_w; varying vec3 v_p; varying vec2 v_n;
         void main() {
           // like Mapbox's landmarks: not the real colours but blended into the map's building colour, keeping some of the model's colour and shade
@@ -915,8 +985,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // (Mapbox's are a cool near-white, standing out from the warmer buildings; roofs and darker parts a little darker)
           vec3 day = mix(vec3(0.97, 0.972, 0.98), soft, 0.08) + (lum - 0.6) * 0.08;
           if (v_nz > 0.7) day *= 0.95;
-          // at night Mapbox's landmarks are a dark warm grey (a little lighter than the city around), lit softly from below
-          vec3 lit = mix(vec3(0.33, 0.31, 0.30), soft * 0.45, 0.3) * (0.9 + 0.35 * lum) + vec3(0.10, 0.07, 0.035) * (1.0 - up) * (1.0 - up);
+          // at night Mapbox's landmarks are a cool neutral grey, clearly lighter than the city's buildings and with none of the stone's own
+          // colour, floodlit warm along their foot (the light fading out over the first fifteen metres or so of the walls)
+          float uprightW = 1.0 - smoothstep(0.3, 0.6, abs(v_nz));
+          float flood = (1.0 - smoothstep(0.0, clamp(u_top * 0.3, 6.0, 16.0), v_h)) * uprightW;
+          vec3 lit = vec3(0.335, 0.33, 0.36) + (lum - 0.55) * 0.1 + vec3(0.26, 0.19, 0.10) * flood * flood;
           vec3 col = mix(day, lit, u_night);
           // windows (dark, grey, on upright walls) are blue by day and lit warm at night, as in Mapbox's landmarks
           float sat = max(v_c.r, max(v_c.g, v_c.b)) - min(v_c.r, min(v_c.g, v_c.b));
@@ -936,7 +1009,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float near = (1.0 - smoothstep(0.2, 0.45, u_gk * v_w)) * wall;
           vec3 paneC = vec3(0.58, 0.75, 0.93); vec3 frameC = vec3(0.94, 0.95, 0.97);
           vec3 glassDay = mix(mix(frameC, paneC, 0.72), mix(frameC, paneC, pane), near);
-          col = mix(col, mix(glassDay, vec3(0.62, 0.48, 0.30), u_night), glass * mix(1.0, 0.32, u_night));
+          // at night: dark glass in grey frames, with one pane in five or so lit warm (as Mapbox's), evened out where too small to see
+          vec2 cell = floor(vec2(s / 2.2, v_p.z / 3.6));
+          float on = step(0.8, fract(sin(dot(cell + floor(v_p.xy * 0.01), vec2(12.9898, 78.233))) * 43758.5453));
+          vec3 paneN = mix(vec3(0.17, 0.19, 0.25), vec3(0.95, 0.74, 0.44), on);
+          vec3 glassNight = mix(mix(vec3(0.40, 0.40, 0.44), vec3(0.30, 0.28, 0.30), 0.7), mix(vec3(0.40, 0.40, 0.44), paneN, pane), near);
+          // (stone landmarks' own windows: dark, with some lit, rather than whole walls glowing)
+          vec3 stoneNight = mix(col * 0.6, vec3(0.92, 0.72, 0.42), on * 0.8);
+          vec3 glassN = mix(stoneNight, glassNight, step(0.5, wall));
+          col = mix(col, mix(glassDay, glassN, u_night), glass * mix(1.0, 0.85, u_night));
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
           // slight darkening towards the foot of the walls), so a landmark doesn't look pasted on
           float I = mix(0.1, 0.4, u_night);
@@ -944,9 +1025,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float dir = mix(1.0 - I, max(1.0 - lumc + I, 1.0), v_l);
           if (abs(v_nz) < 0.7) dir *= clamp(up * pow(max(u_top, 1.0) / 150.0, 0.5), mix(0.7, 0.98, 1.0 - I), 1.0);
           col *= dir;
+          // a crease: a faint darker line, close up only (it fades out where lines would crowd together)
+          float ea = 1.0;
+          if (u_edge > 0.5) { col *= mix(0.7, 0.62, u_night); ea = (1.0 - smoothstep(0.08, 0.3, u_gk * v_w)) * 0.55; if (ea < 0.01) discard; }
           // far away, a little of the sky's haze (as over the map's horizon)
           col = mix(col, u_haze, smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z);
-          gl_FragColor = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);   // (premultiplied)
+          float a = u_alpha * ea;
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);   // (premultiplied)
         }""".trimIndent()
 
     private fun shader(type: Int, src: String): Int {
@@ -1063,7 +1148,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         initTries++; nInit++; lastTryFrame = frames
         try {
             prog = 0; skyProg = 0; skyTried = false
-            for (m in models) { m.vbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
+            for (m in models) { m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
             if (v == 0 || f == 0) { if (v != 0) GLES20.glDeleteShader(v); if (f != 0) GLES20.glDeleteShader(f); initState = "shader failed"; return }
             val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, f); GLES20.glLinkProgram(p)
@@ -1071,7 +1156,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             aPos = GLES20.glGetAttribLocation(p, "a_pos"); aNrm = GLES20.glGetAttribLocation(p, "a_nrm"); aCol = GLES20.glGetAttribLocation(p, "a_col")
             uMvp = GLES20.glGetUniformLocation(p, "u_mvp"); uQ = GLES20.glGetUniformLocation(p, "u_q"); uTop = GLES20.glGetUniformLocation(p, "u_top")
             uTint = GLES20.glGetUniformLocation(p, "u_tint"); uNight = GLES20.glGetUniformLocation(p, "u_night"); uLight = GLES20.glGetUniformLocation(p, "u_light"); uAlpha = GLES20.glGetUniformLocation(p, "u_alpha")
-            uHaze = GLES20.glGetUniformLocation(p, "u_haze"); uFog = GLES20.glGetUniformLocation(p, "u_fog"); uGk = GLES20.glGetUniformLocation(p, "u_gk")
+            uHaze = GLES20.glGetUniformLocation(p, "u_haze"); uFog = GLES20.glGetUniformLocation(p, "u_fog"); uGk = GLES20.glGetUniformLocation(p, "u_gk"); uEdge = GLES20.glGetUniformLocation(p, "u_edge")
             val ok = IntArray(1); GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
             if (ok[0] == 0) { initDetail = "link: " + (GLES20.glGetProgramInfoLog(p) ?: "").trim().take(140); GLES20.glDeleteProgram(p); initState = "link failed"; return }
             prog = p
@@ -1137,6 +1222,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         try {
             for (m in models) {
                 if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
+                if (m.lineVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.lineVbo), 0); m.lineVbo = 0 }
                 if (m.farVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.farVbo), 0); m.farVbo = 0 }
                 if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0; m.occVboVer = -1 }
             }
@@ -1215,9 +1301,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val alpha = (t * t * (3 - 2 * t)).toFloat()
         for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
             if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
+            if (m.lineVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.lineVbo), 0); m.lineVbo = 0 }
             if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0 }
             m.occ = null; m.occN = 0
-            m.data = null; m.count = 0; m.evict = false
+            m.data = null; m.count = 0; m.lines = null; m.lineCount = 0; m.evict = false
         }
         for (m in models) if (m.evictFar) {
             if (m.farVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.farVbo), 0); m.farVbo = 0 }
@@ -1308,6 +1395,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // (metres a screen pixel covers, per unit of depth: the window panes fade out where they would shimmer)
         GLES20.glUniform1f(uGk, (1.0 / (ppm0 * context.resources.displayMetrics.density) / Math.max(wc, 1e-6)).toFloat())
         GLES20.glUniform3f(uHaze, hz[0], hz[1], hz[2]); GLES20.glUniform3f(uFog, (wc * FOG_S).toFloat(), (wc * FOG_E).toFloat(), fogMax)
+        GLES20.glUniform1f(uEdge, 0f)
+        if (lineW == 0f) {
+            // (lines a little over a pixel on sharp screens, where the graphics chip allows it)
+            val r = FloatArray(2); GLES20.glGetFloatv(GLES20.GL_ALIASED_LINE_WIDTH_RANGE, r, 0)
+            lineW = Math.max(1f, Math.min(Math.max(r[1], 1f), context.resources.displayMetrics.density * 0.6f))
+        }
 
         // where a model stands: its matrix (into [mv]), or false if it is off the screen, behind the camera or too small to see
         fun place(m: Model): Boolean {
@@ -1386,7 +1479,26 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 }
                 GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
                 point()
+                val lines = if (full != null) m.lines else null
+                // (with creases to draw: the faces pushed a hair back in depth, so the lines on them aren't lost in them)
+                if (lines != null) { GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glPolygonOffset(1f, 2f) }
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+                if (lines != null) {
+                    GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
+                    if (m.lineVbo == 0) {
+                        val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.lineVbo = ids[0]
+                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.lineVbo)
+                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, lines.capacity(), lines, GLES20.GL_STATIC_DRAW)
+                    }
+                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.lineVbo)
+                    point()
+                    GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
+                    GLES20.glLineWidth(lineW)
+                    GLES20.glUniform1f(uEdge, 1f)
+                    GLES20.glDrawArrays(GLES20.GL_LINES, 0, m.lineCount)
+                    GLES20.glUniform1f(uEdge, 0f)
+                    GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDepthMask(true)
+                }
                 drawn++
             }
         }

@@ -111,7 +111,7 @@ object MapLibreEngine {
     /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
     private val DAY_BUILDING = arrayOf("#EAE3DE", "#E8E1DC", "#E6DFDA", "#E2DBD6")
     // night: measured from Mapbox's own map, whose towers are a lighter, bluer slate (about #5A667E) than ours were (#424759), getting lighter with height
-    private val NIGHT_BUILDING = arrayOf("#363C52", "#3D4562", "#4A5474", "#586484")
+    private val NIGHT_BUILDING = arrayOf("#31374A", "#383F55", "#434B62", "#515A72")
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
