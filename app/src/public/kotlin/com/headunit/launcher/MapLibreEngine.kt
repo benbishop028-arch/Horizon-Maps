@@ -109,7 +109,7 @@ object MapLibreEngine {
     }
 
     /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
-    private val DAY_BUILDING = arrayOf("#E6E1DC", "#E4DFDA", "#E2DDD8", "#DDD7D1")
+    private val DAY_BUILDING = arrayOf("#EAE3DE", "#E8E1DC", "#E6DFDA", "#E2DBD6")
     // night: measured from Mapbox's own map, whose towers are a lighter, bluer slate (about #5A667E) than ours were (#424759), getting lighter with height
     private val NIGHT_BUILDING = arrayOf("#363C52", "#3D4562", "#4A5474", "#586484")
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
@@ -149,7 +149,9 @@ object MapLibreEngine {
                 // (every landmark drawn, with its full model or its distant copy, gets its badge and name)
                 val l = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) || LandmarkStore.isCached(ctx, it.id + ".far") }
                 val fs = JSONArray()
-                for (e in l) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
+                // (a badge for every landmark in the library, not only those downloaded yet: models download as the map comes near, and
+                // badges waiting on them were missing from most of the city)
+                for (e in LandmarkIndex.get(ctx)) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
                     .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(e.lon).put(e.lat))))
                 pinsJson = JSONObject().put("type", "FeatureCollection").put("features", fs).toString()
                 readyList = l
