@@ -1808,7 +1808,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (every 10 minutes: showers come and go quicker than the 20 it used to be)
         // (a different key, or none any more: fetched again now, not in up to 10 minutes)
         val wxKey = prefs.s(PreferenceKeys.METOFFICE_KEY, "").trim()
-        if ((prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong()) || isEv) && (now - Weather.sharedAt > 10 * 60 * 1000L || wxKey != Weather.sharedKey)) {
+        if (prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong()) && (now - Weather.sharedAt > 10 * 60 * 1000L || wxKey != Weather.sharedKey)) {
             refreshWeather(cur)
         }
     }
@@ -8743,16 +8743,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun evPlanStart(r: Route): kotlinx.coroutines.Deferred<DoubleArray?> {
         // (a plan still being worked out is reused; only a finished one that lacked the temperature is done again)
         // (a finished plan that has no heights, because the lookup failed, is tried again once a minute while there's a connection)
-        val noHeights = { r.len > 3000.0 && evHeightsOf?.first !== r && System.currentTimeMillis() - evHeightsTriedAt > 60_000L && online() }
+        val noHeights = { r.len > 3000.0 && evHeightsOf?.first !== r && System.currentTimeMillis() - evHeightsTriedAt > 60_000L && online() && prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong()) }
         evJob?.takeIf { evPlanFor === r && (it.isActive || ((evPlanHadTemp || Weather.shared == null) && !noHeights())) }?.let { return it }
         if (evPlanFor !== r) { evPlanFor = r; evCum = null; evPlanHadTemp = false }
         val gen = ++evPlanGen
         val job = scope.async(Dispatchers.Default) {
             try {
                 val p = EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh())
-                // (under 3 km hills make no difference to speak of, so no lookup; offline there are none either, and it isn't tried again)
+                // (under 3 km hills make no difference to speak of, so no lookup; offline, or with Live weather off, there are none either)
                 val have = evHeightsOf?.takeIf { it.first === r }
-                val h = if (have != null) have.second else if (r.len > 3000.0 && online()) {
+                val h = if (have != null) have.second else if (r.len > 3000.0 && online() && prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong())) {
                     evHeightsTriedAt = System.currentTimeMillis()
                     // (only heights that came back are kept; a failure is tried again later)
                     withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r))) }

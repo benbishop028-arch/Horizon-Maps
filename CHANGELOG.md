@@ -5,7 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
-- Electric cars: the battery estimate on arrival and the charging stop now allow for motorway speed, cold weather and hills instead of one flat figure, and TomTom's eco route is told the same. On Android Auto it also learns how your car really uses its battery, when the car shares its battery level and car data is allowed. Without that it still adjusts for speed, cold and hills, using the Efficiency figure in Settings > Fuel & charging (Efficiency, shown once Electric is chosen) as the start
+- Electric cars: the battery estimate on arrival and the charging stop now allow for motorway speed, cold weather and hills instead of one flat figure, and TomTom's eco route is told the same. On Android Auto it also learns how your car really uses its battery, when the car shares its battery level and car data is allowed. Without that it still adjusts for speed, and for cold and hills when Live weather is switched on, using the Efficiency figure in Settings > Fuel & charging (Efficiency, shown once Electric is chosen) as the start
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
 ## 1.0.1202 — 7 Dec 2026
