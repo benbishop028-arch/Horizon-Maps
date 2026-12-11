@@ -149,7 +149,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         var name = ""
         var ckFrame = 0; var ckDrawn = false; var ckWhy = ""; var ckSeen = -1; var ckGapWhy = ""
         var cDrawn = 0; var cFrames = 0; var cHid = 0; var cGap = 0; var cNone = 0; var cOff = 0; var cBeh = 0; var cSmall = 0; var cReach = 0; var cFull = 0
-        var q = 0; var qPending = false
+        var qid = 0; var qPending = false
         var last = ""
         var vbo = 0
         // the model's creases (where two faces meet at a clear angle), drawn as faint darker lines close up so its shape reads crisply
@@ -1219,7 +1219,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         initTries++; nInit++; lastTryFrame = frames
         try {
             prog = 0; skyProg = 0; skyTried = false
-            for (m in models) { m.q = 0; m.qPending = false; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
+            for (m in models) { m.qid = 0; m.qPending = false; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
             if (v == 0 || f == 0) { if (v != 0) GLES20.glDeleteShader(v); if (f != 0) GLES20.glDeleteShader(f); initState = "shader failed"; return }
             val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, f); GLES20.glLinkProgram(p)
@@ -1321,10 +1321,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // (straight away if the last set-up worked and the program was dropped since: the map may only be re-making its drawing state)
         if (prog == 0 && frames - lastTryFrame >= (if (initState == "ready") 3 else 60)) nativeInit()
         val t0 = System.nanoTime()
-        if (prog != 0) for (m in models) if (m.qPending && m.q != 0) try {
+        if (prog != 0) for (m in models) if (m.qPending && m.qid != 0) try {
             val r = IntArray(1)
-            GLES30.glGetQueryObjectuiv(m.q, GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0)
-            if (r[0] != 0) { GLES30.glGetQueryObjectuiv(m.q, GLES30.GL_QUERY_RESULT, r, 0); m.qPending = false; m.ckSeen = r[0]; if (r[0] == 0) m.cHid++ }
+            GLES30.glGetQueryObjectuiv(m.qid, GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0)
+            if (r[0] != 0) { GLES30.glGetQueryObjectuiv(m.qid, GLES30.GL_QUERY_RESULT, r, 0); m.qPending = false; m.ckSeen = r[0]; if (r[0] == 0) m.cHid++ }
         } catch (e: Throwable) { m.qPending = false }
         try { draw(p) } catch (e: Throwable) {
             drawMode = "draw ${e.javaClass.simpleName}"
@@ -1587,8 +1587,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 // (the check: ask the graphics chip whether any of it reached the screen, or all of it was hidden by something in front)
                 var asking = false
                 if (colour && !m.qPending) try {
-                    if (m.q == 0) { val ids = IntArray(1); GLES30.glGenQueries(1, ids, 0); m.q = ids[0] }
-                    GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED_CONSERVATIVE, m.q); asking = true
+                    if (m.qid == 0) { val ids = IntArray(1); GLES30.glGenQueries(1, ids, 0); m.qid = ids[0] }
+                    GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED_CONSERVATIVE, m.qid); asking = true
                 } catch (e: Throwable) { }
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
                 if (asking) { GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED_CONSERVATIVE); m.qPending = true }
