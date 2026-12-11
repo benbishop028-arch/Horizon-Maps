@@ -1472,10 +1472,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
         // the map's own buildings near each landmark, into the depth buffer only (nothing visible), so a building in front hides the landmark
         fun drawOccluders() {
+            // (they rise with the map's buildings, between zoom 14.1 and 15.1: zoomed out, where the map has no 3D buildings, they hide nothing)
+            val tz = Math.min(1.0, Math.max(0.0, zoom - 14.1)).toFloat()
+            if (tz <= 0.01f) return
+            // (pushed a hair back in depth, so one that stands right against a landmark's wall can't win over the landmark itself)
+            GLES20.glUniform1f(uEdge, -2f)
             for (m in models) {
                 val oc = m.occ
                 if (oc == null || m.occN == 0) { if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0 }; continue }
                 if (m.data == null || !place(m)) continue
+                for (i in 8..11) mv[i] *= tz
                 GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
                 if (m.occVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.occVbo = ids[0]; m.occVboVer = -1 }
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.occVbo)
@@ -1484,6 +1490,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 point()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, m.occN)
             }
+            GLES20.glUniform1f(uEdge, 0f)
         }
         fun drawAll() {
             for (m in models) {
@@ -1567,7 +1574,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
             GLES20.glUniform1f(uQ, AREA_Q); GLES20.glUniform1f(uTop, 1f)
             point()
+            GLES20.glUniform1f(uEdge, -2f)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, areaOccN)
+            GLES20.glUniform1f(uEdge, 0f)
         }
         // all the trees in one go: one small tree shape, drawn once per tree at its place and size
         fun drawTrees(a: Float) {
@@ -1770,11 +1779,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glColorMask(true, true, true, true)
         val own = drawBuildings()
         GLES20.glColorMask(false, false, false, false)
-        if (!own) drawArea()
+        // (with our own buildings switched on, the stand-ins are never used, even on a frame where ours have nothing drawn yet while
+        // tiles load: switching between the two as you moved made landmarks flicker)
+        val standIns = !own && !(showBuildings && bProg != 0)
+        if (standIns) drawArea()
         rFar = 0; rBehind = 0; rOff = 0; rSmall = 0; rOk = 0
         val lmOn = showLandmarks && models.isNotEmpty() && alpha > 0.01f
         val trOn = showTrees && treeAlpha > 0.01f
-        if (lmOn && !own) drawOccluders()
+        if (lmOn && standIns) drawOccluders()
         GLES20.glColorMask(true, true, true, true)
         GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
         drawShadows(lmOn, trOn, treeAlpha)
