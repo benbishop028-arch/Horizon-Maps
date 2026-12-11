@@ -45,12 +45,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private var lastTryFrame = -1000
     private var rFar = 0; private var rBehind = 0; private var rOff = 0; private var rSmall = 0; private var rOk = 0
     @Volatile private var why = ""
+    @Volatile private var lastEx = ""      // the last problem thrown while drawing (class, message, where)
+    @Volatile private var completed = 0    // frames in which the drawing ran to its end
+    @Volatile private var earlyExit = ""   // why the last frame stopped early, if it did
     /** True once the landmarks can be drawn (the map's work for them, such as finding the buildings in front, is skipped until then). */
     val drawing: Boolean get() = prog != 0
     /** One line about the landmark layer, for the status box (so a problem on a phone can be seen in a screenshot). */
     fun diag(): String = "layer $layerState, $initState" + (if (initTries > 1) " (try $initTries)" else "") + ", frames $frames, drawn $drawnLast" +
         (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "") +
-        (if (given.isNotEmpty()) "\nmap gives: $given" else "") + (if (why.isNotEmpty()) "\n$why" else "")
+        (if (given.isNotEmpty()) "\nmap gives: $given" else "") + (if (why.isNotEmpty()) "\n$why" else "") +
+        "\nprogram ${if (prog != 0) "ok" else "none"}, ran to the end $completed of $frames frames" + (if (earlyExit.isNotEmpty()) ", stopped early: $earlyExit" else "") +
+        (if (lastEx.isNotEmpty()) "\nerror: $lastEx" else "")
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
     private class Model(val id: String, val lat: Double, val lon: Double, val remote: Boolean) {
@@ -439,8 +444,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         frames++
         // set up (again) from inside a drawing call, where the map's drawing context is surely current: MapLibre may announce the layer
         // before that, and a failed set-up is retried a few times, a second apart, rather than every frame (which would slow the map)
-        if (prog == 0 && initTries < 6 && frames - lastTryFrame >= 60) nativeInit()
-        try { draw(p) } catch (e: Throwable) { drawMode = "draw ${e.javaClass.simpleName}" }
+        if (prog == 0 && frames - lastTryFrame >= 60) nativeInit()
+        try { draw(p) } catch (e: Throwable) {
+            drawMode = "draw ${e.javaClass.simpleName}"
+            val at = e.stackTrace.firstOrNull { it.className.contains("headunit") }
+            lastEx = e.javaClass.simpleName + ": " + (e.message ?: "").take(60) + (if (at != null) " at ${at.fileName}:${at.lineNumber}" else "")
+        }
     }
 
     /** Our own camera maths (the map's, as in mapbox-gl-js), camera-centred, in points; used until MapLibre's projection checks out, and to check it. */
@@ -484,7 +493,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             m.occ = null; m.occN = 0
             m.data = null; m.count = 0; m.evict = false
         }
-        if (prog == 0 || models.isEmpty() || alpha <= 0.01f) { drawnLast = 0; if (prog != 0) drawMode = if (alpha <= 0.01f) "zoom in to see them" else drawMode; return }
+        if (prog == 0 || models.isEmpty() || alpha <= 0.01f) {
+            drawnLast = 0; earlyExit = if (prog == 0) "no program" else if (models.isEmpty()) "no models" else "zoom ${"%.2f".format(java.util.Locale.US, zoom)} too far out"
+            if (prog != 0) drawMode = if (alpha <= 0.01f) "zoom in to see them" else drawMode; return
+        }
+        earlyExit = ""
 
         // sizes in points (MapLibre may give pixels)
         val density = context.resources.displayMetrics.density.toDouble()
@@ -493,7 +506,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val plausible = vh > 0 && (Math.abs(hp - vh) < 2 || Math.abs(hp - vh / density) < 2)
         if (vh > 0 && !plausible) { wp = vw; hp = vh }
         if (vh > 0 && density > 1.01 && Math.abs(hp - vh) < Math.abs(hp - vh / density)) { wp /= density; hp /= density }
-        if (wp < 1 || hp < 1) return
+        if (wp < 1 || hp < 1) { earlyExit = "no screen size"; return }
         val fov = if (plausible && p[7] > 3.2 && p[7] < 120) Math.toRadians(p[7]) else if (plausible && p[7] > 0.05 && p[7] < 2.5) p[7] else 0.6435011087932844
         val clat = c?.lat ?: p[2]; val clon = c?.lon ?: p[3]
         val worldSize = 512.0 * Math.pow(2.0, zoom)
@@ -628,5 +641,6 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glDisableVertexAttribArray(aPos); GLES20.glDisableVertexAttribArray(aNrm); GLES20.glDisableVertexAttribArray(aCol)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glUseProgram(0)
+        completed++
     }
 }
