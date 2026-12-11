@@ -265,18 +265,17 @@ object MapLibreEngine {
      * The map's buildings in view, for the trees (so a building in front hides a tree). Only when the map has stopped and has moved or turned
      * a fair way since last time, as looking up every building on the screen is slow in a big city.
      */
-    private fun updateAreaOccluders(map: MapLibreMap, view: MapView, overlay: LandmarkLayer) {
+    private fun updateAreaOccluders(map: MapLibreMap, @Suppress("UNUSED_PARAMETER") view: MapView, overlay: LandmarkLayer) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
-        if (cp.zoom < 14.6) return
+        if (cp.zoom < 14.0) return
         val a = areaAt
-        val moved = LandmarkIndex.metres(tg.latitude, tg.longitude, a[0], a[1])
-        val turned = Math.abs(((cp.bearing - a[3] + 540.0) % 360.0) - 180.0)
-        if (moved < 120.0 && Math.abs(cp.zoom - a[2]) < 0.4 && turned < 15.0 && Math.abs(cp.tilt - a[4]) < 10.0) return
-        val w = view.width.toFloat(); val h = view.height.toFloat()
-        if (w <= 0f || h <= 0f) return
+        // (the copy reaches 1.25 km round where it was made, so it's only remade after the map has moved a fair way)
+        if (LandmarkIndex.metres(tg.latitude, tg.longitude, a[0], a[1]) < 450.0) return
+        val st = map.style ?: return
+        val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
+        // every building in the map's loaded tiles (not only those on the screen), so the copy still hides things after the map turns or moves
+        val feats = src.querySourceFeatures(arrayOf("building"), null)
         areaAt = doubleArrayOf(tg.latitude, tg.longitude, cp.zoom, cp.bearing, cp.tilt)
-        // (the top of a tilted view is far away, where buildings and trees are tiny: left out, to keep the look-up light)
-        val feats = map.queryRenderedFeatures(android.graphics.RectF(0f, h * 0.2f, w, h), "building-3d")
         overlay.setAreaOccluders(tg.latitude, tg.longitude, cp.zoom, feats)
     }
 
