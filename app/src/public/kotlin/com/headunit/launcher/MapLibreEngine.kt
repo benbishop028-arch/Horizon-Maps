@@ -436,7 +436,7 @@ object MapLibreEngine {
         val listed = remember { intArrayOf(0) }
         lateinit var overlay: LandmarkLayer
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
-        val line = { speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
+        val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
