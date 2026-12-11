@@ -45,6 +45,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private var lastTryFrame = -1000
     private var rFar = 0; private var rBehind = 0; private var rOff = 0; private var rSmall = 0; private var rOk = 0
     @Volatile private var why = ""
+    @Volatile private var glState = ""
     @Volatile private var lastEx = ""      // the last problem thrown while drawing (class, message, where)
     @Volatile private var completed = 0    // frames in which the drawing ran to its end
     @Volatile private var nInit = 0; @Volatile private var nLost = 0; @Volatile private var nDeinit = 0
@@ -56,7 +57,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "") +
         (if (given.isNotEmpty()) "\nmap gives: $given" else "") + (if (why.isNotEmpty()) "\n$why" else "") +
         "\nprogram ${if (prog != 0) "ok" else "none"} (made $nInit, map said lost $nLost, removed $nDeinit), ran to the end $completed of $frames frames" + (if (earlyExit.isNotEmpty()) ", stopped early: $earlyExit" else "") +
-        (if (lastEx.isNotEmpty()) "\nerror: $lastEx" else "")
+        (if (glState.isNotEmpty()) "\n$glState" else "") + (if (lastEx.isNotEmpty()) "\nerror: $lastEx" else "")
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
     private class Model(val id: String, val lat: Double, val lon: Double, val remote: Boolean) {
@@ -421,9 +422,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     /** MapLibre: its drawing context was lost (the buffers went with it; the models in memory are uploaded again). */
     fun nativeContextLost() {
+        // (MapLibre's OpenGL build says this on nearly every frame without the context really being lost, so it is only counted: acting on
+        // it threw away the program and every model's buffers each frame. A real loss makes it call initialize again, which re-makes them.)
         nLost++
-        prog = 0
-        for (m in models) { m.vbo = 0; m.occVbo = 0; m.occVboVer = -1 }
     }
 
     /** MapLibre: the layer is being removed (its drawing context is current). */
@@ -539,6 +540,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         } else drawMode = "in the map"
 
         // the state MapLibre leaves can be anything: set everything we rely on
+        if (frames % 120 == 2) {
+            val vp4 = IntArray(4); GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, vp4, 0)
+            val fb = IntArray(1); GLES20.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, fb, 0)
+            val db = IntArray(1); GLES20.glGetIntegerv(GLES20.GL_DEPTH_BITS, db, 0)
+            glState = "viewport ${vp4[0]},${vp4[1]} ${vp4[2]}x${vp4[3]} (view ${viewWidthPx}x${viewHeightPx}), framebuffer ${fb[0]}, depth bits ${db[0]}"
+        }
+        // draw over the whole map view, whatever viewport the map last left (its numbers for this layer arrive as zeros)
+        if (viewWidthPx > 0 && viewHeightPx > 0) GLES20.glViewport(0, 0, viewWidthPx, viewHeightPx)
         GLES30.glBindVertexArray(0)
         GLES20.glDisable(GLES20.GL_STENCIL_TEST); GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
         GLES20.glDepthRangef(0f, 1f)
