@@ -60,7 +60,22 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             androidx.compose.foundation.layout.Column {
-                Text(L.t("MapLibre map (test)") + (if (showDetails) "  ▲" else "  ▼"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                // (the title, and a button that copies everything the box says, so it can be pasted into a message without a screenshot)
+                var copied by remember { mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(2000); copied = false } }
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(L.t("MapLibre map (test)") + (if (showDetails) "  ▲" else "  ▼"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        Modifier.padding(start = 12.dp).clip(RoundedCornerShape(8.dp)).background(c.accent)
+                            .clickable {
+                                try {
+                                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("MapLibre test", status))
+                                    copied = true
+                                } catch (_: Throwable) { }
+                            }.padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) { Text(if (copied) L.t("Copied") else L.t("Copy data"), color = if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                }
                 if (showDetails) {
                     // test switches: turn a part off to see whether the map gets smoother without it (the speed line shows the numbers)
                     var b by remember { mutableStateOf(MapLibreEngine.showBuildings) }
