@@ -56,7 +56,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     fun diag(): String = "layer $layerState, $initState" + (if (initTries > 1) " (try $initTries)" else "") + ", frames $frames, drawn $drawnLast" +
         (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "") +
         (if (given.isNotEmpty()) "\nmap gives: $given" else "") + (if (why.isNotEmpty()) "\n$why" else "") +
-        "\nprogram ${if (prog != 0) "ok" else "none"} (made $nInit, map said lost $nLost, removed $nDeinit), ran to the end $completed of $frames frames" + (if (earlyExit.isNotEmpty()) ", stopped early: $earlyExit" else "") +
+        "\nprogram ${if (prog != 0) "ok" else "none"} (made $nInit, map's first step ${try { firstCalls() } catch (e: Throwable) { -1L }}, removed $nDeinit), ran to the end $completed of $frames frames" + (if (earlyExit.isNotEmpty()) ", stopped early: $earlyExit" else "") +
         (if (glState.isNotEmpty()) "\n$glState" else "") + (if (lastEx.isNotEmpty()) "\nerror: $lastEx" else "")
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
@@ -91,6 +91,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
         /** A native layer host for [target] (handed to MapLibre's CustomLayer, which then owns it). */
         @JvmStatic external fun createHost(target: Any): Long
+        @JvmStatic external fun firstCalls(): Long
     }
 
     /** The map's own building colour (day or night); the models are blended towards it so they sit in the map like Mapbox's do. */

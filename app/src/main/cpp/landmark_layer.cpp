@@ -38,6 +38,7 @@ public:
 namespace {
 
 JavaVM* gVm = nullptr;
+long long gFirstCalls = 0;   // calls to the first per-frame method (see Host::render)
 
 JNIEnv* env() {
     if (!gVm) return nullptr;
@@ -73,16 +74,20 @@ public:
         }
     }
     void initialize() override { call(onInit); }
-    void render(const mbgl::style::CustomLayerRenderParameters& p) override {
+    // On a phone, MapLibre 13.8 (OpenGL) called both this method and the next one on every frame, passed only zeros here, and
+    // nothing drawn here showed: its interface has gained a step, so this slot is an earlier per-frame step (before the map's frame is
+    // drawn). It is only counted; its argument is not read.
+    void render(const mbgl::style::CustomLayerRenderParameters&) override { gFirstCalls++; }
+    // ...and this slot, in the old interface "context lost", is where MapLibre now draws the layer, inside the map's frame. Its
+    // arguments aren't read either (their layout isn't known), so the landmarks are placed from the map's camera, copied by the app.
+    void contextLost() override {
         JNIEnv* e = env();
         if (!e || !obj || !onRender) return;
-        double v[24] = {p.width, p.height, p.latitude, p.longitude, p.zoom, p.bearing, p.pitch, p.fieldOfView};
-        for (int i = 0; i < 16; i++) v[8 + i] = p.projectionMatrix[i];
+        double v[24] = {0};
         e->SetDoubleArrayRegion(buf, 0, 24, v);
         e->CallVoidMethod(obj, onRender, buf);
         if (e->ExceptionCheck()) { e->ExceptionDescribe(); e->ExceptionClear(); }
     }
-    void contextLost() override { call(onLost); }
     void deinitialize() override { call(onDeinit); }
 
 private:
@@ -108,4 +113,9 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
 extern "C" JNIEXPORT jlong JNICALL Java_com_headunit_launcher_LandmarkLayer_createHost(JNIEnv* e, jclass, jobject target) {
     auto* h = new Host(e, target);
     return reinterpret_cast<jlong>(static_cast<mbgl::style::CustomLayerHost*>(h));
+}
+
+// How many times MapLibre called the first per-frame method (for the status box).
+extern "C" JNIEXPORT jlong JNICALL Java_com_headunit_launcher_LandmarkLayer_firstCalls(JNIEnv*, jclass) {
+    return static_cast<jlong>(gFirstCalls);
 }
