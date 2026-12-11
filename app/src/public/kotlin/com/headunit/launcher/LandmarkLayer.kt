@@ -973,7 +973,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     private val vs = """
         precision highp float;
-        uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light;
+        uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light; uniform float u_edge;
         attribute vec4 a_pos; attribute vec4 a_nrm; attribute vec4 a_col;
         varying float v_l; varying float v_h; varying vec3 v_c; varying float v_nz; varying float v_w; varying vec3 v_p; varying vec2 v_n;
         void main() {
@@ -983,6 +983,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // (windows and trim sit a few centimetres off the walls; from a few hundred metres the depth can't tell them apart and they
           // flickered: the darker detail is nudged nearer, by an amount that grows with distance, so nothing close up changes)
           gl_Position.z -= 0.00002 * gl_Position.w * (1.0 - dot(a_col.rgb, vec3(0.299, 0.587, 0.114)));
+          // (crease lines a hair nearer than the faces they sit on, so they aren't lost in them; the faces themselves stay put, so
+          // nothing around a landmark can win over it)
+          gl_Position.z -= 0.00003 * gl_Position.w * u_edge;
           v_w = gl_Position.w;
           v_c = a_col.rgb;
           vec3 n = normalize(a_nrm.xyz + vec3(0.0, 0.0, 0.0001));
@@ -1511,11 +1514,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
                 point()
                 val lines = if (full != null) m.lines else null
-                // (with creases to draw: the faces pushed a hair back in depth, so the lines on them aren't lost in them)
-                if (lines != null) { GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glPolygonOffset(1f, 2f) }
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
                 if (lines != null) {
-                    GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
                     if (m.lineVbo == 0) {
                         val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.lineVbo = ids[0]
                         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.lineVbo)
