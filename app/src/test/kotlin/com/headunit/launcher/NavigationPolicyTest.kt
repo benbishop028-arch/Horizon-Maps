@@ -199,4 +199,29 @@ class NavigationPolicyTest {
         // a demo drive arrives on its simulated position
         assertTrue(NavigationPolicy.mayDeclareArrival(isCar = false, carConnected = true, simulating = true, navStartMs = 5_000L, liveFixAtMs = 0L))
     }
+
+    @Test fun derivedSpeedFromTwoFixes() {
+        assertEquals(20.0, NavigationPolicy.derivedSpeedMps(20.0, 1.0)!!, 0.0001)
+        assertEquals(10.0, NavigationPolicy.derivedSpeedMps(20.0, 2.0)!!, 0.0001)
+        // GPS wander while parked counts as still
+        assertEquals(0.0, NavigationPolicy.derivedSpeedMps(2.0, 1.0)!!, 0.0001)
+        // too close together, too far apart, or an impossible jump: unknown
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(5.0, 0.1))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(50.0, 10.0))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(500.0, 1.0))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(Double.NaN, 1.0))
+    }
+
+    @Test fun fixSpeedUsesFixTimesAndFallsBackToArrival() {
+        val f = FixSpeed()
+        assertEquals(null, f.speedTo(51.0, -1.0, 1_000_000_000L, 1_000L))
+        f.note(51.0, -1.0, 1_000_000_000L, 1_000L)
+        // 20 m north, fixes 1 s apart though they arrived 2 s apart: the fix times win
+        val north = 51.0 + 20.0 / 111_195.0
+        assertEquals(20.0, f.speedTo(north, -1.0, 2_000_000_000L, 3_000L)!!, 0.05)
+        // no fix times: the arrival times are used
+        assertEquals(10.0, f.speedTo(north, -1.0, 0L, 3_000L)!!, 0.05)
+        // fix times that make no sense (gap under 0.3 s): the arrival times again
+        assertEquals(10.0, f.speedTo(north, -1.0, 1_100_000_000L, 3_000L)!!, 0.05)
+    }
 }
