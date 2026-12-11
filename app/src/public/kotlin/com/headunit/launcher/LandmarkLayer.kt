@@ -124,7 +124,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // trees: within a kilometre, at most 1500 (each is one small shape drawn many times over, light work for the graphics chip)
         // the haze with distance, like Mapbox's: from FOG_S times the distance to the map's middle, full by FOG_E times, stronger the more
         // the map is tilted (the same everywhere: the ground, our buildings, the landmarks and the trees)
-        const val FOG_S = 1.5; const val FOG_E = 7.0
+        const val FOG_S = 2.4; const val FOG_E = 10.0
         fun fogMaxFor(tilt: Double): Float { val t = Math.min(1.0, Math.max(0.0, (tilt - 25.0) / 35.0)); return (0.92 * t * t * (3 - 2 * t)).toFloat() }
         private const val TREE_RANGE = 1000.0; private const val MAX_TREES = 700
         // the buildings that hide trees and landmarks: within 1.25 km of where the map last stopped, at most 1500
@@ -913,28 +913,29 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           vec3 soft = mix(vec3(lum), v_c, 0.6);
           float up = clamp(v_h / u_top, 0.0, 1.0);
           // (Mapbox's are a cool near-white, standing out from the warmer buildings; roofs and darker parts a little darker)
-          vec3 day = mix(vec3(0.95, 0.955, 0.97), soft, 0.1) + (lum - 0.6) * 0.12;
-          if (v_nz > 0.7) day *= 0.92;
+          vec3 day = mix(vec3(0.97, 0.972, 0.98), soft, 0.08) + (lum - 0.6) * 0.08;
+          if (v_nz > 0.7) day *= 0.95;
           // at night Mapbox's landmarks are a dark warm grey (a little lighter than the city around), lit softly from below
           vec3 lit = mix(vec3(0.33, 0.31, 0.30), soft * 0.45, 0.3) * (0.9 + 0.35 * lum) + vec3(0.10, 0.07, 0.035) * (1.0 - up) * (1.0 - up);
           vec3 col = mix(day, lit, u_night);
           // windows (dark, grey, on upright walls) are blue by day and lit warm at night, as in Mapbox's landmarks
           float sat = max(v_c.r, max(v_c.g, v_c.b)) - min(v_c.r, min(v_c.g, v_c.b));
-          float glass = (1.0 - smoothstep(0.42, 0.56, lum)) * (1.0 - smoothstep(0.14, 0.26, sat)) * (1.0 - smoothstep(0.25, 0.5, abs(v_nz)));
+          float upright = 1.0 - smoothstep(0.12, 0.22, abs(v_nz));
+          float glass = (1.0 - smoothstep(0.42, 0.56, lum)) * (1.0 - smoothstep(0.14, 0.26, sat)) * upright;
           // (the downloadable library marks its window parts with pure blue)
-          glass = max(glass, step(0.95, v_c.b) * step(v_c.r, 0.05) * step(v_c.g, 0.05));
-          // (and bluish walls: many models colour their glass blue, which came out as solid blue towers)
-          glass = max(glass, smoothstep(0.06, 0.16, v_c.b - v_c.r) * (1.0 - smoothstep(0.25, 0.5, abs(v_nz))));
+          // (and bluish walls: many models colour their glass blue, which came out as solid blue towers; those get the window grid)
+          float wall = max(step(0.95, v_c.b) * step(v_c.r, 0.05) * step(v_c.g, 0.05), smoothstep(0.06, 0.16, v_c.b - v_c.r)) * upright;
+          glass = max(glass, wall);
           // (at night only a little warm light from the windows, not whole walls glowing)
           // glass drawn as Mapbox draws it: rows of clear blue panes in white frames (a grid on the wall, about 1.8 m by 3.4 m), fading
           // to an even pale blue where the panes get too small to see
-          vec2 nn = length(v_n) > 0.01 ? normalize(v_n) : vec2(1.0, 0.0);
-          float s = dot(v_p.xy, vec2(-nn.y, nn.x));
-          vec2 g = fract(vec2(s / 1.8, v_p.z / 3.4));
-          float pane = step(0.16, g.x) * step(g.x, 0.84) * step(0.2, g.y) * step(g.y, 0.9);
-          float near = 1.0 - smoothstep(0.25, 0.55, u_gk * v_w);
+          // (along the wall: measured on the model's nearer axis, so a curved tower's grid doesn't break up where its facets turn)
+          float s = abs(v_n.x) > abs(v_n.y) ? v_p.y : v_p.x;
+          vec2 g = fract(vec2(s / 2.2, v_p.z / 3.6));
+          float pane = step(0.1, g.x) * step(g.x, 0.9) * step(0.14, g.y) * step(g.y, 0.92);
+          float near = (1.0 - smoothstep(0.2, 0.45, u_gk * v_w)) * wall;
           vec3 paneC = vec3(0.58, 0.75, 0.93); vec3 frameC = vec3(0.94, 0.95, 0.97);
-          vec3 glassDay = mix(mix(frameC, paneC, 0.58), mix(frameC, paneC, pane), near);
+          vec3 glassDay = mix(mix(frameC, paneC, 0.72), mix(frameC, paneC, pane), near);
           col = mix(col, mix(glassDay, vec3(0.62, 0.48, 0.30), u_night), glass * mix(1.0, 0.32, u_night));
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
           // slight darkening towards the foot of the walls), so a landmark doesn't look pasted on
