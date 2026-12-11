@@ -27,8 +27,9 @@ object EvModel {
     /** kWh per km at 50, 90 and 130 km/h, and the extra kW of heating for each °C below 18. */
     class Params(val c50: Double, val c90: Double, val c130: Double, val coldKw: Double)
 
-    /** The same ratios TomTom's eco route has always been given, from the one efficiency figure in Settings. */
-    fun start(kwhPerKm: Double) = Params(0.7 * kwhPerKm, kwhPerKm, 1.45 * kwhPerKm, 0.12)
+    /** The same ratios TomTom's eco route has always been given, from the one efficiency figure in Settings, less the base heating the plan adds per hour (the figure already has it in). */
+    fun start(kwhPerKm: Double) = Params(
+        max(0.02, 0.7 * kwhPerKm - AUX_BASE_KW / 50.0), max(0.02, kwhPerKm - AUX_BASE_KW / 90.0), max(0.02, 1.45 * kwhPerKm - AUX_BASE_KW / 130.0), 0.12)
 
     /** How much driving at [kmh] counts towards the 50, 90 and 130 figures (the two nearest share it). shortcut: below 50 and above 130 use the end figures, upgrade if cars that drive faster matter. */
     fun weights(kmh: Double, out: DoubleArray) {
@@ -142,9 +143,9 @@ object EvModel {
 
     // ---- learning from your own drives ----
 
-    /** One stretch of driving in which the battery level fell: kilometres in each speed band, hours, degree-hours of cold, the hills' kWh, and the kWh used. */
-    class Piece(val d50: Double, val d90: Double, val d130: Double, val hours: Double, val coldH: Double, val hill: Double, val kwh: Double) {
-        fun line(): String = String.format(Locale.US, "%.3f,%.3f,%.3f,%.4f,%.4f,%.3f,%.3f", d50, d90, d130, hours, coldH, hill, kwh)
+    /** One stretch of driving in which the battery level fell: kilometres in each speed band, hours, degree-hours of cold, the hills' kWh, and the share of the battery used (so a later change of battery size in Settings still fits). */
+    class Piece(val d50: Double, val d90: Double, val d130: Double, val hours: Double, val coldH: Double, val hill: Double, val frac: Double) {
+        fun line(): String = String.format(Locale.US, "%.3f,%.3f,%.3f,%.4f,%.4f,%.3f,%.4f", d50, d90, d130, hours, coldH, hill, frac)
     }
 
     private fun piece(s: String): Piece? {
@@ -158,19 +159,19 @@ object EvModel {
     fun add(text: String, p: Piece): String = (parse(text) + p).takeLast(KEEP).joinToString(";") { it.line() }
 
     /** The car's figures: the start ones, pulled towards what the saved pieces show. */
-    fun params(text: String, kwhPerKm: Double): Params = fit(parse(text), start(kwhPerKm))
+    fun params(text: String, kwhPerKm: Double, battKwh: Double): Params = fit(parse(text), start(kwhPerKm), battKwh)
 
     /**
      * Least squares over the pieces for the four numbers, with the start figures as a little made-up driving so anything
      * the pieces say nothing about (a speed never driven, no cold yet) stays as it was.
      */
-    fun fit(pieces: List<Piece>, s: Params): Params {
+    fun fit(pieces: List<Piece>, s: Params, battKwh: Double): Params {
         if (pieces.isEmpty()) return s
         val a = Array(4) { DoubleArray(5) }
         fun row(x: DoubleArray, y: Double) {
             for (i in 0..3) { for (j in 0..3) a[i][j] += x[i] * x[j]; a[i][4] += x[i] * y }
         }
-        for (q in pieces) row(doubleArrayOf(q.d50, q.d90, q.d130, q.coldH), q.kwh - q.hill - AUX_BASE_KW * q.hours)
+        for (q in pieces) row(doubleArrayOf(q.d50, q.d90, q.d130, q.coldH), q.frac * battKwh - q.hill - AUX_BASE_KW * q.hours)
         row(doubleArrayOf(PRIOR_KM, 0.0, 0.0, 0.0), PRIOR_KM * s.c50)
         row(doubleArrayOf(0.0, PRIOR_KM, 0.0, 0.0), PRIOR_KM * s.c90)
         row(doubleArrayOf(0.0, 0.0, PRIOR_KM, 0.0), PRIOR_KM * s.c130)
@@ -204,7 +205,7 @@ object EvModel {
     /** What TomTom's eco route for an electric car is told (the same figures as our own estimate uses). */
     fun tomTom(p: Params, tempC: Double?, nowKwh: Double, battKwh: Double): String = String.format(Locale.US,
         "&vehicleEngineType=electric&constantSpeedConsumptionInkWhPerHundredkm=50,%.1f:90,%.1f:130,%.1f&auxiliaryPowerInkW=%.2f" +
-            "&vehicleWeight=%d&accelerationEfficiency=0.85&decelerationEfficiency=0.6&uphillEfficiency=%.2f&downhillEfficiency=%.2f" +
+            "&vehicleWeight=%d&uphillEfficiency=%.2f&downhillEfficiency=%.2f" +
             "&currentChargeInkWh=%.1f&maxChargeInkWh=%.1f",
         p.c50 * 100.0, p.c90 * 100.0, p.c130 * 100.0, heatKw(tempC, p), MASS_KG.toInt(), UP_EFF, DOWN_EFF, nowKwh, battKwh)
 }

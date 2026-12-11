@@ -3447,7 +3447,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         TomTomRest.evParams = if (isEv && prefs.b(PreferenceKeys.ROUTE_ECO, false)) {
             val batt = evBatteryKwh()
             val now = batt * evNowPct().coerceIn(5, 100) / 100.0
-            EvModel.tomTom(EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm()), Weather.shared?.tempC, now, batt)
+            EvModel.tomTom(EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh()), Weather.shared?.tempC, now, batt)
         } else ""
         // tolls avoided only in chosen countries (when "Avoid toll roads" itself is off)
         MapboxRest.offerNoToll = prefs.b(PreferenceKeys.OFFER_NO_TOLL, true) && !prefs.b(PreferenceKeys.AVOID_TOLL, false)
@@ -8749,7 +8749,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val gen = ++evPlanGen
         val job = scope.async(Dispatchers.Default) {
             try {
-                val p = EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm())
+                val p = EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh())
                 // (under 3 km hills make no difference to speak of, so no lookup; offline there are none either, and it isn't tried again)
                 val have = evHeightsOf?.takeIf { it.first === r }
                 val h = if (have != null) have.second else if (r.len > 3000.0 && online()) {
@@ -8777,73 +8777,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // ---- electric cars: learning your car from its battery level (Android Auto, when the car shares it) ----
     // The driving is cut into pieces of 5 % of battery (a piece starts when the level first drops, so the car's whole-number
     // rounding only counts at one end). Each piece keeps the distance at each speed, hours, cold and hills, and the kWh it took.
-    private var pcSoc = -1
-    private var pcArmed = false
-    private val pcD = DoubleArray(3)
-    private val pcW = DoubleArray(3)
-    private var pcHours = 0.0
-    private var pcColdH = 0.0
-    private var pcLast = -1
-    private var pcRise = 0
-    private var pcClimb = 0.0
-    private var pcDescent = 0.0
-    private var pcAltRef = Double.NaN
+    private val evLearner = EvLearner { p -> prefs.put(PreferenceKeys.EV_SAMPLES, EvModel.add(prefs.s(PreferenceKeys.EV_SAMPLES, ""), p)) }
     private var pcPos: LL? = null
-    private var pcAt = 0L
 
-    private fun evPieceReset() { pcD.fill(0.0); pcHours = 0.0; pcColdH = 0.0; pcClimb = 0.0; pcDescent = 0.0; pcAltRef = Double.NaN }
-
-    private fun evPieceDone(drop: Int) {
-        // (under 2 km tells nothing; a car without GPS heights counts as flat)
-        if (pcD.sum() < 2.0 || pcHours <= 0.0) return
-        val hill = EvModel.hillKwh(pcClimb, pcDescent)
-        val piece = EvModel.Piece(pcD[0], pcD[1], pcD[2], pcHours, pcColdH, hill, drop / 100.0 * evBatteryKwh())
-        prefs.put(PreferenceKeys.EV_SAMPLES, EvModel.add(prefs.s(PreferenceKeys.EV_SAMPLES, ""), piece))
-    }
-
-    /** At the end of a trip: what's left of a piece counts when the level has dropped by 3 or more. */
-    private fun evPieceEnd() {
-        val soc = CarData.soc
-        if (isCar && pcArmed && soc != null && pcSoc - soc >= 3) evPieceDone(pcSoc - soc)
-        pcArmed = false; pcSoc = -1
-    }
+    private fun evPieceEnd() = evLearner.end(if (isCar) CarData.soc else null)
 
     /** Every real position, in the Android Auto engine only (the phone's would count each drive twice). */
     private fun evLearnTick(l: Location, cur: LL, speed: Double, now: Long) {
-        val prevPos = pcPos; val prevAt = pcAt
-        pcPos = cur; pcAt = now
+        val prev = pcPos; pcPos = cur
         val soc = CarData.soc
-        if (!isCar || soc == null || !isEv) { pcSoc = -1; pcArmed = false; return }
-        // a gap in the position fixes: the piece's distance and time stop short of its battery drop, so it's thrown away, never saved
-        if (prevPos != null && (now - prevAt) > 10_000L) { pcSoc = soc; pcLast = soc; pcRise = 0; pcArmed = false; evPieceReset(); return }
-        // the first reading, or charging (a rise of 1 is just the car's regeneration on a descent)
-        if (pcSoc < 0) { pcSoc = soc; pcLast = soc; pcRise = 0; pcArmed = false; evPieceReset() }
-        else {
-            // charging: the level climbs by 2 or more in total with no drop in between (a single rise of 1 is the car's regeneration)
-            if (soc > pcLast) pcRise += soc - pcLast else if (soc < pcLast) pcRise = 0
-            pcLast = soc
-            if (pcRise >= 2) { pcSoc = soc; pcRise = 0; pcArmed = false; evPieceReset() }
-            else if (soc < pcSoc) {
-                if (!pcArmed) { pcSoc = soc; pcArmed = true; evPieceReset() }
-                else if (pcSoc - soc >= 5) { evPieceDone(pcSoc - soc); pcSoc = soc; evPieceReset() }
-            }
-        }
-        if (!pcArmed || prevPos == null) return
-        val dt = (now - prevAt) / 1000.0
-        if (dt < 0.2 || dt > 10.0) return
-        // time counts even when standing (heating still uses power); distance and hills only when moving
-        pcHours += dt / 3600.0
-        pcColdH += EvModel.coldDeg(Weather.shared?.tempC) * dt / 3600.0
-        val d = Geo.dist(prevPos, cur)
-        if (speed < 0.8 || d > dt * 70.0) return
-        EvModel.weights(d / dt * 3.6, pcW)
-        for (k in 0..2) pcD[k] += d / 1000.0 * pcW[k]
-        if (l.hasAltitude()) {
-            // (GPS height jitters, so a climb or descent only counts once it passes 3 m from the last counted height)
-            if (pcAltRef.isNaN()) pcAltRef = l.altitude
-            else if (l.altitude - pcAltRef >= 3.0) { pcClimb += l.altitude - pcAltRef; pcAltRef = l.altitude }
-            else if (pcAltRef - l.altitude >= 3.0) { pcDescent += pcAltRef - l.altitude; pcAltRef = l.altitude }
-        }
+        if (!isCar || soc == null || !isEv) { evLearner.off(); return }
+        evLearner.tick(soc, now, if (prev != null) Geo.dist(prev, cur) else 0.0, speed,
+            if (l.hasAltitude()) l.altitude else Double.NaN, EvModel.coldDeg(Weather.shared?.tempC))
     }
 
     /** The battery level now: the car's own (Android Auto) when it gives one, otherwise the one set on the route options. */

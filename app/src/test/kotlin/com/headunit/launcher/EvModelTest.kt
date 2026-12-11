@@ -7,6 +7,7 @@ import org.junit.Test
 class EvModelTest {
     private val k = 0.18
     private val start = EvModel.start(k)
+    private val batt = 60.0
 
     /** A straight route of [len] metres in 100 m segments, driven at [kmh]. */
     private fun cum(len: Double) = DoubleArray((len / 100).toInt() + 1) { it * 100.0 }
@@ -21,9 +22,9 @@ class EvModelTest {
     }
 
     @Test fun flatMildNinetyIsTheEfficiencyFigure() {
-        // 90 km/h, flat, mild: the 90 figure plus the small base heating for the hour it takes
+        // 90 km/h, flat, mild: exactly the Efficiency figure (its base heating is in the figure, not added twice)
         val e = plan(90_000.0, 90.0)
-        assertEquals(90.0 * k + 0.3, e.last(), 0.05)
+        assertEquals(90.0 * k, e.last(), 0.05)
     }
 
     @Test fun motorwayCostsMoreThanTownAndColdCostsMore() {
@@ -69,7 +70,7 @@ class EvModelTest {
     }
 
     @Test fun nothingLearnedKeepsTheStartFigures() {
-        val p = EvModel.params("", k)
+        val p = EvModel.params("", k, batt)
         assertEquals(start.c90, p.c90, 1e-12)
         assertEquals(start.coldKw, p.coldKw, 1e-12)
     }
@@ -79,9 +80,9 @@ class EvModelTest {
         var text = ""
         repeat(50) {
             val kwh = 15.0 * k * 1.3 + 0.3 * (15.0 / 90.0)
-            text = EvModel.add(text, EvModel.Piece(0.0, 15.0, 0.0, 15.0 / 90.0, 0.0, 0.0, kwh))
+            text = EvModel.add(text, EvModel.Piece(0.0, 15.0, 0.0, 15.0 / 90.0, 0.0, 0.0, kwh / batt))
         }
-        val p = EvModel.params(text, k)
+        val p = EvModel.params(text, k, batt)
         assertEquals(k * 1.3, p.c90, 0.01)
         assertEquals(start.c50, p.c50, 0.01)
         assertEquals(start.c130, p.c130, 0.01)
@@ -95,10 +96,10 @@ class EvModelTest {
         repeat(50) { i ->
             val h = 15.0 / 90.0
             val cold = if (i % 2 == 0) 13.0 * h else 0.0
-            text = EvModel.add(text, EvModel.Piece(0.0, 15.0, 0.0, h, cold, 0.0, 15.0 * k + 0.3 * h + cold * 0.3))
+            text = EvModel.add(text, EvModel.Piece(0.0, 15.0, 0.0, h, cold, 0.0, (15.0 * k + 0.3 * h + cold * 0.3) / batt))
         }
         // pulled toward the start value on purpose, so 50 pieces get most of the way, not all of it
-        val cold = EvModel.params(text, k).coldKw
+        val cold = EvModel.params(text, k, batt).coldKw
         assertTrue("cold learned: $cold", cold > 0.2 && cold <= 0.3)
     }
 
@@ -106,13 +107,13 @@ class EvModelTest {
         var text = ""
         repeat(60) { text = EvModel.add(text, EvModel.Piece(1.0, 2.0, 3.0, 0.1, 0.0, 0.0, 1.0 + it)) }
         assertEquals(50, EvModel.parse(text).size)
-        assertEquals(11.0, EvModel.parse(text).first().kwh, 1e-3)
+        assertEquals(11.0, EvModel.parse(text).first().frac, 1e-3)
         assertEquals(0, EvModel.parse("rubbish;1,2;a,b,c,d,e,f,g").size)
     }
 
     @Test fun tomTomStringHasTheModelAndKeepsPairsValid() {
         val s = EvModel.tomTom(start, -5.0, 40.0, 60.0)
-        assertTrue(s.contains("constantSpeedConsumptionInkWhPerHundredkm=50,12.6:90,18.0:130,26.1"))
+        assertTrue(s.contains("constantSpeedConsumptionInkWhPerHundredkm=50,12.0:90,17.7:130,25.9"))
         assertTrue(s.contains("auxiliaryPowerInkW=3.06"))
         assertTrue(s.contains("uphillEfficiency=0.85&downhillEfficiency=0.60"))
         assertTrue(s.contains("currentChargeInkWh=40.0&maxChargeInkWh=60.0"))
