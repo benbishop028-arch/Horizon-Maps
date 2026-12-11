@@ -196,12 +196,29 @@ object MapLibreEngine {
             val notIn = Expression.not(Expression.any(*grown.toTypedArray()))
             outside = if (outside == null) notIn else Expression.all(outside, notIn)
         }
+        lmOutside = outside
+        applyFilters(st)
+        return "${polys.length() + grown.size} footprints near"
+    }
+
+    @Volatile private var lmOutside: Expression? = null
+    /** Where our own 3D buildings are made (west, south, east, north): the map's own are switched off there, so each is drawn once. */
+    @Volatile private var ownArea: DoubleArray? = null
+    private var ownSet: DoubleArray? = null
+
+    /** The map's building filter: its own, less the blocks under landmarks, less our own buildings' area. */
+    private fun applyFilters(st: Style) {
+        if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = (l as? FillExtrusionLayer)?.filter }
+        val a = ownArea
+        ownSet = a
+        val own = if (a == null) null else Expression.not(Expression.within(org.maplibre.geojson.Polygon.fromLngLats(listOf(listOf(
+            org.maplibre.geojson.Point.fromLngLat(a[0], a[1]), org.maplibre.geojson.Point.fromLngLat(a[2], a[1]), org.maplibre.geojson.Point.fromLngLat(a[2], a[3]),
+            org.maplibre.geojson.Point.fromLngLat(a[0], a[3]), org.maplibre.geojson.Point.fromLngLat(a[0], a[1]))))))
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
         for (id in groups) {
-            val f = both(baseFilters[id], outside) ?: continue
+            val f = both(both(baseFilters[id], lmOutside), own) ?: Expression.literal(true)
             when (val l = st.getLayer(id)) { is FillExtrusionLayer -> l.setFilter(f); is org.maplibre.android.style.layers.LineLayer -> l.setFilter(f) }
         }
-        return "${polys.length() + grown.size} footprints near"
     }
 
     /** The ring pushed out from its middle by [m] metres (the outlines are close to convex, so this is a fair way to grow one). */
@@ -400,6 +417,8 @@ object MapLibreEngine {
         val line = { speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+        // (day and night: the landmarks' and our own buildings' colours follow the map's)
+        LaunchedEffect(dark) { overlay.setLook(dark, landmarkTint(dark)); overlay.setBuildingColours(if (dark) NIGHT_BUILDING else DAY_BUILDING) }
         val refresh = remember {
             Runnable {
                 view.getMapAsync { map ->
@@ -476,6 +495,7 @@ object MapLibreEngine {
             }
             box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             overlay.setLook(dark, landmarkTint(dark))
+            overlay.setBuildingColours(if (dark) NIGHT_BUILDING else DAY_BUILDING)
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 // tilted far enough to see the sky over the horizon, like Mapbox. MapLibre's own setting refuses more than 60 degrees, so the
@@ -490,6 +510,17 @@ object MapLibreEngine {
                 // far fewer building tiles to fetch and draw, so the near ones arrive sooner and the map is smoother
                 // (a model that finished loading asks the map for a new frame)
                 overlay.repaint = { main.post { try { map.triggerRepaint() } catch (e: Throwable) { } } }
+                // our own buildings' area changed: the map's own are switched off there (only once all its tiles are made)
+                overlay.onBuildings = {
+                    main.post {
+                        val a = if (overlay.showBuildings) overlay.buildings.covered else null
+                        val old = ownSet
+                        if (!(a == null && old == null) && !(a != null && old != null && a.contentEquals(old))) {
+                            ownArea = a
+                            map.getStyle { st -> try { applyFilters(st) } catch (e: Throwable) { lastStatus = "own buildings: ${e.javaClass.simpleName}" } }
+                        }
+                    }
+                }
                 try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(1.5); map.setTileLodScale(1.6) } catch (e: Throwable) { }
                 // the landmarks are drawn from the map's camera: copied the moment it changes (before the map redraws, so both draw the
                 // same camera) and again after every map frame (to catch anything else)
@@ -508,8 +539,9 @@ object MapLibreEngine {
                     follow()
                     val tok = ++idleToken
                     fun later(ms: Long, work: () -> Unit) = main.postDelayed({ if (tok == idleToken) try { work() } catch (e: Throwable) { lastStatus = "idle work: ${e.javaClass.simpleName}" } }, ms)
-                    later(200L) { if (overlay.drawing) updateOccluders(map, view, overlay, true) }
-                    later(450L) { if (overlay.drawing) updateAreaOccluders(map, view, overlay) }
+                    // (with our own buildings drawn, the stand-in shapes for the map's are not needed: that look-up is skipped)
+                    later(200L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
+                    later(450L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
                     later(700L) { updateGreens(map, overlay) }
                     later(950L) {
                         val t = map.cameraPosition.target
@@ -587,7 +619,8 @@ object MapLibreEngine {
         DisposableEffect(Unit) {
             switchHook = {
                 main.post {
-                    overlay.showTrees = showTrees; overlay.showLandmarks = showLandmarks
+                    overlay.showTrees = showTrees; overlay.showLandmarks = showLandmarks; overlay.showBuildings = showBuildings
+                    overlay.onBuildings?.invoke()
                     view.getMapAsync { map ->
                         map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings) "visible" else "none")) } catch (e: Throwable) { } }
                         try { map.triggerRepaint() } catch (e: Throwable) { }

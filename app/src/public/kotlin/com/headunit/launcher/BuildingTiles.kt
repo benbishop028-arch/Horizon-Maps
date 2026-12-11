@@ -1,0 +1,283 @@
+package com.headunit.launcher
+
+import android.content.Context
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.zip.GZIPInputStream
+import org.json.JSONObject
+
+/**
+ * Our own 3D buildings, part 2: which map tiles are needed around the map's centre, fetching them (from the same free OpenFreeMap
+ * server the map uses, kept on the unit for next time), and making each one's shape in the background ([BuildingMesh]). The shapes
+ * are put on the graphics chip and drawn by [LandmarkLayer]. Inside [covered] the map's own buildings are switched off, so each
+ * building is drawn once, by us, in the same depth as the landmarks and trees.
+ */
+class BuildingTiles(ctx: Context, private val onChanged: () -> Unit) {
+    private val context = ctx.applicationContext
+
+    class Tile(val x: Int, val y: Int) {
+        val key = "$Z/$x/$y"
+        /** The tile's middle: the shape is in metres around it. */
+        val lat = tileLat(y + 0.5); val lon = tileLon(x + 0.5)
+        @Volatile var mesh: BuildingMesh.Mesh? = null    // made, waiting to go onto the graphics chip
+        @Volatile var built = false
+        @Volatile var dead = false
+        @Volatile var busy = false
+        @Volatile var lmSig = 0
+        // (graphics side: only touched on the map's drawing thread)
+        var vbo = 0; var ibo = 0; var nIdx = 0; var bytes = 0L; var shownAt = 0L; var buildings = 0
+    }
+
+    val tiles = ConcurrentHashMap<String, Tile>()
+    /** Tiles let go: their graphics buffers are freed on the drawing thread. */
+    val gone = java.util.concurrent.ConcurrentLinkedQueue<Tile>()
+    @Volatile private var coveredT: IntArray? = null
+    /** West, south, east, north of the area where all our tiles are made (the map's own buildings are switched off there), or null. */
+    @Volatile var covered: DoubleArray? = null; private set
+    @Volatile private var wanted: IntArray? = null   // x0, y0, x1, y1
+    @Volatile var note = ""; private set
+    @Volatile private var tileUrl: String? = null
+    @Volatile private var tileJsonTried = 0L
+    private val failedAt = ConcurrentHashMap<String, Long>()
+
+    private val work = Executors.newSingleThreadExecutor { r -> Thread(r, "buildings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "buildings-net").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+
+    companion object {
+        const val Z = 14
+        private const val MAX_FILES = 400
+        fun tileLon(x: Double) = x / (1 shl Z) * 360.0 - 180.0
+        fun tileLat(y: Double): Double { val n = Math.PI - 2.0 * Math.PI * y / (1 shl Z); return Math.toDegrees(Math.atan(Math.sinh(n))) }
+        fun tileX(lon: Double) = (lon + 180.0) / 360.0 * (1 shl Z)
+        fun tileY(lat: Double): Double { val r = Math.toRadians(lat); return (1.0 - Math.log(Math.tan(r) + 1.0 / Math.cos(r)) / Math.PI) / 2.0 * (1 shl Z) }
+    }
+
+    /**
+     * The map moved: works out the tiles wanted around [lat], [lon] (a square of them reaching about 2 km when zoomed out, 1 km close up;
+     * at most 4 x 4) and asks for any not made yet. Cheap when nothing changed (called for every camera move).
+     */
+    fun update(lat: Double, lon: Double, zoom: Double) {
+        if (zoom < 13.5) return
+        val reach = if (zoom <= 15.0) 1500.0 else if (zoom >= 16.5) 900.0 else 1500.0 - (zoom - 15.0) * 400.0
+        val mPerTile = 40075016.686 * Math.cos(Math.toRadians(lat)) / (1 shl Z)
+        val fx = tileX(lon); val fy = tileY(lat); val d = reach / mPerTile
+        var x0 = Math.floor(fx - d).toInt(); var x1 = Math.floor(fx + d).toInt(); var y0 = Math.floor(fy - d).toInt(); var y1 = Math.floor(fy + d).toInt()
+        // (at most 3 a side, kept around the centre: a tile in the middle of a big city holds 10,000 buildings or more)
+        while (x1 - x0 >= 3) { if (fx - x0 > x1 + 1 - fx) x0++ else x1-- }
+        while (y1 - y0 >= 3) { if (fy - y0 > y1 + 1 - fy) y0++ else y1-- }
+        val w = intArrayOf(x0, y0, x1, y1)
+        val old = wanted
+        if (old != null && old.contentEquals(w)) return
+        wanted = w
+        work.execute { refresh() }
+    }
+
+    /** New landmarks were listed: tiles holding one are made again without its own block. */
+    fun landmarksChanged() { work.execute { for (t in tiles.values) if (t.built && !t.dead && sigFor(t) != t.lmSig) make(t) } }
+
+    /** The drawing context was made again (the shapes on the graphics chip went with the old one): make them all again. */
+    fun contextReset() {
+        for (t in tiles.values) { t.vbo = 0; t.ibo = 0; t.nIdx = 0; t.bytes = 0; t.mesh = null; t.built = false }
+        covered = null; coveredT = null; onChanged()
+        work.execute { refresh() }
+    }
+
+    private fun refresh() {
+        val w = wanted ?: return
+        // keep what is wanted, and the area where the map's own buildings are off until the new area is ready (so nothing goes missing
+        // in between); let the rest go (they stay on the unit's storage, so coming back is quick)
+        val c = coveredT
+        fun keep(t: Tile) = (t.x in w[0]..w[2] && t.y in w[1]..w[3]) || (c != null && t.x in c[0]..c[2] && t.y in c[1]..c[3])
+        for (t in tiles.values) if (!keep(t)) { t.dead = true; tiles.remove(t.key); gone.add(t) }
+        val cx = (w[0] + w[2]) / 2.0; val cy = (w[1] + w[3]) / 2.0
+        val need = ArrayList<Tile>()
+        for (x in w[0]..w[2]) for (y in w[1]..w[3]) {
+            val t = tiles.getOrPut("$Z/$x/$y") { Tile(x, y) }
+            if (!t.built && !t.busy) need.add(t)
+        }
+        need.sortBy { (it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy) }
+        for (t in need) make(t)
+        checkCovered()
+    }
+
+    private fun checkCovered() {
+        val w = wanted ?: return
+        for (x in w[0]..w[2]) for (y in w[1]..w[3]) if (tiles["$Z/$x/$y"]?.built != true) return
+        val c = doubleArrayOf(tileLon(w[0].toDouble()), tileLat(w[3] + 1.0), tileLon(w[2] + 1.0), tileLat(w[1].toDouble()))
+        val old = covered
+        if (old == null || !old.contentEquals(c)) {
+            covered = c; val prev = coveredT; coveredT = w.copyOf(); onChanged()
+            // (the old area's tiles outside the new one can go now)
+            if (prev != null) for (t in tiles.values) if (!(t.x in w[0]..w[2] && t.y in w[1]..w[3])) { t.dead = true; tiles.remove(t.key); gone.add(t) }
+        }
+    }
+
+    /** Reads (fetching first if need be) and makes one tile's shape; on the work thread. */
+    private fun make(t: Tile) {
+        val f = file(t)
+        if (f.length() > 0) { buildFrom(t, f); return }
+        val url = url() ?: return
+        if ((failedAt[t.key] ?: 0L) + 60_000L > System.currentTimeMillis()) return
+        t.busy = true
+        net.execute {
+            var ok = false
+            try {
+                val b = fetch(url.replace("{z}", "$Z").replace("{x}", "${t.x}").replace("{y}", "${t.y}"))
+                f.parentFile?.mkdirs()
+                val tmp = File(f.path + ".part"); tmp.writeBytes(b); if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+                ok = true
+            } catch (e: Throwable) { failedAt[t.key] = System.currentTimeMillis(); note = "fetch: ${e.javaClass.simpleName} ${e.message?.take(40) ?: ""}" }
+            work.execute { t.busy = false; if (ok && !t.dead) buildFrom(t, f); prune() }
+        }
+    }
+
+    private fun buildFrom(t: Tile, f: File) {
+        try {
+            var b = f.readBytes()
+            if (b.size > 2 && b[0] == 0x1f.toByte() && b[1] == 0x8b.toByte()) b = GZIPInputStream(b.inputStream()).use { it.readBytes() }
+            val (blds, extent) = BuildingMesh.read(b)
+            val unit = 40075016.686 * Math.cos(Math.toRadians(t.lat)) / (1 shl Z) / extent
+            val sig = sigFor(t)
+            val skip = landmarkSkip(t, unit, extent)
+            val m = BuildingMesh.build(blds, extent, unit, skip)
+            t.lmSig = sig
+            t.mesh = m; t.built = true
+            f.setLastModified(System.currentTimeMillis())
+            checkCovered()
+            onChanged()
+        } catch (e: Throwable) {
+            note = "tile: ${e.javaClass.simpleName} ${e.message?.take(40) ?: ""}"
+            f.delete()
+        }
+    }
+
+    // ---- the landmarks' own blocks: left out (the model stands there) ----
+
+    private fun inTile(t: Tile, e: LandmarkIndex.Entry): Boolean {
+        val fx = tileX(e.lon) - t.x; val fy = tileY(e.lat) - t.y
+        return fx > -0.1 && fx < 1.1 && fy > -0.1 && fy < 1.1
+    }
+
+    private fun sigFor(t: Tile): Int {
+        var h = 1
+        for (e in LandmarkIndex.get(context)) if (inTile(t, e)) h = h * 31 + e.id.hashCode()
+        return h
+    }
+
+    /** A test for a building's outline (metres around the tile's middle): is it a landmark's own block? */
+    private fun landmarkSkip(t: Tile, unit: Double, extent: Int): (DoubleArray) -> Boolean {
+        val half = extent / 2.0
+        fun mx(lon: Double) = ((tileX(lon) - t.x) * extent - half) * unit
+        fun my(lat: Double) = ((tileY(lat) - t.y) * extent - half) * unit
+        class Lm(val px: Double, val py: Double, val rings: List<DoubleArray>, val box: DoubleArray)
+        val lms = ArrayList<Lm>()
+        for (e in LandmarkIndex.get(context)) {
+            if (!inTile(t, e)) continue
+            val px = mx(e.lon); val py = my(e.lat)
+            val rings = ArrayList<DoubleArray>()
+            var bx0 = px - 20; var by0 = py - 20; var bx1 = px + 20; var by1 = py + 20
+            val fp = e.footprint
+            if (fp != null) for (k in 0 until fp.length()) {
+                val r = fp.optJSONArray(k) ?: continue
+                val a = DoubleArray(r.length() * 2)
+                for (i in 0 until r.length()) { val q = r.optJSONArray(i) ?: continue; a[2 * i] = mx(q.optDouble(0)); a[2 * i + 1] = my(q.optDouble(1)) }
+                // (grown a little from its middle, so a block drawn a touch bigger than the model still counts)
+                grow(a, 3.0)
+                for (i in 0 until a.size / 2) { bx0 = Math.min(bx0, a[2 * i]); bx1 = Math.max(bx1, a[2 * i]); by0 = Math.min(by0, a[2 * i + 1]); by1 = Math.max(by1, a[2 * i + 1]) }
+                rings.add(a)
+            }
+            lms.add(Lm(px, py, rings, doubleArrayOf(bx0, by0, bx1, by1)))
+        }
+        if (lms.isEmpty()) return { false }
+        return { ring ->
+            var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE; var sx = 0.0; var sy = 0.0
+            val n = ring.size / 2
+            for (i in 0 until n) { val x = ring[2 * i]; val y = ring[2 * i + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sx += x; sy += y }
+            val cx = sx / n; val cy = sy / n
+            lms.any { l ->
+                if (x1 < l.box[0] || x0 > l.box[2] || y1 < l.box[1] || y0 > l.box[3]) false
+                // the landmark stands inside the block, or the block's middle is on the landmark
+                else inside(ring, l.px, l.py) || l.rings.any { inside(it, cx, cy) }
+            }
+        }
+    }
+
+    private fun grow(a: DoubleArray, m: Double) {
+        val n = a.size / 2; if (n < 3) return
+        var cx = 0.0; var cy = 0.0
+        for (i in 0 until n) { cx += a[2 * i]; cy += a[2 * i + 1] }
+        cx /= n; cy /= n
+        for (i in 0 until n) {
+            val dx = a[2 * i] - cx; val dy = a[2 * i + 1] - cy; val d = Math.max(Math.sqrt(dx * dx + dy * dy), 0.1)
+            a[2 * i] = cx + dx * (d + m) / d; a[2 * i + 1] = cy + dy * (d + m) / d
+        }
+    }
+
+    private fun inside(r: DoubleArray, x: Double, y: Double): Boolean {
+        var c = false; val n = r.size / 2; var j = n - 1
+        for (i in 0 until n) {
+            val ax = r[2 * i]; val ay = r[2 * i + 1]; val bx = r[2 * j]; val by = r[2 * j + 1]
+            if ((ay > y) != (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) c = !c
+            j = i
+        }
+        return c
+    }
+
+    // ---- fetching ----
+
+    private fun root() = File(context.cacheDir, "osm-buildings")
+    private fun file(t: Tile) = File(root(), "${Z}_${t.x}_${t.y}.pbf")
+
+    /** The tiles' web address (from the map server's description; it changes when the server publishes new data). */
+    private fun url(): String? {
+        tileUrl?.let { return it }
+        val saved = File(root(), "tiles-url.txt")
+        if (System.currentTimeMillis() - tileJsonTried > 60_000L) {
+            tileJsonTried = System.currentTimeMillis()
+            try {
+                val j = JSONObject(String(fetch("https://${OsmStyle.HOST}/planet"), Charsets.UTF_8))
+                val u = j.getJSONArray("tiles").getString(0)
+                root().mkdirs(); saved.writeText(u)
+                tileUrl = u; return u
+            } catch (e: Throwable) { note = "tile list: ${e.javaClass.simpleName}" }
+        }
+        // (offline: the address used last time, so the tiles kept on the unit are still found... they are read by name, so this only matters for fetching)
+        return try { if (saved.exists()) saved.readText().trim().ifEmpty { null } else null } catch (e: Throwable) { null }
+    }
+
+    private fun fetch(url: String): ByteArray {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8000; c.readTimeout = 15000; c.instanceFollowRedirects = true
+            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+            val out = ByteArrayOutputStream(maxOf(c.contentLength, 16384))
+            val buf = ByteArray(16384); var total = 0
+            c.inputStream.use { i -> while (true) { val n = i.read(buf); if (n < 0) break; total += n; if (total > 6 * 1024 * 1024) throw java.io.IOException("too big"); out.write(buf, 0, n) } }
+            return out.toByteArray()
+        } finally { c.disconnect() }
+    }
+
+    /** At most [MAX_FILES] tiles kept on the unit (about 100 MB at most; the oldest-used go first). */
+    private var lastPrune = 0L
+    private fun prune() {
+        val now = System.currentTimeMillis()
+        if (now - lastPrune < 60_000L) return
+        lastPrune = now
+        val fs = root().listFiles { f -> f.name.endsWith(".pbf") } ?: return
+        if (fs.size <= MAX_FILES) return
+        fs.sortBy { it.lastModified() }
+        for (i in 0 until fs.size - MAX_FILES) fs[i].delete()
+    }
+
+    fun status(): String {
+        val ts = tiles.values
+        val made = ts.count { it.built }
+        val mb = ts.sumOf { it.bytes } / 1048576.0
+        return "own buildings: $made of ${ts.size} tiles, ${ts.sumOf { it.buildings }} buildings, " + String.format(java.util.Locale.US, "%.0f MB", mb) +
+            (if (covered != null) ", map's own off in the area" else ", map's own still on") + (if (note.isNotEmpty()) "; $note" else "")
+    }
+}
