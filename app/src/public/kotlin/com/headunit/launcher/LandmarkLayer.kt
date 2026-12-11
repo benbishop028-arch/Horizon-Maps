@@ -537,6 +537,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                         if (ring.none { it.longitude() >= box[0] && it.longitude() <= box[2] && it.latitude() >= box[1] && it.latitude() <= box[3] } &&
                             !ringHas(ring, m.lon, m.lat)) continue
                         if (ringHas(ring, m.lon, m.lat)) { mine = true; break }
+                        // the block's middle on the landmark (its outline, or the model's own ground box when it has one)
+                        var cx = 0.0; var cy = 0.0
+                        for (p in ring) { cx += p.longitude(); cy += p.latitude() }
+                        cx /= ring.size; cy /= ring.size
+                        val fp0 = outlines[m.id]
+                        if (fp0 != null && (0 until fp0.length()).any { k -> fp0.optJSONArray(k)?.let { inRing(it, cx, cy) } == true }) { mine = true; break }
+                        if (m.rx > 0f) {
+                            val kx = 111320.0 * Math.cos(Math.toRadians(m.lat))
+                            val ex = (cx - m.lon) * kx - m.bx; val ny = -(cy - m.lat) * 110574.0 - m.by
+                            if (Math.abs(ex) < m.rx + 3f && Math.abs(ny) < m.ry + 3f) { mine = true; break }
+                        }
                         val fp = outlines[m.id]
                         if (fp != null && ring.any { p -> (0 until fp.length()).any { k -> fp.optJSONArray(k)?.let { inRing(it, p.longitude(), p.latitude()) } == true } }) { mine = true; break }
                     }

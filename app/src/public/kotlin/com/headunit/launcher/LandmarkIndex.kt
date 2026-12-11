@@ -50,7 +50,8 @@ object LandmarkIndex {
             val l = ArrayList<Entry>(a.length())
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                l += Entry(o.getString("id"), o.optString("name"), o.getDouble("lat"), o.getDouble("lon"), o.optJSONArray("fp"))
+                // (their models are downloaded like the library's, once each, and kept: they made the app twice its size)
+                l += Entry(o.getString("id"), o.optString("name"), o.getDouble("lat"), o.getDouble("lon"), o.optJSONArray("fp"), remote = true)
             }
             cache = l
             return l

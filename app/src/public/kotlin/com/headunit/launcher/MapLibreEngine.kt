@@ -165,10 +165,13 @@ object MapLibreEngine {
         val now = android.os.SystemClock.uptimeMillis()
         if (keepBase && now - hiddenAt < 10_000L) { hiddenPending = true; return "" }
         hiddenLat = lat; hiddenLon = lon
-        // only the closest dozen within 1.5 km: every building in every tile is tested against these outlines, so this is kept small
-        val near = ready(ctx).filter { it.footprint != null }
-            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 1500.0 }.sortedBy { it.first }.take(12)
-        val sig = near.joinToString(",") { it.second.id }
+        // the closest dozen within 1.5 km get the thorough test (any block touching the outline); the next 40 within 4 km the cheap one
+        // (a block lying wholly inside the outline, grown by a few metres): every building in every tile is tested, so the thorough list stays small
+        val all = ready(ctx).filter { it.footprint != null }
+            .map { Pair(LandmarkIndex.metres(lat, lon, it.lat, it.lon), it) }.filter { it.first < 4000.0 }.sortedBy { it.first }.take(52)
+        val near = all.take(12).filter { it.first < 1500.0 }
+        val wider = all.filter { it !in near }
+        val sig = all.joinToString(",") { it.second.id }
         hiddenPending = false
         if (keepBase && sig == hiddenSig) return ""
         if (!force && sig == hiddenSig) return ""
@@ -182,12 +185,42 @@ object MapLibreEngine {
             inside = Expression.lt(Expression.distance(mp), Expression.literal(0.5))
             outside = Expression.not(inside)
         }
+        // (one test per outline: each starts with a quick box check, so a building far from it costs almost nothing)
+        val grown = ArrayList<Expression>()
+        for ((_, e) in wider) { val fp = e.footprint ?: continue
+            for (k in 0 until fp.length()) {
+                val pg = org.maplibre.geojson.Polygon.fromJson(JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(grow(thin(fp.getJSONArray(k), 16), 6.0))).toString())
+                grown += Expression.within(pg)
+            } }
+        if (grown.isNotEmpty()) {
+            val notIn = Expression.not(Expression.any(*grown.toTypedArray()))
+            outside = if (outside == null) notIn else Expression.all(outside, notIn)
+        }
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
         for (id in groups) {
             val f = both(baseFilters[id], outside) ?: continue
             when (val l = st.getLayer(id)) { is FillExtrusionLayer -> l.setFilter(f); is org.maplibre.android.style.layers.LineLayer -> l.setFilter(f) }
         }
-        return "${polys.length()} footprints near"
+        return "${polys.length() + grown.size} footprints near"
+    }
+
+    /** The ring pushed out from its middle by [m] metres (the outlines are close to convex, so this is a fair way to grow one). */
+    private fun grow(ring: JSONArray, m: Double): JSONArray {
+        val n = ring.length() - 1
+        if (n < 3) return ring
+        var cx = 0.0; var cy = 0.0
+        for (i in 0 until n) { val p = ring.getJSONArray(i); cx += p.getDouble(0); cy += p.getDouble(1) }
+        cx /= n; cy /= n
+        val kx = 111320.0 * Math.cos(Math.toRadians(cy)); val ky = 110574.0
+        val out = JSONArray()
+        for (i in 0 until n) {
+            val p = ring.getJSONArray(i)
+            val dx = (p.getDouble(0) - cx) * kx; val dy = (p.getDouble(1) - cy) * ky
+            val d = Math.max(Math.sqrt(dx * dx + dy * dy), 0.1); val f = (d + m) / d
+            out.put(JSONArray().put(cx + dx * f / kx).put(cy + dy * f / ky))
+        }
+        out.put(out.getJSONArray(0))
+        return out
     }
 
     /** A round landmark badge (a pale blue disc with a white ring and a small columned building), like Mapbox's landmark icons. */
