@@ -99,7 +99,7 @@ object OsmScenery {
     private fun fromDisk(ctx: Context, k: String): Area? {
         val f = file(ctx, k)
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > KEEP_MS) return null
-        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 3) parse(it) else null } } catch (e: Exception) { null }
+        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 4) parse(it) else null } } catch (e: Exception) { null }
     }
 
     private fun download(ctx: Context, i: Int, j: Int, k: String): Area? {
@@ -115,7 +115,10 @@ object OsmScenery {
             ".t out skel qt;.l out tags center qt;.w out tags geom qt;.g out tags geom qt;"
         val els = Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2)
         val trees = JSONArray(); val lms = JSONArray()
-        var scattered = 0
+        // green areas are gathered first and filled afterwards, all at an even spacing chosen so the whole square stays under
+        // MAX_SCATTER trees (before, they were filled in the order they arrived, row by row, until a limit: a few places got a
+        // dense block of trees and the rest none)
+        val greens = ArrayList<Triple<JSONArray, List<JSONArray>, JSONObject>>()
         val shapeWays = ArrayList<JSONObject>()
         for (x in 0 until els.length()) {
             val o = els.optJSONObject(x) ?: continue
@@ -125,7 +128,7 @@ object OsmScenery {
             // the outline of a landmark and its mapped parts: kept to draw its real shape
             if (tags != null && geom != null && o.optString("type") == "way" && (tags.has("building:part") || kindOf(tags) != null)) { shapeWays += o; continue }
             if (tags != null && geom != null && o.optString("type") == "way" && isGreen(tags)) {
-                if (scattered < MAX_SCATTER) scattered += scatter(listOf(geom), emptyList(), tags, trees)
+                greens += Triple(geom, emptyList(), tags)
                 continue
             }
             // (a park or wood drawn as several pieces: its closed outer rings, minus any closed inner rings)
@@ -137,7 +140,7 @@ object OsmScenery {
                     val g = mm.optJSONArray("geometry") ?: continue
                     if (mm.optString("role") == "inner") inners += g else outers += g
                 }
-                if (scattered < MAX_SCATTER) for (ring in outers) scattered += scatter(listOf(ring), inners, tags, trees)
+                for (ring in outers) greens += Triple(ring, inners, tags)
                 continue
             }
             if (tags == null) {
@@ -157,6 +160,12 @@ object OsmScenery {
                 if (p.optInt(2) == kind && Math.abs(p.optDouble(0) - lat) < 0.0004 && Math.abs(p.optDouble(1) - lon) < 0.0006) { dup = true; break }
             }
             if (!dup) lms.put(JSONArray().put(round(lat)).put(round(lon)).put(kind).put(h))
+        }
+        run {
+            var want = 0.0
+            for ((ring, _, tags) in greens) { val sp = spacingFor(tags); want += areaOf(ring) / (sp * sp) }
+            val stretch = if (want > MAX_SCATTER) Math.sqrt(want / MAX_SCATTER) else 1.0
+            for ((ring, holes, tags) in greens) scatter(ring, holes, spacingFor(tags) * stretch, trees)
         }
         // each outline or part goes with the nearest landmark (within 120 m)
         val details = JSONObject()
@@ -178,13 +187,33 @@ object OsmScenery {
             val arr = details.optJSONArray(best.toString()) ?: JSONArray().also { details.put(best.toString(), it) }
             if (arr.length() < 60) arr.put(part)
         }
-        val got = JSONObject().put("v", 3).put("t", trees).put("l", lms).put("d", details)
+        val got = JSONObject().put("v", 4).put("t", trees).put("l", lms).put("d", details)
         // (an empty answer isn't kept on the unit: it may be a busy server, and would otherwise hide the trees for a month)
         if (trees.length() > 0 || lms.length() > 0) try { file(ctx, k).writeText(got.toString()) } catch (e: Exception) { }
         return parse(got)
     }
 
-    private const val MAX_SCATTER = 4000
+    private const val MAX_SCATTER = 2500
+
+    /** How far apart the made-up trees stand in a green area, in metres (closer in woods; parks and gardens are mostly open lawn). */
+    private fun spacingFor(tags: JSONObject): Double = when {
+        tags.optString("natural") == "wood" || tags.optString("landuse") == "forest" -> 16.0
+        tags.optString("natural") == "scrub" -> 22.0
+        else -> 30.0
+    }
+
+    /** The area inside a closed way (lat, lon points), in square metres (0 if it can't be read). */
+    private fun areaOf(g: JSONArray): Double {
+        val n = g.length(); if (n < 4) return 0.0
+        val p0 = g.optJSONObject(0) ?: return 0.0
+        val kx = 111320.0 * Math.cos(Math.toRadians(p0.optDouble("lat"))); val ky = 111320.0
+        var a = 0.0
+        for (i in 0 until n - 1) {
+            val p = g.optJSONObject(i) ?: return 0.0; val q = g.optJSONObject(i + 1) ?: return 0.0
+            a += (p.optDouble("lon") * kx) * (q.optDouble("lat") * ky) - (q.optDouble("lon") * kx) * (p.optDouble("lat") * ky)
+        }
+        return Math.abs(a) / 2
+    }
 
     private fun isGreen(t: JSONObject): Boolean {
         val n = t.optString("natural"); val l = t.optString("landuse"); val le = t.optString("leisure")
@@ -249,9 +278,8 @@ object OsmScenery {
         return out
     }
 
-    /** Puts trees on a loose grid inside the closed way [geom] (lat, lon points) into [out]; returns how many. Thicker in woods than in parks. */
-    private fun scatter(rings: List<JSONArray>, holes: List<JSONArray>, tags: JSONObject, out: JSONArray): Int {
-        val geom = rings[0]
+    /** Puts trees on a loose grid, [spacing] metres apart, over the whole inside of the closed way [geom] (lat, lon points) into [out]; returns how many. */
+    private fun scatter(geom: JSONArray, holes: List<JSONArray>, spacing: Double, out: JSONArray): Int {
         val n = geom.length()
         if (n < 4) return 0
         val la = DoubleArray(n); val lo = DoubleArray(n)
@@ -267,18 +295,16 @@ object OsmScenery {
             for (i in 0 until m) { val p = h.optJSONObject(i); if (p == null) { ok = false; break }; a[i] = p.optDouble("lat"); b[i] = p.optDouble("lon") }
             if (ok && Math.abs(a[0] - a[m - 1]) < 1e-7 && Math.abs(b[0] - b[m - 1]) < 1e-7) { holeLa += a; holeLo += b }
         }
-        val wood = tags.optString("natural") == "wood" || tags.optString("landuse") == "forest"
-        val spacing = if (wood) 10.0 else if (tags.optString("natural") == "scrub") 16.0 else 22.0
         var minLa = la[0]; var maxLa = la[0]; var minLo = lo[0]; var maxLo = lo[0]
         for (i in 1 until n) { minLa = Math.min(minLa, la[i]); maxLa = Math.max(maxLa, la[i]); minLo = Math.min(minLo, lo[i]); maxLo = Math.max(maxLo, lo[i]) }
         val dLa = spacing / 111320.0; val dLo = spacing / (111320.0 * Math.cos(Math.toRadians((minLa + maxLa) / 2)))
         var count = 0
         var r = 0
         var y = minLa + dLa / 2
-        while (y < maxLa && count < 1500) {
+        while (y < maxLa && count < MAX_SCATTER) {
             var c = 0
             var x = minLo + dLo / 2
-            while (x < maxLo && count < 1500) {
+            while (x < maxLo && count < MAX_SCATTER) {
                 // a repeatable wobble, so the trees don't stand in rows
                 val h = ((r * 73856093L) xor (c * 19349663L)) and 0xFFFF
                 val ty = y + ((h and 0xFF) / 255.0 - 0.5) * dLa * 0.8

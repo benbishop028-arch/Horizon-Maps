@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,14 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import com.headunit.launcher.ExtrusionScenery
 import com.headunit.launcher.L
 import com.headunit.launcher.MapLibreEngine
 import com.headunit.launcher.NavEngine
-import com.headunit.launcher.OsmScenery
 import com.headunit.launcher.OsmStyle
 
 /** Whether the MapLibre test screen is open. In memory only, never saved (so a crash can't loop the app back into it). */
@@ -54,22 +48,10 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     val (lat, lon) = remember { MapLibreEngine.startFor(ctx, start?.lat ?: 51.5074, start?.lon ?: -0.1278) }
     val dark = remember { c.bg.luminance() < 0.4f }
     val style = remember { OsmStyle.json(dark) }
-    var scenery by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
-    // the trees and landmarks round the start (fetched in the background; looked for again every few seconds until they arrive)
-    LaunchedEffect(Unit) {
-        repeat(30) {
-            val data = withContext(Dispatchers.Default) {
-                val dLat = 0.01; val dLon = dLat / Math.cos(Math.toRadians(lat))
-                val areas = OsmScenery.around(ctx, lat - dLat, lon - dLon, lat + dLat, lon + dLon) { }
-                if (areas.isEmpty()) null else ExtrusionScenery.build(areas, lat, lon)
-            }
-            if (data != null) { scenery = data; return@LaunchedEffect }
-            delay(2000)
-        }
-    }
+    // (the trees are drawn by the map's landmark layer, gathered round wherever the map is)
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, scenery, dark) { status = it }
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark) { status = it }
         // (tap the box to fold the details away or bring them back; folded by default, as the details cover a lot of the map)
         var showDetails by remember { mutableStateOf(false) }
         Box(
@@ -81,7 +63,6 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
                 Text(L.t("MapLibre map (test)") + (if (showDetails) "  ▲" else "  ▼"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (showDetails) {
                     // (what it's doing, for the problem report: shapes are the trees and landmarks drawn)
-                    Text(if (scenery == null) "scenery: loading" else "scenery: ready", color = c.sub, fontSize = 11.sp)
                     if (status.isNotBlank()) Text(status, color = c.sub, fontSize = 11.sp)
                 }
             }

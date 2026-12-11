@@ -85,6 +85,57 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val models = CopyOnWriteArrayList<Model>()
     companion object {
         private const val MAX_IN_MEMORY = 40; private const val OCC_Q = 0.02f; private const val OCC_RANGE = 400.0; private const val OCC_MAX = 100; private const val OCC_KEEP = 10
+        // trees: within a kilometre, at most 1500 (each is one small shape drawn many times over, light work for the graphics chip)
+        private const val TREE_RANGE = 1000.0; private const val MAX_TREES = 1500
+        // the buildings in view that hide trees: within 1.2 km of the map's centre, at most 500
+        private const val AREA_Q = 0.04f; private const val AREA_RANGE = 1200.0; private const val AREA_MAX = 500
+
+        /** One tree (round crown on a short trunk, about 7 m tall before its size): positions, normals and colours (9 floats each) and its triangles. */
+        private val TREE: Pair<FloatArray, ShortArray> by lazy {
+            val v = ArrayList<Float>(); val idx = ArrayList<Short>()
+            // the crown: a rounded ball (an icosahedron split once and pushed out to a sphere), lit smoothly so it reads as round
+            val g = ((1.0 + Math.sqrt(5.0)) / 2.0)
+            val pts = arrayListOf(
+                doubleArrayOf(-1.0, g, 0.0), doubleArrayOf(1.0, g, 0.0), doubleArrayOf(-1.0, -g, 0.0), doubleArrayOf(1.0, -g, 0.0),
+                doubleArrayOf(0.0, -1.0, g), doubleArrayOf(0.0, 1.0, g), doubleArrayOf(0.0, -1.0, -g), doubleArrayOf(0.0, 1.0, -g),
+                doubleArrayOf(g, 0.0, -1.0), doubleArrayOf(g, 0.0, 1.0), doubleArrayOf(-g, 0.0, -1.0), doubleArrayOf(-g, 0.0, 1.0))
+            for (pt in pts) { val l = Math.sqrt(pt[0] * pt[0] + pt[1] * pt[1] + pt[2] * pt[2]); pt[0] /= l; pt[1] /= l; pt[2] /= l }
+            var faces = listOf(intArrayOf(0, 11, 5), intArrayOf(0, 5, 1), intArrayOf(0, 1, 7), intArrayOf(0, 7, 10), intArrayOf(0, 10, 11),
+                intArrayOf(1, 5, 9), intArrayOf(5, 11, 4), intArrayOf(11, 10, 2), intArrayOf(10, 7, 6), intArrayOf(7, 1, 8),
+                intArrayOf(3, 9, 4), intArrayOf(3, 4, 2), intArrayOf(3, 2, 6), intArrayOf(3, 6, 8), intArrayOf(3, 8, 9),
+                intArrayOf(4, 9, 5), intArrayOf(2, 4, 11), intArrayOf(6, 2, 10), intArrayOf(8, 6, 7), intArrayOf(9, 8, 1))
+            val mid = HashMap<Long, Int>()
+            fun half(a: Int, b: Int): Int {
+                val k = Math.min(a, b).toLong() * 1000 + Math.max(a, b)
+                return mid.getOrPut(k) {
+                    val p = doubleArrayOf((pts[a][0] + pts[b][0]) / 2, (pts[a][1] + pts[b][1]) / 2, (pts[a][2] + pts[b][2]) / 2)
+                    val l = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); p[0] /= l; p[1] /= l; p[2] /= l
+                    pts.add(p); pts.size - 1
+                }
+            }
+            faces = faces.flatMap { f -> val a = half(f[0], f[1]); val b = half(f[1], f[2]); val c = half(f[2], f[0])
+                listOf(intArrayOf(f[0], a, c), intArrayOf(f[1], b, a), intArrayOf(f[2], c, b), intArrayOf(a, b, c)) }
+            for (pt in pts) {
+                // a soft green like Mapbox's trees, a little darker underneath
+                val k = (0.84 + 0.16 * (pt[2] * 0.5 + 0.5)).toFloat()
+                v.add((pt[0] * 2.4).toFloat()); v.add((pt[1] * 2.4).toFloat()); v.add((4.5 + pt[2] * 2.7).toFloat())
+                v.add(pt[0].toFloat()); v.add(pt[1].toFloat()); v.add(pt[2].toFloat())
+                v.add(0.47f * k); v.add(0.70f * k); v.add(0.38f * k)
+            }
+            for (f in faces) for (i in f) idx.add(i.toShort())
+            // the trunk: five sides, mostly hidden under the crown
+            val base = pts.size
+            for (i in 0 until 5) {
+                val a = 2 * Math.PI * i / 5; val cx = Math.cos(a).toFloat(); val cy = Math.sin(a).toFloat()
+                for (z in floatArrayOf(0f, 2.6f)) { v.add(cx * 0.3f); v.add(cy * 0.3f); v.add(z); v.add(cx); v.add(cy); v.add(0f); v.add(0.46f); v.add(0.37f); v.add(0.29f) }
+            }
+            for (i in 0 until 5) {
+                val j = (i + 1) % 5
+                val b0 = base + 2 * i; val t0 = b0 + 1; val b1 = base + 2 * j; val t1 = b1 + 1
+                for (x in intArrayOf(b0, b1, t1, b0, t1, t0)) idx.add(x.toShort())
+            }
+            Pair(v.toFloatArray(), idx.toShortArray())
+        }
 
         /** False if the native bridge couldn't be loaded (then no landmarks are drawn; the status line says so). */
         val available: Boolean = try { System.loadLibrary("landmarklayer"); true } catch (e: Throwable) { false }
@@ -107,6 +158,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double) {
         cam = Cam(lat, lon, zoom, bearing, tilt)
         ensureNear(lat, lon, zoom)
+        ensureTrees(lat, lon, zoom)
     }
 
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmark-loader").apply { priority = Thread.NORM_PRIORITY - 1 } }
@@ -186,6 +238,84 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         finally { m.loading = false }
     }
 
+    // ---- trees: drawn as 3D trees with round crowns (like Mapbox's), from OpenStreetMap's mapped trees and its green areas ----
+
+    @Volatile private var treeBuf: java.nio.FloatBuffer? = null   // per tree: x east, y south (metres from the tree anchor), size, shade
+    @Volatile private var treeN = 0
+    @Volatile private var treeVer = 0
+    @Volatile private var treeLat = 0.0; @Volatile private var treeLon = 0.0
+    @Volatile private var treeNote = ""
+    private var lastTreeLat = 999.0; private var lastTreeLon = 999.0
+    @Volatile private var treeAsk = false
+
+    /** How many trees are ready to draw (the map then looks up the buildings in front of them when it stops). */
+    fun treeCount(): Int = treeN
+
+    /** Gathers the trees within about a kilometre of the map (in the background) when it has moved a fair way. Only close in, as they only show then. */
+    private fun ensureTrees(lat: Double, lon: Double, zoom: Double) {
+        if (zoom < 14.2) return
+        if (LandmarkIndex.metres(lat, lon, lastTreeLat, lastTreeLon) < 300.0) return
+        lastTreeLat = lat; lastTreeLon = lon
+        loader.execute { gatherTrees(lat, lon) }
+    }
+
+    private fun gatherTrees(lat: Double, lon: Double) {
+        try {
+            val r = TREE_RANGE
+            val dLat = r / 110574.0; val dLon = r / (111320.0 * Math.cos(Math.toRadians(lat)))
+            // (a square still being fetched calls back when it arrives: the trees are gathered again round wherever the map is then)
+            val areas = OsmScenery.around(context, lat - dLat, lon - dLon, lat + dLat, lon + dLon) {
+                if (!treeAsk) { treeAsk = true; loader.execute { treeAsk = false; cam?.let { c -> if (c.zoom >= 14.2) gatherTrees(c.lat, c.lon) } } }
+            }
+            val kx = 111320.0 * Math.cos(Math.toRadians(lat)); val ky = 110574.0
+            val near = ArrayList<DoubleArray>()
+            for (a in areas) {
+                val t = a.trees
+                var i = 0
+                while (i + 1 < t.size) {
+                    val x = (t[i + 1] - lon) * kx; val y = -(t[i] - lat) * ky
+                    val d = x * x + y * y
+                    if (d <= r * r) near.add(doubleArrayOf(d, x, y, t[i], t[i + 1]))
+                    i += 2
+                }
+            }
+            // nearest first, and never more than MAX_TREES (a slow head unit)
+            near.sortBy { it[0] }
+            val n = Math.min(near.size, MAX_TREES)
+            val buf = ByteBuffer.allocateDirect(n * 16).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            for (k in 0 until n) {
+                val e = near[k]
+                // the same tree always gets the same size and shade
+                var h = java.lang.Double.doubleToLongBits(e[3] * 1000.0 + e[4]) * -7046029254386353131L
+                h = h xor (h ushr 29)
+                val u1 = ((h ushr 11) and 0xFFFFF).toFloat() / 0xFFFFF; val u2 = ((h ushr 33) and 0xFFFFF).toFloat() / 0xFFFFF
+                buf.put(e[1].toFloat()).put(e[2].toFloat()).put(0.78f + 0.5f * u1).put(u2)
+            }
+            buf.position(0)
+            treeLat = lat; treeLon = lon; treeBuf = buf; treeN = n; treeVer++
+            treeNote = "trees: $n drawn of ${near.size} within ${r.toInt()} m" + (if (areas.isEmpty()) " (fetching)" else "")
+            requestRender()
+        } catch (e: Throwable) { treeNote = "trees: ${e.javaClass.simpleName}" }
+    }
+
+    // the map's buildings in view, as hiding shapes for the trees (looked up by the map when it stops, see [setAreaOccluders])
+    @Volatile private var areaOcc: ByteBuffer? = null
+    @Volatile private var areaOccN = 0
+    @Volatile private var areaOccVer = 0
+    @Volatile private var areaLat = 0.0; @Volatile private var areaLon = 0.0
+    private var areaVbo = 0; private var areaVboVer = -1
+
+    /** The map's building blocks in view (from the map, when it stops), as walls and roofs for the depth buffer, so buildings in front hide trees. */
+    fun setAreaOccluders(lat: Double, lon: Double, zoom: Double, feats: List<Feature>) {
+        loader.execute {
+            try {
+                val (buf, n) = occBuffer(lat, lon, zoom, feats, AREA_Q, AREA_RANGE, AREA_MAX) { false }
+                areaLat = lat; areaLon = lon; areaOcc = buf; areaOccN = n; areaOccVer++
+                requestRender()
+            } catch (e: Throwable) { treeNote = "tree hiding: ${e.javaClass.simpleName}" }
+        }
+    }
+
     // ---- the map's own buildings as hiding shapes ----
 
     class OccTarget(val id: String, val lat: Double, val lon: Double)
@@ -241,65 +371,72 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     }
                     return c
                 }
-                val kx = 111320.0 * Math.cos(Math.toRadians(m.lat)); val ky = 110574.0
-                val out = java.io.ByteArrayOutputStream()
-                val rec = ByteBuffer.allocate(12).order(ByteOrder.nativeOrder())
-                var verts = 0; var buildings = 0
-                fun v(x: Double, y: Double, z: Double) {
-                    rec.clear()
-                    rec.putShort(Math.round(x / OCC_Q).coerceIn(-32767L, 32767L).toInt().toShort())
-                    rec.putShort(Math.round(y / OCC_Q).coerceIn(-32767L, 32767L).toInt().toShort())
-                    rec.putShort(Math.round(z / OCC_Q).coerceIn(-32767L, 32767L).toInt().toShort())
-                    rec.put(0.toByte()).put(0.toByte()).put(127.toByte()).put(200.toByte()).put(200.toByte()).put(200.toByte())
-                    out.write(rec.array(), 0, 12); verts++
-                }
-                fun building(ring: List<org.maplibre.geojson.Point>, base: Double, top: Double) {
-                    val n0 = ring.size - (if (ring.size > 1 && ring.first().longitude() == ring.last().longitude() && ring.first().latitude() == ring.last().latitude()) 1 else 0)
-                    if (n0 < 3 || n0 > 150) return
-                    val px = DoubleArray(n0) { (ring[it].longitude() - m.lon) * kx }
-                    val py = DoubleArray(n0) { -(ring[it].latitude() - m.lat) * ky }
-                    if (px.any { Math.abs(it) > OCC_RANGE } || py.any { Math.abs(it) > OCC_RANGE }) return
-                    for (i in 0 until n0) {
-                        val j = (i + 1) % n0
-                        v(px[i], py[i], base); v(px[j], py[j], base); v(px[j], py[j], top)
-                        v(px[i], py[i], base); v(px[j], py[j], top); v(px[i], py[i], top)
-                    }
-                    val tri = triangulate(px, py)
-                    var k = 0
-                    while (k + 2 < tri.size) { v(px[tri[k]], py[tri[k]], top); v(px[tri[k + 1]], py[tri[k + 1]], top); v(px[tri[k + 2]], py[tri[k + 2]], top); k += 3 }
-                    buildings++
-                }
-                // nearest first, so the cap keeps the ones that matter
-                val items = ArrayList<Triple<Double, List<org.maplibre.geojson.Point>, Pair<Double, Double>>>()
-                for (f in feats) {
-                    val h0 = f.getNumberProperty("render_height")?.toDouble() ?: 5.0
-                    val base = f.getNumberProperty("render_min_height")?.toDouble() ?: 0.0
-                    val hh = if (h0 >= 4.5 && h0 <= 6.5 && base == 0.0) 9.0 else h0
-                    val top = Math.max(base, hh * t)
-                    if (top <= 0.5) continue
-                    val rings = ArrayList<List<org.maplibre.geojson.Point>>()
-                    when (val g = f.geometry()) {
-                        is Polygon -> g.coordinates().firstOrNull()?.let { rings.add(it) }
-                        is MultiPolygon -> for (poly in g.coordinates()) poly.firstOrNull()?.let { rings.add(it) }
-                        else -> {}
-                    }
-                    for (r in rings) {
-                        if (r.isEmpty()) continue
-                        if (ringInside(r, m.lon, m.lat) || r.any { insideOwn(it.longitude(), it.latitude()) }) continue
-                        val d = LandmarkIndex.metres(m.lat, m.lon, r[0].latitude(), r[0].longitude())
-                        items.add(Triple(d, r, Pair(base, top)))
-                    }
-                }
-                items.sortBy { it.first }
-                for (e in items) { if (buildings >= OCC_MAX) break; building(e.second, e.third.first, e.third.second) }
-                val bytes = out.toByteArray()
-                val buf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()); buf.put(bytes); buf.position(0)
+                val (buf, verts) = occBuffer(m.lat, m.lon, zoom, feats, OCC_Q, OCC_RANGE, OCC_MAX) { r -> ringInside(r, m.lon, m.lat) || r.any { insideOwn(it.longitude(), it.latitude()) } }
                 m.occ = if (verts > 0) buf else null; m.occN = verts; m.occVer++
                 occOrder.remove(m); occOrder.add(m)
                 while (occOrder.size > OCC_KEEP) { val old = occOrder.removeAt(0); old.occ = null; old.occN = 0; old.occVer++ }
                 requestRender()
             } catch (e: Throwable) { MapLibreEngine.lastStatus = "occluders: ${e.javaClass.simpleName}" }
         }
+    }
+
+    /** Simple walls and roofs (for the depth buffer only) of the map's building blocks [feats] around [alat], [alon], within [range] metres, nearest first, at most [max]. */
+    private fun occBuffer(alat: Double, alon: Double, zoom: Double, feats: List<Feature>, q: Float, range: Double, max: Int, skip: (List<org.maplibre.geojson.Point>) -> Boolean): Pair<ByteBuffer?, Int> {
+        val t = Math.min(1.0, Math.max(0.0, zoom - 14.1))
+        val kx = 111320.0 * Math.cos(Math.toRadians(alat)); val ky = 110574.0
+        val out = java.io.ByteArrayOutputStream()
+        val rec = ByteBuffer.allocate(12).order(ByteOrder.nativeOrder())
+        var verts = 0; var buildings = 0
+        fun v(x: Double, y: Double, z: Double) {
+            rec.clear()
+            rec.putShort(Math.round(x / q).coerceIn(-32767L, 32767L).toInt().toShort())
+            rec.putShort(Math.round(y / q).coerceIn(-32767L, 32767L).toInt().toShort())
+            rec.putShort(Math.round(z / q).coerceIn(-32767L, 32767L).toInt().toShort())
+            rec.put(0.toByte()).put(0.toByte()).put(127.toByte()).put(200.toByte()).put(200.toByte()).put(200.toByte())
+            out.write(rec.array(), 0, 12); verts++
+        }
+        fun building(ring: List<org.maplibre.geojson.Point>, base: Double, top: Double) {
+            val n0 = ring.size - (if (ring.size > 1 && ring.first().longitude() == ring.last().longitude() && ring.first().latitude() == ring.last().latitude()) 1 else 0)
+            if (n0 < 3 || n0 > 150) return
+            val px = DoubleArray(n0) { (ring[it].longitude() - alon) * kx }
+            val py = DoubleArray(n0) { -(ring[it].latitude() - alat) * ky }
+            if (px.any { Math.abs(it) > range } || py.any { Math.abs(it) > range }) return
+            for (i in 0 until n0) {
+                val j = (i + 1) % n0
+                v(px[i], py[i], base); v(px[j], py[j], base); v(px[j], py[j], top)
+                v(px[i], py[i], base); v(px[j], py[j], top); v(px[i], py[i], top)
+            }
+            val tri = triangulate(px, py)
+            var k = 0
+            while (k + 2 < tri.size) { v(px[tri[k]], py[tri[k]], top); v(px[tri[k + 1]], py[tri[k + 1]], top); v(px[tri[k + 2]], py[tri[k + 2]], top); k += 3 }
+            buildings++
+        }
+        // nearest first, so the cap keeps the ones that matter
+        val items = ArrayList<Triple<Double, List<org.maplibre.geojson.Point>, Pair<Double, Double>>>()
+        for (f in feats) {
+            val h0 = f.getNumberProperty("render_height")?.toDouble() ?: 5.0
+            val base = f.getNumberProperty("render_min_height")?.toDouble() ?: 0.0
+            val hh = if (h0 >= 4.5 && h0 <= 6.5 && base == 0.0) 9.0 else h0
+            val top = Math.max(base, hh * t)
+            if (top <= 0.5) continue
+            val rings = ArrayList<List<org.maplibre.geojson.Point>>()
+            when (val g = f.geometry()) {
+                is Polygon -> g.coordinates().firstOrNull()?.let { rings.add(it) }
+                is MultiPolygon -> for (poly in g.coordinates()) poly.firstOrNull()?.let { rings.add(it) }
+                else -> {}
+            }
+            for (r in rings) {
+                if (r.isEmpty()) continue
+                if (skip(r)) continue
+                val d = LandmarkIndex.metres(alat, alon, r[0].latitude(), r[0].longitude())
+                items.add(Triple(d, r, Pair(base, top)))
+            }
+        }
+        items.sortBy { it.first }
+        for (e in items) { if (buildings >= max) break; building(e.second, e.third.first, e.third.second) }
+        val bytes = out.toByteArray()
+        val buf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()); buf.put(bytes); buf.position(0)
+        return Pair(if (verts > 0) buf else null, verts)
     }
 
     /** Ear-clipping: the triangles (as index triples) that fill a simple outline. Roofs of big or odd outlines may be rough; they only hide things. */
@@ -346,6 +483,31 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val P = DoubleArray(16); private val M = DoubleArray(16)
     // (MapLibre's own projection is used once it has been checked against ours; until then, and if it never checks out, ours is used)
     private var useMap = false; private var zMetres = true; private var agreed = 0
+
+    private var tProg = 0; private var tPos = 0; private var tNrm = 0; private var tCol = 0; private var tInst = 0
+    private var tMvp = 0; private var tLight = 0; private var tNight = 0; private var tAlpha = 0
+    private var treeMeshVbo = 0; private var treeIdxVbo = 0; private var treeInstVbo = 0; private var treeInstVer = -1; private var treeIdxN = 0
+    private val tvs = """
+        precision highp float;
+        uniform mat4 u_mvp; uniform vec3 u_light;
+        attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_col; attribute vec4 a_inst;
+        varying vec3 v_c; varying float v_l;
+        void main() {
+          gl_Position = u_mvp * vec4(a_pos * a_inst.z + vec3(a_inst.xy, 0.0), 1.0);
+          float d = max(dot(normalize(a_nrm + vec3(0.0, 0.0, 0.0001)), u_light), 0.0);
+          v_l = 0.6 + 0.45 * d;
+          v_c = a_col * (0.88 + 0.24 * a_inst.w);
+        }""".trimIndent()
+    private val tfs = """
+        precision mediump float;
+        uniform float u_night; uniform float u_alpha;
+        varying vec3 v_c; varying float v_l;
+        void main() {
+          vec3 col = v_c * v_l;
+          // at night: dark, a little blue, like the map's night colours
+          col = mix(col, col * vec3(0.40, 0.46, 0.62), u_night);
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);
+        }""".trimIndent()
 
     private val vs = """
         precision highp float;
@@ -420,6 +582,20 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (ok[0] == 0) { initDetail = "link: " + (GLES20.glGetProgramInfoLog(p) ?: "").trim().take(140); GLES20.glDeleteProgram(p); initState = "link failed"; return }
             prog = p
             initState = "ready"; initDetail = ""
+            // the trees' own program (if it fails, the landmarks still draw; the status line says so)
+            treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1; tProg = 0
+            val tv0 = shader(GLES20.GL_VERTEX_SHADER, tvs); val tf0 = shader(GLES20.GL_FRAGMENT_SHADER, tfs)
+            if (tv0 != 0 && tf0 != 0) {
+                val tp = GLES20.glCreateProgram(); GLES20.glAttachShader(tp, tv0); GLES20.glAttachShader(tp, tf0); GLES20.glLinkProgram(tp)
+                val tok = IntArray(1); GLES20.glGetProgramiv(tp, GLES20.GL_LINK_STATUS, tok, 0)
+                if (tok[0] != 0) {
+                    tPos = GLES20.glGetAttribLocation(tp, "a_pos"); tNrm = GLES20.glGetAttribLocation(tp, "a_nrm"); tCol = GLES20.glGetAttribLocation(tp, "a_col"); tInst = GLES20.glGetAttribLocation(tp, "a_inst")
+                    tMvp = GLES20.glGetUniformLocation(tp, "u_mvp"); tLight = GLES20.glGetUniformLocation(tp, "u_light"); tNight = GLES20.glGetUniformLocation(tp, "u_night"); tAlpha = GLES20.glGetUniformLocation(tp, "u_alpha")
+                    tProg = tp
+                } else { treeNote = "trees: link failed"; GLES20.glDeleteProgram(tp) }
+            } else treeNote = "trees: shader failed"
+            if (tv0 != 0) GLES20.glDeleteShader(tv0); if (tf0 != 0) GLES20.glDeleteShader(tf0)
+            initDetail = ""
         } catch (e: Throwable) { initState = "init ${e.javaClass.simpleName}" }
     }
 
@@ -439,8 +615,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0; m.occVboVer = -1 }
             }
             if (prog != 0) GLES20.glDeleteProgram(prog)
+            for (b in intArrayOf(treeMeshVbo, treeIdxVbo, treeInstVbo, areaVbo)) if (b != 0) GLES20.glDeleteBuffers(1, intArrayOf(b), 0)
+            if (tProg != 0) GLES20.glDeleteProgram(tProg)
         } catch (e: Throwable) { }
-        prog = 0
+        prog = 0; tProg = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
     }
 
     /**
@@ -505,7 +683,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             m.occ = null; m.occN = 0
             m.data = null; m.count = 0; m.evict = false
         }
-        if (prog == 0 || models.isEmpty() || alpha <= 0.01f) {
+        // trees fade in close up, with the map's 3D buildings
+        val tt = Math.min(1.0, Math.max(0.0, (zoom - 14.6) / 0.6))
+        val treeAlpha = if (tProg != 0 && treeN > 0) (tt * tt * (3 - 2 * tt)).toFloat() else 0f
+        if (prog == 0 || ((models.isEmpty() || alpha <= 0.01f) && treeAlpha <= 0.01f)) {
             drawnLast = 0; earlyExit = if (prog == 0) "no program" else if (models.isEmpty()) "no models" else "zoom ${"%.2f".format(java.util.Locale.US, zoom)} too far out"
             if (prog != 0) drawMode = if (alpha <= 0.01f) "zoom in to see them" else drawMode; return
         }
@@ -569,7 +750,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val bb = Math.toRadians(bearing); val cb = Math.cos(bb); val sb = Math.sin(bb)
         val lx = cb * lx0 - sb * ly0; val ly = sb * lx0 + cb * ly0
         val ll = Math.sqrt(lx * lx + ly * ly + lz0 * lz0)
-        GLES20.glUniform3f(uLight, (lx / ll).toFloat(), (ly / ll).toFloat(), (lz0 / ll).toFloat())
+        val lgx = (lx / ll).toFloat(); val lgy = (ly / ll).toFloat(); val lgz = (lz0 / ll).toFloat()
+        GLES20.glUniform3f(uLight, lgx, lgy, lgz)
         GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
         val fy = (1.0 / Math.tan(fov / 2)).toFloat(); val fmax = Math.max(fy, fy / (wp / hp).toFloat())
 
@@ -638,21 +820,104 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 drawn++
             }
         }
-        // a clean depth buffer for the landmarks (the map's flat layers have filled it with their own values, which the landmarks would fail
-        // against); the map's buildings are stood in for by the hiding shapes
+        // the matrix (into [mv]) for metres around a point (the trees' and the hiding buildings' anchor), with no check of whether it's in view
+        fun anchor(alat: Double, alon: Double) {
+            val amx = (alon + 180.0) / 360.0
+            val amy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(alat) / 2)) / (2 * Math.PI)
+            val ppm = worldSize / (40075016.686 * Math.cos(Math.toRadians(alat)))
+            if (useMap) {
+                val X = amx * worldSize; val Y = amy * worldSize; val zs = if (zMetres) 1.0 else ppm
+                for (r in 0 until 4) {
+                    M[r] = P[r] * ppm; M[4 + r] = P[4 + r] * ppm; M[8 + r] = P[8 + r] * zs
+                    M[12 + r] = P[r] * X + P[4 + r] * Y + P[12 + r]
+                }
+                for (i in 0 until 16) mv[i] = M[i].toFloat()
+            } else {
+                System.arraycopy(vp, 0, tmp, 0, 16)
+                Matrix.translateM(tmp, 0, ((amx - cx) * worldSize).toFloat(), ((amy - cy) * worldSize).toFloat(), 0f)
+                Matrix.scaleM(tmp, 0, ppm.toFloat(), ppm.toFloat(), ppm.toFloat())
+                System.arraycopy(tmp, 0, mv, 0, 16)
+            }
+        }
+        // the map's buildings in view, into the depth buffer only, so buildings in front hide the trees
+        fun drawArea() {
+            val oc = areaOcc
+            if (oc == null || areaOccN == 0) return
+            if (areaVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); areaVbo = ids[0]; areaVboVer = -1 }
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, areaVbo)
+            if (areaVboVer != areaOccVer) { oc.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, oc.capacity(), oc, GLES20.GL_STATIC_DRAW); areaVboVer = areaOccVer }
+            anchor(areaLat, areaLon)
+            GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
+            GLES20.glUniform1f(uQ, AREA_Q); GLES20.glUniform1f(uTop, 1f)
+            point()
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, areaOccN)
+        }
+        // all the trees in one go: one small tree shape, drawn once per tree at its place and size
+        fun drawTrees(a: Float) {
+            val inst = treeBuf ?: return
+            val n = treeN
+            if (n == 0) return
+            GLES20.glUseProgram(tProg)
+            if (treeMeshVbo == 0) {
+                val (verts, idx) = TREE
+                val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0); treeMeshVbo = ids[0]; treeIdxVbo = ids[1]
+                val vb = ByteBuffer.allocateDirect(verts.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(verts); vb.position(0)
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeMeshVbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, verts.size * 4, vb, GLES20.GL_STATIC_DRAW)
+                val ib = ByteBuffer.allocateDirect(idx.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer(); ib.put(idx); ib.position(0)
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, treeIdxVbo); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, idx.size * 2, ib, GLES20.GL_STATIC_DRAW)
+                treeIdxN = idx.size
+            }
+            if (treeInstVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); treeInstVbo = ids[0]; treeInstVer = -1 }
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo)
+            if (treeInstVer != treeVer) { inst.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, n * 16, inst, GLES20.GL_DYNAMIC_DRAW); treeInstVer = treeVer }
+            GLES20.glEnableVertexAttribArray(tInst)
+            GLES20.glVertexAttribPointer(tInst, 4, GLES20.GL_FLOAT, false, 16, 0)
+            GLES30.glVertexAttribDivisor(tInst, 1)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeMeshVbo)
+            GLES20.glEnableVertexAttribArray(tPos); GLES20.glEnableVertexAttribArray(tNrm); GLES20.glEnableVertexAttribArray(tCol)
+            GLES20.glVertexAttribPointer(tPos, 3, GLES20.GL_FLOAT, false, 36, 0)
+            GLES20.glVertexAttribPointer(tNrm, 3, GLES20.GL_FLOAT, false, 36, 12)
+            GLES20.glVertexAttribPointer(tCol, 3, GLES20.GL_FLOAT, false, 36, 24)
+            anchor(treeLat, treeLon)
+            GLES20.glUniformMatrix4fv(tMvp, 1, false, mv, 0)
+            GLES20.glUniform3f(tLight, lgx, lgy, lgz); GLES20.glUniform1f(tNight, night); GLES20.glUniform1f(tAlpha, a)
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, treeIdxVbo)
+            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeIdxN, GLES20.GL_UNSIGNED_SHORT, 0, n)
+            // (put things back as the landmarks and the map expect them)
+            GLES30.glVertexAttribDivisor(tInst, 0); GLES20.glDisableVertexAttribArray(tInst)
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+            GLES20.glUseProgram(prog)
+            GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
+        }
+        // a clean depth buffer (the map's flat layers have filled it with their own values, which our shapes would fail against);
+        // the map's buildings are stood in for by the hiding shapes
         GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(true)
         GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         drawn = 0
-        drawOccluders()
-        if (alpha < 0.98f) {
-            // while fading, first fill in the depth alone, so only each model's nearest surface is blended (not the insides showing through)
-            drawAll()
-            GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
-        } else GLES20.glColorMask(true, true, true, true)
-        GLES20.glUniform1f(uAlpha, alpha)
+        if (treeAlpha > 0.01f) {
+            // the trees, hidden by the buildings in front of them
+            drawArea()
+            GLES20.glColorMask(true, true, true, true)
+            drawTrees(treeAlpha)
+            // then a fresh depth buffer holding only the trees, for the landmarks: a tree in front hides a landmark, but the buildings
+            // around (stood in for again below, near each landmark) never cut into a landmark itself
+            GLES20.glColorMask(false, false, false, false)
+            GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+            drawTrees(1f)
+        }
         rFar = 0; rBehind = 0; rOff = 0; rSmall = 0; rOk = 0
-        drawAll()
-        if (frames % 30 == 0) why = "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
+        if (models.isNotEmpty() && alpha > 0.01f) {
+            drawOccluders()
+            if (alpha < 0.98f) {
+                // while fading, first fill in the depth alone, so only each model's nearest surface is blended (not the insides showing through)
+                drawAll()
+                GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
+            } else GLES20.glColorMask(true, true, true, true)
+            GLES20.glUniform1f(uAlpha, alpha)
+            rFar = 0; rBehind = 0; rOff = 0; rSmall = 0; rOk = 0
+            drawAll()
+        }
+        if (frames % 30 == 0) why = (if (treeNote.isNotEmpty()) "$treeNote" + (if (areaOccN > 0) ", buildings in front hide them" else ", nothing hides them yet") + "\n" else "") + "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
         drawnLast = if (alpha < 0.98f) drawn / 2 else drawn
         // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)

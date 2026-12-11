@@ -32,8 +32,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
  * MapLibre Native (the free, open-source map engine) drawing the app's own OpenStreetMap map, for the test screen in Settings
- * (GitHub edition). The building layer gets rounded corners; trees are extruded shapes ([ExtrusionScenery]); real 3D landmark models are
- * drawn inside the map by [LandmarkLayer].
+ * (GitHub edition). Real 3D landmark models and round-crowned 3D trees are drawn inside the map by [LandmarkLayer].
  */
 object MapLibreEngine {
     const val COMPILED_IN = true
@@ -206,6 +205,27 @@ object MapLibreEngine {
             val feats = map.queryRenderedFeatures(r, "building-3d")
             overlay.setOccluders(c.id, cp.zoom, feats)
         }
+    }
+
+    private var areaAt = doubleArrayOf(999.0, 999.0, 0.0, 0.0, 0.0)
+
+    /**
+     * The map's buildings in view, for the trees (so a building in front hides a tree). Only when the map has stopped and has moved or turned
+     * a fair way since last time, as looking up every building on the screen is slow in a big city.
+     */
+    private fun updateAreaOccluders(map: MapLibreMap, view: MapView, overlay: LandmarkLayer) {
+        val cp = map.cameraPosition; val tg = cp.target ?: return
+        if (cp.zoom < 14.6 || overlay.treeCount() == 0) return
+        val a = areaAt
+        val moved = LandmarkIndex.metres(tg.latitude, tg.longitude, a[0], a[1])
+        val turned = Math.abs(((cp.bearing - a[3] + 540.0) % 360.0) - 180.0)
+        if (moved < 120.0 && Math.abs(cp.zoom - a[2]) < 0.4 && turned < 15.0 && Math.abs(cp.tilt - a[4]) < 10.0) return
+        val w = view.width.toFloat(); val h = view.height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        areaAt = doubleArrayOf(tg.latitude, tg.longitude, cp.zoom, cp.bearing, cp.tilt)
+        // (the top of a tilted view is far away, where buildings and trees are tiny: left out, to keep the look-up light)
+        val feats = map.queryRenderedFeatures(android.graphics.RectF(0f, h * 0.2f, w, h), "building-3d")
+        overlay.setAreaOccluders(tg.latitude, tg.longitude, cp.zoom, feats)
     }
 
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
@@ -386,6 +406,7 @@ object MapLibreEngine {
                     onStatus(line())
                     // (finding the buildings in front of the landmarks is slow in a big city, so it's only done when the map stops, and only once they draw)
                     if (overlay.drawing) try { updateOccluders(map, view, overlay, true) } catch (e: Throwable) { lastStatus = "occluders: ${e.javaClass.simpleName}" }
+                    if (overlay.drawing) try { updateAreaOccluders(map, view, overlay) } catch (e: Throwable) { lastStatus = "tree hiding: ${e.javaClass.simpleName}" }
                     val t = map.cameraPosition.target
                     if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                 }
