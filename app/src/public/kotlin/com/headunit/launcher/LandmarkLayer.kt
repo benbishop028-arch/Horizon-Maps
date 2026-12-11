@@ -30,6 +30,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     /** The map view's height in pixels (to tell whether MapLibre's sizes are in pixels or points). */
     @Volatile var viewHeightPx = 0
+    @Volatile var viewWidthPx = 0
+    @Volatile private var given = ""   // what MapLibre passes each frame (for the status box, refreshed now and then)
     /** How the landmarks are being placed (for the status line). */
     @Volatile var drawMode = "waiting for the map"
     /** Set by the map: whether the layer was added (for the status line). */
@@ -45,7 +47,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     val drawing: Boolean get() = prog != 0
     /** One line about the landmark layer, for the status box (so a problem on a phone can be seen in a screenshot). */
     fun diag(): String = "layer $layerState, $initState" + (if (initTries > 1) " (try $initTries)" else "") + ", frames $frames, drawn $drawnLast" +
-        (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "")
+        (if (glErr != 0) ", GL error 0x" + Integer.toHexString(glErr) else "") + ", $drawMode" + (if (initDetail.isNotEmpty()) "\n$initDetail" else "") +
+        (if (given.isNotEmpty()) "\nmap gives: $given" else "")
 
     /** One landmark. Its triangles are only read from the app's files while the map is near it (see [ensureNear]). */
     private class Model(val id: String, val lat: Double, val lon: Double, val remote: Boolean) {
@@ -465,7 +468,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     private fun draw(p: DoubleArray) {
         val c = cam
-        val zoom = p[4]
+        if (frames % 120 == 1) given = String.format(java.util.Locale.US, "%.0f x %.0f, %.3f %.3f, zoom %.2f, bearing %.0f, tilt %.0f, fov %.2f", p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]) +
+            (if (c != null) String.format(java.util.Locale.US, "; camera zoom %.2f", c.zoom) else "")
+        // the zoom, centre and tilt come from the map's camera as last copied (the numbers MapLibre passes here didn't match it on a phone);
+        // MapLibre's own numbers are used only if there is no camera yet
+        val zoom = c?.zoom ?: p[4]
         // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, fully solid by zoom 14.9, with the 3D buildings
         val t = Math.min(1.0, Math.max(0.0, (zoom - 14.0) / 0.9))
         val alpha = (t * t * (3 - 2 * t)).toFloat()
@@ -480,11 +487,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // sizes in points (MapLibre may give pixels)
         val density = context.resources.displayMetrics.density.toDouble()
         var wp = p[0]; var hp = p[1]
-        val vh = viewHeightPx.toDouble()
+        val vh = viewHeightPx.toDouble(); val vw = viewWidthPx.toDouble()
+        val plausible = vh > 0 && (Math.abs(hp - vh) < 2 || Math.abs(hp - vh / density) < 2)
+        if (vh > 0 && !plausible) { wp = vw; hp = vh }
         if (vh > 0 && density > 1.01 && Math.abs(hp - vh) < Math.abs(hp - vh / density)) { wp /= density; hp /= density }
         if (wp < 1 || hp < 1) return
-        val fov = if (p[7] > 3.2) Math.toRadians(p[7]) else if (p[7] > 0.05) p[7] else 0.6435011087932844
-        val clat = p[2]; val clon = p[3]
+        val fov = if (plausible && p[7] > 3.2 && p[7] < 120) Math.toRadians(p[7]) else if (plausible && p[7] > 0.05 && p[7] < 2.5) p[7] else 0.6435011087932844
+        val clat = c?.lat ?: p[2]; val clon = c?.lon ?: p[3]
         val worldSize = 512.0 * Math.pow(2.0, zoom)
         val cx = (clon + 180.0) / 360.0
         val cy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(clat) / 2)) / (2 * Math.PI)

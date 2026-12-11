@@ -340,7 +340,7 @@ object MapLibreEngine {
                 // same camera) and again after every map frame (to catch anything else)
                 val follow = {
                     val cp = map.cameraPosition; val t = cp.target
-                    overlay.viewHeightPx = view.height
+                    overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                 }
