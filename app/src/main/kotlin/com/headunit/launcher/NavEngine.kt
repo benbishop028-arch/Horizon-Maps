@@ -8719,7 +8719,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val kwh = r?.let { rt -> evCum?.takeIf { evPlanFor === rt && evLen(rt) > 0.0 }?.let { pl ->
             val len = evLen(rt)
             // what's left, plus what's been driven on this route (its own modelled use), plus any earlier driving (before a reroute) at the route's average
-            val at = (len - e.dist).coerceIn(0.0, len)
+            val at = (rt.len - e.dist).coerceIn(0.0, len) // (the remaining distance is on the route's own length scale)
             EvModel.between(pl, len, at, len) + EvModel.at(pl, len, min(at, driven)) + max(0.0, driven - at) / 1000.0 * pl.last() / (len / 1000.0)
         } } ?: ((driven + e.dist) / 1000.0 * evKwhPerKm())
         val usedPct = kwh / evBatteryKwh() * 100.0
@@ -8843,6 +8843,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The battery level or the charge to arrive with changed on the route options: look again for a charging stop. */
     fun refreshEvPlan() { val r = route ?: return; fuelSuggestion = null; suggestFuel(r) }
 
+    /** Counts the charging-stop searches, so an older one that finishes late can't replace a newer answer. */
+    @Volatile private var evSearchGen = 0
+
     private fun suggestFuel(r: Route) {
         val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
         if (fuel != "EV" && r.len < 150_000) return
@@ -8852,6 +8855,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (fuel == "EV") {
             val cons = evKwhPerKm(); val batt = evBatteryKwh()
             val minPct = prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20).coerceIn(0, 60)
+            val gen = ++evSearchGen
             scope.launch {
                 // the route's own battery use (speed, cold, hills) when it can be worked out, else the flat figure
                 val plan = try { evPlanStart(r).await() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
@@ -8862,7 +8866,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val startPct = (evNowPct().coerceIn(1, 100) - used0 / batt * 100.0).coerceAtLeast(0.0)
                 val usable = max(0.0, (startPct - minPct) / 100.0 * batt)
                 val rangeM = if (plan != null) EvModel.reach(plan, len, p0, usable) else p0 + usable / cons * 1000.0
-                if (len <= rangeM) { if (route === r) fuelSuggestion = null; return@launch }
+                if (len <= rangeM) { if (route === r && gen == evSearchGen) fuelSuggestion = null; return@launch }
                 a = max(5_000.0, p0 + (rangeM - p0) * 0.5); b = max(a + 5_000.0, p0 + (rangeM - p0) * 0.92)
                 val best = withContext(Dispatchers.IO) {
                     try {
@@ -8893,7 +8897,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         }
                     } catch (e: Exception) { null }
                 }
-                if (route === r) fuelSuggestion = best
+                if (route === r && gen == evSearchGen) fuelSuggestion = best
             }
             return
         }
