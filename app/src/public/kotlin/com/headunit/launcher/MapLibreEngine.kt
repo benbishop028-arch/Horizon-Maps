@@ -40,6 +40,37 @@ object MapLibreEngine {
     /** For the problem report: what the last run said. */
     @Volatile var lastStatus = ""
     @Volatile private var tiltNote = ""
+
+    // ---- how smooth the map is (for the status box): map frames per second while moving, the map's time per frame, slow screen updates ----
+    private val frameEnds = LongArray(240); private var frameIdx = 0
+    @Volatile private var mapMs = 0.0; @Volatile private var mapWorstMs = 0.0; private var mapWorstAt = 0L
+    private val slowUi = java.util.ArrayDeque<Long>()
+    private fun noteFrame(ms0: Double) {
+        val now = android.os.SystemClock.uptimeMillis()
+        // (MapLibre gives the times in seconds on some versions: a value under 1 is taken as seconds)
+        val ms = if (ms0 < 1.0) ms0 * 1000.0 else ms0
+        frameEnds[frameIdx % frameEnds.size] = now; frameIdx++
+        mapMs = mapMs * 0.9 + ms * 0.1
+        if (ms > mapWorstMs || now - mapWorstAt > 3000L) { mapWorstMs = ms; mapWorstAt = now }
+    }
+    private fun speed(overlay: LandmarkLayer): String {
+        val now = android.os.SystemClock.uptimeMillis()
+        var n = 0
+        for (t in frameEnds) if (t != 0L && now - t <= 2000L) n++
+        synchronized(slowUi) { while (slowUi.isNotEmpty() && now - slowUi.first > 10_000L) slowUi.removeFirst() }
+        return String.format(java.util.Locale.US, "speed: %d map frames a second (only counts while it moves), map %.1f ms a frame (worst %.0f), landmarks and trees %s, screen stalls in last 10 s: %d",
+            n / 2, mapMs, mapWorstMs, overlay.timing(), synchronized(slowUi) { slowUi.size })
+    }
+
+    /** Test switches (Settings' MapLibre test screen): turn parts off to see which one makes the map slow. */
+    @Volatile var showBuildings = true; private set
+    @Volatile var showTrees = true; private set
+    @Volatile var showLandmarks = true; private set
+    @Volatile private var switchHook: (() -> Unit)? = null
+    fun setShow(buildings: Boolean, trees: Boolean, landmarks: Boolean) {
+        showBuildings = buildings; showTrees = trees; showLandmarks = landmarks
+        switchHook?.invoke()
+    }
     @Volatile private var tiltMap: MapLibreMap? = null
 
     /**
@@ -215,7 +246,7 @@ object MapLibreEngine {
      */
     private fun updateAreaOccluders(map: MapLibreMap, view: MapView, overlay: LandmarkLayer) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
-        if (cp.zoom < 14.6 || overlay.treeCount() == 0) return
+        if (cp.zoom < 14.6) return
         val a = areaAt
         val moved = LandmarkIndex.metres(tg.latitude, tg.longitude, a[0], a[1])
         val turned = Math.abs(((cp.bearing - a[3] + 540.0) % 360.0) - 180.0)
@@ -298,7 +329,7 @@ object MapLibreEngine {
         val listed = remember { intArrayOf(0) }
         lateinit var overlay: LandmarkLayer
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
-        val line = { "landmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
+        val line = { speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         val refresh = remember {
@@ -406,12 +437,12 @@ object MapLibreEngine {
                     onStatus(line())
                     // (finding the buildings in front of the landmarks is slow in a big city, so it's only done when the map stops, and only once they draw)
                     if (overlay.drawing) try { updateOccluders(map, view, overlay, true) } catch (e: Throwable) { lastStatus = "occluders: ${e.javaClass.simpleName}" }
-                    if (overlay.drawing) try { updateAreaOccluders(map, view, overlay) } catch (e: Throwable) { lastStatus = "tree hiding: ${e.javaClass.simpleName}" }
+                    if (overlay.drawing) try { updateAreaOccluders(map, view, overlay) } catch (e: Throwable) { lastStatus = "building hiding: ${e.javaClass.simpleName}" }
                     val t = map.cameraPosition.target
                     if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
-                    override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { follow() }
+                    override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { noteFrame(frameEncodingTime + frameRenderingTime); follow() }
                 })
                 map.setStyle(Style.Builder().fromJson(styleJson)) { st ->
                     // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
@@ -461,6 +492,32 @@ object MapLibreEngine {
                 val a = Math.min(1.0, Math.max(0.0, (pitch - 35) / 25.0)).toFloat() * 0.55f
                 if (a > 0.01f) drawRect(Brush.verticalGradient(0f to haze.copy(alpha = a), 0.08f to haze.copy(alpha = a * 0.7f), 0.3f to haze.copy(alpha = 0f), startY = 0f, endY = size.height))
             }
+        }
+        // the status box is refreshed every second (the speed numbers), and the screen's own frames are watched for stalls
+        LaunchedEffect(Unit) {
+            val cho = android.view.Choreographer.getInstance()
+            var last = 0L
+            val cb = object : android.view.Choreographer.FrameCallback {
+                override fun doFrame(t: Long) {
+                    if (last != 0L && t - last > 50_000_000L) synchronized(slowUi) { slowUi.addLast(android.os.SystemClock.uptimeMillis()) }
+                    last = t; cho.postFrameCallback(this)
+                }
+            }
+            cho.postFrameCallback(cb)
+            try { while (true) { kotlinx.coroutines.delay(1000); onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
+        }
+        DisposableEffect(Unit) {
+            switchHook = {
+                main.post {
+                    overlay.showTrees = showTrees; overlay.showLandmarks = showLandmarks
+                    view.getMapAsync { map ->
+                        map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings) "visible" else "none")) } catch (e: Throwable) { } }
+                        try { map.triggerRepaint() } catch (e: Throwable) { }
+                    }
+                }
+            }
+            switchHook?.invoke()
+            onDispose { switchHook = null }
         }
         LaunchedEffect(scenery) {
             val data = scenery ?: return@LaunchedEffect

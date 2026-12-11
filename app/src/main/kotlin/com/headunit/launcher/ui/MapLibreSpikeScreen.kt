@@ -62,6 +62,22 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
             androidx.compose.foundation.layout.Column {
                 Text(L.t("MapLibre map (test)") + (if (showDetails) "  ▲" else "  ▼"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (showDetails) {
+                    // test switches: turn a part off to see whether the map gets smoother without it (the speed line shows the numbers)
+                    var b by remember { mutableStateOf(MapLibreEngine.showBuildings) }
+                    var t by remember { mutableStateOf(MapLibreEngine.showTrees) }
+                    var l by remember { mutableStateOf(MapLibreEngine.showLandmarks) }
+                    androidx.compose.foundation.layout.Row(Modifier.padding(vertical = 6.dp)) {
+                        for ((label, on, flip) in listOf(
+                            Triple(L.t("3D buildings"), b) { b = !b },
+                            Triple(L.t("Trees"), t) { t = !t },
+                            Triple(L.t("3D landmarks"), l) { l = !l },
+                        )) {
+                            Box(
+                                Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).background(if (on) c.accent else c.bg)
+                                    .clickable { flip(); MapLibreEngine.setShow(b, t, l) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text((if (on) "✓ " else "") + label, color = if (on && c.accent.luminance() < 0.6f) Color.White else c.text, fontSize = 12.sp) }
+                        }
+                    }
                     // (what it's doing, for the problem report: shapes are the trees and landmarks drawn)
                     if (status.isNotBlank()) Text(status, color = c.sub, fontSize = 11.sp)
                 }

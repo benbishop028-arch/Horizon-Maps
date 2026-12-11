@@ -26,6 +26,8 @@ object OsmScenery {
     class Area(val trees: DoubleArray, val landmarks: List<DoubleArray>, val details: Map<Int, List<DoubleArray>> = emptyMap())
 
     private const val T = 0.02
+    /** Why the last download failed ("" if it worked), for the status box. */
+    @Volatile var lastError = ""
     private const val KEEP_MS = 30L * 86_400_000L
 
     private val mem = android.util.LruCache<String, Area>(12)
@@ -58,7 +60,7 @@ object OsmScenery {
         synchronized(queueLock) {
             if (mem.get(k) != null) return
             val failed = failedAt[k]
-            if (failed != null && System.currentTimeMillis() - failed < 5 * 60_000L) return
+            if (failed != null && System.currentTimeMillis() - failed < 60_000L) return
             val existing = pending[k]
             if (existing != null) { existing.callbacks += ready; return }
             val task = Fetch(i, j, k, mutableListOf(ready))
@@ -99,21 +101,23 @@ object OsmScenery {
     private fun fromDisk(ctx: Context, k: String): Area? {
         val f = file(ctx, k)
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > KEEP_MS) return null
-        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 4) parse(it) else null } } catch (e: Exception) { null }
+        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 5) parse(it) else null } } catch (e: Exception) { null }
     }
 
     private fun download(ctx: Context, i: Int, j: Int, k: String): Area? {
         val s = i * T; val w = j * T; val n = s + T; val e = w + T
         val bb = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
-        val q = "[out:json][timeout:25];node[\"natural\"=\"tree\"]($bb)->.t;" +
+        // (a big wood or nature reserve can make this slow on a busy server: given a minute, and every server is tried)
+        val q = "[out:json][timeout:60];node[\"natural\"=\"tree\"]($bb)->.t;way[\"natural\"=\"tree_row\"]($bb)->.r;" +
             "(nwr[\"wikidata\"][\"building\"~\"^(cathedral|church|chapel|castle)$\"]($bb);" +
             "nwr[\"wikidata\"][\"historic\"~\"^(castle|fort)$\"]($bb);" +
             "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb);" +
             "nwr[\"wikidata\"][\"name\"~\"^(Eiffel Tower|Tour Eiffel|London Eye|Arc de Triomphe.*|Elizabeth Tower|Big Ben|Petronas.*|CN Tower)$\"]($bb);)->.l;" +
             "(nwr[\"natural\"~\"^(wood|scrub)$\"]($bb);nwr[\"landuse\"=\"forest\"]($bb);nwr[\"leisure\"~\"^(park|garden|nature_reserve|common)$\"]($bb);)->.w;" +
             "(way(around.l:25)[\"building:part\"];way.l;)->.g;" +
-            ".t out skel qt;.l out tags center qt;.w out tags geom qt;.g out tags geom qt;"
-        val els = Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2)
+            ".t out skel qt;.r out tags geom qt;.l out tags center qt;.w out tags geom qt;.g out tags geom qt;"
+        val els = try { Overpass.query(q, connectMs = 10000, readMs = 70000) } catch (e: Throwable) { lastError = (e.message ?: e.javaClass.simpleName).take(80); throw e }
+        lastError = ""
         val trees = JSONArray(); val lms = JSONArray()
         // green areas are gathered first and filled afterwards, all at an even spacing chosen so the whole square stays under
         // MAX_SCATTER trees (before, they were filled in the order they arrived, row by row, until a limit: a few places got a
@@ -127,6 +131,17 @@ object OsmScenery {
             val geom = o.optJSONArray("geometry")
             // the outline of a landmark and its mapped parts: kept to draw its real shape
             if (tags != null && geom != null && o.optString("type") == "way" && (tags.has("building:part") || kindOf(tags) != null)) { shapeWays += o; continue }
+            // a row of trees along a street or a field edge: a tree about every 8 m along it
+            if (tags != null && geom != null && o.optString("type") == "way" && tags.optString("natural") == "tree_row") {
+                for (y in 0 until geom.length() - 1) {
+                    val a = geom.optJSONObject(y) ?: continue; val b = geom.optJSONObject(y + 1) ?: continue
+                    val la = a.optDouble("lat"); val lo = a.optDouble("lon"); val lb = b.optDouble("lat"); val ob = b.optDouble("lon")
+                    val len = Math.hypot((lb - la) * 110574.0, (ob - lo) * 111320.0 * Math.cos(Math.toRadians(la)))
+                    val steps = Math.max(1, (len / 8.0).toInt())
+                    for (st in 0 until steps) { val f = st.toDouble() / steps; trees.put(round(la + (lb - la) * f)).put(round(lo + (ob - lo) * f)) }
+                }
+                continue
+            }
             if (tags != null && geom != null && o.optString("type") == "way" && isGreen(tags)) {
                 greens += Triple(geom, emptyList(), tags)
                 continue
@@ -187,7 +202,7 @@ object OsmScenery {
             val arr = details.optJSONArray(best.toString()) ?: JSONArray().also { details.put(best.toString(), it) }
             if (arr.length() < 60) arr.put(part)
         }
-        val got = JSONObject().put("v", 4).put("t", trees).put("l", lms).put("d", details)
+        val got = JSONObject().put("v", 5).put("t", trees).put("l", lms).put("d", details)
         // (an empty answer isn't kept on the unit: it may be a busy server, and would otherwise hide the trees for a month)
         if (trees.length() > 0 || lms.length() > 0) try { file(ctx, k).writeText(got.toString()) } catch (e: Exception) { }
         return parse(got)
