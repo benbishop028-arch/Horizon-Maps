@@ -357,7 +357,7 @@ object MapLibreEngine {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
-            .put("intensity", if (dark) 0.4 else 0.34).put("color", "#FFFFFF"))
+            .put("intensity", if (dark) 0.4 else 0.15).put("color", "#FFFFFF"))
         val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
         val layers = j.getJSONArray("layers"); val out = JSONArray()
         // day colours measured from Mapbox's own map: light grey-white ground, white roads with blue-grey edges
@@ -393,6 +393,9 @@ object MapLibreEngine {
                 // solid, not see-through (Mapbox's are solid; 90 to 96 percent made overlapping buildings show through each other, and is slower to draw)
                 l.getJSONObject("paint").put("fill-extrusion-opacity", 1.0)
                 l.getJSONObject("paint").getJSONArray("fill-extrusion-height").let { it.put(3, 14.1); it.put(5, 15.1) }
+                // (houses with the default height at about two storeys, as ours and Mapbox's are)
+                fun six(a: JSONArray) { for (k in 0 until a.length()) { val x = a.opt(k); if (x is JSONArray) six(x) else if (x is Number && x.toDouble() == 9.0) a.put(k, 6.5) } }
+                six(l.getJSONObject("paint").getJSONArray("fill-extrusion-height"))
                 run { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); val set = if (dark) NIGHT_BUILDING else DAY_BUILDING; for (k in 0 until 4) col.put(4 + 2 * k, set[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
                 val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))

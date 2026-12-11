@@ -845,14 +845,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // (each building a shade lighter or darker, so a street isn't one flat colour)
           c *= 1.0 + (a_ext.z - 0.5) * 0.05;
           c += vec3(0.03);
-          float I = mix(0.34, 0.4, u_night);
+          float I = mix(0.15, 0.4, u_night);
           float l = clamp(dot(a_nrm, u_light), 0.0, 1.0);
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
           float dir = mix(1.0 - I, max(1.0 - lum + I, 1.0), l);
           v_wall = abs(a_nrm.z) < 0.5 ? 1.0 : 0.0;
           if (v_wall > 0.5) dir *= clamp(a_ext.y, mix(0.7, 0.98, 1.0 - I), 1.0);
           // (roofs a touch brighter, and walls turned from the sun a little cooler and bluer, as Mapbox's buildings are by day)
-          if (a_nrm.z > 0.5) dir *= mix(1.035, 1.0, u_night);
+          if (a_nrm.z > 0.5) dir *= mix(1.06, 1.0, u_night);
           v_col = clamp(c * dir, 0.0, 1.0);
           v_col = mix(v_col, v_col * vec3(0.93, 0.96, 1.05), (1.0 - l) * v_wall * 0.7 * (1.0 - u_night));
           v_z = p.z;
@@ -876,7 +876,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             return;
           }
           // soft shade at the foot of the walls (the bottom four metres)
-          float ao = mix(1.0, mix(0.8, 1.0, smoothstep(0.0, 4.0, v_z)), v_wall);
+          float ao = mix(1.0, mix(0.88, 1.0, smoothstep(0.0, 3.0, v_z)), v_wall);
           gl_FragColor = vec4(v_col * ao, 1.0);
         }""".trimIndent()
 
@@ -915,7 +915,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           col = mix(col, mix(vec3(0.60, 0.74, 0.90), vec3(0.62, 0.48, 0.30), u_night), glass * mix(1.0, 0.32, u_night));
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
           // slight darkening towards the foot of the walls), so a landmark doesn't look pasted on
-          float I = mix(0.34, 0.4, u_night);
+          float I = mix(0.15, 0.4, u_night);
           float lumc = dot(col, vec3(0.299, 0.587, 0.114));
           float dir = mix(1.0 - I, max(1.0 - lumc + I, 1.0), v_l);
           if (abs(v_nz) < 0.7) dir *= clamp(up * pow(max(u_top, 1.0) / 150.0, 0.5), mix(0.7, 0.98, 1.0 - I), 1.0);

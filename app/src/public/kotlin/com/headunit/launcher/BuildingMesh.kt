@@ -97,8 +97,8 @@ object BuildingMesh {
                 }
             }
             if (hide) continue
-            // (the same rule as the map: houses and shops with the map data's default height are drawn a little taller)
-            if (h >= 4.5 && h <= 6.5 && base == 0.0) h = 9.0
+            // (houses and shops with the map data's default height: about two storeys, as Mapbox draws them)
+            if (h >= 4.5 && h <= 6.5 && base == 0.0) h = 6.5
             if (h <= base) continue
             for (poly in polygons(geom)) out.add(Bld(poly, h, base))
         }
@@ -246,7 +246,7 @@ object BuildingMesh {
             val ents = rings.mapIndexed { k, r -> corners(r, k == 0, !cut && !simple) }
             var minEdge = Double.MAX_VALUE
             for (e in ents) for (i in 0 until e.size / 4) { val j = (i + 1) % (e.size / 4); val d = Math.hypot(e[4 * j] - e[4 * i], e[4 * j + 1] - e[4 * i + 1]); if (d > 0.05) minEdge = Math.min(minEdge, d) }
-            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.2 * (top - base), 0.3 * minEdge)))
+            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.3, Math.min(0.1 * (top - base), 0.15 * minEdge)))
             val shadeW = if (base > 0.0 || simple) 0.0 else Math.min(4.0, Math.max(1.5, 0.25 * top))
             val total = ents.sumOf { it.size / 4 }
             if (total * K > 65000) continue   // (a single enormous outline: left to the map)
@@ -318,8 +318,9 @@ object BuildingMesh {
             val px = r[2 * i]; val py = r[2 * i + 1]
             val cos = (ex[p] * ex[i] + ey[p] * ey[i]).coerceIn(-1.0, 1.0)
             val turn = Math.toDegrees(Math.acos(cos))
-            val s = Math.min(1.8, 0.35 * Math.min(len[p], len[i]))
-            if (round && turn > 25.0 && s >= 0.3) {
+            // (only slightly rounded, as Mapbox's are: a big rounding turned small houses into blobs)
+            val s = Math.min(0.6, 0.15 * Math.min(len[p], len[i]))
+            if (round && turn > 25.0 && s >= 0.15) {
                 val t1x = px - ex[p] * s; val t1y = py - ey[p] * s; val t2x = px + ex[i] * s; val t2y = py + ey[i] * s
                 add(t1x, t1y, nx[p], ny[p])
                 if (turn > 100.0) {

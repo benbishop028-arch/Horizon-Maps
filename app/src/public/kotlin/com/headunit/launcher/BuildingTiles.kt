@@ -52,7 +52,6 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         fun tileLat(y: Double): Double { val n = Math.PI - 2.0 * Math.PI * y / (1 shl Z); return Math.toDegrees(Math.atan(Math.sinh(n))) }
         fun tileX(lon: Double) = (lon + 180.0) / 360.0 * (1 shl Z)
         fun tileY(lat: Double): Double { val r = Math.toRadians(lat); return (1.0 - Math.log(Math.tan(r) + 1.0 / Math.cos(r)) / Math.PI) / 2.0 * (1 shl Z) }
-    }
 
     /**
      * The map moved: works out the tiles wanted around [lat], [lon] (a square of them reaching about 2 km when zoomed out, 1 km close up;
