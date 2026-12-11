@@ -79,6 +79,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var earlyExit = ""   // why the last frame stopped early, if it did
     /** True once the landmarks can be drawn (the map's work for them, such as finding the buildings in front, is skipped until then). */
     val drawing: Boolean get() = prog != 0
+    @Volatile private var noOwnWhy = ""; @Volatile private var nMin = Int.MAX_VALUE; @Volatile private var nMax = 0; @Volatile private var fMin = Int.MAX_VALUE; @Volatile private var fMax = 0
     @Volatile private var cSkip = 0; @Volatile private var cNoOwn = 0; @Volatile private var cStand = 0; @Volatile private var cFramesAll = 0; @Volatile private var skipWhy = ""
     private var ckStart = 0L; private var ckGlobal = ""
     /**
@@ -92,15 +93,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (now - ckStart >= 5000L) {
             ckStart = now
             ckGlobal = "landmark check (last 5 s): $cFramesAll frames; landmarks skipped in $cSkip" + (if (cSkip > 0) " ($skipWhy)" else "") +
-                "; own buildings missing in $cNoOwn; stand-ins used in $cStand"
-            cSkip = 0; cNoOwn = 0; cStand = 0; cFramesAll = 0
+                "; own buildings missing in $cNoOwn" + (if (cNoOwn > 0) " ($noOwnWhy)" else "") + "; near building tiles drawn ${if (nMin == Int.MAX_VALUE) "-" else "$nMin to $nMax"}, distant ${if (fMin == Int.MAX_VALUE) "-" else "$fMin to $fMax"}; stand-ins used in $cStand"
+            cSkip = 0; cNoOwn = 0; cStand = 0; cFramesAll = 0; nMin = Int.MAX_VALUE; nMax = 0; fMin = Int.MAX_VALUE; fMax = 0
             for (m in models) {
                 if (m.cFrames > 0) m.last = "drawn ${m.cDrawn}/${m.cFrames}" + (if (m.cDrawn > 0 && m.cFull < m.cDrawn) " (distant copy ${m.cDrawn - m.cFull})" else "") +
-                    ", hidden ${m.cHid}, went missing ${m.cGap}" + (if (m.cGap > 0) " (last: ${m.ckGapWhy})" else "") +
+                    ", all hidden ${m.cHid} of ${m.cQ} tests [already hidden: after clearing ${m.pHid[0]}/${m.pRuns[0]}, near buildings ${m.pHid[1]}/${m.pRuns[1]}, distant blocks ${m.pHid[2]}/${m.pRuns[2]}, trees ${m.pHid[3]}/${m.pRuns[3]}], went missing ${m.cGap}" + (if (m.cGap > 0) " (last: ${m.ckGapWhy})" else "") +
                     (if (m.cNone > 0) ", not loaded ${m.cNone}" else "") + (if (m.cOff > 0) ", off screen ${m.cOff}" else "") +
                     (if (m.cBeh > 0) ", behind ${m.cBeh}" else "") + (if (m.cSmall > 0) ", too small ${m.cSmall}" else "") + (if (m.cReach > 0) ", out of reach ${m.cReach}" else "")
                 else m.last = ""
-                m.cDrawn = 0; m.cFrames = 0; m.cHid = 0; m.cGap = 0; m.cNone = 0; m.cOff = 0; m.cBeh = 0; m.cSmall = 0; m.cReach = 0; m.cFull = 0
+                m.cDrawn = 0; m.cFrames = 0; m.cHid = 0; m.cQ = 0; for (k in 0 until 4) { m.pHid[k] = 0; m.pRuns[k] = 0 }; m.cGap = 0; m.cNone = 0; m.cOff = 0; m.cBeh = 0; m.cSmall = 0; m.cReach = 0; m.cFull = 0
             }
         }
         val near = models.map { Pair(LandmarkIndex.metres(c.lat, c.lon, it.lat, it.lon), it) }.filter { it.first < 3000.0 }.sortedBy { it.first }.take(6)
@@ -149,7 +150,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         var name = ""
         var ckFrame = 0; var ckDrawn = false; var ckWhy = ""; var ckSeen = -1; var ckGapWhy = ""
         var cDrawn = 0; var cFrames = 0; var cHid = 0; var cGap = 0; var cNone = 0; var cOff = 0; var cBeh = 0; var cSmall = 0; var cReach = 0; var cFull = 0
-        var qid = 0; var qPending = false
+        var qid = 0; var qPending = false; var cQ = 0
+        // (the check's step tests: was it already all hidden right after the depth was cleared, after our near buildings, after all our buildings, after the trees?)
+        val pq = IntArray(4); val pPend = BooleanArray(4); val pHid = IntArray(4); val pRuns = IntArray(4)
         var last = ""
         var vbo = 0
         // the model's creases (where two faces meet at a clear angle), drawn as faint darker lines close up so its shape reads crisply
@@ -1219,7 +1222,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         initTries++; nInit++; lastTryFrame = frames
         try {
             prog = 0; skyProg = 0; skyTried = false
-            for (m in models) { m.qid = 0; m.qPending = false; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
+            for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
             if (v == 0 || f == 0) { if (v != 0) GLES20.glDeleteShader(v); if (f != 0) GLES20.glDeleteShader(f); initState = "shader failed"; return }
             val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, f); GLES20.glLinkProgram(p)
@@ -1324,8 +1327,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (prog != 0) for (m in models) if (m.qPending && m.qid != 0) try {
             val r = IntArray(1)
             GLES30.glGetQueryObjectuiv(m.qid, GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0)
-            if (r[0] != 0) { GLES30.glGetQueryObjectuiv(m.qid, GLES30.GL_QUERY_RESULT, r, 0); m.qPending = false; m.ckSeen = r[0]; if (r[0] == 0) m.cHid++ }
+            if (r[0] != 0) { GLES30.glGetQueryObjectuiv(m.qid, GLES30.GL_QUERY_RESULT, r, 0); m.qPending = false; m.ckSeen = r[0]; m.cQ++; if (r[0] == 0) m.cHid++ }
         } catch (e: Throwable) { m.qPending = false }
+        if (prog != 0) for (m in models) for (k in 0 until 4) if (m.pPend[k] && m.pq[k] != 0) try {
+            val r = IntArray(1)
+            GLES30.glGetQueryObjectuiv(m.pq[k], GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0)
+            if (r[0] != 0) { GLES30.glGetQueryObjectuiv(m.pq[k], GLES30.GL_QUERY_RESULT, r, 0); m.pPend[k] = false; m.pRuns[k]++; if (r[0] == 0) m.pHid[k]++ }
+        } catch (e: Throwable) { m.pPend[k] = false }
         try { draw(p) } catch (e: Throwable) {
             drawMode = "draw ${e.javaClass.simpleName}"
             val at = e.stackTrace.firstOrNull { it.className.contains("headunit") }
@@ -1611,6 +1619,32 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 drawn++
             }
         }
+        // the check's step test: is each landmark already wholly hidden by what has been drawn so far? (depth only, nothing visible)
+        fun probe(k: Int) {
+            if (!showLandmarks || alpha <= 0.01f) return
+            GLES20.glUseProgram(prog)
+            GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
+            GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LESS)
+            GLES20.glUniform1f(uAlpha, 1f); GLES20.glUniform1f(uEdge, 0f)
+            for (m in models) {
+                if (m.pPend[k]) continue
+                val vbo = if (m.data != null) m.vbo else if (m.far != null) m.farVbo else 0
+                if (vbo == 0) continue
+                val keepWhy = m.ckWhy
+                val ok = place(m); m.ckWhy = keepWhy
+                if (!ok) continue
+                try {
+                    if (m.pq[k] == 0) { val ids = IntArray(1); GLES30.glGenQueries(1, ids, 0); m.pq[k] = ids[0] }
+                    GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
+                    GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
+                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo); point()
+                    GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED_CONSERVATIVE, m.pq[k])
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, if (m.data != null) m.count else m.farCount)
+                    GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED_CONSERVATIVE); m.pPend[k] = true
+                } catch (e: Throwable) { }
+            }
+            GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
+        }
         // the matrix (into [mv]) for metres around a point (the trees' and the hiding buildings' anchor), with no check of whether it's in view
         fun anchor(alat: Double, alon: Double) {
             val amx = (alon + 180.0) / 360.0
@@ -1731,10 +1765,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // our own buildings, tile by tile, into the colour and the depth (so they hide the landmarks and trees, and each other, properly);
         // true if any was drawn (then the hiding shapes are not needed)
         fun drawBuildings(): Boolean {
-            if (!bOn) { bDrawnLast = 0; return false }
+            if (!bOn) { bDrawnLast = 0; noOwnWhy = "switched off or no tiles"; return false }
             // (rising out of the ground between zoom 14.1 and 15.1, as the map's own do; each tile also grows up when it first appears)
             val tz = Math.min(1.0, Math.max(0.0, zoom - 14.1)).toFloat()
-            if (tz <= 0.01f) { bDrawnLast = 0; return false }
+            if (tz <= 0.01f) { bDrawnLast = 0; noOwnWhy = "zoomed out"; return false }
             GLES20.glUseProgram(bProg)
             GLES20.glUniform3f(bLight, lgx, lgy, lgz); GLES20.glUniform1f(bNight, night); GLES20.glUniform1f(bQ, BuildingMesh.Q.toFloat())
             GLES20.glUniform3fv(bCol, 4, bCols, 0)
@@ -1805,6 +1839,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 for (g in t.gl) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[2], GLES20.GL_UNSIGNED_SHORT, 0) }
                 n++
             }
+            nMin = Math.min(nMin, shown.size); nMax = Math.max(nMax, shown.size); fMin = Math.min(fMin, shownFar.size); fMax = Math.max(fMax, shownFar.size)
+            probe(1)
+            GLES20.glUseProgram(bProg)
+            GLES20.glEnableVertexAttribArray(bPos); GLES20.glEnableVertexAttribArray(bNrm); GLES20.glEnableVertexAttribArray(bExt)
+            GLES20.glColorMask(true, true, true, true); GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
+            GLES20.glUniform1f(bPass, 0f)
             // ...the distant ones (plain blocks), left out where a near tile is drawn (so each building is drawn once)
             if (shownFar.isNotEmpty()) {
                 for (t in shownFar) {
@@ -1839,6 +1879,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUseProgram(prog)
             GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
             bDrawnLast = n
+            if (n == 0) noOwnWhy = "no tile ready on screen (${buildings.tiles.size} near listed, ${buildings.tiles.values.count { it.gl.isNotEmpty() }} on the chip)"
             return n > 0
         }
         // a clean depth buffer (the map's flat layers have filled it with their own values, which our shapes would fail against);
@@ -1846,9 +1887,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(true)
         GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         drawn = 0
+        probe(0)
         // our own buildings (seen), or else stand-ins for the map's, into the depth only, so buildings in front hide trees and landmarks alike
         GLES20.glColorMask(true, true, true, true)
         val own = drawBuildings()
+        probe(2)
+        GLES20.glUseProgram(prog)
         GLES20.glColorMask(false, false, false, false)
         // (with our own buildings switched on, the stand-ins are never used, even on a frame where ours have nothing drawn yet while
         // tiles load: switching between the two as you moved made landmarks flicker)
@@ -1863,6 +1907,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         drawShadows(lmOn, trOn, treeAlpha)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
         if (trOn) drawTrees(treeAlpha)
+        probe(3)
+        GLES20.glUseProgram(prog)
+        GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
         GLES20.glColorMask(false, false, false, false)
         if (lmOn) {
             val anyFade = models.any { (it.data != null || it.far != null) && now - it.shownAt < 500L }
