@@ -94,6 +94,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         @Volatile var top = 1f
         @Volatile var loading = false
         @Volatile var evict = false        // let go of the full model (the map has moved away)
+        var evictAt = 0L
         // a much lighter copy for when the model is far away (corners merged), so many more landmarks can show from further out
         @Volatile var far: ByteBuffer? = null
         @Volatile var farCount = 0
@@ -297,7 +298,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             for ((d, m) in inReach) {
                 if (nFar >= MAX_FAR || d > reachM) break
-                if (m in fullSet || m.far != null || m.data != null) continue
+                if (m in fullSet || m.far != null || (m.data != null && !m.evict)) continue
                 if (!farReady(m)) continue
                 if ((m.farFailed && !ready(m))) continue
                 if (readInto(m, am, false)) nFar++
@@ -326,9 +327,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (full) {
                 val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
                 buf.put(raw, 12, n * 12); buf.position(0)
+                m.lines = null; m.lineCount = 0
+                m.count = n; m.evictAt = 0L; m.evict = false; m.data = buf
+                requestRender()
+                // (its crease lines after it shows: working them out takes a moment on a slow unit)
                 val (lb, lc) = try { creases(bb, n, m.q) } catch (e: Throwable) { Pair(null, 0) }
-                m.lines = lb; m.lineCount = lc
-                m.count = n; m.evict = false; m.data = buf
+                if (m.data === buf && !m.evict) { m.lineCount = lc; m.lines = lb }
             } else if (ready != null) {
                 val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
                 buf.put(raw, 12, n * 12); buf.position(0)
@@ -1010,12 +1014,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           vec3 paneC = vec3(0.58, 0.75, 0.93); vec3 frameC = vec3(0.94, 0.95, 0.97);
           vec3 glassDay = mix(mix(frameC, paneC, 0.72), mix(frameC, paneC, pane), near);
           // at night: dark glass in grey frames, with one pane in five or so lit warm (as Mapbox's), evened out where too small to see
-          vec2 cell = floor(vec2(s / 2.2, v_p.z / 3.6));
-          float on = step(0.8, fract(sin(dot(cell + floor(v_p.xy * 0.01), vec2(12.9898, 78.233))) * 43758.5453));
-          vec3 paneN = mix(vec3(0.17, 0.19, 0.25), vec3(0.95, 0.74, 0.44), on);
-          vec3 glassNight = mix(mix(vec3(0.40, 0.40, 0.44), vec3(0.30, 0.28, 0.30), 0.7), mix(vec3(0.40, 0.40, 0.44), paneN, pane), near);
-          // (stone landmarks' own windows: dark, with some lit, rather than whole walls glowing)
-          vec3 stoneNight = mix(col * 0.6, vec3(0.92, 0.72, 0.42), on * 0.8);
+          // (lit in short runs along a floor, as offices are, and few of them, rather than a chequerboard of single panes)
+          float fl = floor(v_p.z / 3.6); float seed = dot(floor(v_p.xy * 0.01), vec2(3.1, 7.7));
+          float run = fract(sin(dot(vec2(floor(s / 2.2 / 5.0), fl) + seed, vec2(12.9898, 78.233))) * 43758.5453);
+          float one = fract(sin(dot(vec2(floor(s / 2.2), fl) + seed, vec2(39.346, 11.135))) * 24634.6345);
+          float on = max(step(0.9, run), step(0.975, one));
+          vec3 paneN = mix(vec3(0.17, 0.19, 0.25), vec3(0.80, 0.62, 0.38), on);
+          vec3 glassNight = mix(vec3(0.24, 0.245, 0.29) + vec3(0.05, 0.035, 0.015), mix(vec3(0.36, 0.36, 0.40), paneN, pane), near);
+          // (stone landmarks' own windows: dark with a soft warm glow, some a little brighter, rather than whole walls glowing)
+          vec3 stoneNight = mix(col * 0.55, vec3(0.80, 0.62, 0.38), 0.18 + 0.3 * step(0.7, run));
           vec3 glassN = mix(stoneNight, glassNight, step(0.5, wall));
           col = mix(col, mix(glassDay, glassN, u_night), glass * mix(1.0, 0.85, u_night));
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
@@ -1299,7 +1306,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, fully solid by zoom 13.5 (before the ordinary 3D buildings)
         val t = Math.min(1.0, Math.max(0.0, (zoom - 12.8) / 0.7))
         val alpha = (t * t * (3 - 2 * t)).toFloat()
+        val nowE = android.os.SystemClock.uptimeMillis()
         for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
+            // (but not before its distant copy is ready, for up to eight seconds, so it doesn't vanish in between)
+            if (m.far == null && !m.farFailed) { if (m.evictAt == 0L) m.evictAt = nowE; if (nowE - m.evictAt < 8000L) continue }
+            m.evictAt = 0L
             if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
             if (m.lineVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.lineVbo), 0); m.lineVbo = 0 }
             if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0 }
