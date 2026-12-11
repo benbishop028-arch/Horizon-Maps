@@ -387,7 +387,7 @@ object MapLibreEngine {
                     // (finding the buildings in front of the landmarks is slow in a big city, so it's only done when the map stops, and only once they draw)
                     if (overlay.drawing) try { updateOccluders(map, view, overlay, true) } catch (e: Throwable) { lastStatus = "occluders: ${e.javaClass.simpleName}" }
                     val t = map.cameraPosition.target
-                    if (t != null && map.cameraPosition.zoom >= 13.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
+                    if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
                     override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { follow() }

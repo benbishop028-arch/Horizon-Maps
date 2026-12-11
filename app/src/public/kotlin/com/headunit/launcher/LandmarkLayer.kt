@@ -109,7 +109,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         ensureNear(lat, lon, zoom)
     }
 
-    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmark-loader").apply { priority = Thread.MIN_PRIORITY } }
+    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmark-loader").apply { priority = Thread.NORM_PRIORITY - 1 } }
     private var assets: AssetManager? = null
     private var lastEnsureLat = 999.0; private var lastEnsureLon = 999.0
 
@@ -138,7 +138,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * don't fill a slow head unit's memory. Called when the camera has moved a fair way; the reading happens in the background.
      */
     private fun ensureNear(lat: Double, lon: Double, zoom: Double, force: Boolean = false) {
-        if (zoom < 13.0 || models.isEmpty()) return
+        if (zoom < 12.0 || models.isEmpty()) return
+        // (further out, more of the map is in view: look further for landmarks, up to 6.5 km at zoom 12)
+        val reachM = 2500.0 + Math.max(0.0, Math.min(3.0, 15.0 - zoom)) * 1350.0
         if (!force && LandmarkIndex.metres(lat, lon, lastEnsureLat, lastEnsureLon) < 400.0) return
         lastEnsureLat = lat; lastEnsureLon = lon
         LandmarkStore.nearTiles(context, lat, lon)   // (asks the library about this area; returns at once)
@@ -148,9 +150,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val want = ArrayList<Pair<Double, Model>>()
             for (m in models) {
                 val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
-                if (d > 5000.0) { if (m.data != null && !m.evict) { m.evict = true; requestRender() } ; continue }
+                if (d > reachM + 2500.0) { if (m.data != null && !m.evict) { m.evict = true; requestRender() } ; continue }
                 if (m.data != null) { inMemory++; continue }
-                if (d <= 2500.0 && !m.loading) want.add(Pair(d, m))
+                if (d <= reachM && !m.loading) want.add(Pair(d, m))
             }
             // nearest first, and never more than MAX_IN_MEMORY models at once (a slow head unit's memory)
             want.sortBy { it.first }
@@ -489,9 +491,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             (if (c != null) String.format(java.util.Locale.US, "; camera zoom %.2f", c.zoom) else "")
         // the zoom, centre and tilt come from the map's camera as last copied (the numbers MapLibre passes here didn't match it on a phone);
         // MapLibre's own numbers are used only if there is no camera yet
-        val zoom = c?.zoom ?: p[4]
-        // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, fully solid by zoom 14.9, with the 3D buildings
-        val t = Math.min(1.0, Math.max(0.0, (zoom - 14.0) / 0.9))
+        // (MapLibre's numbers, when they match the map view's size and the camera's zoom, are used as they are exactly this frame's)
+        val fromMap = viewHeightPx > 0 && p[1] > 1 && Math.abs(p[2]) <= 85 && p[4] > 1 && p[4] < 23 &&
+            (Math.abs(p[1] - viewHeightPx) < 2 || Math.abs(p[1] - viewHeightPx / context.resources.displayMetrics.density) < 2) &&
+            (c == null || Math.abs(p[4] - c.zoom) < 1.0)
+        val zoom = if (fromMap) p[4] else c?.zoom ?: p[4]
+        // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, fully solid by zoom 13.5 (before the ordinary 3D buildings)
+        val t = Math.min(1.0, Math.max(0.0, (zoom - 12.8) / 0.7))
         val alpha = (t * t * (3 - 2 * t)).toFloat()
         for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
             if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
@@ -514,7 +520,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (vh > 0 && density > 1.01 && Math.abs(hp - vh) < Math.abs(hp - vh / density)) { wp /= density; hp /= density }
         if (wp < 1 || hp < 1) { earlyExit = "no screen size"; return }
         val fov = if (plausible && p[7] > 3.2 && p[7] < 120) Math.toRadians(p[7]) else if (plausible && p[7] > 0.05 && p[7] < 2.5) p[7] else 0.6435011087932844
-        val clat = c?.lat ?: p[2]; val clon = c?.lon ?: p[3]
+        val clat = if (fromMap) p[2] else c?.lat ?: p[2]; val clon = if (fromMap) p[3] else c?.lon ?: p[3]
         val worldSize = 512.0 * Math.pow(2.0, zoom)
         val cx = (clon + 180.0) / 360.0
         val cy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(clat) / 2)) / (2 * Math.PI)
