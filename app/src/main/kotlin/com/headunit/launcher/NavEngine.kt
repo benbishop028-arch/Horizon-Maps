@@ -8736,27 +8736,36 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The heights along [evPlanFor] (kept so working the plan out again, once the weather is known, doesn't ask again) and whether the plan knew the temperature. */
     @Volatile private var evHeightsOf: Pair<Route, DoubleArray?>? = null
     @Volatile private var evPlanHadTemp = false
+    @Volatile private var evPlanGen = 0
+    @Volatile private var evHeightsTriedAt = 0L
 
     /** Starts working out [r]'s battery use, once per route (again once the temperature is known), off the main thread (the heights come from the internet). */
     private fun evPlanStart(r: Route): kotlinx.coroutines.Deferred<DoubleArray?> {
         // (a plan still being worked out is reused; only a finished one that lacked the temperature is done again)
-        evJob?.takeIf { evPlanFor === r && (it.isActive || evPlanHadTemp || Weather.shared == null) }?.let { return it }
+        // (a finished plan that has no heights, because the lookup failed, is tried again once a minute while there's a connection)
+        val noHeights = { r.len > 3000.0 && evHeightsOf?.first !== r && System.currentTimeMillis() - evHeightsTriedAt > 60_000L && online() }
+        evJob?.takeIf { evPlanFor === r && (it.isActive || ((evPlanHadTemp || Weather.shared == null) && !noHeights())) }?.let { return it }
         if (evPlanFor !== r) { evPlanFor = r; evCum = null; evPlanHadTemp = false }
+        val gen = ++evPlanGen
         val job = scope.async(Dispatchers.Default) {
             try {
                 val p = EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm())
                 // (under 3 km hills make no difference to speak of, so no lookup; offline there are none either, and it isn't tried again)
                 val have = evHeightsOf?.takeIf { it.first === r }
-                val h = if (have != null) have.second else {
-                    (if (r.len > 3000.0 && online()) withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r))) } else null).also { evHeightsOf = r to it }
-                }
+                val h = if (have != null) have.second else if (r.len > 3000.0 && online()) {
+                    evHeightsTriedAt = System.currentTimeMillis()
+                    // (only heights that came back are kept; a failure is tried again later)
+                    withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r))) }
+                        ?.also { if (evPlanFor === r) evHeightsOf = r to it }
+                } else null
                 val temp = Weather.shared?.tempC
                 val e = EvModel.plan(r.cum, r.segmentTimes, evLen(r), r.time, h, temp, p)
-                if (evPlanFor === r) {
-                    val again = evCum != null
+                // (only the newest plan for the current route is kept: an older one finishing late, after a route change and back, is dropped)
+                if (evPlanFor === r && gen == evPlanGen) {
+                    val old = evCum
                     evCum = e; evPlanHadTemp = temp != null
-                    // the plan changed (the temperature came in): look again for a charging stop, so the old answer doesn't stay
-                    if (again && route === r && prefs.b(PreferenceKeys.SMARTFUEL, true)) scope.launch { if (route === r) suggestFuel(r) }
+                    // the plan changed by more than 1 % (the temperature or the heights came in): look again for a charging stop, so the old answer doesn't stay
+                    if (old != null && abs(e.last() - old.last()) > 0.01 * old.last() && route === r && prefs.b(PreferenceKeys.SMARTFUEL, true)) scope.launch { if (route === r) suggestFuel(r) }
                 }
                 e
             } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
