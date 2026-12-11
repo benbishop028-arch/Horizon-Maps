@@ -68,10 +68,16 @@ object EvModel {
             val dm = cum[i + 1] - cum[i]
             if (dm <= 0.0) continue
             val s = (if (timed) segSecs[i] else 0.0).takeIf { it > 0.0 } ?: (dm / len * secs)
-            val b = ((cum[i] + dm / 2.0) / step).toInt().coerceIn(0, n - 1)
             weights(if (s > 0.0) dm / s * 3.6 else 50.0, w)
-            for (k in 0..2) d[k][b] += dm / 1000.0 * w[k]
-            hrs[b] += s / 3600.0
+            // a long segment (few route points) is shared out over every stretch it crosses, by how much of it lies in each
+            val from = cum[i]; val to = cum[i] + dm
+            val b0 = (from / step).toInt().coerceIn(0, n - 1); val b1 = (to / step).toInt().coerceIn(0, n - 1)
+            for (b in b0..b1) {
+                val part = (min(to, (b + 1) * step) - max(from, b * step)).coerceAtLeast(0.0)
+                val share = if (b0 == b1) 1.0 else part / dm
+                for (k in 0..2) d[k][b] += dm / 1000.0 * w[k] * share
+                hrs[b] += s / 3600.0 * share
+            }
         }
         val cold = coldDeg(tempC)
         for (b in 0 until n) {

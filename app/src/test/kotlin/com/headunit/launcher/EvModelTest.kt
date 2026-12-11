@@ -127,4 +127,12 @@ class EvModelTest {
         assertEquals(8.0, s.first().lon, 1e-9)
         assertEquals(8.2, s.last().lon, 1e-9)
     }
+
+    @Test fun aLongSegmentIsSharedOverTheStretchesItCrosses() {
+        val len = 99_000.0
+        val heights = DoubleArray(100) { 300.0 - it * 3.0 }       // a steady descent of 297 m
+        val sparse = EvModel.plan(doubleArrayOf(0.0, len), DoubleArray(0), len, 99_000.0 / 25.0, heights, null, start)
+        val dense = EvModel.plan(DoubleArray(100) { it * 1000.0 }, DoubleArray(0), len, 99_000.0 / 25.0, heights, null, start)
+        assertEquals(dense.last(), sparse.last(), 1e-6)
+    }
 }
