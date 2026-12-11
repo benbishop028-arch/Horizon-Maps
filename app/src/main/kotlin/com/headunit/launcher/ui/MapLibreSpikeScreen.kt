@@ -70,15 +70,20 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, scenery, dark) { status = it }
+        // (tap the box to fold the details away or bring them back; folded by default, as the details cover a lot of the map)
+        var showDetails by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp).clip(RoundedCornerShape(12.dp)).background(c.surface)
+                .clickable { showDetails = !showDetails }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             androidx.compose.foundation.layout.Column {
-                Text(L.t("MapLibre map (test)"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                // (what it's doing, for the problem report: shapes are the trees and landmarks drawn)
-                Text(if (scenery == null) "scenery: loading" else "scenery: ready", color = c.sub, fontSize = 11.sp)
-                if (status.isNotBlank()) Text(status, color = c.sub, fontSize = 11.sp)
+                Text(L.t("MapLibre map (test)") + (if (showDetails) "  ▲" else "  ▼"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                if (showDetails) {
+                    // (what it's doing, for the problem report: shapes are the trees and landmarks drawn)
+                    Text(if (scenery == null) "scenery: loading" else "scenery: ready", color = c.sub, fontSize = 11.sp)
+                    if (status.isNotBlank()) Text(status, color = c.sub, fontSize = 11.sp)
+                }
             }
         }
         Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(16.dp).fillMaxWidth(0.5f).clip(RoundedCornerShape(8.dp)).background(c.surface).padding(8.dp)) {
