@@ -8796,6 +8796,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         pcPos = cur; pcAt = now
         val soc = CarData.soc
         if (!isCar || soc == null || !isEv) { pcSoc = -1; pcArmed = false; return }
+        // a gap in the position fixes: the piece's distance and time stop short of its battery drop, so it's thrown away, never saved
+        if (prevPos != null && (now - prevAt) > 10_000L) { pcSoc = soc; pcLast = soc; pcRise = 0; pcArmed = false; evPieceReset(); return }
         // the first reading, or charging (a rise of 1 is just the car's regeneration on a descent)
         if (pcSoc < 0) { pcSoc = soc; pcLast = soc; pcRise = 0; pcArmed = false; evPieceReset() }
         else {
@@ -8840,14 +8842,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // detour, and how much you'll have when you get there. Only when the trip needs one.
         if (fuel == "EV") {
             val cons = evKwhPerKm(); val batt = evBatteryKwh()
-            val startPct = evNowPct().coerceIn(1, 100); val minPct = prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20).coerceIn(0, 60)
+            val minPct = prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20).coerceIn(0, 60)
             scope.launch {
                 // the route's own battery use (speed, cold, hills) when it can be worked out, else the flat figure
                 val plan = try { evPlanStart(r).await() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
                 val p0 = if (navStartMs > 0L && route === r) curProgress.coerceIn(0.0, r.len) else 0.0
+                // the level is read now, after the wait, with the position; a level set in Settings is the one at departure, so what's been used since comes off
+                val used0 = if (CarData.soc != null || p0 <= 0.0) 0.0 else if (plan != null) EvModel.at(plan, r.len, p0) else p0 / 1000.0 * cons
+                val startPct = (evNowPct().coerceIn(1, 100) - used0 / batt * 100.0).coerceAtLeast(0.0)
                 val usable = max(0.0, (startPct - minPct) / 100.0 * batt)
                 val rangeM = if (plan != null) EvModel.reach(plan, r.len, p0, usable) else p0 + usable / cons * 1000.0
-                if (r.len <= rangeM) { fuelSuggestion = null; return@launch }
+                if (r.len <= rangeM) { if (route === r) fuelSuggestion = null; return@launch }
                 a = max(5_000.0, p0 + (rangeM - p0) * 0.5); b = max(a + 5_000.0, p0 + (rangeM - p0) * 0.92)
                 val best = withContext(Dispatchers.IO) {
                     try {

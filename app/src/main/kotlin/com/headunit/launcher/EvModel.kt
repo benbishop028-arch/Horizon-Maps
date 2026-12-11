@@ -64,17 +64,19 @@ object EvModel {
         val hrs = DoubleArray(n)
         val w = DoubleArray(3)
         val timed = segSecs.size >= cum.size - 1
+        // (a route's length need not equal its last point's distance, so the stretches are laid out on the route's own length)
+        val scale = if (cum.last() > 0.0) len / cum.last() else 1.0
         for (i in 0 until cum.size - 1) {
             val dm = cum[i + 1] - cum[i]
             if (dm <= 0.0) continue
             val s = (if (timed) segSecs[i] else 0.0).takeIf { it > 0.0 } ?: (dm / len * secs)
             weights(if (s > 0.0) dm / s * 3.6 else 50.0, w)
             // a long segment (few route points) is shared out over every stretch it crosses, by how much of it lies in each
-            val from = cum[i]; val to = cum[i] + dm
+            val from = cum[i] * scale; val to = cum[i + 1] * scale
             val b0 = (from / step).toInt().coerceIn(0, n - 1); val b1 = (to / step).toInt().coerceIn(0, n - 1)
             for (b in b0..b1) {
                 val part = (min(to, (b + 1) * step) - max(from, b * step)).coerceAtLeast(0.0)
-                val share = if (b0 == b1) 1.0 else part / dm
+                val share = if (b0 == b1) 1.0 else part / (to - from)
                 for (k in 0..2) d[k][b] += dm / 1000.0 * w[k] * share
                 hrs[b] += s / 3600.0 * share
             }

@@ -135,4 +135,12 @@ class EvModelTest {
         val dense = EvModel.plan(DoubleArray(100) { it * 1000.0 }, DoubleArray(0), len, 99_000.0 / 25.0, heights, null, start)
         assertEquals(dense.last(), sparse.last(), 1e-6)
     }
+
+    @Test fun aRouteLongerThanItsPointsKeepsAllItsEnergy() {
+        // the same drive, once with the points ending where the route ends and once 10 % past it
+        val a = EvModel.plan(doubleArrayOf(0.0, 50_000.0, 100_000.0), DoubleArray(0), 100_000.0, 4000.0, null, null, start)
+        val b = EvModel.plan(doubleArrayOf(0.0, 55_000.0, 110_000.0), DoubleArray(0), 100_000.0, 4000.0, null, null, start)
+        // (the points' own distance counts, so the longer one uses 10 % more driving, never less)
+        assertTrue(b.last() >= a.last() * 1.09)
+    }
 }
