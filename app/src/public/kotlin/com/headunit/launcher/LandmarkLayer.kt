@@ -830,15 +830,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         for (g in t.gl) GLES20.glDeleteBuffers(2, intArrayOf(g[0], g[1]), 0)
         t.gl.clear(); t.bytes = 0
     }
-    private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0; private var bPass = 0; private var bCut = 0; private var bNcut = 0
+    private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0; private var bPass = 0; private var bCut = 0; private var bNcut = 0; private var bHaze = 0; private var bFog = 0
     private val bvs = """
         precision highp float;
         uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light; uniform float u_night; uniform vec3 u_cols[4]; uniform float u_pass;
         attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_ext;
-        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy;
+        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy; varying float v_w;
         void main() {
           vec3 p = a_pos * u_q;
           gl_Position = u_mvp * vec4(p, 1.0);
+          v_w = gl_Position.w;
           // (the roof-edge lines a hair nearer than the roof, so they aren't lost in it)
           if (u_pass < -0.5) gl_Position.z -= 0.0006 * gl_Position.w;
           v_xy = p.xy;
@@ -851,6 +852,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
           float dir = mix(1.0 - I, max(1.0 - lum + I, 1.0), l);
           v_wall = abs(a_nrm.z) < 0.5 ? 1.0 : 0.0;
+          if (v_wall > 0.5) dir = min(dir, mix(mix(0.84, 0.72, u_night), mix(0.95, 0.9, u_night), l));
           if (v_wall > 0.5) dir *= clamp(a_ext.y, mix(0.7, 0.98, 1.0 - I), 1.0);
           // (roofs a touch brighter, and walls turned from the sun a little cooler and bluer, as Mapbox's buildings are by day)
           v_col = clamp(c * dir, 0.0, 1.0);
@@ -861,8 +863,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }""".trimIndent()
     private val bfs = """
         precision highp float;
-        uniform float u_pass; uniform vec4 u_cut[12]; uniform float u_ncut;
-        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy;
+        uniform float u_pass; uniform vec4 u_cut[12]; uniform float u_ncut; uniform vec3 u_haze; uniform vec3 u_fog;
+        varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy; varying float v_w;
         void main() {
           // (a distant tile: nothing where a near tile is drawn)
           for (int i = 0; i < 12; i++) {
@@ -877,7 +879,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           }
           // soft shade at the foot of the walls (the bottom four metres)
           float ao = mix(1.0, mix(0.92, 1.0, smoothstep(0.0, 3.0, v_z)), v_wall);
-          gl_FragColor = vec4(v_col * ao, 1.0);
+          gl_FragColor = vec4(mix(v_col * ao, u_haze, smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z), 1.0);
         }""".trimIndent()
 
     private val vs = """
@@ -905,7 +907,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float lum = dot(v_c, vec3(0.299, 0.587, 0.114));
           vec3 soft = mix(vec3(lum), v_c, 0.6);
           float up = clamp(v_h / u_top, 0.0, 1.0);
-          vec3 day = mix(u_tint, soft, 0.2) + (lum - 0.4) * 0.16;
+          vec3 day = mix(vec3(0.965, 0.955, 0.945), soft, 0.12) + (lum - 0.6) * 0.14;
+          if (v_nz > 0.7) day *= 0.93;
           // at night Mapbox's landmarks are a dark warm grey (a little lighter than the city around), lit softly from below
           vec3 lit = mix(vec3(0.33, 0.31, 0.30), soft * 0.45, 0.3) * (0.9 + 0.35 * lum) + vec3(0.10, 0.07, 0.035) * (1.0 - up) * (1.0 - up);
           vec3 col = mix(day, lit, u_night);
@@ -915,7 +918,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // (the downloadable library marks its window parts with pure blue)
           glass = max(glass, step(0.95, v_c.b) * step(v_c.r, 0.05) * step(v_c.g, 0.05));
           // (at night only a little warm light from the windows, not whole walls glowing)
-          col = mix(col, mix(vec3(0.74, 0.81, 0.90), vec3(0.62, 0.48, 0.30), u_night), glass * mix(0.75, 0.32, u_night));
+          col = mix(col, mix(vec3(0.80, 0.86, 0.93), vec3(0.62, 0.48, 0.30), u_night), glass * mix(0.7, 0.32, u_night));
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
           // slight darkening towards the foot of the walls), so a landmark doesn't look pasted on
           float I = mix(0.1, 0.4, u_night);
@@ -951,7 +954,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     // ---- the sky above the horizon, drawn first in this layer: our buildings and landmarks then stand in front of it (drawn over the
     // map, it cut the tops off tall towers when the map was tilted right back) ----
     private var skyProg = 0; private var skyTried = false
-    private var sA = 0; private var sHy = 0; private var sH = 0; private var sTop = 0; private var sLow = 0; private var sStars = 0; private var sCell = 0
+    private var sBand = 0; private var sA = 0; private var sHy = 0; private var sH = 0; private var sTop = 0; private var sLow = 0; private var sStars = 0; private var sCell = 0
     @Volatile private var skyNote = ""
     private val skyQuad: java.nio.FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
     private val skyVs = """
@@ -960,10 +963,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     """
     private val skyFs = """
         precision highp float;
-        uniform float u_hy; uniform float u_h; uniform vec3 u_top; uniform vec3 u_low; uniform float u_stars; uniform float u_cell;
+        uniform float u_hy; uniform float u_h; uniform vec3 u_top; uniform vec3 u_low; uniform float u_stars; uniform float u_cell; uniform float u_band;
         void main() {
           float y = gl_FragCoord.y;
-          if (y < u_hy) discard;
+          if (y < u_hy) {
+            // the ground fading into the haze towards the horizon (the map's own ground only: our buildings are drawn after, with their own haze)
+            float a = 1.0 - clamp((u_hy - y) / u_band, 0.0, 1.0);
+            a = a * a * 0.85;
+            if (a < 0.004) discard;
+            gl_FragColor = vec4(u_low * a, a);
+            return;
+          }
           float t = clamp((u_h - y) / max(u_h - u_hy, 1.0), 0.0, 1.0);   // 0 at the top, 1 at the horizon
           vec3 c = mix(u_top, u_low, t * t);
           if (u_stars > 0.5) {
@@ -997,7 +1007,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 if (ok[0] != 0) {
                     sA = GLES20.glGetAttribLocation(p, "a_pos"); sHy = GLES20.glGetUniformLocation(p, "u_hy"); sH = GLES20.glGetUniformLocation(p, "u_h")
                     sTop = GLES20.glGetUniformLocation(p, "u_top"); sLow = GLES20.glGetUniformLocation(p, "u_low"); sStars = GLES20.glGetUniformLocation(p, "u_stars")
-                    sCell = GLES20.glGetUniformLocation(p, "u_cell")
+                    sCell = GLES20.glGetUniformLocation(p, "u_cell"); sBand = GLES20.glGetUniformLocation(p, "u_band")
                     skyProg = p
                 } else { skyNote = "sky: link failed"; GLES20.glDeleteProgram(p) }
             } else skyNote = "sky: shader failed"
@@ -1007,8 +1017,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glViewport(0, 0, W, H)
         GLES30.glBindVertexArray(0)
         GLES20.glDisable(GLES20.GL_STENCIL_TEST); GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
-        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(false); GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(false)
+        GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(skyProg)
+        GLES20.glUniform1f(sBand, (H * 0.16f))
         val dark = night > 0.5f
         GLES20.glUniform1f(sHy, (H - yTop).toFloat()); GLES20.glUniform1f(sH, H.toFloat())
         if (dark) { GLES20.glUniform3f(sTop, 0x0A / 255f, 0x0D / 255f, 0x1E / 255f); GLES20.glUniform3f(sLow, 0x22 / 255f, 0x34 / 255f, 0x4E / 255f) }
@@ -1064,6 +1076,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     bMvp = GLES20.glGetUniformLocation(bp, "u_mvp"); bQ = GLES20.glGetUniformLocation(bp, "u_q"); bLight = GLES20.glGetUniformLocation(bp, "u_light")
                     bNight = GLES20.glGetUniformLocation(bp, "u_night"); bCol = GLES20.glGetUniformLocation(bp, "u_cols"); bPass = GLES20.glGetUniformLocation(bp, "u_pass")
                     bCut = GLES20.glGetUniformLocation(bp, "u_cut"); bNcut = GLES20.glGetUniformLocation(bp, "u_ncut")
+                    bHaze = GLES20.glGetUniformLocation(bp, "u_haze"); bFog = GLES20.glGetUniformLocation(bp, "u_fog")
                     bProg = bp
                 } else { bNote = "buildings: link failed " + (GLES20.glGetProgramInfoLog(bp) ?: "").trim().take(80); GLES20.glDeleteProgram(bp) }
             } else bNote = "buildings: shader failed $initDetail"
@@ -1475,6 +1488,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUseProgram(bProg)
             GLES20.glUniform3f(bLight, lgx, lgy, lgz); GLES20.glUniform1f(bNight, night); GLES20.glUniform1f(bQ, BuildingMesh.Q.toFloat())
             GLES20.glUniform3fv(bCol, 4, bCols, 0)
+            GLES20.glUniform3f(bHaze, hz[0], hz[1], hz[2]); GLES20.glUniform3f(bFog, (wc * 2.5).toFloat(), (wc * 7.0).toFloat(), fogMax)
             GLES20.glEnableVertexAttribArray(bPos); GLES20.glEnableVertexAttribArray(bNrm); GLES20.glEnableVertexAttribArray(bExt)
             var n = 0; var uploads = 0
             val shown = ArrayList<BuildingTiles.Tile>(); val shownFar = ArrayList<BuildingTiles.Tile>()

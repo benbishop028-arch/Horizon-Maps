@@ -142,6 +142,7 @@ object MapLibreEngine {
     @Volatile private var readyList: List<LandmarkIndex.Entry> = emptyList()
     @Volatile private var pinsJson: String? = null
     private var pinsSet = ""
+    private var smallOn = true; private var numsOn = true
     private fun refreshReady(ctx: Context, main: android.os.Handler, then: () -> Unit) {
         bg.execute {
             try {
@@ -272,7 +273,7 @@ object MapLibreEngine {
         st.addImage("lm-badge", badge())
         setPins(ctx, st)
         val layer = org.maplibre.android.style.layers.SymbolLayer("landmark-pins", "landmark-pins").withProperties(
-            PropertyFactory.iconImage("lm-badge"), PropertyFactory.iconAllowOverlap(false), PropertyFactory.iconPadding(3f),
+            PropertyFactory.iconImage("lm-badge"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(false), PropertyFactory.iconPadding(3f),
             PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 0.42f), Expression.stop(14, 0.62f), Expression.stop(18, 0.5f))),
             PropertyFactory.textField(Expression.get("name")), PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
             PropertyFactory.textSize(11f), PropertyFactory.textOffset(arrayOf(0f, 1.5f)), PropertyFactory.textAnchor(org.maplibre.android.style.layers.Property.TEXT_ANCHOR_TOP),
@@ -548,6 +549,17 @@ object MapLibreEngine {
                     overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
+                    // (house numbers and minor places only close in and not tilted far over: tilted, the distant tiles filled the screen
+                    // with them; only switched when the state changes)
+                    val small = cp.tilt < 50.0
+                    val nums = small && cp.zoom >= 18.0
+                    if (small != smallOn || nums != numsOn) {
+                        smallOn = small; numsOn = nums
+                        map.style?.let { st ->
+                            st.getLayer("housenumber")?.setProperties(PropertyFactory.visibility(if (nums) "visible" else "none"))
+                            st.getLayer("poi-r7")?.setProperties(PropertyFactory.visibility(if (small) "visible" else "none"))
+                        }
+                    }
                 }
                 map.addOnCameraMoveListener { follow() }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
@@ -598,22 +610,7 @@ object MapLibreEngine {
             }
             box
         }, modifier = modifier, update = { })
-        // a haze where the map meets the sky (the sky itself is drawn inside the map, behind the buildings and landmarks, see LandmarkLayer):
-        // MapLibre 13.8 has no fog, so it is drawn over the map, from where the horizon falls on the screen
-        val haze = if (dark) Color(0xFF22344E) else Color(0xFFDCE6EF)
-        Canvas(modifier) {
-            val pitch = tiltDeg.intValue.toDouble()
-            // where the horizon is on the screen: above the centre by the angle between the view and the horizontal (the map's field of view is fixed)
-            val f = (size.height / 2) / Math.tan(0.6435011087932844 / 2)
-            val yh = (size.height / 2 - f * Math.tan(Math.toRadians(90.0 - pitch))).toFloat()
-            if (yh > 0f) {
-                val band = size.height * 0.22f
-                drawRect(Brush.verticalGradient(0f to haze.copy(alpha = 0.75f), 1f to haze.copy(alpha = 0f), startY = yh, endY = yh + band), topLeft = androidx.compose.ui.geometry.Offset(0f, yh), size = androidx.compose.ui.geometry.Size(size.width, band))
-            } else {
-                val a = Math.min(1.0, Math.max(0.0, (pitch - 35) / 25.0)).toFloat() * 0.55f
-                if (a > 0.01f) drawRect(Brush.verticalGradient(0f to haze.copy(alpha = a), 0.08f to haze.copy(alpha = a * 0.7f), 0.3f to haze.copy(alpha = 0f), startY = 0f, endY = size.height))
-            }
-        }
+        // (the sky and the haze towards the horizon are drawn inside the map, by distance, behind nearer buildings: see LandmarkLayer)
         // the status box is refreshed every second (the speed numbers), and the screen's own frames are watched for stalls
         LaunchedEffect(Unit) {
             val cho = android.view.Choreographer.getInstance()
