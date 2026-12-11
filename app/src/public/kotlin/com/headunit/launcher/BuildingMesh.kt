@@ -245,8 +245,9 @@ object BuildingMesh {
             for (r in rings) for (i in 0 until r.size / 2) if (Math.abs(r[2 * i]) >= eW || Math.abs(r[2 * i + 1]) >= eW) cut = true
             val ents = rings.mapIndexed { k, r -> corners(r, k == 0, !cut && !simple) }
             var minEdge = Double.MAX_VALUE
-            for (e in ents) for (i in 0 until e.size / 4) { val j = (i + 1) % (e.size / 4); val d = Math.hypot(e[4 * j] - e[4 * i], e[4 * j + 1] - e[4 * i + 1]); if (d > 0.05) minEdge = Math.min(minEdge, d) }
-            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.3, Math.min(0.1 * (top - base), 0.15 * minEdge)))
+            // (measured on the walls as mapped, not on the corners' own short cuts)
+            for (r in rings) for (i in 0 until r.size / 2) { val j = (i + 1) % (r.size / 2); val d = Math.hypot(r[2 * j] - r[2 * i], r[2 * j + 1] - r[2 * i + 1]); if (d > 0.5) minEdge = Math.min(minEdge, d) }
+            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.75, Math.min(0.12 * (top - base), 0.12 * minEdge)))
             val shadeW = if (base > 0.0 || simple) 0.0 else Math.min(4.0, Math.max(1.5, 0.25 * top))
             val total = ents.sumOf { it.size / 4 }
             if (total * K > 65000) continue   // (a single enormous outline: left to the map)
@@ -317,8 +318,8 @@ object BuildingMesh {
             val cos = (ex[p] * ex[i] + ey[p] * ey[i]).coerceIn(-1.0, 1.0)
             val turn = Math.toDegrees(Math.acos(cos))
             // (only slightly rounded, as Mapbox's are: a big rounding turned small houses into blobs)
-            val s = Math.min(0.6, 0.15 * Math.min(len[p], len[i]))
-            if (round && turn > 25.0 && s >= 0.15) {
+            val s = Math.min(1.1, 0.2 * Math.min(len[p], len[i]))
+            if (round && turn > 25.0 && s >= 0.2) {
                 val t1x = px - ex[p] * s; val t1y = py - ey[p] * s; val t2x = px + ex[i] * s; val t2y = py + ey[i] * s
                 add(t1x, t1y, nx[p], ny[p])
                 if (turn > 100.0) {

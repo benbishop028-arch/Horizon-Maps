@@ -846,17 +846,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           vec3 c = h < 20.0 ? mix(u_cols[0], u_cols[1], h / 20.0) : (h < 60.0 ? mix(u_cols[1], u_cols[2], (h - 20.0) / 40.0) : mix(u_cols[2], u_cols[3], (h - 60.0) / 90.0));
           // (each building a shade lighter or darker, so a street isn't one flat colour)
           c *= 1.0 + (a_ext.z - 0.5) * 0.05;
-          c += vec3(0.03);
-          float I = mix(0.15, 0.4, u_night);
+          float I = mix(0.1, 0.4, u_night);
           float l = clamp(dot(a_nrm, u_light), 0.0, 1.0);
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
           float dir = mix(1.0 - I, max(1.0 - lum + I, 1.0), l);
           v_wall = abs(a_nrm.z) < 0.5 ? 1.0 : 0.0;
           if (v_wall > 0.5) dir *= clamp(a_ext.y, mix(0.7, 0.98, 1.0 - I), 1.0);
           // (roofs a touch brighter, and walls turned from the sun a little cooler and bluer, as Mapbox's buildings are by day)
-          if (a_nrm.z > 0.5) dir *= mix(1.06, 1.0, u_night);
           v_col = clamp(c * dir, 0.0, 1.0);
-          v_col = mix(v_col, v_col * vec3(0.93, 0.96, 1.05), (1.0 - l) * v_wall * 0.7 * (1.0 - u_night));
+          v_col = mix(v_col, v_col * vec3(0.96, 0.97, 1.02), (1.0 - l) * v_wall * (1.0 - u_night));
           v_z = p.z;
           // (the ground shade: 0 along the foot of the wall, 1 at its outer edge)
           v_out = a_nrm.z < -0.5 ? 1.0 : 0.0;
@@ -878,7 +876,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             return;
           }
           // soft shade at the foot of the walls (the bottom four metres)
-          float ao = mix(1.0, mix(0.88, 1.0, smoothstep(0.0, 3.0, v_z)), v_wall);
+          float ao = mix(1.0, mix(0.92, 1.0, smoothstep(0.0, 3.0, v_z)), v_wall);
           gl_FragColor = vec4(v_col * ao, 1.0);
         }""".trimIndent()
 
@@ -890,6 +888,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         void main() {
           vec3 p = a_pos.xyz * u_q;
           gl_Position = u_mvp * vec4(p, 1.0);
+          // (windows and trim sit a few centimetres off the walls; from a few hundred metres the depth can't tell them apart and they
+          // flickered: the darker detail is nudged nearer, by an amount that grows with distance, so nothing close up changes)
+          gl_Position.z -= 0.00002 * gl_Position.w * (1.0 - dot(a_col.rgb, vec3(0.299, 0.587, 0.114)));
           v_w = gl_Position.w;
           v_c = a_col.rgb;
           vec3 n = normalize(a_nrm.xyz + vec3(0.0, 0.0, 0.0001));
@@ -904,7 +905,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float lum = dot(v_c, vec3(0.299, 0.587, 0.114));
           vec3 soft = mix(vec3(lum), v_c, 0.6);
           float up = clamp(v_h / u_top, 0.0, 1.0);
-          vec3 day = mix(u_tint, soft, 0.34) + (lum - 0.35) * 0.24;
+          vec3 day = mix(u_tint, soft, 0.2) + (lum - 0.4) * 0.16;
           // at night Mapbox's landmarks are a dark warm grey (a little lighter than the city around), lit softly from below
           vec3 lit = mix(vec3(0.33, 0.31, 0.30), soft * 0.45, 0.3) * (0.9 + 0.35 * lum) + vec3(0.10, 0.07, 0.035) * (1.0 - up) * (1.0 - up);
           vec3 col = mix(day, lit, u_night);
@@ -914,10 +915,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // (the downloadable library marks its window parts with pure blue)
           glass = max(glass, step(0.95, v_c.b) * step(v_c.r, 0.05) * step(v_c.g, 0.05));
           // (at night only a little warm light from the windows, not whole walls glowing)
-          col = mix(col, mix(vec3(0.60, 0.74, 0.90), vec3(0.62, 0.48, 0.30), u_night), glass * mix(1.0, 0.32, u_night));
+          col = mix(col, mix(vec3(0.74, 0.81, 0.90), vec3(0.62, 0.48, 0.30), u_night), glass * mix(0.75, 0.32, u_night));
           // lit exactly as the map lights its own 3D buildings (MapLibre's building light: the same sun, the same strength, and the same
           // slight darkening towards the foot of the walls), so a landmark doesn't look pasted on
-          float I = mix(0.15, 0.4, u_night);
+          float I = mix(0.1, 0.4, u_night);
           float lumc = dot(col, vec3(0.299, 0.587, 0.114));
           float dir = mix(1.0 - I, max(1.0 - lumc + I, 1.0), v_l);
           if (abs(v_nz) < 0.7) dir *= clamp(up * pow(max(u_top, 1.0) / 150.0, 0.5), mix(0.7, 0.98, 1.0 - I), 1.0);
