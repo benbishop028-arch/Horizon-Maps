@@ -64,15 +64,13 @@ object EvModel {
         val hrs = DoubleArray(n)
         val w = DoubleArray(3)
         val timed = segSecs.size >= cum.size - 1
-        // (a route's length need not equal its last point's distance, so the stretches are laid out on the route's own length)
-        val scale = if (cum.last() > 0.0) len / cum.last() else 1.0
         for (i in 0 until cum.size - 1) {
             val dm = cum[i + 1] - cum[i]
             if (dm <= 0.0) continue
             val s = (if (timed) segSecs[i] else 0.0).takeIf { it > 0.0 } ?: (dm / len * secs)
             weights(if (s > 0.0) dm / s * 3.6 else 50.0, w)
             // a long segment (few route points) is shared out over every stretch it crosses, by how much of it lies in each
-            val from = cum[i] * scale; val to = cum[i + 1] * scale
+            val from = cum[i]; val to = cum[i + 1]
             val b0 = (from / step).toInt().coerceIn(0, n - 1); val b1 = (to / step).toInt().coerceIn(0, n - 1)
             for (b in b0..b1) {
                 val part = (min(to, (b + 1) * step) - max(from, b * step)).coerceAtLeast(0.0)
@@ -110,10 +108,11 @@ object EvModel {
     fun reach(e: DoubleArray, len: Double, from: Double, kwh: Double): Double {
         val target = at(e, len, from) + kwh
         if (e.size < 2 || e.last() <= target) return len
-        var i = 0
-        while (i < e.size - 2 && e[i + 1] < target) i++
+        // (start at [from], and run on over stretches that use nothing, such as a long descent, so the answer is never behind [from])
+        var i = min((from / len).coerceIn(0.0, 1.0) * (e.size - 1), e.size - 2.0).toInt()
+        while (i < e.size - 2 && e[i + 1] <= target) i++
         val span = e[i + 1] - e[i]
-        return (i + (if (span > 0.0) (target - e[i]) / span else 0.0)) / (e.size - 1) * len
+        return max(from, (i + (if (span > 0.0) ((target - e[i]) / span).coerceIn(0.0, 1.0) else 0.0)) / (e.size - 1) * len)
     }
 
     /** [STEPS] + 1 points evenly spaced along the route (for the height lookup). */

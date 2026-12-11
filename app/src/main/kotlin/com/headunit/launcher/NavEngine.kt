@@ -8716,14 +8716,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val driven = if (CarData.soc == null && navStartMs > 0) max(0.0, tripDist - navStartDist) else 0.0
         // the route's own battery use (speed, cold, hills) once it's worked out; until then the flat figure
         val r = route
-        val kwh = r?.let { rt -> evCum?.takeIf { evPlanFor === rt && rt.len > 0.0 }?.let { pl ->
+        val kwh = r?.let { rt -> evCum?.takeIf { evPlanFor === rt && evLen(rt) > 0.0 }?.let { pl ->
+            val len = evLen(rt)
             // what's left, plus what's been driven on this route (its own modelled use), plus any earlier driving (before a reroute) at the route's average
-            val at = (rt.len - e.dist).coerceIn(0.0, rt.len)
-            EvModel.between(pl, rt.len, at, rt.len) + EvModel.at(pl, rt.len, min(at, driven)) + max(0.0, driven - at) / 1000.0 * pl.last() / (rt.len / 1000.0)
+            val at = (len - e.dist).coerceIn(0.0, len)
+            EvModel.between(pl, len, at, len) + EvModel.at(pl, len, min(at, driven)) + max(0.0, driven - at) / 1000.0 * pl.last() / (len / 1000.0)
         } } ?: ((driven + e.dist) / 1000.0 * evKwhPerKm())
         val usedPct = kwh / evBatteryKwh() * 100.0
         return Math.round(start - usedPct).toInt().coerceIn(-50, 100)
     }
+
+    /** The length the battery plan is laid out on: the distance of the route's last point, which is what route progress is measured in. */
+    private fun evLen(r: Route): Double = r.cum.lastOrNull()?.takeIf { it > 0.0 } ?: r.len
 
     /** The route [evCum] is for, and the battery use along it ([EvModel.plan]: speed, cold and hills; null while it's being worked out). */
     @Volatile private var evPlanFor: Route? = null
@@ -8744,11 +8748,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // (under 3 km hills make no difference to speak of, so no lookup; offline there are none either, and it isn't tried again)
                 val have = evHeightsOf?.takeIf { it.first === r }
                 val h = if (have != null) have.second else {
-                    (if (r.len > 3000.0 && online()) withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, r.len)) } else null).also { evHeightsOf = r to it }
+                    (if (r.len > 3000.0 && online()) withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r))) } else null).also { evHeightsOf = r to it }
                 }
                 val temp = Weather.shared?.tempC
-                val e = EvModel.plan(r.cum, r.segmentTimes, r.len, r.time, h, temp, p)
-                if (evPlanFor === r) { evCum = e; evPlanHadTemp = temp != null }
+                val e = EvModel.plan(r.cum, r.segmentTimes, evLen(r), r.time, h, temp, p)
+                if (evPlanFor === r) {
+                    val again = evCum != null
+                    evCum = e; evPlanHadTemp = temp != null
+                    // the plan changed (the temperature came in): look again for a charging stop, so the old answer doesn't stay
+                    if (again && route === r && prefs.b(PreferenceKeys.SMARTFUEL, true)) scope.launch { if (route === r) suggestFuel(r) }
+                }
                 e
             } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
         }
@@ -8846,13 +8855,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             scope.launch {
                 // the route's own battery use (speed, cold, hills) when it can be worked out, else the flat figure
                 val plan = try { evPlanStart(r).await() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
-                val p0 = if (navStartMs > 0L && route === r) curProgress.coerceIn(0.0, r.len) else 0.0
+                val len = evLen(r)
+                val p0 = if (navStartMs > 0L && route === r) curProgress.coerceIn(0.0, len) else 0.0
                 // the level is read now, after the wait, with the position; a level set in Settings is the one at departure, so what's been used since comes off
-                val used0 = if (CarData.soc != null || p0 <= 0.0) 0.0 else if (plan != null) EvModel.at(plan, r.len, p0) else p0 / 1000.0 * cons
+                val used0 = if (CarData.soc != null || p0 <= 0.0) 0.0 else if (plan != null) EvModel.at(plan, len, p0) else p0 / 1000.0 * cons
                 val startPct = (evNowPct().coerceIn(1, 100) - used0 / batt * 100.0).coerceAtLeast(0.0)
                 val usable = max(0.0, (startPct - minPct) / 100.0 * batt)
-                val rangeM = if (plan != null) EvModel.reach(plan, r.len, p0, usable) else p0 + usable / cons * 1000.0
-                if (r.len <= rangeM) { if (route === r) fuelSuggestion = null; return@launch }
+                val rangeM = if (plan != null) EvModel.reach(plan, len, p0, usable) else p0 + usable / cons * 1000.0
+                if (len <= rangeM) { if (route === r) fuelSuggestion = null; return@launch }
                 a = max(5_000.0, p0 + (rangeM - p0) * 0.5); b = max(a + 5_000.0, p0 + (rangeM - p0) * 0.92)
                 val best = withContext(Dispatchers.IO) {
                     try {
@@ -8874,7 +8884,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                             }
                         }
                         out.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin }?.let { n ->
-                            val used = if (plan != null) EvModel.between(plan, r.len, p0, n.dist) else (n.dist - p0) / 1000.0 * cons
+                            val used = if (plan != null) EvModel.between(plan, len, p0, n.dist) else (n.dist - p0) / 1000.0 * cons
                             val arr = Math.round(startPct - used / batt * 100.0).toInt().coerceAtLeast(0)
                             val mins = Math.round((80 - arr).coerceAtLeast(10) / 100.0 * batt / 50.0 * 60.0).toInt()
                             // how many are free there now, where the operator shares it
