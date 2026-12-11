@@ -44,3 +44,4 @@
 # MapLibre test map: the tilt limit is set on MapLibre's native part directly (MapLibreEngine.liftTilt), found by name
 -keepclassmembers class org.maplibre.android.maps.MapLibreMap { private final org.maplibre.android.maps.NativeMap nativeMapView; }
 -keepclassmembers class org.maplibre.android.maps.NativeMapView { public void setMaxPitch(double); }
+-keepclassmembers class org.maplibre.android.maps.NativeMapView { public void setPitch(double, long); }

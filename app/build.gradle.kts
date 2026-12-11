@@ -157,7 +157,7 @@ dependencies {
 
     // MapLibre Native (the free, open-source map engine) for the test map beside Mapbox's. GitHub edition only for now. Its 64-bit
     // libraries are made for 16 KB memory pages; it also has 32-bit ones.
-    "publicImplementation"("org.maplibre.gl:android-sdk:13.8.0")
+    "publicImplementation"("org.maplibre.gl:android-sdk-opengl:13.8.0")
 
     // Google Play edition only: Google's billing library, for the Horizon Maps subscription. (It also tells Play Console the app
     // sells something, which Play needs to see in an uploaded build before a subscription can be set up there.) The GitHub edition

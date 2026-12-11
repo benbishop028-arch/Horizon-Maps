@@ -53,6 +53,15 @@ object MapLibreEngine {
         "tilt limit ${Math.round(map.maxPitch)}"
     } catch (e: Throwable) { "tilt limit 60 (${e.javaClass.simpleName})" }
 
+    /** Tilts the map past 60 degrees (MapLibre's camera settings cut any tilt down to 60, so this too goes to its native part). */
+    private fun tiltTo(map: MapLibreMap, deg: Double) {
+        try {
+            val f = MapLibreMap::class.java.getDeclaredField("nativeMapView"); f.isAccessible = true
+            val nm = f.get(map) ?: return
+            nm.javaClass.getMethod("setPitch", Double::class.javaPrimitiveType, Long::class.javaPrimitiveType).invoke(nm, deg, 0L)
+        } catch (e: Throwable) { }
+    }
+
     /** Where the test screen opens: here if a landmark is within 30 km, else at the London Eye (the landmarks are in 69 cities, listed in the credits). */
     fun startFor(ctx: Context, lat: Double, lon: Double): Pair<Double, Double> {
         try {
@@ -319,7 +328,8 @@ object MapLibreEngine {
                 // tilted far enough to see the sky over the horizon, like Mapbox. MapLibre's own setting refuses more than 60 degrees, so the
                 // limit is asked of its native part directly; whether that was accepted is shown in the status box
                 tiltNote = liftTilt(map)
-                map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(72.0).build())
+                map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
+                tiltTo(map, 72.0)
                 tiltNote += ", now ${Math.round(map.cameraPosition.tilt)}"
                 // fewer, lighter tiles far from the camera when the map is tilted (the far ones use a lower zoom, so no 3D buildings there, as in Mapbox):
                 // far fewer building tiles to fetch and draw, so the near ones arrive sooner and the map is smoother
