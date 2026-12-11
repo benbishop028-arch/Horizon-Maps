@@ -212,9 +212,9 @@ object MapLibreEngine {
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = (l as? FillExtrusionLayer)?.filter }
         val areas = ownArea
         ownSet = areas
-        val own = if (areas.isEmpty()) null else Expression.not(Expression.any(*areas.map { a -> Expression.within(org.maplibre.geojson.Polygon.fromLngLats(listOf(listOf(
-            org.maplibre.geojson.Point.fromLngLat(a[0], a[1]), org.maplibre.geojson.Point.fromLngLat(a[2], a[1]), org.maplibre.geojson.Point.fromLngLat(a[2], a[3]),
-            org.maplibre.geojson.Point.fromLngLat(a[0], a[3]), org.maplibre.geojson.Point.fromLngLat(a[0], a[1]))))) }.toTypedArray()))
+        // (MapLibre's "within" test only works on points and lines, never on building outlines, so the map's own buildings can't be
+        // switched off area by area: once ours are drawn, theirs are off altogether; ours reach to the distance the map shows)
+        val own = if (areas.isEmpty()) null else Expression.literal(false)
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
         for (id in groups) {
             val f = both(both(baseFilters[id], lmOutside), own) ?: Expression.literal(true)
@@ -598,23 +598,15 @@ object MapLibreEngine {
             }
             box
         }, modifier = modifier, update = { })
-        // the sky above the horizon (a tilted map shows it from about 68 degrees), with stars at night, and a haze where the map meets it, like
-        // Mapbox's (MapLibre 13.8 has no sky or fog, so they are drawn over the map, from where the horizon falls on the screen)
-        val skyTop = if (dark) Color(0xFF0A0D1E) else Color(0xFF7FB2E6)
-        val skyLow = if (dark) Color(0xFF22344E) else Color(0xFFDCE8F2)
+        // a haze where the map meets the sky (the sky itself is drawn inside the map, behind the buildings and landmarks, see LandmarkLayer):
+        // MapLibre 13.8 has no fog, so it is drawn over the map, from where the horizon falls on the screen
         val haze = if (dark) Color(0xFF22344E) else Color(0xFFDCE6EF)
-        val stars = remember { val r = java.util.Random(7); FloatArray(240) { r.nextFloat() } }
         Canvas(modifier) {
             val pitch = tiltDeg.intValue.toDouble()
             // where the horizon is on the screen: above the centre by the angle between the view and the horizontal (the map's field of view is fixed)
             val f = (size.height / 2) / Math.tan(0.6435011087932844 / 2)
             val yh = (size.height / 2 - f * Math.tan(Math.toRadians(90.0 - pitch))).toFloat()
             if (yh > 0f) {
-                drawRect(Brush.verticalGradient(0f to skyTop, 1f to skyLow, startY = 0f, endY = yh), size = androidx.compose.ui.geometry.Size(size.width, yh + 1f))
-                if (dark) for (k in 0 until 80) {
-                    val x = stars[k * 3] * size.width; val y = stars[k * 3 + 1] * yh * 0.92f
-                    drawCircle(Color.White.copy(alpha = 0.25f + 0.6f * stars[k * 3 + 2] * (1f - y / yh)), radius = 0.8f + 1.6f * stars[k * 3 + 2], center = androidx.compose.ui.geometry.Offset(x, y))
-                }
                 val band = size.height * 0.22f
                 drawRect(Brush.verticalGradient(0f to haze.copy(alpha = 0.75f), 1f to haze.copy(alpha = 0f), startY = yh, endY = yh + band), topLeft = androidx.compose.ui.geometry.Offset(0f, yh), size = androidx.compose.ui.geometry.Size(size.width, band))
             } else {

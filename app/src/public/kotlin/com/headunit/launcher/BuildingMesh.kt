@@ -276,8 +276,6 @@ object BuildingMesh {
                     }
                     // the shade on the ground (also across a sharp corner's gap, where the two corners stand at the same place)
                     if (shadeW > 0.0 && !onEdge) { shade.tri(a0, b0, b0 + 3); shade.tri(a0, b0 + 3, a0 + 3) }
-                    // a faint line along the roof's edge (helps the buildings read apart from a distance, as Mapbox's do)
-                    if (!simple && !onEdge && long) lines.pair(a0 + 2, b0 + 2)
                 }
                 off += n
             }

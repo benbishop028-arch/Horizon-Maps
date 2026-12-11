@@ -64,9 +64,12 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         if (far) {
             // the distant buildings: only when the map is tilted (looking towards the horizon), two by two of the larger tiles, centred 2 km
             // ahead in the direction the map faces
-            if (tilt < 35.0 || zoom < 14.0) { if (wanted != null && wanted!!.isNotEmpty()) { wanted = IntArray(0); work.execute { refresh() } }; return }
+            // (the map's own buildings are off while ours are drawn, so these fill everything out to where the map fades into the haze;
+            // looking straight down they sit round the middle, and move ahead as the map tilts)
+            if (zoom < 14.0) { if (wanted != null && wanted!!.isNotEmpty()) { wanted = IntArray(0); work.execute { refresh() } }; return }
             val b = Math.toRadians(bearing)
-            fx += Math.sin(b) * 2000.0 / mPerTile; fy -= Math.cos(b) * 2000.0 / mPerTile
+            val ahead = 2000.0 * Math.min(1.0, Math.max(0.0, (tilt - 20.0) / 30.0))
+            fx += Math.sin(b) * ahead / mPerTile; fy -= Math.cos(b) * ahead / mPerTile
             reach = 2500.0; side = 2
         } else {
             reach = if (zoom <= 15.0) 1500.0 else if (zoom >= 16.5) 900.0 else 1500.0 - (zoom - 15.0) * 400.0
@@ -215,7 +218,12 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             lms.any { l ->
                 if (x1 < l.box[0] || x0 > l.box[2] || y1 < l.box[1] || y0 > l.box[3]) false
                 // the landmark stands inside the block, or the block's middle is on the landmark
-                else inside(ring, l.px, l.py) || l.rings.any { inside(it, cx, cy) }
+                else inside(ring, l.px, l.py) || l.rings.any { inside(it, cx, cy) } || run {
+                    // (or most of its corners do: the parts of a big building, whose middles can fall just off the model, flickered against it)
+                    var k = 0
+                    for (i in 0 until n) if (l.rings.any { inside(it, ring[2 * i], ring[2 * i + 1]) }) k++
+                    k * 2 > n
+                }
             }
         }
     }
