@@ -136,7 +136,26 @@ object MapLibreEngine {
     }
 
     /** Landmarks whose model is ready to draw: the bundled ones, and the library's once downloaded (a block is hidden only where a model will be). */
-    private fun ready(ctx: Context): List<LandmarkIndex.Entry> = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) }
+    // the landmarks whose model is on the unit, and their badges, worked out in the background: checking thousands of downloads one by one
+    // on the screen's own thread made the map stall
+    private val bg = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "maplibre-bg").apply { priority = Thread.NORM_PRIORITY - 1 } }
+    @Volatile private var readyList: List<LandmarkIndex.Entry> = emptyList()
+    @Volatile private var pinsJson: String? = null
+    private var pinsSet = ""
+    private fun refreshReady(ctx: Context, main: android.os.Handler, then: () -> Unit) {
+        bg.execute {
+            try {
+                val l = LandmarkIndex.get(ctx).filter { !it.remote || LandmarkStore.isCached(ctx, it.id) }
+                val fs = JSONArray()
+                for (e in l) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
+                    .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(e.lon).put(e.lat))))
+                pinsJson = JSONObject().put("type", "FeatureCollection").put("features", fs).toString()
+                readyList = l
+            } catch (e: Throwable) { }
+            main.post(then)
+        }
+    }
+    private fun ready(@Suppress("UNUSED_PARAMETER") ctx: Context): List<LandmarkIndex.Entry> = readyList
 
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false, keepBase: Boolean = false): String {
         if (force) { if (!keepBase) { baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
@@ -189,11 +208,13 @@ object MapLibreEngine {
     }
 
     /** The landmark badges and names (only for landmarks whose model is ready). */
-    private fun setPins(ctx: Context, st: Style) {
-        val fc = JSONObject().put("type", "FeatureCollection"); val fs = JSONArray()
-        for (e in ready(ctx)) fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("name", e.name))
-            .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(e.lon).put(e.lat))))
-        st.getSourceAs<GeoJsonSource>("landmark-pins")?.setGeoJson(fc.put("features", fs).toString())
+    private fun setPins(@Suppress("UNUSED_PARAMETER") ctx: Context, st: Style) {
+        // (only when the set has changed: handing the map thousands of badges again is slow)
+        val j = pinsJson ?: return
+        val sig = "${readyList.size}:${j.length}"
+        if (sig == pinsSet) return
+        pinsSet = sig
+        st.getSourceAs<GeoJsonSource>("landmark-pins")?.setGeoJson(j)
     }
 
     private fun addPins(ctx: Context, st: Style, dark: Boolean): String {
@@ -257,6 +278,21 @@ object MapLibreEngine {
         // (the top of a tilted view is far away, where buildings and trees are tiny: left out, to keep the look-up light)
         val feats = map.queryRenderedFeatures(android.graphics.RectF(0f, h * 0.2f, w, h), "building-3d")
         overlay.setAreaOccluders(tg.latitude, tg.longitude, cp.zoom, feats)
+    }
+
+    private var greensAt = doubleArrayOf(999.0, 999.0)
+
+    /** The map's woods and parks around the camera, from its own tiles, for the trees (when the map has stopped and moved a fair way). */
+    private fun updateGreens(map: MapLibreMap, overlay: LandmarkLayer) {
+        val cp = map.cameraPosition; val tg = cp.target ?: return
+        if (cp.zoom < 14.2) return
+        if (LandmarkIndex.metres(tg.latitude, tg.longitude, greensAt[0], greensAt[1]) < 300.0) return
+        val st = map.style ?: return
+        val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
+        val woods = src.querySourceFeatures(arrayOf("landcover"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"wood\",\"forest\",\"scrub\"],true,false]"))
+        val parks = src.querySourceFeatures(arrayOf("landuse"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"park\",\"garden\",\"village_green\",\"recreation_ground\",\"cemetery\",\"allotments\"],true,false]"))
+        greensAt = doubleArrayOf(tg.latitude, tg.longitude)
+        overlay.setGreens(woods + parks)
     }
 
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
@@ -336,9 +372,9 @@ object MapLibreEngine {
             Runnable {
                 view.getMapAsync { map ->
                     val t = map.cameraPosition.target
-                    if (t != null) map.getStyle { st ->
+                    if (t != null) refreshReady(ctx, main) { map.getStyle { st ->
                         try { hideUnderLandmarks(ctx, st, t.latitude, t.longitude, true, true); setPins(ctx, st) } catch (e: Throwable) { }
-                    }
+                    } }
                 }
             }
         }
@@ -432,14 +468,22 @@ object MapLibreEngine {
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                 }
                 map.addOnCameraMoveListener { follow() }
+                // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
+                // you could see), and dropped if it moves again first
+                var idleToken = 0
+                map.addOnCameraMoveStartedListener { idleToken++ }
                 map.addOnCameraIdleListener {
                     follow()
-                    onStatus(line())
-                    // (finding the buildings in front of the landmarks is slow in a big city, so it's only done when the map stops, and only once they draw)
-                    if (overlay.drawing) try { updateOccluders(map, view, overlay, true) } catch (e: Throwable) { lastStatus = "occluders: ${e.javaClass.simpleName}" }
-                    if (overlay.drawing) try { updateAreaOccluders(map, view, overlay) } catch (e: Throwable) { lastStatus = "building hiding: ${e.javaClass.simpleName}" }
-                    val t = map.cameraPosition.target
-                    if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
+                    val tok = ++idleToken
+                    fun later(ms: Long, work: () -> Unit) = main.postDelayed({ if (tok == idleToken) try { work() } catch (e: Throwable) { lastStatus = "idle work: ${e.javaClass.simpleName}" } }, ms)
+                    later(200L) { if (overlay.drawing) updateOccluders(map, view, overlay, true) }
+                    later(450L) { if (overlay.drawing) updateAreaOccluders(map, view, overlay) }
+                    later(700L) { updateGreens(map, overlay) }
+                    later(950L) {
+                        val t = map.cameraPosition.target
+                        if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
+                    }
+                    later(1100L) { onStatus(line()) }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
                     override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { noteFrame(frameEncodingTime + frameRenderingTime); follow() }
@@ -464,6 +508,8 @@ object MapLibreEngine {
                     } catch (e: Throwable) { lastStatus += "; landmark layer failed: ${e.javaClass.simpleName}"; overlay.layerState = "failed: ${e.javaClass.simpleName}" }
                     try { lastStatus += "; " + hideUnderLandmarks(c, st, lat, lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                     try { lastStatus += "; " + addPins(c, st, dark) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
+                    // (the list of landmarks on the unit is worked out in the background; the badges and hidden blocks follow when it's ready)
+                    main.post(refresh)
                     onStatus(lastStatus)
                 }
             }

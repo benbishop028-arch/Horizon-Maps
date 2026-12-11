@@ -23,7 +23,7 @@ object OsmScenery {
      * roof height, wall colour, roof colour, 1 if it's the whole outline rather than a part, the height tag (0 if none), then
      * lat, lon pairs. See [LandmarkShapes].
      */
-    class Area(val trees: DoubleArray, val landmarks: List<DoubleArray>, val details: Map<Int, List<DoubleArray>> = emptyMap())
+    class Area(val trees: DoubleArray, val landmarks: List<DoubleArray>, val details: Map<Int, List<DoubleArray>> = emptyMap(), val mapped: Int = 0)
 
     private const val T = 0.02
     /** Why the last download failed ("" if it worked), for the status box. */
@@ -101,14 +101,13 @@ object OsmScenery {
     private fun fromDisk(ctx: Context, k: String): Area? {
         val f = file(ctx, k)
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > KEEP_MS) return null
-        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 5) parse(it) else null } } catch (e: Exception) { null }
+        return try { JSONObject(f.readText()).let { if (it.optInt("v") >= 4) parse(it) else null } } catch (e: Exception) { null }
     }
 
     private fun download(ctx: Context, i: Int, j: Int, k: String): Area? {
         val s = i * T; val w = j * T; val n = s + T; val e = w + T
         val bb = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
-        // (a big wood or nature reserve can make this slow on a busy server: given a minute, and every server is tried)
-        val q = "[out:json][timeout:60];node[\"natural\"=\"tree\"]($bb)->.t;way[\"natural\"=\"tree_row\"]($bb)->.r;" +
+        val q = "[out:json][timeout:25];node[\"natural\"=\"tree\"]($bb)->.t;way[\"natural\"=\"tree_row\"]($bb)->.r;" +
             "(nwr[\"wikidata\"][\"building\"~\"^(cathedral|church|chapel|castle)$\"]($bb);" +
             "nwr[\"wikidata\"][\"historic\"~\"^(castle|fort)$\"]($bb);" +
             "nwr[\"wikidata\"][\"man_made\"~\"^(tower|lighthouse|clock_tower)$\"]($bb);" +
@@ -116,7 +115,7 @@ object OsmScenery {
             "(nwr[\"natural\"~\"^(wood|scrub)$\"]($bb);nwr[\"landuse\"=\"forest\"]($bb);nwr[\"leisure\"~\"^(park|garden|nature_reserve|common)$\"]($bb);)->.w;" +
             "(way(around.l:25)[\"building:part\"];way.l;)->.g;" +
             ".t out skel qt;.r out tags geom qt;.l out tags center qt;.w out tags geom qt;.g out tags geom qt;"
-        val els = try { Overpass.query(q, connectMs = 10000, readMs = 70000) } catch (e: Throwable) { lastError = (e.message ?: e.javaClass.simpleName).take(80); throw e }
+        val els = try { Overpass.query(q, connectMs = 10000, readMs = 30000, tries = 2) } catch (e: Throwable) { lastError = (e.message ?: e.javaClass.simpleName).take(80); throw e }
         lastError = ""
         val trees = JSONArray(); val lms = JSONArray()
         // green areas are gathered first and filled afterwards, all at an even spacing chosen so the whole square stays under
@@ -176,6 +175,8 @@ object OsmScenery {
             }
             if (!dup) lms.put(JSONArray().put(round(lat)).put(round(lon)).put(kind).put(h))
         }
+        // (how many are real mapped trees, before the made-up ones in green areas: the MapLibre map makes its own from the map's shapes)
+        val mappedPairs = trees.length() / 2
         run {
             var want = 0.0
             for ((ring, _, tags) in greens) { val sp = spacingFor(tags); want += areaOf(ring) / (sp * sp) }
@@ -202,7 +203,7 @@ object OsmScenery {
             val arr = details.optJSONArray(best.toString()) ?: JSONArray().also { details.put(best.toString(), it) }
             if (arr.length() < 60) arr.put(part)
         }
-        val got = JSONObject().put("v", 5).put("t", trees).put("l", lms).put("d", details)
+        val got = JSONObject().put("v", 6).put("m", mappedPairs).put("t", trees).put("l", lms).put("d", details)
         // (an empty answer isn't kept on the unit: it may be a busy server, and would otherwise hide the trees for a month)
         if (trees.length() > 0 || lms.length() > 0) try { file(ctx, k).writeText(got.toString()) } catch (e: Exception) { }
         return parse(got)
@@ -366,6 +367,7 @@ object OsmScenery {
     private fun parse(j: JSONObject): Area {
         val t = j.optJSONArray("t") ?: JSONArray()
         val trees = DoubleArray(t.length() / 2 * 2) { t.optDouble(it) }
+        val mapped = j.optInt("m", 0)
         val l = j.optJSONArray("l") ?: JSONArray()
         val lms = (0 until l.length()).mapNotNull { x ->
             val a = l.optJSONArray(x) ?: return@mapNotNull null
@@ -378,6 +380,6 @@ object OsmScenery {
             val parts = (0 until arr.length()).mapNotNull { x -> arr.optJSONArray(x)?.let { a -> DoubleArray(a.length()) { a.optDouble(it) } } }
             key.toIntOrNull()?.let { details[it] = parts }
         }
-        return Area(trees, lms, details)
+        return Area(trees, lms, details, Math.min(mapped, trees.size / 2))
     }
 }

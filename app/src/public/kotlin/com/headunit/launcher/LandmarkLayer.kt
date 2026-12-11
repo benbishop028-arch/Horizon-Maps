@@ -228,27 +228,29 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         LandmarkStore.nearTiles(context, lat, lon)   // (asks the library about this area; returns at once)
         loader.execute {
             val am = assets ?: return@execute
-            var nNear = 0; var nFar = 0
-            val want = ArrayList<Pair<Double, Model>>()
+            val inReach = ArrayList<Pair<Double, Model>>()
             for (m in models) {
                 val d = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
-                if (d > NEAR_M + 1000.0 && m.data != null && !m.evict) { m.evict = true; requestRender() }
-                if (d > reachM + 2500.0) { if (m.far != null && !m.evictFar) { m.evictFar = true; requestRender() }; continue }
-                if (m.data != null && !m.evict) nNear++
-                if (m.far != null && !m.evictFar) nFar++
-                if (d <= reachM && !m.loading) want.add(Pair(d, m))
+                if (d > reachM + 2500.0) { if (m.far != null && !m.evictFar) { m.evictFar = true; requestRender() } }
+                if (d <= reachM + 2500.0) inReach.add(Pair(d, m))
             }
-            // nearest first
-            want.sortBy { it.first }
-            for ((d, m) in want) {
-                val needNear = d <= NEAR_M && m.data == null && nNear < MAX_NEAR
-                val needFar = m.far == null && m.data == null && !needNear && nFar < MAX_FAR
-                if (!needNear && !needFar) continue
-                if (m.remote && !LandmarkStore.isCached(context, m.id)) {
-                    if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> if (ok) { m.asked = false; cam?.let { c -> lastEnsureLat = 999.0; ensureNear(c.lat, c.lon, c.zoom, true) }; MapLibreEngine.libraryChanged() } else m.asked = false } }
-                    continue
-                }
-                if (readInto(m, am, needNear)) { if (needNear) nNear++ else nFar++ }
+            inReach.sortBy { it.first }
+            // the nearest ones get their full model (only they: a full model further out is let go, so the near ones always have room)
+            val fullSet = HashSet<Model>()
+            for ((d, m) in inReach) { if (d > NEAR_M || fullSet.size >= MAX_NEAR) break; fullSet.add(m) }
+            for (m in models) if (m.data != null && !m.evict && m !in fullSet) { m.evict = true; requestRender() }
+            fun ready(m: Model): Boolean {
+                if (!m.remote || LandmarkStore.isCached(context, m.id)) return true
+                if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> m.asked = false; if (ok) { cam?.let { c -> lastEnsureLat = 999.0; ensureNear(c.lat, c.lon, c.zoom, true) }; MapLibreEngine.libraryChanged() } } }
+                return false
+            }
+            for ((_, m) in inReach) if (m in fullSet && (m.data == null || m.evict) && ready(m)) readInto(m, am, true)
+            // then light copies of the rest in reach, nearest first
+            var nFar = models.count { it.far != null && !it.evictFar }
+            for ((d, m) in inReach) {
+                if (nFar >= MAX_FAR || d > reachM) break
+                if (m in fullSet || m.far != null || m.data != null) continue
+                if (ready(m) && readInto(m, am, false)) nFar++
             }
         }
     }
@@ -288,7 +290,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val x = bb.getShort(o).toInt(); val y = bb.getShort(o + 2).toInt(); val z = bb.getShort(o + 4).toInt()
             if (x < x0) x0 = x; if (y < y0) y0 = y; if (z < z0) z0 = z; if (x > x1) x1 = x; if (y > y1) y1 = y; if (z > z1) z1 = z
         }
-        val cell = Math.max(1, Math.max(x1 - x0, Math.max(y1 - y0, z1 - z0)) / 40)
+        val cell = Math.max(1, Math.max(x1 - x0, Math.max(y1 - y0, z1 - z0)) / 72)
         val cellOf = HashMap<Long, Int>(n / 2)
         val repX = ArrayList<Short>(); val repY = ArrayList<Short>(); val repZ = ArrayList<Short>()
         fun id(o: Int): Int {
@@ -341,6 +343,48 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** How many trees are ready to draw (the map then looks up the buildings in front of them when it stops). */
     fun treeCount(): Int = treeN
 
+    /** A green area from the map's tiles: its outline and holes (lon, lat, lon, lat...), and how far apart its trees stand. */
+    private class Green(val rings: List<DoubleArray>, val spacing: Double, val box: DoubleArray)
+    @Volatile private var greens: List<Green> = emptyList()
+
+    /** The map's woods and parks near the camera (from its own tiles, so no waiting on a server): the trees are spread over them. */
+    fun setGreens(feats: List<Feature>) {
+        loader.execute {
+            try {
+                val out = ArrayList<Green>()
+                fun add(poly: List<List<org.maplibre.geojson.Point>>, sp: Double) {
+                    if (poly.isEmpty() || poly[0].size < 4) return
+                    val rings = poly.map { r -> DoubleArray(r.size * 2) { if (it % 2 == 0) r[it / 2].longitude() else r[it / 2].latitude() } }
+                    val o = rings[0]
+                    var w = 999.0; var so = 999.0; var e = -999.0; var no = -999.0
+                    var k = 0; while (k + 1 < o.size) { w = Math.min(w, o[k]); e = Math.max(e, o[k]); so = Math.min(so, o[k + 1]); no = Math.max(no, o[k + 1]); k += 2 }
+                    out.add(Green(rings, sp, doubleArrayOf(w, so, e, no)))
+                }
+                for (f in feats) {
+                    // woods close together; scrub a little apart; parks, gardens and greens mostly open lawn with trees dotted about
+                    val sp = when (f.getStringProperty("class")) { "wood", "forest" -> 13.0; "scrub" -> 19.0; "cemetery" -> 26.0; else -> 23.0 }
+                    when (val g = f.geometry()) {
+                        is Polygon -> add(g.coordinates(), sp)
+                        is MultiPolygon -> for (poly in g.coordinates()) add(poly, sp)
+                        else -> {}
+                    }
+                }
+                greens = out
+                cam?.let { c -> gatherTrees(c.lat, c.lon) }
+            } catch (e: Throwable) { treeNote = "trees: ${e.javaClass.simpleName}" }
+        }
+    }
+
+    private fun inRingFlat(r: DoubleArray, x: Double, y: Double): Boolean {
+        var c = false; val n = r.size / 2; var j = n - 1
+        for (i in 0 until n) {
+            val xi = r[2 * i]; val yi = r[2 * i + 1]; val xj = r[2 * j]; val yj = r[2 * j + 1]
+            if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c
+            j = i
+        }
+        return c
+    }
+
     /** Gathers the trees within about a kilometre of the map (in the background) when it has moved a fair way. Only close in, as they only show then. */
     private fun ensureTrees(lat: Double, lon: Double, zoom: Double) {
         if (zoom < 14.2) return
@@ -359,14 +403,48 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             val kx = 111320.0 * Math.cos(Math.toRadians(lat)); val ky = 110574.0
             val near = ArrayList<DoubleArray>()
+            // trees people have mapped one by one, or in rows (from the tree data, when it has arrived)
             for (a in areas) {
                 val t = a.trees
                 var i = 0
-                while (i + 1 < t.size) {
+                while (i + 1 < t.size && i < a.mapped * 2) {
                     val x = (t[i + 1] - lon) * kx; val y = -(t[i] - lat) * ky
                     val d = x * x + y * y
                     if (d <= r * r) near.add(doubleArrayOf(d, x, y, t[i], t[i + 1]))
                     i += 2
+                }
+            }
+            // and trees spread evenly over the map's woods and parks: on a fixed world grid (with a little wobble), so the same spot always
+            // gets the same tree, and a wood cut across two map tiles isn't planted twice
+            val lat0 = Math.toRadians(Math.rint(lat)); val kx0 = 111320.0 * Math.cos(lat0)
+            val seen = HashSet<Long>()
+            val w0 = lon - dLon; val e0 = lon + dLon; val s0 = lat - dLat; val n0 = lat + dLat
+            for (g in greens) {
+                val bx = g.box
+                val w = Math.max(bx[0], w0); val e = Math.min(bx[2], e0); val so = Math.max(bx[1], s0); val no = Math.min(bx[3], n0)
+                if (w >= e || so >= no) continue
+                val sLat = g.spacing / 110574.0; val sLon = g.spacing / kx0
+                val i0 = Math.floor(so / sLat).toLong(); val i1 = Math.floor(no / sLat).toLong()
+                val j0 = Math.floor(w / sLon).toLong(); val j1 = Math.floor(e / sLon).toLong()
+                if ((i1 - i0 + 1) * (j1 - j0 + 1) > 90_000) continue
+                val sk = Math.round(g.spacing).toLong()
+                for (i in i0..i1) for (j in j0..j1) {
+                    var h = (i * 73856093L) xor (j * 19349663L) xor (sk * 83492791L)
+                    h *= -7046029254386353131L; h = h xor (h ushr 31)
+                    val jx = ((h and 0xFFFF).toDouble() / 0xFFFF - 0.5) * 0.7; val jy = (((h ushr 16) and 0xFFFF).toDouble() / 0xFFFF - 0.5) * 0.7
+                    val plat = (i + 0.5 + jy) * sLat; val plon = (j + 0.5 + jx) * sLon
+                    if (!inRingFlat(g.rings[0], plon, plat)) continue
+                    var hole = false
+                    for (k in 1 until g.rings.size) if (inRingFlat(g.rings[k], plon, plat)) { hole = true; break }
+                    if (hole) continue
+                    if (!seen.add((i shl 32) xor (j and 0xFFFFFFFFL) xor (sk shl 58))) continue
+                    val x = (plon - lon) * kx; val y = -(plat - lat) * ky
+                    val d = x * x + y * y
+                    if (d > r * r) continue
+                    // near the map's centre every tree; further out fewer (they're small there), so the limit isn't all used up close by
+                    val dm = Math.sqrt(d)
+                    if (dm > 300.0 && ((h ushr 40) and 0xFFFF).toDouble() / 0xFFFF > Math.pow(300.0 / dm, 1.3)) continue
+                    near.add(doubleArrayOf(d, x, y, plat, plon))
                 }
             }
             // nearest first, and never more than MAX_TREES (a slow head unit)
@@ -384,7 +462,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             buf.position(0)
             treeLat = lat; treeLon = lon; treeBuf = buf; treeN = n; treeVer++
             val squares = (Math.floor((lat + dLat) / 0.02) - Math.floor((lat - dLat) / 0.02) + 1) * (Math.floor((lon + dLon) / 0.02) - Math.floor((lon - dLon) / 0.02) + 1)
-            treeNote = "trees: $n drawn of ${near.size} within ${r.toInt()} m" + (if (areas.size < squares) " (${areas.size} of ${squares.toInt()} areas, fetching)" else "")
+            treeNote = "trees: $n drawn of ${near.size} within ${r.toInt()} m, from ${greens.size} green areas" + (if (areas.size < squares) " (mapped trees: ${areas.size} of ${squares.toInt()} areas so far)" else "")
             // (a square that failed to arrive is asked for again in a while, even if the map doesn't move)
             if (areas.size < squares && !retryPending) { retryPending = true; retry.postDelayed({ retryPending = false; loader.execute { cam?.let { c -> if (c.zoom >= 14.2) gatherTrees(c.lat, c.lon) } } }, 70_000L) }
             requestRender()
@@ -672,16 +750,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           vec3 soft = mix(vec3(lum), v_c, 0.6);
           float up = clamp(v_h / u_top, 0.0, 1.0);
           vec3 day = mix(u_tint, soft, 0.34) + (lum - 0.35) * 0.24;
-          // at night Mapbox's landmarks are floodlit: pale, a little warm, brighter towards the top, standing out from the dark city
-          vec3 lit = mix(vec3(0.66, 0.66, 0.70), soft, 0.25) * (0.78 + 0.34 * up) + (lum - 0.35) * 0.18;
+          // at night Mapbox's landmarks are a dark warm grey (a little lighter than the city around), lit softly from below
+          vec3 lit = mix(vec3(0.33, 0.31, 0.30), soft * 0.45, 0.3) * (0.9 + 0.35 * lum) + vec3(0.10, 0.07, 0.035) * (1.0 - up) * (1.0 - up);
           vec3 col = mix(day, lit, u_night);
           // windows (dark, grey, on upright walls) are blue by day and lit warm at night, as in Mapbox's landmarks
           float sat = max(v_c.r, max(v_c.g, v_c.b)) - min(v_c.r, min(v_c.g, v_c.b));
           float glass = (1.0 - smoothstep(0.42, 0.56, lum)) * (1.0 - smoothstep(0.14, 0.26, sat)) * (1.0 - smoothstep(0.25, 0.5, abs(v_nz)));
           // (the downloadable library marks its window parts with pure blue)
           glass = max(glass, step(0.95, v_c.b) * step(v_c.r, 0.05) * step(v_c.g, 0.05));
-          col = mix(col, mix(vec3(0.60, 0.74, 0.90), vec3(0.93, 0.80, 0.52), u_night), glass * mix(1.0, 0.85, u_night));
-          float k = mix(0.78, 0.86, u_night) + (1.0 - mix(0.78, 0.86, u_night)) * v_l;
+          // (at night only a little warm light from the windows, not whole walls glowing)
+          col = mix(col, mix(vec3(0.60, 0.74, 0.90), vec3(0.62, 0.48, 0.30), u_night), glass * mix(1.0, 0.32, u_night));
+          float k = mix(0.78, 0.72, u_night) + (1.0 - mix(0.78, 0.72, u_night)) * v_l;
           col *= k * (0.92 + 0.08 * up);
           gl_FragColor = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);   // (premultiplied)
         }""".trimIndent()
