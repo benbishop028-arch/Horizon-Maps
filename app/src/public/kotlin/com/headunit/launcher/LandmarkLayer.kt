@@ -1083,8 +1083,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float uprightW = 1.0 - smoothstep(0.3, 0.6, abs(v_nz));
           // (Mapbox floodlights the whole landmark: a pale warm grey, brightest at the foot and fading over the lower half, roofs darker)
           float flood = (1.0 - smoothstep(0.0, clamp(u_top * 0.55, 10.0, 40.0), v_h)) * uprightW;
-          vec3 lit = vec3(0.37, 0.355, 0.39) + (lum - 0.55) * 0.08 + vec3(0.25, 0.22, 0.19) * pow(flood, 1.4);
-          if (v_nz > 0.7) lit = vec3(0.27, 0.265, 0.30);
+          // (a warm stone grey with golden floodlights, as Mapbox's night landmarks are, not a pale white)
+          vec3 lit = vec3(0.36, 0.34, 0.33) + (lum - 0.55) * 0.08 + vec3(0.30, 0.22, 0.12) * pow(flood, 1.6);
+          if (v_nz > 0.7) lit = vec3(0.26, 0.25, 0.26);
           vec3 col = mix(day, lit, u_night);
           // windows (dark, grey, on upright walls) are blue by day and lit warm at night, as in Mapbox's landmarks
           float sat = max(v_c.r, max(v_c.g, v_c.b)) - min(v_c.r, min(v_c.g, v_c.b));
@@ -1195,10 +1196,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           if (u_stars > 0.01) {
             vec2 g = gl_FragCoord.xy / u_cell; vec2 cell = floor(g); vec2 f = fract(g);
             float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-            if (fract(h * 91.7) > 0.8) {
+            if (fract(h * 91.7) > 0.84) {
               vec2 pc = vec2(fract(h * 13.1), fract(h * 7.3)) * 0.8 + 0.1;
               float d = length(f - pc) * u_cell;
-              float s = smoothstep(1.8, 0.3, d) * (0.3 + 0.6 * fract(h * 3.7)) * (1.0 - t) * u_stars;
+              // (fewer, bigger and brighter stars than before, as on Mapbox's night sky)
+              float s = smoothstep(2.6, 0.5, d) * (0.5 + 0.5 * fract(h * 3.7)) * (1.0 - t) * u_stars;
               c = mix(c, vec3(1.0), s);
             }
           }

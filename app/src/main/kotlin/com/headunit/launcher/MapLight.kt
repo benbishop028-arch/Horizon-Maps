@@ -20,13 +20,16 @@ object MapLight {
 
     // (day: exactly the look the test map had before, so nothing changes by day)
     private val dayLook = look(0f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 48f, 215f, floatArrayOf(0.85f, 0.87f, 0.90f), floatArrayOf(0.74f, 0.77f, 0.83f), 0f, c(0x000000), 0f)
-    // dawn: a low pink-gold light, blue in the shade, gold haze, a light warm wash over the ground
-    private val dawnLook = look(0.05f, floatArrayOf(1.02f, 0.90f, 0.82f), floatArrayOf(0.80f, 0.82f, 0.94f), 70f, 125f, c(0xEDCCB8), c(0x5F7BC0), 0f, c(0xF0B48C), 0.14f)
-    // dusk: a low orange light, deep blue-violet shade, an orange glow at the horizon, the ground dimmed towards violet
-    private val duskLook = look(0.3f, floatArrayOf(0.98f, 0.74f, 0.58f), floatArrayOf(0.45f, 0.47f, 0.66f), 72f, 235f, c(0xC9837A), c(0x27306A), 0.35f, c(0x4A3A66), 0.42f)
-    // night: the night look as before, with a pale blue moonlight on the lit sides when Moonlight at night is on
-    private val nightLook = look(1f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 60f, 200f, c(0x22344E), c(0x0A0D1E), 1f, c(0x000000), 0f)
-    private val moonSun = floatArrayOf(0.90f, 0.98f, 1.14f)
+    // dawn (Mapbox has none to copy): the day map with a low golden light on the sunny sides and a soft cool blue in the shade, a clear
+    // blue sky turning gold at the horizon, and only a faint warm wash over the ground (more made it all look washed out)
+    private val dawnLook = look(0f, floatArrayOf(1.06f, 0.94f, 0.84f), floatArrayOf(0.86f, 0.88f, 0.97f), 66f, 200f, c(0xE6D3C8), c(0x7E95C9), 0f, c(0xF6CBAA), 0.08f)
+    // dusk, as Mapbox's: the night map under a dark starry sky with a warm brown glow at the horizon, buildings warmed to mauve on the
+    // lit side, landmarks a warm tan with their floodlights coming on, and a faint mauve wash over the ground
+    private val duskLook = look(0.8f, floatArrayOf(1.65f, 1.25f, 1.10f), floatArrayOf(1.30f, 1.10f, 1.12f), 75f, 215f, c(0x6A5652), c(0x121833), 0.8f, c(0x6B4E62), 0.12f)
+    // night, as Mapbox's: a near-black blue sky with bright stars over a warm grey-brown glow at the horizon (the city's lights), with a
+    // pale blue moonlight on the lit sides when Moonlight at night is on
+    private val nightLook = look(1f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 60f, 200f, c(0x4A4549), c(0x0C1122), 1f, c(0x000000), 0f)
+    private val moonSun = floatArrayOf(0.94f, 0.98f, 1.08f)
 
     /** The look for [mode] (one of DAY, DAWN, DUSK, NIGHT); [moon]: Moonlight at night is on. A new list each time. */
     fun look(mode: String, moon: Boolean): FloatArray = when (mode) {
@@ -47,6 +50,6 @@ object MapLight {
         return if (elev < 10.0) (if (az < 180.0) DAWN else DUSK) else DAY
     }
 
-    /** Whether the map itself uses its night colours for [mode] (dawn and dusk keep the day map, dimmed and tinted by the look). */
-    fun darkMap(mode: String) = mode == NIGHT
+    /** Whether the map itself uses its night colours for [mode]: at night and at dusk (as Mapbox's dusk is), not by day or at dawn. */
+    fun darkMap(mode: String) = mode == NIGHT || mode == DUSK
 }

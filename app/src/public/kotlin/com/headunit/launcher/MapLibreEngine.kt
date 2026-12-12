@@ -110,8 +110,9 @@ object MapLibreEngine {
 
     /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
     private val DAY_BUILDING = arrayOf("#EAE3DE", "#E8E1DC", "#E6DFDA", "#E2DBD6")
-    // night: measured from Mapbox's own map, whose towers are a lighter, bluer slate (about #5A667E) than ours were (#424759), getting lighter with height
-    private val NIGHT_BUILDING = arrayOf("#31374A", "#383F55", "#434B62", "#515A72")
+    // night: Mapbox's night buildings are a light grey slate (walls about #585C6E on screen), lighter and less purple than ours were,
+    // getting lighter with height (these are before the light's shading, which darkens them by about a fifth)
+    private val NIGHT_BUILDING = arrayOf("#5A6074", "#60667A", "#686E82", "#72788C")
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
@@ -371,6 +372,8 @@ object MapLibreEngine {
             if (!dark) l.optJSONObject("paint")?.let { pt ->
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) swap[v.uppercase()]?.let { pt.put(key, it) } }
             }
+            // (Mapbox's water at night is a deep navy)
+            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", "#1E3455")
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
                 "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")

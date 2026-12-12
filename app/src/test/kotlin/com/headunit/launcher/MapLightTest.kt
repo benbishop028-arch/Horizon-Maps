@@ -31,10 +31,11 @@ class MapLightTest {
     }
 
     @Test
-    fun onlyNightUsesTheNightMap() {
+    fun nightAndDuskUseTheNightMap() {
         assertTrue(MapLight.darkMap(MapLight.NIGHT))
-        assertFalse(MapLight.darkMap(MapLight.DUSK))
+        assertTrue(MapLight.darkMap(MapLight.DUSK))
         assertFalse(MapLight.darkMap(MapLight.DAWN))
+        assertFalse(MapLight.darkMap(MapLight.DAY))
     }
 
     @Test
