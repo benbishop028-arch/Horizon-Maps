@@ -338,18 +338,28 @@ object MapLibreEngine {
     }
 
     private var greensAt = doubleArrayOf(999.0, 999.0)
+    private var greensWhen = 0L
 
-    /** The map's woods and parks around the camera, from its own tiles, for the trees (when the map has stopped and moved a fair way). */
-    private fun updateGreens(map: MapLibreMap, overlay: LandmarkLayer) {
+    /**
+     * The map's woods and parks around the camera, from its own tiles, for the trees, and its roads, so no tree stands on one. [moving]:
+     * while the map moves (only after it has gone 300 m, and at most every 3 s); when it stops also again after 5 s in the same place, as
+     * map tiles still loading the first time had left the trees out until it moved on.
+     */
+    private fun updateGreens(map: MapLibreMap, overlay: LandmarkLayer, moving: Boolean = false) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
         if (cp.zoom < 14.2) return
-        if (LandmarkIndex.metres(tg.latitude, tg.longitude, greensAt[0], greensAt[1]) < 300.0) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val far = LandmarkIndex.metres(tg.latitude, tg.longitude, greensAt[0], greensAt[1]) >= 300.0
+        if (moving) { if (!far || now - greensWhen < 3000L) return }
+        else if (!far && now - greensWhen < 5000L) return
         val st = map.style ?: return
         val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
         val woods = src.querySourceFeatures(arrayOf("landcover"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"wood\",\"forest\",\"scrub\"],true,false]"))
         val parks = src.querySourceFeatures(arrayOf("landuse"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"park\",\"garden\",\"village_green\",\"recreation_ground\",\"cemetery\",\"allotments\"],true,false]"))
-        greensAt = doubleArrayOf(tg.latitude, tg.longitude)
-        overlay.setGreens(woods + parks)
+        val roads = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
+            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\",\"tertiary\",\"minor\",\"service\",\"rail\"],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
+        greensAt = doubleArrayOf(tg.latitude, tg.longitude); greensWhen = now
+        overlay.setGreens(woods + parks, roads)
     }
 
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
@@ -631,7 +641,7 @@ object MapLibreEngine {
                     Unit
                 }
                 val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t -> LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady) } }; Unit }
-                map.addOnCameraMoveListener { follow(); lanes(true) }
+                map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
                 // you could see), and dropped if it moves again first
                 var idleToken = 0
@@ -643,7 +653,7 @@ object MapLibreEngine {
                     // (with our own buildings drawn, the stand-in shapes for the map's are not needed: that look-up is skipped)
                     later(200L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
                     later(450L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
-                    later(700L) { updateGreens(map, overlay) }
+                    later(300L) { updateGreens(map, overlay) }
                     later(950L) {
                         val t = map.cameraPosition.target
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }

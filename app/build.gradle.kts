@@ -166,6 +166,8 @@ dependencies {
 
     // Small, fast JVM tests for camera and GPS decision policies; these don't require a device.
     testImplementation("junit:junit:4.13.2")
+    // (real JSON reading in unit tests: the Android one there is only a stand-in that reads nothing)
+    testImplementation("org.json:json:20240303")
 }
 
 // After a release build, put the APK in one folder with a clear name (HorizonNav-public.apk), where the GitHub build picks it up.

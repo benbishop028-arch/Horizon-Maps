@@ -117,12 +117,19 @@ object LaneLines {
         val n = (g.maxOf { it[0] } + 1) * SQ_LAT; val e = (g.maxOf { it[1] } + 1) * SQ_LON
         val bb = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
         // (slip roads always; main roads only with a lane count, as the others are drawn as before)
-        val q = "[out:json][timeout:25][bbox:$bb];(way[\"highway\"~\"^(motorway|motorway_link|trunk_link)$\"];" +
-            "way[\"highway\"~\"^(trunk|primary|primary_link)$\"][\"lanes\"];);out geom qt;"
+        // (the area on each search, not for the whole query: set for the whole query, the server also cuts each road's shape off at
+        // its edge, and the roads came back with gaps)
+        val q = "[out:json][timeout:25];(way[\"highway\"~\"^(motorway|motorway_link|trunk_link)$\"]($bb);" +
+            "way[\"highway\"~\"^(trunk|primary|primary_link)$\"][\"lanes\"]($bb););out geom qt;"
         val ways = LaneShapes.waysFrom(Overpass.query(q, readMs = 30000, tries = 2))
         val by = HashMap<String, MutableList<LaneShapes.Way>>()
         for (x in g) by[name(x[0], x[1])] = ArrayList()
-        for (wy in ways) { val k = sq(wy.pts[1], wy.pts[0]); by[name(k[0], k[1])]?.add(wy) }
+        // (each road in every square it passes through, so a long one starting outside the area still shows; shown once, by its number)
+        for (wy in ways) {
+            val into = HashSet<String>()
+            for (i in 0 until wy.pts.size / 2) { val k = sq(wy.pts[2 * i + 1], wy.pts[2 * i]); into += name(k[0], k[1]) }
+            for (k in into) by[k]?.add(wy)
+        }
         java.io.File(ctx.cacheDir, "lanes").mkdirs()
         for ((k, list) in by) {
             synchronized(squares) { squares[k] = list }

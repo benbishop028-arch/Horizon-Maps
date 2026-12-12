@@ -79,16 +79,20 @@ object LaneShapes {
             val reversed = ow == "-1"
             val oneway = ow == "yes" || ow == "1" || ow == "true" || reversed || tags.optString("junction") == "roundabout" ||
                 (ow != "no" && (hw == "motorway" || hw.endsWith("_link")))
+            // (a point the server left out, outside the area asked for, breaks the shape: the longest unbroken run is kept)
             val n = geom.length()
-            val pts = DoubleArray(2 * n)
-            var bad = false
-            for (j in 0 until n) {
-                val p = geom.optJSONObject(if (reversed) n - 1 - j else j)
-                if (p == null) { bad = true; break }
+            var best = 0; var bestLen = 0; var run = 0
+            for (j in 0..n) {
+                val p = if (j < n) geom.optJSONObject(j) else null
+                val ok = p != null && !p.optDouble("lon").isNaN() && !p.optDouble("lat").isNaN()
+                if (ok) run++ else { if (run > bestLen) { bestLen = run; best = j - run }; run = 0 }
+            }
+            if (bestLen < 2) continue
+            val pts = DoubleArray(2 * bestLen)
+            for (j in 0 until bestLen) {
+                val p = geom.getJSONObject(if (reversed) best + bestLen - 1 - j else best + j)
                 pts[2 * j] = p.optDouble("lon"); pts[2 * j + 1] = p.optDouble("lat")
             }
-            // (a broken point: the road is left out)
-            if (bad) continue
             out += Way(e.optLong("id"), hw, lanes, oneway, pts)
         }
         return out
@@ -140,7 +144,10 @@ object LaneShapes {
                     }
                 }
             }
-            if (to - from > 0.5) out += Piece(c.link, c.width, c.lines, if (from == 0.0 && to == total) c.pts else cut(c.pts, from, to))
+            if (to - from > 0.5) {
+                val pts = if (from == 0.0 && to == total) c.pts else cut(c.pts, from, to)
+                if (pts.size >= 4) out += Piece(c.link, c.width, c.lines, pts)
+            }
         }
         return out
     }

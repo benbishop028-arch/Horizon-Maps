@@ -591,10 +591,57 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private class Green(val rings: List<DoubleArray>, val spacing: Double, val box: DoubleArray)
     @Volatile private var greens: List<Green> = emptyList()
 
-    /** The map's woods and parks near the camera (from its own tiles, so no waiting on a server): the trees are spread over them. */
-    fun setGreens(feats: List<Feature>) {
+    /**
+     * The map's roads near the camera, so trees spread over a wood or park keep clear of them (the map's woods are often drawn right
+     * across a motorway): each piece of road in the squares (30 m) it passes, with how far a tree's trunk must stay from its middle.
+     */
+    private class RoadGrid(val lat0: Double, val lon0: Double) {
+        val kx = 111320.0 * Math.cos(Math.toRadians(lat0)); val ky = 110574.0
+        val cells = HashMap<Long, ArrayList<FloatArray>>()
+        private fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) xor (cy.toLong() and 0xFFFFFFFFL)
+        fun add(lon1: Double, lat1: Double, lon2: Double, lat2: Double, clear: Double) {
+            val s = floatArrayOf(((lon1 - lon0) * kx).toFloat(), ((lat1 - lat0) * ky).toFloat(), ((lon2 - lon0) * kx).toFloat(), ((lat2 - lat0) * ky).toFloat(), clear.toFloat())
+            // (only near the camera, where trees are drawn: a tilted map holds roads from many kilometres round)
+            val mx = (s[0] + s[2]) / 2f; val my = (s[1] + s[3]) / 2f
+            if (mx * mx + my * my > 1600f * 1600f) return
+            val x0 = Math.floor((Math.min(s[0], s[2]) - clear) / CELL).toInt(); val x1 = Math.floor((Math.max(s[0], s[2]) + clear) / CELL).toInt()
+            val y0 = Math.floor((Math.min(s[1], s[3]) - clear) / CELL).toInt(); val y1 = Math.floor((Math.max(s[1], s[3]) + clear) / CELL).toInt()
+            if ((x1 - x0 + 1).toLong() * (y1 - y0 + 1) > 4000) return
+            for (cx in x0..x1) for (cy in y0..y1) cells.getOrPut(key(cx, cy)) { ArrayList(4) }.add(s)
+        }
+        fun onRoad(lat: Double, lon: Double): Boolean {
+            val x = ((lon - lon0) * kx).toFloat(); val y = ((lat - lat0) * ky).toFloat()
+            val list = cells[key(Math.floor(x / CELL).toInt(), Math.floor(y / CELL).toInt())] ?: return false
+            for (s in list) {
+                val dx = s[2] - s[0]; val dy = s[3] - s[1]; val l2 = dx * dx + dy * dy
+                val t = if (l2 > 0f) (((x - s[0]) * dx + (y - s[1]) * dy) / l2).coerceIn(0f, 1f) else 0f
+                val ex = s[0] + t * dx - x; val ey = s[1] + t * dy - y
+                if (ex * ex + ey * ey < s[4] * s[4]) return true
+            }
+            return false
+        }
+        companion object { const val CELL = 30.0 }
+    }
+    @Volatile private var roadGrid: RoadGrid? = null
+
+    /** The map's woods and parks near the camera (from its own tiles, so no waiting on a server): the trees are spread over them, clear of [roads]. */
+    fun setGreens(feats: List<Feature>, roads: List<Feature> = emptyList()) {
         treeWork.execute {
             try {
+                cam?.let { c ->
+                    val g = RoadGrid(c.lat, c.lon)
+                    for (f in roads) {
+                        // (how far a trunk stays from the road's middle: half the road, plus a crown's width)
+                        val clear = when (f.getStringProperty("class")) { "motorway" -> 12.0; "trunk" -> 10.0; "primary" -> 8.0; "secondary" -> 7.0; "tertiary" -> 6.5; "minor" -> 5.5; "rail" -> 5.0; else -> 4.5 }
+                        val lines: List<List<org.maplibre.geojson.Point>> = when (val gm = f.geometry()) {
+                            is org.maplibre.geojson.LineString -> listOf(gm.coordinates())
+                            is org.maplibre.geojson.MultiLineString -> gm.coordinates()
+                            else -> emptyList()
+                        }
+                        for (ln in lines) for (i in 1 until ln.size) g.add(ln[i - 1].longitude(), ln[i - 1].latitude(), ln[i].longitude(), ln[i].latitude(), clear)
+                    }
+                    roadGrid = g
+                }
                 val out = ArrayList<Green>()
                 fun add(poly: List<List<org.maplibre.geojson.Point>>, sp: Double) {
                     if (poly.isEmpty() || poly[0].size < 4) return
@@ -662,6 +709,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             // gets the same tree, and a wood cut across two map tiles isn't planted twice
             val lat0 = Math.toRadians(Math.rint(lat)); val kx0 = 111320.0 * Math.cos(lat0)
             val seen = HashSet<Long>()
+            val rg = roadGrid
             val w0 = lon - dLon; val e0 = lon + dLon; val s0 = lat - dLat; val n0 = lat + dLat
             for (g in greens) {
                 val bx = g.box
@@ -681,6 +729,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     var hole = false
                     for (k in 1 until g.rings.size) if (inRingFlat(g.rings[k], plon, plat)) { hole = true; break }
                     if (hole) continue
+                    // (not on a road: the map's woods often run right across one)
+                    if (rg != null && rg.onRoad(plat, plon)) continue
                     if (!seen.add((i shl 32) xor (j and 0xFFFFFFFFL) xor (sk shl 58))) continue
                     val x = (plon - lon) * kx; val y = -(plat - lat) * ky
                     val d = x * x + y * y

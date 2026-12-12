@@ -140,6 +140,23 @@ class LaneLinesTest {
     }
 
     @Test
+    fun aRoadCutOffAtTheEdgeOfTheAreaKeepsItsLongestPart() {
+        // (the server leaves points outside the area out, as nulls)
+        val j = org.json.JSONArray("[{\"type\":\"way\",\"id\":5,\"tags\":{\"highway\":\"motorway\",\"lanes\":\"3\"},\"geometry\":[null," +
+            "{\"lat\":51.0,\"lon\":-0.5},{\"lat\":51.001,\"lon\":-0.5},{\"lat\":51.002,\"lon\":-0.5},null,{\"lat\":51.004,\"lon\":-0.5}]}," +
+            "{\"type\":\"way\",\"id\":6,\"tags\":{\"highway\":\"trunk\",\"lanes\":\"2\",\"oneway\":\"-1\"},\"geometry\":[{\"lat\":51.0,\"lon\":-0.4},{\"lat\":51.001,\"lon\":-0.4}]}," +
+            "{\"type\":\"way\",\"id\":7,\"tags\":{\"highway\":\"motorway\",\"tunnel\":\"yes\"},\"geometry\":[{\"lat\":51.0,\"lon\":-0.3},{\"lat\":51.001,\"lon\":-0.3}]}]")
+        val w = LaneShapes.waysFrom(j)
+        assertEquals(2, w.size)
+        assertEquals(6, w[0].pts.size)
+        assertEquals(51.002, w[0].pts[5], 1e-9)
+        assertTrue(w[0].oneway)
+        // (a one-way road mapped against its traffic is turned round)
+        assertEquals(51.001, w[1].pts[1], 1e-9)
+        assertTrue(w[1].oneway)
+    }
+
+    @Test
     fun cutTakesThePartAlong() {
         val p = north(51.0, 11, 10.0)
         assertEquals(30.0, LaneShapes.length(LaneShapes.cut(p, 25.0, 55.0)), 0.01)
