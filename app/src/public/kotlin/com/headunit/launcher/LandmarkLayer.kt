@@ -1046,8 +1046,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           vec3 col = clamp(c * dir, 0.0, 1.0);
           col = mix(col, col * vec3(0.96, 0.97, 1.02), (1.0 - l) * wall * (1.0 - u_night));
           // the light's colour (dawn, dusk, moonlight): warm on the lit sides, cooler and darker on the sides turned away
-          // (at dusk the buildings, and only they, a good deal lighter and rosier, as Mapbox's are: rose on the lit sides, mauve in the shade)
-          vec3 dusk = mix(vec3(1.0), mix(vec3(1.80, 1.47, 1.27), vec3(1.36, 1.25, 1.22), l), u_warm);
+          // (at dusk the buildings, and only they, a little lighter and rosier, as Mapbox's are; the shade lifted less than the lit
+          // sides, so shadows stay clear)
+          vec3 dusk = mix(vec3(1.0), mix(vec3(1.28, 1.14, 1.08), vec3(1.20, 1.10, 1.06), l), u_warm);
           return clamp(col * mix(u_shade, u_sun, l) * dusk, 0.0, 1.0);
         }
         void main() {
