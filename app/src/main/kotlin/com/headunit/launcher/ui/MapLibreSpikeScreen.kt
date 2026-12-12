@@ -69,10 +69,12 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     }
     val dark = MapLight.darkMap(mode)
     val style = remember(dark) { OsmStyle.json(dark) }
+    // (live traffic colours need the user's own TomTom key; none entered: no traffic)
+    val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
     var status by remember { mutableStateOf("") }
     // (the trees are drawn by the map's landmark layer, gathered round wherever the map is)
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark, light) { status = it }
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark, light, trafficKey) { status = it }
         // (tap the box to fold the details away or bring them back; folded by default, as the details cover a lot of the map)
         var showDetails by remember { mutableStateOf(false) }
         Box(

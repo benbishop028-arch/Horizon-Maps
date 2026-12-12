@@ -293,7 +293,8 @@ object BuildingMesh {
             for (r in rings) for (i in 0 until r.size / 2) { val j = (i + 1) % (r.size / 2); val d = Math.hypot(r[2 * j] - r[2 * i], r[2 * j + 1] - r[2 * i + 1]); if (d > 0.5) minEdge = Math.min(minEdge, d) }
             // (the roof edge rounded as much as the upright corners, as Mapbox's)
             val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.12 * (top - base), 0.12 * minEdge)))
-            val shadeW = if (base > 0.0 || simple) 0.0 else Math.min(4.0, Math.max(1.5, 0.25 * top))
+            // (the soft shade on the ground round a building: wider round taller ones)
+            val shadeW = if (base > 0.0 || simple) 0.0 else Math.min(6.0, Math.max(2.5, 0.35 * top))
             val total = ents.sumOf { it.size / 4 }
             if (total * K > 65000) continue   // (a single enormous outline: left to the map)
             if (v.n + total * K > 65535) close()

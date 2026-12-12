@@ -1154,8 +1154,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             gl_FragColor = vec4(0.0, 0.0, 0.0, a);
             return;
           }
-          // soft shade at the foot of the walls (the bottom four metres)
-          float ao = mix(1.0, mix(0.94, 1.0, smoothstep(0.0, 3.0, v_z)), v_wall);
+          // soft shade at the foot of the walls (the bottom five metres, darkest at the ground), so buildings look planted on it
+          float ao = mix(1.0, mix(0.8, 1.0, smoothstep(0.0, 5.0, v_z)), v_wall);
           vec3 col = v_col;
           // in the shadow of another building or a landmark: coloured as a side turned away from the light
           if (u_shs > 0.001) col = mix(col, v_cs, shadowAt(v_sh) * min(1.0, u_shs * 2.5));
@@ -2328,7 +2328,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             // ...then the soft shade on the ground around them (blended, not written to the depth, hidden by buildings in front)
             if (shown.isNotEmpty()) {
-                GLES20.glUniform1f(bPass, if (night > 0.5f) 0.3f else 0.2f)
+                GLES20.glUniform1f(bPass, if (night > 0.5f) 0.42f else 0.32f)
                 GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
                 for (t in shown) {
                     tileMatrix(t)

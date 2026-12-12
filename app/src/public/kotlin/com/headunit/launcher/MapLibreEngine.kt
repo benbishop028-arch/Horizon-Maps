@@ -275,6 +275,25 @@ object MapLibreEngine {
         st.getSourceAs<GeoJsonSource>("landmark-pins")?.setGeoJson(j)
     }
 
+    /** The road number badges' pictures: a rounded box with a thin edge, stretched round the number (only its middle stretches, so the corners stay round). */
+    private fun addShields(ctx: Context, st: Style) {
+        val d = ctx.resources.displayMetrics.density
+        fun shield(fill: Int, edge: Int): android.graphics.Bitmap {
+            val w = Math.round(20 * d); val h = Math.round(16 * d); val r = 3.5f * d; val e = Math.max(1f, 1.2f * d)
+            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp); val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = edge; c.drawRoundRect(0f, 0f, w.toFloat(), h.toFloat(), r, r, p)
+            p.color = fill; c.drawRoundRect(e, e, w - e, h - e, r - e / 2, r - e / 2, p)
+            return bmp
+        }
+        val w = 20 * d; val h = 16 * d; val k = 5f * d
+        val sx = listOf(org.maplibre.android.maps.ImageStretches(k, w - k)); val sy = listOf(org.maplibre.android.maps.ImageStretches(k, h - k))
+        val content = org.maplibre.android.maps.ImageContent(2f * d, 2f * d, w - 2f * d, h - 2f * d)
+        st.addImage(MapExtras.SHIELD_BLUE, shield(0xFF2D6FD0.toInt(), 0xFFFFFFFF.toInt()), sx, sy, content)
+        st.addImage(MapExtras.SHIELD_GREEN, shield(0xFF1F7A3C.toInt(), 0xFFFFFFFF.toInt()), sx, sy, content)
+        st.addImage(MapExtras.SHIELD_WHITE, shield(0xFFFFFFFF.toInt(), 0xFF111111.toInt()), sx, sy, content)
+    }
+
     private fun addPins(ctx: Context, st: Style, dark: Boolean): String {
         st.addImage("lm-badge", badge())
         setPins(ctx, st)
@@ -370,7 +389,7 @@ object MapLibreEngine {
     const val LIGHT_AZIMUTH = 215.0
     const val LIGHT_POLAR = 48.0
 
-    private fun withScenery(style: String, dark: Boolean): String {
+    private fun withScenery(style: String, dark: Boolean, trafficKey: String? = null): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
@@ -407,7 +426,11 @@ object MapLibreEngine {
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
             // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads
-            if (l.optString("id") == "building") for (x in LaneShapes.layers(LaneLines.SOURCE, dark)) out.put(x)
+            if (l.optString("id") == "building") {
+                for (x in LaneShapes.layers(LaneLines.SOURCE, dark)) out.put(x)
+                // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
+                if (trafficKey != null) out.put(MapExtras.trafficLayer())
+            }
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
                 l.put("minzoom", 14.0)
@@ -432,7 +455,11 @@ object MapLibreEngine {
             }
             out.put(l)
         }
-        j.put("layers", out)
+        // road number badges, just over the street names
+        val withBadges = JSONArray()
+        for (i in 0 until out.length()) { val l = out.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
+        j.put("layers", withBadges)
+        if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, MapExtras.trafficSource(trafficKey))
         j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson")
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         j.getJSONObject("sources").put("scenery", JSONObject().put("type", "geojson")
@@ -447,7 +474,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, onStatus: (String) -> Unit) {
         val ctx = LocalContext.current
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
@@ -503,7 +530,7 @@ object MapLibreEngine {
             onDispose { tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
-        val styleJson = remember(style) { withScenery(style, dark) }
+        val styleJson = remember(style, trafficKey) { withScenery(style, dark, trafficKey) }
         // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing
         val lightShown = remember { arrayOf<FloatArray?>(null) }
         LaunchedEffect(light) {
@@ -541,6 +568,11 @@ object MapLibreEngine {
                 val t = map.cameraPosition.target
                 try { lastStatus += "; " + hideUnderLandmarks(ctx, st, t?.latitude ?: lat, t?.longitude ?: lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                 try { lastStatus += "; " + addPins(ctx, st, dk) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
+                try { addShields(ctx, st); lastStatus += "; badges" } catch (e: Throwable) { lastStatus += "; badges failed: ${e.javaClass.simpleName}" }
+                // (live traffic: kept out of the map's saved tiles, and fetched again at most every 2 minutes)
+                try {
+                    st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(MapExtras.TRAFFIC)?.let { it.setVolatile(true); it.setMinimumTileUpdateInterval(120_000L); lastStatus += "; traffic" }
+                } catch (e: Throwable) { lastStatus += "; traffic failed: ${e.javaClass.simpleName}" }
                 // (the lanes already fetched, on a new style: handed over here rather than written into the style, as the map reads them
                 // in the background and a big city's lanes would have been read on the main thread)
                 try { LaneLines.data?.let { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
