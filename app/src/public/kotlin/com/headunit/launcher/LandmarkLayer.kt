@@ -15,8 +15,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The shadow look-up shared by the buildings', landmarks' and ground's shaders: how much of a point is in shadow (0 to 1), from the shadow
- * texture (depths of the buildings and landmarks as the sun or moon sees them). Five samples, so the edges are a little soft, and fading
- * out towards the edge of the texture's area.
+ * texture (depths of the buildings and landmarks as the sun or moon sees them). The four nearest texels, blended by how close each is, so
+ * the edges are smooth rather than in steps; fading out towards the edge of the texture's area. [u_shtx]: one texel.
  */
 private const val SHADOW_GLSL = """
 uniform highp sampler2D u_shtex; uniform float u_shs; uniform float u_shtx; uniform float u_shb;
@@ -25,12 +25,12 @@ float shadowAt(vec4 sh) {
   float e = min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y));
   if (e <= 0.0 || c.z >= 1.0) return 0.0;
   float z = c.z - u_shb;
-  float s = step(texture2D(u_shtex, c.xy).r, z);
-  s += step(texture2D(u_shtex, c.xy + vec2(u_shtx, 0.0)).r, z);
-  s += step(texture2D(u_shtex, c.xy - vec2(u_shtx, 0.0)).r, z);
-  s += step(texture2D(u_shtex, c.xy + vec2(0.0, u_shtx)).r, z);
-  s += step(texture2D(u_shtex, c.xy - vec2(0.0, u_shtx)).r, z);
-  return s * 0.2 * smoothstep(0.0, 0.08, e);
+  vec2 t = c.xy / u_shtx - 0.5; vec2 f = fract(t); vec2 b = (floor(t) + 0.5) * u_shtx;
+  float s00 = step(texture2D(u_shtex, b).r, z);
+  float s10 = step(texture2D(u_shtex, b + vec2(u_shtx, 0.0)).r, z);
+  float s01 = step(texture2D(u_shtex, b + vec2(0.0, u_shtx)).r, z);
+  float s11 = step(texture2D(u_shtex, b + vec2(u_shtx, u_shtx)).r, z);
+  return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y) * smoothstep(0.0, 0.08, e);
 }
 """
 
@@ -1396,7 +1396,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         precision highp float;
         varying vec4 v_sh;
         """ + SHADOW_GLSL + """
-        void main() { float s = shadowAt(v_sh) * u_shs; if (s < 0.004) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, s); }
+        // (a deep cool blue rather than black, as shadows lit by the sky are; premultiplied)
+        void main() { float s = shadowAt(v_sh) * u_shs; if (s < 0.004) discard; gl_FragColor = vec4(vec3(0.05, 0.07, 0.14) * s, s); }
     """
 
     private fun program(vsrc: String, fsrc: String): Int {
@@ -1470,7 +1471,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val minZ = Math.sin(Math.toRadians(6.0))
         if (lz < minZ) { val h = Math.hypot(lx, ly); if (h < 1e-6) return 0f; lx = lx / h * Math.cos(Math.toRadians(6.0)); ly = ly / h * Math.cos(Math.toRadians(6.0)); lz = minZ }
         // the area: about the screen's width around a point a little ahead of the map's middle when it is tilted
-        val R = (250.0 * Math.pow(2.0, 17.0 - zoom)).coerceIn(150.0, 900.0)
+        val R = (320.0 * Math.pow(2.0, 17.0 - zoom)).coerceIn(150.0, 1100.0)
         val K = 40075016.686 * Math.cos(Math.toRadians(clat))
         val ahead = R * 0.35 * Math.sin(Math.toRadians(tilt))
         val b = Math.toRadians(bearing)
@@ -1826,7 +1827,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // (dusk's warm stone landmarks; night's cool grey)
         GLES20.glUniform1f(uWarm, lk[MapLight.WARM])
         // (no shadows looked up until the landmarks' own colour pass)
-        GLES20.glUniform1f(uShs, 0f); GLES20.glUniform1i(uShTex, 3); GLES20.glUniform1f(uShTx, if (shSize > 0) 1.5f / shSize else 0f); GLES20.glUniform1f(uShB, shBias)
+        GLES20.glUniform1f(uShs, 0f); GLES20.glUniform1i(uShTex, 3); GLES20.glUniform1f(uShTx, if (shSize > 0) 1f / shSize else 0f); GLES20.glUniform1f(uShB, shBias)
         GLES20.glUniform3f(uSun, lk[MapLight.SUN], lk[MapLight.SUN + 1], lk[MapLight.SUN + 2]); GLES20.glUniform3f(uShade, lk[MapLight.SHADE], lk[MapLight.SHADE + 1], lk[MapLight.SHADE + 2])
         GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
         val fy = (1.0 / Math.tan(fov / 2)).toFloat(); val fmax = Math.max(fy, fy / (wp / hp).toFloat())
@@ -2133,7 +2134,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniform3f(bLight, lgx, lgy, lgz); GLES20.glUniform1f(bNight, night); GLES20.glUniform1f(bQ, BuildingMesh.Q.toFloat())
             GLES20.glUniform3f(bSun, lk[MapLight.SUN], lk[MapLight.SUN + 1], lk[MapLight.SUN + 2]); GLES20.glUniform3f(bShade, lk[MapLight.SHADE], lk[MapLight.SHADE + 1], lk[MapLight.SHADE + 2])
             GLES20.glUniform3fv(bCol, 4, bCols, 0)
-            GLES20.glUniform1f(bShs, shs); GLES20.glUniform1i(bShTex, 3); GLES20.glUniform1f(bShTx, if (shSize > 0) 1.5f / shSize else 0f); GLES20.glUniform1f(bShB, shBias)
+            GLES20.glUniform1f(bShs, shs); GLES20.glUniform1i(bShTex, 3); GLES20.glUniform1f(bShTx, if (shSize > 0) 1f / shSize else 0f); GLES20.glUniform1f(bShB, shBias)
             GLES20.glUniform3f(bHaze, hz[0], hz[1], hz[2]); GLES20.glUniform3f(bFog, (wc * FOG_S).toFloat(), (wc * FOG_E).toFloat(), fogMax)
             GLES20.glEnableVertexAttribArray(bPos); GLES20.glEnableVertexAttribArray(bNrm); GLES20.glEnableVertexAttribArray(bExt)
             var n = 0; var uploads = 0
@@ -2275,7 +2276,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniformMatrix4fv(gMvp, 1, false, mv, 0)
             GLES20.glUniformMatrix4fv(gShm, 1, false, shBL, 0)
             GLES20.glUniform1f(gR, shR.toFloat()); GLES20.glUniform1f(gShs, shs); GLES20.glUniform1i(gTex, 3)
-            GLES20.glUniform1f(gTx, 1.5f / shSize); GLES20.glUniform1f(gB, shBias)
+            GLES20.glUniform1f(gTx, 1f / shSize); GLES20.glUniform1f(gB, shBias)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
             GLES20.glEnableVertexAttribArray(gPos)
             GLES20.glVertexAttribPointer(gPos, 2, GLES20.GL_FLOAT, false, 8, skyQuad)
