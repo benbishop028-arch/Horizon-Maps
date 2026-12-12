@@ -13,8 +13,7 @@ object BuildingMesh {
 
     /**
      * The building colours (0: none, the map's own colour by height). A building's colour comes from the map data where it has one
-     * (the nearest of these), otherwise a guess from its size: houses (1 to 5) brick and cream, mid-rise (6 to 9) brick, stone and
-     * concrete, towers (10 to 12) glass and concrete. 13 to 15 only for colours from the map data.
+     * (the nearest of these); the others keep the map's own colour.
      */
     val PALETTE = intArrayOf(0x000000,
         0xC9987C, 0xD9C3A5, 0xB87F63, 0xE0D6C4, 0xBFB5A8,
@@ -47,16 +46,11 @@ object BuildingMesh {
         } catch (e: NumberFormatException) { -1 }
     }
 
-    /** The palette colour for a building: from the map data's colour, else guessed from its height, size and [tone] (a number 0 to 255 from its place). */
-    fun colourIndex(colour: Int, top: Double, area: Double, tone: Int): Int {
-        if (colour >= 0) return nearest(colour)
-        val k = (tone * 31) ushr 3
-        return when {
-            top < 11.0 && area < 300.0 -> 1 + k % 5
-            top < 28.0 -> 6 + k % 4
-            else -> 10 + k % 3
-        }
-    }
+    /**
+     * The palette colour for a building: from the map data's colour only, else 0 (the map's own colour). (Guessing the rest from
+     * their size made the map far too busy.)
+     */
+    fun colourIndex(colour: Int, top: Double, area: Double, tone: Int): Int = if (colour >= 0) nearest(colour) else 0
 
     /** Bytes per corner in [Mesh.verts]: position (3 x 16-bit, in units of [Q] metres), normal (3 x 8-bit), height colour, light gradient, colour and tone. */
     const val STRIDE = 12

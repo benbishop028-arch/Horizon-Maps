@@ -1113,8 +1113,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             float inW = step(1.25, xf) * step(xf, 3.25) * step(0.5, zf) * step(zf, 2.2) * step(0.0, fl) * step(v_z + 1.0, v_win.z);
             float rnd = fract(sin(dot(vec3(cx, fl, v_win.w * 97.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
             float share = clamp(v_win.w * u_winK, 0.0, 1.0);
-            vec3 warm = vec3(1.0, 0.80, 0.46);
-            vec3 glass = col * 0.55 + vec3(0.0, 0.01, 0.03);
+            // (a softer warm light, and unlit panes only a little darker than the wall, so the grid doesn't look busy)
+            vec3 warm = vec3(0.90, 0.71, 0.42);
+            vec3 glass = col * 0.74 + vec3(0.0, 0.006, 0.02);
             vec3 pane = mix(glass, warm, step(rnd, share));
             float near = 1.0 - smoothstep(0.25, 0.5, u_gk * v_w);
             vec3 avg = mix(col, mix(glass, warm, share), 0.22);
@@ -2171,7 +2172,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniform3fv(bPal, 16, palRgb, 0)
             // (windows from dusk on: fading in as the light goes, more of them lit at night)
             val wn = ((night - 0.3f) / 0.4f).coerceIn(0f, 1f)
-            GLES20.glUniform1f(bWin, if (showWindows) wn * wn * (3f - 2f * wn) else 0f); GLES20.glUniform1f(bWinK, 1.15f * night * night)
+            GLES20.glUniform1f(bWin, if (showWindows) wn * wn * (3f - 2f * wn) else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night)
             GLES20.glUniform1f(bGk, (1.0 / (ppm0 * context.resources.displayMetrics.density) / Math.max(wc, 1e-6)).toFloat())
             GLES20.glUniform1f(bShs, shs); GLES20.glUniform1i(bShTex, 3); GLES20.glUniform1f(bShTx, if (shSize > 0) 1f / shSize else 0f); GLES20.glUniform1f(bShB, shBias)
             GLES20.glUniform3f(bHaze, hz[0], hz[1], hz[2]); GLES20.glUniform3f(bFog, (wc * FOG_S).toFloat(), (wc * FOG_E).toFloat(), fogMax)
