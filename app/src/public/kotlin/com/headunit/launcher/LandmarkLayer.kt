@@ -1396,8 +1396,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         precision highp float;
         varying vec4 v_sh;
         """ + SHADOW_GLSL + """
-        // (a deep cool blue rather than black, as shadows lit by the sky are; premultiplied)
-        void main() { float s = shadowAt(v_sh) * u_shs; if (s < 0.004) discard; gl_FragColor = vec4(vec3(0.05, 0.07, 0.14) * s, s); }
+        // (nearly black with a hint of blue, as shadows lit by the sky are: a lighter blue barely showed on the dark map; premultiplied)
+        void main() { float s = shadowAt(v_sh) * u_shs; if (s < 0.004) discard; gl_FragColor = vec4(vec3(0.0, 0.012, 0.04) * s, s); }
     """
 
     private fun program(vsrc: String, fsrc: String): Int {
