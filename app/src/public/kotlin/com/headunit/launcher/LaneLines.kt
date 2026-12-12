@@ -22,6 +22,7 @@ object LaneLines {
     private val squares = object : LinkedHashMap<String, List<LaneShapes.Way>>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<LaneShapes.Way>>?) = size > 20
     }
+    private val retry = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var busy = false
     @Volatile private var pending: DoubleArray? = null
     @Volatile private var shown = ""
@@ -114,8 +115,11 @@ object LaneLines {
                 note = "lanes: ready, $counts"
             } catch (e: Exception) {
                 failures++
-                nextTry = android.os.SystemClock.elapsedRealtime() + 30_000L * Math.min(failures, 6)
-                note = "lanes: not loaded (${e.javaClass.simpleName}); trying again in ${30 * Math.min(failures, 6)} s"
+                val wait = 30_000L * Math.min(failures, 6)
+                nextTry = android.os.SystemClock.elapsedRealtime() + wait
+                note = "lanes: not loaded (${e.javaClass.simpleName}: ${(e.message ?: "").take(60)}); trying again in ${wait / 1000} s"
+                // (tried again by itself, even if the map doesn't move)
+                retry.postDelayed({ lastSquare = ""; want(ctx, lat, lon, 15.0, false, onReady) }, wait + 500L)
                 return
             }
         }

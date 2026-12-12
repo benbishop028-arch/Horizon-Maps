@@ -29,7 +29,10 @@ object MapExtras {
                     a("all", a(">=", a("zoom"), 13), a("match", cls, a("secondary", "tertiary"), true, false)))))
             .put("layout", JSONObject()
                 .put("symbol-placement", "line")
-                .put("symbol-spacing", a("interpolate", a("linear"), a("zoom"), 10, 220, 16, 480))
+                // (a road comes in many short pieces, each one getting its own badge, and a dual road in two: so far apart along a road, and
+                // with a wide clear space round each badge that other badges keep out of, which leaves about one per road on screen)
+                .put("symbol-spacing", 900)
+                .put("icon-padding", a("interpolate", a("linear"), a("zoom"), 10, 70, 16, 110))
                 .put("text-field", a("get", "ref"))
                 .put("text-font", a("Noto Sans Bold"))
                 .put("text-size", a("interpolate", a("linear"), a("zoom"), 10, 10, 16, 12))
@@ -37,7 +40,7 @@ object MapExtras {
                 .put("icon-rotation-alignment", "viewport").put("icon-pitch-alignment", "viewport")
                 .put("icon-image", a("match", cls, "motorway", SHIELD_BLUE, main, SHIELD_GREEN, SHIELD_WHITE))
                 .put("icon-text-fit", "both").put("icon-text-fit-padding", a(2, 5, 2, 5))
-                .put("text-padding", 6))
+                .put("text-padding", 6).put("symbol-avoid-edges", true))
             .put("paint", JSONObject().put("text-color", a("match", cls, "motorway", "#FFFFFF", main, "#FFD200", "#111111")))
     }
 
