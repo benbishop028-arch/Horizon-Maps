@@ -1326,8 +1326,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     /** MapLibre: its drawing context was lost (the buffers went with it; the models in memory are uploaded again). */
     fun nativeContextLost() {
-        // (MapLibre's OpenGL build says this on nearly every frame without the context really being lost, so it is only counted: acting on
-        // it threw away the program and every model's buffers each frame. A real loss makes it call initialize again, which re-makes them.)
+        // (only counted: after a real loss MapLibre calls initialize again, which re-makes the program and every buffer)
         nLost++
     }
 

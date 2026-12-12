@@ -2,8 +2,10 @@
 // map, sit under the map's labels and can be hidden by the map's buildings. All the drawing is done by the app's Kotlin code
 // (LandmarkLayer): this file only passes MapLibre's calls on to it, on MapLibre's drawing thread.
 //
-// The interface below is MapLibre Native's own (include/mbgl/style/layers/custom_layer.hpp), copied exactly: MapLibre calls these
-// methods through this layout, and owns (and finally deletes) the object.
+// The interface below is MapLibre Native's own (13.8: include/mln/style/layers/custom_layer_host.hpp), copied exactly: MapLibre calls
+// these methods through this layout, and owns (and finally deletes) the object. Every step must be here, in order: an earlier copy
+// left out one, so MapLibre's "remove the layer" call landed past the end of the list and crashed the app the first time the layer
+// was removed (switching the map between day and night colours).
 #include <jni.h>
 #include <array>
 #include <cstdint>
@@ -22,16 +24,18 @@ struct CustomLayerRenderParameters {
     double pitch;
     double fieldOfView;
     std::array<double, 16> projectionMatrix;
+    std::array<double, 16> nearClippedProjectionMatrix;
 };
 
 class CustomLayerHost {
 public:
     virtual ~CustomLayerHost() = default;
-    virtual void initialize() = 0;
+    // (its argument: MapLibre's set-up details, not used here)
+    virtual void initialize(const void* initParameters) = 0;
+    // (just before the map's layers are drawn; its first argument is MapLibre's graphics context, not used here)
+    virtual void preRender(const void* context, const CustomLayerRenderParameters&) {}
     virtual void render(const CustomLayerRenderParameters&) = 0;
-    // (slot 4: "contextLost()" in the old interface; MapLibre 13.8 calls it on every frame, inside the frame, so it is declared here as
-    // its drawing step, taking the render parameters)
-    virtual void drawStep(const CustomLayerRenderParameters*) = 0;
+    virtual void contextLost() = 0;
     virtual void deinitialize() = 0;
 };
 
@@ -76,28 +80,23 @@ public:
             if (buf) e->DeleteGlobalRef(buf);
         }
     }
-    void initialize() override { call(onInit); }
-    // On a phone, MapLibre 13.8 (OpenGL) called both this method and the next one on every frame, passed only zeros here, and
-    // nothing drawn here showed: its interface has gained a step, so this slot is an earlier per-frame step (before the map's frame is
-    // drawn). It is only counted; its argument is not read.
-    void render(const mbgl::style::CustomLayerRenderParameters&) override { gFirstCalls++; }
-    // ...and this slot, in the old interface "context lost", is where MapLibre now draws the layer, inside the map's frame. It is
-    // read as taking the same render parameters as the step before (the app checks the numbers against the map's camera and only
-    // uses them if they agree; otherwise the landmarks are placed from the camera the app copies, which can trail the map by a frame).
-    void drawStep(const mbgl::style::CustomLayerRenderParameters* pp) override {
+    void initialize(const void*) override { call(onInit); }
+    // (the step before the map's frame is drawn: only counted, for the status box)
+    void preRender(const void*, const mbgl::style::CustomLayerRenderParameters&) override { gFirstCalls++; }
+    // drawing, inside the map's frame (the app checks the numbers against the map's camera and only uses them if they agree;
+    // otherwise the landmarks are placed from the camera the app copies, which can trail the map by a frame)
+    void render(const mbgl::style::CustomLayerRenderParameters& p) override {
         JNIEnv* e = env();
         if (!e || !obj || !onRender) return;
         double v[24] = {0};
-        // (only read if it looks like a real pointer; otherwise zeros go across and the app uses its own camera)
-        if (pp != nullptr && (reinterpret_cast<uintptr_t>(pp) & 7) == 0 && reinterpret_cast<uintptr_t>(pp) > 0x10000) {
-            const auto& p = *pp;
-            v[0] = p.width; v[1] = p.height; v[2] = p.latitude; v[3] = p.longitude; v[4] = p.zoom; v[5] = p.bearing; v[6] = p.pitch; v[7] = p.fieldOfView;
-            for (int i = 0; i < 16; i++) v[8 + i] = p.projectionMatrix[i];
-        }
+        v[0] = p.width; v[1] = p.height; v[2] = p.latitude; v[3] = p.longitude; v[4] = p.zoom; v[5] = p.bearing; v[6] = p.pitch; v[7] = p.fieldOfView;
+        for (int i = 0; i < 16; i++) v[8 + i] = p.projectionMatrix[i];
         e->SetDoubleArrayRegion(buf, 0, 24, v);
         e->CallVoidMethod(obj, onRender, buf);
         if (e->ExceptionCheck()) { e->ExceptionDescribe(); e->ExceptionClear(); }
     }
+    // (the graphics context was destroyed: MapLibre calls initialize again afterwards, not deinitialize)
+    void contextLost() override { call(onLost); }
     void deinitialize() override { call(onDeinit); }
 
 private:
