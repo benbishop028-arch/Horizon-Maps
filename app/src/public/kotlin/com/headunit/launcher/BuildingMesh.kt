@@ -9,9 +9,56 @@ package com.headunit.launcher
 object BuildingMesh {
 
     /** One building (or building part): its outline rings in tile units (outer first, then courtyards), height and base in metres. */
-    class Bld(val rings: List<IntArray>, val height: Double, val base: Double)
+    class Bld(val rings: List<IntArray>, val height: Double, val base: Double, val colour: Int = -1)
 
-    /** Bytes per corner in [Mesh.verts]: position (3 x 16-bit, in units of [Q] metres), normal (3 x 8-bit), height colour, light gradient, tone. */
+    /**
+     * The building colours (0: none, the map's own colour by height). A building's colour comes from the map data where it has one
+     * (the nearest of these), otherwise a guess from its size: houses (1 to 5) brick and cream, mid-rise (6 to 9) brick, stone and
+     * concrete, towers (10 to 12) glass and concrete. 13 to 15 only for colours from the map data.
+     */
+    val PALETTE = intArrayOf(0x000000,
+        0xC9987C, 0xD9C3A5, 0xB87F63, 0xE0D6C4, 0xBFB5A8,
+        0xB8725A, 0xC9BBA2, 0xA9A8A4, 0xC2A58E,
+        0x9FB4C4, 0xB8B8B4, 0x8E9AA6,
+        0xA0603C, 0xE6DCC8, 0x5C646C)
+
+    /** The nearest palette colour (1 to 15) to [rgb]. */
+    fun nearest(rgb: Int): Int {
+        var best = 1; var bd = Int.MAX_VALUE
+        for (i in 1 until PALETTE.size) {
+            val p = PALETTE[i]
+            val dr = (p shr 16 and 255) - (rgb shr 16 and 255); val dg = (p shr 8 and 255) - (rgb shr 8 and 255); val db = (p and 255) - (rgb and 255)
+            val d = 2 * dr * dr + 4 * dg * dg + 3 * db * db
+            if (d < bd) { bd = d; best = i }
+        }
+        return best
+    }
+
+    /** The map data's colour ("#rrggbb" or "#rgb"), or -1. */
+    fun parseColour(v: Any?): Int {
+        val t = (v as? String)?.trim() ?: return -1
+        if (!t.startsWith("#")) return -1
+        return try {
+            when (t.length) {
+                7 -> t.substring(1).toInt(16)
+                4 -> { val r = t.substring(1, 2).toInt(16); val g = t.substring(2, 3).toInt(16); val b = t.substring(3, 4).toInt(16); (r * 17 shl 16) or (g * 17 shl 8) or (b * 17) }
+                else -> -1
+            }
+        } catch (e: NumberFormatException) { -1 }
+    }
+
+    /** The palette colour for a building: from the map data's colour, else guessed from its height, size and [tone] (a number 0 to 255 from its place). */
+    fun colourIndex(colour: Int, top: Double, area: Double, tone: Int): Int {
+        if (colour >= 0) return nearest(colour)
+        val k = (tone * 31) ushr 3
+        return when {
+            top < 11.0 && area < 300.0 -> 1 + k % 5
+            top < 28.0 -> 6 + k % 4
+            else -> 10 + k % 3
+        }
+    }
+
+    /** Bytes per corner in [Mesh.verts]: position (3 x 16-bit, in units of [Q] metres), normal (3 x 8-bit), height colour, light gradient, colour and tone. */
     const val STRIDE = 12
     const val Q = 0.05
 
@@ -72,7 +119,7 @@ object BuildingMesh {
             }
         }
         if (name != "building") return null
-        val kH = keys.indexOf("render_height"); val kB = keys.indexOf("render_min_height"); val kHide = keys.indexOf("hide_3d")
+        val kH = keys.indexOf("render_height"); val kB = keys.indexOf("render_min_height"); val kHide = keys.indexOf("hide_3d"); val kC = keys.indexOf("colour")
         val out = ArrayList<Bld>(feats.size)
         for (fp in feats) {
             var type = 0; var tags: Pb? = null; var geom: Pb? = null
@@ -86,7 +133,7 @@ object BuildingMesh {
                 }
             }
             if (type != 3 || geom == null) continue
-            var h = 5.0; var base = 0.0; var hide = false
+            var h = 5.0; var base = 0.0; var hide = false; var colour = -1
             if (tags != null) while (tags.more()) {
                 val k = tags.varint().toInt(); if (!tags.more()) break
                 val v = values.getOrNull(tags.varint().toInt())
@@ -94,13 +141,14 @@ object BuildingMesh {
                     kH -> (v as? Number)?.let { h = it.toDouble() }
                     kB -> (v as? Number)?.let { base = it.toDouble() }
                     kHide -> hide = v == true
+                    kC -> colour = parseColour(v)
                 }
             }
             if (hide) continue
             // (houses and shops with the map data's default height: about two storeys, as Mapbox draws them)
             if (h >= 4.5 && h <= 6.5 && base == 0.0) h = 6.5
             if (h <= base) continue
-            for (poly in polygons(geom)) out.add(Bld(poly, h, base))
+            for (poly in polygons(geom)) out.add(Bld(poly, h, base, colour))
         }
         return Pair(out, extent)
     }
@@ -238,7 +286,9 @@ object BuildingMesh {
             if (skip(rings[0])) continue
             val top = b.height; val base = b.base
             val hc = (Math.min(top, 150.0) / 150.0 * 255).toInt()
-            val tone = ((rings[0][0] * 7.31 + rings[0][1] * 3.17).let { Math.abs(it * 1000.0).toLong() } % 256).toInt()
+            val tone0 = ((rings[0][0] * 7.31 + rings[0][1] * 3.17).let { Math.abs(it * 1000.0).toLong() } % 256).toInt()
+            // (the last byte: the colour (high four bits) and a small shade of its own (low four bits), so a street isn't one flat colour)
+            val tone = (colourIndex(b.colour, top, Math.abs(areaD(rings[0])), tone0) shl 4) or (tone0 and 15)
             val gTop = grad(1.0 + base, top); val gBot = grad(base, top)
             // (a building cut by the tile's edge goes on in the next tile: no rounding or rounded top there, so the two halves meet)
             var cut = false
@@ -247,8 +297,8 @@ object BuildingMesh {
             var minEdge = Double.MAX_VALUE
             // (measured on the walls as mapped, not on the corners' own short cuts)
             for (r in rings) for (i in 0 until r.size / 2) { val j = (i + 1) % (r.size / 2); val d = Math.hypot(r[2 * j] - r[2 * i], r[2 * j + 1] - r[2 * i + 1]); if (d > 0.5) minEdge = Math.min(minEdge, d) }
-            // (the roof edge only just softened, as Mapbox's: more made houses look like soft blobs)
-            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.45, Math.min(0.08 * (top - base), 0.08 * minEdge)))
+            // (the roof edge rounded as much as the upright corners, as Mapbox's)
+            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.12 * (top - base), 0.12 * minEdge)))
             val shadeW = if (base > 0.0 || simple) 0.0 else Math.min(4.0, Math.max(1.5, 0.25 * top))
             val total = ents.sumOf { it.size / 4 }
             if (total * K > 65000) continue   // (a single enormous outline: left to the map)
