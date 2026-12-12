@@ -1,0 +1,356 @@
+package com.headunit.launcher
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The shapes of the lane markings on the MapLibre test map, worked out from OpenStreetMap's roads (no Android here: [LaneLines] does the
+ * fetching, saving and handing to the map). Roads are joined into long lines, their bends rounded off, a change in the number of lanes
+ * widened or narrowed gradually, and slip roads narrowed where they peel off a main road or join one.
+ */
+object LaneShapes {
+    /** The most lane lines a road gets (8 lanes). */
+    const val MAX_DIVIDERS = 7
+
+    /** A road from OpenStreetMap: [pts] lon, lat pairs, in its direction of travel for a one-way road. */
+    class Way(val id: Long, val highway: String, val lanes: Int?, val oneway: Boolean, val pts: DoubleArray)
+
+    /** Where a road's lines sit, in metres to the right of its direction: its full width, its two edge lines and the lines between its lanes. */
+    class Lines(val width: Double, val edges: DoubleArray, val dividers: DoubleArray) {
+        /** Every line across it, left edge first and right edge last. */
+        fun all(): DoubleArray = doubleArrayOf(edges[0]) + dividers + doubleArrayOf(edges[1])
+    }
+
+    /** A piece to draw: [link] a slip road, [width] metres, [lines] every line across it (left edge first, right edge last), [pts] lon, lat pairs. */
+    class Piece(val link: Boolean, val width: Double, val lines: DoubleArray, val pts: DoubleArray)
+
+    /**
+     * The lines for a road: [highway] its kind, [lanes] its lane count (null: not mapped), [oneway] one carriageway of a dual road or a
+     * one-way road, [leftHand] traffic drives on the left (the hard shoulder is then on the left of a motorway). Null when it gets none:
+     * no lane count (slip roads are taken as one lane) or a single-lane road both ways.
+     */
+    fun linesFor(highway: String, lanes: Int?, oneway: Boolean, leftHand: Boolean): Lines? {
+        val link = highway.endsWith("_link")
+        val n = (lanes ?: if (link) 1 else return null).coerceIn(1, MAX_DIVIDERS + 1)
+        val lw = if (highway.startsWith("motorway") || highway.startsWith("trunk")) 3.6 else 3.3
+        if (oneway) {
+            // a hard shoulder on the near side of a motorway (not its slip roads); a narrow margin elsewhere
+            val shoulder = if (highway == "motorway") 3.3 else 0.5
+            val far = 0.5
+            val w = n * lw + shoulder + far
+            val a = -w / 2 + (if (leftHand) shoulder else far)
+            return Lines(w, doubleArrayOf(a, a + n * lw), DoubleArray(n - 1) { a + (it + 1) * lw })
+        }
+        if (n < 2) return null
+        val w = n * lw + 1.0
+        val a = -n * lw / 2
+        return Lines(w, doubleArrayOf(a, -a), DoubleArray(n - 1) { a + (it + 1) * lw })
+    }
+
+    /**
+     * Whether traffic drives on the left round here (roughly: Britain and Ireland, Japan, Australia and New Zealand, southern Africa, the
+     * Indian subcontinent, Indonesia, Malaysia and Singapore). Only which side a motorway's hard shoulder is drawn on depends on it.
+     */
+    fun leftHand(lat: Double, lon: Double): Boolean = when {
+        // (Britain and Ireland, not the French coast across the Channel)
+        lat in 49.8..61.0 && lon in -11.0..2.0 -> !(lat < 50.6 && lon > -1.0) && !(lat < 51.05 && lon > 1.45)
+        // (Japan, not Korea or Russia's coast)
+        lat in 30.0..46.0 && lon in 129.3..146.0 -> !(lat > 42.5 && lon < 139.5)
+        lat in -48.0..-9.0 && lon in 112.0..179.0 -> true
+        lat in -35.0..-15.0 && lon in 16.0..41.0 -> true
+        lat in 5.0..36.0 && lon in 67.0..92.0 -> true
+        lat in -11.0..7.0 && lon in 95.0..120.0 -> true
+        else -> false
+    }
+
+    /** The roads OpenStreetMap's servers gave back (with their shapes), turned the way traffic goes on one-way roads; tunnels left out. */
+    fun waysFrom(elements: JSONArray): List<Way> {
+        val out = ArrayList<Way>()
+        for (i in 0 until elements.length()) {
+            val e = elements.optJSONObject(i) ?: continue
+            val tags = e.optJSONObject("tags") ?: continue
+            val geom = e.optJSONArray("geometry") ?: continue
+            if (geom.length() < 2) continue
+            // (not roads in tunnels, which the map doesn't show)
+            if (tags.has("tunnel") && tags.optString("tunnel") != "no") continue
+            val hw = tags.optString("highway")
+            val lanes = tags.optString("lanes").substringBefore(';').trim().toIntOrNull()
+            val ow = tags.optString("oneway")
+            val reversed = ow == "-1"
+            val oneway = ow == "yes" || ow == "1" || ow == "true" || reversed || tags.optString("junction") == "roundabout" ||
+                (ow != "no" && (hw == "motorway" || hw.endsWith("_link")))
+            val n = geom.length()
+            val pts = DoubleArray(2 * n)
+            var bad = false
+            for (j in 0 until n) {
+                val p = geom.optJSONObject(if (reversed) n - 1 - j else j)
+                if (p == null) { bad = true; break }
+                pts[2 * j] = p.optDouble("lon"); pts[2 * j + 1] = p.optDouble("lat")
+            }
+            // (a broken point: the road is left out)
+            if (bad) continue
+            out += Way(e.optLong("id"), hw, lanes, oneway, pts)
+        }
+        return out
+    }
+
+    /** A road's points as one number (a point shared by two roads has the same number in both). */
+    private fun key(lon: Double, lat: Double): Long = (Math.round(lat * 1e6) + 90_000_000L) * 400_000_000L + (Math.round(lon * 1e6) + 180_000_000L)
+
+    private class Chain(val link: Boolean, val lines: DoubleArray, val width: Double, var pts: DoubleArray) {
+        val start get() = key(pts[0], pts[1])
+        val end get() = key(pts[pts.size - 2], pts[pts.size - 1])
+    }
+
+    /** The pieces to draw for [ways]: joined, smoothed and tapered (see the class notes). [leftHand]: traffic drives on the left. */
+    fun pieces(ways: List<Way>, leftHand: Boolean): List<Piece> {
+        // each road with its lines
+        val roads = ArrayList<Chain>()
+        val mainNodes = HashSet<Long>()
+        for (w in ways) {
+            val l = linesFor(w.highway, w.lanes, w.oneway, leftHand) ?: continue
+            if (w.pts.size < 4) continue
+            val link = w.highway.endsWith("_link")
+            roads += Chain(link, l.all(), l.width, w.pts)
+            if (!link) for (i in 0 until w.pts.size / 2) mainNodes += key(w.pts[2 * i], w.pts[2 * i + 1])
+        }
+        val chains = join(roads)
+        for (c in chains) c.pts = smooth(c.pts)
+        // where each chain starts and ends (to find a lane count changing from one to the next)
+        val starts = HashMap<Long, MutableList<Chain>>(); val ends = HashMap<Long, MutableList<Chain>>()
+        for (c in chains) { starts.getOrPut(c.start) { ArrayList(1) } += c; ends.getOrPut(c.end) { ArrayList(1) } += c }
+        val out = ArrayList<Piece>()
+        for (c in chains) {
+            val total = length(c.pts)
+            var from = 0.0; var to = total
+            if (c.link) {
+                // a slip road narrowed where it peels off a main road (its start on the main road) and where it joins one
+                val taper = Math.min(60.0, total * 0.4)
+                if (c.start in mainNodes && taper > 5.0) { steps(c, 0.0, taper, 6) { f -> scaled(c, 0.15 + 0.85 * f) }.let { out += it }; from = taper }
+                if (c.end in mainNodes && taper > 5.0 && total - taper > from) { steps(c, total - taper, total, 6) { f -> scaled(c, 1.0 - 0.85 * f) }.let { out += it }; to = total - taper }
+            } else {
+                // a main road whose number of lanes changes from the road before it: widened or narrowed over its first 80 m
+                val prev = ends[c.start]?.singleOrNull()
+                if (prev != null && !prev.link && starts[c.start]?.size == 1 && !(prev.lines contentEquals c.lines)) {
+                    val taper = Math.min(80.0, total * 0.6)
+                    if (taper > 5.0) {
+                        val (a, b) = pad(prev.lines, c.lines, leftHand)
+                        out += steps(c, 0.0, taper, 8) { f -> Piece(false, prev.width + (c.width - prev.width) * f, DoubleArray(a.size) { a[it] + (b[it] - a[it]) * f }, DoubleArray(0)) }
+                        from = taper
+                    }
+                }
+            }
+            if (to - from > 0.5) out += Piece(c.link, c.width, c.lines, if (from == 0.0 && to == total) c.pts else cut(c.pts, from, to))
+        }
+        return out
+    }
+
+    /** Roads joined end to start into long lines where nothing else meets them there and they have the same lanes. */
+    private fun join(roads: List<Chain>): List<Chain> {
+        val starts = HashMap<Long, MutableList<Int>>(); val ends = HashMap<Long, MutableList<Int>>()
+        roads.forEachIndexed { i, c -> starts.getOrPut(c.start) { ArrayList(1) } += i; ends.getOrPut(c.end) { ArrayList(1) } += i }
+        fun same(a: Chain, b: Chain) = a.link == b.link && a.lines contentEquals b.lines
+        fun next(i: Int): Int? {
+            val c = roads[i]
+            val n = starts[c.end]?.singleOrNull() ?: return null
+            return if (n != i && ends[c.end]?.size == 1 && same(c, roads[n])) n else null
+        }
+        fun prev(i: Int): Int? {
+            val c = roads[i]
+            val p = ends[c.start]?.singleOrNull() ?: return null
+            return if (p != i && starts[c.start]?.size == 1 && same(roads[p], c)) p else null
+        }
+        val used = BooleanArray(roads.size)
+        val out = ArrayList<Chain>()
+        for (i in roads.indices) {
+            if (used[i]) continue
+            // back to the first road of the line (a loop stops where it started)
+            var head = i; var guard = 0
+            while (guard++ < roads.size) { val p = prev(head) ?: break; if (p == i || used[p]) break; head = p }
+            val parts = ArrayList<DoubleArray>()
+            var cur: Int? = head
+            while (cur != null && !used[cur]) { used[cur] = true; parts += roads[cur].pts; cur = next(cur) }
+            var size = parts[0].size; for (k in 1 until parts.size) size += parts[k].size - 2
+            val pts = DoubleArray(size)
+            var at = 0
+            parts.forEachIndexed { k, p -> val s = if (k == 0) 0 else 2; System.arraycopy(p, s, pts, at, p.size - s); at += p.size - s }
+            out += Chain(roads[head].link, roads[head].lines, roads[head].width, pts)
+        }
+        return out
+    }
+
+    private const val M_LAT = 110_540.0
+    private fun mLon(lat: Double) = 111_320.0 * Math.cos(Math.toRadians(lat))
+
+    /** A line's length in metres. */
+    fun length(pts: DoubleArray): Double {
+        var d = 0.0
+        for (i in 1 until pts.size / 2) d += dist(pts, i - 1, i)
+        return d
+    }
+    private fun dist(p: DoubleArray, i: Int, j: Int): Double {
+        val ml = mLon(p[2 * i + 1])
+        return Math.hypot((p[2 * j] - p[2 * i]) * ml, (p[2 * j + 1] - p[2 * i + 1]) * M_LAT)
+    }
+
+    /**
+     * Bends rounded off: each corner (turning more than a couple of degrees) cut into two points a little way along its sides (at most 12 m),
+     * three times over, so a bend becomes a smooth curve; the ends stay where they are (where roads meet).
+     */
+    fun smooth(pts: DoubleArray): DoubleArray {
+        var p = pts
+        repeat(3) {
+            val n = p.size / 2
+            if (n < 3) return p
+            val out = DoubleArray(2 * (2 * n)); var k = 0
+            fun put(x: Double, y: Double) { out[k++] = x; out[k++] = y }
+            put(p[0], p[1])
+            for (i in 1 until n - 1) {
+                val ml = mLon(p[2 * i + 1])
+                val ax = (p[2 * i - 2] - p[2 * i]) * ml; val ay = (p[2 * i - 1] - p[2 * i + 1]) * M_LAT
+                val bx = (p[2 * i + 2] - p[2 * i]) * ml; val by = (p[2 * i + 3] - p[2 * i + 1]) * M_LAT
+                val la = Math.hypot(ax, ay); val lb = Math.hypot(bx, by)
+                if (la < 0.01 || lb < 0.01) { put(p[2 * i], p[2 * i + 1]); continue }
+                // (the turn: 180 degrees between the two sides is straight on)
+                val cos = (ax * bx + ay * by) / (la * lb)
+                if (cos < -0.9994) { put(p[2 * i], p[2 * i + 1]); continue }
+                val ta = Math.min(0.25 * la, 12.0) / la; val tb = Math.min(0.25 * lb, 12.0) / lb
+                put(p[2 * i] + (p[2 * i - 2] - p[2 * i]) * ta, p[2 * i + 1] + (p[2 * i - 1] - p[2 * i + 1]) * ta)
+                put(p[2 * i] + (p[2 * i + 2] - p[2 * i]) * tb, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * tb)
+            }
+            put(p[2 * n - 2], p[2 * n - 1])
+            p = out.copyOf(k)
+        }
+        return p
+    }
+
+    /** The part of a line from [d0] to [d1] metres along it. */
+    fun cut(pts: DoubleArray, d0: Double, d1: Double): DoubleArray {
+        val out = ArrayList<Double>()
+        var at = 0.0
+        val n = pts.size / 2
+        for (i in 1 until n) {
+            val len = dist(pts, i - 1, i)
+            val s = at; val e = at + len
+            if (e >= d0 && s <= d1 && len > 0.0) {
+                if (out.isEmpty()) { val f = ((d0 - s) / len).coerceIn(0.0, 1.0); out += lerp(pts, i - 1, i, f).toList() }
+                if (e <= d1) out += listOf(pts[2 * i], pts[2 * i + 1])
+                else { val f = ((d1 - s) / len).coerceIn(0.0, 1.0); out += lerp(pts, i - 1, i, f).toList(); break }
+            }
+            at = e
+            if (at > d1) break
+        }
+        if (out.size < 4) return DoubleArray(0)
+        return out.toDoubleArray()
+    }
+    private fun lerp(p: DoubleArray, i: Int, j: Int, f: Double) = doubleArrayOf(p[2 * i] + (p[2 * j] - p[2 * i]) * f, p[2 * i + 1] + (p[2 * j + 1] - p[2 * i + 1]) * f)
+
+    /** [n] short pieces from [d0] to [d1] metres along [c], each with the look [look] gives for how far along the stretch it is (0 to 1). */
+    private fun steps(c: Chain, d0: Double, d1: Double, n: Int, look: (Double) -> Piece): List<Piece> {
+        val out = ArrayList<Piece>(n)
+        for (i in 0 until n) {
+            val pts = cut(c.pts, d0 + (d1 - d0) * i / n, d0 + (d1 - d0) * (i + 1) / n)
+            if (pts.isEmpty()) continue
+            val l = look((i + 0.5) / n)
+            out += Piece(c.link, l.width, l.lines, pts)
+        }
+        return out
+    }
+    private fun scaled(c: Chain, s: Double) = Piece(c.link, c.width * s, DoubleArray(c.lines.size) { c.lines[it] * s }, DoubleArray(0))
+
+    /**
+     * The lines of two roads made the same count, so one can turn into the other: the road with fewer gets its extra lines starting at
+     * its near-side edge (where a lane is usually added or dropped: the left where traffic drives on the left).
+     */
+    fun pad(a: DoubleArray, b: DoubleArray, leftHand: Boolean): Pair<DoubleArray, DoubleArray> {
+        fun grow(x: DoubleArray, n: Int): DoubleArray {
+            if (x.size >= n) return x
+            val extra = n - x.size
+            return if (leftHand) doubleArrayOf(x[0]) + DoubleArray(extra) { x[0] } + x.copyOfRange(1, x.size)
+            else x.copyOfRange(0, x.size - 1) + DoubleArray(extra) { x[x.size - 1] } + doubleArrayOf(x[x.size - 1])
+        }
+        val n = Math.max(a.size, b.size)
+        return grow(a, n) to grow(b, n)
+    }
+
+    /** Metres to the map's line units (pixels) at zoom 15, here. */
+    private fun perMetre15(lat: Double) = 512.0 * 32768.0 / (40075016.686 * Math.cos(Math.toRadians(lat)))
+
+    /** The pieces as map data (a GeoJSON collection): widths and line places in the map's units at zoom 15 (the layers scale them with the zoom). */
+    fun geoJson(pieces: List<Piece>, lat: Double): String {
+        val k = perMetre15(lat)
+        val feats = JSONArray()
+        for (p in pieces) {
+            val coords = JSONArray()
+            for (i in 0 until p.pts.size / 2) coords.put(JSONArray().put(p.pts[2 * i]).put(p.pts[2 * i + 1]))
+            val props = JSONObject().put("l", if (p.link) 1 else 0).put("w", p.width * k).put("e1", p.lines[0] * k).put("e2", p.lines[p.lines.size - 1] * k)
+            for (d in 1 until p.lines.size - 1) props.put("d$d", p.lines[d] * k)
+            feats.put(JSONObject().put("type", "Feature").put("properties", props)
+                .put("geometry", JSONObject().put("type", "LineString").put("coordinates", coords)))
+        }
+        return JSONObject().put("type", "FeatureCollection").put("features", feats).toString()
+    }
+
+    /**
+     * The map layers for the lanes (to go just under the buildings, over the map's own roads): the road as wide as its lanes, the edge
+     * lines and the lines between the lanes, slip roads first so a main road is drawn over where one leaves it. They fade in from zoom
+     * 15.3 to 15.8, as Mapbox's do; further out the roads look as before.
+     */
+    fun layers(source: String, dark: Boolean): List<JSONObject> {
+        fun a(vararg v: Any): JSONArray = JSONArray().apply { v.forEach { put(it) } }
+        // a width or offset in metres (kept as pixels at zoom 15 in the data), doubling with each zoom step
+        fun metres(key: String) = a("interpolate", a("exponential", 2), a("zoom"), 15, a("get", key), 22, a("*", a("get", key), 128))
+        // painted lines: a little wider than real ones (about 15 cm), so they show on a phone screen
+        fun paint(w15: Double) = a("interpolate", a("exponential", 2), a("zoom"), 15, w15, 17, w15 * 1.6, 19, w15 * 4.0, 22, w15 * 32.0)
+        val fade = a("interpolate", a("linear"), a("zoom"), 15.3, 0, 15.8, 1)
+        val surface = if (dark) "#6B7184" else "#B4B9C6"
+        val line = if (dark) "rgba(232,236,244,0.85)" else "#FFFFFF"
+        val out = ArrayList<JSONObject>()
+        fun layer(id: String, paint: JSONObject, layout: JSONObject, filter: JSONArray) =
+            JSONObject().put("id", id).put("type", "line").put("source", source).put("minzoom", 15.3)
+                .put("layout", layout).put("paint", paint.put("line-opacity", fade)).put("filter", filter)
+        for (g in intArrayOf(1, 0)) {
+            val grp = a("==", a("get", "l"), g)
+            out += layer("lanes-$g-road", JSONObject().put("line-color", surface).put("line-width", metres("w")),
+                JSONObject().put("line-join", "round").put("line-cap", "round"), grp)
+            for (e in arrayOf("e1", "e2")) out += layer("lanes-$g-$e",
+                JSONObject().put("line-color", line).put("line-width", paint(0.75)).put("line-offset", metres(e)), JSONObject().put("line-join", "round"), grp)
+            // (dashes about 3 m long with 6 m gaps; the pattern is in line widths)
+            for (d in 1..MAX_DIVIDERS) out += layer("lanes-$g-d$d",
+                JSONObject().put("line-color", line).put("line-width", paint(0.6)).put("line-offset", metres("d$d")).put("line-dasharray", a(9, 18)),
+                JSONObject().put("line-join", "round"), a("all", grp, a("has", "d$d")))
+        }
+        return out
+    }
+
+    /** Roads saved on the device, one per line: id, kind, lanes (-1: none), one-way (1/0), then lon,lat pairs. */
+    fun save(ways: List<Way>): String {
+        val sb = StringBuilder()
+        for (w in ways) {
+            sb.append(w.id).append('|').append(w.highway).append('|').append(w.lanes ?: -1).append('|').append(if (w.oneway) 1 else 0).append('|')
+            for (i in 0 until w.pts.size / 2) {
+                if (i > 0) sb.append(';')
+                sb.append(String.format(java.util.Locale.US, "%.6f,%.6f", w.pts[2 * i], w.pts[2 * i + 1]))
+            }
+            sb.append('\n')
+        }
+        return sb.toString()
+    }
+
+    /** The roads [save] wrote (a broken line is skipped). */
+    fun load(text: String): List<Way> {
+        val out = ArrayList<Way>()
+        for (line in text.lineSequence()) {
+            val f = line.split('|')
+            if (f.size != 5) continue
+            val ps = f[4].split(';')
+            val pts = DoubleArray(2 * ps.size)
+            var ok = ps.size >= 2
+            ps.forEachIndexed { i, s -> val c = s.split(','); val x = c.getOrNull(0)?.toDoubleOrNull(); val y = c.getOrNull(1)?.toDoubleOrNull(); if (x == null || y == null) ok = false else { pts[2 * i] = x; pts[2 * i + 1] = y } }
+            val id = f[0].toLongOrNull()
+            if (!ok || id == null) continue
+            out += Way(id, f[1], f[2].toIntOrNull()?.takeIf { it > 0 }, f[3] == "1", pts)
+        }
+        return out
+    }
+}

@@ -1,0 +1,132 @@
+package com.headunit.launcher
+
+import android.content.Context
+
+/**
+ * Lane markings for the MapLibre test map: motorways, dual carriageways and other big roads drawn as wide as their lanes, with dashed
+ * lines between the lanes and solid lines along the edges, as Mapbox's map has close in (the shapes: [LaneShapes]). The map's own tiles
+ * don't say how many lanes a road has, so the lane counts come from OpenStreetMap (through the same free servers as the speed limits).
+ *
+ * The world is split into squares about 2 km across. The square the map is over and the eight round it are kept ready: from the
+ * device's own copy when it has one (saved for 30 days, so places you have been show their lanes at once, even without a signal),
+ * otherwise fetched in the background, the middle square first and the rest together. Moving on only fetches the new squares.
+ */
+object LaneLines {
+    const val SOURCE = "lanes"
+    private const val SQ_LAT = 0.02
+    private const val SQ_LON = 0.03
+    private const val KEEP_MS = 30L * 24 * 3600_000L
+
+    private val work = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "lanes").apply { priority = Thread.NORM_PRIORITY - 1 } }
+    /** The squares in memory (the newest 20), by name. */
+    private val squares = object : LinkedHashMap<String, List<LaneShapes.Way>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<LaneShapes.Way>>?) = size > 20
+    }
+    @Volatile private var busy = false
+    @Volatile private var pending: DoubleArray? = null
+    @Volatile private var shown = ""
+    @Volatile private var nextTry = 0L
+    @Volatile private var failures = 0
+    @Volatile private var lastAsk = 0L
+    @Volatile private var lastSquare = ""
+    /** The newest lane data (null until the first), kept for when the map changes its colours and is set up again. */
+    @Volatile var data: String? = null; private set
+    /** What the lane markings did last, for the test screen's status box. */
+    @Volatile var note = ""; private set
+
+    private fun sq(lat: Double, lon: Double) = intArrayOf(Math.floor(lat / SQ_LAT).toInt(), Math.floor(lon / SQ_LON).toInt())
+    private fun name(a: Int, b: Int) = "${a}_$b"
+    private fun file(ctx: Context, n: String) = java.io.File(java.io.File(ctx.cacheDir, "lanes"), "$n.txt")
+
+    /**
+     * Called as the map moves and when it stops: gets the lanes ready round [lat], [lon] from zoom 13 (before they show), and hands the
+     * map data to [onReady] (on the lanes thread) each time more is ready. Cheap to call often: it only works when the map has moved
+     * into another square (or a failed fetch is due another try), and while the map moves at most every 1.5 s.
+     */
+    fun want(ctx: Context, lat: Double, lon: Double, zoom: Double, moving: Boolean, onReady: (String) -> Unit) {
+        if (zoom < 13.0) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (moving && now - lastAsk < 1500L) return
+        lastAsk = now
+        val s = sq(lat, lon); val here = name(s[0], s[1])
+        if (busy) { pending = doubleArrayOf(lat, lon); return }
+        if (here == lastSquare && (failures == 0 || now < nextTry)) return
+        busy = true; lastSquare = here
+        val app = ctx.applicationContext
+        work.execute {
+            try { round(app, lat, lon, onReady) } catch (e: Throwable) { note = "lanes: ${e.javaClass.simpleName}" }
+            finally {
+                busy = false
+                pending?.let { p -> pending = null; want(app, p[0], p[1], 15.0, false, onReady) }
+            }
+        }
+    }
+
+    private fun round(ctx: Context, lat: Double, lon: Double, onReady: (String) -> Unit) {
+        val s = sq(lat, lon)
+        // the middle square first, then the eight round it
+        val need = ArrayList<IntArray>(9)
+        need += s
+        for (da in -1..1) for (db in -1..1) if (da != 0 || db != 0) need += intArrayOf(s[0] + da, s[1] + db)
+        val names = need.map { name(it[0], it[1]) }
+        fun has(n: String) = synchronized(squares) { squares.containsKey(n) }
+        // from the device's own copy first
+        var fromDisk = 0
+        for (n in names) if (!has(n)) {
+            val f = file(ctx, n)
+            if (f.exists() && System.currentTimeMillis() - f.lastModified() < KEEP_MS) {
+                try { val w = LaneShapes.load(f.readText()); synchronized(squares) { squares[n] = w }; fromDisk++ } catch (e: Exception) { }
+            }
+        }
+        fun show() {
+            val sig = names.filter { has(it) }.joinToString(",")
+            if (sig.isEmpty() || sig == shown) return
+            val seen = HashSet<Long>()
+            val ways = ArrayList<LaneShapes.Way>()
+            for (n in names) synchronized(squares) { squares[n] }?.forEach { if (seen.add(it.id)) ways += it }
+            val j = LaneShapes.geoJson(LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon)), lat)
+            data = j; shown = sig
+            onReady(j)
+        }
+        show()
+        // then fetch what's missing (not again soon after a failure)
+        val missing = need.filter { !has(name(it[0], it[1])) }
+        if (missing.isEmpty()) { failures = 0; note = "lanes: ready" + (if (fromDisk > 0) " ($fromDisk squares from the device's copy)" else ""); return }
+        if (android.os.SystemClock.elapsedRealtime() < nextTry) return
+        val mid = missing.filter { it[0] == s[0] && it[1] == s[1] }
+        val groups = listOf(mid, missing - mid.toSet())
+        for (g in groups) {
+            if (g.isEmpty()) continue
+            try {
+                fetch(ctx, g)
+                failures = 0
+                show()
+                note = "lanes: ready"
+            } catch (e: Exception) {
+                failures++
+                nextTry = android.os.SystemClock.elapsedRealtime() + 30_000L * Math.min(failures, 6)
+                note = "lanes: not loaded (${e.javaClass.simpleName}); trying again in ${30 * Math.min(failures, 6)} s"
+                return
+            }
+        }
+    }
+
+    /** Fetches the roads of the squares [g] in one go, splits them into their squares (by where each road starts) and saves them. */
+    private fun fetch(ctx: Context, g: List<IntArray>) {
+        val s = g.minOf { it[0] } * SQ_LAT; val w = g.minOf { it[1] } * SQ_LON
+        val n = (g.maxOf { it[0] } + 1) * SQ_LAT; val e = (g.maxOf { it[1] } + 1) * SQ_LON
+        val bb = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
+        // (slip roads always; main roads only with a lane count, as the others are drawn as before)
+        val q = "[out:json][timeout:25][bbox:$bb];(way[\"highway\"~\"^(motorway|motorway_link|trunk_link)$\"];" +
+            "way[\"highway\"~\"^(trunk|primary|primary_link)$\"][\"lanes\"];);out geom qt;"
+        val ways = LaneShapes.waysFrom(Overpass.query(q, readMs = 30000, tries = 2))
+        val by = HashMap<String, MutableList<LaneShapes.Way>>()
+        for (x in g) by[name(x[0], x[1])] = ArrayList()
+        for (wy in ways) { val k = sq(wy.pts[1], wy.pts[0]); by[name(k[0], k[1])]?.add(wy) }
+        java.io.File(ctx.cacheDir, "lanes").mkdirs()
+        for ((k, list) in by) {
+            synchronized(squares) { squares[k] = list }
+            try { file(ctx, k).writeText(LaneShapes.save(list)) } catch (e: Exception) { }
+        }
+    }
+}

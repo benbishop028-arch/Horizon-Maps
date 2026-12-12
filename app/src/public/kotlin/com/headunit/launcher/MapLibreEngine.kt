@@ -396,6 +396,8 @@ object MapLibreEngine {
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
+            // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads
+            if (l.optString("id") == "building") for (x in LaneShapes.layers(LaneLines.SOURCE, dark)) out.put(x)
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
                 l.put("minzoom", 14.0)
@@ -421,6 +423,8 @@ object MapLibreEngine {
             out.put(l)
         }
         j.put("layers", out)
+        j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson")
+            .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         j.getJSONObject("sources").put("scenery", JSONObject().put("type", "geojson")
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         val get = { k: String -> org.json.JSONArray().put("get").put(k) }
@@ -442,7 +446,7 @@ object MapLibreEngine {
         val listed = remember { intArrayOf(0) }
         lateinit var overlay: LandmarkLayer
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
-        val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
+        val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (LaneLines.note.isNotEmpty()) "\n" + LaneLines.note else "") + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
@@ -527,6 +531,9 @@ object MapLibreEngine {
                 val t = map.cameraPosition.target
                 try { lastStatus += "; " + hideUnderLandmarks(ctx, st, t?.latitude ?: lat, t?.longitude ?: lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                 try { lastStatus += "; " + addPins(ctx, st, dk) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
+                // (the lanes already fetched, on a new style: handed over here rather than written into the style, as the map reads them
+                // in the background and a big city's lanes would have been read on the main thread)
+                try { LaneLines.data?.let { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
                 // (the test switches, again on a new style: the map's own 3D buildings shown or hidden)
                 switchHook?.invoke()
                 // (the list of landmarks on the unit is worked out in the background; the badges and hidden blocks follow when it's ready)
@@ -617,7 +624,14 @@ object MapLibreEngine {
                         }
                     }
                 }
-                map.addOnCameraMoveListener { follow() }
+                // the lane markings: got ready round the map from zoom 13 as it moves (often from the device's own copy), handed to the map
+                // as each part is ready
+                val lanesReady = { data: String ->
+                    main.post { map.getStyle { st -> try { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(data) } catch (e: Throwable) { lastStatus = "lanes: ${e.javaClass.simpleName}" } } }
+                    Unit
+                }
+                val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t -> LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady) } }; Unit }
+                map.addOnCameraMoveListener { follow(); lanes(true) }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
                 // you could see), and dropped if it moves again first
                 var idleToken = 0
@@ -634,6 +648,7 @@ object MapLibreEngine {
                         val t = map.cameraPosition.target
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                     }
+                    lanes(false)
                     later(1100L) { onStatus(line()) }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {

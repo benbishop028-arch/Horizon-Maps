@@ -1,0 +1,147 @@
+package com.headunit.launcher
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LaneLinesTest {
+    private fun lines(l: LaneShapes.Lines?): LaneShapes.Lines { assertNotNull(l); return l!! }
+    // (a straight road heading north from [lat0], [n] points [step] metres apart, at lon [lon])
+    private fun north(lat0: Double, n: Int, step: Double, lon: Double = -0.5) = DoubleArray(2 * n) { if (it % 2 == 0) lon else lat0 + (it / 2) * step / 110_540.0 }
+
+    @Test
+    fun aThreeLaneMotorwayInBritainHasItsHardShoulderOnTheLeft() {
+        val l = lines(LaneShapes.linesFor("motorway", 3, oneway = true, leftHand = true))
+        assertEquals(3 * 3.6 + 3.3 + 0.5, l.width, 1e-9)
+        assertEquals(2, l.dividers.size)
+        assertEquals(-l.width / 2 + 3.3, l.edges[0], 1e-9)
+        assertEquals(l.width / 2 - 0.5, l.edges[1], 1e-9)
+        assertEquals(l.edges[0] + 3.6, l.dividers[0], 1e-9)
+    }
+
+    @Test
+    fun onTheRightTheShoulderSwapsSides() {
+        val l = lines(LaneShapes.linesFor("motorway", 2, oneway = true, leftHand = false))
+        assertEquals(l.width / 2 - 3.3, l.edges[1], 1e-9)
+    }
+
+    @Test
+    fun slipRoadsAreOneLaneWithoutACount() {
+        assertEquals(0, lines(LaneShapes.linesFor("motorway_link", null, oneway = true, leftHand = true)).dividers.size)
+    }
+
+    @Test
+    fun roadsWithoutALaneCountKeepTheirLook() {
+        assertNull(LaneShapes.linesFor("trunk", null, oneway = true, leftHand = true))
+        assertNull(LaneShapes.linesFor("primary", 1, oneway = false, leftHand = true))
+    }
+
+    @Test
+    fun aTwoWayRoadIsCentredWithItsMiddleLine() {
+        val l = lines(LaneShapes.linesFor("primary", 2, oneway = false, leftHand = true))
+        assertEquals(0.0, l.dividers[0], 1e-9)
+        assertEquals(-l.edges[0], l.edges[1], 1e-9)
+    }
+
+    @Test
+    fun manyLanesAreCapped() {
+        assertEquals(LaneShapes.MAX_DIVIDERS, lines(LaneShapes.linesFor("motorway", 12, oneway = true, leftHand = true)).dividers.size)
+    }
+
+    @Test
+    fun drivingSide() {
+        assertTrue(LaneShapes.leftHand(51.5, -0.1))
+        assertTrue(LaneShapes.leftHand(50.8, -0.1))
+        assertFalse(LaneShapes.leftHand(50.95, 1.85))
+        assertFalse(LaneShapes.leftHand(48.85, 2.35))
+        assertFalse(LaneShapes.leftHand(40.7, -74.0))
+        assertFalse(LaneShapes.leftHand(35.1, 129.0))
+    }
+
+    @Test
+    fun piecesOfOneRoadAreJoinedIntoOneLine() {
+        val all = north(51.4, 30, 20.0)
+        val a = LaneShapes.Way(1, "motorway", 3, true, all.copyOfRange(0, 20))
+        val b = LaneShapes.Way(2, "motorway", 3, true, all.copyOfRange(18, 40))
+        val c = LaneShapes.Way(3, "motorway", 3, true, all.copyOfRange(38, 60))
+        // (given out of order)
+        val p = LaneShapes.pieces(listOf(c, a, b), true)
+        assertEquals(1, p.size)
+        assertEquals(29 * 20.0, LaneShapes.length(p[0].pts), 0.5)
+    }
+
+    @Test
+    fun aRoadThatSplitsIsNotJoinedAcrossTheSplit() {
+        val all = north(51.4, 20, 20.0)
+        val a = LaneShapes.Way(1, "motorway", 3, true, all.copyOfRange(0, 20))
+        val b = LaneShapes.Way(2, "motorway", 3, true, all.copyOfRange(18, 40))
+        // (another road leaving where a ends)
+        val c = LaneShapes.Way(3, "motorway", 3, true, doubleArrayOf(all[18], all[19], all[18] + 0.002, all[19] + 0.002))
+        assertEquals(3, LaneShapes.pieces(listOf(a, b, c), true).size)
+    }
+
+    @Test
+    fun bendsAreRoundedButTheEndsStay() {
+        // a right-angle corner
+        val p = doubleArrayOf(0.0, 51.0, 0.0, 51.001, 0.0015, 51.001)
+        val s = LaneShapes.smooth(p)
+        assertTrue(s.size > p.size)
+        assertEquals(p[0], s[0], 0.0); assertEquals(p[1], s[1], 0.0)
+        assertEquals(p[4], s[s.size - 2], 0.0); assertEquals(p[5], s[s.size - 1], 0.0)
+        // the corner itself is cut off
+        for (i in 0 until s.size / 2) assertFalse(s[2 * i] == 0.0 && s[2 * i + 1] == 51.001)
+        // (a straight road is left alone)
+        val st = north(51.0, 5, 30.0)
+        assertArrayEquals(st, LaneShapes.smooth(st), 0.0)
+    }
+
+    @Test
+    fun aLaneCountChangeIsTaperedOverAbout80Metres() {
+        val all = north(51.4, 21, 20.0)
+        val a = LaneShapes.Way(1, "motorway", 3, true, all.copyOfRange(0, 22))
+        val b = LaneShapes.Way(2, "motorway", 4, true, all.copyOfRange(20, 42))
+        val p = LaneShapes.pieces(listOf(a, b), true)
+        // the 3-lane road, 8 steps getting wider, then the rest of the 4-lane road
+        assertEquals(10, p.size)
+        val w3 = lines(LaneShapes.linesFor("motorway", 3, true, true)).width
+        val w4 = lines(LaneShapes.linesFor("motorway", 4, true, true)).width
+        val steps = p.filter { it.width > w3 + 1e-6 && it.width < w4 - 1e-6 }
+        assertEquals(8, steps.size)
+        assertTrue(steps.zipWithNext().all { (x, y) -> y.width > x.width })
+        assertEquals(80.0, steps.sumOf { LaneShapes.length(it.pts) }, 1.0)
+        // every step has the 4-lane road's count of lines
+        assertTrue(steps.all { it.lines.size == 5 })
+    }
+
+    @Test
+    fun aSlipRoadNarrowsWhereItLeavesTheMainRoad() {
+        val main = north(51.4, 20, 20.0)
+        val start = 10
+        val link = DoubleArray(2 * 12) { if (it % 2 == 0) main[2 * start] + (it / 2) * 15.0 / 69_600.0 else main[2 * start + 1] + (it / 2) * 15.0 / 110_540.0 }
+        val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "motorway", 3, true, main), LaneShapes.Way(2, "motorway_link", null, true, link)), true)
+        val slip = p.filter { it.link }
+        val full = lines(LaneShapes.linesFor("motorway_link", null, true, true)).width
+        assertTrue(slip.first().width < full * 0.3)
+        assertEquals(full, slip.last().width, 1e-9)
+    }
+
+    @Test
+    fun savedRoadsComeBackTheSame() {
+        val w = listOf(LaneShapes.Way(42, "trunk", 2, true, north(51.4, 3, 10.0)), LaneShapes.Way(7, "motorway_link", null, true, north(51.5, 2, 10.0)))
+        val back = LaneShapes.load(LaneShapes.save(w) + "broken line\n")
+        assertEquals(2, back.size)
+        assertEquals(42L, back[0].id); assertEquals(2, back[0].lanes); assertTrue(back[0].oneway)
+        assertNull(back[1].lanes)
+        assertArrayEquals(w[0].pts, back[0].pts, 1e-6)
+    }
+
+    @Test
+    fun cutTakesThePartAlong() {
+        val p = north(51.0, 11, 10.0)
+        assertEquals(30.0, LaneShapes.length(LaneShapes.cut(p, 25.0, 55.0)), 0.01)
+    }
+}
