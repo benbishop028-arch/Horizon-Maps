@@ -50,21 +50,23 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     // (read once, when the screen opens: the position changes all the time, and the screen must not redraw with it)
     val start = remember { engine.fix?.pos }
     val (lat, lon) = remember { MapLibreEngine.startFor(ctx, start?.lat ?: 51.5074, start?.lon ?: -0.1278) }
-    // the light: the one chosen, or for Automatic the app's own day and night with dawn and dusk from the real sun (checked once a
-    // minute; the map itself only switches between its day and night colours when night starts or ends)
+    // the light: the one chosen, or for Automatic the app's own day and night with dawn and dusk from the real sun; either way it comes
+    // from where the sun (or at night the moon) really is over the map. Worked out again once a minute, as the sun moves (the map itself
+    // only switches between its day and night colours when dusk or night starts or ends)
     val appDark = c.bg.luminance() < 0.4f
     val choice = MapLibreTest.light
-    val sunLat = start?.lat ?: lat; val sunLon = start?.lon ?: lon
-    var mode by remember { mutableStateOf(MapLight.resolve(choice, appDark, sunLat, sunLon, System.currentTimeMillis())) }
+    val moon = remember { engine.prefs.b(com.headunit.launcher.PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()) }
+    fun lightFor(m: String, now: Long) = MapLight.withRealLight(MapLight.look(m, moon), m, choice == MapLight.AUTO, lat, lon, now)
+    var mode by remember { mutableStateOf(MapLight.resolve(choice, appDark, lat, lon, System.currentTimeMillis())) }
+    var light by remember { mutableStateOf(lightFor(mode, System.currentTimeMillis())) }
     androidx.compose.runtime.LaunchedEffect(choice, appDark) {
         while (true) {
-            mode = MapLight.resolve(choice, appDark, sunLat, sunLon, System.currentTimeMillis())
-            if (choice != MapLight.AUTO) break
+            val now = System.currentTimeMillis()
+            val m = MapLight.resolve(choice, appDark, lat, lon, now)
+            mode = m; light = lightFor(m, now)
             kotlinx.coroutines.delay(60_000L)
         }
     }
-    val moon = remember { engine.prefs.b(com.headunit.launcher.PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()) }
-    val light = remember(mode) { MapLight.look(mode, moon) }
     val dark = MapLight.darkMap(mode)
     val style = remember(dark) { OsmStyle.json(dark) }
     var status by remember { mutableStateOf("") }
@@ -100,15 +102,17 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
                     var b by remember { mutableStateOf(MapLibreEngine.showBuildings) }
                     var t by remember { mutableStateOf(MapLibreEngine.showTrees) }
                     var l by remember { mutableStateOf(MapLibreEngine.showLandmarks) }
-                    androidx.compose.foundation.layout.Row(Modifier.padding(vertical = 6.dp)) {
+                    var sh by remember { mutableStateOf(MapLibreEngine.showShadows) }
+                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                         for ((label, on, flip) in listOf(
                             Triple(L.t("3D buildings"), b) { b = !b },
                             Triple(L.t("Trees"), t) { t = !t },
                             Triple(L.t("3D landmarks"), l) { l = !l },
+                            Triple(L.t("Shadows"), sh) { sh = !sh },
                         )) {
                             Box(
                                 Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).background(if (on) c.accent else c.bg)
-                                    .clickable { flip(); MapLibreEngine.setShow(b, t, l) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .clickable { flip(); MapLibreEngine.setShow(b, t, l); MapLibreEngine.setShadows(sh) }.padding(horizontal = 10.dp, vertical = 6.dp),
                             ) { Text((if (on) "✓ " else "") + label, color = if (on && c.accent.luminance() < 0.6f) Color.White else c.text, fontSize = 12.sp) }
                         }
                     }

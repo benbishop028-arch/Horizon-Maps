@@ -66,6 +66,9 @@ object MapLibreEngine {
     @Volatile var showBuildings = true; private set
     @Volatile var showTrees = true; private set
     @Volatile var showLandmarks = true; private set
+    /** Real shadows from the sun or moon (on by default on a strong phone or head unit: they draw the city a second time). */
+    @Volatile var showShadows = DeviceClass.strong(); private set
+    fun setShadows(on: Boolean) { if (on != showShadows) { showShadows = on; switchHook?.invoke() } }
     @Volatile private var switchHook: (() -> Unit)? = null
     fun setShow(buildings: Boolean, trees: Boolean, landmarks: Boolean) {
         showBuildings = buildings; showTrees = trees; showLandmarks = landmarks
@@ -440,7 +443,7 @@ object MapLibreEngine {
         lateinit var overlay: LandmarkLayer
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
         val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
-        overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } } }
+        overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
         LaunchedEffect(dark) { overlay.setLook(dark, landmarkTint(dark)); overlay.setBuildingColours(if (dark) NIGHT_BUILDING else DAY_BUILDING) }
@@ -657,7 +660,7 @@ object MapLibreEngine {
         DisposableEffect(Unit) {
             switchHook = {
                 main.post {
-                    overlay.showTrees = showTrees; overlay.showLandmarks = showLandmarks; overlay.showBuildings = showBuildings
+                    overlay.showTrees = showTrees; overlay.showLandmarks = showLandmarks; overlay.showBuildings = showBuildings; overlay.showShadows = showShadows
                     overlay.onBuildings?.invoke()
                     view.getMapAsync { map ->
                         map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings) "visible" else "none")) } catch (e: Throwable) { } }

@@ -7,6 +7,9 @@ import androidx.compose.ui.Modifier
 object MapLibreEngine {
     const val COMPILED_IN = false
     @Volatile var lastStatus = ""
+    val showBuildings = false; val showTrees = false; val showLandmarks = false; val showShadows = false
+    fun setShow(buildings: Boolean, trees: Boolean, landmarks: Boolean) { }
+    fun setShadows(on: Boolean) { }
 
     fun startFor(ctx: android.content.Context, lat: Double, lon: Double): Pair<Double, Double> = Pair(lat, lon)
 

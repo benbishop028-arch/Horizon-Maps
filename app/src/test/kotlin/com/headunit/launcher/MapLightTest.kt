@@ -39,6 +39,28 @@ class MapLightTest {
     }
 
     @Test
+    fun theNoonSunComesFromTheSouth() {
+        // 21 June 2026, 12:00 UTC, London: the sun is due south, about 62 degrees up
+        val l = MapLight.withRealLight(MapLight.look(MapLight.DAY, false), MapLight.DAY, true, 51.5, -0.1, 1782043200000L)
+        assertTrue(l[MapLight.AZIMUTH] in 165f..195f)
+        assertEquals(28f, l[MapLight.POLAR], 1f)
+    }
+
+    @Test
+    fun onlyDuskHasWarmLandmarks() {
+        assertEquals(1f, MapLight.look(MapLight.DUSK, false)[MapLight.WARM], 0f)
+        for (m in listOf(MapLight.DAY, MapLight.DAWN, MapLight.NIGHT)) assertEquals(0f, MapLight.look(m, true)[MapLight.WARM], 0f)
+    }
+
+    @Test
+    fun shadowsEveryNight() {
+        // (even with no moon in the sky: 1 January 2026, 12:00 UTC)
+        val l = MapLight.withRealLight(MapLight.look(MapLight.NIGHT, false), MapLight.NIGHT, true, 51.5, -0.1, 1767268800000L)
+        assertTrue(l[MapLight.SHADOW] > 0f)
+        assertTrue(MapLight.look(MapLight.DAY, false)[MapLight.SHADOW] > 0f)
+    }
+
+    @Test
     fun moonlightTintsOnlyTheNight() {
         assertEquals(MapLight.look(MapLight.DAY, false).toList(), MapLight.look(MapLight.DAY, true).toList())
         assertTrue(MapLight.look(MapLight.NIGHT, true)[MapLight.SUN + 2] > 1f)

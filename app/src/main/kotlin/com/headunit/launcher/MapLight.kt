@@ -9,27 +9,30 @@ object MapLight {
     val choices = listOf(AUTO, DAY, DAWN, DUSK, NIGHT)
 
     /** Places in a look: how far towards night (0 to 1), the light's colour on lit sides and on sides turned away (red, green, blue
-     * multipliers), its angle from straight up and its direction (degrees, the same numbers as the map's building light), the haze colour,
-     * the colour at the top of the sky, how many stars show (0 to 1), and a tint laid over the ground (red, green, blue, strength). */
+     * multipliers), its angle from straight up and the compass direction it comes from (degrees, 0 north, clockwise), the haze colour,
+     * the colour at the top of the sky, how many stars show (0 to 1), a tint laid over the ground (red, green, blue, strength), how far the
+     * landmarks take the warm stone and golden floodlights of dusk (0: the cool grey night look), and how dark the shadows are (0: none). */
     const val NIGHTNESS = 0; const val SUN = 1; const val SHADE = 4; const val POLAR = 7; const val AZIMUTH = 8
-    const val HAZE = 9; const val SKY = 12; const val STARS = 15; const val TINT = 16; const val SIZE = 20
+    const val HAZE = 9; const val SKY = 12; const val STARS = 15; const val TINT = 16; const val WARM = 20; const val SHADOW = 21; const val SIZE = 22
 
     private fun c(hex: Int) = floatArrayOf((hex shr 16 and 255) / 255f, (hex shr 8 and 255) / 255f, (hex and 255) / 255f)
-    private fun look(night: Float, sun: FloatArray, shade: FloatArray, polar: Float, az: Float, haze: FloatArray, sky: FloatArray, stars: Float, tint: FloatArray, tintA: Float) =
-        floatArrayOf(night) + sun + shade + floatArrayOf(polar, az) + haze + sky + floatArrayOf(stars) + tint + floatArrayOf(tintA)
+    private fun look(night: Float, sun: FloatArray, shade: FloatArray, polar: Float, az: Float, haze: FloatArray, sky: FloatArray, stars: Float, tint: FloatArray, tintA: Float, warm: Float, shadow: Float) =
+        floatArrayOf(night) + sun + shade + floatArrayOf(polar, az) + haze + sky + floatArrayOf(stars) + tint + floatArrayOf(tintA, warm, shadow)
 
     // (day: exactly the look the test map had before, so nothing changes by day)
-    private val dayLook = look(0f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 48f, 215f, floatArrayOf(0.85f, 0.87f, 0.90f), floatArrayOf(0.74f, 0.77f, 0.83f), 0f, c(0x000000), 0f)
+    private val dayLook = look(0f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 48f, 215f, floatArrayOf(0.85f, 0.87f, 0.90f), floatArrayOf(0.74f, 0.77f, 0.83f), 0f, c(0x000000), 0f, 0f, 0.40f)
     // dawn (Mapbox has none to copy): the day map with a low golden light on the sunny sides and a soft cool blue in the shade, a clear
     // blue sky turning gold at the horizon, and only a faint warm wash over the ground (more made it all look washed out)
-    private val dawnLook = look(0f, floatArrayOf(1.06f, 0.94f, 0.84f), floatArrayOf(0.86f, 0.88f, 0.97f), 66f, 200f, c(0xE6D3C8), c(0x7E95C9), 0f, c(0xF6CBAA), 0.08f)
+    private val dawnLook = look(0f, floatArrayOf(1.06f, 0.94f, 0.84f), floatArrayOf(0.86f, 0.88f, 0.97f), 66f, 200f, c(0xE6D3C8), c(0x7E95C9), 0f, c(0xF6CBAA), 0.08f, 0f, 0.36f)
     // dusk, as Mapbox's: the night map under a dark starry sky with a soft warm glow at the horizon, buildings a light mauve-grey (only a
     // little warmer on the lit side: more red made them brown), landmarks a warm tan with their floodlights coming on, and a very faint
     // mauve wash over the ground
-    private val duskLook = look(0.8f, floatArrayOf(1.36f, 1.22f, 1.24f), floatArrayOf(1.16f, 1.10f, 1.20f), 75f, 215f, c(0x5E5664), c(0x121833), 0.8f, c(0x5E5470), 0.06f)
+    private val duskLook = look(0.8f, floatArrayOf(1.36f, 1.22f, 1.24f), floatArrayOf(1.16f, 1.10f, 1.20f), 75f, 215f, c(0x5E5664), c(0x121833), 0.8f, c(0x5E5470), 0.06f, 1f, 0.28f)
     // night, as Mapbox's: a near-black blue sky with bright stars over a warm grey-brown glow at the horizon (the city's lights), with a
     // pale blue moonlight on the lit sides when Moonlight at night is on
-    private val nightLook = look(1f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 60f, 200f, c(0x4A4549), c(0x0C1122), 1f, c(0x000000), 0f)
+    // (landmarks keep the cool grey night look with their floodlights; soft shadows every night, from the moon when it's up, otherwise
+    // from a light low in the south-west)
+    private val nightLook = look(1f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 60f, 215f, c(0x4A4549), c(0x0C1122), 1f, c(0x000000), 0f, 0f, 0.2f)
     private val moonSun = floatArrayOf(0.94f, 0.98f, 1.08f)
 
     /** The look for [mode] (one of DAY, DAWN, DUSK, NIGHT); [moon]: Moonlight at night is on. A new list each time. */
@@ -38,6 +41,26 @@ object MapLight {
         DUSK -> duskLook.copyOf()
         NIGHT -> nightLook.copyOf().also { if (moon) System.arraycopy(moonSun, 0, it, SUN, 3) }
         else -> dayLook.copyOf()
+    }
+
+    /**
+     * [look] with its light coming from where the sun really is now (the moon at night: where it is when it's up, otherwise low in the
+     * south-west, as on the Mapbox map), so the lit sides and the shadows match the real time of day. For Automatic [real] the height is
+     * the real one too (kept between 8 and 62 degrees up, so walls are never lit flat on or shadows endlessly long); a light chosen by hand
+     * keeps its own height (a low dusk light even at noon). Changes [look] and gives it back.
+     */
+    fun withRealLight(look: FloatArray, mode: String, real: Boolean, lat: Double, lon: Double, nowMs: Long): FloatArray {
+        try {
+            if (mode == NIGHT) {
+                val (az, elev, _) = Sun.moon(lat, lon, nowMs)
+                if (elev > 5.0) { look[AZIMUTH] = az.toFloat(); look[POLAR] = (90.0 - elev.coerceIn(15.0, 62.0)).toFloat() }
+            } else {
+                val (az, elev) = Sun.position(lat, lon, nowMs)
+                look[AZIMUTH] = az.toFloat()
+                if (real) look[POLAR] = (90.0 - elev.coerceIn(8.0, 62.0)).toFloat()
+            }
+        } catch (e: Throwable) { }
+        return look
     }
 
     /**
