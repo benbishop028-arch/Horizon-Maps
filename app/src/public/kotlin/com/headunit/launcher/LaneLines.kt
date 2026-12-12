@@ -31,12 +31,18 @@ object LaneLines {
     @Volatile private var lastSquare = ""
     /** The newest lane data (null until the first), kept for when the map changes its colours and is set up again. */
     @Volatile var data: String? = null; private set
+    @Volatile private var counts = ""
+    /** How many lane pieces the map is drawing in view (looked up when it stops), for the status box. */
+    @Volatile var drawn = -1
     /** What the lane markings did last, for the test screen's status box. */
     @Volatile var note = ""; private set
 
     private fun sq(lat: Double, lon: Double) = intArrayOf(Math.floor(lat / SQ_LAT).toInt(), Math.floor(lon / SQ_LON).toInt())
     private fun name(a: Int, b: Int) = "${a}_$b"
-    private fun file(ctx: Context, n: String) = java.io.File(java.io.File(ctx.cacheDir, "lanes"), "$n.txt")
+    // (a new folder name whenever saved lanes from an older version can't be trusted: the first lane version saved empty squares)
+    private const val DIR = "lanes2"
+    private fun file(ctx: Context, n: String) = java.io.File(java.io.File(ctx.cacheDir, DIR), "$n.txt")
+    @Volatile private var oldGone = false
 
     /**
      * Called as the map moves and when it stops: gets the lanes ready round [lat], [lon] from zoom 13 (before they show), and hands the
@@ -70,6 +76,8 @@ object LaneLines {
         for (da in -1..1) for (db in -1..1) if (da != 0 || db != 0) need += intArrayOf(s[0] + da, s[1] + db)
         val names = need.map { name(it[0], it[1]) }
         fun has(n: String) = synchronized(squares) { squares.containsKey(n) }
+        // (the older version's saved lanes, once)
+        if (!oldGone) { oldGone = true; try { java.io.File(ctx.cacheDir, "lanes").deleteRecursively() } catch (e: Exception) { } }
         // from the device's own copy first
         var fromDisk = 0
         for (n in names) if (!has(n)) {
@@ -84,14 +92,16 @@ object LaneLines {
             val seen = HashSet<Long>()
             val ways = ArrayList<LaneShapes.Way>()
             for (n in names) synchronized(squares) { squares[n] }?.forEach { if (seen.add(it.id)) ways += it }
-            val j = LaneShapes.geoJson(LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon)), lat)
+            val pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon))
+            val j = LaneShapes.geoJson(pieces, lat)
             data = j; shown = sig
+            counts = "${ways.size} roads, ${pieces.size} pieces, ${sig.count { it == ',' } + 1} of 9 squares"
             onReady(j)
         }
         show()
         // then fetch what's missing (not again soon after a failure)
         val missing = need.filter { !has(name(it[0], it[1])) }
-        if (missing.isEmpty()) { failures = 0; note = "lanes: ready" + (if (fromDisk > 0) " ($fromDisk squares from the device's copy)" else ""); return }
+        if (missing.isEmpty()) { failures = 0; note = "lanes: ready, $counts" + (if (fromDisk > 0) " ($fromDisk squares from the device's copy)" else ""); return }
         if (android.os.SystemClock.elapsedRealtime() < nextTry) return
         val mid = missing.filter { it[0] == s[0] && it[1] == s[1] }
         val groups = listOf(mid, missing - mid.toSet())
@@ -101,7 +111,7 @@ object LaneLines {
                 fetch(ctx, g)
                 failures = 0
                 show()
-                note = "lanes: ready"
+                note = "lanes: ready, $counts"
             } catch (e: Exception) {
                 failures++
                 nextTry = android.os.SystemClock.elapsedRealtime() + 30_000L * Math.min(failures, 6)
@@ -130,7 +140,7 @@ object LaneLines {
             for (i in 0 until wy.pts.size / 2) { val k = sq(wy.pts[2 * i + 1], wy.pts[2 * i]); into += name(k[0], k[1]) }
             for (k in into) by[k]?.add(wy)
         }
-        java.io.File(ctx.cacheDir, "lanes").mkdirs()
+        java.io.File(ctx.cacheDir, DIR).mkdirs()
         for ((k, list) in by) {
             synchronized(squares) { squares[k] = list }
             try { file(ctx, k).writeText(LaneShapes.save(list)) } catch (e: Exception) { }

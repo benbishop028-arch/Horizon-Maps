@@ -456,7 +456,7 @@ object MapLibreEngine {
         val listed = remember { intArrayOf(0) }
         lateinit var overlay: LandmarkLayer
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
-        val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (LaneLines.note.isNotEmpty()) "\n" + LaneLines.note else "") + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
+        val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (LaneLines.note.isNotEmpty()) "\n" + LaneLines.note + (if (LaneLines.drawn >= 0) "; ${LaneLines.drawn} in view" else "") else "") + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
@@ -659,6 +659,8 @@ object MapLibreEngine {
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                     }
                     lanes(false)
+                    // (for the status box: how many lane pieces the map is drawing in view)
+                    later(1200L) { if (map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road").size }
                     later(1100L) { onStatus(line()) }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
