@@ -427,7 +427,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, onStatus: (String) -> Unit) {
         val ctx = LocalContext.current
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
@@ -484,6 +484,54 @@ object MapLibreEngine {
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
         val styleJson = remember(style) { withScenery(style, dark) }
+        // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing
+        val lightShown = remember { arrayOf<FloatArray?>(null) }
+        LaunchedEffect(light) {
+            val l = light ?: return@LaunchedEffect
+            overlay.setLight(l, lightShown[0] != null); lightShown[0] = l
+        }
+        // the style the map has (null until the first is set): a new one (the map switching between its day and night colours) is set on
+        // the same map, and the layers this screen adds are added to it again
+        val styleShown = remember { arrayOf<String?>(null) }
+        // (the newest style and colours, for the map's first style: they may change while the map is still starting)
+        val newest = remember { arrayOf<Any>(styleJson, dark) }
+        newest[0] = styleJson; newest[1] = dark
+        fun loadStyle(map: MapLibreMap, json: String, dk: Boolean) {
+            if (styleShown[0] != null) { pinsSet = ""; smallOn = true; numsOn = true }
+            styleShown[0] = json
+            map.setStyle(Style.Builder().fromJson(json)) { st ->
+                if (styleShown[0] != json) return@setStyle
+                // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
+                lastStatus = "style loaded"
+                // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
+                try {
+                    (st.getLayer("building") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillRoundedCornerDistance(2f))
+                    lastStatus += "; flat outlines rounded"
+                } catch (e: Throwable) { lastStatus += "; flat outlines not rounded: ${e.javaClass.simpleName}" }
+                // the landmarks: a layer of the map's own, just under its first labels (so names and icons stay on top)
+                try {
+                    if (!LandmarkLayer.available) { lastStatus += "; landmark layer missing"; overlay.layerState = "missing (native part not loaded)" }
+                    else {
+                        val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
+                        val cl = org.maplibre.android.style.layers.CustomLayer("landmarks-3d", LandmarkLayer.createHost(overlay))
+                        if (below != null) st.addLayerBelow(cl, below) else st.addLayer(cl)
+                        lastStatus += "; landmarks in the map"; overlay.layerState = "added"
+                    }
+                } catch (e: Throwable) { lastStatus += "; landmark layer failed: ${e.javaClass.simpleName}"; overlay.layerState = "failed: ${e.javaClass.simpleName}" }
+                val t = map.cameraPosition.target
+                try { lastStatus += "; " + hideUnderLandmarks(ctx, st, t?.latitude ?: lat, t?.longitude ?: lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
+                try { lastStatus += "; " + addPins(ctx, st, dk) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
+                // (the test switches, again on a new style: the map's own 3D buildings shown or hidden)
+                switchHook?.invoke()
+                // (the list of landmarks on the unit is worked out in the background; the badges and hidden blocks follow when it's ready)
+                main.post(refresh)
+                onStatus(lastStatus)
+            }
+        }
+        LaunchedEffect(styleJson) {
+            if (styleShown[0] == null || styleShown[0] == styleJson) return@LaunchedEffect
+            view.getMapAsync { map -> loadStyle(map, styleJson, dark) }
+        }
         AndroidView(factory = { c ->
             // two fingers dragged up or down tilt the map. MapLibre's own tilt gesture stops at 60 degrees (and snaps back to it if the map
             // is tilted further), so it is turned off and replaced by this one, which goes to 80 through MapLibre's native part
@@ -585,30 +633,7 @@ object MapLibreEngine {
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
                     override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { noteFrame(frameEncodingTime + frameRenderingTime); follow() }
                 })
-                map.setStyle(Style.Builder().fromJson(styleJson)) { st ->
-                    // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
-                    lastStatus = "style loaded"
-                    // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
-                    try {
-                        (st.getLayer("building") as? org.maplibre.android.style.layers.FillLayer)?.setProperties(PropertyFactory.fillRoundedCornerDistance(2f))
-                        lastStatus += "; flat outlines rounded"
-                    } catch (e: Throwable) { lastStatus += "; flat outlines not rounded: ${e.javaClass.simpleName}" }
-                    // the landmarks: a layer of the map's own, just under its first labels (so names and icons stay on top)
-                    try {
-                        if (!LandmarkLayer.available) { lastStatus += "; landmark layer missing"; overlay.layerState = "missing (native part not loaded)" }
-                        else {
-                            val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
-                            val cl = org.maplibre.android.style.layers.CustomLayer("landmarks-3d", LandmarkLayer.createHost(overlay))
-                            if (below != null) st.addLayerBelow(cl, below) else st.addLayer(cl)
-                            lastStatus += "; landmarks in the map"; overlay.layerState = "added"
-                        }
-                    } catch (e: Throwable) { lastStatus += "; landmark layer failed: ${e.javaClass.simpleName}"; overlay.layerState = "failed: ${e.javaClass.simpleName}" }
-                    try { lastStatus += "; " + hideUnderLandmarks(c, st, lat, lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
-                    try { lastStatus += "; " + addPins(c, st, dark) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
-                    // (the list of landmarks on the unit is worked out in the background; the badges and hidden blocks follow when it's ready)
-                    main.post(refresh)
-                    onStatus(lastStatus)
-                }
+                loadStyle(map, newest[0] as String, newest[1] as Boolean)
             }
             box
         }, modifier = modifier, update = { })

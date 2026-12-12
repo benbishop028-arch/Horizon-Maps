@@ -27,18 +27,22 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import com.headunit.launcher.L
 import com.headunit.launcher.MapLibreEngine
+import com.headunit.launcher.MapLight
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.OsmStyle
 
 /** Whether the MapLibre test screen is open. In memory only, never saved (so a crash can't loop the app back into it). */
 object MapLibreTest {
     var open by mutableStateOf(false)
+    /** The test map's light (Automatic, Day, Dawn, Dusk or Night), kept while the app runs, like the other test switches. */
+    var light by mutableStateOf(MapLight.AUTO)
 }
 
 /**
  * A full-screen test of the free MapLibre engine drawing the app's own OpenStreetMap map, beside the Mapbox one (GitHub edition):
  * just the map, with rounded building corners, trees and a few real 3D landmark models. No search, routes or guidance.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MapLibreSpikeScreen(engine: NavEngine) {
     val ctx = LocalContext.current
@@ -46,12 +50,27 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     // (read once, when the screen opens: the position changes all the time, and the screen must not redraw with it)
     val start = remember { engine.fix?.pos }
     val (lat, lon) = remember { MapLibreEngine.startFor(ctx, start?.lat ?: 51.5074, start?.lon ?: -0.1278) }
-    val dark = remember { c.bg.luminance() < 0.4f }
-    val style = remember { OsmStyle.json(dark) }
+    // the light: the one chosen, or for Automatic the app's own day and night with dawn and dusk from the real sun (checked once a
+    // minute; the map itself only switches between its day and night colours when night starts or ends)
+    val appDark = c.bg.luminance() < 0.4f
+    val choice = MapLibreTest.light
+    val sunLat = start?.lat ?: lat; val sunLon = start?.lon ?: lon
+    var mode by remember { mutableStateOf(MapLight.resolve(choice, appDark, sunLat, sunLon, System.currentTimeMillis())) }
+    androidx.compose.runtime.LaunchedEffect(choice, appDark) {
+        while (true) {
+            mode = MapLight.resolve(choice, appDark, sunLat, sunLon, System.currentTimeMillis())
+            if (choice != MapLight.AUTO) break
+            kotlinx.coroutines.delay(60_000L)
+        }
+    }
+    val moon = remember { engine.prefs.b(com.headunit.launcher.PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()) }
+    val light = remember(mode) { MapLight.look(mode, moon) }
+    val dark = MapLight.darkMap(mode)
+    val style = remember(dark) { OsmStyle.json(dark) }
     var status by remember { mutableStateOf("") }
     // (the trees are drawn by the map's landmark layer, gathered round wherever the map is)
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark) { status = it }
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark, light) { status = it }
         // (tap the box to fold the details away or bring them back; folded by default, as the details cover a lot of the map)
         var showDetails by remember { mutableStateOf(false) }
         Box(
@@ -90,6 +109,23 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
                             Box(
                                 Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).background(if (on) c.accent else c.bg)
                                     .clickable { flip(); MapLibreEngine.setShow(b, t, l) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text((if (on) "✓ " else "") + label, color = if (on && c.accent.luminance() < 0.6f) Color.White else c.text, fontSize = 12.sp) }
+                        }
+                    }
+                    // the light: Automatic, Day, Dawn, Dusk or Night
+                    // (wrapping onto a second line on a narrow phone)
+                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(L.t("Map light"), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
+                        for (id in MapLight.choices) {
+                            val on = choice == id
+                            val label = when (id) {
+                                MapLight.AUTO -> L.t("Automatic"); MapLight.DAY -> L.t("Day"); MapLight.DAWN -> L.t("Dawn")
+                                MapLight.DUSK -> L.t("Dusk"); else -> L.t("Night")
+                            }
+                            Box(
+                                Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).background(if (on) c.accent else c.bg)
+                                    .clickable { MapLibreTest.light = id }.padding(horizontal = 10.dp, vertical = 6.dp),
                             ) { Text((if (on) "✓ " else "") + label, color = if (on && c.accent.luminance() < 0.6f) Color.White else c.text, fontSize = 12.sp) }
                         }
                     }
