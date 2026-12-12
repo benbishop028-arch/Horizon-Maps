@@ -66,8 +66,8 @@ object MapLibreEngine {
     @Volatile var showBuildings = true; private set
     @Volatile var showTrees = true; private set
     @Volatile var showLandmarks = true; private set
-    /** Real shadows from the sun or moon (on by default on a strong phone or head unit: they draw the city a second time). */
-    @Volatile var showShadows = DeviceClass.strong(); private set
+    /** Real shadows from the sun or moon (on by default; they draw the city a second time, but only when it has moved a fair way). */
+    @Volatile var showShadows = true; private set
     fun setShadows(on: Boolean) { if (on != showShadows) { showShadows = on; switchHook?.invoke() } }
     @Volatile private var switchHook: (() -> Unit)? = null
     fun setShow(buildings: Boolean, trees: Boolean, landmarks: Boolean) {
