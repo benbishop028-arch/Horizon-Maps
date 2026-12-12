@@ -1258,10 +1258,61 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glDepthMask(true)
     }
 
+    // ---- no labels in the sky: tilted far back, the map draws the names of streets far beyond the horizon upside down in the sky. The
+    // map's labels are hidden behind anything nearer in the depth buffer (that is why it is cleared after our drawing), so after every
+    // frame the part of the screen above the horizon is marked as nearest of all, in the depth only. Nothing on the ground can be up
+    // there, so no real label is lost (a few pixels above the horizon are left free, for names right on it). ----
+    private var capProg = 0; private var capTried = false; private var cA = 0; private var cHy = 0
+    private val capVs = """
+        attribute vec2 a_pos;
+        void main() { gl_Position = vec4(a_pos, -1.0, 1.0); }
+    """
+    private val capFs = """
+        precision mediump float;
+        uniform float u_hy;
+        void main() { if (gl_FragCoord.y < u_hy) discard; gl_FragColor = vec4(0.0); }
+    """
+    private fun drawCap(tilt: Double) {
+        val H = viewHeightPx; val W = viewWidthPx
+        if (H <= 0 || W <= 0) return
+        // where the horizon falls (as for the sky); nothing to do while it is off the top of the screen
+        val f = (H / 2.0) / Math.tan(0.6435011087932844 / 2)
+        val yTop = H / 2.0 - f * Math.tan(Math.toRadians(90.0 - tilt))
+        val margin = 6.0 * context.resources.displayMetrics.density
+        if (yTop - margin <= 1.0) return
+        if (capProg == 0) {
+            if (capTried) return
+            capTried = true
+            val v = shader(GLES20.GL_VERTEX_SHADER, capVs); val fr = shader(GLES20.GL_FRAGMENT_SHADER, capFs)
+            if (v != 0 && fr != 0) {
+                val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, fr); GLES20.glLinkProgram(p)
+                val ok = IntArray(1); GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
+                if (ok[0] != 0) { cA = GLES20.glGetAttribLocation(p, "a_pos"); cHy = GLES20.glGetUniformLocation(p, "u_hy"); capProg = p }
+                else GLES20.glDeleteProgram(p)
+            }
+            if (v != 0) GLES20.glDeleteShader(v); if (fr != 0) GLES20.glDeleteShader(fr)
+            if (capProg == 0) return
+        }
+        GLES20.glViewport(0, 0, W, H)
+        GLES30.glBindVertexArray(0)
+        GLES20.glDisable(GLES20.GL_STENCIL_TEST); GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_ALWAYS); GLES20.glDepthMask(true); GLES20.glDepthRangef(0f, 1f)
+        GLES20.glColorMask(false, false, false, false)
+        GLES20.glUseProgram(capProg)
+        GLES20.glUniform1f(cHy, (H - yTop + margin).toFloat())
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        GLES20.glEnableVertexAttribArray(cA)
+        GLES20.glVertexAttribPointer(cA, 2, GLES20.GL_FLOAT, false, 8, skyQuad)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GLES20.glDisableVertexAttribArray(cA)
+        GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LESS)
+        GLES20.glUseProgram(0)
+    }
+
     fun nativeInit() {
         initTries++; nInit++; lastTryFrame = frames
         try {
-            prog = 0; skyProg = 0; skyTried = false
+            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false
             for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
             if (v == 0 || f == 0) { if (v != 0) GLES20.glDeleteShader(v); if (f != 0) GLES20.glDeleteShader(f); initState = "shader failed"; return }
@@ -1349,12 +1400,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (bProg != 0) GLES20.glDeleteProgram(bProg)
             // (the sky's too: the layer is removed and added again each time the map switches between its day and night colours)
             if (skyProg != 0) GLES20.glDeleteProgram(skyProg)
+            if (capProg != 0) GLES20.glDeleteProgram(capProg)
             for (mgr in arrayOf(buildings, farBuildings)) {
                 for (t in mgr.tiles.values) freeTile(t)
                 while (true) { val t = mgr.gone.poll() ?: break; freeTile(t) }
             }
         } catch (e: Throwable) { }
-        prog = 0; tProg = 0; sProg = 0; bProg = 0; skyProg = 0; skyTried = false; shadowVbo = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
+        prog = 0; tProg = 0; sProg = 0; bProg = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; shadowVbo = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
     }
 
     /**
@@ -1383,6 +1435,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val at = e.stackTrace.firstOrNull { it.className.contains("headunit") }
             lastEx = e.javaClass.simpleName + ": " + (e.message ?: "").take(60) + (if (at != null) " at ${at.fileName}:${at.lineNumber}" else "")
         }
+        // (after every frame, even one with nothing of ours to draw: no labels above the horizon)
+        if (prog != 0) try { drawCap(cam?.tilt ?: p[6]) } catch (e: Throwable) { skyNote = "cap: ${e.javaClass.simpleName}" }
         val dt = System.nanoTime() - t0
         drawNs = (drawNs * 7 + dt) / 8
         if (frames % 60 == 0) worstNs = dt else if (dt > worstNs) worstNs = dt
