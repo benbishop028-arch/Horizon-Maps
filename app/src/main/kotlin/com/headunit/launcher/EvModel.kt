@@ -155,6 +155,15 @@ object EvModel {
 
     fun parse(text: String): List<Piece> = text.split(';').mapNotNull { piece(it) }
 
+    /** How much the saved pieces cover: how many, and the kilometres driven at about 50, 90 and 130 km/h. */
+    class Learned(val pieces: Int, val km50: Double, val km90: Double, val km130: Double) { val km get() = km50 + km90 + km130 }
+
+    /** What has been learned so far, or null when nothing has. */
+    fun learned(text: String): Learned? {
+        val l = parse(text).takeIf { it.isNotEmpty() } ?: return null
+        return Learned(l.size, l.sumOf { it.d50 }, l.sumOf { it.d90 }, l.sumOf { it.d130 })
+    }
+
     /** [text] (the saved pieces) with [p] added, keeping the last [KEEP]. */
     fun add(text: String, p: Piece): String = (parse(text) + p).takeLast(KEEP).joinToString(";") { it.line() }
 

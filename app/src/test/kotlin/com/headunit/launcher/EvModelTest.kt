@@ -142,4 +142,13 @@ class EvModelTest {
         val e = DoubleArray(101) { if (it < 33) it.toDouble() else if (it < 66) 33.0 else 33.0 + (it - 66) }
         assertEquals(66_000.0, EvModel.reach(e, 100_000.0, 49_500.0, 0.0), 1.0)
     }
+
+    @Test fun learnedCountsPiecesAndKilometres() {
+        assertEquals(null, EvModel.learned(""))
+        assertEquals(null, EvModel.learned("nonsense;1,2"))
+        val l = EvModel.learned("20,10,0,0.5,0,0,0.05;bad;0,40,5,0.6,0,0,0.08")!!
+        assertEquals(2, l.pieces)
+        assertEquals(20.0, l.km50, 1e-9); assertEquals(50.0, l.km90, 1e-9); assertEquals(5.0, l.km130, 1e-9)
+        assertEquals(75.0, l.km, 1e-9)
+    }
 }

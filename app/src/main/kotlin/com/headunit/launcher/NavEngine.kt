@@ -8701,10 +8701,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** On a long trip, finds a good place to fill up around the middle of the route: the cheapest (with Fuel Finder) or the quickest detour. */
     // ---- electric cars: battery estimate ----
     val isEv: Boolean get() = prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
+    /** An electric car whose battery use has been learned from its drives (the trip card says so). */
+    val evHasLearned: Boolean get() = isEv && prefs.s(PreferenceKeys.EV_SAMPLES, "").isNotEmpty()
     /** Usable battery (kWh), from Settings > Fuel (60 if not set). */
-    private fun evBatteryKwh(): Double = (prefs.s(PreferenceKeys.EV_BATTERY_KWH, "").toDoubleOrNull() ?: 60.0).coerceIn(10.0, 200.0)
+    internal fun evBatteryKwh(): Double = (prefs.s(PreferenceKeys.EV_BATTERY_KWH, "").toDoubleOrNull() ?: 60.0).coerceIn(10.0, 200.0)
     /** kWh used per km: from the efficiency in Settings > Fuel (miles per kWh), or a typical 0.18. */
-    private fun evKwhPerKm(): Double = prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.takeIf { it in 1.0..8.0 }?.let { 1.0 / (it * 1.609344) } ?: 0.18
+    internal fun evKwhPerKm(): Double = prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.takeIf { it in 1.0..8.0 }?.let { 1.0 / (it * 1.609344) } ?: 0.18
     /** Roughly how much battery (%) you'll arrive with: the charge you set before the trip, less what's been driven and what's left. */
     /** The battery estimate for the trip card, or null when it's switched off (Settings > Fuel). */
     fun evCardPct(): Int? = if (prefs.b(PreferenceKeys.EV_PCT_CARD, true)) evArrivalPct() else null
@@ -8786,7 +8788,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun evLearnTick(l: Location, cur: LL, speed: Double, now: Long) {
         val prev = pcPos; pcPos = cur
         val soc = CarData.soc
-        if (!isCar || soc == null || !isEv) { evLearner.off(); return }
+        if (!isCar || soc == null || !isEv || !prefs.b(PreferenceKeys.EV_LEARN, true)) { evLearner.off(); return }
         evLearner.tick(soc, now, if (prev != null) Geo.dist(prev, cur) else 0.0, speed,
             if (l.hasAltitude()) l.altitude else Double.NaN, EvModel.coldDeg(Weather.shared?.tempC))
     }

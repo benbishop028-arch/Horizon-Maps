@@ -387,6 +387,10 @@ internal object PreferenceKeys {
     const val CLUSTER_ZOOM = "clusterzoom"
     /** Android Auto: use the car's own GPS (position and direction) when it gives one; off uses only the phone's (on by default). */
     const val CAR_GPS = "cargps"
+    /** Android Auto: use the car's own speed, battery level and position (on by default); off ignores them even when allowed. */
+    const val CAR_DATA = "cardata"
+    /** Android Auto: learn the electric car's battery use from its battery level (on by default, needs car data). */
+    const val EV_LEARN = "evlearn"
     /** The writing on the driver's display (the turn, time left, distance and arrival): -1 smaller, 0 normal (bigger than it was), 1 larger, 2 largest. */
     const val CLUSTER_TEXT = "clustertext"
     /** Where the turn card sits on the driver's display: 0 (top, as it always was) to 100 (bottom) percent of the part the car shows. */

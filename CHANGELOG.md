@@ -4,9 +4,15 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Electric cars: Settings > Fuel & charging now shows what the app has learned about your car from its battery level (on Android Auto), set against the starting figures for town, open road, motorway and cold weather, in the same km or miles per kWh as the efficiency setting, with a button to forget it and a switch to stop it learning. The battery figure on the trip card says "learned" once it is using what your car has taught it. Nothing shows until there is something learned
+
 ### Improved
 - Electric cars: the battery estimate on arrival and the charging stop now allow for motorway speed, cold weather and hills instead of one flat figure, and TomTom's eco route is told the same. On Android Auto it also learns how your car really uses its battery, when the car shares its battery level and car data is allowed. Without that it still adjusts for speed, and for cold and hills when Live weather is switched on, using the Efficiency figure in Settings > Fuel & charging (Efficiency, shown once Electric is chosen) as the start
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
+
+### Fixed
+- Car data: the switch for using the car's speed, battery level and position in Settings > Android Auto can now be switched off again; it could only be allowed before, never turned off. The page also says your car has to support car data (thanks to Penfold64, #666)
 
 ## 1.0.1202 — 7 Dec 2026
 
