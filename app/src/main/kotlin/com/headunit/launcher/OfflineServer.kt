@@ -22,8 +22,12 @@ object OfflineServer {
     @Volatile private var pmFile: File? = null
     private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "offline-tiles").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
+    /** Who is reading from the server: the Mapbox map ("mapbox") and the MapLibre map ("maplibre"). It stops when neither is. */
+    private val users = java.util.Collections.synchronizedSet(HashSet<String>())
+
     /** The offline map's style, with its tiles and fonts served from the pack (starts the server if it isn't running). */
     fun styleJson(ctx: Context, dark: Boolean): String {
+        users.add("mapbox")
         val p = start(ctx)
         val base = org.json.JSONObject(OfflineMap.styleJson(ctx, dark))
         val src = org.json.JSONObject().put("type", "vector")
@@ -35,7 +39,7 @@ object OfflineServer {
     }
 
     @Synchronized
-    private fun start(ctx: Context): Int {
+    private fun open(ctx: Context) {
         val f = OfflineMap.file(ctx)
         // the pack in use changed (another area): read the new file
         if (pmFile?.absolutePath != f.absolutePath || pmFile?.lastModified() != f.lastModified()) {
@@ -43,6 +47,11 @@ object OfflineServer {
             pm = try { PmTiles(f) } catch (e: Exception) { null }
             pmFile = f
         }
+    }
+
+    @Synchronized
+    private fun start(ctx: Context): Int {
+        open(ctx)
         server?.let { if (!it.isClosed) return port }
         val s = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
         server = s; port = s.localPort
@@ -56,9 +65,39 @@ object OfflineServer {
         return port
     }
 
-    /** Stops the server (when the online map is back). */
+    /**
+     * The MapLibre map's own style [style] drawn from the downloaded pack instead of the internet: the pack's map is built from the same
+     * OpenStreetMap data in the same layout, so only where the tiles and label fonts come from changes, and the map looks the same.
+     * Call on a work thread (it may open the pack's file).
+     */
+    fun forMapLibre(ctx: Context, style: String): String {
+        users.add("maplibre")
+        val p = start(ctx)
+        val base = org.json.JSONObject(style)
+        val src = org.json.JSONObject().put("type", "vector")
+            .put("tiles", org.json.JSONArray().put("http://127.0.0.1:$p/t/{z}/{x}/{y}.pbf"))
+            .put("minzoom", 0).put("maxzoom", pm?.maxZoom ?: 14)
+        base.optJSONObject("sources")?.put("omt", src)
+        base.put("glyphs", "http://127.0.0.1:$p/f/{fontstack}/{range}.pbf")
+        // (the online map's icon pictures can't be fetched with no signal; the map's own pins are added by the app itself)
+        base.remove("sprite")
+        return base.toString()
+    }
+
+    /** The MapLibre map is back on the online map. */
+    fun mapLibreDone() { users.remove("maplibre"); if (users.isEmpty()) close() }
+
+    /**
+     * One tile (uncompressed) from the pack in use, or null: the 3D buildings read it from here with no signal. [z], [x], [y] are an
+     * ordinary map tile's address. Call on a work thread.
+     */
+    fun packTile(ctx: Context, z: Int, x: Int, y: Int): ByteArray? = try { open(ctx); pm?.tile(z, x, y) } catch (e: Throwable) { null }
+
+    /** Stops the server (when the online map is back), unless the MapLibre map still reads from it. */
+    fun stop() { users.remove("mapbox"); if (users.isEmpty()) close() }
+
     @Synchronized
-    fun stop() {
+    private fun close() {
         try { server?.close() } catch (e: Exception) { }
         server = null
     }
@@ -110,7 +149,10 @@ object OfflineServer {
                             val stacks = java.net.URLDecoder.decode(parts[0], "UTF-8").split(',').map { it.trim() }
                             val range = parts[1]
                             if (!range.matches(Regex("[0-9]+-[0-9]+\\.pbf"))) null
-                            else stacks.asSequence().map { File(File(fonts, it.replace("/", "")), range) }.firstOrNull { it.isFile && it.canonicalPath.startsWith(fonts.canonicalPath) }?.readBytes()
+                            // (the pack's font folders have no spaces in their names, "NotoSansRegular", where the MapLibre map asks for
+                            // "Noto Sans Regular": both are tried, and the regular font last, so labels always show)
+                            else (stacks.flatMap { val n = it.replace("/", ""); listOf(n, n.replace(" ", "")) } + "NotoSansRegular").asSequence()
+                                .map { File(File(fonts, it), range) }.firstOrNull { it.isFile && it.canonicalPath.startsWith(fonts.canonicalPath) }?.readBytes()
                         } else null
                     }
                     else -> null

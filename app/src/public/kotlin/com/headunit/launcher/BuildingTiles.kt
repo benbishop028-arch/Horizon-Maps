@@ -137,17 +137,23 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     private fun make(t: Tile) {
         val f = file(t)
         if (f.length() > 0) { buildFrom(t, f); return }
-        val url = url() ?: return
+        // (in Offline mode nothing is fetched: the downloaded area's map is read instead)
+        val url = if (Net.offline) null else url()
         if ((failedAt[t.key] ?: 0L) + 60_000L > System.currentTimeMillis()) return
         t.busy = true
         net.execute {
             var ok = false
-            try {
-                val b = fetch(url.replace("{z}", "$Z").replace("{x}", "${t.x}").replace("{y}", "${t.y}"))
+            fun keep(b: ByteArray) {
                 f.parentFile?.mkdirs()
                 val tmp = File(f.path + ".part"); tmp.writeBytes(b); if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            }
+            if (url != null) try {
+                keep(fetch(url.replace("{z}", "$Z").replace("{x}", "${t.x}").replace("{y}", "${t.y}")))
                 ok = true
-            } catch (e: Throwable) { failedAt[t.key] = System.currentTimeMillis(); note = "fetch: ${e.javaClass.simpleName} ${e.message?.take(40) ?: ""}" }
+            } catch (e: Throwable) { note = "fetch: ${e.javaClass.simpleName} ${e.message?.take(40) ?: ""}" }
+            // no signal: the same tile from the downloaded area, where it covers this one (the pack's map has the same buildings)
+            if (!ok) try { OfflineServer.packTile(context, Z, t.x, t.y)?.takeIf { it.isNotEmpty() }?.let { keep(it); ok = true } } catch (e: Throwable) { }
+            if (!ok) failedAt[t.key] = System.currentTimeMillis()
             work.execute { t.busy = false; if (ok && !t.dead) buildFrom(t, f); prune() }
         }
     }

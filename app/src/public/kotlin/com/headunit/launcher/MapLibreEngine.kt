@@ -566,6 +566,21 @@ object MapLibreEngine {
         return j.toString()
     }
 
+    private var cacheSet = false
+    /**
+     * Keeps more of the map seen recently on the device (MapLibre keeps 50 MB by default), so places driven through lately still show
+     * with no signal: 300 MB on faster devices, 150 MB on others. Set once; the oldest pieces go first when it's full.
+     */
+    private fun keepMore(ctx: Context) {
+        if (cacheSet) return
+        cacheSet = true
+        try {
+            val mb = if (DeviceClass.strong()) 300L else 150L
+            org.maplibre.android.offline.OfflineManager.getInstance(ctx.applicationContext).setMaximumAmbientCacheSize(mb * 1024 * 1024,
+                object : org.maplibre.android.offline.OfflineManager.FileSourceCallback { override fun onSuccess() {}; override fun onError(message: String) {} })
+        } catch (e: Throwable) { }
+    }
+
     @Composable
     fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, onStatus: (String) -> Unit) {
         val ctx = LocalContext.current
@@ -576,6 +591,7 @@ object MapLibreEngine {
         val dusk = dark && duskLook
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
+            keepMore(ctx)
             // (on the car screen drawn at the car map's own larger scale, as Mapbox's is there)
             if (pixelRatio > 0f) MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx).pixelRatio(pixelRatio)) else MapView(ctx)
         }

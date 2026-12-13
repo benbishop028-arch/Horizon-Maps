@@ -79,7 +79,31 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val dark = MapLight.darkMap(mode)
     // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
     val dusk = mode == MapLight.DUSK
-    val style = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
+    val online = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
+    // with no signal (or in Offline mode, or with "Downloaded" chosen) the map comes from the downloaded area instead, where it covers
+    // the map: checked every 10 seconds on a work thread, and the style only changes when the answer does
+    val ctx = LocalContext.current
+    val packStyle by androidx.compose.runtime.produceState<String?>(null, online) {
+        var on: Boolean? = null
+        try {
+            while (true) {
+                // (the map's middle is read here, on the main thread; the files are read on a work thread)
+                val at = try { engine.map.center() } catch (e: Throwable) { null }
+                val now = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    try { engine.mapLibrePack(at) } catch (e: Throwable) { false }
+                }
+                if (now != on) {
+                    on = now
+                    value = if (now) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        try { com.headunit.launcher.OfflineServer.forMapLibre(ctx, online) } catch (e: Throwable) { null }
+                    } else null
+                    if (!now) com.headunit.launcher.OfflineServer.mapLibreDone()
+                }
+                kotlinx.coroutines.delay(10_000L)
+            }
+        } finally { if (on == true) com.headunit.launcher.OfflineServer.mapLibreDone() }
+    }
+    val style = packStyle ?: online
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
     MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio) { }
 }

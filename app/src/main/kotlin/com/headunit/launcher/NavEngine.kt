@@ -1453,6 +1453,23 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
+    /**
+     * Whether the MapLibre map draws the downloaded pack's map at [at] (the map's middle): with no signal, in Offline mode, or with
+     * "Downloaded" chosen in Which map to draw, and only where the area in use covers it (elsewhere it carries on with the areas it
+     * has stored). Reads files: call on a work thread.
+     */
+    fun mapLibrePack(at: LL?): Boolean {
+        if (!OfflineMap.installed(ctx) || !OfflineMap.hasFonts(ctx)) return false
+        val use = when {
+            Net.offline -> true
+            else -> when (prefs.s(PreferenceKeys.OFF_MAP, "auto")) { "always" -> true; "never" -> false; else -> !online() }
+        }
+        if (!use) return false
+        val p = at ?: return true
+        val b = OfflineRouter.activeId(ctx)?.let { OfflineRouter.bounds(ctx, it) } ?: return true
+        return p.lat >= b[0] && p.lat <= b[2] && p.lon >= b[1] && p.lon <= b[3]
+    }
+
     private var netWatching = false
     /** Switches between the online and downloaded map by itself when the connection comes or goes. */
     fun watchNetwork() {
