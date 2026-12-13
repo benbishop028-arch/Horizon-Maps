@@ -216,4 +216,60 @@ class LaneLinesTest {
         val back = LaneShapes.load(LaneShapes.save(listOf(LaneShapes.Way(9, "primary", 2, true, north(51.0, 3, 10.0), ref = "A3", name = "Portsmouth Road"))))[0]
         assertEquals("A3", back.ref); assertEquals("Portsmouth Road", back.name)
     }
+
+    // (a straight road heading east from [lon0] at [lat], [n] points [step] metres apart)
+    private fun east(lon0: Double, n: Int, step: Double, lat: Double = 51.0) = DoubleArray(2 * n) { if (it % 2 == 1) lat else lon0 + (it / 2) * step / (111_320.0 * Math.cos(Math.toRadians(lat))) }
+
+    @Test fun aZebraCrossingIsStripesAcrossItsRoad() {
+        val road = north(51.0, 11, 10.0)
+        val ways = listOf(LaneShapes.Way(1, "residential", null, false, road), LaneShapes.Way(-7, "_crossing", null, false, road.copyOfRange(10, 12)))
+        val m = LaneShapes.markings(ways, true).single()
+        assertEquals("z", m.k)
+        // (a usual 5.5 m street: five stripes, each running along the road, about 2.8 m long)
+        assertEquals(5, m.parts.size)
+        val r = m.parts[0]
+        assertEquals(2.8, Math.abs(r[3] - r[1]) * 110_540.0, 0.05)
+    }
+
+    @Test fun aRoadIntoARoundaboutGetsAGiveWayLineOnItsInboundHalf() {
+        val ring = east(-0.5, 5, 10.0)
+        val round = LaneShapes.Way(1, "primary", null, true, ring + ring.copyOfRange(0, 2), round = true)
+        // a two-way road coming up from the south, ending on the roundabout's first point
+        val inc = DoubleArray(12) { if (it % 2 == 0) -0.5 else 51.0 - (5 - it / 2) * 10.0 / 110_540.0 }
+        val ms = LaneShapes.markings(listOf(round, LaneShapes.Way(2, "residential", null, false, inc)), true)
+        val g = ms.single { it.k == "g" }
+        // two dashed lines, both on the left half (driving on the left): west of the road's middle, going north
+        assertEquals(2, g.parts.size)
+        for (part in g.parts) { assertTrue(part[0] < -0.5); assertTrue(part[2] < -0.5) }
+    }
+
+    @Test fun turnArrowsAreDrawnOnEachLaneBeforeTheJunction() {
+        val w = LaneShapes.Way(1, "primary", 2, true, north(51.0, 11, 10.0), turn = "left|through;right")
+        val t = LaneShapes.markings(listOf(w), true).single { it.k == "t" }
+        // two places (the road is 100 m long); per lane a shaft, then per direction a branch and its two head lines
+        assertEquals(2 * ((1 + 3) + (1 + 3 + 3)), t.parts.size)
+        // and kept when saved
+        val back = LaneShapes.load(LaneShapes.save(listOf(w)))[0]
+        assertEquals("left|through;right", back.turn)
+    }
+
+    @Test fun laneLinesStopShortOfAJunction() {
+        val all = north(51.0, 21, 10.0)
+        // a two-lane road, ending where another two lane roads leave it
+        val a = LaneShapes.Way(1, "primary", 2, true, all.copyOfRange(0, 22))
+        val b = LaneShapes.Way(2, "primary", 2, true, all.copyOfRange(20, 42))
+        val c = LaneShapes.Way(3, "primary", 2, true, doubleArrayOf(all[20], all[21], all[20] + 0.001, all[21] + 0.001))
+        val p = LaneShapes.pieces(listOf(a, b, c), true).first { it.alpha == 1.0 && Math.abs(it.pts[it.pts.size - 1] - all[21]) < 1e-9 }
+        assertEquals(LaneShapes.JUNCTION_GAP, p.trimEnd, 1e-9)
+        // (its other end is a loose end, faded out, not a junction)
+        assertEquals(0.0, p.trimStart, 1e-9)
+    }
+
+    @Test fun roundaboutsGetLanesAndCrossingsAreSaved() {
+        val ring = east(-0.5, 5, 10.0)
+        val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "residential", null, true, ring, round = true)), true)
+        assertTrue(p.isNotEmpty())
+        val back = LaneShapes.load(LaneShapes.save(listOf(LaneShapes.Way(-4, "_giveway", null, false, doubleArrayOf(-0.5, 51.0), ref = "forward"))))[0]
+        assertTrue(back.point); assertEquals("forward", back.ref)
+    }
 }

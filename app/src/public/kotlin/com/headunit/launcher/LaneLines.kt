@@ -41,7 +41,7 @@ object LaneLines {
     private fun sq(lat: Double, lon: Double) = intArrayOf(Math.floor(lat / SQ_LAT).toInt(), Math.floor(lon / SQ_LON).toInt())
     private fun name(a: Int, b: Int) = "${a}_$b"
     // (a new folder name whenever saved lanes from an older version can't be trusted: the first lane version saved empty squares)
-    private const val DIR = "lanes4"
+    private const val DIR = "lanes5"
     private fun file(ctx: Context, n: String) = java.io.File(java.io.File(ctx.cacheDir, DIR), "$n.txt")
     @Volatile private var oldGone = false
 
@@ -89,7 +89,7 @@ object LaneLines {
         val names = need.map { name(it[0], it[1]) }
         fun has(n: String) = synchronized(squares) { squares.containsKey(n) }
         // (the older version's saved lanes, once)
-        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2", "lanes3")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
+        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2", "lanes3", "lanes4")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
         // from the device's own copy first
         var fromDisk = 0
         for (n in names) if (!has(n)) {
@@ -104,12 +104,15 @@ object LaneLines {
             val seen = HashSet<Long>()
             val ways = ArrayList<LaneShapes.Way>()
             for (n in names) synchronized(squares) { squares[n] }?.forEach { if (seen.add(it.id)) ways += it }
-            var pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon))
-            var j = LaneShapes.geoJson(pieces, lat)
+            val lh = LaneShapes.leftHand(lat, lon)
+            var pieces = LaneShapes.pieces(ways, lh)
+            // (the road markings: crossings, give-way lines, turn arrows)
+            val marks = try { LaneShapes.markings(ways, lh) } catch (e: Exception) { emptyList() }
+            var j = LaneShapes.geoJson(pieces, lat, marks)
             // (a lot of roads, as in a big city: without the faded ends, which add several pieces each, so the map isn't slowed down)
-            if (j.length > 4_000_000) { pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon), fades = false); j = LaneShapes.geoJson(pieces, lat) }
+            if (j.length > 4_000_000) { pieces = LaneShapes.pieces(ways, lh, fades = false); j = LaneShapes.geoJson(pieces, lat, marks) }
             data = j; shown = sig
-            counts = "${ways.size} roads, ${pieces.size} pieces, ${j.length / 1024} KB, ${sig.count { it == ',' } + 1} of ${names.size} squares"
+            counts = "${ways.count { !it.point }} roads, ${pieces.size} pieces, ${marks.size} markings, ${j.length / 1024} KB, ${sig.count { it == ',' } + 1} of ${names.size} squares"
             onReady(j)
         }
         show()
@@ -151,8 +154,15 @@ object LaneLines {
         // its edge, and the roads came back with gaps)
         // (main roads with no lane count too: a stretch without one takes it from the same road either side, see LaneShapes.guessLanes;
         // with none to take, it isn't drawn)
+        // (smaller roads and their slip roads only with a lane count; roundabouts always. Then the painted crossings and the give-way and stop
+        // lines, with the roads they are on, for the road's direction there)
         val q = "[out:json][timeout:25];(way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary)$\"]($bb);" +
-            "way[\"highway\"=\"primary_link\"][\"lanes\"]($bb););out geom qt;"
+            "way[\"highway\"~\"^(primary_link|secondary|secondary_link|tertiary|tertiary_link)$\"][\"lanes\"]($bb);" +
+            "way[\"junction\"~\"^(roundabout|circular)$\"][\"highway\"~\"^(secondary|tertiary|unclassified|residential)$\"]($bb);)->.r;" +
+            "(node[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|uncontrolled|marked)$\"]($bb);node[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"]($bb);" +
+            "node[\"highway\"~\"^(give_way|stop)$\"]($bb);)->.n;" +
+            "way(bn.n)[\"highway\"~\"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)$\"]->.w;" +
+            "(.r;.w;);out geom qt;.n out qt;"
         val ways = LaneShapes.waysFrom(Overpass.heavyQuery(q, readMs = 30000, tries = 4, urgent = true))
         val by = HashMap<String, MutableList<LaneShapes.Way>>()
         for (x in g) by[name(x[0], x[1])] = ArrayList()

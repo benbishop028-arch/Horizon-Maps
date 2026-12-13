@@ -12,9 +12,22 @@ object LaneShapes {
     /** The most lane lines a road gets (8 lanes). */
     const val MAX_DIVIDERS = 7
 
-    /** A road from OpenStreetMap: [pts] lon, lat pairs, in its direction of travel for a one-way road. */
+    /**
+     * A road from OpenStreetMap: [pts] lon, lat pairs, in its direction of travel for a one-way road; [turn] its lanes' arrows (OpenStreetMap's
+     * turn:lanes, or turn:lanes:forward on a two-way road), [turnB] those going the other way, [round] part of a roundabout. A painted
+     * crossing or a give-way or stop line is kept the same way, as a single point: [highway] "_crossing", "_giveway" or "_stop", [ref] the
+     * way it faces when mapped ("forward" or "backward").
+     */
     class Way(val id: Long, val highway: String, val lanes: Int?, val oneway: Boolean, val pts: DoubleArray, val bridge: Boolean = false,
-        val ref: String = "", val name: String = "")
+        val ref: String = "", val name: String = "", val turn: String = "", val turnB: String = "", val round: Boolean = false) {
+        val point get() = highway.startsWith("_")
+    }
+
+    /** The kinds of road that get lanes (with a lane count; the first three also take one from the same road, see [guessLanes]), and roundabouts. */
+    private val LANE_ROADS = setOf("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link")
+
+    /** A road marking to draw: [k] "z" a zebra crossing (areas), "g" a give-way line, "h" a stop line, "t" turn arrows (lines); [parts] lon, lat pairs. */
+    class Mark(val k: String, val parts: List<DoubleArray>, val bridge: Boolean = false)
 
     /** Where a road's lines sit, in metres to the right of its direction: its full width, its two edge lines and the lines between its lanes. */
     class Lines(val width: Double, val edges: DoubleArray, val dividers: DoubleArray) {
@@ -26,7 +39,8 @@ object LaneShapes {
      * A piece to draw: [link] a slip road, [width] metres, [lines] every line across it (left edge first, right edge last), [pts] lon, lat
      * pairs, [bridge] on a bridge (drawn over the roads that cross under it), [alpha] how solid (less where the lanes fade out at an end).
      */
-    class Piece(val link: Boolean, val width: Double, val lines: DoubleArray, val pts: DoubleArray, val bridge: Boolean = false, val alpha: Double = 1.0)
+    class Piece(val link: Boolean, val width: Double, val lines: DoubleArray, val pts: DoubleArray, val bridge: Boolean = false, val alpha: Double = 1.0,
+        val trimStart: Double = 0.0, val trimEnd: Double = 0.0)
 
     /**
      * The lines for a road: [highway] its kind, [lanes] its lane count (null: not mapped), [oneway] one carriageway of a dual road or a
@@ -73,6 +87,15 @@ object LaneShapes {
         for (i in 0 until elements.length()) {
             val e = elements.optJSONObject(i) ?: continue
             val tags = e.optJSONObject("tags") ?: continue
+            if (e.optString("type") == "node") {
+                // a painted crossing, or a give-way or stop line (kept with a minus number, so it can't be taken for a road)
+                val lat = e.optDouble("lat"); val lon = e.optDouble("lon")
+                if (lat.isNaN() || lon.isNaN()) continue
+                val kind = when (tags.optString("highway")) { "crossing" -> "_crossing"; "give_way" -> "_giveway"; "stop" -> "_stop"; else -> continue }
+                val dir = tags.optString("direction").let { if (it == "forward" || it == "backward") it else "" }
+                out += Way(-e.optLong("id"), kind, null, false, doubleArrayOf(lon, lat), ref = dir)
+                continue
+            }
             val geom = e.optJSONArray("geometry") ?: continue
             if (geom.length() < 2) continue
             // (not roads in tunnels, which the map doesn't show)
@@ -81,7 +104,8 @@ object LaneShapes {
             val lanes = tags.optString("lanes").substringBefore(';').trim().toIntOrNull()
             val ow = tags.optString("oneway")
             val reversed = ow == "-1"
-            val oneway = ow == "yes" || ow == "1" || ow == "true" || reversed || tags.optString("junction") == "roundabout" ||
+            val round = tags.optString("junction").let { it == "roundabout" || it == "circular" }
+            val oneway = ow == "yes" || ow == "1" || ow == "true" || reversed || round ||
                 (ow != "no" && (hw == "motorway" || hw.endsWith("_link")))
             // (a point the server left out, outside the area asked for, breaks the shape: the longest unbroken run is kept)
             val n = geom.length()
@@ -98,7 +122,11 @@ object LaneShapes {
                 pts[2 * j] = p.optDouble("lon"); pts[2 * j + 1] = p.optDouble("lat")
             }
             val bridge = tags.has("bridge") && tags.optString("bridge") != "no"
-            out += Way(e.optLong("id"), hw, lanes, oneway, pts, bridge, tags.optString("ref").trim(), tags.optString("name").trim())
+            // (a road mapped against its direction of travel: its arrows' order turned round too)
+            var turn = tags.optString("turn:lanes").ifEmpty { if (oneway) "" else tags.optString("turn:lanes:forward") }.trim()
+            var turnB = if (oneway) "" else tags.optString("turn:lanes:backward").trim()
+            if (reversed && turn.isNotEmpty()) turn = turn.split('|').reversed().joinToString("|")
+            out += Way(e.optLong("id"), hw, lanes, oneway, pts, bridge, tags.optString("ref").trim(), tags.optString("name").trim(), turn, turnB, round)
         }
         return out
     }
@@ -118,6 +146,7 @@ object LaneShapes {
         val mainNodes = HashSet<Long>()
         val lanes = guessLanes(ways)
         ways.forEachIndexed { wi, w ->
+            if (w.point || !(w.highway in LANE_ROADS || w.round)) return@forEachIndexed
             val l = linesFor(w.highway, lanes[wi], w.oneway, leftHand) ?: return@forEachIndexed
             if (w.pts.size < 4) return@forEachIndexed
             val link = w.highway.endsWith("_link")
@@ -132,6 +161,8 @@ object LaneShapes {
             for (i in 1 until c.pts.size / 2 - 1) inner += key(c.pts[2 * i], c.pts[2 * i + 1])
         }
         fun loose(k: Long) = (endCount[k] ?: 0) <= 1 && k !in inner
+        // (a junction: three or more lane roads meet there, counting one passing through as two; the lines between the lanes stop short of it)
+        fun junction(k: Long) = (endCount[k] ?: 0) + (if (k in inner) 2 else 0) >= 3
         for (c in chains) c.pts = smooth(c.pts)
         // where each chain starts and ends (to find a lane count changing from one to the next)
         val starts = HashMap<Long, MutableList<Chain>>(); val ends = HashMap<Long, MutableList<Chain>>()
@@ -165,11 +196,16 @@ object LaneShapes {
             }
             if (to - from > 0.5) {
                 val pts = if (from == 0.0 && to == total) c.pts else cut(c.pts, from, to)
-                if (pts.size >= 4) out += Piece(c.link, c.width, c.lines, pts, c.bridge)
+                val ts = if (from == 0.0 && junction(c.start)) JUNCTION_GAP else 0.0
+                val te = if (to == total && junction(c.end)) JUNCTION_GAP else 0.0
+                if (pts.size >= 4) out += Piece(c.link, c.width, c.lines, pts, c.bridge, 1.0, ts, te)
             }
         }
         return out
     }
+
+    /** How far short of a junction the lines between the lanes stop (metres). */
+    const val JUNCTION_GAP = 10.0
 
     /** Roads joined end to start into long lines where nothing else meets them there and they have the same lanes. */
     private fun join(roads: List<Chain>): List<Chain> {
@@ -291,10 +327,11 @@ object LaneShapes {
      * same way(s). Up to a dozen pieces on.
      */
     private fun guessLanes(ways: List<Way>): Array<Int?> {
-        val lanes = Array(ways.size) { ways[it].lanes }
+        // (a roundabout with no lane count: two lanes on a main road's, one on a smaller road's)
+        val lanes = Array(ways.size) { val w = ways[it]; w.lanes ?: if (w.round && !w.point) (if (w.highway == "primary" || w.highway == "trunk") 2 else 1) else null }
         val at = HashMap<Long, MutableList<Int>>()
         ways.forEachIndexed { i, w ->
-            if (w.pts.size < 4 || w.highway.endsWith("_link")) return@forEachIndexed
+            if (w.point || w.pts.size < 4 || w.highway.endsWith("_link")) return@forEachIndexed
             at.getOrPut(key(w.pts[0], w.pts[1])) { ArrayList(2) } += i
             at.getOrPut(key(w.pts[w.pts.size - 2], w.pts[w.pts.size - 1])) { ArrayList(2) } += i
         }
@@ -302,7 +339,8 @@ object LaneShapes {
         repeat(12) {
             var changed = false
             ways.forEachIndexed { i, w ->
-                if (lanes[i] != null || w.pts.size < 4 || w.highway.endsWith("_link")) return@forEachIndexed
+                // (only motorways, trunk roads and main roads borrow one: those are all fetched, smaller roads only with a count)
+                if (lanes[i] != null || w.pts.size < 4 || w.round || !(w.highway == "motorway" || w.highway == "trunk" || w.highway == "primary")) return@forEachIndexed
                 val ends = listOf(key(w.pts[0], w.pts[1]), key(w.pts[w.pts.size - 2], w.pts[w.pts.size - 1]))
                 for (k in ends) {
                     val n = at[k]?.firstOrNull { o ->
@@ -389,7 +427,7 @@ object LaneShapes {
      * widths and offsets taken from the data came out too narrow in the distance on a tilted map, where it uses less detailed tiles,
      * and the road stepped in.)
      */
-    fun geoJson(pieces: List<Piece>, @Suppress("UNUSED_PARAMETER") lat: Double): String {
+    fun geoJson(pieces: List<Piece>, @Suppress("UNUSED_PARAMETER") lat: Double, marks: List<Mark> = emptyList()): String {
         val feats = JSONArray()
         fun add(p: Piece, l: Int, k: String, type: String, geom: Any) {
             val props = JSONObject().put("l", l).put("k", k).put("b", if (p.bridge) 1 else 0).put("a", Math.round(p.alpha * 100) / 100.0)
@@ -409,9 +447,22 @@ object LaneShapes {
             add(p, l, "s", "Polygon", JSONArray().put(ring))
             // (both edge lines as one feature, and all the lines between the lanes as another)
             val edges = JSONArray(); val divs = JSONArray()
-            for (i in p.lines.indices) (if (i == 0 || i == p.lines.size - 1) edges else divs).put(coords(offset(p.pts, p.lines[i])))
+            // (the lines between the lanes stopped short of a junction; none on a piece too short for that)
+            val dpts = if (p.trimStart + p.trimEnd <= 0.0) p.pts else length(p.pts).let { len ->
+                if (len > p.trimStart + p.trimEnd + 3.0) cut(p.pts, p.trimStart, len - p.trimEnd) else DoubleArray(0) }
+            for (i in p.lines.indices) {
+                if (i == 0 || i == p.lines.size - 1) edges.put(coords(offset(p.pts, p.lines[i])))
+                else if (dpts.size >= 4) divs.put(coords(offset(dpts, p.lines[i])))
+            }
             add(p, l, "e", "MultiLineString", edges)
             if (divs.length() > 0) add(p, l, "d", "MultiLineString", divs)
+        }
+        for (m in marks) {
+            if (m.parts.isEmpty()) continue
+            val props = JSONObject().put("l", 2).put("k", m.k).put("b", if (m.bridge) 1 else 0).put("a", 1)
+            val geom = JSONArray()
+            val type = if (m.k == "z") { for (r in m.parts) geom.put(JSONArray().put(coords(r))); "MultiPolygon" } else { for (r in m.parts) geom.put(coords(r)); "MultiLineString" }
+            feats.put(JSONObject().put("type", "Feature").put("properties", props).put("geometry", JSONObject().put("type", type).put("coordinates", geom)))
         }
         return JSONObject().put("type", "FeatureCollection").put("features", feats).toString()
     }
@@ -446,10 +497,223 @@ object LaneShapes {
                 JSONObject().put("line-color", line).put("line-width", paint(0.6)).put("line-dasharray", a(9, 18)).put("line-opacity", fade),
                 JSONObject().put("line-join", "round"), of("d"))
         }
+        // the road markings (crossings, give-way and stop lines, turn arrows), from zoom 16
+        val mfade = a("interpolate", a("linear"), a("zoom"), 16, 0, 16.5, 1)
+        val white = if (dark) "rgba(232,236,244,0.8)" else "#ffffff"
+        fun mk(k: String) = a("all", a("==", a("get", "l"), 2), a("==", a("get", "k"), k), a("==", a("get", "b"), b))
+        fun mlayer(id: String, type: String, paint: JSONObject, layout: JSONObject, k: String) =
+            JSONObject().put("id", "marks-$id$sfx").put("type", type).put("source", source).put("minzoom", 16).put("layout", layout).put("paint", paint).put("filter", mk(k))
+        out += mlayer("zebra", "fill", JSONObject().put("fill-color", white).put("fill-opacity", mfade), JSONObject(), "z")
+        out += mlayer("giveway", "line", JSONObject().put("line-color", white).put("line-width", paint(0.6)).put("line-dasharray", a(3, 2)).put("line-opacity", mfade), JSONObject(), "g")
+        out += mlayer("stop", "line", JSONObject().put("line-color", white).put("line-width", paint(0.9)).put("line-opacity", mfade), JSONObject(), "h")
+        out += mlayer("arrows", "line", JSONObject().put("line-color", white).put("line-width", paint(0.8)).put("line-opacity", mfade),
+            JSONObject().put("line-join", "round").put("line-cap", "round"), "t")
         return out
     }
 
-    /** Roads saved on the device, one per line: id, kind, lanes (-1: none), one-way (1/0), lon,lat pairs, on a bridge (1/0), number, name. */
+    /**
+     * A dashed line down the middle of two-way streets that have no lanes of their own here, from the map's own roads (no download), from
+     * zoom 16: to go under the lanes, which cover it where they are drawn.
+     */
+    fun centreLine(dark: Boolean): JSONObject {
+        fun a(vararg v: Any): JSONArray = JSONArray().apply { v.forEach { put(it) } }
+        val filter = a("all", a("match", a("get", "class"), a("primary", "secondary", "tertiary", "minor"), true, false),
+            a("==", a("coalesce", a("get", "oneway"), 0), 0), a("!=", a("coalesce", a("get", "ramp"), 0), 1),
+            a("!=", a("coalesce", a("get", "brunnel"), ""), "tunnel"), a("==", a("geometry-type"), "LineString"))
+        return JSONObject().put("id", "road-centre-line").put("type", "line").put("source", "omt").put("source-layer", "transportation").put("minzoom", 16)
+            .put("filter", filter).put("layout", JSONObject().put("line-join", "round"))
+            .put("paint", JSONObject().put("line-color", if (dark) "rgba(220,224,232,0.55)" else "rgba(255,255,255,0.95)")
+                .put("line-width", a("interpolate", a("exponential", 2), a("zoom"), 16, 0.7, 19, 2.4, 22, 19.0)).put("line-dasharray", a(6, 9))
+                .put("line-opacity", a("interpolate", a("linear"), a("zoom"), 16, 0, 16.5, 1)))
+    }
+
+    /** A point [d] metres along [pts] (clamped to it): lon, lat, and its direction east and north (a unit length, in metres). */
+    fun pointAt(pts: DoubleArray, d: Double): DoubleArray? {
+        val n = pts.size / 2
+        if (n < 2) return null
+        var at = 0.0
+        for (i in 1 until n) {
+            val len = dist(pts, i - 1, i)
+            if (len <= 1e-6) continue
+            if (at + len >= d || i == n - 1) {
+                val f = ((d - at) / len).coerceIn(0.0, 1.0)
+                val ml = mLon(pts[2 * i - 1])
+                val dx = (pts[2 * i] - pts[2 * i - 2]) * ml / len; val dy = (pts[2 * i + 1] - pts[2 * i - 1]) * M_LAT / len
+                return doubleArrayOf(pts[2 * i - 2] + (pts[2 * i] - pts[2 * i - 2]) * f, pts[2 * i - 1] + (pts[2 * i + 1] - pts[2 * i - 1]) * f, dx, dy)
+            }
+            at += len
+        }
+        return null
+    }
+
+    /** A road's points the other way round. */
+    private fun reversedPts(p: DoubleArray): DoubleArray { val n = p.size / 2; return DoubleArray(p.size) { i -> p[2 * (n - 1 - i / 2) + i % 2] } }
+
+    /** Shapes given as (along, across) metres round point [at] (from [pointAt]: across is to the right of its direction), as lon, lat pairs. */
+    private fun place(at: DoubleArray, vararg xy: Double): DoubleArray {
+        val dx = at[2]; val dy = at[3]; val rx = dy; val ry = -dx
+        val ml = mLon(at[1])
+        return DoubleArray(xy.size) { i ->
+            val a = xy[i - i % 2]; val c = xy[i - i % 2 + 1]
+            if (i % 2 == 0) at[0] + (a * dx + c * rx) / ml else at[1] + (a * dy + c * ry) / M_LAT
+        }
+    }
+
+    /** A road's carriageway: its left and right edges (metres right of its direction), from its lanes or else a usual width for its kind. */
+    private fun carriageway(w: Way, lanes: Int?, leftHand: Boolean): DoubleArray {
+        linesFor(w.highway, lanes, w.oneway, leftHand)?.let { return doubleArrayOf(it.edges[0], it.edges[1]) }
+        val wd = when (w.highway) { "motorway", "trunk", "primary" -> 7.3; "secondary" -> 7.0; "tertiary" -> 6.5; "service" -> 4.5; "living_street" -> 5.0; else -> 5.5 }
+        return doubleArrayOf(-wd / 2, wd / 2)
+    }
+
+    /**
+     * The road markings for [ways]: a zebra's stripes across the road at each painted crossing; a give-way line across the lanes going
+     * into each roundabout, and where a give-way or stop line is mapped; and the arrows on each lane before a junction, where the
+     * lanes' directions are mapped. [leftHand]: traffic drives on the left.
+     */
+    fun markings(ways: List<Way>, leftHand: Boolean): List<Mark> {
+        val out = ArrayList<Mark>()
+        val lanes = guessLanes(ways)
+        // where each road's points are (to find the road a crossing or a give-way line is on)
+        val onRoad = HashMap<Long, MutableList<Int>>()
+        val roundAt = HashMap<Long, Double>()
+        ways.forEachIndexed { wi, w ->
+            if (w.point || w.pts.size < 4) return@forEachIndexed
+            for (i in 0 until w.pts.size / 2) {
+                val k = key(w.pts[2 * i], w.pts[2 * i + 1])
+                onRoad.getOrPut(k) { ArrayList(2) } += wi
+                if (w.round) { val c = carriageway(w, lanes[wi], leftHand); roundAt[k] = Math.max(roundAt[k] ?: 0.0, (c[1] - c[0]) / 2) }
+            }
+        }
+        fun indexOf(w: Way, k: Long): Int { for (i in 0 until w.pts.size / 2) if (key(w.pts[2 * i], w.pts[2 * i + 1]) == k) return i; return -1 }
+        fun along(pts: DoubleArray, i: Int): Double { var d = 0.0; for (j in 1..i) d += dist(pts, j - 1, j); return d }
+        val lines = ArrayList<DoubleArray>()
+        // a give-way (or stop) line across the lanes going [into] a junction on [w], [back] metres before the point [d] metres along it
+        fun giveWay(wi: Int, d: Double, into: Boolean, stop: Boolean) {
+            val w = ways[wi]
+            val pts = if (into) w.pts else reversedPts(w.pts)
+            val len = length(pts)
+            val dd = if (into) d else len - d
+            val at = pointAt(pts, dd.coerceIn(0.0, len)) ?: return
+            if (lines.any { Math.hypot((it[0] - at[0]) * mLon(at[1]), (it[1] - at[1]) * M_LAT) < 15.0 }) return
+            lines += at
+            val c = carriageway(w, lanes[wi], leftHand)
+            // (the lanes going in: all of a one-way road; on a two-way road, the half on the side traffic keeps to)
+            val l: Double; val r: Double
+            if (w.oneway) { l = c[0] + 0.3; r = c[1] - 0.3 }
+            else { val mid = (c[0] + c[1]) / 2 * (if (into) 1.0 else -1.0); val half = (c[1] - c[0]) / 2
+                if (leftHand) { l = mid - half + 0.3; r = mid - 0.15 } else { l = mid + 0.15; r = mid + half - 0.3 } }
+            if (r - l < 1.0) return
+            val parts = if (stop) listOf(place(at, -0.3, l, -0.3, r)) else listOf(place(at, -0.3, l, -0.3, r), place(at, -0.9, l, -0.9, r))
+            out += Mark(if (stop) "h" else "g", parts, w.bridge)
+        }
+        // into each roundabout: where a road ends on one (a one-way road only at its far end, the way it goes)
+        ways.forEachIndexed { wi, w ->
+            if (w.point || w.round || w.pts.size < 4) return@forEachIndexed
+            val n = w.pts.size / 2
+            val kEnd = key(w.pts[2 * n - 2], w.pts[2 * n - 1]); val kStart = key(w.pts[0], w.pts[1])
+            roundAt[kEnd]?.let { h -> val len = length(w.pts); if (len > h + 4.0) giveWay(wi, len - h - 1.5, true, false) }
+            if (!w.oneway) roundAt[kStart]?.let { h -> if (length(w.pts) > h + 4.0) giveWay(wi, h + 1.5, false, false) }
+        }
+        for (m in ways) {
+            if (!m.point) continue
+            val k = key(m.pts[0], m.pts[1])
+            if (m.highway == "_crossing") {
+                // the road it's on (the busiest, if two meet there), and its direction there
+                val wi = onRoad[k]?.filter { !ways[it].round }?.maxByOrNull { rank(ways[it].highway) } ?: continue
+                val w = ways[wi]; val i = indexOf(w, k); if (i < 0) continue
+                val at = pointAt(w.pts, along(w.pts, i)) ?: continue
+                val c = carriageway(w, lanes[wi], leftHand)
+                val wd = c[1] - c[0] - 0.4
+                val n = Math.max(2, (wd / 1.0).toInt())
+                val step = wd / n
+                // (stripes along the road, about half a metre wide and 2.8 m long, across its whole width)
+                val rings = ArrayList<DoubleArray>()
+                for (s in 0 until n) {
+                    val x0 = c[0] + 0.2 + step * s + (step - 0.5) / 2; val x1 = x0 + 0.5
+                    rings += place(at, -1.4, x0, 1.4, x0, 1.4, x1, -1.4, x1, -1.4, x0)
+                }
+                out += Mark("z", rings, w.bridge)
+            } else {
+                // a give-way or stop line: on its road, facing the way it was mapped, or else the nearer end (the junction)
+                val wi = onRoad[k]?.filter { !ways[it].round }?.minByOrNull { rank(ways[it].highway) } ?: continue
+                val w = ways[wi]; val i = indexOf(w, k); if (i < 0) continue
+                val d = along(w.pts, i); val len = length(w.pts)
+                val into = when (m.ref) { "forward" -> true; "backward" -> false; else -> w.oneway || len - d <= d }
+                if (w.oneway && !into) continue
+                // (one mapped on the junction itself: drawn a couple of metres before it)
+                val dd = if (into) Math.min(d, len - 2.0) else Math.max(d, 2.0)
+                giveWay(wi, dd, into, m.highway == "_stop")
+            }
+        }
+        // turn arrows: on each lane, about 18 m before the end of the road they're mapped on (and 48 m, on a longer one)
+        ways.forEachIndexed { wi, w ->
+            if (w.point || w.pts.size < 4 || (w.turn.isEmpty() && w.turnB.isEmpty())) return@forEachIndexed
+            val l = linesFor(w.highway, lanes[wi], w.oneway, leftHand) ?: return@forEachIndexed
+            val all = l.all(); val n = all.size - 1
+            for (back in booleanArrayOf(false, true)) {
+                val t = if (back) w.turnB else w.turn
+                if (t.isEmpty()) continue
+                val e = t.split('|')
+                val m = e.size
+                if (m > n || (w.oneway && m != n)) continue
+                val pts = if (back) reversedPts(w.pts) else w.pts
+                val len = length(pts)
+                if (len < 30.0) continue
+                val parts = ArrayList<DoubleArray>()
+                for (dist in if (len > 80.0) doubleArrayOf(len - 18.0, len - 48.0) else doubleArrayOf(len - 18.0)) {
+                    val at = pointAt(pts, dist) ?: continue
+                    for (j in 0 until m) {
+                        // (the lane's middle, to the right of the way it goes: its lanes counted from the left as the driver sees them)
+                        val wj = when {
+                            w.oneway -> j
+                            !back -> if (leftHand) j else n - m + j
+                            else -> if (leftHand) n - 1 - j else m - 1 - j
+                        }
+                        var cx = (all[wj] + all[wj + 1]) / 2
+                        if (back) cx = -cx
+                        parts += arrow(at, cx, e[j])
+                    }
+                }
+                if (parts.isNotEmpty()) out += Mark("t", parts, w.bridge)
+            }
+        }
+        return out
+    }
+
+    /** How busy a kind of road is (higher: busier). */
+    private fun rank(h: String): Int = when (h.removeSuffix("_link")) { "motorway" -> 9; "trunk" -> 8; "primary" -> 7; "secondary" -> 6; "tertiary" -> 5; "unclassified" -> 4; "residential" -> 3; "living_street" -> 2; else -> 1 }
+
+    /** One lane's arrow, [c] metres right of the road's middle at [at], for OpenStreetMap's turn value [v] (e.g. "left;through"). */
+    private fun arrow(at: DoubleArray, c: Double, v: String): List<DoubleArray> {
+        val out = ArrayList<DoubleArray>()
+        val kinds = v.split(';').map { it.trim() }.filter { it.isNotEmpty() && it != "none" && it != "reverse" && !it.startsWith("merge") }
+        if (kinds.isEmpty()) return out
+        // the shaft, then each way's branch and its head (two short lines back from its tip)
+        out += place(at, -3.0, c, 0.8, c)
+        for (k in kinds) {
+            val s = if (k.endsWith("left")) -1.0 else if (k.endsWith("right")) 1.0 else 0.0
+            val tip: DoubleArray
+            if (s == 0.0) { tip = doubleArrayOf(3.2, c); out += place(at, 0.8, c, tip[0], tip[1]) }
+            else if (k.startsWith("slight")) { tip = doubleArrayOf(3.0, c + 0.9 * s); out += place(at, 0.8, c, tip[0], tip[1]) }
+            else { tip = doubleArrayOf(2.0, c + 1.3 * s); out += place(at, 0.8, c, 1.6, c + 0.45 * s, tip[0], tip[1]) }
+            // (the direction of the branch's last part)
+            val px = if (s == 0.0 || k.startsWith("slight")) 0.8 else 1.6
+            val py = if (s == 0.0 || k.startsWith("slight")) c else c + 0.45 * s
+            var ux = tip[0] - px; var uy = tip[1] - py; val ul = Math.hypot(ux, uy); ux /= ul; uy /= ul
+            for (r in doubleArrayOf(-0.55, 0.55)) {
+                val cs = Math.cos(Math.PI - r); val sn = Math.sin(Math.PI - r)
+                val bx = ux * cs - uy * sn; val by = ux * sn + uy * cs
+                out += place(at, tip[0], tip[1], tip[0] + bx * 1.2, tip[1] + by * 1.2)
+            }
+        }
+        return out
+    }
+
+    /**
+     * Roads saved on the device, one per line: id, kind, lanes (-1: none), one-way (1/0), lon,lat pairs, on a bridge (1/0), number, name,
+     * turn arrows (each lane's split by /), turn arrows the other way, roundabout (1/0). (Crossings and give-way lines the same, with one point.)
+     */
     fun save(ways: List<Way>): String {
         val sb = StringBuilder()
         for (w in ways) {
@@ -460,7 +724,8 @@ object LaneShapes {
             }
             // (the road's number and name, without the characters this format uses)
             fun clean(t: String) = t.replace('|', ' ').replace('\n', ' ').replace('\r', ' ')
-            sb.append('|').append(if (w.bridge) 1 else 0).append('|').append(clean(w.ref)).append('|').append(clean(w.name)).append('\n')
+            sb.append('|').append(if (w.bridge) 1 else 0).append('|').append(clean(w.ref)).append('|').append(clean(w.name))
+            sb.append('|').append(clean(w.turn.replace('|', '/'))).append('|').append(clean(w.turnB.replace('|', '/'))).append('|').append(if (w.round) 1 else 0).append('\n')
         }
         return sb.toString()
     }
@@ -470,14 +735,15 @@ object LaneShapes {
         val out = ArrayList<Way>()
         for (line in text.lineSequence()) {
             val f = line.split('|')
-            if (f.size < 5 || f.size > 8) continue
+            if (f.size < 5 || f.size > 11) continue
             val ps = f[4].split(';')
             val pts = DoubleArray(2 * ps.size)
-            var ok = ps.size >= 2
+            var ok = ps.size >= 2 || (ps.size == 1 && f[1].startsWith("_"))
             ps.forEachIndexed { i, s -> val c = s.split(','); val x = c.getOrNull(0)?.toDoubleOrNull(); val y = c.getOrNull(1)?.toDoubleOrNull(); if (x == null || y == null) ok = false else { pts[2 * i] = x; pts[2 * i + 1] = y } }
             val id = f[0].toLongOrNull()
             if (!ok || id == null) continue
-            out += Way(id, f[1], f[2].toIntOrNull()?.takeIf { it > 0 }, f[3] == "1", pts, f.getOrNull(5) == "1", f.getOrNull(6) ?: "", f.getOrNull(7) ?: "")
+            out += Way(id, f[1], f[2].toIntOrNull()?.takeIf { it > 0 }, f[3] == "1", pts, f.getOrNull(5) == "1", f.getOrNull(6) ?: "", f.getOrNull(7) ?: "",
+                (f.getOrNull(8) ?: "").replace('/', '|'), (f.getOrNull(9) ?: "").replace('/', '|'), f.getOrNull(10) == "1")
         }
         return out
     }
