@@ -243,8 +243,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // the buildings that hide trees and landmarks: within 1.25 km of where the map last stopped, at most 1500
         private const val AREA_Q = 0.04f; private const val AREA_RANGE = 1250.0; private const val AREA_MAX = 1500
 
-        /** One tree (round crown on a short trunk, about 7 m tall before its size): positions, normals and colours (9 floats each) and its triangles. */
-        private val TREE: Pair<FloatArray, ShortArray> by lazy {
+        /**
+         * The trees' shapes, all in one: a round clump (on a short trunk, about 7 m tall before its size), a forked broadleaf (its trunk
+         * splitting into three branches, each with its own clump, like Mapbox's), a tall street tree (a long bare trunk and a higher, smaller
+         * crown), a conifer (stacked cones) and a young tree. Positions, normals and colours (9 floats each), the triangles, and where each
+         * shape's triangles start and how many there are ([TREE_KINDS] pairs).
+         */
+        private val TREES: Triple<FloatArray, ShortArray, IntArray> by lazy {
             val v = ArrayList<Float>(); val idx = ArrayList<Short>()
             // the crown: a rounded ball (an icosahedron split once and pushed out to a sphere), lit smoothly so it reads as round
             val g = ((1.0 + Math.sqrt(5.0)) / 2.0)
@@ -268,9 +273,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             faces = faces.flatMap { f -> val a = half(f[0], f[1]); val b = half(f[1], f[2]); val c = half(f[2], f[0])
                 listOf(intArrayOf(f[0], a, c), intArrayOf(f[1], b, a), intArrayOf(f[2], c, b), intArrayOf(a, b, c)) }
-            // a full, rounded clump like Mapbox's trees: a main ball with three smaller ones pushed out of it (a single ball looks like a
-            // lollipop), each slightly lumpy and lit by its real surface
             fun lobe(ox: Double, oy: Double, oz: Double, rr: Double, rz: Double, seed: Double) {
+                val bottom = oz - rz
                 val first = v.size / 9
                 val cp = pts.map { pt ->
                     val lump = 1.0 + 0.12 * Math.sin(7.0 * pt[0] + 3.0 + seed) * Math.sin(5.0 * pt[1] + 1.0 + seed) * Math.sin(6.0 * pt[2] + 2.0)
@@ -288,30 +292,88 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 for (i in cp.indices) {
                     val p = cp[i]; val nn = nrm[i]; val l = Math.sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).coerceAtLeast(1e-9)
                     // a soft, light green, darker underneath and lower down (where the clump shades itself)
-                    val k = ((0.72 + 0.22 * (pts[i][2] * 0.5 + 0.5)) * (0.9 + 0.1 * Math.min(1.0, (p[2] - 2.5) / 6.0))).toFloat()
+                    val k = ((0.72 + 0.22 * (pts[i][2] * 0.5 + 0.5)) * (0.9 + 0.1 * Math.min(1.0, (p[2] - bottom + 0.5) / 6.0))).toFloat()
                     v.add(p[0].toFloat()); v.add(p[1].toFloat()); v.add(p[2].toFloat())
                     v.add((nn[0] / l).toFloat()); v.add((nn[1] / l).toFloat()); v.add((nn[2] / l).toFloat())
                     v.add(0.55f * k); v.add(0.78f * k); v.add(0.43f * k)
                 }
                 for (f in faces) for (i in f) idx.add((first + i).toShort())
             }
-            lobe(0.0, 0.0, 5.4, 3.0, 2.9, 0.0)
-            lobe(1.7, 0.5, 4.8, 2.2, 2.1, 1.3)
-            lobe(-1.3, -1.3, 5.0, 2.1, 2.0, 2.6)
-            lobe(0.2, 0.5, 7.3, 2.0, 1.9, 3.9)
-            // the trunk: five sides, mostly hidden under the crown
-            val base = v.size / 9
-            for (i in 0 until 5) {
-                val a = 2 * Math.PI * i / 5; val cx = Math.cos(a).toFloat(); val cy = Math.sin(a).toFloat()
-                for (z in floatArrayOf(0f, 3.0f)) { v.add(cx * 0.35f); v.add(cy * 0.35f); v.add(z); v.add(cx); v.add(cy); v.add(0f); v.add(0.46f); v.add(0.37f); v.add(0.29f) }
+            // a trunk or branch: five sides from [x0, y0, z0] (radius r0) to [x1, y1, z1] (radius r1)
+            fun limb(x0: Double, y0: Double, z0: Double, x1: Double, y1: Double, z1: Double, r0: Double, r1: Double) {
+                val dx = x1 - x0; val dy = y1 - y0; val dz = z1 - z0; val l = Math.sqrt(dx * dx + dy * dy + dz * dz)
+                val ax = dx / l; val ay = dy / l; val az = dz / l
+                // two directions across it
+                var ux = -ay; var uy = ax; var uz = 0.0
+                if (Math.abs(az) > 0.95 || ux * ux + uy * uy < 1e-6) { ux = 1.0; uy = 0.0; uz = 0.0 }
+                val ul = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= ul; uy /= ul; uz /= ul
+                val wx = ay * uz - az * uy; val wy = az * ux - ax * uz; val wz = ax * uy - ay * ux
+                val base = v.size / 9
+                for (i in 0 until 5) {
+                    val t = 2 * Math.PI * i / 5; val c = Math.cos(t); val sn = Math.sin(t)
+                    val nx = ux * c + wx * sn; val ny = uy * c + wy * sn; val nz = uz * c + wz * sn
+                    for (e in 0..1) {
+                        val r = if (e == 0) r0 else r1; val px = if (e == 0) x0 else x1; val py = if (e == 0) y0 else y1; val pz = if (e == 0) z0 else z1
+                        v.add((px + nx * r).toFloat()); v.add((py + ny * r).toFloat()); v.add((pz + nz * r).toFloat())
+                        v.add(nx.toFloat()); v.add(ny.toFloat()); v.add(nz.toFloat()); v.add(0.46f); v.add(0.37f); v.add(0.29f)
+                    }
+                }
+                for (i in 0 until 5) {
+                    val j = (i + 1) % 5
+                    val b0 = base + 2 * i; val t0 = b0 + 1; val b1 = base + 2 * j; val t1 = b1 + 1
+                    for (x in intArrayOf(b0, b1, t1, b0, t1, t0)) idx.add(x.toShort())
+                }
             }
-            for (i in 0 until 5) {
-                val j = (i + 1) % 5
-                val b0 = base + 2 * i; val t0 = b0 + 1; val b1 = base + 2 * j; val t1 = b1 + 1
-                for (x in intArrayOf(b0, b1, t1, b0, t1, t0)) idx.add(x.toShort())
+            // a cone of the conifer: eight sides, darker and bluer than the broadleaf trees, lit by its slope
+            fun cone(z0: Double, r: Double, h: Double) {
+                val base = v.size / 9
+                val sl = r / h
+                for (i in 0 until 8) {
+                    val t = 2 * Math.PI * (i + 0.5) / 8; val c = Math.cos(t); val sn = Math.sin(t)
+                    val nl = Math.sqrt(1.0 + sl * sl)
+                    val nx = (c / nl).toFloat(); val ny = (sn / nl).toFloat(); val nz = (sl / nl).toFloat()
+                    for (e in 0..1) {
+                        val t2 = 2 * Math.PI * (i + e) / 8
+                        v.add((Math.cos(t2) * r).toFloat()); v.add((Math.sin(t2) * r).toFloat()); v.add(z0.toFloat())
+                        v.add(nx); v.add(ny); v.add(nz); v.add(0.33f); v.add(0.55f); v.add(0.40f)
+                    }
+                    v.add(0f); v.add(0f); v.add((z0 + h).toFloat()); v.add(nx); v.add(ny); v.add(nz); v.add(0.40f); v.add(0.64f); v.add(0.46f)
+                    idx.add((base + 3 * i).toShort()); idx.add((base + 3 * i + 1).toShort()); idx.add((base + 3 * i + 2).toShort())
+                }
             }
-            Pair(v.toFloatArray(), idx.toShortArray())
+            val ranges = IntArray(2 * TREE_KINDS)
+            fun kind(k: Int, make: () -> Unit) { val from = idx.size; make(); ranges[2 * k] = from; ranges[2 * k + 1] = idx.size - from }
+            // 0: the round clump (as before): a main ball with three smaller ones pushed out of it
+            kind(0) {
+                lobe(0.0, 0.0, 5.4, 3.0, 2.9, 0.0); lobe(1.7, 0.5, 4.8, 2.2, 2.1, 1.3); lobe(-1.3, -1.3, 5.0, 2.1, 2.0, 2.6); lobe(0.2, 0.5, 7.3, 2.0, 1.9, 3.9)
+                limb(0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.35, 0.35)
+            }
+            // 1: the forked broadleaf
+            kind(1) {
+                limb(0.0, 0.0, 0.0, 0.0, 0.0, 2.6, 0.42, 0.32)
+                limb(0.0, 0.0, 2.4, -1.6, 0.3, 5.0, 0.26, 0.12); limb(0.0, 0.0, 2.4, 1.5, -0.4, 5.4, 0.26, 0.12); limb(0.0, 0.0, 2.5, 0.1, 0.9, 6.2, 0.2, 0.1)
+                lobe(-1.8, 0.3, 5.9, 1.9, 1.6, 0.7); lobe(1.7, -0.4, 6.3, 2.0, 1.7, 2.1); lobe(0.1, 1.0, 7.3, 1.6, 1.4, 3.3)
+            }
+            // 2: the tall street tree
+            kind(2) {
+                limb(0.0, 0.0, 0.0, 0.0, 0.0, 5.4, 0.3, 0.2)
+                limb(0.0, 0.0, 4.8, -0.7, 0.0, 6.2, 0.13, 0.07); limb(0.0, 0.0, 4.9, 0.7, 0.2, 6.4, 0.13, 0.07)
+                lobe(-0.7, 0.0, 6.7, 1.4, 1.3, 1.1); lobe(0.7, 0.2, 6.9, 1.4, 1.3, 2.4); lobe(0.0, -0.3, 7.8, 1.3, 1.2, 3.6)
+            }
+            // 3: the conifer
+            kind(3) {
+                limb(0.0, 0.0, 0.0, 0.0, 0.0, 1.6, 0.25, 0.2)
+                cone(1.2, 2.4, 3.2); cone(2.8, 1.9, 2.9); cone(4.4, 1.4, 2.6); cone(5.9, 0.9, 2.3)
+            }
+            // 4: the young tree
+            kind(4) {
+                limb(0.0, 0.0, 0.0, 0.05, 0.0, 3.2, 0.16, 0.1)
+                lobe(0.0, 0.0, 3.9, 1.0, 1.2, 0.4); lobe(0.35, 0.2, 4.7, 0.7, 0.75, 1.9)
+            }
+            Triple(v.toFloatArray(), idx.toShortArray(), ranges)
         }
+        // (how many tree shapes there are)
+        private const val TREE_KINDS = 5
 
         /** False if the native bridge couldn't be loaded (then no landmarks are drawn; the status line says so). */
         val available: Boolean = try { System.loadLibrary("landmarklayer"); true } catch (e: Throwable) { false }
@@ -620,6 +682,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     // Without it, shadows were drawn from the old trees placed round the new anchor, hundreds of metres off, in rivers and across roads)
     private val treeLock = Any()
     private var tiLat = 0.0; private var tiLon = 0.0; private var tiN = 0
+    @Volatile private var treeCounts = IntArray(5)
+    private val tiCounts = IntArray(5)
+    private var treeRanges = IntArray(0)
     @Volatile private var treeNote = ""
     private var lastTreeLat = 999.0; private var lastTreeLon = 999.0
     @Volatile private var treeAsk = false
@@ -785,7 +850,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 while (i + 1 < t.size && i < a.mapped * 2) {
                     val x = (t[i + 1] - lon) * kx; val y = -(t[i] - lat) * ky
                     val d = x * x + y * y
-                    if (d <= r * r) near.add(doubleArrayOf(d, x, y, t[i], t[i + 1]))
+                    // (trees people have mapped are mostly along streets: mostly the tall street tree)
+                    if (d <= r * r) near.add(doubleArrayOf(d, x, y, t[i], t[i + 1], -1.0))
                     i += 2
                 }
             }
@@ -822,15 +888,32 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     // near the map's centre every tree; further out fewer (they're small there), so the limit isn't all used up close by
                     val dm = Math.sqrt(d)
                     if (dm > 250.0 && ((h ushr 40) and 0xFFFF).toDouble() / 0xFFFF > Math.pow(250.0 / dm, 1.5)) continue
-                    near.add(doubleArrayOf(d, x, y, plat, plon))
+                    near.add(doubleArrayOf(d, x, y, plat, plon, 0.0))
                 }
             }
             // nearest first, and never more than MAX_TREES (a slow head unit)
             near.sortBy { it[0] }
             val n = Math.min(near.size, MAX_TREES)
-            val buf = ByteBuffer.allocateDirect(n * 16).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            // each tree's shape, the same for the same spot every time: in woods and parks mostly round clumps and forked trees, with some
+            // conifers and young trees; trees people have mapped (mostly along streets) mostly the tall street tree. Then grouped by
+            // shape, so each shape is drawn in one go
+            val kinds = IntArray(n)
+            val order = ArrayList<Int>(n)
             for (k in 0 until n) {
                 val e = near[k]
+                var h = java.lang.Double.doubleToLongBits(e[4] * 1000.0 + e[3]) * -4658895280553007687L
+                h = h xor (h ushr 31)
+                val u = ((h ushr 20) and 0xFFFF).toDouble() / 0xFFFF
+                kinds[k] = if (e[5] < 0.0) (if (u < 0.6) 2 else if (u < 0.85) 1 else 0)
+                    else if (u < 0.45) 0 else if (u < 0.72) 1 else if (u < 0.86) 3 else if (u < 0.94) 4 else 2
+                order += k
+            }
+            order.sortBy { kinds[it] }
+            val counts = IntArray(TREE_KINDS)
+            val buf = ByteBuffer.allocateDirect(n * 16).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            for (k in order) {
+                val e = near[k]
+                counts[kinds[k]]++
                 // the same tree always gets the same size and shade
                 var h = java.lang.Double.doubleToLongBits(e[3] * 1000.0 + e[4]) * -7046029254386353131L
                 h = h xor (h ushr 29)
@@ -838,7 +921,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 buf.put(e[1].toFloat()).put(e[2].toFloat()).put(0.78f + 0.5f * u1).put(u2)
             }
             buf.position(0)
-            synchronized(treeLock) { treeLat = lat; treeLon = lon; treeBuf = buf; treeN = n; treeVer++ }
+            synchronized(treeLock) { treeLat = lat; treeLon = lon; treeBuf = buf; treeN = n; treeCounts = counts; treeVer++ }
             val squares = (Math.floor((lat + dLat) / 0.02) - Math.floor((lat - dLat) / 0.02) + 1) * (Math.floor((lon + dLon) / 0.02) - Math.floor((lon - dLon) / 0.02) + 1)
             treeNote = "trees: $n drawn of ${near.size} within ${r.toInt()} m, from ${greens.size} green areas" + (if (areas.size < squares) " (mapped trees: ${areas.size} of ${squares.toInt()} areas so far)" else "")
             // (a square that failed to arrive is asked for again in a while, even if the map doesn't move)
@@ -1786,6 +1869,24 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         return want
     }
+    /**
+     * The trees on the graphics chip, one shape at a time (they're grouped by shape): [inst] the attribute their places go in. The shapes'
+     * own vertices and triangles must be bound already; leaves the instance buffer bound.
+     */
+    private fun drawTreeKinds(inst: Int) {
+        if (treeRanges.size < 2 * TREE_KINDS) return
+        var from = 0
+        for (k in 0 until TREE_KINDS) {
+            val c = tiCounts[k]
+            if (c > 0 && from + c <= tiN) {
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo)
+                GLES20.glVertexAttribPointer(inst, 4, GLES20.GL_FLOAT, false, 16, from * 16)
+                GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeRanges[2 * k + 1], GLES20.GL_UNSIGNED_SHORT, treeRanges[2 * k] * 2, c)
+            }
+            from += c
+        }
+    }
+
     /** Draws the buildings, landmarks and (with [trees]) trees around the shadow area's middle into the bound depth picture, from [base]. */
     private fun drawCasters(base: FloatArray, cmx: Double, cmy: Double, R: Double, K: Double, tz: Float, trees: Boolean) {
         GLES20.glUseProgram(dProg)
@@ -1828,15 +1929,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val tdx = ((tiLon + 180.0) / 360.0 - cmx) * K; val tdy = (mercY(tiLat) - cmy) * K
             System.arraycopy(base, 0, shM, 0, 16); Matrix.translateM(shM, 0, tdx.toFloat(), tdy.toFloat(), 0f)
             GLES20.glUniformMatrix4fv(dtMvp, 1, false, shM, 0)
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo)
             GLES20.glEnableVertexAttribArray(dtInst)
-            GLES20.glVertexAttribPointer(dtInst, 4, GLES20.GL_FLOAT, false, 16, 0)
             GLES30.glVertexAttribDivisor(dtInst, 1)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeMeshVbo)
             GLES20.glEnableVertexAttribArray(dtPos)
             GLES20.glVertexAttribPointer(dtPos, 3, GLES20.GL_FLOAT, false, 36, 0)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, treeIdxVbo)
-            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeIdxN, GLES20.GL_UNSIGNED_SHORT, 0, tiN)
+            drawTreeKinds(dtInst)
             GLES30.glVertexAttribDivisor(dtInst, 0); GLES20.glDisableVertexAttribArray(dtInst); GLES20.glDisableVertexAttribArray(dtPos)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         }
@@ -2349,7 +2448,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (treeBuf == null || treeN == 0) return
             GLES20.glUseProgram(tProg)
             if (treeMeshVbo == 0) {
-                val (verts, idx) = TREE
+                val (verts, idx, rg) = TREES
+                treeRanges = rg
                 val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0); treeMeshVbo = ids[0]; treeIdxVbo = ids[1]
                 val vb = ByteBuffer.allocateDirect(verts.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(verts); vb.position(0)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeMeshVbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, verts.size * 4, vb, GLES20.GL_STATIC_DRAW)
@@ -2360,11 +2460,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (treeInstVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); treeInstVbo = ids[0]; treeInstVer = -1 }
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo)
             if (treeInstVer != treeVer) synchronized(treeLock) {
-                treeBuf?.let { b -> b.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, treeN * 16, b, GLES20.GL_DYNAMIC_DRAW); tiLat = treeLat; tiLon = treeLon; tiN = treeN; treeInstVer = treeVer }
+                treeBuf?.let { b -> b.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, treeN * 16, b, GLES20.GL_DYNAMIC_DRAW); tiLat = treeLat; tiLon = treeLon; tiN = treeN; System.arraycopy(treeCounts, 0, tiCounts, 0, 5); treeInstVer = treeVer }
             }
             if (tiN == 0) { GLES20.glUseProgram(prog); GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol); return }
             GLES20.glEnableVertexAttribArray(tInst)
-            GLES20.glVertexAttribPointer(tInst, 4, GLES20.GL_FLOAT, false, 16, 0)
             GLES30.glVertexAttribDivisor(tInst, 1)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeMeshVbo)
             GLES20.glEnableVertexAttribArray(tPos); GLES20.glEnableVertexAttribArray(tNrm); GLES20.glEnableVertexAttribArray(tCol)
@@ -2377,7 +2476,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniform3f(tSun, lk[MapLight.SUN], lk[MapLight.SUN + 1], lk[MapLight.SUN + 2]); GLES20.glUniform3f(tShade, lk[MapLight.SHADE], lk[MapLight.SHADE + 1], lk[MapLight.SHADE + 2])
             GLES20.glUniform3f(tHaze, hz[0], hz[1], hz[2]); GLES20.glUniform3f(tFog, (wc * FOG_S).toFloat(), (wc * FOG_E).toFloat(), fogMax)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, treeIdxVbo)
-            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeIdxN, GLES20.GL_UNSIGNED_SHORT, 0, tiN)
+            drawTreeKinds(tInst)
             // (put things back as the landmarks and the map expect them)
             GLES30.glVertexAttribDivisor(tInst, 0); GLES20.glDisableVertexAttribArray(tInst)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
