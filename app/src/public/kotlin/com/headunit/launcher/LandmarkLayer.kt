@@ -81,7 +81,7 @@ float aoGround(vec2 uv) {
 class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val context: Context = ctx.applicationContext
     /** The 3D lamp posts, traffic lights, speed cameras and beacons, and the full 3D car (copied from the Mapbox map while driving). */
-    val street = StreetModels(context)
+    internal val street = StreetModels(context)
     /** How much the Mapbox map's zoom differs from this map's (its models' sizes are worked out from its zoom). */
     @Volatile var mapZoomShift = 0.0
     private val stLight = FloatArray(3); private val stSun = FloatArray(3); private val stShade = FloatArray(3); private val stFog = FloatArray(3)
