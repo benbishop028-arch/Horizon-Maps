@@ -1282,9 +1282,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // at dusk, as Mapbox's: walls clearly lighter than the roofs (most of all those facing the light), roofs a little darker, so a
           // building's top and sides stand apart; at night only a touch (Mapbox's night walls are barely lighter than its roofs)
           float dz = u_warm * u_night; float nt = (1.0 - u_warm) * u_night;
-          // (at night, as Mapbox's, measured: moonlit roofs about half as bright again as the walls, which are darker the more they're
-          // turned from the moon)
-          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) - nt * (0.12 - 0.08 * l) : 1.0 - dz * 0.09 + nt * 0.35;
+          // (at night, as Mapbox's, measured: moonlit roofs lighter than the walls, which are darker the more they're turned from the
+          // moon; half as bright again was too much)
+          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) - nt * (0.12 - 0.08 * l) : 1.0 - dz * 0.09 + nt * 0.2;
           return clamp(col * mix(u_shade, u_sun, l) * dusk * face, 0.0, 1.0);
         }
         void main() {

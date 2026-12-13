@@ -119,9 +119,10 @@ object MapLibreEngine {
     // (measured from Mapbox's night map, the same streets side by side: moonlit, roofs a light blue-grey about twice as bright as the
     // ground, the walls between; a dark slate made them vanish into the ground, the bright blue before that was too blue)
     // (then a little darker and bluer, with the roofs made lighter in the shader: the walls had come out as light as Mapbox's roofs)
-    private val NIGHT_BUILDING = arrayOf("#596274", "#5C6577", "#60697B", "#656E80")
+    private val NIGHT_BUILDING = arrayOf("#4F5667", "#52596A", "#565D6E", "#5B6273")
     // (dusk keeps the colours it had before the bluer night ones: with those its roofs came out darker)
-    private val DUSK_BUILDING = arrayOf("#5A6074", "#60667A", "#686E82", "#72788C")
+    // (then measured against Mapbox's dusk: a lighter, greyer mauve with a warm rose in it, not blue-grey)
+    private val DUSK_BUILDING = arrayOf("#625F72", "#686578", "#6F6C7F", "#777487")
     private fun buildingSet(dark: Boolean, dusk: Boolean) = if (!dark) DAY_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
 
@@ -459,8 +460,13 @@ object MapLibreEngine {
             }
             // (Mapbox's night ground, measured: a slate a touch lighter than ours, with lighter, greyer streets)
             if (dark && !dusk) l.optJSONObject("paint")?.let { pt ->
-                val night = mapOf("#232A3A" to "#2B3143", "#242B3B" to "#2C3244", "#4B5163" to "#585E6E", "#3A3F4E" to "#424757", "#575D70" to "#646A7A", "#40455A" to "#4A4F61")
+                val night = mapOf("#232A3A" to "#2E3446", "#242B3B" to "#2F3548", "#4B5163" to "#585E6E", "#3A3F4E" to "#424757", "#575D70" to "#646A7A", "#40455A" to "#4A4F61")
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) night[v.uppercase()]?.let { pt.put(key, it) } }
+            }
+            // (Mapbox's dusk ground, measured: a lighter, greyer slate than ours)
+            if (dark && dusk) l.optJSONObject("paint")?.let { pt ->
+                val ev = mapOf("#262E44" to "#2F3247", "#283048" to "#313449")
+                for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) ev[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's water at night is a deep navy)
             if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", "#1E3455")
