@@ -44,7 +44,7 @@ object LaneLines {
     private fun sq(lat: Double, lon: Double) = intArrayOf(Math.floor(lat / SQ_LAT).toInt(), Math.floor(lon / SQ_LON).toInt())
     private fun name(a: Int, b: Int) = "${a}_$b"
     // (a new folder name whenever saved lanes from an older version can't be trusted: the first lane version saved empty squares)
-    private const val DIR = "lanes5"
+    private const val DIR = "lanes6"
     private fun file(ctx: Context, n: String) = java.io.File(java.io.File(ctx.cacheDir, DIR), "$n.txt")
     @Volatile private var oldGone = false
 
@@ -93,7 +93,7 @@ object LaneLines {
         val names = need.map { name(it[0], it[1]) }
         fun has(n: String) = synchronized(squares) { squares.containsKey(n) }
         // (the older version's saved lanes, once)
-        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2", "lanes3", "lanes4")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
+        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2", "lanes3", "lanes4", "lanes5")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
         // from the device's own copy first
         var fromDisk = 0
         for (n in names) if (!has(n)) {

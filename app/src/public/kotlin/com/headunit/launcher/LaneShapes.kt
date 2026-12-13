@@ -19,7 +19,8 @@ object LaneShapes {
      * way it faces when mapped ("forward" or "backward").
      */
     class Way(val id: Long, val highway: String, val lanes: Int?, val oneway: Boolean, val pts: DoubleArray, val bridge: Boolean = false,
-        val ref: String = "", val name: String = "", val turn: String = "", val turnB: String = "", val round: Boolean = false) {
+        val ref: String = "", val name: String = "", val turn: String = "", val turnB: String = "", val round: Boolean = false,
+        val fast: Boolean? = null) {
         val point get() = highway.startsWith("_")
     }
 
@@ -126,9 +127,24 @@ object LaneShapes {
             var turn = tags.optString("turn:lanes").ifEmpty { if (oneway) "" else tags.optString("turn:lanes:forward") }.trim()
             var turnB = if (oneway) "" else tags.optString("turn:lanes:backward").trim()
             if (reversed && turn.isNotEmpty()) turn = turn.split('|').reversed().joinToString("|")
-            out += Way(e.optLong("id"), hw, lanes, oneway, pts, bridge, tags.optString("ref").trim(), tags.optString("name").trim(), turn, turnB, round)
+            out += Way(e.optLong("id"), hw, lanes, oneway, pts, bridge, tags.optString("ref").trim(), tags.optString("name").trim(), turn, turnB, round,
+                fastLimit(tags.optString("maxspeed")))
         }
         return out
+    }
+
+    /**
+     * Whether a speed limit (OpenStreetMap's maxspeed) is 40 mph (64 km/h) or more: true or false, or null when it isn't mapped or can't be
+     * read. ("national" and the UK's national limits count as fast.)
+     */
+    fun fastLimit(v: String): Boolean? {
+        val t = v.trim().lowercase()
+        if (t.isEmpty()) return null
+        if (t.contains("national") || t.contains("nsl") || t.contains("motorway") || t == "none") return true
+        if (t.contains("urban") || t.contains("zone") || t == "walk" || t == "living_street") return false
+        val n = Regex("[0-9]+").find(t)?.value?.toDoubleOrNull() ?: return null
+        val kmh = if (t.contains("mph")) n * 1.609 else n
+        return kmh >= 63.0
     }
 
     /** A road's points as one number (a point shared by two roads has the same number in both). */
@@ -147,8 +163,10 @@ object LaneShapes {
         val lanes = guessLanes(ways)
         // only where lanes help: motorways and dual carriageways (each side mapped as a one-way road), their slip roads, and the roundabouts
         // they meet (lanes on every road were too busy)
-        fun big(w: Way) = !w.point && !w.round && (w.highway.startsWith("motorway") || w.highway.endsWith("_link") ||
-            (w.highway in LANE_ROADS && w.oneway))
+        // (a dual carriageway only where it's fast: 40 mph or more, or a trunk road with no limit mapped. Town streets mapped as two one-way
+        // halves, and the short one-way pieces round traffic islands, got lanes that looked a mess; slip roads only of motorways and trunk roads)
+        fun big(w: Way) = !w.point && !w.round && (w.highway.startsWith("motorway") || w.highway == "trunk_link" ||
+            (w.oneway && w.highway in LANE_ROADS && !w.highway.endsWith("_link") && (w.fast ?: (w.highway == "trunk"))))
         val bigNodes = HashSet<Long>()
         for (w in ways) if (big(w)) { bigNodes += key(w.pts[0], w.pts[1]); bigNodes += key(w.pts[w.pts.size - 2], w.pts[w.pts.size - 1]) }
         fun meetsBig(w: Way): Boolean { for (i in 0 until w.pts.size / 2) if (key(w.pts[2 * i], w.pts[2 * i + 1]) in bigNodes) return true; return false }
@@ -160,7 +178,12 @@ object LaneShapes {
             roads += Chain(link, l.all(), l.width, w.pts, w.bridge)
             if (!link) for (i in 0 until w.pts.size / 2) mainNodes += key(w.pts[2 * i], w.pts[2 * i + 1])
         }
-        val chains = join(roads)
+        // (a short piece left on its own, at a junction or round an island, isn't drawn: under 80 m, not a slip road, with no lane road
+        // carrying on from either end)
+        val chains0 = join(roads)
+        val endsAt = HashMap<Long, Int>()
+        for (c in chains0) { endsAt[c.start] = (endsAt[c.start] ?: 0) + 1; endsAt[c.end] = (endsAt[c.end] ?: 0) + 1 }
+        val chains = chains0.filter { c -> c.link || length(c.pts) >= 80.0 || ((endsAt[c.start] ?: 0) > 1 && (endsAt[c.end] ?: 0) > 1) }
         // where the lanes just stop (no other lane road there, ends or passing through): faded out over the last stretch, not cut off
         val endCount = HashMap<Long, Int>(); val inner = HashSet<Long>()
         for (c in chains) {
@@ -564,6 +587,9 @@ object LaneShapes {
      */
     fun markings(ways: List<Way>, leftHand: Boolean): List<Mark> {
         val out = ArrayList<Mark>()
+        // (turn arrows only on the roads that get lanes drawn: on others they sat on the plain road)
+        fun lanesFor(w: Way) = w.highway.startsWith("motorway") || w.highway == "trunk_link" ||
+            (w.highway in LANE_ROADS && !w.highway.endsWith("_link") && (w.fast ?: (w.highway == "trunk")))
         val lanes = guessLanes(ways)
         // where each road's points are (to find the road a crossing or a give-way line is on)
         val onRoad = HashMap<Long, MutableList<Int>>()
@@ -639,7 +665,7 @@ object LaneShapes {
         }
         // turn arrows: on each lane, about 18 m before the end of the road they're mapped on (and 48 m, on a longer one)
         ways.forEachIndexed { wi, w ->
-            if (w.point || w.pts.size < 4 || (w.turn.isEmpty() && w.turnB.isEmpty())) return@forEachIndexed
+            if (w.point || w.pts.size < 4 || (w.turn.isEmpty() && w.turnB.isEmpty()) || !w.oneway || !lanesFor(w)) return@forEachIndexed
             val l = linesFor(w.highway, lanes[wi], w.oneway, leftHand) ?: return@forEachIndexed
             val all = l.all(); val n = all.size - 1
             for (back in booleanArrayOf(false, true)) {
@@ -703,7 +729,7 @@ object LaneShapes {
 
     /**
      * Roads saved on the device, one per line: id, kind, lanes (-1: none), one-way (1/0), lon,lat pairs, on a bridge (1/0), number, name,
-     * turn arrows (each lane's split by /), turn arrows the other way, roundabout (1/0). (Crossings and give-way lines the same, with one point.)
+     * turn arrows (each lane's split by /), turn arrows the other way, roundabout (1/0), speed limit 40 mph or more (1/0/-1 unknown). (Crossings and give-way lines the same, with one point.)
      */
     fun save(ways: List<Way>): String {
         val sb = StringBuilder()
@@ -716,7 +742,8 @@ object LaneShapes {
             // (the road's number and name, without the characters this format uses)
             fun clean(t: String) = t.replace('|', ' ').replace('\n', ' ').replace('\r', ' ')
             sb.append('|').append(if (w.bridge) 1 else 0).append('|').append(clean(w.ref)).append('|').append(clean(w.name))
-            sb.append('|').append(clean(w.turn.replace('|', '/'))).append('|').append(clean(w.turnB.replace('|', '/'))).append('|').append(if (w.round) 1 else 0).append('\n')
+            sb.append('|').append(clean(w.turn.replace('|', '/'))).append('|').append(clean(w.turnB.replace('|', '/'))).append('|').append(if (w.round) 1 else 0)
+            sb.append('|').append(when (w.fast) { true -> 1; false -> 0; null -> -1 }).append('\n')
         }
         return sb.toString()
     }
@@ -726,7 +753,7 @@ object LaneShapes {
         val out = ArrayList<Way>()
         for (line in text.lineSequence()) {
             val f = line.split('|')
-            if (f.size < 5 || f.size > 11) continue
+            if (f.size < 5 || f.size > 12) continue
             val ps = f[4].split(';')
             val pts = DoubleArray(2 * ps.size)
             var ok = ps.size >= 2 || (ps.size == 1 && f[1].startsWith("_"))
@@ -734,7 +761,8 @@ object LaneShapes {
             val id = f[0].toLongOrNull()
             if (!ok || id == null) continue
             out += Way(id, f[1], f[2].toIntOrNull()?.takeIf { it > 0 }, f[3] == "1", pts, f.getOrNull(5) == "1", f.getOrNull(6) ?: "", f.getOrNull(7) ?: "",
-                (f.getOrNull(8) ?: "").replace('/', '|'), (f.getOrNull(9) ?: "").replace('/', '|'), f.getOrNull(10) == "1")
+                (f.getOrNull(8) ?: "").replace('/', '|'), (f.getOrNull(9) ?: "").replace('/', '|'), f.getOrNull(10) == "1",
+                when (f.getOrNull(11)) { "1" -> true; "0" -> false; else -> null })
         }
         return out
     }

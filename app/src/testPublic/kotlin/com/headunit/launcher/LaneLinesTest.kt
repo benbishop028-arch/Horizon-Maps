@@ -206,8 +206,8 @@ class LaneLinesTest {
         val all = north(51.4, 30, 20.0)
         // an A-road that is a trunk road, then a primary road with no lane count, then a different road
         val a = LaneShapes.Way(1, "trunk", 2, true, all.copyOfRange(0, 20), ref = "A3")
-        val b = LaneShapes.Way(2, "primary", null, true, all.copyOfRange(18, 40), ref = "A3")
-        val c = LaneShapes.Way(3, "primary", null, true, all.copyOfRange(38, 60), ref = "B3000")
+        val b = LaneShapes.Way(2, "primary", null, true, all.copyOfRange(18, 40), ref = "A3", fast = true)
+        val c = LaneShapes.Way(3, "primary", null, true, all.copyOfRange(38, 60), ref = "B3000", fast = true)
         val p = LaneShapes.pieces(listOf(a, b, c), true)
         // a and b are drawn (b took a's two lanes); c, another road, is not
         val drawn = p.sumOf { LaneShapes.length(it.pts) }
@@ -244,7 +244,7 @@ class LaneLinesTest {
     }
 
     @Test fun turnArrowsAreDrawnOnEachLaneBeforeTheJunction() {
-        val w = LaneShapes.Way(1, "primary", 2, true, north(51.0, 11, 10.0), turn = "left|through;right")
+        val w = LaneShapes.Way(1, "primary", 2, true, north(51.0, 11, 10.0), turn = "left|through;right", fast = true)
         val t = LaneShapes.markings(listOf(w), true).single { it.k == "t" }
         // two places (the road is 100 m long); per lane a shaft, then per direction a branch and its two head lines
         assertEquals(2 * ((1 + 3) + (1 + 3 + 3)), t.parts.size)
@@ -256,9 +256,9 @@ class LaneLinesTest {
     @Test fun laneLinesStopShortOfAJunction() {
         val all = north(51.0, 21, 10.0)
         // a two-lane road, ending where another two lane roads leave it
-        val a = LaneShapes.Way(1, "primary", 2, true, all.copyOfRange(0, 22))
-        val b = LaneShapes.Way(2, "primary", 2, true, all.copyOfRange(20, 42))
-        val c = LaneShapes.Way(3, "primary", 2, true, doubleArrayOf(all[20], all[21], all[20] + 0.001, all[21] + 0.001))
+        val a = LaneShapes.Way(1, "primary", 2, true, all.copyOfRange(0, 22), fast = true)
+        val b = LaneShapes.Way(2, "primary", 2, true, all.copyOfRange(20, 42), fast = true)
+        val c = LaneShapes.Way(3, "primary", 2, true, doubleArrayOf(all[20], all[21], all[20] + 0.001, all[21] + 0.001), fast = true)
         val p = LaneShapes.pieces(listOf(a, b, c), true).first { it.alpha == 1.0 && Math.abs(it.pts[it.pts.size - 1] - all[21]) < 1e-9 }
         assertEquals(LaneShapes.JUNCTION_GAP, p.trimEnd, 1e-9)
         // (its other end is a loose end, faded out, not a junction)
@@ -279,5 +279,16 @@ class LaneLinesTest {
     @Test fun twoWayRoadsGetNoLanes() {
         assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "primary", 4, false, north(51.0, 11, 10.0))), true).isEmpty())
         assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "trunk", 2, true, north(51.0, 11, 10.0))), true).isNotEmpty())
+    }
+
+    @Test fun townDualCarriagewaysGetNoLanes() {
+        val road = north(51.0, 11, 10.0)
+        // a one-way half of a 30 mph town street: none; of a 50 mph road: lanes; and the limit is kept when saved
+        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "primary", 3, true, road, fast = LaneShapes.fastLimit("30 mph"))), true).isEmpty())
+        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "primary", 3, true, road, fast = LaneShapes.fastLimit("50 mph"))), true).isNotEmpty())
+        assertEquals(true, LaneShapes.fastLimit("GB:nsl_dual")); assertEquals(false, LaneShapes.fastLimit("50")); assertEquals(null, LaneShapes.fastLimit(""))
+        assertEquals(false, LaneShapes.load(LaneShapes.save(listOf(LaneShapes.Way(1, "primary", 3, true, road, fast = false))))[0].fast)
+        // a short piece on its own (round a traffic island): none
+        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "trunk", 2, true, north(51.0, 4, 10.0))), true).isEmpty())
     }
 }
