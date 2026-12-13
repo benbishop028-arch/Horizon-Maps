@@ -24,6 +24,16 @@ interface NavMirror {
     fun arrowShown(on: Boolean)
     /** The arrow's picture and size, and the route's colour and shape, as the main map draws them. */
     fun look(arrow: android.graphics.Bitmap?, arrowSize: Double, routeColour: String, casingColour: String, route: RouteLook)
+    /**
+     * The main map's other layers (cameras, hazards, crossings, your places...): their style rules as the main map has them (a JSON
+     * array, bottom first; "_low" on those under the route), [k] how much smaller sizes are drawn on the second map, [zoomShift] how
+     * much its zoom differs.
+     */
+    fun overlays(layers: String, k: Double, zoomShift: Double) {}
+    /** New data for one of those layers' sources (GeoJSON). */
+    fun data(source: String, json: String) {}
+    /** A picture those layers use. */
+    fun image(id: String, bmp: android.graphics.Bitmap) {}
 }
 
 /**

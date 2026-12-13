@@ -125,6 +125,65 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         rl.chevron?.let { try { style.addImage("nav-chev", it) } catch (e: Throwable) { } }
         signBmp?.let { try { style.addImage("nav-sign", it) } catch (e: Throwable) { } }
         pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH)
+        ovAdded.clear(); ovSources.clear(); ovImgsIn.clear()
+        installOverlays()
+    }
+
+    // ---- the main map's other layers (cameras, hazards, crossings, give-ways, bumps, tunnels, your places...), copied ----
+    private var ovJson: String? = null; private var ovK = 1.0; private var ovShift = 0.0
+    private val ovData = HashMap<String, String>()
+    private val ovImgs = LinkedHashMap<String, Bitmap>()
+    private val ovImgsIn = HashSet<String>()
+    private val ovAdded = ArrayList<String>()
+    private val ovSources = HashSet<String>()
+
+    override fun overlays(layers: String, k: Double, zoomShift: Double) {
+        if (elsewhere { overlays(layers, k, zoomShift) }) return
+        if (layers == ovJson && k == ovK && zoomShift == ovShift) return
+        ovJson = layers; ovK = k; ovShift = zoomShift
+        installOverlays()
+    }
+    override fun data(source: String, json: String) {
+        if (elsewhere { data(source, json) }) return
+        ovData[source] = json
+        if (source in ovSources) try { src(source)?.setGeoJson(json) } catch (e: Throwable) { }
+    }
+    override fun image(id: String, bmp: Bitmap) {
+        if (elsewhere { image(id, bmp) }) return
+        ovImgs[id] = bmp
+        val style = st ?: return
+        try { style.addImage(id, bmp); ovImgsIn += id } catch (e: Throwable) { }
+    }
+
+    /** (Re)builds the copied layers on this style: the old ones out, the sources and pictures they need in, then each layer in order. */
+    private fun installOverlays() {
+        val style = st ?: return
+        val txt = ovJson ?: return
+        try {
+            for (id in ovAdded) try { style.removeLayer(id) } catch (e: Throwable) { }
+            ovAdded.clear()
+            for ((id, b) in ovImgs) if (id !in ovImgsIn) try { style.addImage(id, b); ovImgsIn += id } catch (e: Throwable) { }
+            val arr = org.json.JSONArray(txt)
+            // (under the route: just under its lowest line; the rest over the route, under the destination, lane sign and your arrow)
+            val lowAnchor = listOf("nav-alts-line", "nav-track-line", "nav-route-glow").firstOrNull { style.getLayer(it) != null }
+            val highAnchor = if (style.getLayer("nav-dest-dot") != null) "nav-dest-dot" else null
+            var bad = 0
+            for (i in 0 until arr.length()) {
+                val j = arr.getJSONObject(i)
+                val source = j.optString("source")
+                if (source !in ovSources && style.getSource(source) == null) {
+                    try { style.addSource(GeoJsonSource(source)); ovSources += source; ovData[source]?.let { src(source)?.setGeoJson(it) } } catch (e: Throwable) { }
+                } else if (source !in ovSources && style.getSource(source) != null) ovSources += source
+                val l = MapLibreLayers.fromJson(j, ovK, ovShift)
+                if (l == null) { bad++; continue }
+                try {
+                    val anchor = if (j.optBoolean("_low")) lowAnchor else highAnchor
+                    if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
+                    ovAdded += l.id
+                } catch (e: Throwable) { bad++ }
+            }
+            MapLibreEngine.lastStatus = "map layers copied: ${ovAdded.size}" + (if (bad > 0) ", $bad skipped" else "")
+        } catch (e: Throwable) { MapLibreEngine.lastStatus = "copied layers: ${e.javaClass.simpleName}" }
     }
 
     /** The style is being replaced: nothing is sent to it until the new one is installed. */

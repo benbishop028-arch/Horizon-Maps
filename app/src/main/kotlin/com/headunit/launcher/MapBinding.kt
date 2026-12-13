@@ -831,6 +831,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val scale = (if (b.density > 0) b.density else android.util.DisplayMetrics.DENSITY_DEFAULT) / android.util.DisplayMetrics.DENSITY_DEFAULT.toFloat()
             imgW[id] = b.width / scale.coerceAtLeast(0.1f)
             st.addStyleImage(id, scale, b.toMapboxImage(), false, emptyList(), emptyList(), null)
+            // (kept for the second map, which is given the same pictures)
+            mirImgs[id] = b; mirror?.image(id, b)
         } catch (e: Throwable) { }
     }
 
@@ -929,7 +931,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     it.addStringProperty("img", id); it.addStringProperty("far", far); it.addNumberProperty("i", i); it.addNumberProperty("rank", rank)
                 }
             }
-            src("dl-favs")?.featureCollection(FeatureCollection.fromFeatures(fs))
+            srcM("dl-favs")?.featureCollection(FeatureCollection.fromFeatures(fs))
         } catch (e: Throwable) { }
     }
 
@@ -1022,7 +1024,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (p == parkedAt || (p != null && parkedAt != null && Geo.dist(p, parkedAt!!) < 1.0)) return
         parkedAt = p
         main0.post {
-            try { src("dl-parked")?.featureCollection(FeatureCollection.fromFeatures(p?.let { listOf(Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))) } ?: emptyList())) } catch (e: Throwable) { }
+            try { srcM("dl-parked")?.featureCollection(FeatureCollection.fromFeatures(p?.let { listOf(Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))) } ?: emptyList())) } catch (e: Throwable) { }
         }
     }
 
@@ -1055,11 +1057,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     signBmp = b; signAt = at
                     mirror?.laneSign(at, b)
                     addImg(st, "dl-lanesign", b)
-                    src("dl-lanesign")?.featureCollection(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)))))
+                    srcM("dl-lanesign")?.featureCollection(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)))))
                 } else {
                     signAt = null
                     mirror?.laneSign(null, null)
-                    src("dl-lanesign")?.featureCollection(FeatureCollection.fromFeatures(emptyList()))
+                    srcM("dl-lanesign")?.featureCollection(FeatureCollection.fromFeatures(emptyList()))
                 }
             } catch (e: Throwable) { }
         }
@@ -1311,7 +1313,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         Sky.atmosphere(st, skyCode, nightStyle, daylightOutside)
         if (furnitureOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) {
             Furniture.addModels(st)
-            addS(st, GeoJsonSource.Builder("dl-signals-m").featureCollection(signalModels).build())
+            addS(st, GeoJsonSource.Builder("dl-signals-m").featureCollection(keep("dl-signals-m", signalModels)).build())
             // sized by the zoom so they stay easy to see (see Furniture.SIGNAL_SIZE)
             addL(st, Furniture.layer("dl-sig-model", "dl-signals-m", Furniture.SIGNAL, 0.35, 14.0, sigSize()).inSlot(TOP))
             addL(st, Furniture.layer("dl-sig-lens", "dl-signals-m", Furniture.SIGNAL_LENS, 1.0, 14.0, sigSize()).inSlot(TOP))
@@ -1326,7 +1328,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             addS(st, GeoJsonSource.Builder("dl-cams-m").featureCollection(empty()).build())
             addL(st, Furniture.layer("dl-cam-model", "dl-cams-m", Furniture.CAMERA, 0.5, 14.0, sigSize()).inSlot(TOP))
             // the average speed check cameras at each end of a zone on your route
-            addS(st, GeoJsonSource.Builder("dl-avg-cams").featureCollection(FeatureCollection.fromFeatures(avgCamFeats())).build())
+            addS(st, GeoJsonSource.Builder("dl-avg-cams").featureCollection(keep("dl-avg-cams", FeatureCollection.fromFeatures(avgCamFeats()))).build())
             addL(st, Furniture.layer("dl-avgcam-model", "dl-avg-cams", Furniture.CAMERA, 0.5, 13.0, sigSize()).inSlot(TOP))
             // (the flat traffic light and camera badges stay on at every zoom: the 3D models are extra detail when you're close in)
         }
@@ -1466,7 +1468,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setStopSigns(list: List<LL>) {
         main0.post {
             stopSigns = list
-            try { src("dl-stops")?.featureCollection(FeatureCollection.fromFeatures(stopFeats())) } catch (e: Throwable) { }
+            try { srcM("dl-stops")?.featureCollection(FeatureCollection.fromFeatures(stopFeats())) } catch (e: Throwable) { }
         }
     }
 
@@ -1476,7 +1478,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setGiveWaySigns(list: List<LL>) {
         main0.post {
             giveWaySigns = list
-            try { src("dl-giveways")?.featureCollection(FeatureCollection.fromFeatures(giveWayFeats())) } catch (e: Throwable) { }
+            try { srcM("dl-giveways")?.featureCollection(FeatureCollection.fromFeatures(giveWayFeats())) } catch (e: Throwable) { }
         }
     }
 
@@ -1486,7 +1488,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setBoxJunctions(list: List<LL>) {
         main0.post {
             boxJunctions = list
-            try { src("dl-boxes")?.featureCollection(FeatureCollection.fromFeatures(boxFeats())) } catch (e: Throwable) { }
+            try { srcM("dl-boxes")?.featureCollection(FeatureCollection.fromFeatures(boxFeats())) } catch (e: Throwable) { }
         }
     }
 
@@ -1555,8 +1557,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.post {
             crossings = list
             try {
-                src("dl-zebras")?.featureCollection(FeatureCollection.fromFeatures(zebraFeats()))
-                src("dl-beacons")?.featureCollection(FeatureCollection.fromFeatures(beaconFeats()))
+                srcM("dl-zebras")?.featureCollection(FeatureCollection.fromFeatures(zebraFeats()))
+                srcM("dl-beacons")?.featureCollection(FeatureCollection.fromFeatures(beaconFeats()))
             } catch (e: Throwable) { }
             // (the models are sent again only when the beacons' spots change: each send makes the map load them all again)
             if (beacon3dOn) { val spots = beaconSpots(); if (spots != beaconsSent) try { beaconsSent = spots; style?.setStyleSourceProperty("dl-beacon3d", "models", beaconModels()) } catch (e: Throwable) { } }
@@ -1567,7 +1569,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setSpeedBumps(list: List<LL>) {
         main0.post {
             speedBumps = list
-            try { src("dl-bumps")?.featureCollection(FeatureCollection.fromFeatures(speedBumpFeats())) } catch (e: Throwable) { }
+            try { srcM("dl-bumps")?.featureCollection(FeatureCollection.fromFeatures(speedBumpFeats())) } catch (e: Throwable) { }
         }
     }
 
@@ -1640,7 +1642,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setTunnels(lines: List<List<LL>>) {
         main0.post {
             tunnelLines = lines
-            try { src("dl-tunnels")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) })) } catch (e: Throwable) { }
+            try { srcM("dl-tunnels")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) })) } catch (e: Throwable) { }
         }
     }
 
@@ -1649,7 +1651,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setBends(lines: List<List<LL>>) {
         main0.post {
             bendLines = lines
-            try { src("dl-bends")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) })) } catch (e: Throwable) { }
+            try { srcM("dl-bends")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) })) } catch (e: Throwable) { }
         }
     }
 
@@ -1894,9 +1896,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushDoor() {
         val d = door
-        src("dl-door")?.let { s -> if (d != null) s.feature(Feature.fromGeometry(Point.fromLngLat(d.lon, d.lat))) else s.featureCollection(empty()) }
+        srcM("dl-door")?.let { s -> if (d != null) s.feature(Feature.fromGeometry(Point.fromLngLat(d.lon, d.lat))) else s.featureCollection(empty()) }
         val w = walkFrom; val to = d ?: destLitFor
-        src("dl-walk")?.let { s -> if (w != null && to != null && Geo.dist(w, to) > 15.0) s.feature(line(listOf(w, to))) else s.featureCollection(empty()) }
+        srcM("dl-walk")?.let { s -> if (w != null && to != null && Geo.dist(w, to) > 15.0) s.feature(line(listOf(w, to))) else s.featureCollection(empty()) }
     }
 
     /** The point on a building's outline nearest [from] (where you pulled up): its likely entrance. */
@@ -1947,8 +1949,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.post {
             avgZoneLines = lines; avgCams = cams
             try {
-                src("dl-avg")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) }))
-                src("dl-avg-cams")?.featureCollection(FeatureCollection.fromFeatures(avgCamFeats()))
+                srcM("dl-avg")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) }))
+                srcM("dl-avg-cams")?.featureCollection(FeatureCollection.fromFeatures(avgCamFeats()))
             } catch (e: Throwable) { }
         }
     }
@@ -2006,7 +2008,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val now = android.os.SystemClock.uptimeMillis()
         val last = clearAt
         if (!force && (now - clearTime < 500L || (last != null && Geo.dist(last, p) < 4.0))) return
-        val s = src("dl-clip") ?: return
+        val s = srcM("dl-clip") ?: return
         clearAt = p; clearTime = now
         try { s.featureCollection(ClearView.shapes(p, meHeading, main)) } catch (e: Throwable) { }
     }
@@ -2445,7 +2447,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val last = sceneryCentre
         if (!wantTrees && !wantLms) {
             sceneryStage = "off"
-            if (last != null || force) { sceneryCentre = null; src("dl-trees")?.featureCollection(empty()) }
+            if (last != null || force) { sceneryCentre = null; srcM("dl-trees")?.featureCollection(empty()) }
             return
         }
         if (cam.zoom < 14.0) { sceneryStage = "zoom in closer to see them"; return }
@@ -2497,8 +2499,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     main0.post {
                         sceneryBusy = false
                         if (destroyed) return@post
-                        src("dl-trees")?.featureCollection(FeatureCollection.fromFeatures(trees))
-                        src("dl-lmshapes")?.featureCollection(shapeFc ?: empty())
+                        srcM("dl-trees")?.featureCollection(FeatureCollection.fromFeatures(trees))
+                        srcM("dl-lmshapes")?.featureCollection(shapeFc ?: empty())
                         applyLmHide(if (shapeFc != null) shapes?.hideFilter else null)
                     }
                 } catch (e: Throwable) {
@@ -2535,11 +2537,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         lampsBusy = false
                         if (destroyed) return@post
                         if (wantLamps) {
-                            src("dl-lamps")?.featureCollection(FeatureCollection.fromFeatures(posts))
-                            if (night) src("dl-lamp-pools")?.featureCollection(FeatureCollection.fromFeatures(pools))
+                            srcM("dl-lamps")?.featureCollection(FeatureCollection.fromFeatures(posts))
+                            if (night) srcM("dl-lamp-pools")?.featureCollection(FeatureCollection.fromFeatures(pools))
                         }
                         if (wantLights) {
-                            src("dl-signals-near")?.featureCollection(FeatureCollection.fromFeatures(lights))
+                            srcM("dl-signals-near")?.featureCollection(FeatureCollection.fromFeatures(lights))
                             nearLightPts = lights.mapNotNull { f -> (f.geometry() as? Point)?.let { LL(it.latitude(), it.longitude()) } }
                         }
                     }
@@ -2808,7 +2810,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         signalsOn = on
         // (the search along the route carries on either way: it also finds the speed cameras)
         pushSignals()
-        if (!on) try { src("dl-signals-near")?.featureCollection(empty()) } catch (e: Throwable) { }
+        if (!on) try { srcM("dl-signals-near")?.featureCollection(empty()) } catch (e: Throwable) { }
         else main0.post { lampsCentre = null; refreshLamps(true) }
     }
 
@@ -2938,8 +2940,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     if (destroyed) { signalJob = false; return@post }
                     try {
                         signalShown = fc.features()?.size ?: 0
-                        src("dl-signals")?.featureCollection(fc)
-                        src("dl-signals-m")?.featureCollection(if (on) signalModels else empty())
+                        srcM("dl-signals")?.featureCollection(fc)
+                        srcM("dl-signals-m")?.featureCollection(if (on) signalModels else empty())
                         try { onRouteSignals?.invoke(signalKept) } catch (e: Throwable) { }
                     } catch (e: Throwable) { }
                     signalJob = false
@@ -3206,7 +3208,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addS(st, GeoJsonSource.Builder("dl-lane-divs").featureCollection(empty()).build())
         fun ln(id: String, src: String, slot: String = MID) = LineLayer(id, src).inSlot(slot).lineEmissiveStrength(1.0).lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND)
         // average speed zones on the route: the stretch between the cameras shaded yellow, with dashed yellow edges (under the route)
-        addS(st, GeoJsonSource.Builder("dl-avg").featureCollection(FeatureCollection.fromFeatures(avgZoneLines.filter { it.size >= 2 }.map { line(it) })).build())
+        addS(st, GeoJsonSource.Builder("dl-avg").featureCollection(keep("dl-avg", FeatureCollection.fromFeatures(avgZoneLines.filter { it.size >= 2 }.map { line(it) }))).build())
         val bandW = zoomed(2.0, 12 to 8.0, 16 to 30.0, 20 to 480.0)
         addL(st, LineLayer("dl-avg-band", "dl-avg").inSlot(MID).lineEmissiveStrength(1.0).lineCap(LineCap.BUTT).lineJoin(LineJoin.ROUND)
             .lineColor("#FFCC00").lineOpacity(if (nightStyle) 0.30 else 0.38).lineWidth(bandW), labelBelow)
@@ -3216,8 +3218,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .lineOffset(zoomed(2.0, 12 to 4.0 * side, 16 to 15.0 * side, 20 to 240.0 * side)), labelBelow)
         // zebra crossings on the route: white stripes painted across the road, with Belisha beacons at each side (close in only)
         addImg(st, "dl-zebra", zebraBitmap()); addImg(st, "dl-beacon", beaconBitmap())
-        addS(st, GeoJsonSource.Builder("dl-zebras").featureCollection(FeatureCollection.fromFeatures(zebraFeats())).build())
-        addS(st, GeoJsonSource.Builder("dl-beacons").featureCollection(FeatureCollection.fromFeatures(beaconFeats())).build())
+        addS(st, GeoJsonSource.Builder("dl-zebras").featureCollection(keep("dl-zebras", FeatureCollection.fromFeatures(zebraFeats()))).build())
+        addS(st, GeoJsonSource.Builder("dl-beacons").featureCollection(keep("dl-beacons", FeatureCollection.fromFeatures(beaconFeats()))).build())
         addL(st, SymbolLayer("dl-zebra", "dl-zebras").inSlot(MID).iconImage("dl-zebra").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.MAP).iconRotationAlignment(IconRotationAlignment.MAP).iconRotate(Expression.get("r"))
             // (sized to about 9 m across the road: the picture is 200 px wide, shown at the screen's density)
@@ -3226,19 +3228,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconOpacity(0.92).iconEmissiveStrength(0.8).minZoom(16.0))
         // stop signs on the route: a small badge that stands up at the junction (from zoom 14)
         addImg(st, "dl-stop", stopBitmap())
-        addS(st, GeoJsonSource.Builder("dl-stops").featureCollection(FeatureCollection.fromFeatures(stopFeats())).build())
+        addS(st, GeoJsonSource.Builder("dl-stops").featureCollection(keep("dl-stops", FeatureCollection.fromFeatures(stopFeats()))).build())
         addL(st, SymbolLayer("dl-stop", "dl-stops").inSlot(TOP).iconImage("dl-stop").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             .iconSize(sized("dl-stop") { signSize("dl-stop", SIGN_SMALL) }).iconEmissiveStrength(1.0).minZoom(14.0))
         // Give Way signs use the same compact, upright route-marker treatment as STOP signs.
         addImg(st, "dl-giveway", giveWayBitmap())
-        addS(st, GeoJsonSource.Builder("dl-giveways").featureCollection(FeatureCollection.fromFeatures(giveWayFeats())).build())
+        addS(st, GeoJsonSource.Builder("dl-giveways").featureCollection(keep("dl-giveways", FeatureCollection.fromFeatures(giveWayFeats()))).build())
         addL(st, SymbolLayer("dl-giveway", "dl-giveways").inSlot(TOP).iconImage("dl-giveway").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             .iconSize(sized("dl-giveway") { signSize("dl-giveway", SIGN_SMALL) }).iconEmissiveStrength(1.0).minZoom(14.0))
         // box junctions (#603): the same small upright badge as the signs
         addImg(st, "dl-box", boxBitmap())
-        addS(st, GeoJsonSource.Builder("dl-boxes").featureCollection(FeatureCollection.fromFeatures(boxFeats())).build())
+        addS(st, GeoJsonSource.Builder("dl-boxes").featureCollection(keep("dl-boxes", FeatureCollection.fromFeatures(boxFeats()))).build())
         addL(st, SymbolLayer("dl-box", "dl-boxes").inSlot(TOP).iconImage("dl-box").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             .iconSize(sized("dl-box") { signSize("dl-box", SIGN_SMALL) }).iconEmissiveStrength(1.0).minZoom(14.0))
@@ -3265,7 +3267,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Throwable) { beacon3dOn = false; android.util.Log.w("MapBinding", "3D beacons: ${e.message}") }
         // speed bumps and raised tables on the active route, from the same OpenStreetMap data as the warnings
         addImg(st, "dl-bump", speedBumpBitmap())
-        addS(st, GeoJsonSource.Builder("dl-bumps").featureCollection(FeatureCollection.fromFeatures(speedBumpFeats())).build())
+        addS(st, GeoJsonSource.Builder("dl-bumps").featureCollection(keep("dl-bumps", FeatureCollection.fromFeatures(speedBumpFeats()))).build())
         addL(st, SymbolLayer("dl-bump", "dl-bumps").inSlot(TOP).iconImage("dl-bump").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-bump") { signSize("dl-bump", SIGN_SMALL) }).minZoom(14.0))
@@ -3301,12 +3303,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 .lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28), top3d)
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "route x-ray: ${e.message}") }
         // tunnels on the route: the line turns dashed and see-through there (pale dashes over it)
-        addS(st, GeoJsonSource.Builder("dl-tunnels").featureCollection(FeatureCollection.fromFeatures(tunnelLines.filter { it.size >= 2 }.map { line(it) })).build())
+        addS(st, GeoJsonSource.Builder("dl-tunnels").featureCollection(keep("dl-tunnels", FeatureCollection.fromFeatures(tunnelLines.filter { it.size >= 2 }.map { line(it) }))).build())
         addL(st, ln("dl-tunnel-dash", "dl-tunnels").lineCap(LineCap.BUTT).lineColor(if (dayLook) "#EEF2F7" else "#2B3150")
             .lineWidth(routeW(if (im) 1.55f else 1.3f)).lineOpacity(0.6).lineDasharray(listOf(0.9, 1.1)), labelBelow)
         // sharp bends: the route goes yellow with black chevrons through them, like the warning sign (from zoom 12)
         addImg(st, "dl-bend-chev", bendChevronBitmap())
-        addS(st, GeoJsonSource.Builder("dl-bends").featureCollection(FeatureCollection.fromFeatures(bendLines.filter { it.size >= 2 }.map { line(it) })).build())
+        addS(st, GeoJsonSource.Builder("dl-bends").featureCollection(keep("dl-bends", FeatureCollection.fromFeatures(bendLines.filter { it.size >= 2 }.map { line(it) }))).build())
         addL(st, ln("dl-bend-line", "dl-bends").lineCap(LineCap.BUTT).linePattern("dl-bend-chev").lineWidth(routeW(if (im) 1.0f else 0.85f)).minZoom(12.0), labelBelow)
         // a band of light that runs along the route towards the destination
         val flow = ln("dl-flow-line", "dl-flow").lineWidth(routeW(if (im) 0.6f else 0.5f)).lineBlur(3.0)
@@ -4169,7 +4171,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             try {
                 trackPts = pts; trackFaint = faint; trackWalk = walk; trackBike = bike
                 mirror?.track(pts, faint)
-                src("dl-track")?.featureCollection(trackFeatures())
+                srcM("dl-track")?.featureCollection(trackFeatures())
                 style?.let { st -> if (st.styleLayerExists("dl-track-line")) {
                     st.setStyleLayerProperty("dl-track-line", "line-opacity", Value.valueOf(if (faint) 0.45 else 0.9))
                     st.setStyleLayerProperty("dl-track-line", "line-color", Value.valueOf(trackColor()))
@@ -4324,7 +4326,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     private fun pushAlpr() {
-        val s = src("dl-alpr") ?: return
+        val s = srcM("dl-alpr") ?: return
         try { s.featureCollection(FeatureCollection.fromFeatures(alprs.map { Feature.fromGeometry(Point.fromLngLat(it.first.lon, it.first.lat)) })) } catch (e: Exception) { }
     }
 
@@ -4390,7 +4392,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushLimits() {
         val st = style ?: return
-        val s = src("dl-lim") ?: return
+        val s = srcM("dl-lim") ?: return
         try {
             val feats = ArrayList<Feature>()
             for ((p, text, over) in limits.take(60)) {
@@ -4512,10 +4514,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     private fun pushCams() {
-        val s = src("dl-cams") ?: return
+        val s = srcM("dl-cams") ?: return
         try { s.featureCollection(FeatureCollection.fromFeatures(cams.map { c -> Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).also { f -> if (Overpass.isRedLight(c)) f.addNumberProperty("rl", 1) } })) } catch (e: Exception) { }
         // the 3D cameras face you (turned towards where you are now), standing at the left kerb
-        val m = src("dl-cams-m") ?: return
+        val m = srcM("dl-cams-m") ?: return
         try {
             val here = me
             m.featureCollection(FeatureCollection.fromFeatures(cams.take(200).map { c ->
@@ -4552,9 +4554,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun setLine(pts0: List<LL>) {
         mirror?.route(pts0, alts)
-        val s = src("dl-route") ?: return
+        val s = srcM("dl-route") ?: return
         val (pts, origIdx) = withShift(pts0)
-        try { src("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
+        try { srcM("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
         if (pts.size < 2) { s.featureCollection(empty()); return }
         val sev = mainSev
         fun level(j0: Int): Int { val j = origIdx?.getOrNull(j0) ?: j0; return if (sev != null && mainOff + j in sev.indices) sev[mainOff + j] else 0 }
@@ -4579,7 +4581,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushRoute() {
         setLine(main)
-        src("dl-alts")?.featureCollection(FeatureCollection.fromFeatures(ArrayList(alts.filter { it.size >= 2 }.map { line(it) })))
+        srcM("dl-alts")?.featureCollection(FeatureCollection.fromFeatures(ArrayList(alts.filter { it.size >= 2 }.map { line(it) })))
     }
 
     private var hazards: List<Pair<LL, Int>> = emptyList()
@@ -4630,7 +4632,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     private fun pushHazards() {
-        val s = src("dl-hazards") ?: return
+        val s = srcM("dl-hazards") ?: return
         val fs = hazards.map { (p, k0) ->
             val k = k0 % 16; val badge = k0 / 16
             Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also {
@@ -4758,10 +4760,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     f.addNumberProperty("a", b.a)
                     bf.add(f)
                 }
-                src("dl-lane-bands")?.featureCollection(FeatureCollection.fromFeatures(bf))
+                srcM("dl-lane-bands")?.featureCollection(FeatureCollection.fromFeatures(bf))
                 val df = ArrayList<Feature>()
                 for (d in divs) if (d.pts.size >= 2) df.add(Feature.fromGeometry(LineString.fromLngLats(d.pts.map { Point.fromLngLat(it.lon, it.lat) })).also { it.addNumberProperty("s", if (d.solid) 1 else 0) })
-                src("dl-lane-divs")?.featureCollection(FeatureCollection.fromFeatures(df))
+                srcM("dl-lane-divs")?.featureCollection(FeatureCollection.fromFeatures(df))
             } catch (e: Throwable) { }
         }
     }
@@ -4780,7 +4782,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 f.addNumberProperty("on", if (m.on) 1 else 0)
                 feats.add(f)
             }
-            src("dl-lanes")?.featureCollection(FeatureCollection.fromFeatures(feats))
+            srcM("dl-lanes")?.featureCollection(FeatureCollection.fromFeatures(feats))
             val layer = lanesOnLayer
             lanePulse?.cancel(); lanePulse = null
             if (feats.isEmpty()) { try { layer?.iconOpacity(1.0) } catch (e: Throwable) { }; return@post }
@@ -4944,7 +4946,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             val fl = ArrayList<Feature>()
             liveLines.forEachIndexed { i, l -> if (l.size >= 2) fl += line(l).also { it.addNumberProperty("i", i) } }
-            src("dl-live-alts")?.featureCollection(FeatureCollection.fromFeatures(fl))
+            srcM("dl-live-alts")?.featureCollection(FeatureCollection.fromFeatures(fl))
         } catch (e: Exception) { }
         stylePicked()
         pushCards()
@@ -4989,7 +4991,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 shown += i to p
             }
             shownCards = shown
-            src("dl-live-bub")?.featureCollection(FeatureCollection.fromFeatures(fb))
+            srcM("dl-live-bub")?.featureCollection(FeatureCollection.fromFeatures(fb))
         } catch (e: Exception) { }
     }
 
@@ -5352,7 +5354,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             st.setStyleSourceProperty("dl-me-ma", "models", modelSourceValue(uriA, p, meHeading))
             st.setStyleSourceProperty("dl-me-mb", "models", modelSourceValue(uriB, p, meHeading))
             if (modelGlow && (first || prev == null || Math.abs(prev.lat - p.lat) > 1e-8 || Math.abs(prev.lon - p.lon) > 1e-8))
-                src("dl-me-glow")?.featureCollection(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)))))
+                srcM("dl-me-glow")?.featureCollection(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)))))
             if (first) { layer("dl-me-model-a")?.visibility(vis(true)); layer("dl-me-model-b")?.visibility(vis(modelShape != "own")) }
         } catch (e: Throwable) { }
     }
@@ -5949,10 +5951,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun pushTurn() {
         val path = turnPath
         try {
-            if (path.size < 2) { src("dl-turn")?.featureCollection(empty()); src("dl-turn-head")?.featureCollection(empty()); return }
-            src("dl-turn")?.feature(line(path))
+            if (path.size < 2) { srcM("dl-turn")?.featureCollection(empty()); srcM("dl-turn-head")?.featureCollection(empty()); return }
+            srcM("dl-turn")?.feature(line(path))
             val a = path[path.size - 2]; val b = path.last()
-            src("dl-turn-head")?.feature(Feature.fromGeometry(Point.fromLngLat(b.lon, b.lat)).also { it.addNumberProperty("b", Geo.bearing(a, b)) })
+            srcM("dl-turn-head")?.feature(Feature.fromGeometry(Point.fromLngLat(b.lon, b.lat)).also { it.addNumberProperty("b", Geo.bearing(a, b)) })
         } catch (e: Exception) { }
     }
 
@@ -5962,11 +5964,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             turnCut = if (path.size >= 2 && turnArrowsShown) path else null
             try { setLine(main) } catch (e: Exception) { }
             try {
-                if (path.size < 2) { src("dl-turn")?.featureCollection(empty()); src("dl-turn-head")?.featureCollection(empty()); return@post }
+                if (path.size < 2) { srcM("dl-turn")?.featureCollection(empty()); srcM("dl-turn-head")?.featureCollection(empty()); return@post }
                 // the shaft runs right to the end, where the head's flat base sits on it
-                src("dl-turn")?.feature(line(path))
+                srcM("dl-turn")?.feature(line(path))
                 val a = path[path.size - 2]; val b = path.last()
-                src("dl-turn-head")?.feature(Feature.fromGeometry(Point.fromLngLat(b.lon, b.lat)).also { it.addNumberProperty("b", Geo.bearing(a, b)) })
+                srcM("dl-turn-head")?.feature(Feature.fromGeometry(Point.fromLngLat(b.lon, b.lat)).also { it.addNumberProperty("b", Geo.bearing(a, b)) })
             } catch (e: Exception) { }
         }
     }
@@ -6108,7 +6110,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The driven stretch of the route (a short trail behind the car), drawn in grey. */
     fun setDone(pts: List<LL>) {
         mirrorDone = pts; mirror?.done(pts)
-        val s = src("dl-done") ?: return
+        val s = srcM("dl-done") ?: return
         if (pts.size < 2) { if (!doneEmpty) { s.featureCollection(empty()); doneEmpty = true }; return }
         doneEmpty = false
         s.feature(line(pts))
@@ -6144,7 +6146,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (stopPinImgs.add(id)) addImg(st, id, stopPinBitmap(i + 1, name))
                 fs += Feature.fromGeometry(Point.fromLngLat(pos.lon, pos.lat)).also { it.addStringProperty("img", id) }
             }
-            src("dl-stoppins")?.featureCollection(FeatureCollection.fromFeatures(fs))
+            srcM("dl-stoppins")?.featureCollection(FeatureCollection.fromFeatures(fs))
         } catch (e: Throwable) { }
     }
     /** An orange disc with the stop's number, white-edged, and its name in a white tag to the right. The disc is the middle. */
@@ -6192,7 +6194,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushFlags() {
         mirror?.flags(if (flagsOn) dest else null, if (flagsOn && dest != null) stopPts.take(10) else emptyList())
-        val s = src("dl-flags") ?: return
+        val s = srcM("dl-flags") ?: return
         val d = dest
         if (!flagsOn || d == null) { s.featureCollection(empty()); return }
         val fs = ArrayList<Feature>(flagShapes(d, 42.0, "dest"))
@@ -6269,7 +6271,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     private fun pushDest() {
-        val s = src("dl-dest") ?: return
+        val s = srcM("dl-dest") ?: return
         val d = dest
         if (d != null) s.feature(Feature.fromGeometry(Point.fromLngLat(d.lon, d.lat))) else s.featureCollection(empty())
     }
@@ -6284,7 +6286,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the map's own (flat) arrow only needs moving when it's the one showing; the 3D one is a view over the map
         val flat = locatorStyle == "flat"
         if (!flat && !meShownFlat) return
-        val s = src("dl-me") ?: return
+        val s = srcM("dl-me") ?: return
         val p = me
         if (p != null && flat) {
             val f = Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat))
@@ -6514,7 +6516,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushJams() {
         val st = style ?: return
-        val s = src("dl-jam") ?: return
+        val s = srcM("dl-jam") ?: return
         if (jamPins.isEmpty()) { s.featureCollection(empty()); return }
         val fs = ArrayList<Feature>()
         for (p in jamPins) {
@@ -6660,12 +6662,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (raised only when the map's buildings are 3D, so it sits on the building as drawn)
             st.setStyleLayerProperty("dl-hl-3d", "visibility", Value.valueOf(if (buildings3d) "visible" else "none"))
             val f = hlFeature
-            src("dl-hl")?.featureCollection(if (f == null) empty() else FeatureCollection.fromFeatures(listOf(f)))
+            srcM("dl-hl")?.featureCollection(if (f == null) empty() else FeatureCollection.fromFeatures(listOf(f)))
         } catch (e: Throwable) { }
     }
 
     private fun pushTap() {
-        val s = src("dl-tap") ?: return
+        val s = srcM("dl-tap") ?: return
         val p = tapAt
         s.featureCollection(if (p == null) empty() else FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)))))
     }
@@ -6679,8 +6681,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushChain() {
         val st = style ?: return
-        val s = src("dl-chain") ?: return
-        val line = src("dl-chain-line")
+        val s = srcM("dl-chain") ?: return
+        val line = srcM("dl-chain-line")
         if (chainPins.isEmpty()) { s.featureCollection(empty()); line?.featureCollection(empty()); return }
         val fs = ArrayList<Feature>()
         chainPins.forEachIndexed { i, p ->
@@ -6828,7 +6830,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * map keeps working out the camera underneath, without drawing (see [hideDrawing]).
      */
     var mirror: NavMirror? = null
-        set(v) { field = v; mirrorCamLast[0] = Double.NaN; if (v != null) main0.post { replayMirror() } }
+        set(v) {
+            field = v; mirrorCamLast[0] = Double.NaN
+            main0.removeCallbacks(mirrorTick)
+            if (v != null) { main0.post { replayMirror() }; main0.postDelayed(mirrorTick, 4000L) }
+        }
     private val mirrorCamLast = DoubleArray(9) { Double.NaN }
     private var mirrorEcho = false
     private var mirrorDone: List<LL> = emptyList()
@@ -6911,7 +6917,69 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             m.route(main, alts); m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam()
+            for ((id, b) in mirImgs) m.image(id, b)
+            for ((id, fc) in mirFc) m.data(id, fc.toJson())
+            mirLayersSent = null; mirrorOverlays()
         } catch (e: Throwable) { }
+    }
+
+    // ---- the map's other layers on the second map (cameras, hazards, crossings, give-ways, bumps, tunnels, your places...) ----
+    /**
+     * Sources the second map doesn't take from here: its own driving layers draw the route, arrow, destination, flags and track; the trees,
+     * lamp posts and 3D models are this map's own (the second map has its own trees); the rest have nothing to show there.
+     */
+    private val mirrorSkip = setOf("dl-me", "dl-me-glow", "dl-me-ma", "dl-me-mb", "dl-route", "dl-done", "dl-dest", "dl-flags", "dl-track", "dl-lanesign",
+        "dl-alts", "dl-trees", "dl-lmshapes", "dl-lamps", "dl-signals-m", "dl-cams-m", "dl-beacon3d", "dl-clip", "dl-radar", "dl-ttsat", "dl-hills",
+        // (still to come on the second map)
+        "dl-live-alts", "dl-live-bub", "dl-jam", "dl-flow", "dl-chain", "dl-chain-line", "dl-tap", "dl-turn", "dl-turn-head", "dl-lanes",
+        "dl-lane-bands", "dl-lane-divs", "dl-hl", "dl-walk", "dl-door")
+    private val mirImgs = LinkedHashMap<String, Bitmap>()
+    private val mirFc = HashMap<String, FeatureCollection>()
+    private var mirLayersSent: String? = null
+    /** A source's data, as given to this map: kept (for a second map shown later) and passed on. */
+    private fun mirrorData(id: String, fc: FeatureCollection) {
+        if (id in mirrorSkip) return
+        mirFc[id] = fc
+        val m = mirror ?: return
+        try { m.data(id, fc.toJson()) } catch (e: Throwable) { }
+    }
+    /** For a source made with its data: the data, also kept for the second map. */
+    private fun keep(id: String, fc: FeatureCollection): FeatureCollection { mirrorData(id, fc); return fc }
+    /** One of this map's sources, whose new data also goes to the second map. */
+    private inner class Src(val id: String, val s: GeoJsonSource) {
+        fun featureCollection(fc: FeatureCollection): Src { s.featureCollection(fc); mirrorData(id, fc); return this }
+        fun feature(f: Feature): Src { s.feature(f); mirrorData(id, FeatureCollection.fromFeatures(listOf(f))); return this }
+    }
+    private fun srcM(id: String): Src? = src(id)?.let { Src(id, it) }
+
+    /**
+     * The layers the second map copies, as this map has them now (their style rules, bottom first; each marked "_low" when it is under the
+     * route here), sent when they change: checked every few seconds while there is a second map (a setting may have changed one).
+     */
+    private fun mirrorOverlays() {
+        val m = mirror ?: return
+        val st = style ?: return
+        try {
+            val ids = st.styleLayers.map { it.id }
+            val routeAt = ids.indexOfFirst { it.startsWith("dl-route") }
+            val out = org.json.JSONArray()
+            ids.forEachIndexed { i, id ->
+                if (!id.startsWith("dl-")) return@forEachIndexed
+                val v = st.getStyleLayerProperties(id).value ?: return@forEachIndexed
+                val j = org.json.JSONObject(v.toJson())
+                if (j.optString("source") in mirrorSkip || !j.has("source")) return@forEachIndexed
+                if (j.optString("type") !in setOf("symbol", "line", "fill", "circle", "fill-extrusion")) return@forEachIndexed
+                j.put("_low", routeAt >= 0 && i < routeAt)
+                out.put(j)
+            }
+            val txt = out.toString()
+            if (txt == mirLayersSent) return
+            mirLayersSent = txt
+            m.overlays(txt, (pixelRatioUsed / ctx.resources.displayMetrics.density).toDouble(), mirrorZoomShift)
+        } catch (e: Throwable) { }
+    }
+    private val mirrorTick = object : Runnable {
+        override fun run() { if (destroyed || mirror == null) return; mirrorOverlays(); main0.postDelayed(this, 4000L) }
     }
 
     /**
