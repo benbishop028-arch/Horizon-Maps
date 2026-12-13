@@ -246,8 +246,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
         try {
             val seg = 64
             // (radius, how strong) from the inside out
-            // (a soft glow: less of it than at first, which was too much)
-            val rings = floatArrayOf(0.80f, 0f, 0.88f, 0.38f, 0.95f, 0.2f, 1.05f, 0.06f, 1.17f, 0f)
+            // (a faint glow: the first two were too bright)
+            val rings = floatArrayOf(0.84f, 0f, 0.89f, 0.16f, 0.95f, 0.08f, 1.04f, 0.025f, 1.14f, 0f)
             val nr = rings.size / 2
             val v = FloatArray(seg * nr * 12)
             var at = 0
@@ -258,7 +258,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
                     // (position, normal up, colour as drawn: pale blue, already multiplied by how strong; lit flag on, not tinted)
                     v[at++] = cx * rr; v[at++] = 0.003f; v[at++] = cz * rr
                     v[at++] = 0f; v[at++] = 1f; v[at++] = 0f
-                    v[at++] = 0.45f; v[at++] = 0.78f; v[at++] = 1f; v[at++] = al
+                    v[at++] = 0.36f; v[at++] = 0.62f; v[at++] = 0.9f; v[at++] = al
                     v[at++] = 1f; v[at++] = 0f
                 }
             }
