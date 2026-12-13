@@ -117,7 +117,7 @@ object LaneLines {
                 failures++
                 val wait = 30_000L * Math.min(failures, 6)
                 nextTry = android.os.SystemClock.elapsedRealtime() + wait
-                note = "lanes: not loaded (${e.javaClass.simpleName}: ${(e.message ?: "").take(60)}); trying again in ${wait / 1000} s"
+                note = "lanes: not loaded (${(e.message ?: e.javaClass.simpleName).take(200)}); trying again in ${wait / 1000} s"
                 // (tried again by itself, even if the map doesn't move)
                 retry.postDelayed({ lastSquare = ""; want(ctx, lat, lon, 15.0, false, onReady) }, wait + 500L)
                 return
@@ -135,7 +135,7 @@ object LaneLines {
         // its edge, and the roads came back with gaps)
         val q = "[out:json][timeout:25];(way[\"highway\"~\"^(motorway|motorway_link|trunk_link)$\"]($bb);" +
             "way[\"highway\"~\"^(trunk|primary|primary_link)$\"][\"lanes\"]($bb););out geom qt;"
-        val ways = LaneShapes.waysFrom(Overpass.query(q, readMs = 30000, tries = 2))
+        val ways = LaneShapes.waysFrom(Overpass.heavyQuery(q, readMs = 30000, tries = 4))
         val by = HashMap<String, MutableList<LaneShapes.Way>>()
         for (x in g) by[name(x[0], x[1])] = ArrayList()
         // (each road in every square it passes through, so a long one starting outside the area still shows; shown once, by its number)

@@ -21,4 +21,10 @@ class OverpassOrderTest {
     @Test fun withAllDownTheOneThatFailedLongestAgoGoesFirst() {
         assertEquals(listOf(3, 2, 0, 1), Overpass.order(0, longArrayOf(now - 2000, now - 1000, now - 5000, now - 9000), now))
     }
+
+    @Test fun briefReasonsAreShort() {
+        assertEquals("name not found", Overpass.brief(java.net.UnknownHostException("Unable to resolve host \"maps.mail.ru\": No address associated with hostname")))
+        assertEquals("no answer in time", Overpass.brief(java.net.SocketTimeoutException("timeout")))
+        assertEquals("HTTP 429", Overpass.brief(java.io.IOException("HTTP 429")))
+    }
 }

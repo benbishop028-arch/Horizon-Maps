@@ -38,6 +38,24 @@ object Overpass {
     /** Runs a query for other parts of the app (route extras, zones). */
     fun query(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size): JSONArray = run(q, connectMs, readMs, tries)
 
+    /** Big background area queries (the test map's lanes and trees) go one at a time: the servers turn away a phone asking for two at once. */
+    private val heavyLock = java.util.concurrent.Semaphore(1)
+
+    /** Like [query], for a big background area query: waits for any other one to finish first. */
+    fun heavyQuery(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size): JSONArray {
+        heavyLock.acquire()
+        try { return run(q, connectMs, readMs, tries) } finally { heavyLock.release() }
+    }
+
+    /** A few words on why a server failed, so every server's reason fits on the status line. */
+    internal fun brief(e: Throwable): String = when (e) {
+        is java.net.UnknownHostException -> "name not found"
+        is java.net.SocketTimeoutException -> "no answer in time"
+        is java.net.ConnectException -> "refused"
+        is javax.net.ssl.SSLException -> "secure link failed"
+        else -> (e.message ?: e.javaClass.simpleName).take(40)
+    }
+
     /** When each server last failed (elapsedRealtime ms, 0 = not lately). */
     private val failedAt = java.util.concurrent.atomic.AtomicLongArray(endpoints.size)
     /** A server that has just failed is tried after the others for this long. */
@@ -84,7 +102,7 @@ object Overpass {
                 return els
             } catch (e: Exception) {
                 failedAt.set(idx, android.os.SystemClock.elapsedRealtime())
-                errors += label(host) + ": " + (e.message ?: e.javaClass.simpleName)
+                errors += label(host) + ": " + brief(e)
             }
         }
         lastNote = errors.joinToString("; ")
