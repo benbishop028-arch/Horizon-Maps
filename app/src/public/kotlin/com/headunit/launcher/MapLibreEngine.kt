@@ -116,7 +116,8 @@ object MapLibreEngine {
     // night: Mapbox's night buildings are a light grey slate (walls about #585C6E on screen), lighter and less purple than ours were,
     // getting lighter with height (these are before the light's shading, which darkens them by about a fifth)
     // (a cool moonlit blue-grey: with more red they looked purple)
-    private val NIGHT_BUILDING = arrayOf("#525E75", "#57637B", "#5E6A82", "#68748C")
+    // (measured from Mapbox's night map: a dark slate grey, only a little lighter than the ground, not the bright blue they were)
+    private val NIGHT_BUILDING = arrayOf("#3D4152", "#404455", "#444859", "#494D5E")
     // (dusk keeps the colours it had before the bluer night ones: with those its roofs came out darker)
     private val DUSK_BUILDING = arrayOf("#5A6074", "#60667A", "#686E82", "#72788C")
     private fun buildingSet(dark: Boolean, dusk: Boolean) = if (!dark) DAY_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
@@ -454,14 +455,20 @@ object MapLibreEngine {
             if (!dark) l.optJSONObject("paint")?.let { pt ->
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) swap[v.uppercase()]?.let { pt.put(key, it) } }
             }
+            // (Mapbox's night ground, measured: a slate a touch lighter than ours, with lighter, greyer streets)
+            if (dark && !dusk) l.optJSONObject("paint")?.let { pt ->
+                val night = mapOf("#232A3A" to "#2A2F40", "#242B3B" to "#2B3042", "#4B5163" to "#585E6E", "#3A3F4E" to "#424757", "#575D70" to "#646A7A", "#40455A" to "#4A4F61")
+                for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) night[v.uppercase()]?.let { pt.put(key, it) } }
+            }
             // (Mapbox's water at night is a deep navy)
             if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", "#1E3455")
             // (rivers' and streams' lines the same colour as the water, so no lighter line runs up the middle of a river)
             if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", "#1E3455")
             // (Mapbox's night greens, measured: parks, grass and woods all one soft grey-green)
             if (dark) when (l.optString("id")) {
-                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", "#3B4C46")
-                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", "#394A44")
+                // (measured again: a little lighter and greener than they were)
+                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", if (dusk) "#3B4C46" else "#3F524C")
+                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", if (dusk) "#394A44" else "#3C4F49")
             }
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")

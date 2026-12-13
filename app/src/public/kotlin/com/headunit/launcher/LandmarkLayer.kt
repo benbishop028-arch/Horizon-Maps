@@ -1282,8 +1282,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // at dusk, as Mapbox's: walls clearly lighter than the roofs (most of all those facing the light), roofs a little darker, so a
           // building's top and sides stand apart; at night only a touch (Mapbox's night walls are barely lighter than its roofs)
           float dz = u_warm * u_night; float nt = (1.0 - u_warm) * u_night;
-          // (night roofs a little darker than the walls, so neighbouring buildings stay apart when zoomed out)
-          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) + nt * (0.03 + 0.07 * l) : 1.0 - dz * 0.09 - nt * 0.11;
+          // (at night, as Mapbox's: roofs a little lighter than the walls, which are darker the more they're turned from the moon)
+          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) - nt * (0.12 - 0.08 * l) : 1.0 - dz * 0.09 + nt * 0.06;
           return clamp(col * mix(u_shade, u_sun, l) * dusk * face, 0.0, 1.0);
         }
         void main() {
@@ -1360,7 +1360,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             // (houses and other low buildings: only the odd lit window and no grid of dark panes, so a street of houses isn't busy;
             // the full rows only on flats, offices and towers, 12 m and up)
             float tall = smoothstep(10.0, 14.0, v_win.z);
-            float share = clamp(v_win.w * u_winK * mix(0.3, 1.0, tall), 0.0, 1.0);
+            float share = clamp(v_win.w * u_winK * mix(0.12, 1.0, tall), 0.0, 1.0);
             vec3 warm = vec3(0.90, 0.71, 0.42);
             vec3 glass = mix(col, col * 0.74 + vec3(0.0, 0.006, 0.02), tall);
             vec3 pane = mix(glass, warm, step(rnd, share));
