@@ -416,8 +416,8 @@ object LaneShapes {
 
     private fun coords(pts: DoubleArray): JSONArray {
         val c = JSONArray()
-        // (to about 10 cm, which keeps the data small)
-        for (i in 0 until pts.size / 2) c.put(JSONArray().put(Math.round(pts[2 * i] * 1e6) / 1e6).put(Math.round(pts[2 * i + 1] * 1e6) / 1e6))
+        // (to about 1 cm: at 10 cm the lines showed steps close in)
+        for (i in 0 until pts.size / 2) c.put(JSONArray().put(Math.round(pts[2 * i] * 1e7) / 1e7).put(Math.round(pts[2 * i + 1] * 1e7) / 1e7))
         return c
     }
 
@@ -442,7 +442,7 @@ object LaneShapes {
             val ext = if (p.alpha < 1.0) 0.0 else 0.6
             val left = offset(p.pts, -p.width / 2, ext); val right = offset(p.pts, p.width / 2, ext)
             val ring = coords(left)
-            for (i in right.size / 2 - 1 downTo 0) ring.put(JSONArray().put(Math.round(right[2 * i] * 1e6) / 1e6).put(Math.round(right[2 * i + 1] * 1e6) / 1e6))
+            for (i in right.size / 2 - 1 downTo 0) ring.put(JSONArray().put(Math.round(right[2 * i] * 1e7) / 1e7).put(Math.round(right[2 * i + 1] * 1e7) / 1e7))
             ring.put(ring.get(0))
             add(p, l, "s", "Polygon", JSONArray().put(ring))
             // (both edge lines as one feature, and all the lines between the lanes as another)

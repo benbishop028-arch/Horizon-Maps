@@ -616,6 +616,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var treeN = 0
     @Volatile private var treeVer = 0
     @Volatile private var treeLat = 0.0; @Volatile private var treeLon = 0.0
+    // (the set on the graphics chip, taken all together under the lock so a tree set and its anchor always match: drawing thread only.
+    // Without it, shadows were drawn from the old trees placed round the new anchor, hundreds of metres off, in rivers and across roads)
+    private val treeLock = Any()
+    private var tiLat = 0.0; private var tiLon = 0.0; private var tiN = 0
     @Volatile private var treeNote = ""
     private var lastTreeLat = 999.0; private var lastTreeLon = 999.0
     @Volatile private var treeAsk = false
@@ -834,7 +838,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 buf.put(e[1].toFloat()).put(e[2].toFloat()).put(0.78f + 0.5f * u1).put(u2)
             }
             buf.position(0)
-            treeLat = lat; treeLon = lon; treeBuf = buf; treeN = n; treeVer++
+            synchronized(treeLock) { treeLat = lat; treeLon = lon; treeBuf = buf; treeN = n; treeVer++ }
             val squares = (Math.floor((lat + dLat) / 0.02) - Math.floor((lat - dLat) / 0.02) + 1) * (Math.floor((lon + dLon) / 0.02) - Math.floor((lon - dLon) / 0.02) + 1)
             treeNote = "trees: $n drawn of ${near.size} within ${r.toInt()} m, from ${greens.size} green areas" + (if (areas.size < squares) " (mapped trees: ${areas.size} of ${squares.toInt()} areas so far)" else "")
             // (a square that failed to arrive is asked for again in a while, even if the map doesn't move)
@@ -1547,6 +1551,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private var dtProg = 0; private var dtPos = 0; private var dtInst = 0; private var dtMvp = 0; private var shTreeVer = -1
     // the height picture (the buildings seen from straight above), for the soft shading in narrow gaps and corners
     private var aoTex = 0; private var aoFbo = 0
+    private var aoMx = 0.0; private var aoMy = 0.0; private var aoR = 0.0; private var aoK = 1.0; private var aoDirty = true
     private val aoL = FloatArray(16); private val aoBL = FloatArray(16); private val aoM = FloatArray(16)
     private var bAom = 0; private var bAoTex = 0; private var bAos = 0; private var bAox = 0; private var bAoy = 0; private var bAot = 0
     private var gAom = 0; private var gAoTex = 0; private var gAos = 0; private var gAox = 0; private var gAoy = 0; private var gAot = 0
@@ -1649,7 +1654,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, shPrevFb[0])
             if (st != GLES20.GL_FRAMEBUFFER_COMPLETE) { shNote = "shadows: not supported here (0x" + Integer.toHexString(st) + ")"; freeShadows(); return false }
             makeAo()
-            shDirty = true; shR = 0.0
+            shDirty = true; shR = 0.0; aoR = 0.0; aoDirty = true
             shNote = "shadows: ${shSize}px" + (if (aoFbo == 0) ", no shading" else "")
             return true
         } catch (e: Throwable) { shNote = "shadows: ${e.javaClass.simpleName}"; try { freeShadows() } catch (e2: Throwable) { }; return false }
@@ -1718,9 +1723,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val wmx = cx + Math.sin(b) * ahead / K; val wmy = cy - Math.cos(b) * ahead / K
         val moved = Math.hypot((wmx - shMx) * K, (wmy - shMy) * K)
         val dl = Math.abs(lx - shLast[0]) + Math.abs(ly - shLast[1]) + Math.abs(lz - shLast[2])
-        if (shLm != showLandmarks) { shLm = showLandmarks; shDirty = true }
-        // (new trees, or trees switched on or off: their shadows drawn again)
-        val tv = if (showTrees && dtProg != 0) treeVer else -2
+        if (shLm != showLandmarks) { shLm = showLandmarks; shDirty = true; aoDirty = true }
+        // (trees switched on or off: shadows drawn again. New trees come with the next redraw, as the map moves, so they don't add redraws)
+        val tv = if (showTrees && dtProg != 0) 1 else -2
         if (tv != shTreeVer) { shTreeVer = tv; shDirty = true }
         if (shDirty || shR == 0.0 || moved > shR / 4 || R > shR * 1.25 || R < shR * 0.8 || dl > 0.004 || Math.abs(tzS - shTz) > 0.05f) {
             shTz = tzS; shMx = wmx; shMy = wmy; shR = R; shK = K; shLast[0] = lx.toFloat(); shLast[1] = ly.toFloat(); shLast[2] = lz.toFloat(); shDirty = false
@@ -1748,20 +1753,25 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDepthRangef(0f, 1f)
             GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
             GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glPolygonOffset(2f, 4f)
-            drawCasters(shL, R, K, tzS, true)
+            drawCasters(shL, shMx, shMy, R, K, tzS, true)
             // and the height picture for the soft shading in gaps and corners: the same buildings and landmarks seen from straight above
             // (full height, no trees), over the same area
-            if (aoFbo != 0) {
+            // (over a wider area than the shadows, and drawn again only when the map has moved a fair way, not when the light moves:
+            // about half as often, so it adds little to each redraw on a slow head unit)
+            val aoMoved = Math.hypot((shMx - aoMx) * K, (shMy - aoMy) * K)
+            if (aoFbo != 0 && (aoR == 0.0 || aoDirty || aoMoved > aoR * 0.28 || R * 1.4 > aoR * 1.25 || R * 1.4 < aoR * 0.8)) {
+                aoDirty = false; aoMx = shMx; aoMy = shMy; aoR = R * 1.4; aoK = K
+                val Ra = aoR.toFloat()
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, aoFbo)
                 GLES20.glViewport(0, 0, AO_SIZE, AO_SIZE)
                 GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
                 GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
                 Matrix.setLookAtM(shT1, 0, 0f, 0f, AO_EYE, 0f, 0f, 0f, 0f, -1f, 0f)
-                Matrix.orthoM(shT2, 0, -R.toFloat(), R.toFloat(), -R.toFloat(), R.toFloat(), 0f, AO_FAR)
+                Matrix.orthoM(shT2, 0, -Ra, Ra, -Ra, Ra, 0f, AO_FAR)
                 Matrix.multiplyMM(aoL, 0, shT2, 0, shT1, 0)
                 Matrix.setIdentityM(shM, 0); Matrix.translateM(shM, 0, 0.5f, 0.5f, 0.5f); Matrix.scaleM(shM, 0, 0.5f, 0.5f, 0.5f)
                 Matrix.multiplyMM(aoBL, 0, shM, 0, aoL, 0)
-                drawCasters(aoL, R, K, 1f, false)
+                drawCasters(aoL, aoMx, aoMy, aoR, K, 1f, false)
             }
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
             GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
@@ -1777,7 +1787,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         return want
     }
     /** Draws the buildings, landmarks and (with [trees]) trees around the shadow area's middle into the bound depth picture, from [base]. */
-    private fun drawCasters(base: FloatArray, R: Double, K: Double, tz: Float, trees: Boolean) {
+    private fun drawCasters(base: FloatArray, cmx: Double, cmy: Double, R: Double, K: Double, tz: Float, trees: Boolean) {
         GLES20.glUseProgram(dProg)
         GLES20.glEnableVertexAttribArray(dPos)
         // our own buildings near the middle (the distant blocks are outside the area anyway)
@@ -1785,7 +1795,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val tileW = K / (1 shl buildings.Z)
         for (t in buildings.tiles.values) {
             if (t.dead || t.gl.isEmpty()) continue
-            val dx = ((t.lon + 180.0) / 360.0 - shMx) * K; val dy = (mercY(t.lat) - shMy) * K
+            val dx = ((t.lon + 180.0) / 360.0 - cmx) * K; val dy = (mercY(t.lat) - cmy) * K
             if (Math.abs(dx) > R + tileW || Math.abs(dy) > R + tileW) continue
             System.arraycopy(base, 0, shM, 0, 16); Matrix.translateM(shM, 0, dx.toFloat(), dy.toFloat(), 0f)
             if (tz < 1f) Matrix.scaleM(shM, 0, 1f, 1f, Math.max(tz, 0.01f))
@@ -1803,7 +1813,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val full = m.data != null && m.vbo != 0
             val vbo = if (full) m.vbo else if (m.far != null) m.farVbo else 0
             if (vbo == 0) continue
-            val dx = (m.mx - shMx) * K; val dy = (m.my - shMy) * K
+            val dx = (m.mx - cmx) * K; val dy = (m.my - cmy) * K
             if (Math.abs(dx) > R + m.top + 200 || Math.abs(dy) > R + m.top + 200) continue
             System.arraycopy(base, 0, shM, 0, 16); Matrix.translateM(shM, 0, dx.toFloat(), dy.toFloat(), 0f)
             GLES20.glUniformMatrix4fv(dMvp, 1, false, shM, 0); GLES20.glUniform1f(dQ, m.q)
@@ -1813,9 +1823,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
         GLES20.glDisableVertexAttribArray(dPos)
         // and the trees (once their shapes are on the graphics chip, which drawing them does the first time)
-        if (trees && showTrees && dtProg != 0 && treeMeshVbo != 0 && treeInstVbo != 0 && treeInstVer == treeVer && treeN > 0) {
+        if (trees && showTrees && dtProg != 0 && treeMeshVbo != 0 && treeInstVbo != 0 && treeInstVer >= 0 && tiN > 0) {
             GLES20.glUseProgram(dtProg)
-            val tdx = ((treeLon + 180.0) / 360.0 - shMx) * K; val tdy = (mercY(treeLat) - shMy) * K
+            val tdx = ((tiLon + 180.0) / 360.0 - cmx) * K; val tdy = (mercY(tiLat) - cmy) * K
             System.arraycopy(base, 0, shM, 0, 16); Matrix.translateM(shM, 0, tdx.toFloat(), tdy.toFloat(), 0f)
             GLES20.glUniformMatrix4fv(dtMvp, 1, false, shM, 0)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo)
@@ -1826,7 +1836,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glEnableVertexAttribArray(dtPos)
             GLES20.glVertexAttribPointer(dtPos, 3, GLES20.GL_FLOAT, false, 36, 0)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, treeIdxVbo)
-            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeIdxN, GLES20.GL_UNSIGNED_SHORT, 0, treeN)
+            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeIdxN, GLES20.GL_UNSIGNED_SHORT, 0, tiN)
             GLES30.glVertexAttribDivisor(dtInst, 0); GLES20.glDisableVertexAttribArray(dtInst); GLES20.glDisableVertexAttribArray(dtPos)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         }
@@ -1836,7 +1846,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** The matrix (into [aoM]) from metres around a point to the height picture. */
     private fun aoMatrix(mx: Double, my: Double) {
         System.arraycopy(aoBL, 0, aoM, 0, 16)
-        Matrix.translateM(aoM, 0, ((mx - shMx) * shK).toFloat(), ((my - shMy) * shK).toFloat(), 0f)
+        Matrix.translateM(aoM, 0, ((mx - aoMx) * aoK).toFloat(), ((my - aoMy) * aoK).toFloat(), 0f)
     }
     private fun shadowMatrix(mx: Double, my: Double) {
         System.arraycopy(shBL, 0, shM, 0, 16)
@@ -2336,9 +2346,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
         // all the trees in one go: one small tree shape, drawn once per tree at its place and size
         fun drawTrees(a: Float) {
-            val inst = treeBuf ?: return
-            val n = treeN
-            if (n == 0) return
+            if (treeBuf == null || treeN == 0) return
             GLES20.glUseProgram(tProg)
             if (treeMeshVbo == 0) {
                 val (verts, idx) = TREE
@@ -2351,7 +2359,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             if (treeInstVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); treeInstVbo = ids[0]; treeInstVer = -1 }
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo)
-            if (treeInstVer != treeVer) { inst.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, n * 16, inst, GLES20.GL_DYNAMIC_DRAW); treeInstVer = treeVer }
+            if (treeInstVer != treeVer) synchronized(treeLock) {
+                treeBuf?.let { b -> b.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, treeN * 16, b, GLES20.GL_DYNAMIC_DRAW); tiLat = treeLat; tiLon = treeLon; tiN = treeN; treeInstVer = treeVer }
+            }
+            if (tiN == 0) { GLES20.glUseProgram(prog); GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol); return }
             GLES20.glEnableVertexAttribArray(tInst)
             GLES20.glVertexAttribPointer(tInst, 4, GLES20.GL_FLOAT, false, 16, 0)
             GLES30.glVertexAttribDivisor(tInst, 1)
@@ -2360,13 +2371,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glVertexAttribPointer(tPos, 3, GLES20.GL_FLOAT, false, 36, 0)
             GLES20.glVertexAttribPointer(tNrm, 3, GLES20.GL_FLOAT, false, 36, 12)
             GLES20.glVertexAttribPointer(tCol, 3, GLES20.GL_FLOAT, false, 36, 24)
-            anchor(treeLat, treeLon)
+            anchor(tiLat, tiLon)
             GLES20.glUniformMatrix4fv(tMvp, 1, false, mv, 0)
             GLES20.glUniform3f(tLight, lgx, lgy, lgz); GLES20.glUniform1f(tNight, night); GLES20.glUniform1f(tAlpha, a)
             GLES20.glUniform3f(tSun, lk[MapLight.SUN], lk[MapLight.SUN + 1], lk[MapLight.SUN + 2]); GLES20.glUniform3f(tShade, lk[MapLight.SHADE], lk[MapLight.SHADE + 1], lk[MapLight.SHADE + 2])
             GLES20.glUniform3f(tHaze, hz[0], hz[1], hz[2]); GLES20.glUniform3f(tFog, (wc * FOG_S).toFloat(), (wc * FOG_E).toFloat(), fogMax)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, treeIdxVbo)
-            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeIdxN, GLES20.GL_UNSIGNED_SHORT, 0, n)
+            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, treeIdxN, GLES20.GL_UNSIGNED_SHORT, 0, tiN)
             // (put things back as the landmarks and the map expect them)
             GLES30.glVertexAttribDivisor(tInst, 0); GLES20.glDisableVertexAttribArray(tInst)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
@@ -2399,15 +2410,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6)
                 }
             }
-            if (tr && treeBuf != null && treeInstVbo != 0 && treeInstVer == treeVer && treeN > 0) {
+            if (tr && treeInstVbo != 0 && treeInstVer >= 0 && tiN > 0) {
                 GLES20.glUniform1f(sMode, 1f)
-                anchor(treeLat, treeLon)
+                anchor(tiLat, tiLon)
                 GLES20.glUniformMatrix4fv(sMvp, 1, false, mv, 0)
                 GLES20.glUniform1f(sStrength, 0.22f * k * tAlpha)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo)
                 GLES20.glEnableVertexAttribArray(sInst); GLES20.glVertexAttribPointer(sInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 GLES30.glVertexAttribDivisor(sInst, 1)
-                GLES30.glDrawArraysInstanced(GLES20.GL_TRIANGLES, 0, 6, treeN)
+                GLES30.glDrawArraysInstanced(GLES20.GL_TRIANGLES, 0, 6, tiN)
                 GLES30.glVertexAttribDivisor(sInst, 0); GLES20.glDisableVertexAttribArray(sInst)
             }
             GLES20.glDisableVertexAttribArray(sCorner)
@@ -2579,7 +2590,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniform1f(gTx, 1f / shSize); GLES20.glUniform1f(gB, shBias)
             val gaos = if (aoFbo != 0) Math.min(1f, shs * 2.5f) else 0f
             GLES20.glUniform1f(gAos, gaos); GLES20.glUniform1i(gAoTex, 4)
-            GLES20.glUniformMatrix4fv(gAom, 1, false, aoBL, 0); GLES20.glUniform2f(gAox, aoBL[0], aoBL[1]); GLES20.glUniform2f(gAoy, aoBL[4], aoBL[5]); GLES20.glUniform2f(gAot, AO_EYE, AO_FAR)
+            aoMatrix(shMx, shMy); GLES20.glUniformMatrix4fv(gAom, 1, false, aoM, 0); GLES20.glUniform2f(gAox, aoBL[0], aoBL[1]); GLES20.glUniform2f(gAoy, aoBL[4], aoBL[5]); GLES20.glUniform2f(gAot, AO_EYE, AO_FAR)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
             GLES20.glEnableVertexAttribArray(gPos)
             GLES20.glVertexAttribPointer(gPos, 2, GLES20.GL_FLOAT, false, 8, skyQuad)

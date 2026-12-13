@@ -16,6 +16,9 @@ object LaneLines {
     private const val SQ_LAT = 0.02
     private const val SQ_LON = 0.03
     private const val KEEP_MS = 30L * 24 * 3600_000L
+    // (how far round the map's middle, and how far ahead when it is tilted, the map is given lanes: metres)
+    private const val KEEP_M = 1300.0
+    private const val KEEP_AHEAD = 2400.0
 
     private val work = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "lanes").apply { priority = Thread.NORM_PRIORITY - 1 } }
     /** The squares in memory (the newest 20), by name. */
@@ -59,7 +62,8 @@ object LaneLines {
         val s = sq(lat, lon)
         // (the way the map faces, to the nearest of eight, or -1 looking down)
         val dir = if (tilt > 30.0) (Math.round(((bearing % 360.0) + 360.0) % 360.0 / 45.0).toInt() % 8) else -1
-        val here = name(s[0], s[1]) + "/" + dir
+        // (every half square, about 1 km: the map is handed only the lanes round it, so a new lot as it moves on)
+        val here = name(Math.floor(lat / (SQ_LAT / 2)).toInt(), Math.floor(lon / (SQ_LON / 2)).toInt()) + "/" + dir
         if (busy) { pending = doubleArrayOf(lat, lon, bearing, tilt); return }
         if (here == lastSquare && (failures == 0 || now < nextTry)) return
         busy = true; lastSquare = here
@@ -98,21 +102,33 @@ object LaneLines {
                 try { val w = LaneShapes.load(f.readText()); synchronized(squares) { squares[n] = w }; fromDisk++ } catch (e: Exception) { }
             }
         }
+        // the area the map is given lanes for: about 1.3 km round the middle, and (tilted) as much again about 2.4 km ahead. (All the
+        // squares fetched, up to 10 MB of map data in a city, kept the map busy for seconds each time and the lanes didn't show)
+        val kx = 111_320.0 * Math.cos(Math.toRadians(lat)); val ky = 110_540.0
+        val boxes = ArrayList<DoubleArray>(2)
+        boxes += doubleArrayOf(lat, lon)
+        if (dir >= 0) { val b = Math.toRadians(dir * 45.0); boxes += doubleArrayOf(lat + Math.cos(b) * KEEP_AHEAD / ky, lon + Math.sin(b) * KEEP_AHEAD / kx) }
+        fun near(w: LaneShapes.Way): Boolean {
+            var s0 = 90.0; var n0 = -90.0; var w0 = 180.0; var e0 = -180.0
+            for (i in 0 until w.pts.size / 2) { val x = w.pts[2 * i]; val y = w.pts[2 * i + 1]; if (y < s0) s0 = y; if (y > n0) n0 = y; if (x < w0) w0 = x; if (x > e0) e0 = x }
+            return boxes.any { c -> n0 >= c[0] - KEEP_M / ky && s0 <= c[0] + KEEP_M / ky && e0 >= c[1] - KEEP_M / kx && w0 <= c[1] + KEEP_M / kx }
+        }
+        val cell = name(Math.floor(lat / (SQ_LAT / 2)).toInt(), Math.floor(lon / (SQ_LON / 2)).toInt()) + "/" + dir
         fun show() {
-            val sig = names.filter { has(it) }.joinToString(",")
+            val sig = names.filter { has(it) }.joinToString(",").let { if (it.isEmpty()) it else "$it@$cell" }
             if (sig.isEmpty() || sig == shown) return
             val seen = HashSet<Long>()
             val ways = ArrayList<LaneShapes.Way>()
-            for (n in names) synchronized(squares) { squares[n] }?.forEach { if (seen.add(it.id)) ways += it }
+            for (n in names) synchronized(squares) { squares[n] }?.forEach { if (near(it) && seen.add(it.id)) ways += it }
             val lh = LaneShapes.leftHand(lat, lon)
             var pieces = LaneShapes.pieces(ways, lh)
             // (the road markings: crossings, give-way lines, turn arrows)
             val marks = try { LaneShapes.markings(ways, lh) } catch (e: Exception) { emptyList() }
             var j = LaneShapes.geoJson(pieces, lat, marks)
             // (a lot of roads, as in a big city: without the faded ends, which add several pieces each, so the map isn't slowed down)
-            if (j.length > 4_000_000) { pieces = LaneShapes.pieces(ways, lh, fades = false); j = LaneShapes.geoJson(pieces, lat, marks) }
+            if (j.length > 2_500_000) { pieces = LaneShapes.pieces(ways, lh, fades = false); j = LaneShapes.geoJson(pieces, lat, marks) }
             data = j; shown = sig
-            counts = "${ways.count { !it.point }} roads, ${pieces.size} pieces, ${marks.size} markings, ${j.length / 1024} KB, ${sig.count { it == ',' } + 1} of ${names.size} squares"
+            counts = "${ways.count { !it.point }} roads near, ${pieces.size} pieces, ${marks.size} markings, ${j.length / 1024} KB, ${sig.count { it == ',' } + 1} of ${names.size} squares"
             onReady(j)
         }
         show()

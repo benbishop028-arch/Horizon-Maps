@@ -406,8 +406,11 @@ object MapLibreEngine {
             }
             // (Mapbox's water at night is a deep navy)
             if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", "#1E3455")
+            // (rivers' and streams' lines the same colour as the water, so no lighter line runs up the middle of a river)
+            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", "#1E3455")
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
+                "waterway" -> l.getJSONObject("paint").put("line-color", "#9CCCF0")
                 "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
             }
             // roads a little wider close in, with softer edges, as Mapbox's are at street level
@@ -476,7 +479,8 @@ object MapLibreEngine {
         for (i in 0 until out.length()) { val l = out.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
         j.put("layers", withBadges)
         if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, MapExtras.trafficSource(trafficKey))
-        j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson")
+        // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
+        j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson").put("tolerance", 0.15).put("maxzoom", 19)
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         j.getJSONObject("sources").put("scenery", JSONObject().put("type", "geojson")
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
