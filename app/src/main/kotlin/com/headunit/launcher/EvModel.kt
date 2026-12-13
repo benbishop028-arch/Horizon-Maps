@@ -130,8 +130,8 @@ object EvModel {
         return out
     }
 
-    /** Heights in metres at [pts] (from [samplePoints]) along a route [len] metres long, or null when they can't be had. [fetch] false: only what is already kept on the device. */
-    fun heights(pts: List<LL>, len: Double, fetch: Boolean): DoubleArray? = Elevation.heights(pts, len, fetch)?.let { settle(it) }
+    /** Heights in metres at [pts] (from [samplePoints]) along a route, or null when they can't be had. [fetch] false: only what is already kept on the device. */
+    fun heights(pts: List<LL>, fetch: Boolean): DoubleArray? = Elevation.heights(pts, fetch)?.let { settle(it) }
 
     /**
      * Heights without the small ups and downs of the elevation data (a bridge, a tree, a rounding step): a height only changes once it has

@@ -8919,7 +8919,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     val fetch = online()
                     if (fetch) evHeightsTriedAt = System.currentTimeMillis()
                     // (only heights that came back are kept; a failure is tried again later)
-                    withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r)), evLen(r), fetch) }
+                    withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r)), fetch) }
                         ?.also { if (evPlanFor === r) evHeightsOf = r to it }
                 } else null
                 val temp = Weather.shared?.tempC

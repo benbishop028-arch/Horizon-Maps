@@ -20,12 +20,12 @@ object Elevation {
     /** Where fetched tiles are kept (set once by the app; null in tests, then nothing is kept). */
     @Volatile var dir: File? = null
     private const val SIZE = 256
-    private const val MAX_TILES = 80
+    private const val MAX_TILES = 150
     private const val CACHE_MAX = 150L * 1024 * 1024
     private fun url(z: Int, x: Int, y: Int) = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/$z/$x/$y.png"
 
-    /** Finer tiles for short routes, coarser for long ones, so a route never needs more than a few dozen tiles (about 25, 50 and 100 m a pixel here). */
-    fun zoomFor(lenM: Double) = if (lenM <= 80_000.0) 12 else if (lenM <= 250_000.0) 11 else 10
+    /** One zoom for every route (about 50 m a pixel at 50° north, tiles about 12 km wide), so a tile fetched for one route serves every other route over it. */
+    const val ZOOM = 11
 
     /** The height in metres in one pixel of a Terrarium tile. */
     fun metres(argb: Int): Float = ((argb shr 16 and 255) * 256 + (argb shr 8 and 255) + (argb and 255) / 256f) - 32768f
@@ -55,11 +55,11 @@ object Elevation {
     }
 
     /**
-     * Heights in metres at [pts] along a route [lenM] metres long, or null when a tile is missing. With [fetch] false only tiles
+     * Heights in metres at [pts] along a route, or null when a tile is missing or the route needs more than [MAX_TILES]. With [fetch] false only tiles
      * already kept on the device are used (offline, or when the user keeps live lookups off). Call off the main thread.
      */
-    fun heights(pts: List<LL>, lenM: Double, fetch: Boolean): DoubleArray? = try {
-        val z = zoomFor(lenM)
+    fun heights(pts: List<LL>, fetch: Boolean): DoubleArray? = try {
+        val z = ZOOM
         val tiles = HashSet<Long>()
         for (p in pts) tiles += floor(tileX(p.lon, z)).toLong() * (1 shl z) + floor(tileY(p.lat, z)).toLong()
         if (pts.size < 2 || tiles.size > MAX_TILES) null else sample(pts, z) { x, y -> load(z, x, y, fetch) }.also { if (fetch) trim() }

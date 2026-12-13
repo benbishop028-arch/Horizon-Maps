@@ -20,12 +20,6 @@ class ElevationTest {
         assertEquals(1.0, Elevation.tileX(-90.0, 2), 1e-9)
     }
 
-    @Test fun zoomIsCoarserForLongerRoutes() {
-        assertEquals(12, Elevation.zoomFor(10_000.0))
-        assertEquals(11, Elevation.zoomFor(100_000.0))
-        assertEquals(10, Elevation.zoomFor(400_000.0))
-    }
-
     @Test fun samplingInterpolatesBetweenPixels() {
         // zoom 0 is one tile; a height that rises 1 m per pixel eastwards: at the middle of the world (lon 0) that is x = 128 => pixel centre 127.5
         val t = FloatArray(256 * 256) { (it % 256).toFloat() }
