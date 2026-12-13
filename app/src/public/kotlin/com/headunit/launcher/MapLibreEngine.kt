@@ -672,7 +672,7 @@ object MapLibreEngine {
                     main.post { map.getStyle { st -> try { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(data) } catch (e: Throwable) { lastStatus = "lanes: ${e.javaClass.simpleName}" } } }
                     Unit
                 }
-                val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t -> LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady) } }; Unit }
+                val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t -> LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt) } }; Unit }
                 map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
                 // you could see), and dropped if it moves again first

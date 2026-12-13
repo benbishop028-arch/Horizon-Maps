@@ -20,7 +20,7 @@ object LaneLines {
     private val work = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "lanes").apply { priority = Thread.NORM_PRIORITY - 1 } }
     /** The squares in memory (the newest 20), by name. */
     private val squares = object : LinkedHashMap<String, List<LaneShapes.Way>>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<LaneShapes.Way>>?) = size > 20
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<LaneShapes.Way>>?) = size > 40
     }
     private val retry = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var busy = false
@@ -48,33 +48,44 @@ object LaneLines {
     /**
      * Called as the map moves and when it stops: gets the lanes ready round [lat], [lon] from zoom 13 (before they show), and hands the
      * map data to [onReady] (on the lanes thread) each time more is ready. Cheap to call often: it only works when the map has moved
-     * into another square (or a failed fetch is due another try), and while the map moves at most every 1.5 s.
+     * into another square (or a failed fetch is due another try), and while the map moves at most every 1.5 s. When the map is tilted
+     * ([tilt] over 30 degrees) the squares up to about 6 km ahead, the way it faces ([bearing]), are got too, as the road shows that far.
      */
-    fun want(ctx: Context, lat: Double, lon: Double, zoom: Double, moving: Boolean, onReady: (String) -> Unit) {
+    fun want(ctx: Context, lat: Double, lon: Double, zoom: Double, moving: Boolean, onReady: (String) -> Unit, bearing: Double = 0.0, tilt: Double = 0.0) {
         if (zoom < 13.0) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (moving && now - lastAsk < 1500L) return
         lastAsk = now
-        val s = sq(lat, lon); val here = name(s[0], s[1])
-        if (busy) { pending = doubleArrayOf(lat, lon); return }
+        val s = sq(lat, lon)
+        // (the way the map faces, to the nearest of eight, or -1 looking down)
+        val dir = if (tilt > 30.0) (Math.round(((bearing % 360.0) + 360.0) % 360.0 / 45.0).toInt() % 8) else -1
+        val here = name(s[0], s[1]) + "/" + dir
+        if (busy) { pending = doubleArrayOf(lat, lon, bearing, tilt); return }
         if (here == lastSquare && (failures == 0 || now < nextTry)) return
         busy = true; lastSquare = here
         val app = ctx.applicationContext
         work.execute {
-            try { round(app, lat, lon, onReady) } catch (e: Throwable) { note = "lanes: ${e.javaClass.simpleName}" }
+            try { round(app, lat, lon, dir, onReady) } catch (e: Throwable) { note = "lanes: ${e.javaClass.simpleName}" }
             finally {
                 busy = false
-                pending?.let { p -> pending = null; want(app, p[0], p[1], 15.0, false, onReady) }
+                pending?.let { p -> pending = null; want(app, p[0], p[1], 15.0, false, onReady, p[2], p[3]) }
             }
         }
     }
 
-    private fun round(ctx: Context, lat: Double, lon: Double, onReady: (String) -> Unit) {
+    private fun round(ctx: Context, lat: Double, lon: Double, dir: Int, onReady: (String) -> Unit) {
         val s = sq(lat, lon)
-        // the middle square first, then the eight round it
-        val need = ArrayList<IntArray>(9)
+        // the middle square first, then the eight round it, then (tilted) two rows of three further on the way the map faces
+        val need = ArrayList<IntArray>(15)
         need += s
         for (da in -1..1) for (db in -1..1) if (da != 0 || db != 0) need += intArrayOf(s[0] + da, s[1] + db)
+        val ahead = ArrayList<IntArray>(6)
+        if (dir >= 0) {
+            // (north, north-east, east... as square steps: rows go north, columns east)
+            val fa = intArrayOf(1, 1, 0, -1, -1, -1, 0, 1)[dir]; val fb = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)[dir]
+            for (k in 2..3) for (side in -1..1) ahead += intArrayOf(s[0] + k * fa - side * fb, s[1] + k * fb + side * fa)
+            need += ahead
+        }
         val names = need.map { name(it[0], it[1]) }
         fun has(n: String) = synchronized(squares) { squares.containsKey(n) }
         // (the older version's saved lanes, once)
@@ -96,7 +107,7 @@ object LaneLines {
             val pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon))
             val j = LaneShapes.geoJson(pieces, lat)
             data = j; shown = sig
-            counts = "${ways.size} roads, ${pieces.size} pieces, ${sig.count { it == ',' } + 1} of 9 squares"
+            counts = "${ways.size} roads, ${pieces.size} pieces, ${sig.count { it == ',' } + 1} of ${names.size} squares"
             onReady(j)
         }
         show()
@@ -105,7 +116,8 @@ object LaneLines {
         if (missing.isEmpty()) { failures = 0; note = "lanes: ready, $counts" + (if (fromDisk > 0) " ($fromDisk squares from the device's copy)" else ""); return }
         if (android.os.SystemClock.elapsedRealtime() < nextTry) return
         val mid = missing.filter { it[0] == s[0] && it[1] == s[1] }
-        val groups = listOf(mid, missing - mid.toSet())
+        val far = missing.filter { m -> ahead.any { it[0] == m[0] && it[1] == m[1] } }
+        val groups = listOf(mid, missing.filter { m -> mid.none { it === m } && far.none { it === m } }, far)
         for (g in groups) {
             if (g.isEmpty()) continue
             try {
@@ -119,7 +131,7 @@ object LaneLines {
                 nextTry = android.os.SystemClock.elapsedRealtime() + wait
                 note = "lanes: not loaded (${(e.message ?: e.javaClass.simpleName).take(200)}); trying again in ${wait / 1000} s"
                 // (tried again by itself, even if the map doesn't move)
-                retry.postDelayed({ lastSquare = ""; want(ctx, lat, lon, 15.0, false, onReady) }, wait + 500L)
+                retry.postDelayed({ lastSquare = ""; want(ctx, lat, lon, 15.0, false, onReady, Math.max(dir, 0) * 45.0, if (dir >= 0) 60.0 else 0.0) }, wait + 500L)
                 return
             }
         }

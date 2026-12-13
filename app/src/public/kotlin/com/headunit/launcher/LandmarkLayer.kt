@@ -1460,7 +1460,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private var gProg = 0; private var gPos = 0; private var gMvp = 0; private var gShm = 0; private var gR = 0; private var gTex = 0; private var gShs = 0; private var gTx = 0; private var gB = 0
     private var shTex = 0; private var shFbo = 0; private var shSize = 0; private var shTried = false
     @Volatile private var shNote = ""
-    @Volatile private var shDirty = true; private var shRedraws = 0; private var shLm = true
+    @Volatile private var shDirty = true; private var shRedraws = 0; private var shLm = true; private var shTz = -1f
     private var shMx = 0.0; private var shMy = 0.0; private var shR = 0.0; private var shK = 1.0
     private val shL = FloatArray(16)    // metres around the shadow area's middle -> as the light sees them
     private val shBL = FloatArray(16)   // the same, into the texture (0 to 1)
@@ -1552,8 +1552,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * this frame (0: none). [lx], [ly], [lz]: towards the light, in metres east, south and up.
      */
     private fun shadowPass(cx: Double, cy: Double, clat: Double, zoom: Double, tilt: Double, bearing: Double, lx0: Float, ly0: Float, lz0: Float): Float {
-        // (only close up, where the buildings are full height: fading in between zoom 15.1 and 15.5)
-        val zt = ((zoom - 15.1) / 0.4).coerceIn(0.0, 1.0).toFloat()
+        // (fading in between zoom 14.4 and 14.9; below 15.1 the buildings aren't yet full height, and their shadows shrink with them)
+        val zt = ((zoom - 14.4) / 0.5).coerceIn(0.0, 1.0).toFloat()
+        val tzS = Math.min(1.0, Math.max(0.0, zoom - 14.1)).toFloat()
         val want = if (showShadows && showBuildings && bProg != 0) lk[MapLight.SHADOW] * zt * zt * (3f - 2f * zt) else 0f
         if (want < 0.01f) return 0f
         if (shFbo == 0) { if (shTried) return 0f; shTried = true; if (!makeShadows()) return 0f }
@@ -1562,7 +1563,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val minZ = Math.sin(Math.toRadians(6.0))
         if (lz < minZ) { val h = Math.hypot(lx, ly); if (h < 1e-6) return 0f; lx = lx / h * Math.cos(Math.toRadians(6.0)); ly = ly / h * Math.cos(Math.toRadians(6.0)); lz = minZ }
         // the area: about the screen's width around a point a little ahead of the map's middle when it is tilted
-        val R = (320.0 * Math.pow(2.0, 17.0 - zoom)).coerceIn(150.0, 1100.0)
+        // (a larger area on faster devices, whose shadow picture is twice as sharp)
+        val R = (320.0 * Math.pow(2.0, 17.0 - zoom)).coerceIn(150.0, if (shSize >= 2048) 1600.0 else 1100.0)
         val K = 40075016.686 * Math.cos(Math.toRadians(clat))
         val ahead = R * 0.35 * Math.sin(Math.toRadians(tilt))
         val b = Math.toRadians(bearing)
@@ -1570,8 +1572,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val moved = Math.hypot((wmx - shMx) * K, (wmy - shMy) * K)
         val dl = Math.abs(lx - shLast[0]) + Math.abs(ly - shLast[1]) + Math.abs(lz - shLast[2])
         if (shLm != showLandmarks) { shLm = showLandmarks; shDirty = true }
-        if (shDirty || shR == 0.0 || moved > shR / 4 || R > shR * 1.25 || R < shR * 0.8 || dl > 0.004) {
-            shMx = wmx; shMy = wmy; shR = R; shK = K; shLast[0] = lx.toFloat(); shLast[1] = ly.toFloat(); shLast[2] = lz.toFloat(); shDirty = false
+        if (shDirty || shR == 0.0 || moved > shR / 4 || R > shR * 1.25 || R < shR * 0.8 || dl > 0.004 || Math.abs(tzS - shTz) > 0.05f) {
+            shTz = tzS; shMx = wmx; shMy = wmy; shR = R; shK = K; shLast[0] = lx.toFloat(); shLast[1] = ly.toFloat(); shLast[2] = lz.toFloat(); shDirty = false
             // as the light sees it: from far off along its direction, looking at the area's middle, with no perspective
             val e = Math.asin(lz.coerceIn(-1.0, 1.0))
             val hTop = 320.0
@@ -1606,6 +1608,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val dx = ((t.lon + 180.0) / 360.0 - shMx) * K; val dy = (mercY(t.lat) - shMy) * K
                 if (Math.abs(dx) > R + tileW || Math.abs(dy) > R + tileW) continue
                 System.arraycopy(shL, 0, shM, 0, 16); Matrix.translateM(shM, 0, dx.toFloat(), dy.toFloat(), 0f)
+                if (tzS < 1f) Matrix.scaleM(shM, 0, 1f, 1f, Math.max(tzS, 0.01f))
                 GLES20.glUniformMatrix4fv(dMvp, 1, false, shM, 0)
                 for (g in t.gl) {
                     GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, g[0])
