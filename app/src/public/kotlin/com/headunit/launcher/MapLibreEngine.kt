@@ -381,6 +381,48 @@ object MapLibreEngine {
         overlay.setGreens(woods + parks, roads)
     }
 
+    private var roadsSentAt = doubleArrayOf(0.0, 0.0); private var roadsSentWhen = 0L
+    /**
+     * While driving on this map, the Mapbox map underneath is hidden and can't read its roads: this map's roads near the middle are
+     * given to it instead (the lamp posts stand along them, and their arms and the traffic lights turn by them). Only after the map
+     * has moved on a little, at most every few seconds.
+     */
+    private fun sendRoads(map: MapLibreMap, nav: MapBinding) {
+        val cp = map.cameraPosition; val tg = cp.target ?: return
+        if (cp.zoom < 13.8) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 150.0 && now - roadsSentWhen < 20000L) return
+        if (now - roadsSentWhen < 3000L) return
+        val st = map.style ?: return
+        val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
+        val feats = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
+            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\",\"tertiary\",\"minor\",\"service\"],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
+        roadsSentAt = doubleArrayOf(tg.latitude, tg.longitude); roadsSentWhen = now
+        val lat0 = tg.latitude; val lon0 = tg.longitude
+        val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
+        val out = ArrayList<Pair<String, DoubleArray>>()
+        fun add(cls: String, pts: List<org.maplibre.geojson.Point>) {
+            if (pts.size < 2) return
+            if (pts.none { Math.abs(it.latitude() - lat0) < dLat && Math.abs(it.longitude() - lon0) < dLon }) return
+            val a = DoubleArray(pts.size * 2)
+            for ((i, q) in pts.withIndex()) { a[i * 2] = q.latitude(); a[i * 2 + 1] = q.longitude() }
+            out += cls to a
+        }
+        for (f in feats) {
+            val c0 = try { f.getStringProperty("class") } catch (e: Throwable) { null } ?: continue
+            val ramp = try { f.getNumberProperty("ramp")?.toInt() == 1 } catch (e: Throwable) { false }
+            // (named as the Mapbox map names its roads)
+            val cls = when (c0) { "minor" -> "street"; "primary", "secondary", "tertiary" -> if (ramp) c0 + "_link" else c0; else -> c0 }
+            when (val g = f.geometry()) {
+                is org.maplibre.geojson.LineString -> add(cls, g.coordinates())
+                is org.maplibre.geojson.MultiLineString -> for (part in g.coordinates()) add(cls, part)
+                else -> { }
+            }
+            if (out.size > 3000) break
+        }
+        nav.roadsFromMirror(out)
+    }
+
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
     @Volatile private var refreshHook: (() -> Unit)? = null
     fun libraryChanged() { refreshHook?.invoke() }
@@ -718,7 +760,9 @@ object MapLibreEngine {
                     Unit
                 }
                 val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t -> LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt) } }; Unit }
-                map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { } }
+                map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
+                    // (while driving the map never stops: the roads go across as it moves on, every 150 m at most)
+                    try { nav?.let { sendRoads(map, it) } } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
                 // you could see), and dropped if it moves again first
                 var idleToken = 0
@@ -731,6 +775,7 @@ object MapLibreEngine {
                     later(200L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
                     later(450L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
                     later(300L) { updateGreens(map, overlay) }
+                    later(700L) { nav?.let { sendRoads(map, it) } }
                     later(950L) {
                         val t = map.cameraPosition.target
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }

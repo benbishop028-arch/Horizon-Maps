@@ -6408,6 +6408,28 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
     @Volatile private var roadSegsAt = 0L
 
+    /**
+     * The roads on the second map, while this one is hidden behind it (a hidden map gives back no roads of its own): each as its kind
+     * (as this map names them: "street", "primary", "primary_link"...) and its points (latitude, longitude pairs). The lamp posts
+     * stand along them and turn their arms over them; the traffic lights turn to face along them. Main thread.
+     */
+    fun roadsFromMirror(roads: List<Pair<String, DoubleArray>>) {
+        val all = ArrayList<List<Point>>(roads.size); val streets = ArrayList<List<Point>>()
+        val lampClasses = setOf("primary", "secondary", "tertiary", "street", "street_limited", "primary_link", "secondary_link", "tertiary_link")
+        for ((cls, g) in roads) {
+            if (g.size < 4) continue
+            val pts = ArrayList<Point>(g.size / 2)
+            var i = 0
+            while (i + 1 < g.size) { pts += Point.fromLngLat(g[i + 1], g[i]); i += 2 }
+            all += pts
+            if (cls in lampClasses) streets += pts
+        }
+        roadSegs = all; roadSegsAt = android.os.SystemClock.uptimeMillis()
+        if (streets.size != lampRoads.size || streets.isNotEmpty() && lampRoads.isEmpty()) lampRoadsNew = true
+        lampRoads = streets
+        if (lampRoadsNew) refreshLamps()
+    }
+
     private fun rememberRoads(feats: List<Feature>) {
         val out = ArrayList<List<Point>>()
         for (f in feats) when (val g = f.geometry()) {
@@ -6942,9 +6964,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val mirFc = HashMap<String, FeatureCollection>()
     private var mirLayersSent: String? = null
     /** A source's data, as given to this map: kept (for a second map shown later) and passed on. */
-    private fun mirrorData(id: String, fc: FeatureCollection) {
-        FURN_KIND[id]?.let { kind -> mirrorFurn(kind, fc) }
+    private fun mirrorData(id: String, fc0: FeatureCollection) {
+        FURN_KIND[id]?.let { kind -> mirrorFurn(kind, fc0) }
         if (id in mirrorSkip) return
+        // (the lamps' pools of light only under the lamps the second map keeps)
+        val fc = if (id == "dl-lamp-pools" && !fc0.features().isNullOrEmpty()) mirFurn["lamp"]?.let { l ->
+            FeatureCollection.fromFeatures((0 until l.size / 3).map { i ->
+                val h = Furniture.offset(LL(l[i * 3], l[i * 3 + 1]), l[i * 3 + 2], 2.5); Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)) })
+        } ?: fc0 else fc0
         mirFc[id] = fc
         val m = mirror ?: return
         try { m.data(id, fc.toJson()) } catch (e: Throwable) { }
@@ -6964,7 +6991,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val b = try { f.getProperty("r")?.asJsonArray?.get(2)?.asDouble ?: 0.0 } catch (e: Throwable) { 0.0 }
             out[n * 3] = pt.latitude(); out[n * 3 + 1] = pt.longitude(); out[n * 3 + 2] = b; n++
         }
-        val pts = if (n * 3 == out.size) out else out.copyOf(n * 3)
+        var pts = if (n * 3 == out.size) out else out.copyOf(n * 3)
+        // (the lamp posts at least 40 m apart there: mapped ones often stand closer, and so many crowded the street)
+        if (kind == "lamp" && n > 1) {
+            val keep = ArrayList<Int>()
+            for (i in 0 until n) if (keep.none { j -> Geo.dist(LL(pts[i * 3], pts[i * 3 + 1]), LL(pts[j * 3], pts[j * 3 + 1])) < 40.0 }) keep += i
+            pts = DoubleArray(keep.size * 3).also { a -> for ((k, i) in keep.withIndex()) System.arraycopy(pts, i * 3, a, k * 3, 3) }
+        }
         mirFurn[kind] = pts
         val m = mirror ?: return
         try { m.furniture(kind, pts, furnK(kind)) } catch (e: Throwable) { }
