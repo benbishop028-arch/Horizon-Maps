@@ -3,6 +3,7 @@ package com.headunit.launcher
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.material.icons.rounded.*
 
 /**
  * Extra layers for the MapLibre test map's style: road number badges (in the UK colours) and live traffic colours from TomTom (with the
