@@ -280,52 +280,109 @@ object LaneShapes {
         return grow(a, n) to grow(b, n)
     }
 
-    /** Metres to the map's line units (pixels) at zoom 15, here. */
-    private fun perMetre15(lat: Double) = 512.0 * 32768.0 / (40075016.686 * Math.cos(Math.toRadians(lat)))
+    /**
+     * [pts] (lon, lat pairs) moved [off] metres to the right of their direction (left when negative), each corner moved along the
+     * middle of its two sides (and further at a bend, up to twice, so the line keeps its distance), the ends stretched [ext] metres on.
+     */
+    fun offset(pts: DoubleArray, off: Double, ext: Double = 0.0): DoubleArray {
+        val n = pts.size / 2
+        if (n < 2) return DoubleArray(0)
+        val lat0 = pts[1]; val lon0 = pts[0]
+        val kx = 111320.0 * Math.cos(Math.toRadians(lat0)); val ky = 110540.0
+        val x = DoubleArray(n) { (pts[2 * it] - lon0) * kx }; val y = DoubleArray(n) { (pts[2 * it + 1] - lat0) * ky }
+        // each side's right-hand direction
+        val nx = DoubleArray(n - 1); val ny = DoubleArray(n - 1)
+        for (i in 0 until n - 1) {
+            val dx = x[i + 1] - x[i]; val dy = y[i + 1] - y[i]; val l = Math.hypot(dx, dy)
+            if (l > 1e-9) { nx[i] = dy / l; ny[i] = -dx / l } else if (i > 0) { nx[i] = nx[i - 1]; ny[i] = ny[i - 1] }
+        }
+        val out = DoubleArray(2 * n)
+        for (i in 0 until n) {
+            var mx: Double; var my: Double
+            if (i == 0) { mx = nx[0]; my = ny[0] } else if (i == n - 1) { mx = nx[n - 2]; my = ny[n - 2] }
+            else {
+                mx = nx[i - 1] + nx[i]; my = ny[i - 1] + ny[i]
+                val l = Math.hypot(mx, my)
+                if (l < 1e-6) { mx = nx[i]; my = ny[i] } else {
+                    mx /= l; my /= l
+                    val c = mx * nx[i] + my * ny[i]
+                    val k = 1.0 / Math.max(c, 0.5)
+                    mx *= k; my *= k
+                }
+            }
+            var px = x[i] + mx * off; var py = y[i] + my * off
+            if (ext != 0.0 && (i == 0 || i == n - 1)) {
+                // (along the road: the right-hand direction turned back a quarter)
+                val s = if (i == 0) -ext else ext
+                val tx = -(if (i == 0) ny[0] else ny[n - 2]); val ty = if (i == 0) nx[0] else nx[n - 2]
+                px += tx * s; py += ty * s
+            }
+            out[2 * i] = lon0 + px / kx; out[2 * i + 1] = lat0 + py / ky
+        }
+        return out
+    }
 
-    /** The pieces as map data (a GeoJSON collection): widths and line places in the map's units at zoom 15 (the layers scale them with the zoom). */
-    fun geoJson(pieces: List<Piece>, lat: Double): String {
-        val k = perMetre15(lat)
+    private fun coords(pts: DoubleArray): JSONArray {
+        val c = JSONArray()
+        for (i in 0 until pts.size / 2) c.put(JSONArray().put(Math.round(pts[2 * i] * 1e7) / 1e7).put(Math.round(pts[2 * i + 1] * 1e7) / 1e7))
+        return c
+    }
+
+    /**
+     * The pieces as map data (a GeoJSON collection), worked out in metres here rather than by the map: each road's surface as an area
+     * (k "s"), and its edge lines (k "e") and lines between the lanes (k "d") as lines already moved to their places. (The map's own
+     * widths and offsets taken from the data came out too narrow in the distance on a tilted map, where it uses less detailed tiles,
+     * and the road stepped in.)
+     */
+    fun geoJson(pieces: List<Piece>, @Suppress("UNUSED_PARAMETER") lat: Double): String {
         val feats = JSONArray()
+        fun add(l: Int, k: String, type: String, geom: Any) {
+            feats.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("l", l).put("k", k))
+                .put("geometry", JSONObject().put("type", type).put("coordinates", geom)))
+        }
         for (p in pieces) {
-            val coords = JSONArray()
-            for (i in 0 until p.pts.size / 2) coords.put(JSONArray().put(p.pts[2 * i]).put(p.pts[2 * i + 1]))
-            val props = JSONObject().put("l", if (p.link) 1 else 0).put("w", p.width * k).put("e1", p.lines[0] * k).put("e2", p.lines[p.lines.size - 1] * k)
-            for (d in 1 until p.lines.size - 1) props.put("d$d", p.lines[d] * k)
-            feats.put(JSONObject().put("type", "Feature").put("properties", props)
-                .put("geometry", JSONObject().put("type", "LineString").put("coordinates", coords)))
+            if (p.pts.size < 4) continue
+            val l = if (p.link) 1 else 0
+            // the surface: its left side out, its right side back (stretched a little at each end, so pieces meet without a gap)
+            val left = offset(p.pts, -p.width / 2, 0.6); val right = offset(p.pts, p.width / 2, 0.6)
+            val ring = coords(left)
+            for (i in right.size / 2 - 1 downTo 0) ring.put(JSONArray().put(Math.round(right[2 * i] * 1e7) / 1e7).put(Math.round(right[2 * i + 1] * 1e7) / 1e7))
+            ring.put(ring.get(0))
+            add(l, "s", "Polygon", JSONArray().put(ring))
+            for (i in p.lines.indices) {
+                val edge = i == 0 || i == p.lines.size - 1
+                add(l, if (edge) "e" else "d", "LineString", coords(offset(p.pts, p.lines[i])))
+            }
         }
         return JSONObject().put("type", "FeatureCollection").put("features", feats).toString()
     }
 
     /**
-     * The map layers for the lanes (to go just under the buildings, over the map's own roads): the road as wide as its lanes, the edge
-     * lines and the lines between the lanes, slip roads first so a main road is drawn over where one leaves it. They fade in from zoom
-     * 15.3 to 15.8, as Mapbox's do; further out the roads look as before.
+     * The map layers for the lanes (to go just under the buildings, over the map's own roads): the road's surface, the edge lines and
+     * the lines between the lanes, slip roads first so a main road is drawn over where one leaves it. They fade in from zoom 15.3 to
+     * 15.8, as Mapbox's do; further out the roads look as before.
      */
     fun layers(source: String, dark: Boolean): List<JSONObject> {
         fun a(vararg v: Any): JSONArray = JSONArray().apply { v.forEach { put(it) } }
-        // a width or offset in metres (kept as pixels at zoom 15 in the data), doubling with each zoom step
-        fun metres(key: String) = a("interpolate", a("exponential", 2), a("zoom"), 15, a("get", key), 22, a("*", a("get", key), 128))
-        // painted lines: a little wider than real ones (about 15 cm), so they show on a phone screen
+        // painted lines: a little wider than real ones (about 15 cm), so they show on a phone screen (by the zoom alone, the same
+        // everywhere on the screen)
         fun paint(w15: Double) = a("interpolate", a("exponential", 2), a("zoom"), 15, w15, 17, w15 * 1.6, 19, w15 * 4.0, 22, w15 * 32.0)
         val fade = a("interpolate", a("linear"), a("zoom"), 15.3, 0, 15.8, 1)
         val surface = if (dark) "#6B7184" else "#B4B9C6"
         val line = if (dark) "rgba(232,236,244,0.85)" else "#FFFFFF"
         val out = ArrayList<JSONObject>()
-        fun layer(id: String, paint: JSONObject, layout: JSONObject, filter: JSONArray) =
-            JSONObject().put("id", id).put("type", "line").put("source", source).put("minzoom", 15.3)
-                .put("layout", layout).put("paint", paint.put("line-opacity", fade)).put("filter", filter)
+        fun layer(id: String, type: String, paint: JSONObject, layout: JSONObject, filter: JSONArray) =
+            JSONObject().put("id", id).put("type", type).put("source", source).put("minzoom", 15.3)
+                .put("layout", layout).put("paint", paint).put("filter", filter)
         for (g in intArrayOf(1, 0)) {
-            val grp = a("==", a("get", "l"), g)
-            out += layer("lanes-$g-road", JSONObject().put("line-color", surface).put("line-width", metres("w")),
-                JSONObject().put("line-join", "round").put("line-cap", "round"), grp)
-            for (e in arrayOf("e1", "e2")) out += layer("lanes-$g-$e",
-                JSONObject().put("line-color", line).put("line-width", paint(0.75)).put("line-offset", metres(e)), JSONObject().put("line-join", "round"), grp)
+            fun of(k: String) = a("all", a("==", a("get", "l"), g), a("==", a("get", "k"), k))
+            out += layer("lanes-$g-road", "fill", JSONObject().put("fill-color", surface).put("fill-opacity", fade), JSONObject(), of("s"))
+            out += layer("lanes-$g-edge", "line", JSONObject().put("line-color", line).put("line-width", paint(0.75)).put("line-opacity", fade),
+                JSONObject().put("line-join", "round"), of("e"))
             // (dashes about 3 m long with 6 m gaps; the pattern is in line widths)
-            for (d in 1..MAX_DIVIDERS) out += layer("lanes-$g-d$d",
-                JSONObject().put("line-color", line).put("line-width", paint(0.6)).put("line-offset", metres("d$d")).put("line-dasharray", a(9, 18)),
-                JSONObject().put("line-join", "round"), a("all", grp, a("has", "d$d")))
+            out += layer("lanes-$g-div", "line",
+                JSONObject().put("line-color", line).put("line-width", paint(0.6)).put("line-dasharray", a(9, 18)).put("line-opacity", fade),
+                JSONObject().put("line-join", "round"), of("d"))
         }
         return out
     }

@@ -161,4 +161,22 @@ class LaneLinesTest {
         val p = north(51.0, 11, 10.0)
         assertEquals(30.0, LaneShapes.length(LaneShapes.cut(p, 25.0, 55.0)), 0.01)
     }
+
+    @Test fun offsetMovesToTheRightOfTheDirection() {
+        // a road heading north: 10 m to the right is east (larger longitude), the same latitudes
+        val p = LaneShapes.offset(doubleArrayOf(-1.0, 51.0, -1.0, 51.001), 10.0)
+        val east = (p[0] + 1.0) * 111320.0 * Math.cos(Math.toRadians(51.0))
+        assertEquals(10.0, east, 0.05)
+        assertEquals(51.0, p[1], 1e-9)
+        assertEquals(51.001, p[3], 1e-9)
+    }
+
+    @Test fun lanesAreAreasAndLinesInMetres() {
+        val pieces = LaneShapes.pieces(listOf(LaneShapes.Way(1, "motorway", 3, true, doubleArrayOf(-1.0, 51.0, -1.0, 51.01))), true)
+        val j = org.json.JSONObject(LaneShapes.geoJson(pieces, 51.0)).getJSONArray("features")
+        val kinds = (0 until j.length()).map { j.getJSONObject(it).getJSONObject("properties").getString("k") }
+        assertEquals(1, kinds.count { it == "s" })
+        assertEquals(2, kinds.count { it == "e" })
+        assertEquals(2, kinds.count { it == "d" })
+    }
 }
