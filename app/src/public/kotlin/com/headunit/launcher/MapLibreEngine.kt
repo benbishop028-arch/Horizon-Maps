@@ -429,6 +429,9 @@ object MapLibreEngine {
             when (l.optString("id")) {
                 // street names in spaced capitals, as on the Mapbox map
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
+                // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
+                "poi-r1" -> { l.put("minzoom", 15.0); MapExtras.restylePoi(l, dark) }
+                "poi-r7" -> { l.put("minzoom", 16.0); MapExtras.restylePoi(l, dark) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
             // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads; then the roads on
@@ -731,6 +734,12 @@ object MapLibreEngine {
                     // (for the status box: how many lane pieces the map is drawing in view)
                     later(1200L) { if (nav == null && map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road", "lanes-0-road-bridge", "lanes-1-road-bridge").size }
                     later(1100L) { if (nav == null) onStatus(line()) }
+                }
+                // (the shops' and places' circle icons: each made the first time the map asks for it, from the map's own icon)
+                view.addOnStyleImageMissingListener { id ->
+                    if (id.startsWith("hzp|")) map.style?.let { st ->
+                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id) { n -> st.getImage(n) }?.let { st.addImage(id, it) } } catch (e: Throwable) { }
+                    }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
                     override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { noteFrame(frameEncodingTime + frameRenderingTime); follow() }

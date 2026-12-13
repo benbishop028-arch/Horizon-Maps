@@ -44,10 +44,64 @@ object MapExtras {
             .put("paint", JSONObject().put("text-color", a("match", cls, "motorway", "#FFFFFF", main, "#FFD200", "#111111")))
     }
 
+    /**
+     * Shops and places as on the Mapbox map: the map's own little icon in a circle coloured by what the place is (food and drink amber,
+     * shops blue, parks green, health red, schools tan, travel violet, things to do pink, the rest grey), its name in the same colour,
+     * from zoom 15. The circle pictures are made only when the map first needs one (see [poiIcon]).
+     */
+    fun restylePoi(l: JSONObject, dark: Boolean) {
+        val lay = l.optJSONObject("layout") ?: return
+        val icon = lay.opt("icon-image") ?: return
+        val cls = a("get", "class")
+        val cat = a("match", cls,
+            a("restaurant", "fast_food", "cafe", "bar", "beer", "ice_cream", "bakery", "alcohol_shop", "food_court", "pub"), "food",
+            a("shop", "grocery", "clothing_store", "convenience", "supermarket", "hairdresser", "laundry", "jewelry", "florist", "furniture", "gift",
+                "books", "shoes", "mobile_phone", "hardware", "electronics", "bag", "pet", "toys", "doityourself", "garden_centre", "optician", "stationery",
+                "butcher", "bank", "atm", "post"), "shop",
+            a("park", "garden", "playground", "pitch", "golf", "zoo", "campsite", "dog_park", "nature_reserve", "picnic_site"), "park",
+            a("hospital", "doctors", "dentist", "pharmacy", "veterinary", "clinic"), "health",
+            a("school", "college", "university", "kindergarten", "library"), "edu",
+            a("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi"), "travel",
+            a("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports"), "fun",
+            "other")
+        lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", icon))
+        lay.put("text-anchor", "top").put("text-offset", a(0, 0.95)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
+        val col = if (dark) a("match", cat, "food", "#E2B04A", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
+            else a("match", cat, "food", "#B5770E", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
+        val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
+        paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)
+    }
+
+    /** One of [restylePoi]'s pictures ("hzp|d or l|kind|the map's own icon"): the map's icon drawn small in a coloured circle; null if not one of ours or the map's icon isn't there. */
+    fun poiIcon(density: Float, id: String, base: (String) -> android.graphics.Bitmap?): android.graphics.Bitmap? {
+        val p = id.split('|'); if (p.size != 4 || p[0] != "hzp") return null
+        val dark = p[1] == "d"
+        val fill = when (p[2]) {
+            "food" -> if (dark) 0xFFE2B04A else 0xFFE59A1C; "shop" -> if (dark) 0xFF7FA9E6 else 0xFF3B7DD8; "park" -> if (dark) 0xFF6DBA7D else 0xFF3E9E58
+            "health" -> if (dark) 0xFFE47A7A else 0xFFD94848; "edu" -> if (dark) 0xFFC79A70 else 0xFFA06A3A; "travel" -> if (dark) 0xFF9C9BEA else 0xFF6A64D6
+            "fun" -> if (dark) 0xFFD98BCD else 0xFFB8559F; else -> if (dark) 0xFFA3A9B6 else 0xFF6F7682
+        }.toInt()
+        val src = base(p[3])
+        val size = Math.round(20 * density)
+        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp); val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        val r = size / 2f
+        // (a thin dark ring, so the circle stands out on any ground)
+        paint.color = if (dark) 0xFF1C2130.toInt() else 0xFFFFFFFF.toInt(); c.drawCircle(r, r, r, paint)
+        paint.color = fill; c.drawCircle(r, r, r - Math.max(1f, 1.2f * density), paint)
+        if (src != null) {
+            // the map's own icon, all one colour: dark on the night map's circles, white on the day map's (as Mapbox's)
+            val g = 12 * density
+            paint.colorFilter = android.graphics.PorterDuffColorFilter(if (dark) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN)
+            c.drawBitmap(src, null, android.graphics.RectF(r - g / 2, r - g / 2, r + g / 2, r + g / 2), paint)
+        } else { paint.color = if (dark) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt(); c.drawCircle(r, r, 2.2f * density, paint) }
+        return bmp
+    }
+
     /** TomTom's live traffic for the map (their flow tiles, with [key]; null: no key, no traffic). */
     fun trafficSource(key: String): JSONObject =
         JSONObject().put("type", "vector").put("minzoom", 0).put("maxzoom", 22).put("tileSize", 512)
-            .put("tiles", a("https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.pbf?key=" + java.net.URLEncoder.encode(key, "UTF-8")))
+            .put("tiles", a("https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf?key=" + java.net.URLEncoder.encode(key, "UTF-8")))
 
     /**
      * The traffic colours: a line along each side of the road (on the side traffic drives, where TomTom gives each direction its own
