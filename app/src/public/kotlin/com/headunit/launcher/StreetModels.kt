@@ -246,7 +246,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
         try {
             val seg = 64
             // (radius, how strong) from the inside out
-            val rings = floatArrayOf(0.70f, 0f, 0.86f, 0.75f, 0.93f, 0.45f, 1.08f, 0.16f, 1.32f, 0f)
+            // (a soft glow: less of it than at first, which was too much)
+            val rings = floatArrayOf(0.80f, 0f, 0.88f, 0.38f, 0.95f, 0.2f, 1.05f, 0.06f, 1.17f, 0f)
             val nr = rings.size / 2
             val v = FloatArray(seg * nr * 12)
             var at = 0

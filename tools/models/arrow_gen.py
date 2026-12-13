@@ -9,7 +9,8 @@ OUT = sys.argv[1]
 TIP, WING, NOTCH = (0.0, 0.56), 0.52, (0.0, -0.10)
 # (chunkier and a little bigger in its disc: wider wings, a shallower notch, all 15 percent larger)
 SCALE = 1.15
-corners = [((0.0, 0.58), 0.19), ((0.57, -0.28), 0.09), ((0.47, -0.45), 0.08), ((0.0, -0.17), 0.16), ((-0.47, -0.45), 0.08), ((-0.57, -0.28), 0.09)]
+# (a narrower angle: the back points closer together, the same length; a rounder tip)
+corners = [((0.0, 0.60), 0.27), ((0.49, -0.29), 0.09), ((0.40, -0.45), 0.08), ((0.0, -0.18), 0.16), ((-0.40, -0.45), 0.08), ((-0.49, -0.29), 0.09)]
 corners = [((x * SCALE, y * SCALE), r * SCALE) for (x, y), r in corners]
 
 def sub(a, b): return (a[0] - b[0], a[1] - b[1])
