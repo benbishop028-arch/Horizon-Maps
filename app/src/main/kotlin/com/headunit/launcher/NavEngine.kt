@@ -589,6 +589,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         NetHealth.appCtx = ctx.applicationContext
         BgLog.appCtx = ctx.applicationContext
         EuFuel.filesDir = ctx.filesDir
+        Elevation.dir = java.io.File(ctx.cacheDir, "dem")
         CarTrains.filesDir = ctx.filesDir   // (the car-train lines, for Avoid car trains)   // (Italy's fuel price list is kept on the device)
         // the language for directions (Settings > Sound & voice > Language): before the voice starts, so it starts in it
         try { L.set(prefs.s(PreferenceKeys.APP_LANG, "auto")) } catch (e: Exception) { }
@@ -8900,23 +8901,25 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var evPlanGen = 0
     @Volatile private var evHeightsTriedAt = 0L
 
-    /** Starts working out [r]'s battery use, once per route (again once the temperature is known), off the main thread (the heights come from the internet). */
+    /** Starts working out [r]'s battery use, once per route (again once the temperature is known), off the main thread (the heights come from elevation tiles, fetched when online). */
     private fun evPlanStart(r: Route): kotlinx.coroutines.Deferred<DoubleArray?> {
         // (a plan still being worked out is reused; only a finished one that lacked the temperature is done again)
         // (a finished plan that has no heights, because the lookup failed, is tried again once a minute while there's a connection)
-        val noHeights = { r.len > 3000.0 && evHeightsOf?.first !== r && System.currentTimeMillis() - evHeightsTriedAt > 60_000L && online() && prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong()) }
+        val noHeights = { r.len > 3000.0 && evHeightsOf?.first !== r && System.currentTimeMillis() - evHeightsTriedAt > 60_000L && online() }
         evJob?.takeIf { evPlanFor === r && (it.isActive || ((evPlanHadTemp || Weather.shared == null) && !noHeights())) }?.let { return it }
         if (evPlanFor !== r) { evPlanFor = r; evCum = null; evPlanHadTemp = false }
         val gen = ++evPlanGen
         val job = scope.async(Dispatchers.Default) {
             try {
                 val p = EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh())
-                // (under 3 km hills make no difference to speak of, so no lookup; offline, or with Live weather off, there are none either)
+                // (under 3 km hills make no difference to speak of, so no lookup)
                 val have = evHeightsOf?.takeIf { it.first === r }
-                val h = if (have != null) have.second else if (r.len > 3000.0 && online() && prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong())) {
-                    evHeightsTriedAt = System.currentTimeMillis()
+                val h = if (have != null) have.second else if (r.len > 3000.0) {
+                    // (offline, only elevation tiles already kept on the device are used)
+                    val fetch = online()
+                    if (fetch) evHeightsTriedAt = System.currentTimeMillis()
                     // (only heights that came back are kept; a failure is tried again later)
-                    withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r))) }
+                    withContext(Dispatchers.IO) { EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r)), evLen(r), fetch) }
                         ?.also { if (evPlanFor === r) evHeightsOf = r to it }
                 } else null
                 val temp = Weather.shared?.tempC

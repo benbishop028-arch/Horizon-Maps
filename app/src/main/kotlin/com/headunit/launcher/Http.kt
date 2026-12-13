@@ -74,6 +74,27 @@ object Http {
         return r.body
     }
 
+    /** The reply's raw bytes (pictures) for a 2xx answer; throws an IOException otherwise, or when it is bigger than [maxBytes]. */
+    fun bytes(url: String, maxBytes: Int, what: String = ""): ByteArray {
+        Net.check()
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 20_000
+            c.setRequestProperty("User-Agent", UA)
+            if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            c.inputStream.use { while (true) { val n = it.read(buf); if (n < 0) break; out.write(buf, 0, n); if (out.size() > maxBytes) throw IOException("reply too large") } }
+            return out.toByteArray()
+        } catch (e: IOException) {
+            NetHealth.note(e, what)
+            throw e
+        } finally {
+            try { c.disconnect() } catch (e: Exception) { }
+        }
+    }
+
     private fun readCapped(input: java.io.InputStream, max: Int): String {
         val out = java.io.ByteArrayOutputStream()
         val buf = ByteArray(8192)

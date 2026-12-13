@@ -31,6 +31,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Calmer map: fewer icons in cities and on a route, with petrol stations, chargers, food, groceries and car parks in their own colours. Traffic lights and street lamps no longer pile up when you zoom out
 - Nicer light and weather: softer shadows by day, darker nights with gentle moonlight, a proper dawn, and rain that looks like rain. Lakes, rivers and the coast have a soft edge
 - Electric cars, better battery estimate: it now allows for motorway speed, cold weather and hills, and says "on arrival" so it's clear it isn't a live reading from the car (thanks to notz, #659)
+- Electric cars: the hills in the battery estimate now come from free elevation map pictures instead of 100 spot checks, so they are more detailed, and they are kept on the device: a route seen once online gets its hills offline too (thanks to notz)
 - Electric cars, next trip's battery: the level estimated for your arrival becomes the starting level for your next trip. You can still change it (thanks to Dixet, #675)
 - Toll-free routes: with your API key, a route without tolls is offered next to the normal one when it's worth taking (thanks to andretiagogr, #611)
 - No GPS signal: in a car park or garage the map now says when the signal is gone, and no longer jumps to a rough guess streets away
