@@ -104,13 +104,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile var showWindows = true
     /** Real shadows from the sun (or moon) on the buildings, landmarks and ground (the test screen's "Shadows" switch). */
     @Volatile var showShadows = true
+        set(v) { if (v != field) shDirty = true; field = v }
     /**
      * The scale the map is drawn at (0: the screen's own density). The car screen draws its map larger than the screen's density, and
      * the sizes here (the arrow, line widths, the edge of the view) have to follow the map's scale, not the screen's.
      */
     @Volatile var pxRatio = 0f
     private val pxDens: Float get() = if (pxRatio > 0f) pxRatio else context.resources.displayMetrics.density
-        set(v) { if (v != field) shDirty = true; field = v }
 
     /** Our own 3D buildings (the map's are switched off where these are made): see [BuildingTiles]. [onBuildings] is told when the area changes. */
     @Volatile var onBuildings: (() -> Unit)? = null
