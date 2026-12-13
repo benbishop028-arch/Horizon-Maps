@@ -41,7 +41,7 @@ object LaneLines {
     private fun sq(lat: Double, lon: Double) = intArrayOf(Math.floor(lat / SQ_LAT).toInt(), Math.floor(lon / SQ_LON).toInt())
     private fun name(a: Int, b: Int) = "${a}_$b"
     // (a new folder name whenever saved lanes from an older version can't be trusted: the first lane version saved empty squares)
-    private const val DIR = "lanes3"
+    private const val DIR = "lanes4"
     private fun file(ctx: Context, n: String) = java.io.File(java.io.File(ctx.cacheDir, DIR), "$n.txt")
     @Volatile private var oldGone = false
 
@@ -89,7 +89,7 @@ object LaneLines {
         val names = need.map { name(it[0], it[1]) }
         fun has(n: String) = synchronized(squares) { squares.containsKey(n) }
         // (the older version's saved lanes, once)
-        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
+        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2", "lanes3")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
         // from the device's own copy first
         var fromDisk = 0
         for (n in names) if (!has(n)) {
@@ -107,7 +107,7 @@ object LaneLines {
             var pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon))
             var j = LaneShapes.geoJson(pieces, lat)
             // (a lot of roads, as in a big city: without the faded ends, which add several pieces each, so the map isn't slowed down)
-            if (j.length > 2_500_000) { pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon), fades = false); j = LaneShapes.geoJson(pieces, lat) }
+            if (j.length > 4_000_000) { pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon), fades = false); j = LaneShapes.geoJson(pieces, lat) }
             data = j; shown = sig
             counts = "${ways.size} roads, ${pieces.size} pieces, ${j.length / 1024} KB, ${sig.count { it == ',' } + 1} of ${names.size} squares"
             onReady(j)
@@ -149,8 +149,10 @@ object LaneLines {
         // (slip roads always; main roads only with a lane count, as the others are drawn as before)
         // (the area on each search, not for the whole query: set for the whole query, the server also cuts each road's shape off at
         // its edge, and the roads came back with gaps)
-        val q = "[out:json][timeout:25];(way[\"highway\"~\"^(motorway|motorway_link|trunk_link)$\"]($bb);" +
-            "way[\"highway\"~\"^(trunk|primary|primary_link)$\"][\"lanes\"]($bb););out geom qt;"
+        // (main roads with no lane count too: a stretch without one takes it from the same road either side, see LaneShapes.guessLanes;
+        // with none to take, it isn't drawn)
+        val q = "[out:json][timeout:25];(way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary)$\"]($bb);" +
+            "way[\"highway\"=\"primary_link\"][\"lanes\"]($bb););out geom qt;"
         val ways = LaneShapes.waysFrom(Overpass.heavyQuery(q, readMs = 30000, tries = 4, urgent = true))
         val by = HashMap<String, MutableList<LaneShapes.Way>>()
         for (x in g) by[name(x[0], x[1])] = ArrayList()

@@ -201,4 +201,19 @@ class LaneLinesTest {
         // (an older save, without it)
         assertFalse(LaneShapes.load("5|motorway|3|1|0.0,51.0;0.0,51.001")[0].bridge)
     }
+
+    @Test fun lanesCarryOnAlongTheSameRoadByNumberOrName() {
+        val all = north(51.4, 30, 20.0)
+        // an A-road that is a trunk road, then a primary road with no lane count, then a different road
+        val a = LaneShapes.Way(1, "trunk", 2, true, all.copyOfRange(0, 20), ref = "A3")
+        val b = LaneShapes.Way(2, "primary", null, true, all.copyOfRange(18, 40), ref = "A3")
+        val c = LaneShapes.Way(3, "primary", null, true, all.copyOfRange(38, 60), ref = "B3000")
+        val p = LaneShapes.pieces(listOf(a, b, c), true)
+        // a and b are drawn (b took a's two lanes); c, another road, is not
+        val drawn = p.sumOf { LaneShapes.length(it.pts) }
+        assertEquals(19 * 20.0, drawn, 2.0)
+        // the number and name are kept when saved
+        val back = LaneShapes.load(LaneShapes.save(listOf(LaneShapes.Way(9, "primary", 2, true, north(51.0, 3, 10.0), ref = "A3", name = "Portsmouth Road"))))[0]
+        assertEquals("A3", back.ref); assertEquals("Portsmouth Road", back.name)
+    }
 }

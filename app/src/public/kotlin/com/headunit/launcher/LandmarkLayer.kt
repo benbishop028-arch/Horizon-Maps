@@ -16,11 +16,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * The shadow look-up shared by the buildings', landmarks' and ground's shaders: how much of a point is in shadow (0 to 1), from the shadow
  * texture (depths of the buildings and landmarks as the sun or moon sees them). The four nearest texels, blended by how close each is, so
- * the edges are smooth rather than in steps; on faster devices that four times over, half a texel apart, so an edge is blended over about
- * three texels instead of one and doesn't show steps where a low sun stretches the shadow; fading out towards the edge of the texture's
+ * the edges are smooth rather than in steps; that four times over, 1.5 texels apart, so an edge is blended over about
+ * four texels instead of one and doesn't show steps where a low sun stretches the shadow; fading out towards the edge of the texture's
  * area. [u_shtx]: one texel.
  */
-private fun shadowGlsl(soft: Boolean = DeviceClass.strong()) = """
+private fun shadowGlsl(soft: Boolean = true) = """
 uniform highp sampler2D u_shtex; uniform float u_shs; uniform float u_shtx; uniform float u_shb;
 float shadowPcf(vec2 xy, float z) {
   vec2 t = xy / u_shtx - 0.5; vec2 f = fract(t); vec2 b = (floor(t) + 0.5) * u_shtx;
@@ -36,7 +36,7 @@ float shadowAt(vec4 sh) {
   if (e <= 0.0 || c.z >= 1.0) return 0.0;
   float z = c.z - u_shb;
 """ + (if (soft) """
-  float h = 0.5 * u_shtx;
+  float h = 0.75 * u_shtx;
   float s = 0.25 * (shadowPcf(c.xy + vec2(-h, -h), z) + shadowPcf(c.xy + vec2(h, -h), z) + shadowPcf(c.xy + vec2(-h, h), z) + shadowPcf(c.xy + vec2(h, h), z));
 """ else """
   float s = shadowPcf(c.xy, z);
@@ -1566,7 +1566,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             gR = GLES20.glGetUniformLocation(gp, "u_r"); gTex = GLES20.glGetUniformLocation(gp, "u_shtex"); gShs = GLES20.glGetUniformLocation(gp, "u_shs")
             gTx = GLES20.glGetUniformLocation(gp, "u_shtx"); gB = GLES20.glGetUniformLocation(gp, "u_shb")
             // (2048 texels a side wherever the graphics chip allows it, about 16 MB: at 1024 the shadows' edges showed steps. It is only drawn
-            // when the map has moved a fair way, so its size costs little; the softer edges are kept for strong devices, see shadowGlsl)
+            // when the map has moved a fair way, so its size costs little)
             val mx = IntArray(1); GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, mx, 0)
             shSize = Math.min(2048, Math.max(mx[0], 1024))
             GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, shPrevFb, 0)

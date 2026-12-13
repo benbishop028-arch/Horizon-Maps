@@ -13,7 +13,8 @@ object LaneShapes {
     const val MAX_DIVIDERS = 7
 
     /** A road from OpenStreetMap: [pts] lon, lat pairs, in its direction of travel for a one-way road. */
-    class Way(val id: Long, val highway: String, val lanes: Int?, val oneway: Boolean, val pts: DoubleArray, val bridge: Boolean = false)
+    class Way(val id: Long, val highway: String, val lanes: Int?, val oneway: Boolean, val pts: DoubleArray, val bridge: Boolean = false,
+        val ref: String = "", val name: String = "")
 
     /** Where a road's lines sit, in metres to the right of its direction: its full width, its two edge lines and the lines between its lanes. */
     class Lines(val width: Double, val edges: DoubleArray, val dividers: DoubleArray) {
@@ -97,7 +98,7 @@ object LaneShapes {
                 pts[2 * j] = p.optDouble("lon"); pts[2 * j + 1] = p.optDouble("lat")
             }
             val bridge = tags.has("bridge") && tags.optString("bridge") != "no"
-            out += Way(e.optLong("id"), hw, lanes, oneway, pts, bridge)
+            out += Way(e.optLong("id"), hw, lanes, oneway, pts, bridge, tags.optString("ref").trim(), tags.optString("name").trim())
         }
         return out
     }
@@ -285,7 +286,9 @@ object LaneShapes {
 
     /**
      * Each road's lane count, with a motorway or main road that has none mapped given the count of one it carries straight on from (a
-     * short stretch, often a bridge, is often left without one), so the lanes don't stop and start along it.
+     * short stretch, often a bridge, is often left without one), so the lanes don't stop and start along it: the same kind of road, or
+     * the same road by its number or name (an A-road that changes from trunk to primary; an ordinary main road only this way), going the
+     * same way(s). Up to a dozen pieces on.
      */
     private fun guessLanes(ways: List<Way>): Array<Int?> {
         val lanes = Array(ways.size) { ways[it].lanes }
@@ -296,13 +299,18 @@ object LaneShapes {
             at.getOrPut(key(w.pts[w.pts.size - 2], w.pts[w.pts.size - 1])) { ArrayList(2) } += i
         }
         // (a few rounds, so a run of several untagged pieces fills in from both ends)
-        repeat(6) {
+        repeat(12) {
             var changed = false
             ways.forEachIndexed { i, w ->
                 if (lanes[i] != null || w.pts.size < 4 || w.highway.endsWith("_link")) return@forEachIndexed
                 val ends = listOf(key(w.pts[0], w.pts[1]), key(w.pts[w.pts.size - 2], w.pts[w.pts.size - 1]))
                 for (k in ends) {
-                    val n = at[k]?.firstOrNull { it != i && lanes[it] != null && ways[it].highway == w.highway && ways[it].oneway == w.oneway } ?: continue
+                    val n = at[k]?.firstOrNull { o ->
+                        val x = ways[o]
+                        o != i && lanes[o] != null && x.oneway == w.oneway &&
+                            // (the same kind of road only for motorways and trunk roads: an ordinary main road meets many others)
+                            ((x.highway == w.highway && w.highway != "primary") || (w.ref.isNotEmpty() && x.ref == w.ref) || (w.name.isNotEmpty() && x.name == w.name))
+                    } ?: continue
                     lanes[i] = lanes[n]; changed = true; break
                 }
             }
@@ -441,7 +449,7 @@ object LaneShapes {
         return out
     }
 
-    /** Roads saved on the device, one per line: id, kind, lanes (-1: none), one-way (1/0), lon,lat pairs, then on a bridge (1/0). */
+    /** Roads saved on the device, one per line: id, kind, lanes (-1: none), one-way (1/0), lon,lat pairs, on a bridge (1/0), number, name. */
     fun save(ways: List<Way>): String {
         val sb = StringBuilder()
         for (w in ways) {
@@ -450,7 +458,9 @@ object LaneShapes {
                 if (i > 0) sb.append(';')
                 sb.append(String.format(java.util.Locale.US, "%.6f,%.6f", w.pts[2 * i], w.pts[2 * i + 1]))
             }
-            sb.append('|').append(if (w.bridge) 1 else 0).append('\n')
+            // (the road's number and name, without the characters this format uses)
+            fun clean(t: String) = t.replace('|', ' ').replace('\n', ' ').replace('\r', ' ')
+            sb.append('|').append(if (w.bridge) 1 else 0).append('|').append(clean(w.ref)).append('|').append(clean(w.name)).append('\n')
         }
         return sb.toString()
     }
@@ -460,14 +470,14 @@ object LaneShapes {
         val out = ArrayList<Way>()
         for (line in text.lineSequence()) {
             val f = line.split('|')
-            if (f.size != 5 && f.size != 6) continue
+            if (f.size < 5 || f.size > 8) continue
             val ps = f[4].split(';')
             val pts = DoubleArray(2 * ps.size)
             var ok = ps.size >= 2
             ps.forEachIndexed { i, s -> val c = s.split(','); val x = c.getOrNull(0)?.toDoubleOrNull(); val y = c.getOrNull(1)?.toDoubleOrNull(); if (x == null || y == null) ok = false else { pts[2 * i] = x; pts[2 * i + 1] = y } }
             val id = f[0].toLongOrNull()
             if (!ok || id == null) continue
-            out += Way(id, f[1], f[2].toIntOrNull()?.takeIf { it > 0 }, f[3] == "1", pts, f.getOrNull(5) == "1")
+            out += Way(id, f[1], f[2].toIntOrNull()?.takeIf { it > 0 }, f[3] == "1", pts, f.getOrNull(5) == "1", f.getOrNull(6) ?: "", f.getOrNull(7) ?: "")
         }
         return out
     }
