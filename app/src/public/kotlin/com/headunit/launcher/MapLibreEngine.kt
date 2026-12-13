@@ -427,7 +427,8 @@ object MapLibreEngine {
             }
             // fewer labels, as Mapbox's 3D view has: street names only close in, spaced out; district names only from further out
             when (l.optString("id")) {
-                "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14) }
+                // street names in spaced capitals, as on the Mapbox map
+                "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
             // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads; then the roads on
@@ -456,8 +457,8 @@ object MapLibreEngine {
                 // solid, not see-through (Mapbox's are solid; 90 to 96 percent made overlapping buildings show through each other, and is slower to draw)
                 l.getJSONObject("paint").put("fill-extrusion-opacity", 1.0)
                 l.getJSONObject("paint").getJSONArray("fill-extrusion-height").let { it.put(3, 14.1); it.put(5, 15.1) }
-                // (houses with the default height at about two storeys, as ours and Mapbox's are)
-                fun six(a: JSONArray) { for (k in 0 until a.length()) { val x = a.opt(k); if (x is JSONArray) six(x) else if (x is Number && x.toDouble() == 9.0) a.put(k, 6.5) } }
+                // (houses with the default height at a low two storeys, as ours and Mapbox's are)
+                fun six(a: JSONArray) { for (k in 0 until a.length()) { val x = a.opt(k); if (x is JSONArray) six(x) else if (x is Number && x.toDouble() == 9.0) a.put(k, 5.0) } }
                 six(l.getJSONObject("paint").getJSONArray("fill-extrusion-height"))
                 run { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); val set = if (dark) NIGHT_BUILDING else DAY_BUILDING; for (k in 0 until 4) col.put(4 + 2 * k, set[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)

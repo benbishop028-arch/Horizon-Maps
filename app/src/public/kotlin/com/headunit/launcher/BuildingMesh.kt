@@ -139,8 +139,8 @@ object BuildingMesh {
                 }
             }
             if (hide) continue
-            // (houses and shops with the map data's default height: about two storeys, as Mapbox draws them)
-            if (h >= 4.5 && h <= 6.5 && base == 0.0) h = 6.5
+            // (houses and shops with the map data's default height: a low two storeys, as Mapbox draws them)
+            if (h >= 4.5 && h <= 6.5 && base == 0.0) h = 5.0
             if (h <= base) continue
             for (poly in polygons(geom)) out.add(Bld(poly, h, base, colour))
         }
