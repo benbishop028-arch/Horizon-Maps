@@ -410,6 +410,11 @@ object MapLibreEngine {
             if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", "#1E3455")
             // (rivers' and streams' lines the same colour as the water, so no lighter line runs up the middle of a river)
             if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", "#1E3455")
+            // (Mapbox's night greens, measured: parks, grass and woods all one soft grey-green)
+            if (dark) when (l.optString("id")) {
+                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", "#3B4C46")
+                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", "#394A44")
+            }
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
                 "waterway" -> l.getJSONObject("paint").put("line-color", "#9CCCF0")
@@ -738,7 +743,7 @@ object MapLibreEngine {
                 // (the shops' and places' circle icons: each made the first time the map asks for it, from the map's own icon)
                 view.addOnStyleImageMissingListener { id ->
                     if (id.startsWith("hzp|")) map.style?.let { st ->
-                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id) { n -> st.getImage(n) }?.let { st.addImage(id, it) } } catch (e: Throwable) { }
+                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it) } } catch (e: Throwable) { }
                     }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {

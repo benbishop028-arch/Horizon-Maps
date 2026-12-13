@@ -2,6 +2,7 @@ package com.headunit.launcher
 
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.ui.graphics.asAndroidPath
 
 /**
  * Extra layers for the MapLibre test map's style: road number badges (in the UK colours) and live traffic colours from TomTom (with the
@@ -51,7 +52,7 @@ object MapExtras {
      */
     fun restylePoi(l: JSONObject, dark: Boolean) {
         val lay = l.optJSONObject("layout") ?: return
-        val icon = lay.opt("icon-image") ?: return
+        if (lay.opt("icon-image") == null) return
         val cls = a("get", "class")
         val cat = a("match", cls,
             a("restaurant", "fast_food", "cafe", "bar", "beer", "ice_cream", "bakery", "alcohol_shop", "food_court", "pub"), "food",
@@ -64,16 +65,20 @@ object MapExtras {
             a("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi"), "travel",
             a("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports"), "fun",
             "other")
-        lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", icon))
+        lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", a("coalesce", a("get", "class"), "x")))
         lay.put("text-anchor", "top").put("text-offset", a(0, 0.95)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
         val col = if (dark) a("match", cat, "food", "#E2B04A", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
             else a("match", cat, "food", "#B5770E", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
+        // (only places with a name, as Mapbox's: residential parking and other unnamed spots no longer crowd the map; parking only from zoom 17)
+        val f = l.opt("filter")
+        val named = a("all", a("has", "name"), a("any", a("!=", cls, "parking"), a(">=", a("zoom"), 17)))
+        l.put("filter", if (f != null) a("all", f, named) else named)
         val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
         paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)
     }
 
-    /** One of [restylePoi]'s pictures ("hzp|d or l|kind|the map's own icon"): the map's icon drawn small in a coloured circle; null if not one of ours or the map's icon isn't there. */
-    fun poiIcon(density: Float, id: String, base: (String) -> android.graphics.Bitmap?): android.graphics.Bitmap? {
+    /** One of [restylePoi]'s pictures ("hzp|d or l|kind|the place's class"): a Material icon for what the place is, in a coloured circle; null if not one of ours. */
+    fun poiIcon(density: Float, id: String): android.graphics.Bitmap? {
         val p = id.split('|'); if (p.size != 4 || p[0] != "hzp") return null
         val dark = p[1] == "d"
         val fill = when (p[2]) {
@@ -81,51 +86,90 @@ object MapExtras {
             "health" -> if (dark) 0xFFE47A7A else 0xFFD94848; "edu" -> if (dark) 0xFFC79A70 else 0xFFA06A3A; "travel" -> if (dark) 0xFF9C9BEA else 0xFF6A64D6
             "fun" -> if (dark) 0xFFD98BCD else 0xFFB8559F; else -> if (dark) 0xFFA3A9B6 else 0xFF6F7682
         }.toInt()
-        val src = base(p[3])?.let { glyphMask(it) }
         val size = Math.round(20 * density)
         val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(bmp); val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        val c = android.graphics.Canvas(bmp); val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val r = size / 2f
         // (a thin dark ring, so the circle stands out on any ground)
         paint.color = if (dark) 0xFF1C2130.toInt() else 0xFFFFFFFF.toInt(); c.drawCircle(r, r, r, paint)
         paint.color = fill; c.drawCircle(r, r, r - Math.max(1f, 1.2f * density), paint)
-        if (src != null) {
-            // the map's own icon, all one colour: dark on the night map's circles, white on the day map's (as Mapbox's)
-            val g = 12 * density
-            paint.colorFilter = android.graphics.PorterDuffColorFilter(if (dark) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN)
-            c.drawBitmap(src, null, android.graphics.RectF(r - g / 2, r - g / 2, r + g / 2, r + g / 2), paint)
-        } else { paint.color = if (dark) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt(); c.drawCircle(r, r, 2.2f * density, paint) }
+        // the icon: dark on the night map's circles, white on the day map's (as Mapbox's)
+        paint.color = if (dark) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt()
+        drawVector(c, glyphFor(p[3], p[2]), r, r, 13 * density, paint)
         return bmp
     }
 
-    /**
-     * The map's icon as a plain shape (only its alpha used): the map's icons may be "distance fields" (a soft grey haze filling the whole
-     * square, the shape where it's darkest), which drawn as they are came out as a filled square; those are cut at the shape's edge.
-     * An icon with no see-through parts at all is cut by how much each pixel differs from its corner. Null if nothing is left.
-     */
-    private fun glyphMask(src: android.graphics.Bitmap): android.graphics.Bitmap? {
-        val w = src.width; val h = src.height; if (w < 2 || h < 2) return null
-        val px = IntArray(w * h)
-        src.copy(android.graphics.Bitmap.Config.ARGB_8888, false).getPixels(px, 0, w, 0, 0, w, h)
-        var some = 0; var opaque = 0
-        for (c in px) { val a = c ushr 24; if (a > 0) some++; if (a == 255) opaque++ }
-        val n = px.size
-        val out = IntArray(n)
-        if (opaque == n) {
-            // (no see-through pixels: the shape is what differs from the corner's colour)
-            val bg = px[0]
-            fun ch(c: Int, s: Int) = (c shr s) and 255
-            for (i in 0 until n) {
-                val c = px[i]
-                val d = Math.abs(ch(c, 16) - ch(bg, 16)) + Math.abs(ch(c, 8) - ch(bg, 8)) + Math.abs(ch(c, 0) - ch(bg, 0))
-                out[i] = (Math.min(255, Math.max(0, (d - 30) * 4)) shl 24) or 0xFFFFFF
+    /** The Material icon for a place's class (OpenMapTiles' classes), or its kind's own when the class has none of its own. */
+    private fun glyphFor(cls: String, cat: String): androidx.compose.ui.graphics.vector.ImageVector {
+        val I = androidx.compose.material.icons.Icons.Rounded
+        return when (cls) {
+            "restaurant", "food_court" -> I.Restaurant
+            "fast_food" -> I.Fastfood
+            "cafe" -> I.LocalCafe
+            "bar", "beer", "pub" -> I.SportsBar
+            "alcohol_shop" -> I.LocalBar
+            "ice_cream" -> I.Icecream
+            "bakery" -> I.BakeryDining
+            "grocery", "supermarket", "convenience", "butcher" -> I.LocalGroceryStore
+            "clothing_store", "shoes" -> I.Checkroom
+            "hairdresser" -> I.ContentCut
+            "bank", "town_hall" -> I.AccountBalance
+            "atm" -> I.LocalAtm
+            "post" -> I.LocalPostOffice
+            "pharmacy" -> I.LocalPharmacy
+            "hospital", "clinic", "doctors" -> I.LocalHospital
+            "dentist" -> I.MedicalServices
+            "veterinary", "pet", "dog_park" -> I.Pets
+            "park", "garden", "nature_reserve", "picnic_site", "campsite", "zoo" -> I.Park
+            "playground" -> I.Toys
+            "pitch", "sports", "stadium" -> I.SportsSoccer
+            "golf" -> I.GolfCourse
+            "swimming" -> I.Pool
+            "fitness_centre" -> I.FitnessCenter
+            "school", "college", "university", "kindergarten" -> I.School
+            "library" -> I.LocalLibrary
+            "bus" -> I.DirectionsBus
+            "railway" -> I.Train
+            "fuel" -> I.LocalGasStation
+            "parking" -> I.LocalParking
+            "charging_station" -> I.EvStation
+            "bicycle", "bicycle_rental" -> I.PedalBike
+            "car" -> I.DirectionsCar
+            "airport" -> I.LocalAirport
+            "ferry_terminal", "harbor" -> I.DirectionsBoat
+            "taxi" -> I.LocalTaxi
+            "lodging" -> I.Hotel
+            "museum" -> I.Museum
+            "theatre" -> I.TheaterComedy
+            "cinema" -> I.LocalMovies
+            "art_gallery" -> I.Palette
+            "place_of_worship" -> I.Church
+            "police" -> I.LocalPolice
+            "fire_station" -> I.LocalFireDepartment
+            "toilets" -> I.Wc
+            "attraction", "castle", "monument", "music" -> I.Attractions
+            else -> when (cat) {
+                "food" -> I.Restaurant; "shop" -> I.Storefront; "park" -> I.Park; "health" -> I.LocalHospital; "edu" -> I.School
+                "travel" -> I.DirectionsCar; "fun" -> I.Attractions; else -> I.Place
             }
-        } else if (some > n * 0.85) {
-            // (a distance field: the shape's edge is at three quarters, as the map draws them)
-            for (i in 0 until n) { val a = (px[i] ushr 24) / 255f; out[i] = (Math.round(Math.min(1f, Math.max(0f, (a - 0.70f) / 0.10f)) * 255f) shl 24) or 0xFFFFFF }
-        } else for (i in 0 until n) out[i] = (px[i] and 0xFF000000.toInt()) or 0xFFFFFF
-        if (out.none { (it ushr 24) > 40 }) return null
-        return android.graphics.Bitmap.createBitmap(out, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        }
+    }
+
+    /** Draws [v]'s shapes in [paint]'s colour, [size] across, centred on ([cx], [cy]). */
+    private fun drawVector(c: android.graphics.Canvas, v: androidx.compose.ui.graphics.vector.ImageVector, cx: Float, cy: Float, size: Float, paint: android.graphics.Paint) {
+        val k = size / Math.max(v.viewportWidth, v.viewportHeight)
+        val m = android.graphics.Matrix().apply { setScale(k, k); postTranslate(cx - v.viewportWidth * k / 2f, cy - v.viewportHeight * k / 2f) }
+        fun walk(g: androidx.compose.ui.graphics.vector.VectorGroup) {
+            for (node in g) when (node) {
+                is androidx.compose.ui.graphics.vector.VectorPath -> {
+                    val path = androidx.compose.ui.graphics.vector.PathParser().addPathNodes(node.pathData).toPath().asAndroidPath()
+                    if (node.pathFillType == androidx.compose.ui.graphics.PathFillType.EvenOdd) path.fillType = android.graphics.Path.FillType.EVEN_ODD
+                    path.transform(m); c.drawPath(path, paint)
+                }
+                is androidx.compose.ui.graphics.vector.VectorGroup -> walk(node)
+            }
+        }
+        walk(v.root)
     }
 
     /** TomTom's live traffic for the map (their flow tiles, with [key]; null: no key, no traffic). */
