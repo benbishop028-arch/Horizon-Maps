@@ -16,21 +16,32 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * The shadow look-up shared by the buildings', landmarks' and ground's shaders: how much of a point is in shadow (0 to 1), from the shadow
  * texture (depths of the buildings and landmarks as the sun or moon sees them). The four nearest texels, blended by how close each is, so
- * the edges are smooth rather than in steps; fading out towards the edge of the texture's area. [u_shtx]: one texel.
+ * the edges are smooth rather than in steps; on faster devices that four times over, half a texel apart, so an edge is blended over about
+ * three texels instead of one and doesn't show steps where a low sun stretches the shadow; fading out towards the edge of the texture's
+ * area. [u_shtx]: one texel.
  */
-private const val SHADOW_GLSL = """
+private fun shadowGlsl(soft: Boolean = DeviceClass.strong()) = """
 uniform highp sampler2D u_shtex; uniform float u_shs; uniform float u_shtx; uniform float u_shb;
+float shadowPcf(vec2 xy, float z) {
+  vec2 t = xy / u_shtx - 0.5; vec2 f = fract(t); vec2 b = (floor(t) + 0.5) * u_shtx;
+  float s00 = step(texture2D(u_shtex, b).r, z);
+  float s10 = step(texture2D(u_shtex, b + vec2(u_shtx, 0.0)).r, z);
+  float s01 = step(texture2D(u_shtex, b + vec2(0.0, u_shtx)).r, z);
+  float s11 = step(texture2D(u_shtex, b + vec2(u_shtx, u_shtx)).r, z);
+  return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+}
 float shadowAt(vec4 sh) {
   vec3 c = sh.xyz;
   float e = min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y));
   if (e <= 0.0 || c.z >= 1.0) return 0.0;
   float z = c.z - u_shb;
-  vec2 t = c.xy / u_shtx - 0.5; vec2 f = fract(t); vec2 b = (floor(t) + 0.5) * u_shtx;
-  float s00 = step(texture2D(u_shtex, b).r, z);
-  float s10 = step(texture2D(u_shtex, b + vec2(u_shtx, 0.0)).r, z);
-  float s01 = step(texture2D(u_shtex, b + vec2(0.0, u_shtx)).r, z);
-  float s11 = step(texture2D(u_shtex, b + vec2(u_shtx, u_shtx)).r, z);
-  return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y) * smoothstep(0.0, 0.08, e);
+""" + (if (soft) """
+  float h = 0.5 * u_shtx;
+  float s = 0.25 * (shadowPcf(c.xy + vec2(-h, -h), z) + shadowPcf(c.xy + vec2(h, -h), z) + shadowPcf(c.xy + vec2(-h, h), z) + shadowPcf(c.xy + vec2(h, h), z));
+""" else """
+  float s = shadowPcf(c.xy, z);
+""") + """
+  return s * smoothstep(0.0, 0.08, e);
 }
 """
 
@@ -590,6 +601,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** A green area from the map's tiles: its outline and holes (lon, lat, lon, lat...), and how far apart its trees stand. */
     private class Green(val rings: List<DoubleArray>, val spacing: Double, val box: DoubleArray)
     @Volatile private var greens: List<Green> = emptyList()
+    /** The roads the trees keep off, kept from earlier looks at the map (see [setGreens]). Used on the trees' thread only. */
+    private var roadKeep: List<Feature> = emptyList()
 
     /**
      * The map's roads near the camera, so trees spread over a wood or park keep clear of them (the map's woods are often drawn right
@@ -625,9 +638,26 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var roadGrid: RoadGrid? = null
 
     /** The map's woods and parks near the camera (from its own tiles, so no waiting on a server): the trees are spread over them, clear of [roads]. */
-    fun setGreens(feats: List<Feature>, roads: List<Feature> = emptyList()) {
+    fun setGreens(feats: List<Feature>, roads0: List<Feature> = emptyList()) {
         treeWork.execute {
             try {
+                // (the roads seen before, within 2.5 km, kept with the new ones: the map only gives the parts it has loaded, so going back
+                // somewhere it had dropped the trees and planted them again as it reloaded)
+                val roads = ArrayList<Feature>(roads0)
+                cam?.let { c ->
+                    val seen = HashSet<String>()
+                    fun sig(f: Feature): String? = (f.geometry() as? org.maplibre.geojson.LineString)?.coordinates()?.let { cs ->
+                        if (cs.isEmpty()) null else "${cs[0].longitude()},${cs[0].latitude()},${cs[cs.size - 1].longitude()},${cs[cs.size - 1].latitude()},${cs.size}" }
+                    for (f in roads) sig(f)?.let { seen += it }
+                    for (f in roadKeep) {
+                        val gl = f.geometry() as? org.maplibre.geojson.LineString ?: continue
+                        val p0 = gl.coordinates().firstOrNull() ?: continue
+                        if (LandmarkIndex.metres(c.lat, c.lon, p0.latitude(), p0.longitude()) > 2500.0) continue
+                        val k = sig(f) ?: continue
+                        if (seen.add(k)) roads += f
+                    }
+                    roadKeep = if (roads.size > 20000) roads.subList(0, 20000).toList() else roads
+                }
                 cam?.let { c ->
                     val g = RoadGrid(c.lat, c.lon)
                     for (f in roads) {
@@ -658,6 +688,18 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                         is Polygon -> add(g.coordinates(), sp)
                         is MultiPolygon -> for (poly in g.coordinates()) add(poly, sp)
                         else -> {}
+                    }
+                }
+                // (and the green areas seen before, within 3 km, the same way)
+                cam?.let { c ->
+                    fun key(g: Green) = "${g.box[0]},${g.box[1]},${g.box[2]},${g.box[3]},${g.spacing}"
+                    val have = HashSet<String>(); for (g in out) have += key(g)
+                    val kx = 111320.0 * Math.cos(Math.toRadians(c.lat))
+                    for (g in greens) {
+                        val cx = (g.box[0] + g.box[2]) / 2; val cy = (g.box[1] + g.box[3]) / 2
+                        if (Math.hypot((cx - c.lon) * kx, (cy - c.lat) * 110574.0) > 3000.0) continue
+                        if (have.add(key(g))) out.add(g)
+                        if (out.size > 4000) break
                     }
                 }
                 greens = out
@@ -1152,7 +1194,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy; varying float v_w;
         varying vec3 v_cs; varying vec4 v_sh; varying vec4 v_win;
         uniform float u_win; uniform float u_winK; uniform float u_gk;
-        ${SHADOW_GLSL}
+        ${shadowGlsl()}
         void main() {
           // (a distant tile: nothing where a near tile is drawn)
           for (int i = 0; i < 12; i++) {
@@ -1218,7 +1260,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         uniform float u_top; uniform vec3 u_tint; uniform float u_night; uniform float u_alpha; uniform vec3 u_haze; uniform vec3 u_fog; uniform float u_gk; uniform float u_edge; uniform vec3 u_sun; uniform vec3 u_shade;
         uniform float u_warm;
         varying float v_l; varying float v_h; varying vec3 v_c; varying float v_nz; varying float v_w; varying vec3 v_p; varying vec2 v_n; varying vec4 v_sh;
-        ${SHADOW_GLSL}
+        ${shadowGlsl()}
         void main() {
           // how much of the sun (or moon) reaches this part: less where a building or another part of the landmark stands in its way
           float lv = v_l;
@@ -1497,7 +1539,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val gfs = """
         precision highp float;
         varying vec4 v_sh;
-        """ + SHADOW_GLSL + """
+        """ + shadowGlsl() + """
         // (nearly black with a hint of blue, as shadows lit by the sky are: a lighter blue barely showed on the dark map; premultiplied)
         void main() { float s = shadowAt(v_sh) * u_shs; if (s < 0.004) discard; gl_FragColor = vec4(vec3(0.0, 0.012, 0.04) * s, s); }
     """
@@ -1523,9 +1565,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             gProg = gp; gPos = GLES20.glGetAttribLocation(gp, "a_pos"); gMvp = GLES20.glGetUniformLocation(gp, "u_mvp"); gShm = GLES20.glGetUniformLocation(gp, "u_shm")
             gR = GLES20.glGetUniformLocation(gp, "u_r"); gTex = GLES20.glGetUniformLocation(gp, "u_shtex"); gShs = GLES20.glGetUniformLocation(gp, "u_shs")
             gTx = GLES20.glGetUniformLocation(gp, "u_shtx"); gB = GLES20.glGetUniformLocation(gp, "u_shb")
-            // (sharper on a strong phone; half the size, a quarter of the memory, on a slower one)
+            // (2048 texels a side wherever the graphics chip allows it, about 16 MB: at 1024 the shadows' edges showed steps. It is only drawn
+            // when the map has moved a fair way, so its size costs little; the softer edges are kept for strong devices, see shadowGlsl)
             val mx = IntArray(1); GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, mx, 0)
-            shSize = Math.min(if (DeviceClass.strong()) 2048 else 1024, Math.max(mx[0], 1024))
+            shSize = Math.min(2048, Math.max(mx[0], 1024))
             GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, shPrevFb, 0)
             GLES20.glGenTextures(1, shIds, 0); shTex = shIds[0]
             GLES20.glActiveTexture(GLES20.GL_TEXTURE3)
