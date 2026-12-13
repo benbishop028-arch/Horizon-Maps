@@ -117,6 +117,9 @@ object MapLibreEngine {
     // getting lighter with height (these are before the light's shading, which darkens them by about a fifth)
     // (a cool moonlit blue-grey: with more red they looked purple)
     private val NIGHT_BUILDING = arrayOf("#525E75", "#57637B", "#5E6A82", "#68748C")
+    // (dusk keeps the colours it had before the bluer night ones: with those its roofs came out darker)
+    private val DUSK_BUILDING = arrayOf("#5A6074", "#60667A", "#686E82", "#72788C")
+    private fun buildingSet(dark: Boolean, dusk: Boolean) = if (!dark) DAY_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
@@ -434,7 +437,7 @@ object MapLibreEngine {
     const val LIGHT_AZIMUTH = 215.0
     const val LIGHT_POLAR = 48.0
 
-    private fun withScenery(style: String, dark: Boolean, trafficKey: String? = null): String {
+    private fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
@@ -514,7 +517,7 @@ object MapLibreEngine {
                 // (houses with the default height at a low two storeys, as ours and Mapbox's are)
                 fun six(a: JSONArray) { for (k in 0 until a.length()) { val x = a.opt(k); if (x is JSONArray) six(x) else if (x is Number && x.toDouble() == 9.0) a.put(k, 5.0) } }
                 six(l.getJSONObject("paint").getJSONArray("fill-extrusion-height"))
-                run { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); val set = if (dark) NIGHT_BUILDING else DAY_BUILDING; for (k in 0 until 4) col.put(4 + 2 * k, set[k]) }
+                run { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); val set = buildingSet(dark, dusk); for (k in 0 until 4) col.put(4 + 2 * k, set[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
                 val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))
                     .put("minzoom", 15.3)
@@ -553,6 +556,7 @@ object MapLibreEngine {
         val ctx = LocalContext.current
         // (on the main screen: the route, your arrow and the camera, as the app gives them to the Mapbox map)
         val navLayers = remember { arrayOfNulls<MapLibreNav>(1) }
+        val dusk = dark && (light?.getOrNull(MapLight.WARM) ?: 0f) > 0.5f
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
             MapView(ctx)
@@ -564,7 +568,7 @@ object MapLibreEngine {
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
-        LaunchedEffect(dark) { overlay.setLook(dark, landmarkTint(dark)); overlay.setBuildingColours(if (dark) NIGHT_BUILDING else DAY_BUILDING) }
+        LaunchedEffect(dark, dusk) { overlay.setLook(dark, landmarkTint(dark)); overlay.setBuildingColours(buildingSet(dark, dusk)) }
         val refresh = remember {
             Runnable {
                 view.getMapAsync { map ->
@@ -607,7 +611,7 @@ object MapLibreEngine {
             onDispose { nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
-        val styleJson = remember(style, trafficKey) { withScenery(style, dark, trafficKey) }
+        val styleJson = remember(style, trafficKey) { withScenery(style, dark, trafficKey, dusk) }
         // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing
         val lightShown = remember { arrayOf<FloatArray?>(null) }
         LaunchedEffect(light) {
@@ -657,6 +661,13 @@ object MapLibreEngine {
                 try { LaneLines.data?.let { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
                 // (whether the map took all the lane layers: one it can't read is left out without a word)
                 try { lastStatus += "; lane layers ${st.layers.count { it.id.startsWith("lanes-") }} of 12" } catch (e: Throwable) { }
+                // your 3D car or arrow: a layer of its own at the very top, so it's over the route, its turn arrows and the labels
+                try {
+                    if (LandmarkLayer.available && st.getLayer("landmarks-3d") != null) {
+                        st.addLayer(org.maplibre.android.style.layers.CustomLayer("car-on-top", LandmarkLayer.createHost(LandmarkLayer.CarOnTop(overlay))))
+                        overlay.carOnTopAdded = true
+                    }
+                } catch (e: Throwable) { overlay.carOnTopAdded = false; lastStatus += "; car layer failed: ${e.javaClass.simpleName}" }
                 // (the test switches, again on a new style: the map's own 3D buildings shown or hidden)
                 switchHook?.invoke()
                 // (the list of landmarks on the unit is worked out in the background; the badges and hidden blocks follow when it's ready)
@@ -711,7 +722,7 @@ object MapLibreEngine {
                 box.post { try { nav.placeLocator() } catch (e: Throwable) { } }
             } catch (e: Throwable) { lastStatus = "locator: ${e.javaClass.simpleName}" }
             overlay.setLook(dark, landmarkTint(dark))
-            overlay.setBuildingColours(if (dark) NIGHT_BUILDING else DAY_BUILDING)
+            overlay.setBuildingColours(buildingSet(dark, dusk))
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 // tilted far enough to see the sky over the horizon, like Mapbox. MapLibre's own setting refuses more than 60 degrees, so the

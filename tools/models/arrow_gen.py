@@ -7,7 +7,10 @@ OUT = sys.argv[1]
 
 # outline (x right, f forward), clockwise seen from above, with a rounding radius per corner
 TIP, WING, NOTCH = (0.0, 0.56), 0.52, (0.0, -0.10)
-corners = [((0.0, 0.58), 0.18), ((0.53, -0.29), 0.08), ((0.44, -0.45), 0.07), ((0.0, -0.20), 0.15), ((-0.44, -0.45), 0.07), ((-0.53, -0.29), 0.08)]
+# (chunkier and a little bigger in its disc: wider wings, a shallower notch, all 15 percent larger)
+SCALE = 1.15
+corners = [((0.0, 0.58), 0.19), ((0.57, -0.28), 0.09), ((0.47, -0.45), 0.08), ((0.0, -0.17), 0.16), ((-0.47, -0.45), 0.08), ((-0.57, -0.28), 0.09)]
+corners = [((x * SCALE, y * SCALE), r * SCALE) for (x, y), r in corners]
 
 def sub(a, b): return (a[0] - b[0], a[1] - b[1])
 def add(a, b): return (a[0] + b[0], a[1] + b[1])
@@ -64,8 +67,9 @@ def inset(poly, d):
     return out
 
 # heights: the dark rim from the ground to RIM, then the light bevel rising and rounding over to the flat top
-RIM, H1, H2, TOP = 0.0, 0.09, 0.205, 0.255
-rings = [(0.0, 0.0), (0.0, H1), (0.03, H2 - 0.04), (0.065, H2 + 0.015), (0.10, TOP)]
+# (taller than before, so it reads as a solid block)
+RIM, H1, H2, TOP = 0.0, 0.115, 0.26, 0.32
+rings = [(0.0, 0.0), (0.0, H1), (0.035, H2 - 0.05), (0.075, H2 + 0.018), (0.115, TOP)]
 # (each ring: how far in, how high; the normals go from straight out to straight up through the bevel)
 tilt = [0.0, 0.0, 0.35, 0.7, 1.0]
 

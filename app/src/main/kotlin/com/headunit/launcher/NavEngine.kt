@@ -1483,7 +1483,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun setLight(preset: String) {
         map.setLightPreset(preset)
-        val dim = preset != "day"
+        // (dawn's light is bright: the cards stay light with it, as the Dawn choice promises)
+        val dim = preset != "day" && preset != "dawn"
         if (dim != mapLooksDark) mapLooksDark = dim
     }
 
@@ -1619,7 +1620,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The OpenStreetMap map's look being shown ("day", "dusk" or "night"), so the evening light can change it; null on other maps. */
     private var osmLook: String? = null
     private fun osmLookNow(dark: Boolean): String {
-        if (!dark && !mapLooksDark) return "day"
+        if (!dark && !mapLooksDark && map.lightShown.value != "dawn") return "day"
         val p = lightPreset(dark)
         return if (p == "dusk" || p == "dawn") "dusk" else "night"
     }

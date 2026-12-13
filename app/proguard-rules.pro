@@ -40,6 +40,13 @@
     public void nativeDeinit();
     native <methods>;
 }
+# (and its top layer, for your 3D car or arrow over the route's arrows: the same calls)
+-keep class com.headunit.launcher.LandmarkLayer$CarOnTop {
+    public void nativeInit();
+    public void nativeRender(double[]);
+    public void nativeContextLost();
+    public void nativeDeinit();
+}
 
 # MapLibre test map: the tilt limit is set on MapLibre's native part directly (MapLibreEngine.liftTilt), found by name
 -keepclassmembers class org.maplibre.android.maps.MapLibreMap { private final org.maplibre.android.maps.NativeMap nativeMapView; }

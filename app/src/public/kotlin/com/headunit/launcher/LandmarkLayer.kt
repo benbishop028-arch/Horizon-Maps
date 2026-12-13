@@ -2148,6 +2148,41 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     }
 
     /** MapLibre: its drawing context was lost (the buffers went with it; the models in memory are uploaded again). */
+    // your car or arrow, as this frame left it for [CarOnTop]
+    private var carAnchor: ((Double, Double) -> FloatArray)? = null
+    private var carZoom = 0.0; private var carPpm = 1.0; private var carHaze: FloatArray? = null; private var carFrame = -1
+    /** Set once the top layer is in the map (the car is then drawn there, not with the buildings). */
+    @Volatile var carOnTopAdded = false
+
+    /** Your car or arrow, with a depth of its own (the map's drawing state set as it needs). */
+    private fun drawCar() {
+        val a = carAnchor ?: return; val hz = carHaze ?: return
+        if (viewWidthPx > 0 && viewHeightPx > 0) GLES20.glViewport(0, 0, viewWidthPx, viewHeightPx)
+        GLES30.glBindVertexArray(0)
+        GLES20.glDisable(GLES20.GL_STENCIL_TEST); GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDepthRangef(0f, 1f); GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)
+        GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        try { street.draw(a, carZoom, carPpm, context.resources.displayMetrics.density.toDouble(), false, true, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
+        GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        GLES20.glUseProgram(0)
+    }
+
+    /**
+     * The map's top layer: your 3D car or arrow over the route line, its turn arrows and the labels. It draws with what the building
+     * layer worked out earlier in the same frame (nothing if that layer drew nothing this frame).
+     */
+    class CarOnTop(private val owner: LandmarkLayer) {
+        fun nativeInit() {}
+        fun nativeRender(@Suppress("UNUSED_PARAMETER") p: DoubleArray) {
+            if (owner.carFrame != owner.frames || owner.street.car == null) return
+            try { owner.drawCar() } catch (e: Throwable) { }
+        }
+        fun nativeContextLost() {}
+        fun nativeDeinit() {}
+    }
+
     fun nativeContextLost() {
         // (only counted: after a real loss MapLibre calls initialize again, which re-makes the program and every buffer)
         nLost++
@@ -2861,11 +2896,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             (if (OsmScenery.lastError.isNotEmpty()) "; tree data failed: ${OsmScenery.lastError}" else "") + "\n" else "") +
             "landmarks: ${models.count { it.data != null }} full, ${models.count { it.data == null && it.far != null }} distant; " + "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
         drawnLast = if (alpha < 0.98f) drawn / 2 else drawn
-        // your full 3D car or arrow, on top of everything (as Mapbox's own location marker is), with a depth of its own
+        // your full 3D car or arrow: drawn later in this frame by the map's top layer ([CarOnTop]), so it is over everything, the route
+        // and its turn arrows too (as Mapbox's own location marker is); drawn here only if that layer isn't in the map
         if (stAnchor != null && street.car != null) {
-            GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)
-            GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
-            try { street.draw(stAnchor, zoom - mapZoomShift, ppm0, density, false, true, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
+            carAnchor = stAnchor; carZoom = zoom - mapZoomShift; carPpm = ppm0; carHaze = hz; carFrame = frames
+            if (!carOnTopAdded) drawCar()
         }
         // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)

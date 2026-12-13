@@ -229,18 +229,61 @@ internal class StreetModels(private val ctx: android.content.Context) {
                     System.arraycopy(m.v, 0, v, vAt, m.v.size); vAt += m.v.size
                     for (i in m.idx.indices) (if (i < m.solidN) solid else clear) += (base + (m.idx[i].toInt() and 0xFFFF)).toShort()
                 }
-                val idx = (solid + clear).toShortArray()
-                val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
-                val vb = ByteBuffer.allocateDirect(v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(v); vb.position(0)
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0]); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, v.size * 4, vb, GLES20.GL_STATIC_DRAW)
-                val ib = ByteBuffer.allocateDirect(idx.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer(); ib.put(idx); ib.position(0)
-                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, idx.size * 2, ib, GLES20.GL_STATIC_DRAW)
-                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
-                out = GlMesh(ids[0], ids[1], solid.size, idx.size)
+                out = upload(v, (solid + clear).toShortArray(), solid.size)
             } else note = "3D street models: ${files.joinToString()} not read"
         } catch (e: Throwable) { note = "3D street models: ${e.javaClass.simpleName}" }
         meshes[key] = out
         return out
+    }
+
+    /**
+     * The glow round the arrow's disc (radius 0.89 in the model's units): a flat ring on the ground, a bright pale blue at the disc's
+     * rim fading to nothing further out, made once. All see-through, so it never hides the disc or the arrow.
+     */
+    private fun halo(): GlMesh? {
+        if (meshes.containsKey("#halo")) return meshes["#halo"]
+        var out: GlMesh? = null
+        try {
+            val seg = 64
+            // (radius, how strong) from the inside out
+            val rings = floatArrayOf(0.70f, 0f, 0.86f, 0.75f, 0.93f, 0.45f, 1.08f, 0.16f, 1.32f, 0f)
+            val nr = rings.size / 2
+            val v = FloatArray(seg * nr * 12)
+            var at = 0
+            for (i in 0 until seg) {
+                val a = 2.0 * Math.PI * i / seg; val cx = Math.cos(a).toFloat(); val cz = Math.sin(a).toFloat()
+                for (k in 0 until nr) {
+                    val rr = rings[2 * k]; val al = rings[2 * k + 1]
+                    // (position, normal up, colour as drawn: pale blue, already multiplied by how strong; lit flag on, not tinted)
+                    v[at++] = cx * rr; v[at++] = 0.003f; v[at++] = cz * rr
+                    v[at++] = 0f; v[at++] = 1f; v[at++] = 0f
+                    v[at++] = 0.45f; v[at++] = 0.78f; v[at++] = 1f; v[at++] = al
+                    v[at++] = 1f; v[at++] = 0f
+                }
+            }
+            val idx = ShortArray(seg * (nr - 1) * 6)
+            var j = 0
+            for (i in 0 until seg) {
+                val i2 = (i + 1) % seg
+                for (k in 0 until nr - 1) {
+                    val a0 = (i * nr + k).toShort(); val a1 = (i * nr + k + 1).toShort(); val b0 = (i2 * nr + k).toShort(); val b1 = (i2 * nr + k + 1).toShort()
+                    idx[j++] = a0; idx[j++] = a1; idx[j++] = b1; idx[j++] = a0; idx[j++] = b1; idx[j++] = b0
+                }
+            }
+            out = upload(v, idx, 0)
+        } catch (e: Throwable) { note = "3D street models: glow ${e.javaClass.simpleName}" }
+        meshes["#halo"] = out
+        return out
+    }
+
+    private fun upload(v: FloatArray, idx: ShortArray, solidN: Int): GlMesh {
+        val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
+        val vb = ByteBuffer.allocateDirect(v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(v); vb.position(0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0]); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, v.size * 4, vb, GLES20.GL_STATIC_DRAW)
+        val ib = ByteBuffer.allocateDirect(idx.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer(); ib.put(idx); ib.position(0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, idx.size * 2, ib, GLES20.GL_STATIC_DRAW)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        return GlMesh(ids[0], ids[1], solidN, idx.size)
     }
 
     /** Draws [mesh] [n] times, from the instance buffer [inst] (bound by the caller), see-through parts last. */
@@ -325,6 +368,12 @@ internal class StreetModels(private val ctx: android.content.Context) {
             // (no haze on your own car)
             GLES20.glUniform3f(uFog, 1e9f, 2e9f, 0f)
             // the untinted part first (the disc under the arrow, or the car's glass, lights and tyres), then the part in your colour
+            // (round the arrow's disc: a soft glow fading out from its rim, brighter at night)
+            if (c.body == "arrow") halo()?.let { m ->
+                GLES20.glUniform2f(uGlow, 1f, 1f)
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
+                drawMesh(m, 1)
+            }
             mesh(c.parts, arrayOf(c.parts), false)?.let { m ->
                 // (a little more self-lit at night, so it doesn't sink into the dark map)
                 val gp = Math.min(1f, c.glowParts.toFloat() + 0.35f * night)
