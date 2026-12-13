@@ -34,6 +34,8 @@ interface NavMirror {
     fun data(source: String, json: String) {}
     /** A picture those layers use. */
     fun image(id: String, bmp: android.graphics.Bitmap) {}
+    /** The weather to show falling on the map (Open-Meteo's code; null: none). */
+    fun weather(code: Int?) {}
 }
 
 /**

@@ -1535,6 +1535,108 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
     """
 
+    // ---- rain or snow falling over the map (as Mapbox draws them): thin streaks or soft flakes across the screen, moved by the time each
+    // frame (the map is asked to redraw about 25 times a second while it falls); one small fixed set of points, no work per frame ----
+    @Volatile private var wxKind = 0          // 0 none, 1 rain, 2 snow
+    @Volatile private var wxHeavy = false
+    val weatherOn: Boolean get() = wxKind != 0
+    /** The weather to show (Open-Meteo's code; null: none): rain or snow, light or heavy, as on the Mapbox map. */
+    fun setWeather(code: Int?) {
+        val c = code ?: -1
+        wxKind = if (c in 71..77 || c == 85 || c == 86) 2 else if (c in 51..67 || c in 80..82 || c in 95..99) 1 else 0
+        wxHeavy = c == 63 || c == 65 || c == 81 || c == 82 || c >= 95 || c == 75 || c == 86
+    }
+    private var wxProg = 0; private var wxTried = false
+    private var wA = 0; private var wT = 0; private var wLen = 0; private var wCol = 0; private var wSnow = 0; private var wPs = 0; private var wSpeed = 0
+    private val WX_N = 500
+    /** Each streak's two ends (where across, its start in the fall, which end), the flakes using every other point. */
+    private val wxPts: java.nio.FloatBuffer by lazy {
+        val r = java.util.Random(7)
+        val a = FloatArray(WX_N * 6)
+        for (i in 0 until WX_N) { val x = r.nextFloat(); val y = r.nextFloat(); a[i * 6] = x; a[i * 6 + 1] = y; a[i * 6 + 2] = 0f; a[i * 6 + 3] = x; a[i * 6 + 4] = y; a[i * 6 + 5] = 1f }
+        ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
+    }
+    private val wxVs = """
+        attribute vec3 a_p;
+        uniform float u_t; uniform vec2 u_len; uniform float u_snow; uniform float u_ps; uniform float u_speed;
+        void main() {
+          float r = fract(a_p.x * 53.17 + a_p.y * 7.31);
+          float y = 1.15 - fract(a_p.y + u_t * u_speed * (0.75 + 0.5 * r)) * 2.3;
+          float x = a_p.x * 2.2 - 1.1;
+          // (snow drifts a little from side to side as it falls)
+          x += u_snow * 0.03 * sin(u_t * 1.3 + a_p.x * 40.0);
+          gl_Position = vec4(vec2(x, y) + a_p.z * u_len * (0.7 + 0.6 * r), 0.0, 1.0);
+          gl_PointSize = u_ps * (0.6 + 0.8 * r);
+        }
+    """
+    private val wxFs = """
+        precision mediump float;
+        uniform vec4 u_col; uniform float u_snow;
+        void main() {
+          float a = 1.0;
+          if (u_snow > 0.5) { vec2 d = gl_PointCoord - 0.5; a = smoothstep(0.5, 0.15, length(d)); }
+          gl_FragColor = u_col * a;
+        }
+    """
+
+    private fun drawWeather() {
+        val kind = wxKind; if (kind == 0) return
+        val H = viewHeightPx; val W = viewWidthPx
+        if (H <= 0 || W <= 0) return
+        if (wxProg == 0) {
+            if (wxTried) return
+            wxTried = true
+            val v = shader(GLES20.GL_VERTEX_SHADER, wxVs); val fr = shader(GLES20.GL_FRAGMENT_SHADER, wxFs)
+            if (v != 0 && fr != 0) {
+                val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, fr); GLES20.glLinkProgram(p)
+                val ok = IntArray(1); GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
+                if (ok[0] != 0) {
+                    wA = GLES20.glGetAttribLocation(p, "a_p"); wT = GLES20.glGetUniformLocation(p, "u_t"); wLen = GLES20.glGetUniformLocation(p, "u_len")
+                    wCol = GLES20.glGetUniformLocation(p, "u_col"); wSnow = GLES20.glGetUniformLocation(p, "u_snow"); wPs = GLES20.glGetUniformLocation(p, "u_ps")
+                    wSpeed = GLES20.glGetUniformLocation(p, "u_speed")
+                    wxProg = p
+                } else { skyNote = "weather: link failed"; GLES20.glDeleteProgram(p) }
+            } else skyNote = "weather: shader failed"
+            if (v != 0) GLES20.glDeleteShader(v); if (fr != 0) GLES20.glDeleteShader(fr)
+            if (wxProg == 0) return
+        }
+        val heavy = wxHeavy; val snow = kind == 2
+        val dens = context.resources.displayMetrics.density
+        // (fewer on a slower device)
+        val n = ((if (heavy) WX_N else WX_N * 11 / 20) * (if (DeviceClass.strong()) 1.0 else 0.6)).toInt()
+        GLES20.glViewport(0, 0, W, H)
+        GLES30.glBindVertexArray(0)
+        GLES20.glDisable(GLES20.GL_STENCIL_TEST); GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(false)
+        GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glUseProgram(wxProg)
+        GLES20.glUniform1f(wT, ((android.os.SystemClock.uptimeMillis() % 600_000L) / 1000.0).toFloat())
+        GLES20.glUniform1f(wSnow, if (snow) 1f else 0f)
+        // (rain: fast, slanting a little; snow: slow)
+        GLES20.glUniform1f(wSpeed, if (snow) 0.09f else (if (heavy) 1.5f else 1.2f))
+        val streak = (26f * dens) / H * 2f
+        GLES20.glUniform2f(wLen, streak * 0.18f * H / W, streak)
+        GLES20.glUniform1f(wPs, (if (heavy) 4.5f else 3.5f) * dens)
+        // (premultiplied: a pale grey-blue, more see-through when light; a little dimmer at night)
+        val a = if (snow) (if (heavy) 0.75f else 0.6f) else (if (heavy) 0.42f else 0.3f)
+        val k = a * (1f - 0.25f * lk[MapLight.NIGHTNESS])
+        if (snow) GLES20.glUniform4f(wCol, 0.97f * k, 0.98f * k, 1f * k, k) else GLES20.glUniform4f(wCol, 0.80f * k, 0.85f * k, 0.95f * k, k)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        GLES20.glEnableVertexAttribArray(wA)
+        if (snow) {
+            // (one flake per streak: every other point)
+            GLES20.glVertexAttribPointer(wA, 3, GLES20.GL_FLOAT, false, 24, wxPts)
+            GLES20.glDrawArrays(GLES20.GL_POINTS, 0, n)
+        } else {
+            GLES20.glLineWidth(Math.max(1f, 1.2f * dens))
+            GLES20.glVertexAttribPointer(wA, 3, GLES20.GL_FLOAT, false, 12, wxPts)
+            GLES20.glDrawArrays(GLES20.GL_LINES, 0, n * 2)
+            GLES20.glLineWidth(1f)
+        }
+        GLES20.glDisableVertexAttribArray(wA)
+        GLES20.glDepthMask(true)
+    }
+
     private fun drawSky(tilt: Double) {
         val H = viewHeightPx; val W = viewWidthPx
         if (H <= 0 || W <= 0) return
@@ -1966,7 +2068,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     fun nativeInit() {
         initTries++; nInit++; lastTryFrame = frames
         try {
-            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false
+            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false
             dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shDirty = true; shR = 0.0
             for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
@@ -2063,13 +2165,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             // (the sky's too: the layer is removed and added again each time the map switches between its day and night colours)
             if (skyProg != 0) GLES20.glDeleteProgram(skyProg)
             if (capProg != 0) GLES20.glDeleteProgram(capProg)
+            if (wxProg != 0) GLES20.glDeleteProgram(wxProg)
             freeShadows()
             for (mgr in arrayOf(buildings, farBuildings)) {
                 for (t in mgr.tiles.values) freeTile(t)
                 while (true) { val t = mgr.gone.poll() ?: break; freeTile(t) }
             }
         } catch (e: Throwable) { }
-        prog = 0; tProg = 0; sProg = 0; bProg = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shadowVbo = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
+        prog = 0; tProg = 0; sProg = 0; bProg = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false; dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shadowVbo = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
     }
 
     /**
@@ -2100,6 +2203,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
         // (after every frame, even one with nothing of ours to draw: no labels above the horizon)
         if (prog != 0) try { drawCap(cam?.tilt ?: p[6]) } catch (e: Throwable) { skyNote = "cap: ${e.javaClass.simpleName}" }
+        if (prog != 0) try { drawWeather() } catch (e: Throwable) { skyNote = "weather: ${e.javaClass.simpleName}" }
         val dt = System.nanoTime() - t0
         drawNs = (drawNs * 7 + dt) / 8
         if (frames % 60 == 0) worstNs = dt else if (dt > worstNs) worstNs = dt

@@ -148,6 +148,9 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         ovData[source] = json
         if (source in ovSources) try { src(source)?.setGeoJson(json) } catch (e: Throwable) { }
     }
+    /** Where the weather goes (the map's 3D layer draws the rain or snow). */
+    var onWeather: ((Int?) -> Unit)? = null
+    override fun weather(code: Int?) { if (elsewhere { weather(code) }) return; onWeather?.invoke(code) }
     override fun image(id: String, bmp: Bitmap) {
         if (elsewhere { image(id, bmp) }) return
         ovImgs[id] = bmp
@@ -172,7 +175,12 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 val j = arr.getJSONObject(i)
                 val source = j.optString("source")
                 if (source !in ovSources && style.getSource(source) == null) {
-                    try { style.addSource(GeoJsonSource(source)); ovSources += source; ovData[source]?.let { src(source)?.setGeoJson(it) } } catch (e: Throwable) { }
+                    // (a line coloured along its length, like the route's traffic, needs its source to know the lengths)
+                    val gradient = j.has("line-gradient") || j.optJSONObject("paint")?.has("line-gradient") == true
+                    try {
+                        style.addSource(if (gradient) GeoJsonSource(source, GeoJsonOptions().withLineMetrics(true)) else GeoJsonSource(source))
+                        ovSources += source; ovData[source]?.let { src(source)?.setGeoJson(it) }
+                    } catch (e: Throwable) { }
                 } else if (source !in ovSources && style.getSource(source) != null) ovSources += source
                 val l = MapLibreLayers.fromJson(j, ovK, ovShift)
                 if (l == null) { bad++; continue }

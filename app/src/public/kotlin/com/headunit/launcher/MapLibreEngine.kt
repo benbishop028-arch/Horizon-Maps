@@ -752,6 +752,14 @@ object MapLibreEngine {
                 if (nav != null) {
                     val nl = MapLibreNav(map)
                     navLayers[0] = nl
+                    // rain or snow: drawn by the 3D layer; while it falls the map is redrawn about 25 times a second (20 on a slower device)
+                    val wxTick = object : Runnable {
+                        override fun run() {
+                            if (!overlay.weatherOn || !view.isAttachedToWindow || !view.isShown) return
+                            map.triggerRepaint(); main.postDelayed(this, if (DeviceClass.strong()) 40L else 50L)
+                        }
+                    }
+                    nl.onWeather = { code -> overlay.setWeather(code); main.removeCallbacks(wxTick); if (overlay.weatherOn) main.post(wxTick) }
                     // a finger on the map (drag, pinch, twist, tilt) stops the follow camera, as on the Mapbox map; once it lets go, the
                     // Mapbox map is moved to the same place, so the app's next move (the zoom buttons, back to you) starts from there
                     var byHand = false

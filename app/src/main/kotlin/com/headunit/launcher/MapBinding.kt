@@ -1294,7 +1294,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setWeather(code: Int?) {
         if (code == weatherCode && style != null) return
         weatherCode = code
-        main0.post { style?.let { drawsWeather = Sky.weather(it, if (noEffects) null else weatherCode) } }
+        main0.post { style?.let { drawsWeather = Sky.weather(it, if (noEffects) null else weatherCode) }; mirror?.weather(if (noEffects) null else weatherCode) }
     }
 
     /** No falling rain or snow on the map (Android Auto's cool running: the phone is hot). */
@@ -1302,7 +1302,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setNoEffects(on: Boolean) {
         if (on == noEffects) return
         noEffects = on
-        main0.post { style?.let { drawsWeather = Sky.weather(it, if (noEffects) null else weatherCode) } }
+        main0.post { style?.let { drawsWeather = Sky.weather(it, if (noEffects) null else weatherCode) }; mirror?.weather(if (noEffects) null else weatherCode) }
     }
 
     /** Puts the extras on a freshly loaded (or rebuilt) map. */
@@ -6920,6 +6920,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             for ((id, b) in mirImgs) m.image(id, b)
             for ((id, fc) in mirFc) m.data(id, fc.toJson())
             mirLayersSent = null; mirrorOverlays()
+            m.weather(if (noEffects) null else weatherCode)
         } catch (e: Throwable) { }
     }
 
@@ -6929,10 +6930,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * lamp posts and 3D models are this map's own (the second map has its own trees); the rest have nothing to show there.
      */
     private val mirrorSkip = setOf("dl-me", "dl-me-glow", "dl-me-ma", "dl-me-mb", "dl-route", "dl-done", "dl-dest", "dl-flags", "dl-track", "dl-lanesign",
-        "dl-alts", "dl-trees", "dl-lmshapes", "dl-lamps", "dl-signals-m", "dl-cams-m", "dl-beacon3d", "dl-clip", "dl-radar", "dl-ttsat", "dl-hills",
-        // (still to come on the second map)
-        "dl-live-alts", "dl-live-bub", "dl-jam", "dl-flow", "dl-chain", "dl-chain-line", "dl-tap", "dl-turn", "dl-turn-head", "dl-lanes",
-        "dl-lane-bands", "dl-lane-divs", "dl-hl", "dl-walk", "dl-door")
+        "dl-alts", "dl-trees", "dl-lmshapes", "dl-lamps", "dl-signals-m", "dl-cams-m", "dl-beacon3d", "dl-clip", "dl-radar", "dl-ttsat", "dl-hills")
     private val mirImgs = LinkedHashMap<String, Bitmap>()
     private val mirFc = HashMap<String, FeatureCollection>()
     private var mirLayersSent: String? = null
