@@ -4,7 +4,11 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Weak GPS ring: when your GPS is poor (worse than about 35 m) or has gone quiet for a few seconds, a soft ring spreads out from your arrow, so you can tell the dot is a rough guess. It goes away by itself when the signal is good again
+
 ### Improved
+- New arrow, in 3D and flat: a rounded blue arrow with a white outline by day, and a pale one with a dark outline at night, sitting in a ring that shows up a little more at night. It's a bit bigger than before and thin, with soft edges. If you picked your own arrow colour in Settings > Your arrow, that colour is kept as it was
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
 ## 1.0.1202 — 7 Dec 2026

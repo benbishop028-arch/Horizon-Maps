@@ -1118,11 +1118,50 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The same locator picture the map uses (for the current map colours), for drawing it small elsewhere. Points up. */
     fun locatorBitmap(): Bitmap {
-        val key = theme + (if (richRoute) "-h" else "")
+        val key = theme + (if (richRoute) "-h" else "") + (if (newArrowLook()) (if (nightStyle) "-N" else "-D") else "")
         locatorCache?.let { if (it.first == key) return it.second }
-        val b = if (richRoute) arrowBitmapHorizon() else if (theme == "immersive") arrowBitmapImmersive() else arrowBitmap()
+        val b = flatArrowBitmap(theme == "immersive")
         locatorCache = key to b
         return b
+    }
+
+    /**
+     * The new arrow look: the blue arrow with a white outline by day, the pale one with a dark outline at night (and a ring that
+     * shows up a little more at night). Used by the flat arrow, the 3D arrow and its picture, as long as you haven't picked a
+     * colour of your own for the arrow; a colour you picked (or the car, or your own picture) is left as it was.
+     */
+    private fun newArrowLook(): Boolean = locatorStyle == "flat" || (locatorStyle == "arrow" && locatorColor.equals("#F2F2F6", true))
+
+    /** The flat arrow's picture: the new look, or the old one when you've picked your own colour. */
+    private fun flatArrowBitmap(im: Boolean): Bitmap =
+        if (newArrowLook()) arrowBitmapNew(if (im) 384 else 128, nightStyle)
+        else if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()
+
+    /** The new locator in one picture (ring, soft shadow, outline and the coloured middle), [n] pixels square. Points up. */
+    private fun arrowBitmapNew(n: Int, night: Boolean): Bitmap {
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val s = n / 1024f; val m = n / 2f
+        // the ring: a little firmer and with a brighter edge at night, so it still shows on a dark map
+        c.drawCircle(m, m, LocatorShape.RING * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xD18FA3C8.toInt() else 0xCCDBE4F5.toInt() })
+        if (night) c.drawCircle(m, m, 448f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 20f * s; color = 0xF2B9D1FF.toInt() })
+        fun poly(a: IntArray): Path = Path().apply {
+            var i = 0
+            while (i + 1 < a.size) { if (i == 0) moveTo(m + a[i] * s, m + a[i + 1] * s) else lineTo(m + a[i] * s, m + a[i + 1] * s); i += 2 }
+            close()
+        }
+        val outer = poly(LocatorShape.OUTER); val fill = poly(LocatorShape.FILL)
+        c.drawPath(Path(outer).apply { offset(0f, 22f * s) }, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (night) 0x73000000 else 0x470B1533; maskFilter = android.graphics.BlurMaskFilter(maxOf(1f, 14f * s), android.graphics.BlurMaskFilter.Blur.NORMAL) })
+        c.drawPath(outer, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFF0A1020.toInt() else 0xFFFFFFFF.toInt() })
+        var y0 = Int.MAX_VALUE; var y1 = Int.MIN_VALUE
+        var i = 1
+        while (i < LocatorShape.FILL.size) { y0 = minOf(y0, LocatorShape.FILL[i]); y1 = maxOf(y1, LocatorShape.FILL[i]); i += 2 }
+        c.drawPath(fill, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, m + y0 * s, 0f, m + y1 * s,
+                if (night) 0xFFEEF3FF.toInt() else 0xFF6C9AE3.toInt(), if (night) 0xFFC9D8F5.toInt() else 0xFF4569E0.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        return bmp
     }
 
     /** Google Maps locator: a chunky white chevron with a visible edge, lying flat on the map. Points up; the badge is rotated by heading. */
@@ -3306,9 +3345,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         pushDoor()
         if (!im) {
             addL(st, CircleLayer("dl-me-halo", "dl-me")
-                .circleRadius(15.0 * 0.625 * arrowScale).circleColor("#2e8bff").circleOpacity(0.25).circleEmissiveStrength(1.0)
+                .circleRadius(15.0 * 0.625 * arrowScale).circleColor("#2e8bff").circleOpacity(if (newArrowLook()) 0.0 else 0.25).circleEmissiveStrength(1.0)
                 .circlePitchAlignment(CirclePitchAlignment.MAP).circlePitchScale(CirclePitchScale.MAP))
         }
+        // a soft ring that spreads out from you while the GPS is weak (see gpsFix); invisible otherwise
+        addL(st, CircleLayer("dl-me-pulse", "dl-me")
+            .circleRadius(30.0).circleColor("#4C9BE6").circleOpacity(0.0).circleBlur(0.5).circleEmissiveStrength(1.0)
+            .circlePitchAlignment(CirclePitchAlignment.MAP))
         // the "+4 min" / "−2 min" bubbles on the alternatives (on top of everything, so they're always readable)
         // (about a quarter smaller than it was, and road names step aside for it: it was big and sat over them, #429, #430)
         addL(st, SymbolLayer("dl-live-bub", "dl-live-bub")
@@ -3341,7 +3384,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         pushTap()
         // (a style change, day to night say, drops the searched place's building highlight: put it back)
         hlStyled = false; pushHl()
-        flatArrow = if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()
+        flatArrow = flatArrowBitmap(im)
         addImg(st, "dl-arrow", flatArrow!!)
         addL(st, SymbolLayer("dl-me-arrow", "dl-me")
             .iconImage("dl-arrow").iconRotate(Expression.get("h"))
@@ -4082,7 +4125,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
                 // your arrow, the fuel / charger / car park markers and the buildings' colour at night
                 locatorCache = null
-                if (st.styleLayerExists("dl-me-arrow")) { flatArrow = if (want) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap(); addImg(st, "dl-arrow", flatArrow!!) }
+                if (st.styleLayerExists("dl-me-arrow")) { flatArrow = flatArrowBitmap(im); addImg(st, "dl-arrow", flatArrow!!) }
                 if (st.styleLayerExists("dl-poi-icons")) {
                     addPoiImgs(st)
                     st.setStyleLayerProperty("dl-poi-icons", "icon-anchor", Value.valueOf(if (want) "bottom" else "center"))
@@ -5032,6 +5075,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         locatorStyle = when { wantModel -> if (modelShape == "own") "car" else modelShape; noPic -> "arrow"; else -> styleName }
         locatorColor = when { wantModel -> modelColour; noPic -> "#F2F2F6"; else -> color }
         if (style == null) return
+        try { (layer("dl-me-halo") as? CircleLayer)?.circleOpacity(if (newArrowLook()) 0.0 else 0.25) } catch (e: Throwable) { }
         // the model's layers are put in (or taken out, or recoloured) with the rest of the app's layers
         if (oldModel != Triple(modelWanted, modelShape, modelColour + modelGlow + ownStamp)) reinstall() else {
             applyLocatorVisibility()
@@ -5040,6 +5084,54 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
         spriteName = null
         pushModel(true)
+    }
+
+    // ---- weak GPS: a soft ring spreads out from you ----
+    /** False while the demo drive is running (its position isn't a real fix, so there's nothing to say about the GPS). */
+    @Volatile var pulseAllowed = true
+    @Volatile private var lastFixAt = 0L
+    @Volatile private var lastAcc = 0f
+    private var pulseOn = false
+
+    /**
+     * Called with every real GPS fix. While the fix is poor (worse than 35 m) or nothing has come in for 6 seconds, a faint ring spreads
+     * out from the locator, so it's clear the dot is a rough guess. Nothing runs while the GPS is fine: only a check that is put back
+     * with each fix, and while the ring shows, a small update about nine times a second.
+     */
+    fun gpsFix(acc: Float) {
+        lastFixAt = android.os.SystemClock.elapsedRealtime(); lastAcc = acc
+        main0.removeCallbacks(pulseTick)
+        if (acc > 35f || pulseOn) main0.post(pulseTick) else main0.postDelayed(pulseTick, 6500L)
+    }
+
+    private val pulseTick = object : Runnable {
+        override fun run() {
+            try {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val weak = pulseAllowed && lastFixAt > 0L && me != null && (lastAcc > 35f || now - lastFixAt > 6000L)
+                val l = if (style != null) layer("dl-me-pulse") as? CircleLayer else null
+                if (weak && l != null) {
+                    val t = (now % 1800L) / 1800.0
+                    l.circleRadius(pulseBase() * (1.0 + 0.8 * t)).circleOpacity(0.5 * (1.0 - t))
+                    pulseOn = true
+                    main0.postDelayed(this, 110L)
+                } else if (pulseOn) {
+                    l?.circleOpacity(0.0)
+                    pulseOn = false
+                }
+            } catch (e: Throwable) { pulseOn = false }
+        }
+    }
+
+    /** The locator ring's radius (map pixels), where the weak-GPS ring starts. */
+    private fun pulseBase(): Double {
+        val pr = max(0.1, pixelRatioUsed.toDouble())
+        return when {
+            modelOn -> if (carLike) modelGlowRadius() else modelPxPerUnit() * 0.95 / pr
+            locatorStyle == "flat" -> (if (theme == "immersive") 0.25 * 164.0 else 0.625 * 54.75) * arrowScale
+            locatorStyle == "arrow" -> 119.7 * spriteSize() / pr
+            else -> 20.0 * arrowScale
+        }
     }
 
     // ---- the real 3D model locator (Full 3D only) ----
@@ -5105,7 +5197,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun modelUris(): Pair<String, String> = when (modelShape) {
         "car" -> carUri("body") to carUri("parts")
         "own" -> (OwnModel.uri(ctx) ?: carUri("body")).let { it to it }
-        else -> "asset://models/arrow.glb" to "asset://models/disc.glb"
+        // (the new arrow and ring, day or night, unless you picked a colour of your own: then the old arrow, tinted)
+        else -> if (newArrowLook()) { val dn = if (nightStyle) "night" else "day"; "asset://models/arrow_$dn.glb" to "asset://models/disc_$dn.glb" }
+                else "asset://models/arrow.glb" to "asset://models/disc.glb"
     }
 
     private fun installModel(st: Style) {
@@ -5196,7 +5290,27 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** One solid piece of the model: a footprint pushed up from [z0] to [z1], in one colour. */
     private class Prism(val pts: List<Pair<Double, Double>>, val z0: Double, val z1: Double, val col: Int)
 
-    private fun arrowParts(col: String): List<Prism> {
+    /** The new arrow's outline (see [LocatorShape]) as a footprint in the sprite's units (the ring is 0.95 wide), listed anticlockwise. */
+    private fun locatorPoly(a: IntArray): List<Pair<Double, Double>> {
+        val k = 0.95 / LocatorShape.RING
+        val l = ArrayList<Pair<Double, Double>>(a.size / 2)
+        var i = 0
+        while (i + 1 < a.size) { l += (a[i] * k) to (-a[i + 1] * k); i += 2 }
+        var area = 0.0
+        for (j in l.indices) { val p = l[j]; val q = l[(j + 1) % l.size]; area += p.first * q.second - q.first * p.second }
+        return if (area < 0) l.asReversed() else l
+    }
+
+    private fun arrowParts(col: String, look: Int = 0): List<Prism> {
+        // the new look: a thin slab with a side, an outline round the top and the coloured middle (day: blue and white; night: pale and dark)
+        if (look > 0) {
+            val night = look == 2
+            val outer = locatorPoly(LocatorShape.OUTER); val mid = locatorPoly(LocatorShape.FILL)
+            return listOf(
+                Prism(outer, 0.0, 0.06, if (night) 0xFF6C84B8.toInt() else 0xFF2E43A0.toInt()),
+                Prism(outer, 0.06, 0.1, if (night) 0xFF0A1020.toInt() else 0xFFFFFFFF.toInt()),
+                Prism(mid, 0.1, 0.108, if (night) 0xFFE2EBFC.toInt() else 0xFF5A86E2.toInt()))
+        }
         // the same soft chevron as the flat arrow, now solid: a dark edge underneath and the arrow on top
         // (listed anticlockwise, so the walls face outwards)
         // very soft corners, like the flat arrow: a round nose, rounded wing tips and a smooth curve at the back
@@ -5352,7 +5466,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * Draws the 3D model as seen from the camera: [yaw] is the model's heading relative to the top of the screen, [pitch] the map tilt.
      * Faces are flat-shaded (lit from the top left of the screen) and painted back to front.
      */
-    private fun renderSprite(parts: List<Prism>, unitPx: Double, yaw: Double, pitch: Double, car: Boolean): Bitmap {
+    private fun renderSprite(parts: List<Prism>, unitPx: Double, yaw: Double, pitch: Double, car: Boolean, look: Int = 0): Bitmap {
         val w = 300; val h = 300
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -5368,14 +5482,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // soft glow / shadow on the road
         val glowR = if (car) 1.45 else 0.95
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (car) 0x667FC8FF else 0x9E2F78AE.toInt()
+            color = if (car) 0x667FC8FF else when (look) { 1 -> 0xCCDBE4F5.toInt(); 2 -> 0xD18FA3C8.toInt(); else -> 0x9E2F78AE.toInt() }
             if (car) maskFilter = android.graphics.BlurMaskFilter((unitPx * 0.45).toFloat(), android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
         val ring = Path()
         for (k in 0..40) { val a = 2 * Math.PI * k / 40; val (px, py) = proj(Math.cos(a) * glowR, Math.sin(a) * glowR * (if (car) 2.0 else 1.0), 0.0); if (k == 0) ring.moveTo(px, py) else ring.lineTo(px, py) }
         ring.close()
         c.drawPath(ring, glowPaint)
-        if (!car) c.drawPath(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = 0xB39ED0E2.toInt() })
+        if (!car && look != 1) c.drawPath(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (look == 2) 6f else 4f; color = if (look == 2) 0xF2B9D1FF.toInt() else 0xB39ED0E2.toInt() })
         // light comes from the viewer's upper left
         val lx = -0.35; val ly = 0.45
         // each face: its outline on screen, depth, base colour and how brightly it's lit; walls get a top-to-bottom shade, tops a soft sheen
@@ -5409,7 +5523,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         faces.sortBy { it.d }
         // a soft cartoon outline round the whole shape: every face stroked thickly underneath, then filled on top, so only the
         // outside edge of the stroke shows (much cheaper than joining all the faces into one outline)
-        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (car) 6.4f else 7.2f; strokeJoin = Paint.Join.ROUND; color = 0x8A0E1A33.toInt() }
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (car) 6.4f else 7.2f; strokeJoin = Paint.Join.ROUND; color = if (look == 1) 0x402E43A0 else 0x8A0E1A33.toInt() }
         for (f in faces) c.drawPath(f.path, outline)
         val fp = Paint(Paint.ANTI_ALIAS_FLAG)
         val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; strokeJoin = Paint.Join.ROUND }
@@ -5471,7 +5585,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val upright = custom && !cTurns
         val yawB = if (upright) 0L else (Math.round(rel / 8.0) * 8) % 360
         val pitB = if (upright) 0L else Math.round(cam.pitch / 5.0) * 5
-        val key = "spr-$locatorStyle-${if (locatorStyle == "car") carModel else ""}-${locatorColor.removePrefix("#")}-$yawB-$pitB"
+        val key = "spr-$locatorStyle-${if (locatorStyle == "car") carModel else ""}-${locatorColor.removePrefix("#")}${if (newArrowLook()) (if (nightStyle) "N" else "D") else ""}-$yawB-$pitB"
         if (key != spriteName || force) {
             val have = spriteBmps[key]
             if (have != null) {
@@ -5481,11 +5595,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             } else if (spriteDrawing == null) {
                 spriteDrawing = key
                 val car = locatorStyle == "car"; val col = locatorColor
+                val look = if (newArrowLook()) (if (nightStyle) 2 else 1) else 0
                 Thread {
                     val bmp = try {
                         if (custom) customImage(cOpts.getOrNull(0) ?: "", cClear)?.let { renderCustom(it, yawB.toDouble(), pitB.toDouble(), !upright, cCircle) }
                         else if (car) renderSprite(carParts(col), 300.0 / 4.4 * 0.6, yawB.toDouble(), pitB.toDouble(), true)
-                        else renderSprite(arrowParts(col), 300.0 * 0.42, yawB.toDouble(), pitB.toDouble(), false)
+                        else renderSprite(arrowParts(col, look), 300.0 * 0.42, yawB.toDouble(), pitB.toDouble(), false, look)
                     } catch (e: Throwable) { null }
                     main0.post {
                         spriteDrawing = null

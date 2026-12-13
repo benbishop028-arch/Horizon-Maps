@@ -1788,6 +1788,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         syncCompass()
         val realFix = Fix(cur, h, speed, if (l.hasAltitude()) l.altitude else 0.0, if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0)
         demoGpsFix.update(realFix)
+        // (the map's weak-GPS ring: not while the demo drive is showing a made-up position)
+        map.pulseAllowed = simMode == 0; map.gpsFix(if (l.hasAccuracy()) l.accuracy else 0f)
         // (when the last real fix came in, so arrival is never decided on an old position: #419)
         if (!stale) liveFixAt = now
         // Keep collecting genuine GPS while the demo owns the displayed position. Do not feed it
