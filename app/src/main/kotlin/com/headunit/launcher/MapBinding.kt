@@ -1163,8 +1163,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val c = Canvas(bmp)
         val s = n / 1024f; val m = n / 2f
         // the ring: blue with a brighter edge, by day and by night (the night one is the old ring's colours, a little firmer)
-        c.drawCircle(m, m, LocatorShape.RING * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xBF2F78AE.toInt() else 0xB2C3CEE0.toInt() })
-        c.drawCircle(m, m, 448f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 20f * s; color = if (night) 0xF29ED0E2.toInt() else 0xE68C9CB8.toInt() })
+        c.drawCircle(m, m, LocatorShape.RING * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xBF2F78AE.toInt() else 0xB2B0C6EA.toInt() })
+        c.drawCircle(m, m, 448f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 20f * s; color = if (night) 0xF29ED0E2.toInt() else 0xE67497D6.toInt() })
         fun poly(a: IntArray): Path = Path().apply {
             var i = 0
             while (i + 1 < a.size) { if (i == 0) moveTo(m + a[i] * s, m + a[i + 1] * s) else lineTo(m + a[i] * s, m + a[i + 1] * s); i += 2 }
@@ -5705,14 +5705,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // soft glow / shadow on the road
         val glowR = if (car) 1.45 else 0.95
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (car) 0x667FC8FF else when (look) { 1 -> 0xB2C3CEE0.toInt(); 2 -> 0xBF2F78AE.toInt(); else -> 0x9E2F78AE.toInt() }
+            color = if (car) 0x667FC8FF else when (look) { 1 -> 0xB2B0C6EA.toInt(); 2 -> 0xBF2F78AE.toInt(); else -> 0x9E2F78AE.toInt() }
             if (car) maskFilter = android.graphics.BlurMaskFilter((unitPx * 0.45).toFloat(), android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
         val ring = Path()
         for (k in 0..40) { val a = 2 * Math.PI * k / 40; val (px, py) = proj(Math.cos(a) * glowR, Math.sin(a) * glowR * (if (car) 2.0 else 1.0), 0.0); if (k == 0) ring.moveTo(px, py) else ring.lineTo(px, py) }
         ring.close()
         c.drawPath(ring, glowPaint)
-        if (!car) c.drawPath(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (look == 0) 4f else 6f; color = when (look) { 1 -> 0xE68C9CB8.toInt(); 2 -> 0xF29ED0E2.toInt(); else -> 0xB39ED0E2.toInt() } })
+        if (!car) c.drawPath(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (look == 0) 4f else 6f; color = when (look) { 1 -> 0xE67497D6.toInt(); 2 -> 0xF29ED0E2.toInt(); else -> 0xB39ED0E2.toInt() } })
         // light comes from the viewer's upper left
         val lx = -0.35; val ly = 0.45
         // each face: its outline on screen, depth, base colour and how brightly it's lit; walls get a top-to-bottom shade, tops a soft sheen
