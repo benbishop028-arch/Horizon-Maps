@@ -118,7 +118,8 @@ object MapLibreEngine {
     // (a cool moonlit blue-grey: with more red they looked purple)
     // (measured from Mapbox's night map, the same streets side by side: moonlit, roofs a light blue-grey about twice as bright as the
     // ground, the walls between; a dark slate made them vanish into the ground, the bright blue before that was too blue)
-    private val NIGHT_BUILDING = arrayOf("#727B8A", "#76808E", "#7B8493", "#818A99")
+    // (then a little darker and bluer, with the roofs made lighter in the shader: the walls had come out as light as Mapbox's roofs)
+    private val NIGHT_BUILDING = arrayOf("#596274", "#5C6577", "#60697B", "#656E80")
     // (dusk keeps the colours it had before the bluer night ones: with those its roofs came out darker)
     private val DUSK_BUILDING = arrayOf("#5A6074", "#60667A", "#686E82", "#72788C")
     private fun buildingSet(dark: Boolean, dusk: Boolean) = if (!dark) DAY_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
