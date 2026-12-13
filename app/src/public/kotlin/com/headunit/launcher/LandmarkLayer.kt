@@ -329,7 +329,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         cam = Cam(lat, lon, zoom, bearing, tilt)
         if (showBuildings) { buildings.update(lat, lon, zoom); farBuildings.update(lat, lon, zoom, bearing, tilt) }
         ensureNear(lat, lon, zoom)
-        ensureTrees(lat, lon, zoom)
+        ensureTrees(lat, lon, zoom, bearing, tilt)
     }
 
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmark-loader").apply { priority = Thread.NORM_PRIORITY - 1 } }
@@ -661,7 +661,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     }
                 }
                 greens = out
-                cam?.let { c -> gatherTrees(c.lat, c.lon) }
+                cam?.let { c -> treeCentre(c).let { a -> gatherTrees(a[0], a[1]) } }
             } catch (e: Throwable) { treeNote = "trees: ${e.javaClass.simpleName}" }
         }
     }
@@ -676,12 +676,23 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         return c
     }
 
-    /** Gathers the trees within about a kilometre of the map (in the background) when it has moved a fair way. Only close in, as they only show then. */
-    private fun ensureTrees(lat: Double, lon: Double, zoom: Double) {
+    /**
+     * Gathers the trees within about a kilometre of the map (in the background) when it has moved a fair way. Only close in, as they only
+     * show then. With the map tilted, round a point ahead the way it faces (up to 400 m), so the trees are there before the map gets to them.
+     */
+    private fun ensureTrees(lat: Double, lon: Double, zoom: Double, bearing: Double = 0.0, tilt: Double = 0.0) {
         if (zoom < 14.2) return
-        if (LandmarkIndex.metres(lat, lon, lastTreeLat, lastTreeLon) < 300.0) return
-        lastTreeLat = lat; lastTreeLon = lon
-        treeWork.execute { gatherTrees(lat, lon) }
+        val a = treeCentre(Cam(lat, lon, zoom, bearing, tilt)); val aLat = a[0]; val aLon = a[1]
+        if (LandmarkIndex.metres(aLat, aLon, lastTreeLat, lastTreeLon) < 200.0) return
+        lastTreeLat = aLat; lastTreeLon = aLon
+        treeWork.execute { gatherTrees(aLat, aLon) }
+    }
+
+    /** Where the trees are gathered round for the camera [c]: ahead of the map's middle the way it faces, up to 400 m when tilted. */
+    private fun treeCentre(c: Cam): DoubleArray {
+        val ahead = 400.0 * Math.min(1.0, Math.max(0.0, (c.tilt - 20.0) / 30.0))
+        val b = Math.toRadians(c.bearing)
+        return doubleArrayOf(c.lat + Math.cos(b) * ahead / 110574.0, c.lon + Math.sin(b) * ahead / (111320.0 * Math.cos(Math.toRadians(c.lat))))
     }
 
     private fun gatherTrees(lat: Double, lon: Double) {
@@ -690,7 +701,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val dLat = r / 110574.0; val dLon = r / (111320.0 * Math.cos(Math.toRadians(lat)))
             // (a square still being fetched calls back when it arrives: the trees are gathered again round wherever the map is then)
             val areas = OsmScenery.around(context, lat - dLat, lon - dLon, lat + dLat, lon + dLon) {
-                if (!treeAsk) { treeAsk = true; treeWork.execute { treeAsk = false; cam?.let { c -> if (c.zoom >= 14.2) gatherTrees(c.lat, c.lon) } } }
+                if (!treeAsk) { treeAsk = true; treeWork.execute { treeAsk = false; cam?.let { c -> if (c.zoom >= 14.2) treeCentre(c).let { a -> gatherTrees(a[0], a[1]) } } } }
             }
             val kx = 111320.0 * Math.cos(Math.toRadians(lat)); val ky = 110574.0
             val near = ArrayList<DoubleArray>()
@@ -758,7 +769,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val squares = (Math.floor((lat + dLat) / 0.02) - Math.floor((lat - dLat) / 0.02) + 1) * (Math.floor((lon + dLon) / 0.02) - Math.floor((lon - dLon) / 0.02) + 1)
             treeNote = "trees: $n drawn of ${near.size} within ${r.toInt()} m, from ${greens.size} green areas" + (if (areas.size < squares) " (mapped trees: ${areas.size} of ${squares.toInt()} areas so far)" else "")
             // (a square that failed to arrive is asked for again in a while, even if the map doesn't move)
-            if (areas.size < squares && !retryPending) { retryPending = true; retry.postDelayed({ retryPending = false; treeWork.execute { cam?.let { c -> if (c.zoom >= 14.2) gatherTrees(c.lat, c.lon) } } }, 70_000L) }
+            if (areas.size < squares && !retryPending) { retryPending = true; retry.postDelayed({ retryPending = false; treeWork.execute { cam?.let { c -> if (c.zoom >= 14.2) treeCentre(c).let { a -> gatherTrees(a[0], a[1]) } } } }, 70_000L) }
             requestRender()
         } catch (e: Throwable) { treeNote = "trees: ${e.javaClass.simpleName}" }
     }

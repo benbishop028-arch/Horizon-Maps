@@ -51,20 +51,39 @@ object Overpass {
     fun heavyQuery(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size, urgent: Boolean = false): JSONArray {
         if (urgent) {
             urgentLock.acquire()
-            try { return run(q, connectMs, readMs, tries) } finally { urgentLock.release() }
+            try { return heavyRun(q, connectMs, readMs, tries) } finally { urgentLock.release() }
         }
         heavyLock.acquire()
         try {
             urgentLock.acquire(); urgentLock.release()
-            return run(q, connectMs, readMs, tries)
+            return heavyRun(q, connectMs, readMs, tries)
         } finally { heavyLock.release() }
+    }
+
+    /** No big background query before this (elapsedRealtime ms): after every server turned one away, so they aren't asked again and again. */
+    @Volatile private var heavyPauseUntil = 0L
+    @Volatile private var heavyFails = 0
+
+    private fun heavyRun(q: String, connectMs: Int, readMs: Int, tries: Int): JSONArray {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now < heavyPauseUntil) throw IOException("servers busy, waiting ${(heavyPauseUntil - now + 999) / 1000} s (" + lastNote.take(120) + ")")
+        try {
+            val r = run(q, connectMs, readMs, tries)
+            heavyFails = 0
+            return r
+        } catch (e: IOException) {
+            // (1, 2, 4, 8 minutes, then 10)
+            heavyFails++
+            heavyPauseUntil = android.os.SystemClock.elapsedRealtime() + Math.min(10 * 60_000L, 60_000L shl Math.min(heavyFails - 1, 4))
+            throw e
+        }
     }
 
     /** A few words on why a server failed, so every server's reason fits on the status line. */
     internal fun brief(e: Throwable): String = when (e) {
         is java.net.UnknownHostException -> "name not found"
         is java.net.SocketTimeoutException -> "no answer in time"
-        is java.net.ConnectException -> "refused"
+        is java.net.ConnectException -> "refused (too many requests?)"
         is javax.net.ssl.SSLException -> "secure link failed"
         else -> (e.message ?: e.javaClass.simpleName).take(40)
     }
@@ -103,6 +122,15 @@ object Overpass {
             try {
                 val body = Http.text(ep, "POST", "data=" + URLEncoder.encode(query, "UTF-8"), "application/x-www-form-urlencoded",
                     connectMs = connectMs, readMs = readMs, what = "Overpass " + label(host))
+                // (a server that turns a query away answers with a page instead of data: say why in plain words)
+                if (body.trimStart().startsWith("<")) {
+                    if (body.contains("rate_limited", true) || body.contains("Too Many Requests", true)) {
+                        // (asking it again soon only makes it worse: left alone for ten minutes)
+                        failedAt.set(idx, android.os.SystemClock.elapsedRealtime() + 7 * 60_000L)
+                        throw IOException("too many requests")
+                    }
+                    throw IOException(if (body.contains("timeout", true) || body.contains("timed out", true)) "too busy" else "error page")
+                }
                 val j = JSONObject(body)
                 // a busy server often answers "OK" with no results and a note saying it gave up: that's a failure, not "nothing here"
                 val remark = j.optString("remark")
@@ -114,7 +142,7 @@ object Overpass {
                 lastNote = label(host) + " ok"
                 return els
             } catch (e: Exception) {
-                failedAt.set(idx, android.os.SystemClock.elapsedRealtime())
+                if (failedAt.get(idx) <= android.os.SystemClock.elapsedRealtime()) failedAt.set(idx, android.os.SystemClock.elapsedRealtime())
                 errors += label(host) + ": " + brief(e)
             }
         }

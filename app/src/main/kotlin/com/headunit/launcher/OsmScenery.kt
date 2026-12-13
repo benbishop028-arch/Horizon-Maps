@@ -60,7 +60,8 @@ object OsmScenery {
         synchronized(queueLock) {
             if (mem.get(k) != null) return
             val failed = failedAt[k]
-            if (failed != null && System.currentTimeMillis() - failed < 60_000L) return
+            // (not again for a few minutes: asking again every minute got the phone turned away by every server)
+            if (failed != null && System.currentTimeMillis() - failed < 4 * 60_000L) return
             val existing = pending[k]
             if (existing != null) { existing.callbacks += ready; return }
             val task = Fetch(i, j, k, mutableListOf(ready))
