@@ -5807,7 +5807,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val p = me
         val bmp = spriteBmp
         fun gone(x: android.view.View) { if (x.visibility != android.view.View.GONE) x.visibility = android.view.View.GONE }
-        if (p == null || style == null) { gone(v); gone(roadView); return }
+        if (p == null || style == null) { gone(v); gone(roadView); mirrorArrow(true); return }
         val pt = try { mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat)).let { android.graphics.PointF(it.x.toFloat(), it.y.toFloat()) } } catch (e: Throwable) { return }
         // the road name: drawn at 2x and shown at half, its top a little below the locator (lower when the view is flatter)
         val rb = (roadView.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
@@ -5836,8 +5836,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (roadHide != roadHidden) { roadHidden = roadHide; roadView.animate().cancel(); roadView.animate().alpha(if (roadHide) 0f else 1f).setDuration(180L).start() }
             if (roadView.visibility != android.view.View.VISIBLE) roadView.visibility = android.view.View.VISIBLE
         }
-        if (modelOn) { gone(v); moveModel(); return }
-        if (locatorStyle == "flat" || bmp == null) { gone(v); return }
+        // (the real 3D model is drawn by this map itself: while the second map shows, its flat arrow stands in)
+        if (modelOn) { gone(v); moveModel(); mirrorArrow(true); return }
+        if (locatorStyle == "flat" || bmp == null) { gone(v); mirrorArrow(true); return }
+        mirrorArrow(false)
         // the same size the map gave the picture before: its pixels times the icon size
         val k = spriteSize()
         val w = Math.round(bmp.width * k); val h = Math.round(bmp.height * k)
@@ -6184,6 +6186,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     private fun pushFlags() {
+        mirror?.flags(if (flagsOn) dest else null, if (flagsOn && dest != null) stopPts.take(10) else emptyList())
         val s = src("dl-flags") ?: return
         val d = dest
         if (!flagsOn || d == null) { s.featureCollection(empty()); return }
@@ -6868,10 +6871,30 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Throwable) { }
     }
 
+    private var mirrorFlat: Boolean? = null
+    /** Tells the second map whether its flat arrow shows (only when that changes). */
+    private fun mirrorArrow(flat: Boolean) { if (mirrorFlat != flat) { mirrorFlat = flat; mirror?.arrowShown(flat) } }
+
+    /**
+     * A tap on the second map, where this one would have had it: the route cards and lines, your favourites, cameras and reports, the
+     * fly-over. True when it was one of those.
+     */
+    fun tapFromMirror(p: LL): Boolean {
+        main0.postDelayed({ tapClears() }, 150L)
+        return try {
+            val s = mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat))
+            tapAt(android.graphics.PointF(s.x.toFloat(), s.y.toFloat()))
+        } catch (e: Throwable) { false }
+    }
+    /** Whether a tap on a shop or place opens its card (Settings). */
+    val placeTapsOn: Boolean get() = tapSelectOn
+
     private fun replayMirror() {
         val m = mirror ?: return
         try {
             mirrorLook()
+            m.flags(if (flagsOn) dest else null, if (flagsOn && dest != null) stopPts.take(10) else emptyList())
+            mirrorFlat?.let { m.arrowShown(it) }
             m.route(main, alts); m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam()

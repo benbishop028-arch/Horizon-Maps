@@ -18,6 +18,10 @@ interface NavMirror {
     fun dest(p: LL?)
     /** The lane sign before a junction (null: none). */
     fun laneSign(at: LL?, bmp: android.graphics.Bitmap?)
+    /** The 3D flags: a tall one at the destination (null: none) and smaller ones at the stops. */
+    fun flags(dest: LL?, stops: List<LL>)
+    /** Whether the flat arrow shows (false: the 3D car or arrow picture laid over the map takes its place). */
+    fun arrowShown(on: Boolean)
     /** The arrow's picture and size, and the route's colour, as the main map draws them. */
     fun look(arrow: android.graphics.Bitmap?, arrowSize: Double, routeColour: String, casingColour: String)
 }

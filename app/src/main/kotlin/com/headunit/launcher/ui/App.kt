@@ -439,6 +439,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN) {
                         MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
                         MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed))
+                        // (the colour wash for the chosen look, over this map too; touches pass through to the map)
+                        val tint = c.mapTint
+                        if (tint.alpha > 0f) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(tint))
                     } else MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed))
                     // at night in 3D, stars and the real moon phase in the sky above the horizon
                     if (c.dark && engine.tilt3d && !sat && !engine.daylightOutside && prefs.b(PreferenceKeys.NIGHTSKY, true))

@@ -646,6 +646,15 @@ object MapLibreEngine {
                 }
             }
             box.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            // (on the main screen: the headlight beam, the 3D car or arrow picture and the road name, laid over this map as they were over
+            // the Mapbox one, and placed by it: both maps show the same camera)
+            if (nav != null) try {
+                for (v in listOf<android.view.View>(nav.beamView, nav.roadView, nav.locatorView)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+                box.addView(nav.beamView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                box.addView(nav.roadView, FrameLayout.LayoutParams(1, 1))
+                box.addView(nav.locatorView, FrameLayout.LayoutParams(1, 1))
+                box.post { try { nav.placeLocator() } catch (e: Throwable) { } }
+            } catch (e: Throwable) { lastStatus = "locator: ${e.javaClass.simpleName}" }
             overlay.setLook(dark, landmarkTint(dark))
             overlay.setBuildingColours(if (dark) NIGHT_BUILDING else DAY_BUILDING)
             overlay.load(c.applicationContext.assets)
@@ -742,6 +751,18 @@ object MapLibreEngine {
                         if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !nl.byCode) { byHand = true; nav.onUserGesture?.invoke() }
                     }
                     map.addOnCameraIdleListener { handDone() }
+                    // (while a finger moves the map, the Mapbox camera keeps up, so the car picture and the road name move with it)
+                    map.addOnCameraMoveListener {
+                        if (byHand && !nl.byCode) { val cp = map.cameraPosition; val t = cp.target; if (t != null) nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }
+                    }
+                    // a tap: the app's own things on the map first (the route cards and lines, favourites, cameras), then a shop or place
+                    map.addOnMapClickListener { p ->
+                        if (nav.tapFromMirror(LL(p.latitude, p.longitude))) true
+                        else {
+                            if (nav.placeTapsOn) nl.placeAt(p.latitude, p.longitude, c.resources.displayMetrics.density)?.let { (n, at) -> nav.onPoiTap?.invoke(n, at, "") }
+                            false
+                        }
+                    }
                     map.addOnMapLongClickListener { p -> nav.onLongPress?.invoke(LL(p.latitude, p.longitude)); true }
                     loadStyle(map, newest[0] as String, newest[1] as Boolean)
                     nav.mirror = nl

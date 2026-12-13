@@ -246,7 +246,8 @@ fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0, h
                 }
                 (map.mapView.parent as? ViewGroup)?.removeView(map.mapView)
                 addView(map.mapView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                // the headlight beam, then the 3D locator, sit just above the map (moved to the car's spot on screen as the camera moves)
+                // (hidden: the beam, the 3D locator and the road name go over the map shown in its place instead, see MapLibreEngine)
+                if (!hidden) {                // the headlight beam, then the 3D locator, sit just above the map (moved to the car's spot on screen as the camera moves)
                 (map.beamView.parent as? ViewGroup)?.removeView(map.beamView)
                 addView(map.beamView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 (map.roadView.parent as? ViewGroup)?.removeView(map.roadView)
@@ -254,6 +255,7 @@ fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0, h
                 (map.locatorView.parent as? ViewGroup)?.removeView(map.locatorView)
                 addView(map.locatorView, FrameLayout.LayoutParams(1, 1))
                 post { map.placeLocator() }
+                }
                 // The map is moved between this screen and the small preview in Settings. Now and then the map engine missed the
                 // new size while it was being moved and kept drawing at the old one: only the top of the screen showed the map,
                 // the rest stayed black until the app was restarted (GitHub). So once the move has settled, and whenever this

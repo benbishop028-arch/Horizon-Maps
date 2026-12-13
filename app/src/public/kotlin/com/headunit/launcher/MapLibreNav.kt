@@ -8,6 +8,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
@@ -33,6 +34,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private var dest: LL? = null
     private var signAt: LL? = null; private var signBmp: Bitmap? = null
     private var meAt: LL? = null; private var meH = 0.0
+    private var flagDest: LL? = null; private var flagStops: List<LL> = emptyList()
+    private var arrowOn = true
     private var arrow: Bitmap? = null; private var arrowSize = 0.625
     private var routeCol = "#2A7BE4"; private var caseCol = "#8AB6F0"
     /** True while this class moves the camera, so the move isn't taken for a finger on the map. */
@@ -55,7 +58,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     fun install(style: Style) {
         st = style
         try {
-            for (id in listOf("nav-alts", "nav-route", "nav-done", "nav-track", "nav-dest", "nav-sign")) style.addSource(GeoJsonSource(id))
+            for (id in listOf("nav-alts", "nav-route", "nav-done", "nav-track", "nav-dest", "nav-sign", "nav-flags")) style.addSource(GeoJsonSource(id))
             // (your arrow is moved every frame: drawn the same frame it's set, so it never trails the camera)
             style.addSource(GeoJsonSource("nav-me", GeoJsonOptions().withSynchronousUpdate(true)))
             val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
@@ -77,6 +80,11 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             low(LineLayer("nav-done-line", "nav-done").withProperties(
                 PropertyFactory.lineColor("#9AA0A6"), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(widths(10.0 to 4.5, 16.0 to 9.5, 19.0 to 23.0))))
+            // the 3D flags (destination red, stops amber), standing among the buildings
+            low(FillExtrusionLayer("nav-flags-3d", "nav-flags").withProperties(
+                PropertyFactory.fillExtrusionColor(Expression.raw("[\"case\",[\"==\",[\"get\",\"part\"],\"pole\"],\"#F2F4F8\",[\"==\",[\"get\",\"kind\"],\"stop\"],\"#FFB020\",\"#FF3B30\"]")),
+                PropertyFactory.fillExtrusionHeight(Expression.get("top")), PropertyFactory.fillExtrusionBase(Expression.get("base")),
+                PropertyFactory.fillExtrusionOpacity(1f)).also { it.minZoom = 12f })
             style.addLayer(CircleLayer("nav-dest-dot", "nav-dest").withProperties(
                 PropertyFactory.circleRadius(10f), PropertyFactory.circleColor("#ff3b30"),
                 PropertyFactory.circleStrokeColor("#ffffff"), PropertyFactory.circleStrokeWidth(3f),
@@ -89,11 +97,12 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             style.addLayer(SymbolLayer("nav-me-arrow", "nav-me").withProperties(
                 PropertyFactory.iconImage("nav-arrow"), PropertyFactory.iconRotate(Expression.get("h")),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
-                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconSize(arrowSize.toFloat())))
+                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconSize(arrowSize.toFloat()),
+                PropertyFactory.visibility(if (arrowOn) Property.VISIBLE else Property.NONE)))
         } catch (e: Throwable) { MapLibreEngine.lastStatus = "driving layers: ${e.javaClass.simpleName}" }
         arrow?.let { try { style.addImage("nav-arrow", it) } catch (e: Throwable) { } }
         signBmp?.let { try { style.addImage("nav-sign", it) } catch (e: Throwable) { } }
-        pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); me(meAt, meH)
+        pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH)
     }
 
     /** The style is being replaced: nothing is sent to it until the new one is installed. */
@@ -155,6 +164,54 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     }
     private fun pushSign() {
         try { src("nav-sign")?.setGeoJson(signAt?.let { FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))) } ?: none()) } catch (e: Throwable) { }
+    }
+
+    override fun flags(dest: LL?, stops: List<LL>) {
+        if (elsewhere { flags(dest, stops) }) return
+        if (dest == flagDest && stops == flagStops) return
+        flagDest = dest; flagStops = stops; pushFlags()
+    }
+    /** A flag as two boxes standing on the map: a pole, and the flag near its top ([h] metres tall). */
+    private fun flagShapes(p: LL, h: Double, kind: String): List<Feature> {
+        val kx = 1.0 / (111_320.0 * Math.cos(Math.toRadians(p.lat))); val ky = 1.0 / 110_540.0
+        fun box(x0: Double, y0: Double, x1: Double, y1: Double) = org.maplibre.geojson.Polygon.fromLngLats(listOf(listOf(
+            Point.fromLngLat(p.lon + x0 * kx, p.lat + y0 * ky), Point.fromLngLat(p.lon + x1 * kx, p.lat + y0 * ky),
+            Point.fromLngLat(p.lon + x1 * kx, p.lat + y1 * ky), Point.fromLngLat(p.lon + x0 * kx, p.lat + y1 * ky), Point.fromLngLat(p.lon + x0 * kx, p.lat + y0 * ky))))
+        val w = h / 45.0
+        val pole = Feature.fromGeometry(box(-0.5 * w, -0.5 * w, 0.5 * w, 0.5 * w)).also { it.addStringProperty("part", "pole"); it.addStringProperty("kind", kind); it.addNumberProperty("base", 0.0); it.addNumberProperty("top", h) }
+        val flag = Feature.fromGeometry(box(0.5 * w, -0.25 * w, h * 0.22, 0.25 * w)).also { it.addStringProperty("part", "flag"); it.addStringProperty("kind", kind); it.addNumberProperty("base", h * 0.74); it.addNumberProperty("top", h * 0.98) }
+        return listOf(pole, flag)
+    }
+    private fun pushFlags() {
+        try {
+            val d = flagDest
+            val fs = ArrayList<Feature>()
+            if (d != null) { fs += flagShapes(d, 42.0, "dest"); for (q in flagStops) fs += flagShapes(q, 28.0, "stop") }
+            src("nav-flags")?.setGeoJson(FeatureCollection.fromFeatures(fs))
+        } catch (e: Throwable) { }
+    }
+
+    override fun arrowShown(on: Boolean) {
+        if (elsewhere { arrowShown(on) }) return
+        arrowOn = on
+        try { st?.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)) } catch (e: Throwable) { }
+    }
+
+    /** The name and place of a shop or place drawn by the map near a tap (within about 22 dp), or null. */
+    fun placeAt(lat: Double, lon: Double, density: Float): Pair<String, LL>? {
+        val s = st ?: return null
+        return try {
+            val ids = s.layers.filter { it is SymbolLayer && it.id.lowercase().contains("poi") }.map { it.id }.toTypedArray()
+            if (ids.isEmpty()) return null
+            val sp = map.projection.toScreenLocation(LatLng(lat, lon)); val r = 22f * density
+            for (f in map.queryRenderedFeatures(android.graphics.RectF(sp.x - r, sp.y - r, sp.x + r, sp.y + r), *ids)) {
+                var n: String? = null
+                for (k in listOf("name:latin", "name", "name_en")) { val v = try { f.getStringProperty(k) } catch (e: Throwable) { null }; if (!v.isNullOrBlank()) { n = v; break } }
+                val g = f.geometry() as? Point ?: continue
+                if (n != null) return n to LL(g.latitude(), g.longitude())
+            }
+            null
+        } catch (e: Throwable) { null }
     }
 
     override fun look(arrow: Bitmap?, arrowSize: Double, routeColour: String, casingColour: String) {
