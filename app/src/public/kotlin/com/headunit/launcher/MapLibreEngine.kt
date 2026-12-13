@@ -425,9 +425,23 @@ object MapLibreEngine {
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
-            // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads
+            // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads; then the roads on
+            // bridges again, so one that crosses over a motorway is drawn over its lanes, and the lanes on bridges over those
             if (l.optString("id") == "building") {
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark)) out.put(x)
+                val bridges = ArrayList<JSONObject>()
+                for (k in 0 until out.length()) {
+                    val r = out.optJSONObject(k) ?: continue
+                    val id = r.optString("id")
+                    if (!id.startsWith("road-") || id == "road-tunnel" || id == "road-label" || r.optString("type") != "line") continue
+                    val copy = JSONObject(r.toString()).put("id", "$id-bridge")
+                    val f = r.opt("filter")
+                    val isBridge = JSONArray().put("==").put(JSONArray().put("get").put("brunnel")).put("bridge")
+                    copy.put("filter", if (f != null) JSONArray().put("all").put(f).put(isBridge) else isBridge)
+                    bridges += copy
+                }
+                for (x in bridges) out.put(x)
+                for (x in LaneShapes.layers(LaneLines.SOURCE, dark, bridge = true)) out.put(x)
                 // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
                 if (trafficKey != null) out.put(MapExtras.trafficLayer())
             }
@@ -692,7 +706,7 @@ object MapLibreEngine {
                     }
                     lanes(false)
                     // (for the status box: how many lane pieces the map is drawing in view)
-                    later(1200L) { if (map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road").size }
+                    later(1200L) { if (map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road", "lanes-0-road-bridge", "lanes-1-road-bridge").size }
                     later(1100L) { onStatus(line()) }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {

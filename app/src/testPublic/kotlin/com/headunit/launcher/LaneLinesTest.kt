@@ -69,9 +69,12 @@ class LaneLinesTest {
         val b = LaneShapes.Way(2, "motorway", 3, true, all.copyOfRange(18, 40))
         val c = LaneShapes.Way(3, "motorway", 3, true, all.copyOfRange(38, 60))
         // (given out of order)
-        val p = LaneShapes.pieces(listOf(c, a, b), true)
+        val all3 = LaneShapes.pieces(listOf(c, a, b), true)
+        // (one solid line, its two loose ends faded out over 70 m each in ten steps)
+        val p = all3.filter { it.alpha == 1.0 }
         assertEquals(1, p.size)
-        assertEquals(29 * 20.0, LaneShapes.length(p[0].pts), 0.5)
+        assertEquals(29 * 20.0 - 140.0, LaneShapes.length(p[0].pts), 0.5)
+        assertEquals(20, all3.count { it.alpha < 1.0 })
     }
 
     @Test
@@ -81,7 +84,7 @@ class LaneLinesTest {
         val b = LaneShapes.Way(2, "motorway", 3, true, all.copyOfRange(18, 40))
         // (another road leaving where a ends)
         val c = LaneShapes.Way(3, "motorway", 3, true, doubleArrayOf(all[18], all[19], all[18] + 0.002, all[19] + 0.002))
-        assertEquals(3, LaneShapes.pieces(listOf(a, b, c), true).size)
+        assertEquals(3, LaneShapes.pieces(listOf(a, b, c), true).count { it.alpha == 1.0 })
     }
 
     @Test
@@ -104,8 +107,8 @@ class LaneLinesTest {
         val all = north(51.4, 21, 20.0)
         val a = LaneShapes.Way(1, "motorway", 3, true, all.copyOfRange(0, 22))
         val b = LaneShapes.Way(2, "motorway", 4, true, all.copyOfRange(20, 42))
-        val p = LaneShapes.pieces(listOf(a, b), true)
-        // the 3-lane road, 8 steps getting wider, then the rest of the 4-lane road
+        val p = LaneShapes.pieces(listOf(a, b), true).filter { it.alpha == 1.0 }
+        // the 3-lane road, 8 steps getting wider, then the rest of the 4-lane road (not counting the faded loose ends)
         assertEquals(10, p.size)
         val w3 = lines(LaneShapes.linesFor("motorway", 3, true, true)).width
         val w4 = lines(LaneShapes.linesFor("motorway", 4, true, true)).width
@@ -125,8 +128,8 @@ class LaneLinesTest {
         val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "motorway", 3, true, main), LaneShapes.Way(2, "motorway_link", null, true, link)), true)
         val slip = p.filter { it.link }
         val full = lines(LaneShapes.linesFor("motorway_link", null, true, true)).width
-        assertTrue(slip.first().width < full * 0.3)
-        assertEquals(full, slip.last().width, 1e-9)
+        assertTrue(slip.minOf { it.width } < full * 0.3)
+        assertEquals(full, slip.maxOf { it.width }, 1e-9)
     }
 
     @Test
@@ -174,9 +177,27 @@ class LaneLinesTest {
     @Test fun lanesAreAreasAndLinesInMetres() {
         val pieces = LaneShapes.pieces(listOf(LaneShapes.Way(1, "motorway", 3, true, doubleArrayOf(-1.0, 51.0, -1.0, 51.01))), true)
         val j = org.json.JSONObject(LaneShapes.geoJson(pieces, 51.0)).getJSONArray("features")
-        val kinds = (0 until j.length()).map { j.getJSONObject(it).getJSONObject("properties").getString("k") }
+        val kinds = (0 until j.length()).map { j.getJSONObject(it).getJSONObject("properties") }.filter { it.getDouble("a") == 1.0 }.map { it.getString("k") }
         assertEquals(1, kinds.count { it == "s" })
         assertEquals(2, kinds.count { it == "e" })
         assertEquals(2, kinds.count { it == "d" })
+    }
+
+    @Test fun aMotorwayStretchWithNoLaneCountTakesItsNeighbours() {
+        val all = north(51.4, 30, 20.0)
+        val a = LaneShapes.Way(1, "motorway", 3, true, all.copyOfRange(0, 20))
+        val b = LaneShapes.Way(2, "motorway", null, true, all.copyOfRange(18, 40), bridge = true)
+        val c = LaneShapes.Way(3, "motorway", 3, true, all.copyOfRange(38, 60))
+        val p = LaneShapes.pieces(listOf(a, b, c), true)
+        // the bridge gets 3 lanes too, kept as its own piece (drawn over the roads under it)
+        assertTrue(p.any { it.bridge && it.lines.size == 4 })
+        assertTrue(p.any { !it.bridge })
+    }
+
+    @Test fun savedRoadsKeepTheirBridge() {
+        val w = listOf(LaneShapes.Way(5, "motorway", 3, true, north(51.0, 3, 10.0), bridge = true))
+        assertTrue(LaneShapes.load(LaneShapes.save(w))[0].bridge)
+        // (an older save, without it)
+        assertFalse(LaneShapes.load("5|motorway|3|1|0.0,51.0;0.0,51.001")[0].bridge)
     }
 }
