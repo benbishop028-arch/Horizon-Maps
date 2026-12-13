@@ -1236,7 +1236,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // by day a lighter, softer green, as Mapbox's trees are
           col = mix(col * 1.1 + vec3(0.08, 0.08, 0.03), col, u_night);
           // at night: dark, a little blue, like the map's night colours
-          col = mix(col, col * vec3(0.40, 0.46, 0.62), u_night);
+          // (darker than they were: Mapbox's night trees are deep blue-green shapes, ours glowed bright green against them)
+          col = mix(col, col * vec3(0.30, 0.36, 0.46), u_night);
           col *= mix(u_shade, u_sun, clamp((v_l - 0.66) / 0.42, 0.0, 1.0));
           col = mix(col, u_haze, smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z);
           gl_FragColor = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);
@@ -1271,7 +1272,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // the light's colour (dawn, dusk, moonlight): warm on the lit sides, cooler and darker on the sides turned away
           // (at dusk the buildings, and only they, a little lighter and rosier, as Mapbox's are; the shade lifted less than the lit
           // sides, so shadows stay clear)
-          vec3 dusk = mix(vec3(1.0), mix(vec3(1.28, 1.14, 1.08), vec3(1.20, 1.10, 1.06), l), u_warm);
+          // (as Mapbox's at dusk: roofs a warm rose-tan in the evening sky, walls a cooler lavender grey; all-over rose looked brown)
+          vec3 dusk = mix(vec3(1.0), mix(mix(vec3(1.30, 1.13, 1.07), vec3(1.24, 1.10, 1.05), l), mix(vec3(1.04, 1.05, 1.14), vec3(1.10, 1.07, 1.10), l), wall), u_warm);
           return clamp(col * mix(u_shade, u_sun, l) * dusk, 0.0, 1.0);
         }
         void main() {

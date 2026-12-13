@@ -47,11 +47,11 @@ object OsmStyle {
         path = "#D8D6D0", rail = "#D2D0CB", text = "#5F6368", sub = "#7A7F87", halo = "#FFFFFF", num = "#9A9DA3",
     )
     private val night = Pal(
-        land = "#212831", res = "#232A34", industrial = "#2C3445", park = "#33463B", wood = "#2B3D33", grass = "#304238",
+        land = "#232A3A", res = "#242B3B", industrial = "#2C3445", park = "#3A4B44", wood = "#30423A", grass = "#384A42",
         school = "#3E4256", hospital = "#463D52",
         water = "#2A6682", waterText = "#7FA6C4", bld = "#33384A", ext = arrayOf("#303544", "#353A4A", "#3B4051", "#424759"),
         road = "#4B5163", roadCase = "#3A3F4E", major = "#575D70", majorCase = "#40455A", motor = "#76829C", motorCase = "#4C566C",
-        path = "#3A3F4E", rail = "#48566D", text = "#CBD5E6", sub = "#A3A9C6", halo = "#212831", num = "#8F96BC",
+        path = "#3A3F4E", rail = "#48566D", text = "#CBD5E6", sub = "#A3A9C6", halo = "#232A3A", num = "#8F96BC",
     )
     private val dusk = Pal(
         land = "#262E44", res = "#283048", industrial = "#30384F", park = "#3E5048", wood = "#36483F", grass = "#3A4C44",

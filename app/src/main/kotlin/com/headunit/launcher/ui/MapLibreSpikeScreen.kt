@@ -63,7 +63,9 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier) {
         }
     }
     val dark = MapLight.darkMap(mode)
-    val style = remember(dark) { OsmStyle.json(dark) }
+    // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
+    val dusk = mode == MapLight.DUSK
+    val style = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
     MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map) { }
 }
@@ -98,7 +100,9 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
         }
     }
     val dark = MapLight.darkMap(mode)
-    val style = remember(dark) { OsmStyle.json(dark) }
+    // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
+    val dusk = mode == MapLight.DUSK
+    val style = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
     // (live traffic colours need the user's own TomTom key; none entered: no traffic)
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
     var status by remember { mutableStateOf("") }

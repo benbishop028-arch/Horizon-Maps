@@ -30,13 +30,16 @@ object MapLight {
     // mauve wash over the ground
     // (a strong low sun, as Mapbox's: sunny walls a warm rose-taupe, the sides turned away a much darker cool grey, and clear shadows;
     // the buildings are lifted lighter and rosier still in their own shader, a lavender wash lifts the ground and roads)
-    private val duskLook = look(0.8f, floatArrayOf(1.32f, 1.04f, 0.94f), floatArrayOf(0.80f, 0.76f, 0.83f), 75f, 215f, c(0x5E5664), c(0x121833), 0.8f, c(0x7A6896), 0.18f, 1f, 0.40f)
+    // (matched again to Mapbox's dusk: a softer, less rosy light, a cool lavender shade, only a hint of wash (the map's own dusk colours do
+    // the rest) and fainter shadows)
+    private val duskLook = look(0.8f, floatArrayOf(1.16f, 1.03f, 0.98f), floatArrayOf(0.74f, 0.75f, 0.86f), 75f, 215f, c(0x5E5664), c(0x121833), 0.8f, c(0x6A6896), 0.06f, 1f, 0.22f)
     // night, as Mapbox's: a near-black blue sky with bright stars over a warm grey-brown glow at the horizon (the city's lights), with a
     // pale blue moonlight on the lit sides when Moonlight at night is on
     // (landmarks keep the cool grey night look with their floodlights; soft shadows every night, from the moon when it's up, otherwise
     // from a light low in the south-west)
     // (buildings a cool blue-grey as Mapbox's, the sides turned away clearly darker)
-    private val nightLook = look(1f, floatArrayOf(0.95f, 0.98f, 1.06f), floatArrayOf(0.74f, 0.77f, 0.86f), 60f, 215f, c(0x4A4549), c(0x0C1122), 1f, c(0x000000), 0f, 0f, 0.36f)
+    // (shadows fainter: on Mapbox's night map they hardly show)
+    private val nightLook = look(1f, floatArrayOf(0.95f, 0.98f, 1.06f), floatArrayOf(0.74f, 0.77f, 0.86f), 60f, 215f, c(0x4A4549), c(0x0C1122), 1f, c(0x000000), 0f, 0f, 0.18f)
     private val moonSun = floatArrayOf(0.98f, 1.02f, 1.14f)
 
     /** The look for [mode] (one of DAY, DAWN, DUSK, NIGHT); [moon]: Moonlight at night is on. A new list each time. */
