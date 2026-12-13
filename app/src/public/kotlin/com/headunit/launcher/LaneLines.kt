@@ -104,10 +104,12 @@ object LaneLines {
             val seen = HashSet<Long>()
             val ways = ArrayList<LaneShapes.Way>()
             for (n in names) synchronized(squares) { squares[n] }?.forEach { if (seen.add(it.id)) ways += it }
-            val pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon))
-            val j = LaneShapes.geoJson(pieces, lat)
+            var pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon))
+            var j = LaneShapes.geoJson(pieces, lat)
+            // (a lot of roads, as in a big city: without the faded ends, which add several pieces each, so the map isn't slowed down)
+            if (j.length > 2_500_000) { pieces = LaneShapes.pieces(ways, LaneShapes.leftHand(lat, lon), fades = false); j = LaneShapes.geoJson(pieces, lat) }
             data = j; shown = sig
-            counts = "${ways.size} roads, ${pieces.size} pieces, ${sig.count { it == ',' } + 1} of ${names.size} squares"
+            counts = "${ways.size} roads, ${pieces.size} pieces, ${j.length / 1024} KB, ${sig.count { it == ',' } + 1} of ${names.size} squares"
             onReady(j)
         }
         show()
@@ -115,11 +117,13 @@ object LaneLines {
         val missing = need.filter { !has(name(it[0], it[1])) }
         if (missing.isEmpty()) { failures = 0; note = "lanes: ready, $counts" + (if (fromDisk > 0) " ($fromDisk squares from the device's copy)" else ""); return }
         if (android.os.SystemClock.elapsedRealtime() < nextTry) return
-        val mid = missing.filter { it[0] == s[0] && it[1] == s[1] }
+        // (the nine round the middle in one go: a stretch of motorway with no lane count mapped takes it from the stretches either side,
+        // which are often in the next square; then the ones further ahead)
         val far = missing.filter { m -> ahead.any { it[0] == m[0] && it[1] == m[1] } }
-        val groups = listOf(mid, missing.filter { m -> mid.none { it === m } && far.none { it === m } }, far)
+        val groups = listOf(missing.filter { m -> far.none { it === m } }, far)
         for (g in groups) {
             if (g.isEmpty()) continue
+            note = "lanes: getting ${g.size} squares" + (if (counts.isNotEmpty() && shown.isNotEmpty()) " (showing $counts)" else "")
             try {
                 fetch(ctx, g)
                 failures = 0
@@ -147,7 +151,7 @@ object LaneLines {
         // its edge, and the roads came back with gaps)
         val q = "[out:json][timeout:25];(way[\"highway\"~\"^(motorway|motorway_link|trunk_link)$\"]($bb);" +
             "way[\"highway\"~\"^(trunk|primary|primary_link)$\"][\"lanes\"]($bb););out geom qt;"
-        val ways = LaneShapes.waysFrom(Overpass.heavyQuery(q, readMs = 30000, tries = 4))
+        val ways = LaneShapes.waysFrom(Overpass.heavyQuery(q, readMs = 30000, tries = 4, urgent = true))
         val by = HashMap<String, MutableList<LaneShapes.Way>>()
         for (x in g) by[name(x[0], x[1])] = ArrayList()
         // (each road in every square it passes through, so a long one starting outside the area still shows; shown once, by its number)

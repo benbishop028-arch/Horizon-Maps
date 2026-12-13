@@ -41,10 +41,23 @@ object Overpass {
     /** Big background area queries (the test map's lanes and trees) go one at a time: the servers turn away a phone asking for two at once. */
     private val heavyLock = java.util.concurrent.Semaphore(1)
 
-    /** Like [query], for a big background area query: waits for any other one to finish first. */
-    fun heavyQuery(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size): JSONArray {
+    /** Held while an [urgent] big query runs: the others wait for it before starting. */
+    private val urgentLock = java.util.concurrent.Semaphore(1)
+
+    /**
+     * Like [query], for a big background area query: one at a time. An [urgent] one (what the user is looking at, like the lanes) doesn't
+     * wait behind the others, which can take minutes when the servers are slow; the others wait for it.
+     */
+    fun heavyQuery(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size, urgent: Boolean = false): JSONArray {
+        if (urgent) {
+            urgentLock.acquire()
+            try { return run(q, connectMs, readMs, tries) } finally { urgentLock.release() }
+        }
         heavyLock.acquire()
-        try { return run(q, connectMs, readMs, tries) } finally { heavyLock.release() }
+        try {
+            urgentLock.acquire(); urgentLock.release()
+            return run(q, connectMs, readMs, tries)
+        } finally { heavyLock.release() }
     }
 
     /** A few words on why a server failed, so every server's reason fits on the status line. */

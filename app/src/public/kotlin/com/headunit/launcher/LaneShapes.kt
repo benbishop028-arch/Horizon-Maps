@@ -111,7 +111,7 @@ object LaneShapes {
     }
 
     /** The pieces to draw for [ways]: joined, smoothed and tapered (see the class notes). [leftHand]: traffic drives on the left. */
-    fun pieces(ways: List<Way>, leftHand: Boolean): List<Piece> {
+    fun pieces(ways: List<Way>, leftHand: Boolean, fades: Boolean = true): List<Piece> {
         // each road with its lines
         val roads = ArrayList<Chain>()
         val mainNodes = HashSet<Long>()
@@ -139,11 +139,12 @@ object LaneShapes {
         for (c in chains) {
             val total = length(c.pts)
             var from = 0.0; var to = total
-            val fade = Math.min(70.0, total * 0.4)
-            val looseStart = loose(c.start) && !(c.link && c.start in mainNodes) && fade > 5.0
-            val looseEnd = loose(c.end) && !(c.link && c.end in mainNodes) && fade > 5.0
-            if (looseStart) { out += steps(c, 0.0, fade, 10) { f -> Piece(c.link, c.width, c.lines, DoubleArray(0), c.bridge, f) }; from = fade }
-            if (looseEnd && total - fade > from) { out += steps(c, total - fade, total, 10) { f -> Piece(c.link, c.width, c.lines, DoubleArray(0), c.bridge, 1.0 - f) }; to = total - fade }
+            val fade = Math.min(60.0, total * 0.4)
+            // (main roads only: a slip road's loose end is rare, and each fade is several more pieces of map data)
+            val looseStart = fades && !c.link && loose(c.start) && fade > 5.0
+            val looseEnd = fades && !c.link && loose(c.end) && fade > 5.0
+            if (looseStart) { out += steps(c, 0.0, fade, 4) { f -> Piece(c.link, c.width, c.lines, DoubleArray(0), c.bridge, f) }; from = fade }
+            if (looseEnd && total - fade > from) { out += steps(c, total - fade, total, 4) { f -> Piece(c.link, c.width, c.lines, DoubleArray(0), c.bridge, 1.0 - f) }; to = total - fade }
             if (c.link) {
                 // a slip road narrowed where it peels off a main road (its start on the main road) and where it joins one
                 val taper = Math.min(60.0, total * 0.4)
@@ -369,7 +370,8 @@ object LaneShapes {
 
     private fun coords(pts: DoubleArray): JSONArray {
         val c = JSONArray()
-        for (i in 0 until pts.size / 2) c.put(JSONArray().put(Math.round(pts[2 * i] * 1e7) / 1e7).put(Math.round(pts[2 * i + 1] * 1e7) / 1e7))
+        // (to about 10 cm, which keeps the data small)
+        for (i in 0 until pts.size / 2) c.put(JSONArray().put(Math.round(pts[2 * i] * 1e6) / 1e6).put(Math.round(pts[2 * i + 1] * 1e6) / 1e6))
         return c
     }
 
@@ -394,13 +396,14 @@ object LaneShapes {
             val ext = if (p.alpha < 1.0) 0.0 else 0.6
             val left = offset(p.pts, -p.width / 2, ext); val right = offset(p.pts, p.width / 2, ext)
             val ring = coords(left)
-            for (i in right.size / 2 - 1 downTo 0) ring.put(JSONArray().put(Math.round(right[2 * i] * 1e7) / 1e7).put(Math.round(right[2 * i + 1] * 1e7) / 1e7))
+            for (i in right.size / 2 - 1 downTo 0) ring.put(JSONArray().put(Math.round(right[2 * i] * 1e6) / 1e6).put(Math.round(right[2 * i + 1] * 1e6) / 1e6))
             ring.put(ring.get(0))
             add(p, l, "s", "Polygon", JSONArray().put(ring))
-            for (i in p.lines.indices) {
-                val edge = i == 0 || i == p.lines.size - 1
-                add(p, l, if (edge) "e" else "d", "LineString", coords(offset(p.pts, p.lines[i])))
-            }
+            // (both edge lines as one feature, and all the lines between the lanes as another)
+            val edges = JSONArray(); val divs = JSONArray()
+            for (i in p.lines.indices) (if (i == 0 || i == p.lines.size - 1) edges else divs).put(coords(offset(p.pts, p.lines[i])))
+            add(p, l, "e", "MultiLineString", edges)
+            if (divs.length() > 0) add(p, l, "d", "MultiLineString", divs)
         }
         return JSONObject().put("type", "FeatureCollection").put("features", feats).toString()
     }

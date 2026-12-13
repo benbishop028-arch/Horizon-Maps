@@ -70,11 +70,11 @@ class LaneLinesTest {
         val c = LaneShapes.Way(3, "motorway", 3, true, all.copyOfRange(38, 60))
         // (given out of order)
         val all3 = LaneShapes.pieces(listOf(c, a, b), true)
-        // (one solid line, its two loose ends faded out over 70 m each in ten steps)
+        // (one solid line, its two loose ends faded out over 60 m each in four steps)
         val p = all3.filter { it.alpha == 1.0 }
         assertEquals(1, p.size)
-        assertEquals(29 * 20.0 - 140.0, LaneShapes.length(p[0].pts), 0.5)
-        assertEquals(20, all3.count { it.alpha < 1.0 })
+        assertEquals(29 * 20.0 - 120.0, LaneShapes.length(p[0].pts), 0.5)
+        assertEquals(8, all3.count { it.alpha < 1.0 })
     }
 
     @Test
@@ -179,8 +179,9 @@ class LaneLinesTest {
         val j = org.json.JSONObject(LaneShapes.geoJson(pieces, 51.0)).getJSONArray("features")
         val kinds = (0 until j.length()).map { j.getJSONObject(it).getJSONObject("properties") }.filter { it.getDouble("a") == 1.0 }.map { it.getString("k") }
         assertEquals(1, kinds.count { it == "s" })
-        assertEquals(2, kinds.count { it == "e" })
-        assertEquals(2, kinds.count { it == "d" })
+        // (the two edges as one feature, the two lines between the three lanes as another)
+        assertEquals(1, kinds.count { it == "e" })
+        assertEquals(1, kinds.count { it == "d" })
     }
 
     @Test fun aMotorwayStretchWithNoLaneCountTakesItsNeighbours() {

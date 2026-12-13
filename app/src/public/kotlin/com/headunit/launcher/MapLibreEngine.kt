@@ -590,6 +590,8 @@ object MapLibreEngine {
                 // (the lanes already fetched, on a new style: handed over here rather than written into the style, as the map reads them
                 // in the background and a big city's lanes would have been read on the main thread)
                 try { LaneLines.data?.let { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
+                // (whether the map took all the lane layers: one it can't read is left out without a word)
+                try { lastStatus += "; lane layers ${st.layers.count { it.id.startsWith("lanes-") }} of 12" } catch (e: Throwable) { }
                 // (the test switches, again on a new style: the map's own 3D buildings shown or hidden)
                 switchHook?.invoke()
                 // (the list of landmarks on the unit is worked out in the background; the badges and hidden blocks follow when it's ready)
