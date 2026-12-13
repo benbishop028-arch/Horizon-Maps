@@ -1163,8 +1163,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val c = Canvas(bmp)
         val s = n / 1024f; val m = n / 2f
         // the ring: blue with a brighter edge, by day and by night (the night one is the old ring's colours, a little firmer)
-        c.drawCircle(m, m, LocatorShape.RING * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xBF2F78AE.toInt() else 0x9E9DBDF2.toInt() })
-        c.drawCircle(m, m, 448f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 20f * s; color = if (night) 0xF29ED0E2.toInt() else 0xE65D8FE8.toInt() })
+        c.drawCircle(m, m, LocatorShape.RING * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xBF2F78AE.toInt() else 0xB2C3CEE0.toInt() })
+        c.drawCircle(m, m, 448f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 20f * s; color = if (night) 0xF29ED0E2.toInt() else 0xE68C9CB8.toInt() })
         fun poly(a: IntArray): Path = Path().apply {
             var i = 0
             while (i + 1 < a.size) { if (i == 0) moveTo(m + a[i] * s, m + a[i + 1] * s) else lineTo(m + a[i] * s, m + a[i + 1] * s); i += 2 }
@@ -1172,8 +1172,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
         val outer = poly(LocatorShape.OUTER); val fill = poly(LocatorShape.FILL)
         c.drawPath(Path(outer).apply { offset(0f, 22f * s) }, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (night) 0x73000000 else 0x470B1533; maskFilter = android.graphics.BlurMaskFilter(maxOf(1f, 14f * s), android.graphics.BlurMaskFilter.Blur.NORMAL) })
-        c.drawPath(outer, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFF0A1020.toInt() else 0xFFFFFFFF.toInt() })
+            color = if (night) 0x55000000 else 0x470B1533; maskFilter = android.graphics.BlurMaskFilter(maxOf(1f, 14f * s), android.graphics.BlurMaskFilter.Blur.NORMAL) })
+        c.drawPath(outer, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFF3A4C73.toInt() else 0xFFFFFFFF.toInt() })
         var y0 = Int.MAX_VALUE; var y1 = Int.MIN_VALUE
         var i = 1
         while (i < LocatorShape.FILL.size) { y0 = minOf(y0, LocatorShape.FILL[i]); y1 = maxOf(y1, LocatorShape.FILL[i]); i += 2 }
@@ -5452,7 +5452,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // edge, matched to the picture locator); a chosen colour tints it all. Mostly self-lit, so night doesn't grey it out
             addL(st, ModelLayer("dl-me-model-a", "dl-me-ma").modelType(ModelType.LOCATION_INDICATOR).modelScaleMode(ModelScaleMode.VIEWPORT).modelScale(scale)
                 // (your own model keeps its own colours)
-                .modelColor(modelColour).modelColorMixIntensity(if (own || modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)) 0.0 else 1.0)
+                .modelColor(if (own || modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)) "#FFFFFF" else modelColour)
+                .modelColorMixIntensity(if (own || modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)) 0.0 else 1.0)
                 .modelCastShadows(false).modelReceiveShadows(false).modelEmissiveStrength(if (modelGlow) 1.0 else if (car) 0.75 else 0.9)
                 .visibility(vis(p != null)))
             modelOn = st.styleLayerExists("dl-me-model-a")
@@ -5528,7 +5529,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val outer = locatorPoly(LocatorShape.OUTER); val mid = locatorPoly(LocatorShape.FILL)
             return listOf(
                 Prism(outer, 0.0, 0.06, if (night) 0xFF6C84B8.toInt() else 0xFF2E43A0.toInt()),
-                Prism(outer, 0.06, 0.1, if (night) 0xFF0A1020.toInt() else 0xFFFFFFFF.toInt()),
+                Prism(outer, 0.06, 0.1, if (night) 0xFF3A4C73.toInt() else 0xFFFFFFFF.toInt()),
                 Prism(mid, 0.1, 0.108, try { android.graphics.Color.parseColor(col).takeIf { !col.equals("#F2F2F6", true) } } catch (e: Exception) { null }
                     ?: (if (night) 0xFFE2EBFC.toInt() else 0xFF5A86E2.toInt())))
         }
@@ -5704,14 +5705,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // soft glow / shadow on the road
         val glowR = if (car) 1.45 else 0.95
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (car) 0x667FC8FF else when (look) { 1 -> 0x9E9DBDF2.toInt(); 2 -> 0xBF2F78AE.toInt(); else -> 0x9E2F78AE.toInt() }
+            color = if (car) 0x667FC8FF else when (look) { 1 -> 0xB2C3CEE0.toInt(); 2 -> 0xBF2F78AE.toInt(); else -> 0x9E2F78AE.toInt() }
             if (car) maskFilter = android.graphics.BlurMaskFilter((unitPx * 0.45).toFloat(), android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
         val ring = Path()
         for (k in 0..40) { val a = 2 * Math.PI * k / 40; val (px, py) = proj(Math.cos(a) * glowR, Math.sin(a) * glowR * (if (car) 2.0 else 1.0), 0.0); if (k == 0) ring.moveTo(px, py) else ring.lineTo(px, py) }
         ring.close()
         c.drawPath(ring, glowPaint)
-        if (!car) c.drawPath(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (look == 0) 4f else 6f; color = when (look) { 1 -> 0xE65D8FE8.toInt(); 2 -> 0xF29ED0E2.toInt(); else -> 0xB39ED0E2.toInt() } })
+        if (!car) c.drawPath(ring, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (look == 0) 4f else 6f; color = when (look) { 1 -> 0xE68C9CB8.toInt(); 2 -> 0xF29ED0E2.toInt(); else -> 0xB39ED0E2.toInt() } })
         // light comes from the viewer's upper left
         val lx = -0.35; val ly = 0.45
         // each face: its outline on screen, depth, base colour and how brightly it's lit; walls get a top-to-bottom shade, tops a soft sheen
@@ -5745,7 +5746,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         faces.sortBy { it.d }
         // a soft cartoon outline round the whole shape: every face stroked thickly underneath, then filled on top, so only the
         // outside edge of the stroke shows (much cheaper than joining all the faces into one outline)
-        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (car) 6.4f else 7.2f; strokeJoin = Paint.Join.ROUND; color = if (look == 1) 0x402E43A0 else 0x8A0E1A33.toInt() }
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = if (car) 6.4f else 7.2f; strokeJoin = Paint.Join.ROUND; color = if (look == 1) 0x402E43A0 else if (look == 2) 0x663A4C73 else 0x8A0E1A33.toInt() }
         for (f in faces) c.drawPath(f.path, outline)
         val fp = Paint(Paint.ANTI_ALIAS_FLAG)
         val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; strokeJoin = Paint.Join.ROUND }
