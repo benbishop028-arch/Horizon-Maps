@@ -567,7 +567,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, onStatus: (String) -> Unit) {
         val ctx = LocalContext.current
         // (on the main screen: the route, your arrow and the camera, as the app gives them to the Mapbox map)
         val navLayers = remember { arrayOfNulls<MapLibreNav>(1) }
@@ -576,13 +576,14 @@ object MapLibreEngine {
         val dusk = dark && duskLook
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
-            MapView(ctx)
+            // (on the car screen drawn at the car map's own larger scale, as Mapbox's is there)
+            if (pixelRatio > 0f) MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx).pixelRatio(pixelRatio)) else MapView(ctx)
         }
         val listed = remember { intArrayOf(0) }
         lateinit var overlay: LandmarkLayer
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
         val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (LaneLines.note.isNotEmpty()) "\n" + LaneLines.note + (if (LaneLines.drawn >= 0) "; ${LaneLines.drawn} in view" else "") else "") + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
-        overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows } }
+        overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows; it.pxRatio = pixelRatio } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
         LaunchedEffect(dark, dusk) { overlay.setLook(dark, landmarkTint(dark)); overlay.setBuildingColours(buildingSet(dark, dusk)) }

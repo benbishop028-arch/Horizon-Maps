@@ -38,6 +38,20 @@ object MapLibreTest {
     var light by mutableStateOf(MapLight.AUTO)
     /** The MapLibre map shown on the main screen in Mapbox's place, while you drive. In memory only, like [open]. */
     var drive by mutableStateOf(false)
+    /** The MapLibre map on the Android Auto screen in Mapbox's place. In memory only, like [drive]. */
+    var car by mutableStateOf(false)
+    /** The car screen is open and wants the MapLibre map: the phone then shows Mapbox's (only one MapLibre map can run at a time). */
+    var carWants by mutableStateOf(false)
+    /** The car screen's MapLibre map is showing, until it has fully closed. */
+    var carShowing by mutableStateOf(false)
+    /** How many MapLibre maps the phone is showing, until each has fully closed. */
+    var phoneMaps by mutableStateOf(0)
+}
+
+/** Marks a MapLibre map shown on the phone; put before the map, so it is let go only after the map has fully closed. */
+@Composable
+fun PhoneMapLibreMark() {
+    androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.phoneMaps++; onDispose { MapLibreTest.phoneMaps-- } }
 }
 
 /**
@@ -46,7 +60,7 @@ object MapLibreTest {
  * day and night, with dawn and dusk from the real sun.
  */
 @Composable
-fun MapLibreNavMap(engine: NavEngine, modifier: Modifier) {
+fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f) {
     // (read once: the position changes all the time and this must not redraw with it; it only places the sun and the first view)
     val start = remember { engine.fix?.pos }
     val lat = start?.lat ?: 51.5074; val lon = start?.lon ?: -0.1278
@@ -67,7 +81,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier) {
     val dusk = mode == MapLight.DUSK
     val style = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
-    MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk) { }
+    MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio) { }
 }
 
 /**

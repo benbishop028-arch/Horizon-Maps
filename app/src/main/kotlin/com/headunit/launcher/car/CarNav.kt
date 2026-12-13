@@ -10,6 +10,8 @@ import com.headunit.launcher.L
 import com.headunit.launcher.Logos
 import com.headunit.launcher.Geo
 import android.app.Presentation
+import androidx.compose.foundation.layout.fillMaxSize
+import com.headunit.launcher.ui.MapLibreTest
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -479,6 +481,11 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     private var map: MapBinding? = null
     private var overlay: androidx.compose.ui.platform.ComposeView? = null
     private val owner = CarComposeOwner()
+    /** Holds the MapLibre map, when its test switch is on (empty otherwise), with its own lifecycle so it rests with the car screen. */
+    private var mlView: androidx.compose.ui.platform.ComposeView? = null
+    private val mlOwner = CarComposeOwner()
+    private var mlRoot: FrameLayout? = null
+    private var mlRatio = 1f
     /** The part of the car screen Android Auto leaves free (for the cards), and whether the car wants night colours. */
     val area = androidx.compose.runtime.mutableStateOf<Rect?>(null)
     /** The visible area exactly as Android Auto last reported it (for the feedback report). */
@@ -495,6 +502,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             if (v != null) {
                 v.setCarViewport(width, height, currentDpi)
                 overlay?.setContent { com.headunit.launcher.ui.CarOverlay(v, area, dark, uiScale, actions) }
+                val m = map; val rt = mlRoot; val r = mlRatio
+                if (m != null && rt != null) mlView?.setContent { CarMapLibre(v, m, rt, r) }
             }
         }
     /** What the app's own search bar and "Saved & recent" chip open (set by the map screen). */
@@ -538,6 +547,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
                 ?: (surfaceContainer.dpi / 160f).coerceAtLeast(0.5f)
             fitScale()
             map?.carResume()
+            mlOwner.start()
             // the area reported for the old size may not hold for the new one: checked against it again, and asked for afresh
             lastVisible?.let { applyArea(it) }
             onAreaDoubt()
@@ -576,6 +586,13 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             m.routeBoost = 1.2f
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            // (the MapLibre map in Mapbox's place, when its test switch is on: just above Mapbox's, under everything else)
+            mlRoot = root; mlRatio = ratio
+            mlOwner.start()
+            mlView = androidx.compose.ui.platform.ComposeView(p.context).also { v ->
+                v.setViewTreeLifecycleOwner(mlOwner); v.setViewTreeSavedStateRegistryOwner(mlOwner); v.setViewTreeViewModelStoreOwner(mlOwner)
+                root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            }
             (m.beamView.parent as? android.view.ViewGroup)?.removeView(m.beamView)
             root.addView(m.beamView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             root.addView(m.roadView, FrameLayout.LayoutParams(1, 1))
@@ -599,6 +616,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
         // nothing to draw on until it comes back: the map rests instead of drawing to nowhere
         map?.carPause()
+        // (the MapLibre map rests too: its lifecycle steps back, which pauses its drawing)
+        mlOwner.rest()
         display?.surface = null
     }
 
@@ -702,6 +721,11 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
 
     fun release() {
         closing = true
+        // the MapLibre map is closed first, while the car map it follows is still there; the phone may then show its own again
+        try { mlView?.disposeComposition() } catch (e: Exception) { }
+        try { mlOwner.stop() } catch (e: Exception) { }
+        MapLibreTest.carWants = false
+        mlView = null; mlRoot = null
         try { owner.stop() } catch (e: Exception) { }
         try { map?.destroy() } catch (e: Exception) { }
         try { presentation?.dismiss() } catch (e: Exception) { }
@@ -720,13 +744,18 @@ class CarComposeOwner : androidx.lifecycle.LifecycleOwner, androidx.savedstate.S
     override val viewModelStore: androidx.lifecycle.ViewModelStore get() = store
     private var on = false
     fun start() {
-        if (on) return
+        if (gone) return
+        if (on) { reg.currentState = androidx.lifecycle.Lifecycle.State.RESUMED; return }
         on = true
         saved.performRestore(null)
         reg.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
     }
+    private var gone = false
+    /** Steps back to started (not resumed) while the car screen is away, which pauses a MapLibre map's drawing. */
+    fun rest() { if (on && !gone) reg.currentState = androidx.lifecycle.Lifecycle.State.STARTED }
     fun stop() {
-        if (!on) return
+        if (!on || gone) return
+        gone = true
         reg.currentState = androidx.lifecycle.Lifecycle.State.DESTROYED
         store.clear()
     }
@@ -1780,5 +1809,46 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
                 .setBrowsable(true).setOnClickListener { screenManager.push(CarSettingsScreen(carContext, holder, page + 1, onTheme)) }.build())
         } else for (r in rest) list.addItem(r)
         return ListTemplate.Builder().setTitle(L.t(if (page == 0) "Settings" else "More settings")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+}
+
+/**
+ * The MapLibre map on the car screen in Mapbox's place (Settings › MapLibre map on the car screen, a test). Mapbox's map stays underneath,
+ * hidden and drawing almost nothing, and keeps working out the camera, as on the phone. Only one MapLibre map can run at a time, so it
+ * waits until the phone has none open (the phone gives its own up while this one is wanted).
+ */
+@androidx.compose.runtime.Composable
+private fun CarMapLibre(engine: NavEngine, m: MapBinding, root: FrameLayout, ratio: Float) {
+    val want = MapLibreTest.car && com.headunit.launcher.MapLibreEngine.COMPILED_IN
+    androidx.compose.runtime.LaunchedEffect(want) { MapLibreTest.carWants = want }
+    val phoneFree = MapLibreTest.phoneMaps == 0
+    val ready = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(want, phoneFree) {
+        ready.value = false
+        // (a moment's wait, so a map the phone has just closed has let everything go)
+        if (want && phoneFree) { kotlinx.coroutines.delay(400L); ready.value = true }
+    }
+    if (ready.value) {
+        // (before the map, so it is undone after the map has closed: Mapbox's map is shown again, with the beam, arrow and road name)
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            MapLibreTest.carShowing = true
+            m.mirrorRatio = ratio
+            m.mapView.visibility = View.INVISIBLE
+            m.hideDrawing(true)
+            onDispose {
+                try {
+                    m.mapView.visibility = View.VISIBLE
+                    m.hideDrawing(false)
+                    val at = root.indexOfChild(m.mapView) + 2
+                    for (v in listOf(m.beamView, m.roadView, m.locatorView)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+                    root.addView(m.beamView, at, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                    root.addView(m.roadView, at + 1, FrameLayout.LayoutParams(1, 1))
+                    root.addView(m.locatorView, at + 2, FrameLayout.LayoutParams(1, 1))
+                    root.post { try { m.placeLocator() } catch (e: Throwable) { } }
+                } catch (e: Throwable) { }
+                MapLibreTest.carShowing = false
+            }
+        }
+        com.headunit.launcher.ui.MapLibreNavMap(engine, androidx.compose.ui.Modifier.fillMaxSize(), ratio)
     }
 }

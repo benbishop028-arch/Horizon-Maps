@@ -420,7 +420,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 } else if (!settings && carOn && !phoneMap) {
                     // Android Auto is connected: the car screen has the map, so the phone shows the trip in brief
                     CarConnectedScreen(engine, onShowMap = { phoneMap = true }, onSettings = { settings = true })
-                } else if (settings && MapLibreTest.open) {
+                } else if (settings && MapLibreTest.open && !MapLibreTest.carShowing) {
+                    PhoneMapLibreMark()
                     MapLibreSpikeScreen(engine)
                 } else if (settings && !PipUi.on) {
                     // the map is taken off screen while the settings are open, so it is not drawing underneath them.
@@ -436,7 +437,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     // (in full screen the map reaches right up round the camera, while the cards and buttons stay clear of it, GitHub)
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
                     // (the MapLibre map tried in Mapbox's place: Mapbox keeps working out the camera underneath without drawing)
-                    if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN) {
+                    // (not while the car screen has it: only one MapLibre map can run at a time)
+                    if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !MapLibreTest.carWants && !MapLibreTest.carShowing) {
+                        PhoneMapLibreMark()
                         MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
                         MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed))
                         // (the colour wash for the chosen look, over this map too; touches pass through to the map)

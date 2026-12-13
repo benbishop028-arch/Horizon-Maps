@@ -104,6 +104,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile var showWindows = true
     /** Real shadows from the sun (or moon) on the buildings, landmarks and ground (the test screen's "Shadows" switch). */
     @Volatile var showShadows = true
+    /**
+     * The scale the map is drawn at (0: the screen's own density). The car screen draws its map larger than the screen's density, and
+     * the sizes here (the arrow, line widths, the edge of the view) have to follow the map's scale, not the screen's.
+     */
+    @Volatile var pxRatio = 0f
+    private val pxDens: Float get() = if (pxRatio > 0f) pxRatio else context.resources.displayMetrics.density
         set(v) { if (v != field) shDirty = true; field = v }
 
     /** Our own 3D buildings (the map's are switched off where these are made): see [BuildingTiles]. [onBuildings] is told when the area changes. */
@@ -1608,7 +1614,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (wxProg == 0) return
         }
         val heavy = wxHeavy; val snow = kind == 2
-        val dens = context.resources.displayMetrics.density
+        val dens = pxDens
         // (fewer on a slower device)
         val n = ((if (heavy) WX_N else WX_N * 11 / 20) * (if (DeviceClass.strong()) 1.0 else 0.6)).toInt()
         GLES20.glViewport(0, 0, W, H)
@@ -1685,7 +1691,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glUniform3f(sTop, lk[MapLight.SKY], lk[MapLight.SKY + 1], lk[MapLight.SKY + 2])
         GLES20.glUniform3f(sLow, hz[0], hz[1], hz[2])
         GLES20.glUniform4f(sTint, lk[MapLight.TINT], lk[MapLight.TINT + 1], lk[MapLight.TINT + 2], lk[MapLight.TINT + 3])
-        GLES20.glUniform1f(sStars, lk[MapLight.STARS]); GLES20.glUniform1f(sCell, (9f * context.resources.displayMetrics.density))
+        GLES20.glUniform1f(sStars, lk[MapLight.STARS]); GLES20.glUniform1f(sCell, (9f * pxDens))
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         GLES20.glEnableVertexAttribArray(sA)
         GLES20.glVertexAttribPointer(sA, 2, GLES20.GL_FLOAT, false, 8, skyQuad)
@@ -1714,7 +1720,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // where the horizon falls (as for the sky); nothing to do while it is off the top of the screen
         val f = (H / 2.0) / Math.tan(0.6435011087932844 / 2)
         val yTop = H / 2.0 - f * Math.tan(Math.toRadians(90.0 - tilt))
-        val margin = 6.0 * context.resources.displayMetrics.density
+        val margin = 6.0 * pxDens
         if (yTop - margin <= 1.0) return
         if (capProg == 0) {
             if (capTried) return
@@ -2165,7 +2171,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)
         GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
-        try { street.draw(a, carZoom, carPpm, context.resources.displayMetrics.density.toDouble(), false, true, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
+        try { street.draw(a, carZoom, carPpm, pxDens.toDouble(), false, true, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(0)
     }
@@ -2289,7 +2295,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // MapLibre's own numbers are used only if there is no camera yet
         // (MapLibre's numbers, when they match the map view's size and the camera's zoom, are used as they are exactly this frame's)
         val fromMap = viewHeightPx > 0 && p[1] > 1 && Math.abs(p[2]) <= 85 && p[4] > 1 && p[4] < 23 &&
-            (Math.abs(p[1] - viewHeightPx) < 2 || Math.abs(p[1] - viewHeightPx / context.resources.displayMetrics.density) < 2) &&
+            (Math.abs(p[1] - viewHeightPx) < 2 || Math.abs(p[1] - viewHeightPx / pxDens) < 2) &&
             (c == null || Math.abs(p[4] - c.zoom) < 1.0)
         val zoom = if (fromMap) p[4] else c?.zoom ?: p[4]
         // like Mapbox's landmarks, the models fade in (not grow) as you zoom in, fully solid by zoom 13.5 (before the ordinary 3D buildings)
@@ -2325,7 +2331,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         earlyExit = ""
 
         // sizes in points (MapLibre may give pixels)
-        val density = context.resources.displayMetrics.density.toDouble()
+        val density = pxDens.toDouble()
         var wp = p[0]; var hp = p[1]
         val vh = viewHeightPx.toDouble(); val vw = viewWidthPx.toDouble()
         val plausible = vh > 0 && (Math.abs(hp - vh) < 2 || Math.abs(hp - vh / density) < 2)
@@ -2400,13 +2406,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val fogMax = fogMaxFor(tilt)
         val hz = haze
         // (metres a screen pixel covers, per unit of depth: the window panes fade out where they would shimmer)
-        GLES20.glUniform1f(uGk, (1.0 / (ppm0 * context.resources.displayMetrics.density) / Math.max(wc, 1e-6)).toFloat())
+        GLES20.glUniform1f(uGk, (1.0 / (ppm0 * pxDens) / Math.max(wc, 1e-6)).toFloat())
         GLES20.glUniform3f(uHaze, hz[0], hz[1], hz[2]); GLES20.glUniform3f(uFog, (wc * FOG_S).toFloat(), (wc * FOG_E).toFloat(), fogMax)
         GLES20.glUniform1f(uEdge, 0f)
         if (lineW == 0f) {
             // (lines a little over a pixel on sharp screens, where the graphics chip allows it)
             val r = FloatArray(2); GLES20.glGetFloatv(GLES20.GL_ALIASED_LINE_WIDTH_RANGE, r, 0)
-            lineW = Math.max(1f, Math.min(Math.max(r[1], 1f), context.resources.displayMetrics.density * 0.6f))
+            lineW = Math.max(1f, Math.min(Math.max(r[1], 1f), pxDens * 0.6f))
         }
 
         // where a model stands: its matrix (into [mv]), or false if it is off the screen, behind the camera or too small to see
@@ -2700,7 +2706,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             // (windows from dusk on: fading in as the light goes, more of them lit at night)
             val wn = ((night - 0.3f) / 0.4f).coerceIn(0f, 1f)
             GLES20.glUniform1f(bWin, if (showWindows) wn * wn * (3f - 2f * wn) else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night)
-            GLES20.glUniform1f(bGk, (1.0 / (ppm0 * context.resources.displayMetrics.density) / Math.max(wc, 1e-6)).toFloat())
+            GLES20.glUniform1f(bGk, (1.0 / (ppm0 * pxDens) / Math.max(wc, 1e-6)).toFloat())
             GLES20.glUniform1f(bShs, shs); GLES20.glUniform1i(bShTex, 3); GLES20.glUniform1f(bShTx, if (shSize > 0) 1f / shSize else 0f); GLES20.glUniform1f(bShB, shBias)
             val aos = if (shs > 0f && aoFbo != 0) Math.min(1f, shs * 2.5f) else 0f
             GLES20.glUniform1f(bAos, aos); GLES20.glUniform1i(bAoTex, 4)

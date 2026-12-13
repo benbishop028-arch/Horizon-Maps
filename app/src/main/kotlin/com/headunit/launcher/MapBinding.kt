@@ -6113,7 +6113,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * beat set by Settings > Display > Frame rate. The map itself is left free to draw each of those updates the moment it arrives: capping
      * it at the same rate made it drop the odd update (its timer and the screen's never line up exactly), which looked jumpy.
      */
-    fun setMaxFps(n: Int) { try { mapView.setMaximumFps(60) } catch (e: Exception) { } } // (deliberately not [n]: see above)
+    fun setMaxFps(n: Int) { if (drawingHidden) return; try { mapView.setMaximumFps(60) } catch (e: Exception) { } } // (deliberately not [n]: see above; never while another map shows in this one's place)
 
     private var doneEmpty = true
 
@@ -6881,10 +6881,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val mirrorCamLast = DoubleArray(9) { Double.NaN }
     private var mirrorEcho = false
     private var mirrorDone: List<LL> = emptyList()
+    /**
+     * The scale the second map is drawn at (0: the screen's own). On the car screen it is drawn at this map's own larger scale, so its
+     * text and lines are as large as Mapbox's there, instead of small over a wider area.
+     */
+    var mirrorRatio: Float = 0f
+        set(v) { field = v; mirrorShiftNow = shiftFor(v) }
+    private fun mirrorRatioNow(): Float = if (mirrorRatio > 0f) mirrorRatio else try { ctx.resources.displayMetrics.density } catch (e: Throwable) { 1f }
+    private fun shiftFor(r: Float): Double = try { Math.log(pixelRatioUsed.toDouble() / (if (r > 0f) r else ctx.resources.displayMetrics.density).toDouble()) / Math.log(2.0) } catch (e: Throwable) { 0.0 }
+    private var mirrorShiftNow = Double.NaN
     /** This map is drawn at a lower resolution than the screen's, so it shows more at the same zoom: the second map is zoomed out to match. */
-    private val mirrorZoomShift: Double by lazy {
-        try { Math.log(pixelRatioUsed.toDouble() / ctx.resources.displayMetrics.density.toDouble()) / Math.log(2.0) } catch (e: Throwable) { 0.0 }
-    }
+    private val mirrorZoomShift: Double
+        get() { if (mirrorShiftNow.isNaN()) mirrorShiftNow = shiftFor(mirrorRatio); return mirrorShiftNow }
 
     private fun mirrorCam() {
         val m = mirror ?: return
@@ -7095,7 +7103,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val txt = out.toString()
             if (txt == mirLayersSent) return
             mirLayersSent = txt
-            m.overlays(txt, (pixelRatioUsed / ctx.resources.displayMetrics.density).toDouble(), mirrorZoomShift)
+            m.overlays(txt, (pixelRatioUsed / mirrorRatioNow()).toDouble(), mirrorZoomShift)
         } catch (e: Throwable) { }
     }
     private val mirrorTick = object : Runnable {
@@ -7106,7 +7114,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * While the second map shows in this one's place, this one stops drawing (it is hidden, and asked for very few frames) but keeps its
      * size, so the camera it works out (following you, the route overview) still fits the screen.
      */
+    @Volatile private var drawingHidden = false
     fun hideDrawing(hidden: Boolean) {
+        drawingHidden = hidden
         try { mapView.setMaximumFps(if (hidden) 2 else 60) } catch (e: Throwable) { }
     }
 
