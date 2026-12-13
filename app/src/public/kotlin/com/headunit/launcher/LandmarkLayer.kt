@@ -80,6 +80,11 @@ float aoGround(vec2 uv) {
  */
 class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val context: Context = ctx.applicationContext
+    /** The 3D lamp posts, traffic lights, speed cameras and beacons, and the full 3D car (copied from the Mapbox map while driving). */
+    val street = StreetModels(context)
+    /** How much the Mapbox map's zoom differs from this map's (its models' sizes are worked out from its zoom). */
+    @Volatile var mapZoomShift = 0.0
+    private val stLight = FloatArray(3); private val stSun = FloatArray(3); private val stShade = FloatArray(3); private val stFog = FloatArray(3)
 
     /** Set by the map: asks it to draw a new frame (after a model loaded). Called from any thread. */
     @Volatile var repaint: (() -> Unit)? = null
@@ -1277,7 +1282,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // at dusk, as Mapbox's: walls clearly lighter than the roofs (most of all those facing the light), roofs a little darker, so a
           // building's top and sides stand apart; at night only a touch (Mapbox's night walls are barely lighter than its roofs)
           float dz = u_warm * u_night; float nt = (1.0 - u_warm) * u_night;
-          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) + nt * (0.03 + 0.07 * l) : 1.0 - dz * 0.09 - nt * 0.15;
+          // (night roofs only a little darker than the walls now: darker, the buildings sank into the dark ground)
+          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) + nt * (0.03 + 0.07 * l) : 1.0 - dz * 0.09 - nt * 0.05;
           return clamp(col * mix(u_shade, u_sun, l) * dusk * face, 0.0, 1.0);
         }
         void main() {
@@ -2068,7 +2074,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     fun nativeInit() {
         initTries++; nInit++; lastTryFrame = frames
         try {
-            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false
+            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false; street.forget()
             dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shDirty = true; shR = 0.0
             for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
@@ -2158,6 +2164,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0; m.occVboVer = -1 }
             }
             if (prog != 0) GLES20.glDeleteProgram(prog)
+            street.free()
             for (b in intArrayOf(treeMeshVbo, treeIdxVbo, treeInstVbo, areaVbo, shadowVbo)) if (b != 0) GLES20.glDeleteBuffers(1, intArrayOf(b), 0)
             if (tProg != 0) GLES20.glDeleteProgram(tProg)
             if (sProg != 0) GLES20.glDeleteProgram(sProg)
@@ -2274,7 +2281,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val treeAlpha = if (tProg != 0 && treeN > 0) (tt * tt * (3 - 2 * tt)).toFloat() else 0f
         if (prog != 0) try { drawSky(c?.tilt ?: p[6]) } catch (e: Throwable) { skyNote = "sky: ${e.javaClass.simpleName}" }
         val bOn = showBuildings && bProg != 0 && zoom >= 14.1 && (buildings.tiles.isNotEmpty() || farBuildings.tiles.isNotEmpty())
-        if (prog == 0 || ((!showLandmarks || models.isEmpty() || alpha <= 0.01f) && (!showTrees || treeAlpha <= 0.01f) && !bOn)) {
+        if (prog == 0 || ((!showLandmarks || models.isEmpty() || alpha <= 0.01f) && (!showTrees || treeAlpha <= 0.01f) && !bOn && !street.anything)) {
             cSkip++; cFramesAll++; skipWhy = "nothing to draw at this zoom"
             drawnLast = 0; earlyExit = if (prog == 0) "no program" else if (models.isEmpty()) "no models" else "zoom ${"%.2f".format(java.util.Locale.US, zoom)} too far out"
             if (prog != 0) drawMode = if (alpha <= 0.01f) "zoom in to see them" else drawMode; return
@@ -2820,6 +2827,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         drawShadows(lmOn && shs <= 0f, trOn && (shs <= 0f || dtProg == 0), treeAlpha)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
         if (trOn) drawTrees(treeAlpha)
+        // the 3D street furniture (lamp posts, traffic lights, cameras, beacons): behind buildings in front, like the trees
+        stLight[0] = lgx; stLight[1] = lgy; stLight[2] = lgz
+        for (i in 0 until 3) { stSun[i] = lk[MapLight.SUN + i]; stShade[i] = lk[MapLight.SHADE + i] }
+        stFog[0] = (wc * FOG_S).toFloat(); stFog[1] = (wc * FOG_E).toFloat(); stFog[2] = fogMax
+        // (only made when there are models: no work each frame without them)
+        val stAnchor: ((Double, Double) -> FloatArray)? = if (street.anything) ({ la: Double, lo: Double -> anchor(la, lo); mv }) else null
+        if (stAnchor != null) try { street.draw(stAnchor, zoom - mapZoomShift, ppm0, density, true, false, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
         probe(3)
         GLES20.glUseProgram(prog)
         GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
@@ -2843,10 +2857,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         cFramesAll++
         // (keep drawing frames while something is fading in)
         if (fading) requestRender()
-        if (frames % 30 == 0) why = buildings.status() + ", $bDrawnLast drawn; far: " + farBuildings.status() + (if (bNote.isNotEmpty()) "; $bNote" else "") + (if (skyNote.isNotEmpty()) "; $skyNote" else "") + (if (shNote.isNotEmpty()) "; $shNote" else "") + "\n" + (if (treeNote.isNotEmpty()) "$treeNote" + (if (areaOccN > 0) ", buildings in front hide them" else ", nothing hides them yet") +
+        if (frames % 30 == 0) why = buildings.status() + ", $bDrawnLast drawn; far: " + farBuildings.status() + (if (bNote.isNotEmpty()) "; $bNote" else "") + (if (skyNote.isNotEmpty()) "; $skyNote" else "") + (if (shNote.isNotEmpty()) "; $shNote" else "") + (if (street.note.isNotEmpty()) "; ${street.note}" else "") + "\n" + (if (treeNote.isNotEmpty()) "$treeNote" + (if (areaOccN > 0) ", buildings in front hide them" else ", nothing hides them yet") +
             (if (OsmScenery.lastError.isNotEmpty()) "; tree data failed: ${OsmScenery.lastError}" else "") + "\n" else "") +
             "landmarks: ${models.count { it.data != null }} full, ${models.count { it.data == null && it.far != null }} distant; " + "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
         drawnLast = if (alpha < 0.98f) drawn / 2 else drawn
+        // your full 3D car or arrow, on top of everything (as Mapbox's own location marker is), with a depth of its own
+        if (stAnchor != null && street.car != null) {
+            GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)
+            GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+            try { street.draw(stAnchor, zoom - mapZoomShift, ppm0, density, false, true, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
+        }
         // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)

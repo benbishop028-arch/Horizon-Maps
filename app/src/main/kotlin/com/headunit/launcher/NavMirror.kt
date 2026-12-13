@@ -36,6 +36,17 @@ interface NavMirror {
     fun image(id: String, bmp: android.graphics.Bitmap) {}
     /** The weather to show falling on the map (Open-Meteo's code; null: none). */
     fun weather(code: Int?) {}
+    /**
+     * The 3D street models of one [kind] ("lamp", "signal", "signal-near", "camera", "camera-avg", "beacon"), as latitude, longitude,
+     * bearing triples (empty: none); [k] an extra size factor (the traffic light size from Settings).
+     */
+    fun furniture(kind: String, pts: DoubleArray, k: Double) {}
+    /**
+     * The full 3D car or arrow at your position (null [body]: none; "own": your own model, which the second map can't draw): the model
+     * files (the part in your colour, then the rest), the colour and whether it replaces the paint, the size in screen pixels per model
+     * unit, and how self-lit each part is.
+     */
+    fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double) {}
 }
 
 /**

@@ -752,6 +752,8 @@ object MapLibreEngine {
                 if (nav != null) {
                     val nl = MapLibreNav(map)
                     navLayers[0] = nl
+                    nl.street = overlay.street
+                    nl.onZoomShift = { overlay.mapZoomShift = it }
                     // rain or snow: drawn by the 3D layer; while it falls the map is redrawn about 25 times a second (20 on a slower device)
                     val wxTick = object : Runnable {
                         override fun run() {

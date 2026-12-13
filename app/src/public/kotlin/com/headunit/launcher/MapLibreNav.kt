@@ -36,6 +36,13 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private var meAt: LL? = null; private var meH = 0.0
     private var flagDest: LL? = null; private var flagStops: List<LL> = emptyList()
     private var arrowOn = true
+    /** Where the 3D street models and the full 3D car are drawn (the map's 3D layer). */
+    var street: StreetModels? = null
+    /** Tells the 3D layer how much the Mapbox map's zoom differs from this one's. */
+    var onZoomShift: ((Double) -> Unit)? = null
+    /** Whether a full 3D car is wanted that this map can't draw (your own model): the flat arrow shows instead. */
+    private var carMissing = false
+    private fun arrowVisible() = arrowOn || carMissing
     private var arrow: Bitmap? = null; private var arrowSize = 0.625
     private var routeCol = "#2A7BE4"; private var caseCol = "#8AB6F0"
     private var rl = RouteLook(listOf(10.0 to 3.0, 13.0 to 6.5, 15.0 to 10.0, 17.0 to 16.0, 19.0 to 24.0), 0.85, 1.25, 0.92, 1.3, 0.4, true, null, true, "#C3C8D8", "#8C92AC")
@@ -119,7 +126,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 PropertyFactory.iconImage("nav-arrow"), PropertyFactory.iconRotate(Expression.get("h")),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
                 PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconSize(arrowSize.toFloat()),
-                PropertyFactory.visibility(if (arrowOn) Property.VISIBLE else Property.NONE)))
+                PropertyFactory.visibility(if (arrowVisible()) Property.VISIBLE else Property.NONE)))
         } catch (e: Throwable) { MapLibreEngine.lastStatus = "driving layers: ${e.javaClass.simpleName}" }
         arrow?.let { try { style.addImage("nav-arrow", it) } catch (e: Throwable) { } }
         rl.chevron?.let { try { style.addImage("nav-chev", it) } catch (e: Throwable) { } }
@@ -141,6 +148,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         if (elsewhere { overlays(layers, k, zoomShift) }) return
         if (layers == ovJson && k == ovK && zoomShift == ovShift) return
         ovJson = layers; ovK = k; ovShift = zoomShift
+        onZoomShift?.invoke(zoomShift)
         installOverlays()
     }
     override fun data(source: String, json: String) {
@@ -151,6 +159,23 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     /** Where the weather goes (the map's 3D layer draws the rain or snow). */
     var onWeather: ((Int?) -> Unit)? = null
     override fun weather(code: Int?) { if (elsewhere { weather(code) }) return; onWeather?.invoke(code) }
+    override fun furniture(kind: String, pts: DoubleArray, k: Double) {
+        if (elsewhere { furniture(kind, pts, k) }) return
+        val i = when (kind) {
+            "lamp" -> StreetModels.LAMP; "signal" -> StreetModels.SIGNAL; "signal-near" -> StreetModels.SIGNAL_NEAR
+            "camera" -> StreetModels.CAMERA; "camera-avg" -> StreetModels.CAMERA_AVG; "beacon" -> StreetModels.BEACON; else -> return
+        }
+        street?.set(i, pts, k)
+        try { map.triggerRepaint() } catch (e: Throwable) { }
+    }
+    override fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double) {
+        if (elsewhere { car(body, parts, colour, tint, pxPerUnit, glowBody, glowParts) }) return
+        val ok = body != null && parts != null && body != "own"
+        street?.car = if (ok) StreetModels.Car(body!!, parts!!, colour, tint, pxPerUnit, glowBody, glowParts) else null
+        carMissing = body == "own"
+        arrowShown(arrowOn)
+        try { map.triggerRepaint() } catch (e: Throwable) { }
+    }
     override fun image(id: String, bmp: Bitmap) {
         if (elsewhere { image(id, bmp) }) return
         ovImgs[id] = bmp
@@ -210,6 +235,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun me(p: LL?, heading: Double) {
         if (elsewhere { me(p, heading) }) return
         meAt = p; meH = heading
+        street?.me(p, heading)
         val s = src("nav-me") ?: return
         try {
             if (p == null) s.setGeoJson(none())
@@ -283,7 +309,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun arrowShown(on: Boolean) {
         if (elsewhere { arrowShown(on) }) return
         arrowOn = on
-        try { st?.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)) } catch (e: Throwable) { }
+        try { st?.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.visibility(if (arrowVisible()) Property.VISIBLE else Property.NONE)) } catch (e: Throwable) { }
     }
 
     /** The name and place of a shop or place drawn by the map near a tap (within about 22 dp), or null. */

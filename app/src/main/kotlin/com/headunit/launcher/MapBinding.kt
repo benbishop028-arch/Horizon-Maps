@@ -1348,6 +1348,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val v = pct.coerceIn(40, 150) / 100.0
         if (v == lightScale) return
         lightScale = v
+        mirror?.let { m -> for ((kind, pts) in mirFurn) try { m.furniture(kind, pts, furnK(kind)) } catch (e: Throwable) { } }
         furnZoom = -1.0
         sizeFurniture()
         refreshSigns()
@@ -1561,7 +1562,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 srcM("dl-beacons")?.featureCollection(FeatureCollection.fromFeatures(beaconFeats()))
             } catch (e: Throwable) { }
             // (the models are sent again only when the beacons' spots change: each send makes the map load them all again)
-            if (beacon3dOn) { val spots = beaconSpots(); if (spots != beaconsSent) try { beaconsSent = spots; style?.setStyleSourceProperty("dl-beacon3d", "models", beaconModels()) } catch (e: Throwable) { } }
+            if (beacon3dOn) { val spots = beaconSpots(); if (spots != beaconsSent) try { beaconsSent = spots; style?.setStyleSourceProperty("dl-beacon3d", "models", beaconModels()); mirrorBeacons() } catch (e: Throwable) { } }
         }
     }
 
@@ -3265,6 +3266,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             beacon3dOn = st.styleLayerExists("dl-beacon3d-l")
             if (beacon3dOn) st.getLayer("dl-beacon")?.visibility(Visibility.NONE)
         } catch (e: Throwable) { beacon3dOn = false; android.util.Log.w("MapBinding", "3D beacons: ${e.message}") }
+        mirrorBeacons()
         // speed bumps and raised tables on the active route, from the same OpenStreetMap data as the warnings
         addImg(st, "dl-bump", speedBumpBitmap())
         addS(st, GeoJsonSource.Builder("dl-bumps").featureCollection(keep("dl-bumps", FeatureCollection.fromFeatures(speedBumpFeats()))).build())
@@ -3539,6 +3541,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the real 3D model (Full 3D only); otherwise the 3D locator is drawn by locatorView over the map, see pushModel
         modelOn = false; modelAt = null
         if (modelWanted && !modelBroken && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) installModel(st)
+        mirrorCar()
         // (the road-name pill is roadView, see placeLocator)
         spriteName = null
         placeLocator()
@@ -5430,6 +5433,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     st.setStyleSourceProperty("dl-me-mb", "models", modelSourceValue(carUri("parts"), me ?: modelAt, meHeading))
                 }
             } catch (e: Throwable) { }
+            mirrorCar()
             try { pushModel(true) } catch (e: Throwable) { }
         }
     }
@@ -5937,6 +5941,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (modelOn) { val sc = modelScale(); (layer("dl-me-model-a") as? ModelLayer)?.modelScale(sc); (layer("dl-me-model-b") as? ModelLayer)?.modelScale(sc)
                 (layer("dl-me-glow-l") as? CircleLayer)?.circleRadius(modelGlowRadius()) }
         } catch (e: Exception) { }
+        mirrorCar()
         placeLocator()
     }
 
@@ -6921,6 +6926,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             for ((id, fc) in mirFc) m.data(id, fc.toJson())
             mirLayersSent = null; mirrorOverlays()
             m.weather(if (noEffects) null else weatherCode)
+            for ((kind, pts) in mirFurn) m.furniture(kind, pts, furnK(kind))
+            mirrorCar()
         } catch (e: Throwable) { }
     }
 
@@ -6936,10 +6943,59 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var mirLayersSent: String? = null
     /** A source's data, as given to this map: kept (for a second map shown later) and passed on. */
     private fun mirrorData(id: String, fc: FeatureCollection) {
+        FURN_KIND[id]?.let { kind -> mirrorFurn(kind, fc) }
         if (id in mirrorSkip) return
         mirFc[id] = fc
         val m = mirror ?: return
         try { m.data(id, fc.toJson()) } catch (e: Throwable) { }
+    }
+    /** The sources of the 3D street models, and what the second map calls them (it draws them in its own 3D layer). */
+    private val FURN_KIND = mapOf("dl-lamps" to "lamp", "dl-signals-m" to "signal", "dl-signals-near" to "signal-near",
+        "dl-cams-m" to "camera", "dl-avg-cams" to "camera-avg")
+    private val mirFurn = HashMap<String, DoubleArray>()
+    /** A kind's extra size factor: the traffic lights and cameras follow the size set in Settings (and are larger on the car screen). */
+    private fun furnK(kind: String) = if (kind == "lamp" || kind == "beacon") 1.0 else lightScale * carBoost
+    /** The 3D street models' points (latitude, longitude, bearing), kept and passed on. */
+    private fun mirrorFurn(kind: String, fc: FeatureCollection) {
+        val feats = fc.features() ?: emptyList()
+        val out = DoubleArray(feats.size * 3); var n = 0
+        for (f in feats) {
+            val pt = f.geometry() as? Point ?: continue
+            val b = try { f.getProperty("r")?.asJsonArray?.get(2)?.asDouble ?: 0.0 } catch (e: Throwable) { 0.0 }
+            out[n * 3] = pt.latitude(); out[n * 3 + 1] = pt.longitude(); out[n * 3 + 2] = b; n++
+        }
+        val pts = if (n * 3 == out.size) out else out.copyOf(n * 3)
+        mirFurn[kind] = pts
+        val m = mirror ?: return
+        try { m.furniture(kind, pts, furnK(kind)) } catch (e: Throwable) { }
+    }
+    /** The 3D beacons for the second map: a pole on each kerb, as [beaconModels] (none while the 3D beacons are off). */
+    private fun mirrorBeacons() {
+        val spots = if (beacon3dOn) beaconSpots().take(60) else emptyList()
+        val out = DoubleArray(spots.size * 6)
+        for ((i, spot) in spots.withIndex()) {
+            val (p, b) = spot
+            for ((k, turn) in listOf(90.0, -90.0).withIndex()) {
+                val at = Furniture.offset(p, b + turn, 5.0)
+                out[i * 6 + k * 3] = at.lat; out[i * 6 + k * 3 + 1] = at.lon; out[i * 6 + k * 3 + 2] = 0.0
+            }
+        }
+        mirFurn["beacon"] = out
+        val m = mirror ?: return
+        try { m.furniture("beacon", out, 1.0) } catch (e: Throwable) { }
+    }
+    /** The full 3D car or arrow for the second map (or none). */
+    private fun mirrorCar() {
+        val m = mirror ?: return
+        try {
+            if (!modelOn) { m.car(null, null, 0, false, 0.0, 0.0, 0.0); return }
+            val car = carLike
+            fun file(part: String) = if (carModel == "saloon" || carModel !in CAR_MODELS) "car_$part" else "car_${part}_$carModel"
+            val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); "own" -> "own" to "own"; else -> "arrow" to "disc" }
+            val col = try { android.graphics.Color.parseColor(modelColour) } catch (e: Exception) { -1 }
+            val tint = !modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)
+            m.car(a, b, col, tint, modelPxPerUnit(), if (modelGlow) 1.0 else if (car) 0.75 else 0.9, if (car) (if (modelGlow) 0.85 else 0.6) else 1.0)
+        } catch (e: Throwable) { }
     }
     /** For a source made with its data: the data, also kept for the second map. */
     private fun keep(id: String, fc: FeatureCollection): FeatureCollection { mirrorData(id, fc); return fc }
