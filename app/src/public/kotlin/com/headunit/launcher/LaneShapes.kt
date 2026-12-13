@@ -145,8 +145,15 @@ object LaneShapes {
         val roads = ArrayList<Chain>()
         val mainNodes = HashSet<Long>()
         val lanes = guessLanes(ways)
+        // only where lanes help: motorways and dual carriageways (each side mapped as a one-way road), their slip roads, and the roundabouts
+        // they meet (lanes on every road were too busy)
+        fun big(w: Way) = !w.point && !w.round && (w.highway.startsWith("motorway") || w.highway.endsWith("_link") ||
+            (w.highway in LANE_ROADS && w.oneway))
+        val bigNodes = HashSet<Long>()
+        for (w in ways) if (big(w)) { bigNodes += key(w.pts[0], w.pts[1]); bigNodes += key(w.pts[w.pts.size - 2], w.pts[w.pts.size - 1]) }
+        fun meetsBig(w: Way): Boolean { for (i in 0 until w.pts.size / 2) if (key(w.pts[2 * i], w.pts[2 * i + 1]) in bigNodes) return true; return false }
         ways.forEachIndexed { wi, w ->
-            if (w.point || !(w.highway in LANE_ROADS || w.round)) return@forEachIndexed
+            if (w.point || w.pts.size < 4 || !(big(w) || (w.round && meetsBig(w)))) return@forEachIndexed
             val l = linesFor(w.highway, lanes[wi], w.oneway, leftHand) ?: return@forEachIndexed
             if (w.pts.size < 4) return@forEachIndexed
             val link = w.highway.endsWith("_link")
@@ -509,22 +516,6 @@ object LaneShapes {
         out += mlayer("arrows", "line", JSONObject().put("line-color", white).put("line-width", paint(0.8)).put("line-opacity", mfade),
             JSONObject().put("line-join", "round").put("line-cap", "round"), "t")
         return out
-    }
-
-    /**
-     * A dashed line down the middle of two-way streets that have no lanes of their own here, from the map's own roads (no download), from
-     * zoom 16: to go under the lanes, which cover it where they are drawn.
-     */
-    fun centreLine(dark: Boolean): JSONObject {
-        fun a(vararg v: Any): JSONArray = JSONArray().apply { v.forEach { put(it) } }
-        val filter = a("all", a("match", a("get", "class"), a("primary", "secondary", "tertiary", "minor"), true, false),
-            a("==", a("coalesce", a("get", "oneway"), 0), 0), a("!=", a("coalesce", a("get", "ramp"), 0), 1),
-            a("!=", a("coalesce", a("get", "brunnel"), ""), "tunnel"), a("==", a("geometry-type"), "LineString"))
-        return JSONObject().put("id", "road-centre-line").put("type", "line").put("source", "omt").put("source-layer", "transportation").put("minzoom", 16)
-            .put("filter", filter).put("layout", JSONObject().put("line-join", "round"))
-            .put("paint", JSONObject().put("line-color", if (dark) "rgba(220,224,232,0.55)" else "rgba(255,255,255,0.95)")
-                .put("line-width", a("interpolate", a("exponential", 2), a("zoom"), 16, 0.7, 19, 2.4, 22, 19.0)).put("line-dasharray", a(6, 9))
-                .put("line-opacity", a("interpolate", a("linear"), a("zoom"), 16, 0, 16.5, 1)))
     }
 
     /** A point [d] metres along [pts] (clamped to it): lon, lat, and its direction east and north (a unit length, in metres). */

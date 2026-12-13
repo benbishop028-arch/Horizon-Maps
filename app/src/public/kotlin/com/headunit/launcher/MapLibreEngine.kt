@@ -431,8 +431,6 @@ object MapLibreEngine {
             // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads; then the roads on
             // bridges again, so one that crosses over a motorway is drawn over its lanes, and the lanes on bridges over those
             if (l.optString("id") == "building") {
-                // (a dashed line down the middle of two-way streets, under the lanes, which cover it where they're drawn)
-                out.put(LaneShapes.centreLine(dark))
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark)) out.put(x)
                 val bridges = ArrayList<JSONObject>()
                 for (k in 0 until out.length()) {

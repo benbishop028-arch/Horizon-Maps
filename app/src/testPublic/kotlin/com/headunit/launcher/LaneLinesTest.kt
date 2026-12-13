@@ -267,9 +267,17 @@ class LaneLinesTest {
 
     @Test fun roundaboutsGetLanesAndCrossingsAreSaved() {
         val ring = east(-0.5, 5, 10.0)
-        val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "residential", null, true, ring, round = true)), true)
-        assertTrue(p.isNotEmpty())
+        // (a roundabout on its own: no lanes; one a slip road comes off: its lanes)
+        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "residential", null, true, ring, round = true)), true).isEmpty())
+        val slip = LaneShapes.Way(2, "motorway_link", null, true, doubleArrayOf(-0.5, 50.999, ring[0], ring[1]))
+        val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "residential", null, true, ring, round = true), slip), true)
+        assertTrue(p.size >= 2)
         val back = LaneShapes.load(LaneShapes.save(listOf(LaneShapes.Way(-4, "_giveway", null, false, doubleArrayOf(-0.5, 51.0), ref = "forward"))))[0]
         assertTrue(back.point); assertEquals("forward", back.ref)
+    }
+
+    @Test fun twoWayRoadsGetNoLanes() {
+        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "primary", 4, false, north(51.0, 11, 10.0))), true).isEmpty())
+        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "trunk", 2, true, north(51.0, 11, 10.0))), true).isNotEmpty())
     }
 }
