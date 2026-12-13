@@ -561,11 +561,13 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, onStatus: (String) -> Unit) {
         val ctx = LocalContext.current
         // (on the main screen: the route, your arrow and the camera, as the app gives them to the Mapbox map)
         val navLayers = remember { arrayOfNulls<MapLibreNav>(1) }
-        val dusk = dark && (light?.getOrNull(MapLight.WARM) ?: 0f) > 0.5f
+        // (told by the screen, not worked out from the light: that only arrives a moment after the map opens, and the night colours were
+        // then kept at dusk)
+        val dusk = dark && duskLook
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
             MapView(ctx)
@@ -620,7 +622,7 @@ object MapLibreEngine {
             onDispose { nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
-        val styleJson = remember(style, trafficKey) { withScenery(style, dark, trafficKey, dusk) }
+        val styleJson = remember(style, trafficKey, dusk) { withScenery(style, dark, trafficKey, dusk) }
         // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing
         val lightShown = remember { arrayOf<FloatArray?>(null) }
         LaunchedEffect(light) {

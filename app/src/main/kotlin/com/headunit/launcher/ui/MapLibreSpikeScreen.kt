@@ -67,7 +67,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier) {
     val dusk = mode == MapLight.DUSK
     val style = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
-    MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map) { }
+    MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk) { }
 }
 
 /**
@@ -108,7 +108,7 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     var status by remember { mutableStateOf("") }
     // (the trees are drawn by the map's landmark layer, gathered round wherever the map is)
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark, light, trafficKey) { status = it }
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark, light, trafficKey, duskLook = dusk) { status = it }
         // (tap the box to fold the details away or bring them back; folded by default, as the details cover a lot of the map)
         var showDetails by remember { mutableStateOf(false) }
         Box(
