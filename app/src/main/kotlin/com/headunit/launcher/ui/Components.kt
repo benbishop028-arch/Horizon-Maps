@@ -222,7 +222,7 @@ fun Pill(
 }
 
 @Composable
-fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0) {
+fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0, hidden: Boolean = false) {
     val dens by androidx.compose.runtime.rememberUpdatedState(androidx.compose.ui.platform.LocalDensity.current.density)
     val tint = LocalVw.current.mapTint
     // (kept inside its own edges: the arrow picture laid over the map could hang over the top, which showed in the camera strip
@@ -276,11 +276,13 @@ fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0) {
                 })
             }
         },
-        update = { it.invalidateOutline() },
+        // (hidden: another map shows in its place. It keeps its size, so the camera it works out still fits the screen, but draws nothing)
+        update = { it.invalidateOutline(); it.visibility = if (hidden) android.view.View.INVISIBLE else android.view.View.VISIBLE },
         onRelease = { it.removeAllViews() },
     )
+    androidx.compose.runtime.DisposableEffect(hidden) { map.hideDrawing(hidden); onDispose { if (hidden) map.hideDrawing(false) } }
     // colour wash so the map matches the chosen look; touches pass straight through to the map
-    if (tint.alpha > 0f) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(cornerDp.dp)).background(tint))
+    if (tint.alpha > 0f && !hidden) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(cornerDp.dp)).background(tint))
     }
 }
 

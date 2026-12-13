@@ -1,0 +1,172 @@
+package com.headunit.launcher
+
+import android.graphics.Bitmap
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.Layer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+/**
+ * The driving layers on the MapLibre map (the route, the other routes, the driven stretch, a walk or track, the destination, the lane
+ * sign and your arrow), and its camera, as the app gives them to the Mapbox map ([MapBinding.mirror]). Everything runs on the main
+ * thread. The last of each is kept, so a new style (day to night) gets it all back.
+ */
+internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
+    private var st: Style? = null
+    private var route: List<LL> = emptyList(); private var alts: List<List<LL>> = emptyList()
+    private var done: List<LL> = emptyList()
+    private var track: List<LL> = emptyList(); private var trackFaint = false
+    private var dest: LL? = null
+    private var signAt: LL? = null; private var signBmp: Bitmap? = null
+    private var meAt: LL? = null; private var meH = 0.0
+    private var arrow: Bitmap? = null; private var arrowSize = 0.625
+    private var routeCol = "#2A7BE4"; private var caseCol = "#8AB6F0"
+    /** True while this class moves the camera, so the move isn't taken for a finger on the map. */
+    var byCode = false; private set
+
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    /** The map may only be touched on the main thread: a call from anywhere else is run there instead. */
+    private fun elsewhere(work: () -> Unit): Boolean {
+        if (android.os.Looper.myLooper() === android.os.Looper.getMainLooper()) return false
+        ui.post { try { work() } catch (e: Throwable) { } }; return true
+    }
+
+    private fun src(id: String): GeoJsonSource? = try { st?.getSourceAs<GeoJsonSource>(id) } catch (e: Throwable) { null }
+    private fun line(pts: List<LL>): Feature = Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) }))
+    private fun none(): FeatureCollection = FeatureCollection.fromFeatures(ArrayList<Feature>())
+    private fun widths(vararg zw: Pair<Double, Double>): Expression =
+        Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), *zw.map { Expression.stop(it.first, it.second) }.toTypedArray())
+
+    /** Adds the layers to a newly loaded style: the lines just under the 3D buildings (so buildings in front hide them), the rest on top. */
+    fun install(style: Style) {
+        st = style
+        try {
+            for (id in listOf("nav-alts", "nav-route", "nav-done", "nav-track", "nav-dest", "nav-sign")) style.addSource(GeoJsonSource(id))
+            // (your arrow is moved every frame: drawn the same frame it's set, so it never trails the camera)
+            style.addSource(GeoJsonSource("nav-me", GeoJsonOptions().withSynchronousUpdate(true)))
+            val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
+            fun low(l: Layer) { if (under != null) style.addLayerBelow(l, under) else style.addLayer(l) }
+            low(LineLayer("nav-alts-line", "nav-alts").withProperties(
+                PropertyFactory.lineColor("#8E9AA8"), PropertyFactory.lineOpacity(0.85f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(widths(10.0 to 3.0, 16.0 to 7.0, 19.0 to 18.0))))
+            low(LineLayer("nav-track-line", "nav-track").withProperties(
+                PropertyFactory.lineColor(routeCol), PropertyFactory.lineOpacity(if (trackFaint) 0.45f else 0.9f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+                PropertyFactory.lineWidth(widths(10.0 to 3.0, 16.0 to 6.0, 19.0 to 14.0))))
+            low(LineLayer("nav-route-casing", "nav-route").withProperties(
+                PropertyFactory.lineColor(caseCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(widths(10.0 to 6.5, 16.0 to 13.0, 19.0 to 30.0))))
+            low(LineLayer("nav-route-line", "nav-route").withProperties(
+                PropertyFactory.lineColor(routeCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(widths(10.0 to 4.0, 16.0 to 9.0, 19.0 to 22.0))))
+            low(LineLayer("nav-done-line", "nav-done").withProperties(
+                PropertyFactory.lineColor("#9AA0A6"), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(widths(10.0 to 4.5, 16.0 to 9.5, 19.0 to 23.0))))
+            style.addLayer(CircleLayer("nav-dest-dot", "nav-dest").withProperties(
+                PropertyFactory.circleRadius(10f), PropertyFactory.circleColor("#ff3b30"),
+                PropertyFactory.circleStrokeColor("#ffffff"), PropertyFactory.circleStrokeWidth(3f),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT)))
+            style.addLayer(SymbolLayer("nav-sign-l", "nav-sign").withProperties(
+                PropertyFactory.iconImage("nav-sign"), PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                    Expression.stop(13, 0.45), Expression.stop(16, 0.7), Expression.stop(18, 0.9)))))
+            style.addLayer(SymbolLayer("nav-me-arrow", "nav-me").withProperties(
+                PropertyFactory.iconImage("nav-arrow"), PropertyFactory.iconRotate(Expression.get("h")),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconSize(arrowSize.toFloat())))
+        } catch (e: Throwable) { MapLibreEngine.lastStatus = "driving layers: ${e.javaClass.simpleName}" }
+        arrow?.let { try { style.addImage("nav-arrow", it) } catch (e: Throwable) { } }
+        signBmp?.let { try { style.addImage("nav-sign", it) } catch (e: Throwable) { } }
+        pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); me(meAt, meH)
+    }
+
+    /** The style is being replaced: nothing is sent to it until the new one is installed. */
+    fun detach() { st = null }
+
+    override fun camera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double, padL: Double, padT: Double, padR: Double, padB: Double) {
+        if (elsewhere { camera(lat, lon, zoom, bearing, tilt, padL, padT, padR, padB) }) return
+        byCode = true
+        try {
+            map.cancelTransitions()
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom)
+                .bearing(bearing).tilt(tilt).padding(padL, padT, padR, padB).build()))
+        } catch (e: Throwable) { } finally { byCode = false }
+    }
+
+    override fun me(p: LL?, heading: Double) {
+        if (elsewhere { me(p, heading) }) return
+        meAt = p; meH = heading
+        val s = src("nav-me") ?: return
+        try {
+            if (p == null) s.setGeoJson(none())
+            else { val f = Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)); f.addNumberProperty("h", heading); s.setGeoJson(f) }
+        } catch (e: Throwable) { }
+    }
+
+    override fun route(main: List<LL>, alts: List<List<LL>>) {
+        if (elsewhere { route(main, alts) }) return
+        if (main === route && alts === this.alts) return
+        route = main; this.alts = alts; pushRoute()
+    }
+    private fun pushRoute() {
+        try {
+            src("nav-route")?.setGeoJson(if (route.size >= 2) FeatureCollection.fromFeature(line(route)) else none())
+            src("nav-alts")?.setGeoJson(FeatureCollection.fromFeatures(alts.filter { it.size >= 2 }.map { line(it) }))
+        } catch (e: Throwable) { }
+    }
+
+    override fun done(pts: List<LL>) { if (elsewhere { done(pts) }) return; if (pts === done) return; done = pts; pushDone() }
+    private fun pushDone() { try { src("nav-done")?.setGeoJson(if (done.size >= 2) FeatureCollection.fromFeature(line(done)) else none()) } catch (e: Throwable) { } }
+
+    override fun track(pts: List<LL>, faint: Boolean) {
+        if (elsewhere { track(pts, faint) }) return
+        track = pts
+        if (faint != trackFaint) { trackFaint = faint; try { st?.getLayer("nav-track-line")?.setProperties(PropertyFactory.lineOpacity(if (faint) 0.45f else 0.9f)) } catch (e: Throwable) { } }
+        pushTrack()
+    }
+    private fun pushTrack() { try { src("nav-track")?.setGeoJson(if (track.size >= 2) FeatureCollection.fromFeature(line(track)) else none()) } catch (e: Throwable) { } }
+
+    override fun dest(p: LL?) { if (elsewhere { dest(p) }) return; dest = p; pushDest() }
+    private fun pushDest() {
+        try { src("nav-dest")?.setGeoJson(dest?.let { FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))) } ?: none()) } catch (e: Throwable) { }
+    }
+
+    override fun laneSign(at: LL?, bmp: Bitmap?) {
+        if (elsewhere { laneSign(at, bmp) }) return
+        signAt = if (bmp != null) at else null
+        if (bmp != null && bmp !== signBmp) { signBmp = bmp; try { st?.addImage("nav-sign", bmp) } catch (e: Throwable) { } }
+        pushSign()
+    }
+    private fun pushSign() {
+        try { src("nav-sign")?.setGeoJson(signAt?.let { FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))) } ?: none()) } catch (e: Throwable) { }
+    }
+
+    override fun look(arrow: Bitmap?, arrowSize: Double, routeColour: String, casingColour: String) {
+        if (elsewhere { look(arrow, arrowSize, routeColour, casingColour) }) return
+        if (arrow != null && arrow !== this.arrow) { this.arrow = arrow; try { st?.addImage("nav-arrow", arrow) } catch (e: Throwable) { } }
+        this.arrowSize = arrowSize; routeCol = routeColour; caseCol = casingColour
+        val s = st ?: return
+        try {
+            s.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.iconSize(arrowSize.toFloat()))
+            s.getLayer("nav-route-line")?.setProperties(PropertyFactory.lineColor(routeColour))
+            s.getLayer("nav-track-line")?.setProperties(PropertyFactory.lineColor(routeColour))
+            s.getLayer("nav-route-casing")?.setProperties(PropertyFactory.lineColor(casingColour))
+        } catch (e: Throwable) { }
+    }
+}

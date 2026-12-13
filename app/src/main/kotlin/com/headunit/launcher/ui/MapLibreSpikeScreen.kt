@@ -36,6 +36,39 @@ object MapLibreTest {
     var open by mutableStateOf(false)
     /** The test map's light (Automatic, Day, Dawn, Dusk or Night), kept while the app runs, like the other test switches. */
     var light by mutableStateOf(MapLight.AUTO)
+    /** The MapLibre map shown on the main screen in Mapbox's place, while you drive. In memory only, like [open]. */
+    var drive by mutableStateOf(false)
+}
+
+/**
+ * The MapLibre map on the main screen, in Mapbox's place: it shows the camera, your arrow, the route, the destination and the lane
+ * sign the app gives the Mapbox map (which keeps working out the camera underneath, without drawing). The light follows the app's own
+ * day and night, with dawn and dusk from the real sun.
+ */
+@Composable
+fun MapLibreNavMap(engine: NavEngine, modifier: Modifier) {
+    val c = LocalVw.current
+    // (read once: the position changes all the time and this must not redraw with it; it only places the sun and the first view)
+    val start = remember { engine.fix?.pos }
+    val lat = start?.lat ?: 51.5074; val lon = start?.lon ?: -0.1278
+    val appDark = c.bg.luminance() < 0.4f
+    val choice = MapLibreTest.light
+    val moon = remember { engine.prefs.b(com.headunit.launcher.PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()) }
+    fun lightFor(m: String, now: Long) = MapLight.withRealLight(MapLight.look(m, moon), m, choice == MapLight.AUTO, lat, lon, now)
+    var mode by remember { mutableStateOf(MapLight.resolve(choice, appDark, lat, lon, System.currentTimeMillis())) }
+    var light by remember { mutableStateOf(lightFor(mode, System.currentTimeMillis())) }
+    androidx.compose.runtime.LaunchedEffect(choice, appDark) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val m = MapLight.resolve(choice, appDark, lat, lon, now)
+            mode = m; light = lightFor(m, now)
+            kotlinx.coroutines.delay(60_000L)
+        }
+    }
+    val dark = MapLight.darkMap(mode)
+    val style = remember(dark) { OsmStyle.json(dark) }
+    val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
+    MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map) { }
 }
 
 /**

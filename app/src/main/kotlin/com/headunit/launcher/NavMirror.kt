@@ -1,0 +1,23 @@
+package com.headunit.launcher
+
+/**
+ * A second map that shows what the main map is told while you drive: the camera, your arrow, the route, the driven stretch, the
+ * destination and the lane sign (the MapLibre map, while it is being tried in place of Mapbox). Every call comes on the main thread.
+ */
+interface NavMirror {
+    /** The camera, as the main map has it now (its zoom already matched to the second map's own drawing scale; padding in pixels). */
+    fun camera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double, padL: Double, padT: Double, padR: Double, padB: Double)
+    /** Your arrow (null: hidden), [heading] in degrees. Called every frame while you move. */
+    fun me(p: LL?, heading: Double)
+    /** The route being followed and the other routes on offer (empty: none). */
+    fun route(main: List<LL>, alts: List<List<LL>>)
+    /** The stretch already driven, in grey (empty: none). */
+    fun done(pts: List<LL>)
+    /** A walk, ride or recorded track (empty: none). */
+    fun track(pts: List<LL>, faint: Boolean)
+    fun dest(p: LL?)
+    /** The lane sign before a junction (null: none). */
+    fun laneSign(at: LL?, bmp: android.graphics.Bitmap?)
+    /** The arrow's picture and size, and the route's colour, as the main map draws them. */
+    fun look(arrow: android.graphics.Bitmap?, arrowSize: Double, routeColour: String, casingColour: String)
+}

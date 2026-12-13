@@ -240,6 +240,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             override fun onShoveEnd(detector: ShoveGestureDetector) { }
         })
         subs += mbMap.subscribeCameraChanged {
+            mirrorCam()
             // zooming across the level where the turn arrow appears or goes: put the route back together (or cut it for the arrow)
             if (turnCut != null && cutZoomOk() != cutActive) try { setLine(main) } catch (e: Exception) { }
             placeAltCards(false)
@@ -1036,15 +1037,25 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (key == signKey) return
         signKey = key
         main0.post {
+            if (style == null) {
+                // (no style yet on this map: the sign is still made for the second map, if one is showing)
+                if (mirror != null) try {
+                    if (at != null && lanes.isNotEmpty()) { val b = laneSignBitmap(lanes); signBmp = b; signAt = at; mirror?.laneSign(at, b) }
+                    else { signAt = null; mirror?.laneSign(null, null) }
+                } catch (e: Throwable) { }
+                return@post
+            }
             val st = style ?: return@post
             try {
                 if (at != null && lanes.isNotEmpty()) {
                     val b = laneSignBitmap(lanes)
                     signBmp = b; signAt = at
+                    mirror?.laneSign(at, b)
                     addImg(st, "dl-lanesign", b)
                     src("dl-lanesign")?.featureCollection(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)))))
                 } else {
                     signAt = null
+                    mirror?.laneSign(null, null)
                     src("dl-lanesign")?.featureCollection(FeatureCollection.fromFeatures(emptyList()))
                 }
             } catch (e: Throwable) { }
@@ -3513,6 +3524,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         hlStyled = false; pushHl()
         flatArrow = if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()
         addImg(st, "dl-arrow", flatArrow!!)
+        mirrorLook()
         addL(st, SymbolLayer("dl-me-arrow", "dl-me")
             .iconImage("dl-arrow").iconRotate(Expression.get("h"))
             .iconRotationAlignment(IconRotationAlignment.MAP).iconPitchAlignment(IconPitchAlignment.MAP)
@@ -4153,6 +4165,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.post {
             try {
                 trackPts = pts; trackFaint = faint; trackWalk = walk; trackBike = bike
+                mirror?.track(pts, faint)
                 src("dl-track")?.featureCollection(trackFeatures())
                 style?.let { st -> if (st.styleLayerExists("dl-track-line")) {
                     st.setStyleLayerProperty("dl-track-line", "line-opacity", Value.valueOf(if (faint) 0.45 else 0.9))
@@ -4535,6 +4548,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun withShift(pts: List<LL>): Pair<List<LL>, IntArray?> = MapRouteGeometry.spliceShift(pts, routeShift)
 
     private fun setLine(pts0: List<LL>) {
+        mirror?.route(pts0, alts)
         val s = src("dl-route") ?: return
         val (pts, origIdx) = withShift(pts0)
         try { src("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
@@ -6086,6 +6100,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The driven stretch of the route (a short trail behind the car), drawn in grey. */
     fun setDone(pts: List<LL>) {
+        mirrorDone = pts; mirror?.done(pts)
         val s = src("dl-done") ?: return
         if (pts.size < 2) { if (!doneEmpty) { s.featureCollection(empty()); doneEmpty = true }; return }
         doneEmpty = false
@@ -6098,7 +6113,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // they were for the first stretch, so lights further along never appeared)
         pushSignals()
     }
-    fun setDest(p: LL?) { dest = p; pushDest(); pushFlags(); if (p == null) setStopPins(emptyList()) }
+    fun setDest(p: LL?) { dest = p; mirror?.dest(p); pushDest(); pushFlags(); if (p == null) setStopPins(emptyList()) }
 
     // ---- 3D flags: a tall flag at the destination (and smaller ones at your stops) standing above the buildings ----
     private var flagsOn = true
@@ -6254,6 +6269,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var meShownFlat = false
 
     private fun pushMe() {
+        mirror?.me(me, meHeading)
         pushModel(false)
         updateClear(false)
         try { pushBeam() } catch (e: Throwable) { }
@@ -6333,6 +6349,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mapView.camera.cancelAllAnimators()
             mbMap.setCamera(CameraOptions.Builder().center(Point.fromLngLat(c.lon, c.lat)).pitch(tilt).zoom(zoom).bearing(bearing).padding(edge(pd)).build())
         } catch (e: Throwable) { }
+        mirrorCam()
         placeLocator()
     }
 
@@ -6797,6 +6814,78 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Current camera, as (lat, lon, bearing, tilt, zoom, topPadFraction, leftPadFraction). */
+    // ---- the second map (MapLibre, while it is tried in place of this one) ----
+    /**
+     * A second map shown in this one's place: it is told everything this one is (camera, arrow, route, destination, lane sign). This
+     * map keeps working out the camera underneath, without drawing (see [hideDrawing]).
+     */
+    var mirror: NavMirror? = null
+        set(v) { field = v; mirrorCamLast[0] = Double.NaN; if (v != null) main0.post { replayMirror() } }
+    private val mirrorCamLast = DoubleArray(9) { Double.NaN }
+    private var mirrorEcho = false
+    private var mirrorDone: List<LL> = emptyList()
+    /** This map is drawn at a lower resolution than the screen's, so it shows more at the same zoom: the second map is zoomed out to match. */
+    private val mirrorZoomShift: Double by lazy {
+        try { Math.log(pixelRatioUsed.toDouble() / ctx.resources.displayMetrics.density.toDouble()) / Math.log(2.0) } catch (e: Throwable) { 0.0 }
+    }
+
+    private fun mirrorCam() {
+        val m = mirror ?: return
+        if (mirrorEcho) return
+        try {
+            val cs = mbMap.cameraState; val c = cs.center; val pd = cs.padding
+            val z = cs.zoom + mirrorZoomShift
+            val v = mirrorCamLast
+            if (v[0] == c.latitude() && v[1] == c.longitude() && v[2] == z && v[3] == cs.bearing && v[4] == cs.pitch &&
+                v[5] == pd.left && v[6] == pd.top && v[7] == pd.right && v[8] == pd.bottom) return
+            v[0] = c.latitude(); v[1] = c.longitude(); v[2] = z; v[3] = cs.bearing; v[4] = cs.pitch; v[5] = pd.left; v[6] = pd.top; v[7] = pd.right; v[8] = pd.bottom
+            m.camera(v[0], v[1], z, cs.bearing, cs.pitch, pd.left, pd.top, pd.right, pd.bottom)
+        } catch (e: Throwable) { }
+    }
+
+    /** The second map was moved by hand: this one goes to the same place (without sending it back), so the next move starts from there. */
+    fun cameraFromMirror(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double) {
+        mirrorEcho = true
+        try {
+            mbMap.setCamera(CameraOptions.Builder().center(Point.fromLngLat(lon, lat)).zoom(zoom - mirrorZoomShift).bearing(bearing).pitch(tilt).build())
+            tiltNow = tilt
+            // (remembered as already sent, for the camera event that may still come)
+            val cs = mbMap.cameraState; val c = cs.center; val pd = cs.padding; val v = mirrorCamLast
+            v[0] = c.latitude(); v[1] = c.longitude(); v[2] = cs.zoom + mirrorZoomShift; v[3] = cs.bearing; v[4] = cs.pitch; v[5] = pd.left; v[6] = pd.top; v[7] = pd.right; v[8] = pd.bottom
+        } catch (e: Throwable) { } finally { mirrorEcho = false }
+    }
+
+    private fun mirrorLook() {
+        val m = mirror ?: return
+        try {
+            val day = !nightStyle; val im = theme == "immersive"; val own = customRouteCol()
+            val route = own ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
+                else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF"
+            val case = if (richRoute && own == null) routeCaseRich(day)
+                else if (day) (if (ownLookMap() && hzFamily() && own == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"
+            val arrow = flatArrow ?: (if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()).also { flatArrow = it }
+            m.look(arrow, (if (im) 0.25 else 0.625) * arrowScale, route, case)
+        } catch (e: Throwable) { }
+    }
+
+    private fun replayMirror() {
+        val m = mirror ?: return
+        try {
+            mirrorLook()
+            m.route(main, alts); m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
+            m.laneSign(signAt, signBmp); m.me(me, meHeading)
+            mirrorCamLast[0] = Double.NaN; mirrorCam()
+        } catch (e: Throwable) { }
+    }
+
+    /**
+     * While the second map shows in this one's place, this one stops drawing (it is hidden, and asked for very few frames) but keeps its
+     * size, so the camera it works out (following you, the route overview) still fits the screen.
+     */
+    fun hideDrawing(hidden: Boolean) {
+        try { mapView.setMaximumFps(if (hidden) 2 else 60) } catch (e: Throwable) { }
+    }
+
     fun cameraNow(): DoubleArray? {
         val c = try { mbMap.cameraState } catch (e: Throwable) { return null }
         val t = c.center

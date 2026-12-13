@@ -384,6 +384,8 @@ object MapLibreEngine {
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
     @Volatile private var refreshHook: (() -> Unit)? = null
     fun libraryChanged() { refreshHook?.invoke() }
+    /** Set by the map on the main screen: a two-finger tilt started (false) or ended (true). */
+    @Volatile private var gestureHook: ((Boolean) -> Unit)? = null
 
     /** Light direction for the 3D buildings, the same numbers the style's light uses (radial, azimuth, polar), shared with the landmark drawing. */
     const val LIGHT_AZIMUTH = 215.0
@@ -492,8 +494,10 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, onStatus: (String) -> Unit) {
         val ctx = LocalContext.current
+        // (on the main screen: the route, your arrow and the camera, as the app gives them to the Mapbox map)
+        val navLayers = remember { arrayOfNulls<MapLibreNav>(1) }
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
             MapView(ctx)
@@ -545,7 +549,7 @@ object MapLibreEngine {
                 }
             }
             lifecycle.addObserver(obs)
-            onDispose { tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
+            onDispose { nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
         val styleJson = remember(style, trafficKey) { withScenery(style, dark, trafficKey) }
@@ -564,6 +568,7 @@ object MapLibreEngine {
         fun loadStyle(map: MapLibreMap, json: String, dk: Boolean) {
             if (styleShown[0] != null) { pinsSet = ""; smallOn = true; numsOn = true }
             styleShown[0] = json
+            navLayers[0]?.detach()
             map.setStyle(Style.Builder().fromJson(json)) { st ->
                 if (styleShown[0] != json) return@setStyle
                 // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
@@ -583,6 +588,7 @@ object MapLibreEngine {
                         lastStatus += "; landmarks in the map"; overlay.layerState = "added"
                     }
                 } catch (e: Throwable) { lastStatus += "; landmark layer failed: ${e.javaClass.simpleName}"; overlay.layerState = "failed: ${e.javaClass.simpleName}" }
+                navLayers[0]?.install(st)
                 val t = map.cameraPosition.target
                 try { lastStatus += "; " + hideUnderLandmarks(ctx, st, t?.latitude ?: lat, t?.longitude ?: lon, true) } catch (e: Throwable) { lastStatus += "; hiding buildings failed: ${e.javaClass.simpleName}" }
                 try { lastStatus += "; " + addPins(ctx, st, dk) } catch (e: Throwable) { lastStatus += "; pins failed: ${e.javaClass.simpleName}" }
@@ -626,13 +632,14 @@ object MapLibreEngine {
                                 val dy = y - lastY
                                 // a tilt is both fingers moving the same way up or down, with the gap between them staying about the same
                                 if (Math.abs(dy) > 2f && Math.abs(dist - lastDist) < Math.abs(dy)) {
+                                    if (!tilting) gestureHook?.invoke(false)
                                     tilting = true
                                     tiltNow = (tiltNow - dy * 0.12).coerceIn(0.0, 80.0)
                                     tiltTo(map, tiltNow)
                                 }
                                 lastY = y; lastDist = dist
                             }
-                            android.view.MotionEvent.ACTION_POINTER_UP, android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> tilting = false
+                            android.view.MotionEvent.ACTION_POINTER_UP, android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { if (tilting) gestureHook?.invoke(true); tilting = false }
                         }
                     } catch (t: Throwable) { }
                     return super.dispatchTouchEvent(e)
@@ -712,13 +719,33 @@ object MapLibreEngine {
                     }
                     lanes(false)
                     // (for the status box: how many lane pieces the map is drawing in view)
-                    later(1200L) { if (map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road", "lanes-0-road-bridge", "lanes-1-road-bridge").size }
-                    later(1100L) { onStatus(line()) }
+                    later(1200L) { if (nav == null && map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road", "lanes-0-road-bridge", "lanes-1-road-bridge").size }
+                    later(1100L) { if (nav == null) onStatus(line()) }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
                     override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { noteFrame(frameEncodingTime + frameRenderingTime); follow() }
                 })
-                loadStyle(map, newest[0] as String, newest[1] as Boolean)
+                if (nav != null) {
+                    val nl = MapLibreNav(map)
+                    navLayers[0] = nl
+                    // a finger on the map (drag, pinch, twist, tilt) stops the follow camera, as on the Mapbox map; once it lets go, the
+                    // Mapbox map is moved to the same place, so the app's next move (the zoom buttons, back to you) starts from there
+                    var byHand = false
+                    fun handDone() {
+                        if (!byHand) return
+                        byHand = false
+                        val cp = map.cameraPosition; val t = cp.target ?: return
+                        nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
+                    }
+                    gestureHook = { end -> if (end) main.postDelayed({ handDone() }, 300L) else { byHand = true; nav.onUserGesture?.invoke() } }
+                    map.addOnCameraMoveStartedListener { reason ->
+                        if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !nl.byCode) { byHand = true; nav.onUserGesture?.invoke() }
+                    }
+                    map.addOnCameraIdleListener { handDone() }
+                    map.addOnMapLongClickListener { p -> nav.onLongPress?.invoke(LL(p.latitude, p.longitude)); true }
+                    loadStyle(map, newest[0] as String, newest[1] as Boolean)
+                    nav.mirror = nl
+                } else loadStyle(map, newest[0] as String, newest[1] as Boolean)
             }
             box
         }, modifier = modifier, update = { })
@@ -734,7 +761,7 @@ object MapLibreEngine {
                 }
             }
             cho.postFrameCallback(cb)
-            try { while (true) { kotlinx.coroutines.delay(1000); onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
+            try { while (true) { kotlinx.coroutines.delay(1000); if (nav == null) onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
         }
         DisposableEffect(Unit) {
             switchHook = {

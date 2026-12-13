@@ -435,7 +435,11 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 } else {
                     // (in full screen the map reaches right up round the camera, while the cards and buttons stay clear of it, GitHub)
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
-                    MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed))
+                    // (the MapLibre map tried in Mapbox's place: Mapbox keeps working out the camera underneath without drawing)
+                    if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN) {
+                        MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
+                        MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed))
+                    } else MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed))
                     // at night in 3D, stars and the real moon phase in the sky above the horizon
                     if (c.dark && engine.tilt3d && !sat && !engine.daylightOutside && prefs.b(PreferenceKeys.NIGHTSKY, true))
                         // (stretched up behind the camera notch with the map: it used to start under it, a hard edge across the top)
