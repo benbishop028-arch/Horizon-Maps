@@ -5846,7 +5846,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (roadView.visibility != android.view.View.VISIBLE) roadView.visibility = android.view.View.VISIBLE
         }
         // (the real 3D model is drawn by this map itself: while the second map shows, its flat arrow stands in)
-        if (modelOn) { gone(v); moveModel(); mirrorArrow(true); return }
+        // (the second map draws the same 3D model now, so its flat arrow is hidden too; your own model it can't draw: it shows the arrow)
+        if (modelOn) { gone(v); moveModel(); mirrorArrow(false); return }
         if (locatorStyle == "flat" || bmp == null) { gone(v); mirrorArrow(true); return }
         mirrorArrow(false)
         // the same size the map gave the picture before: its pixels times the icon size
