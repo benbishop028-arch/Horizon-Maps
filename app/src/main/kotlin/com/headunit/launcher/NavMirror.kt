@@ -22,6 +22,17 @@ interface NavMirror {
     fun flags(dest: LL?, stops: List<LL>)
     /** Whether the flat arrow shows (false: the 3D car or arrow picture laid over the map takes its place). */
     fun arrowShown(on: Boolean)
-    /** The arrow's picture and size, and the route's colour, as the main map draws them. */
-    fun look(arrow: android.graphics.Bitmap?, arrowSize: Double, routeColour: String, casingColour: String)
+    /** The arrow's picture and size, and the route's colour and shape, as the main map draws them. */
+    fun look(arrow: android.graphics.Bitmap?, arrowSize: Double, routeColour: String, casingColour: String, route: RouteLook)
 }
+
+/**
+ * How the route is drawn: its width at each zoom ([stops], zoom to width, already at the second map's scale), the line, edge and glow as
+ * parts of that, the glow's strength (none on the light map), the chevrons along it, and the driven part's colours.
+ */
+class RouteLook(
+    val stops: List<Pair<Double, Double>>, val lineK: Double, val casingK: Double, val casingOpacity: Double,
+    val glowK: Double, val glowOpacity: Double, val glow: Boolean,
+    val chevron: android.graphics.Bitmap?, val chevrons: Boolean,
+    val doneCasing: String, val doneLine: String,
+)

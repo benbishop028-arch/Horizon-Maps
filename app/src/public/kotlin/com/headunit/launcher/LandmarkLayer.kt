@@ -226,7 +226,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     }
 
     /** The map's camera as of its last frame (written on the main thread, read on the drawing thread). */
-    private class Cam(val lat: Double, val lon: Double, val zoom: Double, val bearing: Double, val tilt: Double)
+    /** The map's camera; [padX] and [padY] are how far its padding moves the middle of the view, as parts of the view's width and height. */
+    private class Cam(val lat: Double, val lon: Double, val zoom: Double, val bearing: Double, val tilt: Double, val padX: Double = 0.0, val padY: Double = 0.0)
     @Volatile private var cam: Cam? = null
 
     private val models = CopyOnWriteArrayList<Model>()
@@ -425,8 +426,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         haze[0] = lk[MapLight.HAZE]; haze[1] = lk[MapLight.HAZE + 1]; haze[2] = lk[MapLight.HAZE + 2]
     }
 
-    fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double) {
-        cam = Cam(lat, lon, zoom, bearing, tilt)
+    /** [pad]: the camera's padding (left, top, right, bottom) in pixels, which moves the middle of the view (the map on the main screen keeps your arrow low). */
+    fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double, pad: DoubleArray? = null) {
+        val w = viewWidthPx.toDouble(); val h = viewHeightPx.toDouble()
+        val px = if (pad != null && pad.size >= 4 && w > 0) (pad[0] - pad[2]) / w else 0.0
+        val py = if (pad != null && pad.size >= 4 && h > 0) (pad[1] - pad[3]) / h else 0.0
+        cam = Cam(lat, lon, zoom, bearing, tilt, px, py)
         if (showBuildings) { buildings.update(lat, lon, zoom); farBuildings.update(lat, lon, zoom, bearing, tilt) }
         ensureNear(lat, lon, zoom)
         ensureTrees(lat, lon, zoom, bearing, tilt)
@@ -2095,9 +2100,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     }
 
     /** Our own camera maths (the map's, as in mapbox-gl-js), camera-centred, in points; used until MapLibre's projection checks out, and to check it. */
-    private fun ownMatrix(wp: Double, hp: Double, fov: Double, tilt: Double, bearing: Double) {
+    private fun ownMatrix(wp: Double, hp: Double, fov: Double, tilt: Double, bearing: Double, padX: Double = 0.0, padY: Double = 0.0) {
         val camDist = 0.5 * hp / Math.tan(fov / 2)
         Matrix.perspectiveM(vp, 0, Math.toDegrees(fov).toFloat(), (wp / hp).toFloat(), (hp / 50).toFloat(), (camDist * 12).toFloat())
+        // the middle of the view moved by the camera's padding, as MapLibre does it (without this, with your arrow kept low on the
+        // main screen, the buildings slid against the roads as the map moved)
+        vp[8] = (-padX).toFloat(); vp[9] = padY.toFloat()
         Matrix.scaleM(vp, 0, 1f, -1f, 1f)
         Matrix.translateM(vp, 0, 0f, 0f, -camDist.toFloat())
         Matrix.rotateM(vp, 0, tilt.toFloat(), 1f, 0f, 0f)
@@ -2177,7 +2185,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val cx = (clon + 180.0) / 360.0
         val cy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(clat) / 2)) / (2 * Math.PI)
         val tilt = c?.tilt ?: p[6]; val bearing = c?.bearing ?: 0.0
-        ownMatrix(wp, hp, fov, tilt, bearing)
+        ownMatrix(wp, hp, fov, tilt, bearing, c?.padX ?: 0.0, c?.padY ?: 0.0)
         for (i in 0 until 16) P[i] = p[8 + i]
 
         // check MapLibre's projection against ours (both from this frame's centre; ours uses the camera's tilt and bearing as last seen, so only

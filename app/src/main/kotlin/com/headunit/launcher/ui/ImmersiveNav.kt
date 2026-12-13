@@ -1290,8 +1290,8 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                 // is on leaves it as it is
                 val theme = p.s(PreferenceKeys.THEME, "auto")
                 // (Dusk too, #559: with it picked, Auto showed as the one chosen)
-                val seg = when (theme) { "day" -> 1; "night" -> 2; "dusk" -> 3; else -> 0 }
-                Segments(listOf(L.t("Auto"), L.t("Day"), L.t("Night"), L.t("Dusk")), seg) { i -> if (i != seg) p.put(PreferenceKeys.THEME, listOf("auto", "day", "night", "dusk")[i]) }
+                val seg = when (theme) { "day" -> 1; "night" -> 2; "dusk" -> 3; "dawn" -> 4; else -> 0 }
+                Segments(listOf(L.t("Auto"), L.t("Day"), L.t("Night"), L.t("Dusk"), L.t("Dawn")), seg) { i -> if (i != seg) p.put(PreferenceKeys.THEME, listOf("auto", "day", "night", "dusk", "dawn")[i]) }
                 // the map's brightness, for whichever of day and night is showing (the same settings as in Light & 3D: set each once and
                 // the map changes with the time of day, mjdshibly #236). Only on Mapbox's own map, whose light the app sets
                 if (!sat && engine.map.lightsAdjustable) MapBrightRow(p, c.dark)

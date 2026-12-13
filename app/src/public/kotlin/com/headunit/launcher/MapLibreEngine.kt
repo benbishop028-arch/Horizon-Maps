@@ -688,7 +688,7 @@ object MapLibreEngine {
                 val follow = {
                     val cp = map.cameraPosition; val t = cp.target
                     overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width
-                    if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
+                    if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt, cp.padding)
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                     // (house numbers and minor places only close in and not tilted far over: tilted, the distant tiles filled the screen
                     // with them; only switched when the state changes)

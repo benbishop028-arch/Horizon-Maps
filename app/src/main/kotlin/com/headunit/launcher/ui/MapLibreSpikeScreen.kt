@@ -47,21 +47,18 @@ object MapLibreTest {
  */
 @Composable
 fun MapLibreNavMap(engine: NavEngine, modifier: Modifier) {
-    val c = LocalVw.current
     // (read once: the position changes all the time and this must not redraw with it; it only places the sun and the first view)
     val start = remember { engine.fix?.pos }
     val lat = start?.lat ?: 51.5074; val lon = start?.lon ?: -0.1278
-    val appDark = c.bg.luminance() < 0.4f
-    val choice = MapLibreTest.light
+    // the light is the one the app gives the Mapbox map (Day, Dawn, Dusk or Night from Map options, or Automatic's own choice), from
+    // where the sun (at night the moon) really is; with Automatic the sun's real height too. Worked out again once a minute as the sun moves
+    val mode = when (engine.map.lightShown.value) { "day" -> MapLight.DAY; "dawn" -> MapLight.DAWN; "dusk" -> MapLight.DUSK; else -> MapLight.NIGHT }
     val moon = remember { engine.prefs.b(com.headunit.launcher.PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()) }
-    fun lightFor(m: String, now: Long) = MapLight.withRealLight(MapLight.look(m, moon), m, choice == MapLight.AUTO, lat, lon, now)
-    var mode by remember { mutableStateOf(MapLight.resolve(choice, appDark, lat, lon, System.currentTimeMillis())) }
-    var light by remember { mutableStateOf(lightFor(mode, System.currentTimeMillis())) }
-    androidx.compose.runtime.LaunchedEffect(choice, appDark) {
+    var light by remember { mutableStateOf<FloatArray?>(null) }
+    androidx.compose.runtime.LaunchedEffect(mode) {
         while (true) {
-            val now = System.currentTimeMillis()
-            val m = MapLight.resolve(choice, appDark, lat, lon, now)
-            mode = m; light = lightFor(m, now)
+            val auto = engine.prefs.s(com.headunit.launcher.PreferenceKeys.THEME, "auto").let { it != "day" && it != "night" && it != "dusk" && it != "dawn" }
+            light = MapLight.withRealLight(MapLight.look(mode, moon), mode, auto, lat, lon, System.currentTimeMillis())
             kotlinx.coroutines.delay(60_000L)
         }
     }

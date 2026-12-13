@@ -38,6 +38,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private var arrowOn = true
     private var arrow: Bitmap? = null; private var arrowSize = 0.625
     private var routeCol = "#2A7BE4"; private var caseCol = "#8AB6F0"
+    private var rl = RouteLook(listOf(10.0 to 3.0, 13.0 to 6.5, 15.0 to 10.0, 17.0 to 16.0, 19.0 to 24.0), 0.85, 1.25, 0.92, 1.3, 0.4, true, null, true, "#C3C8D8", "#8C92AC")
     /** True while this class moves the camera, so the move isn't taken for a finger on the map. */
     var byCode = false; private set
 
@@ -51,6 +52,9 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private fun src(id: String): GeoJsonSource? = try { st?.getSourceAs<GeoJsonSource>(id) } catch (e: Throwable) { null }
     private fun line(pts: List<LL>): Feature = Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) }))
     private fun none(): FeatureCollection = FeatureCollection.fromFeatures(ArrayList<Feature>())
+    /** The route's width at each zoom, times [k] (the line, its edge and the glow are all sized from it, as on the Mapbox map). */
+    private fun routeW(k: Double): Expression =
+        Expression.interpolate(Expression.exponential(1.7f), Expression.zoom(), *rl.stops.map { Expression.stop(it.first, it.second * k) }.toTypedArray())
     private fun widths(vararg zw: Pair<Double, Double>): Expression =
         Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), *zw.map { Expression.stop(it.first, it.second) }.toTypedArray())
 
@@ -71,15 +75,32 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 PropertyFactory.lineColor(routeCol), PropertyFactory.lineOpacity(if (trackFaint) 0.45f else 0.9f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
                 PropertyFactory.lineWidth(widths(10.0 to 3.0, 16.0 to 6.0, 19.0 to 14.0))))
+            // the wide blurred glow under the route (none on the light map: it is one of the most expensive things to draw)
+            low(LineLayer("nav-route-glow", "nav-route").withProperties(
+                PropertyFactory.lineColor(routeCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(routeW(rl.glowK)), PropertyFactory.lineBlur(4f), PropertyFactory.lineOpacity(rl.glowOpacity.toFloat()),
+                PropertyFactory.visibility(if (rl.glow) Property.VISIBLE else Property.NONE)))
             low(LineLayer("nav-route-casing", "nav-route").withProperties(
                 PropertyFactory.lineColor(caseCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                PropertyFactory.lineWidth(widths(10.0 to 6.5, 16.0 to 13.0, 19.0 to 30.0))))
+                PropertyFactory.lineWidth(routeW(rl.casingK)), PropertyFactory.lineOpacity(rl.casingOpacity.toFloat())))
             low(LineLayer("nav-route-line", "nav-route").withProperties(
                 PropertyFactory.lineColor(routeCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                PropertyFactory.lineWidth(widths(10.0 to 4.0, 16.0 to 9.0, 19.0 to 22.0))))
+                PropertyFactory.lineWidth(routeW(rl.lineK))))
+            // small direction chevrons along the route line (only close in, where they help)
+            low(SymbolLayer("nav-route-chev", "nav-route").withProperties(
+                PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.iconImage("nav-chev"), PropertyFactory.symbolSpacing(110f),
+                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                PropertyFactory.iconOpacity(0.75f),
+                PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(15, 0.28), Expression.stop(18, 0.5), Expression.stop(20, 0.7))),
+                PropertyFactory.visibility(if (rl.chevrons) Property.VISIBLE else Property.NONE)).also { it.minZoom = 15f })
+            // the part already driven turns grey, drawn over the blue
+            low(LineLayer("nav-done-casing", "nav-done").withProperties(
+                PropertyFactory.lineColor(rl.doneCasing), PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(routeW(rl.casingK)), PropertyFactory.lineOpacity(0.9f)))
             low(LineLayer("nav-done-line", "nav-done").withProperties(
-                PropertyFactory.lineColor("#9AA0A6"), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                PropertyFactory.lineWidth(widths(10.0 to 4.5, 16.0 to 9.5, 19.0 to 23.0))))
+                PropertyFactory.lineColor(rl.doneLine), PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(routeW(rl.lineK))))
             // the 3D flags (destination red, stops amber), standing among the buildings
             low(FillExtrusionLayer("nav-flags-3d", "nav-flags").withProperties(
                 PropertyFactory.fillExtrusionColor(Expression.raw("[\"case\",[\"==\",[\"get\",\"part\"],\"pole\"],\"#F2F4F8\",[\"==\",[\"get\",\"kind\"],\"stop\"],\"#FFB020\",\"#FF3B30\"]")),
@@ -101,6 +122,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 PropertyFactory.visibility(if (arrowOn) Property.VISIBLE else Property.NONE)))
         } catch (e: Throwable) { MapLibreEngine.lastStatus = "driving layers: ${e.javaClass.simpleName}" }
         arrow?.let { try { style.addImage("nav-arrow", it) } catch (e: Throwable) { } }
+        rl.chevron?.let { try { style.addImage("nav-chev", it) } catch (e: Throwable) { } }
         signBmp?.let { try { style.addImage("nav-sign", it) } catch (e: Throwable) { } }
         pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH)
     }
@@ -214,16 +236,24 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         } catch (e: Throwable) { null }
     }
 
-    override fun look(arrow: Bitmap?, arrowSize: Double, routeColour: String, casingColour: String) {
-        if (elsewhere { look(arrow, arrowSize, routeColour, casingColour) }) return
+    override fun look(arrow: Bitmap?, arrowSize: Double, routeColour: String, casingColour: String, route: RouteLook) {
+        if (elsewhere { look(arrow, arrowSize, routeColour, casingColour, route) }) return
+        if (route.chevron != null && route.chevron !== rl.chevron) try { st?.addImage("nav-chev", route.chevron) } catch (e: Throwable) { }
+        rl = route
         if (arrow != null && arrow !== this.arrow) { this.arrow = arrow; try { st?.addImage("nav-arrow", arrow) } catch (e: Throwable) { } }
         this.arrowSize = arrowSize; routeCol = routeColour; caseCol = casingColour
         val s = st ?: return
         try {
             s.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.iconSize(arrowSize.toFloat()))
-            s.getLayer("nav-route-line")?.setProperties(PropertyFactory.lineColor(routeColour))
+            s.getLayer("nav-route-line")?.setProperties(PropertyFactory.lineColor(routeColour), PropertyFactory.lineWidth(routeW(route.lineK)))
+            s.getLayer("nav-route-glow")?.setProperties(PropertyFactory.lineColor(routeColour), PropertyFactory.lineWidth(routeW(route.glowK)),
+                PropertyFactory.lineOpacity(route.glowOpacity.toFloat()), PropertyFactory.visibility(if (route.glow) Property.VISIBLE else Property.NONE))
+            s.getLayer("nav-route-chev")?.setProperties(PropertyFactory.visibility(if (route.chevrons) Property.VISIBLE else Property.NONE))
+            s.getLayer("nav-done-casing")?.setProperties(PropertyFactory.lineColor(route.doneCasing), PropertyFactory.lineWidth(routeW(route.casingK)))
+            s.getLayer("nav-done-line")?.setProperties(PropertyFactory.lineColor(route.doneLine), PropertyFactory.lineWidth(routeW(route.lineK)))
             s.getLayer("nav-track-line")?.setProperties(PropertyFactory.lineColor(routeColour))
-            s.getLayer("nav-route-casing")?.setProperties(PropertyFactory.lineColor(casingColour))
+            s.getLayer("nav-route-casing")?.setProperties(PropertyFactory.lineColor(casingColour), PropertyFactory.lineWidth(routeW(route.casingK)),
+                PropertyFactory.lineOpacity(route.casingOpacity.toFloat()))
         } catch (e: Throwable) { }
     }
 }

@@ -493,6 +493,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Standard's light: "day", "dawn", "dusk" or "night". Changing it fades smoothly, without reloading the map. */
     private var lightPreset = "night"
+    /** The light the map shows now (day, dawn, dusk or night), for the MapLibre map shown in this one's place. */
+    val lightShown = androidx.compose.runtime.mutableStateOf("night")
 
     /** The light the app wants now, and one forced for a while by the settings' map preview (Day / Night) to show the look. */
     private var realLight = "night"
@@ -514,6 +516,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (p == lightPreset) return
         val wasDusk = lightPreset == "dusk" || lightPreset == "dawn"
         lightPreset = p
+        lightShown.value = p
         // (TomTom's map has its own dusk colours: painted again as dusk starts or ends)
         if (isTomTomMap() && style != null && wasDusk != (p == "dusk" || p == "dawn")) main0.post { reinstall() }
         setBase("lightPreset", Value.valueOf(satLight(p)))
@@ -5907,6 +5910,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setRouteArrows(on: Boolean) {
         chevOn = on
         try { layer("dl-route-chev")?.visibility(vis(on)) } catch (e: Exception) { }
+        mirrorLook()
     }
 
     /** The arrow's size as set, before [pipShrink]. */
@@ -6068,6 +6072,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Recolours your route straight away when its colour is picked in Settings (#623). */
     fun setRouteColour() {
+        main0.post { mirrorLook() }
         main0.post {
             try {
                 val st = style ?: return@post
@@ -6867,11 +6872,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val case = if (richRoute && own == null) routeCaseRich(day)
                 else if (day) (if (ownLookMap() && hzFamily() && own == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"
             val arrow = flatArrow ?: (if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()).also { flatArrow = it }
-            m.look(arrow, (if (im) 0.25 else 0.625) * arrowScale, route, case)
+            // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
+            val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density
+            val look = RouteLook(routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() },
+                lineK = if (im) 1.0 else 0.85, casingK = if (im) 1.5 else 1.25, casingOpacity = if (day) 1.0 else if (im) 0.95 else 0.92,
+                glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite,
+                chevron = mirrorChev ?: chevronBitmap().also { mirrorChev = it }, chevrons = chevOn,
+                doneCasing = if (im) "#B4B9CE" else "#C3C8D8", doneLine = if (im) "#7E849F" else "#8C92AC")
+            m.look(arrow, (if (im) 0.25 else 0.625) * arrowScale, route, case, look)
         } catch (e: Throwable) { }
     }
 
     private var mirrorFlat: Boolean? = null
+    private var mirrorChev: Bitmap? = null
     /** Tells the second map whether its flat arrow shows (only when that changes). */
     private fun mirrorArrow(flat: Boolean) { if (mirrorFlat != flat) { mirrorFlat = flat; mirror?.arrowShown(flat) } }
 
