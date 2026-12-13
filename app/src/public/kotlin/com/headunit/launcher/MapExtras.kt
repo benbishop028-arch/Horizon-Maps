@@ -81,7 +81,7 @@ object MapExtras {
             "health" -> if (dark) 0xFFE47A7A else 0xFFD94848; "edu" -> if (dark) 0xFFC79A70 else 0xFFA06A3A; "travel" -> if (dark) 0xFF9C9BEA else 0xFF6A64D6
             "fun" -> if (dark) 0xFFD98BCD else 0xFFB8559F; else -> if (dark) 0xFFA3A9B6 else 0xFF6F7682
         }.toInt()
-        val src = base(p[3])
+        val src = base(p[3])?.let { glyphMask(it) }
         val size = Math.round(20 * density)
         val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp); val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
@@ -96,6 +96,36 @@ object MapExtras {
             c.drawBitmap(src, null, android.graphics.RectF(r - g / 2, r - g / 2, r + g / 2, r + g / 2), paint)
         } else { paint.color = if (dark) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt(); c.drawCircle(r, r, 2.2f * density, paint) }
         return bmp
+    }
+
+    /**
+     * The map's icon as a plain shape (only its alpha used): the map's icons may be "distance fields" (a soft grey haze filling the whole
+     * square, the shape where it's darkest), which drawn as they are came out as a filled square; those are cut at the shape's edge.
+     * An icon with no see-through parts at all is cut by how much each pixel differs from its corner. Null if nothing is left.
+     */
+    private fun glyphMask(src: android.graphics.Bitmap): android.graphics.Bitmap? {
+        val w = src.width; val h = src.height; if (w < 2 || h < 2) return null
+        val px = IntArray(w * h)
+        src.copy(android.graphics.Bitmap.Config.ARGB_8888, false).getPixels(px, 0, w, 0, 0, w, h)
+        var some = 0; var opaque = 0
+        for (c in px) { val a = c ushr 24; if (a > 0) some++; if (a == 255) opaque++ }
+        val n = px.size
+        val out = IntArray(n)
+        if (opaque == n) {
+            // (no see-through pixels: the shape is what differs from the corner's colour)
+            val bg = px[0]
+            fun ch(c: Int, s: Int) = (c shr s) and 255
+            for (i in 0 until n) {
+                val c = px[i]
+                val d = Math.abs(ch(c, 16) - ch(bg, 16)) + Math.abs(ch(c, 8) - ch(bg, 8)) + Math.abs(ch(c, 0) - ch(bg, 0))
+                out[i] = (Math.min(255, Math.max(0, (d - 30) * 4)) shl 24) or 0xFFFFFF
+            }
+        } else if (some > n * 0.85) {
+            // (a distance field: the shape's edge is at three quarters, as the map draws them)
+            for (i in 0 until n) { val a = (px[i] ushr 24) / 255f; out[i] = (Math.round(Math.min(1f, Math.max(0f, (a - 0.70f) / 0.10f)) * 255f) shl 24) or 0xFFFFFF }
+        } else for (i in 0 until n) out[i] = (px[i] and 0xFF000000.toInt()) or 0xFFFFFF
+        if (out.none { (it ushr 24) > 40 }) return null
+        return android.graphics.Bitmap.createBitmap(out, w, h, android.graphics.Bitmap.Config.ARGB_8888)
     }
 
     /** TomTom's live traffic for the map (their flow tiles, with [key]; null: no key, no traffic). */
