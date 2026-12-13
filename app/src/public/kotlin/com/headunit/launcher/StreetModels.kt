@@ -370,7 +370,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
             GLES20.glUniform3f(uFog, 1e9f, 2e9f, 0f)
             // the untinted part first (the disc under the arrow, or the car's glass, lights and tyres), then the part in your colour
             // (round the arrow's disc: a soft glow fading out from its rim, brighter at night)
-            if (c.body == "arrow") halo()?.let { m ->
+            if (c.body.startsWith("arrow")) halo()?.let { m ->
                 GLES20.glUniform2f(uGlow, 1f, 1f)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, 1)

@@ -651,7 +651,7 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
         }
         val ownShape = loc == "model" && prefs.s(PreferenceKeys.MODEL_SHAPE, "arrow") == "own" && own != null
         val shapeCar = loc == "car" || (loc == "model" && prefs.s(PreferenceKeys.MODEL_SHAPE, "arrow") == "car")
-        val shapeArrow = loc == "arrow" || (loc == "model" && !shapeCar && !ownShape)
+        val shapeArrow = loc == "arrow" || loc == "flat" || (loc == "model" && !shapeCar && !ownShape)
         if (loc == "custom") {
             SItem(L.t("Picture"), L.t("A PNG with a see-through background looks best. Point the top of it the way you drive")) { SButton(if (hasPic) L.t("Change") else L.t("Choose")) { choosePic() } }
             SToggle(prefs, L.t("Turns with you"), PreferenceKeys.LOCATOR_IMAGE_TURNS, true, L.t("Lies flat on the road and turns as you drive, like the arrow. Off keeps it upright"))

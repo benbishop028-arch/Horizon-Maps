@@ -1134,7 +1134,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The same locator picture the map uses (for the current map colours), for drawing it small elsewhere. Points up. */
     fun locatorBitmap(): Bitmap {
-        val key = theme + (if (richRoute) "-h" else "") + (if (newArrowLook()) (if (nightStyle) "-N" else "-D") else "")
+        val key = theme + (if (richRoute) "-h" else "") + (if (newArrowLook()) (if (nightStyle) "-N" else "-D") + (arrowOwnColour() ?: 0) else "")
         locatorCache?.let { if (it.first == key) return it.second }
         val b = flatArrowBitmap(theme == "immersive")
         locatorCache = key to b
@@ -1143,18 +1143,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /**
      * The new arrow look: the blue arrow with a white outline by day, the pale one with a dark outline at night (and a ring that
-     * shows up a little more at night). Used by the flat arrow, the 3D arrow and its picture, as long as you haven't picked a
-     * colour of your own for the arrow; a colour you picked (or the car, or your own picture) is left as it was.
+     * shows up a little more at night). Used by the flat arrow, the 3D arrow and its picture; a colour picked for the arrow
+     * replaces the blue / pale middle (the outline and ring stay). The car and your own picture are left as they were.
      */
-    private fun newArrowLook(): Boolean = locatorStyle == "flat" || (locatorStyle == "arrow" && locatorColor.equals("#F2F2F6", true))
+    private fun newArrowLook(): Boolean = locatorStyle == "flat" || locatorStyle == "arrow"
+
+    /** The colour picked for the arrow (it replaces the blue or the pale middle), or null while the automatic day / night colours are wanted. */
+    private fun arrowOwnColour(): Int? =
+        if (locatorColor.equals("#F2F2F6", true)) null else try { android.graphics.Color.parseColor(locatorColor) } catch (e: Exception) { null }
 
     /** The flat arrow's picture: the new look, or the old one when you've picked your own colour. */
     private fun flatArrowBitmap(im: Boolean): Bitmap =
-        if (newArrowLook()) arrowBitmapNew(if (im) 384 else 128, nightStyle)
+        if (newArrowLook()) arrowBitmapNew(if (im) 384 else 128, nightStyle, arrowOwnColour())
         else if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()
 
     /** The new locator in one picture (ring, soft shadow, outline and the coloured middle), [n] pixels square. Points up. */
-    private fun arrowBitmapNew(n: Int, night: Boolean): Bitmap {
+    private fun arrowBitmapNew(n: Int, night: Boolean, own: Int? = null): Bitmap {
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val s = n / 1024f; val m = n / 2f
@@ -1175,7 +1179,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         while (i < LocatorShape.FILL.size) { y0 = minOf(y0, LocatorShape.FILL[i]); y1 = maxOf(y1, LocatorShape.FILL[i]); i += 2 }
         c.drawPath(fill, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.LinearGradient(0f, m + y0 * s, 0f, m + y1 * s,
-                if (night) 0xFFEEF3FF.toInt() else 0xFF6C9AE3.toInt(), if (night) 0xFFC9D8F5.toInt() else 0xFF4569E0.toInt(), android.graphics.Shader.TileMode.CLAMP)
+                own ?: (if (night) 0xFFEEF3FF.toInt() else 0xFF6C9AE3.toInt()),
+                own?.let { shade(String.format("#%06X", it and 0xFFFFFF), 0.8f) } ?: (if (night) 0xFFC9D8F5.toInt() else 0xFF4569E0.toInt()), android.graphics.Shader.TileMode.CLAMP)
         })
         return bmp
     }
@@ -5278,6 +5283,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         locatorColor = when { wantModel -> modelColour; noPic -> "#F2F2F6"; else -> color }
         if (style == null) return
         try { (layer("dl-me-halo") as? CircleLayer)?.circleOpacity(if (newArrowLook()) 0.0 else 0.25) } catch (e: Throwable) { }
+        // (the flat arrow's picture is drawn again when its look or colour changes; the other kinds are put in with the layers below)
+        val flatKey = "$locatorStyle|$locatorColor|$nightStyle"
+        if (flatKey != flatLookKey) {
+            flatLookKey = flatKey
+            try {
+                val st = style
+                if (st != null && st.styleLayerExists("dl-me-arrow")) {
+                    locatorCache = null
+                    flatArrow = flatArrowBitmap(theme == "immersive"); addImg(st, "dl-arrow", flatArrow!!)
+                    mirrorLook()
+                }
+            } catch (e: Throwable) { }
+        }
         // the model's layers are put in (or taken out, or recoloured) with the rest of the app's layers
         if (oldModel != Triple(modelWanted, modelShape, modelColour + modelGlow + ownStamp)) reinstall() else {
             applyLocatorVisibility()
@@ -5337,6 +5355,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     // ---- the real 3D model locator (Full 3D only) ----
+    private var flatLookKey = ""
     private var modelWanted = false
     /** The 3D model failed to load once: it isn't tried again this run. */
     private var modelBroken = false
@@ -5399,9 +5418,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun modelUris(): Pair<String, String> = when (modelShape) {
         "car" -> carUri("body") to carUri("parts")
         "own" -> (OwnModel.uri(ctx) ?: carUri("body")).let { it to it }
-        // (the new arrow and ring, day or night, unless you picked a colour of your own: then the old arrow, tinted)
-        else -> if (newArrowLook()) { val dn = if (nightStyle) "night" else "day"; "asset://models/arrow_$dn.glb" to "asset://models/disc_$dn.glb" }
-                else "asset://models/arrow.glb" to "asset://models/disc.glb"
+        // (the new arrow: its middle, which your colour replaces, then the ring, side and outline)
+        else -> { val dn = if (nightStyle) "night" else "day"; "asset://models/arrow_fill_$dn.glb" to "asset://models/arrow_base_$dn.glb" }
     }
 
     private fun installModel(st: Style) {
@@ -5511,7 +5529,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             return listOf(
                 Prism(outer, 0.0, 0.06, if (night) 0xFF6C84B8.toInt() else 0xFF2E43A0.toInt()),
                 Prism(outer, 0.06, 0.1, if (night) 0xFF0A1020.toInt() else 0xFFFFFFFF.toInt()),
-                Prism(mid, 0.1, 0.108, if (night) 0xFFE2EBFC.toInt() else 0xFF5A86E2.toInt()))
+                Prism(mid, 0.1, 0.108, try { android.graphics.Color.parseColor(col).takeIf { !col.equals("#F2F2F6", true) } } catch (e: Exception) { null }
+                    ?: (if (night) 0xFFE2EBFC.toInt() else 0xFF5A86E2.toInt())))
         }
         // the same soft chevron as the flat arrow, now solid: a dark edge underneath and the arrow on top
         // (listed anticlockwise, so the walls face outwards)
@@ -7043,7 +7062,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF"
             val case = if (richRoute && own == null) routeCaseRich(day)
                 else if (day) (if (ownLookMap() && hzFamily() && own == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"
-            val arrow = flatArrow ?: (if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()).also { flatArrow = it }
+            val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
             // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
             val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density
             val look = RouteLook(routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() },
@@ -7178,7 +7197,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (!modelOn) { m.car(null, null, 0, false, 0.0, 0.0, 0.0); return }
             val car = carLike
             fun file(part: String) = if (carModel == "saloon" || carModel !in CAR_MODELS) "car_$part" else "car_${part}_$carModel"
-            val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); "own" -> "own" to "own"; else -> "arrow" to "disc" }
+            val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); "own" -> "own" to "own"; else -> { val dn = if (nightStyle) "night" else "day"; "arrow_fill_$dn" to "arrow_base_$dn" } }
             val col = try { android.graphics.Color.parseColor(modelColour) } catch (e: Exception) { -1 }
             val tint = !modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)
             // (only a little self-lit there, unlike on this map: lit by the light, its shape and bevels show; the disc under the arrow
