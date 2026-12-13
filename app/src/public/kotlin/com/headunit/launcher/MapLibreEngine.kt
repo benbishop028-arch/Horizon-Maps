@@ -115,7 +115,8 @@ object MapLibreEngine {
     private val DAY_BUILDING = arrayOf("#E9E6E2", "#E7E4E0", "#E5E2DE", "#E2DFDB")
     // night: Mapbox's night buildings are a light grey slate (walls about #585C6E on screen), lighter and less purple than ours were,
     // getting lighter with height (these are before the light's shading, which darkens them by about a fifth)
-    private val NIGHT_BUILDING = arrayOf("#5A6074", "#60667A", "#686E82", "#72788C")
+    // (a cool moonlit blue-grey: with more red they looked purple)
+    private val NIGHT_BUILDING = arrayOf("#525E75", "#57637B", "#5E6A82", "#68748C")
     fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
@@ -384,15 +385,15 @@ object MapLibreEngine {
     private var roadsSentAt = doubleArrayOf(0.0, 0.0); private var roadsSentWhen = 0L
     /**
      * While driving on this map, the Mapbox map underneath is hidden and can't read its roads: this map's roads near the middle are
-     * given to it instead (the lamp posts stand along them, and their arms and the traffic lights turn by them). Only after the map
-     * has moved on a little, at most every few seconds.
+     * given to it instead (the lamp posts stand along them, and their arms and the traffic lights turn by them, round this map's
+     * middle). Only after the map has moved on 100 m, at most about once a second.
      */
     private fun sendRoads(map: MapLibreMap, nav: MapBinding) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
         if (cp.zoom < 13.8) return
         val now = android.os.SystemClock.elapsedRealtime()
-        if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 150.0 && now - roadsSentWhen < 20000L) return
-        if (now - roadsSentWhen < 3000L) return
+        if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 20000L) return
+        if (now - roadsSentWhen < 1200L) return
         val st = map.style ?: return
         val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
         val feats = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
@@ -420,7 +421,7 @@ object MapLibreEngine {
             }
             if (out.size > 3000) break
         }
-        nav.roadsFromMirror(out)
+        nav.roadsFromMirror(out, LL(lat0, lon0), cp.zoom)
     }
 
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
@@ -462,15 +463,16 @@ object MapLibreEngine {
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
                 "waterway" -> l.getJSONObject("paint").put("line-color", "#9CCCF0")
-                "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B7E0AE")
+                "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B2DDA8")
             }
-            // roads a little wider close in, with softer edges, as Mapbox's are at street level
+            // roads a little wider close in, with softer edges, as Mapbox's are at street level; and much thinner further out, as Mapbox's
+            // are (they stayed too wide as you zoomed out, and the streets ran together)
             val rid = l.optString("id")
             if (rid.startsWith("road-") && rid != "road-label" && rid != "road-tunnel" && l.optString("type") == "line") {
                 val w = l.optJSONObject("paint")?.optJSONArray("line-width")
                 if (w != null && w.optString(0) == "interpolate") {
                     var k = 3
-                    while (k + 1 < w.length()) { val zz = w.optDouble(k); val f = if (zz >= 16.0) 1.25 else if (zz >= 14.0) 1.12 else 1.0; w.put(k + 1, w.optDouble(k + 1) * f); k += 2 }
+                    while (k + 1 < w.length()) { val zz = w.optDouble(k); val f = if (zz >= 16.0) 1.25 else if (zz >= 14.0) 0.92 else if (zz >= 12.0) 0.55 else 0.45; w.put(k + 1, w.optDouble(k + 1) * f); k += 2 }
                 }
                 if (rid.endsWith("-casing")) l.getJSONObject("paint").put("line-blur", z(14, 0, 16, 0.8, 19, 1.6))
             }
@@ -763,7 +765,7 @@ object MapLibreEngine {
                 }
                 val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t -> LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt) } }; Unit }
                 map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
-                    // (while driving the map never stops: the roads go across as it moves on, every 150 m at most)
+                    // (while driving the map never stops: the roads go across as it moves on, every 100 m at most)
                     try { nav?.let { sendRoads(map, it) } } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
                 // you could see), and dropped if it moves again first

@@ -175,7 +175,9 @@ internal class StreetModels(private val ctx: android.content.Context) {
           vec3 col = v_c.rgb;
           // your colour in place of the car's paint (keeping its lighter and darker panels)
           col = mix(col, u_tint.rgb * clamp(col.g / 0.96, 0.0, 1.0), u_tint.a * v_e.y);
-          vec3 lit = col * mix(u_shade, u_sun, 0.35 + 0.65 * v_d);
+          // (shaded by the light's direction as well: by day the light's colour is plain white, and without this every face came out
+          // the same, so a model's shape and depth couldn't be seen)
+          vec3 lit = col * mix(u_shade, u_sun, 0.35 + 0.65 * v_d) * (0.6 + 0.5 * v_d);
           lit = mix(lit, lit * vec3(0.62, 0.66, 0.78), u_night);
           // the lit parts (lamp heads, traffic light lenses, the beacon's globe) keep their own colour, the more so at night
           float g = clamp(mix(u_glow.x, u_glow.y, v_e.x), 0.0, 1.0);
@@ -324,14 +326,17 @@ internal class StreetModels(private val ctx: android.content.Context) {
             GLES20.glUniform3f(uFog, 1e9f, 2e9f, 0f)
             // the untinted part first (the disc under the arrow, or the car's glass, lights and tyres), then the part in your colour
             mesh(c.parts, arrayOf(c.parts), false)?.let { m ->
-                GLES20.glUniform2f(uGlow, c.glowParts.toFloat(), c.glowParts.toFloat())
+                // (a little more self-lit at night, so it doesn't sink into the dark map)
+                val gp = Math.min(1f, c.glowParts.toFloat() + 0.35f * night)
+                GLES20.glUniform2f(uGlow, gp, gp)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, 1)
             }
             mesh(c.body + "#t", arrayOf(c.body), true)?.let { m ->
                 val col = c.colour
                 GLES20.glUniform4f(uTint, ((col shr 16) and 255) / 255f, ((col shr 8) and 255) / 255f, (col and 255) / 255f, if (c.tint) 1f else 0f)
-                GLES20.glUniform2f(uGlow, c.glowBody.toFloat(), c.glowBody.toFloat())
+                val gb = Math.min(1f, c.glowBody.toFloat() + 0.35f * night)
+                GLES20.glUniform2f(uGlow, gb, gb)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, 1)
             }

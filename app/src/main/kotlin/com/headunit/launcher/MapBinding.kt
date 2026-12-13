@@ -2513,15 +2513,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Looks for the lamps round the middle of the screen again once you've moved on a bit (the work is done in the background). */
+    /** The second map's middle and zoom, when it last gave its roads (the lamps are placed round it, as this map is hidden). */
+    private var mirLampAt: LL? = null; private var mirLampZoom = 0.0
     private fun refreshLamps(force: Boolean = false) {
         if (lampsBusy) return
         val st = style ?: return
         val wantLamps = lampsOn && st.styleSourceExists("dl-lamps")
         val wantLights = signalsOn && st.styleSourceExists("dl-signals-near")
         if (!wantLamps && !wantLights) return
-        val cam = try { mbMap.cameraState } catch (e: Throwable) { return }
-        if (cam.zoom < 14.0) { if (wantLamps) lampStage = "zoom in closer to see them"; return }
-        val c = LL(cam.center.latitude(), cam.center.longitude())
+        val ml = if (mirror != null) mirLampAt else null
+        val cam = if (ml != null) null else try { mbMap.cameraState } catch (e: Throwable) { return }
+        val camZoom = cam?.zoom ?: (mirLampZoom - mirrorZoomShift)
+        if (camZoom < 14.0) { if (wantLamps) lampStage = "zoom in closer to see them"; return }
+        val c = ml ?: LL(cam!!.center.latitude(), cam.center.longitude())
         val now = android.os.SystemClock.uptimeMillis()
         val last = lampsCentre
         val again = force || lampRoadsNew || last == null || Geo.dist(last, c) > 120.0
@@ -6286,6 +6290,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun pushMe() {
         mirror?.me(me, meHeading)
+        if (mirror != null) mirrorParkedNear()
         pushModel(false)
         updateClear(false)
         try { pushBeam() } catch (e: Throwable) { }
@@ -6414,21 +6419,31 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * (as this map names them: "street", "primary", "primary_link"...) and its points (latitude, longitude pairs). The lamp posts
      * stand along them and turn their arms over them; the traffic lights turn to face along them. Main thread.
      */
-    fun roadsFromMirror(roads: List<Pair<String, DoubleArray>>) {
-        val all = ArrayList<List<Point>>(roads.size); val streets = ArrayList<List<Point>>()
-        val lampClasses = setOf("primary", "secondary", "tertiary", "street", "street_limited", "primary_link", "secondary_link", "tertiary_link")
-        for ((cls, g) in roads) {
-            if (g.size < 4) continue
-            val pts = ArrayList<Point>(g.size / 2)
-            var i = 0
-            while (i + 1 < g.size) { pts += Point.fromLngLat(g[i + 1], g[i]); i += 2 }
-            all += pts
-            if (cls in lampClasses) streets += pts
-        }
-        roadSegs = all; roadSegsAt = android.os.SystemClock.uptimeMillis()
-        if (streets.size != lampRoads.size || streets.isNotEmpty() && lampRoads.isEmpty()) lampRoadsNew = true
-        lampRoads = streets
-        if (lampRoadsNew) refreshLamps()
+    fun roadsFromMirror(roads: List<Pair<String, DoubleArray>>, centre: LL, zoom: Double) {
+        // (the roads turned into this map's points in the background, then the lamps placed: none of it on the main thread)
+        try {
+            lampExec.execute {
+                val all = ArrayList<List<Point>>(roads.size); val streets = ArrayList<List<Point>>()
+                val lampClasses = setOf("primary", "secondary", "tertiary", "street", "street_limited", "primary_link", "secondary_link", "tertiary_link")
+                for ((cls, g) in roads) {
+                    if (g.size < 4) continue
+                    val pts = ArrayList<Point>(g.size / 2)
+                    var i = 0
+                    while (i + 1 < g.size) { pts += Point.fromLngLat(g[i + 1], g[i]); i += 2 }
+                    all += pts
+                    if (cls in lampClasses) streets += pts
+                }
+                main0.post {
+                    if (destroyed) return@post
+                    mirLampAt = centre; mirLampZoom = zoom
+                    roadSegs = all; roadSegsAt = android.os.SystemClock.uptimeMillis()
+                    lampRoadsNew = true
+                    lampRoads = streets
+                    // (straight away, round the second map's middle: the lamps came in long after the map had moved)
+                    refreshLamps(true)
+                }
+            }
+        } catch (e: Throwable) { }
     }
 
     private fun rememberRoads(feats: List<Feature>) {
@@ -6969,13 +6984,28 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         FURN_KIND[id]?.let { kind -> mirrorFurn(kind, fc0) }
         if (id in mirrorSkip) return
         // (the lamps' pools of light only under the lamps the second map keeps)
-        val fc = if (id == "dl-lamp-pools" && !fc0.features().isNullOrEmpty()) mirFurn["lamp"]?.let { l ->
+        if (id == "dl-parked") mirParked = fc0
+        val fc = if (id == "dl-parked" && mirParkHidden) FeatureCollection.fromFeatures(emptyList<Feature>())
+            else if (id == "dl-lamp-pools" && !fc0.features().isNullOrEmpty()) mirFurn["lamp"]?.let { l ->
             FeatureCollection.fromFeatures((0 until l.size / 3).map { i ->
                 val h = Furniture.offset(LL(l[i * 3], l[i * 3 + 1]), l[i * 3 + 2], 2.5); Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)) })
         } ?: fc0 else fc0
         mirFc[id] = fc
         val m = mirror ?: return
         try { m.data(id, fc.toJson()) } catch (e: Throwable) { }
+    }
+    /**
+     * Where you parked is left off the second map while you're standing there: it would sit on top of your arrow (that map draws your
+     * 3D arrow or car under its other layers). Checked as you move, sent again only when it changes.
+     */
+    private var mirParked: FeatureCollection? = null
+    private var mirParkHidden = false
+    private fun mirrorParkedNear() {
+        val p = parkedAt; val m = me
+        val near = p != null && m != null && Geo.dist(p, m) < 40.0
+        if (near == mirParkHidden) return
+        mirParkHidden = near
+        mirParked?.let { mirrorData("dl-parked", it) }
     }
     /** The sources of the 3D street models, and what the second map calls them (it draws them in its own 3D layer). */
     private val FURN_KIND = mapOf("dl-lamps" to "lamp", "dl-signals-m" to "signal", "dl-signals-near" to "signal-near",
@@ -7028,7 +7058,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); "own" -> "own" to "own"; else -> "arrow" to "disc" }
             val col = try { android.graphics.Color.parseColor(modelColour) } catch (e: Exception) { -1 }
             val tint = !modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)
-            m.car(a, b, col, tint, modelPxPerUnit(), if (modelGlow) 1.0 else if (car) 0.75 else 0.9, if (car) (if (modelGlow) 0.85 else 0.6) else 1.0)
+            // (only a little self-lit there, unlike on this map: lit by the light, its shape and bevels show; the disc under the arrow
+            // keeps its own colour)
+            m.car(a, b, col, tint, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, if (car) (if (modelGlow) 0.4 else 0.2) else 1.0)
         } catch (e: Throwable) { }
     }
     /** For a source made with its data: the data, also kept for the second map. */
