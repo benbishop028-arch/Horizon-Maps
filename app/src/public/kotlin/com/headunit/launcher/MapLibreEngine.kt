@@ -112,7 +112,7 @@ object MapLibreEngine {
     }
 
     /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
-    private val DAY_BUILDING = arrayOf("#EAE3DE", "#E8E1DC", "#E6DFDA", "#E2DBD6")
+    private val DAY_BUILDING = arrayOf("#E9E6E2", "#E7E4E0", "#E5E2DE", "#E2DFDB")
     // night: Mapbox's night buildings are a light grey slate (walls about #585C6E on screen), lighter and less purple than ours were,
     // getting lighter with height (these are before the light's shading, which darkens them by about a fifth)
     private val NIGHT_BUILDING = arrayOf("#5A6074", "#60667A", "#686E82", "#72788C")
@@ -441,8 +441,10 @@ object MapLibreEngine {
         val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
         val layers = j.getJSONArray("layers"); val out = JSONArray()
         // day colours measured from Mapbox's own map: light grey-white ground, white roads with blue-grey edges
-        val swap = mapOf("#EEEDE8" to "#E7E5EB", "#ECEBE6" to "#E4E4EA", "#C5CDDA" to "#F6F6F4", "#AFB9C9" to "#CDCDD4", "#A9B5C8" to "#FFFFFF", "#95A1B5" to "#BDBFCC",
-            "#C6E4B4" to "#B4DEAE", "#A3D28F" to "#AED8A2", "#B8DEA3" to "#B7E0AE", "#B6DDF5" to "#9CCCF0")
+        // (measured again from the Mapbox map in its Horizon look: a neutral light grey ground, blue-grey streets with slightly darker
+        // main roads and only a faint edge, and a fresher green)
+        val swap = mapOf("#EEEDE8" to "#EAEAEA", "#ECEBE6" to "#EAEAEA", "#C5CDDA" to "#B5BDC2", "#AFB9C9" to "#AAB2B8", "#A9B5C8" to "#ACB4BA", "#95A1B5" to "#9AA3AA",
+            "#C6E4B4" to "#B4DDAB", "#A3D28F" to "#ACD8A2", "#B8DEA3" to "#B2DDA8", "#B6DDF5" to "#9CCCF0")
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i)
             if (!dark) l.optJSONObject("paint")?.let { pt ->
