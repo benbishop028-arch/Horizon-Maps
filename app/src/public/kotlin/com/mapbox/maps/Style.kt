@@ -74,7 +74,7 @@ class Style internal constructor(val styleURI: String) {
     fun setStyleSourceProperty(sourceId: String, property: String, value: Value): Expected<String, None> = if (sources.containsKey(sourceId)) ok() else bad("no source")
     fun setStyleSourceProperties(sourceId: String, properties: Value): Expected<String, None> = ok()
 
-    fun addStyleImage(imageId: String, scale: Float, image: Image, sdf: Boolean, stretchX: List<*>, stretchY: List<*>, content: Any?): Expected<String, None> { images += imageId; return ok() }
+    fun addStyleImage(imageId: String, scale: Float, image: Image, sdf: Boolean, stretchX: List<Any?>, stretchY: List<Any?>, content: Any?): Expected<String, None> { images += imageId; return ok() }
     fun hasStyleImage(imageId: String): Boolean = imageId in images
     fun removeStyleImage(imageId: String): Expected<String, None> { images -= imageId; return ok() }
     fun addStyleModel(modelId: String, modelUri: String): Expected<String, None> { models += modelId; return ok() }
