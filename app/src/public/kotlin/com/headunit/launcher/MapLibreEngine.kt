@@ -625,7 +625,9 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, onStatus: (String) -> Unit) {
+        // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
+        val trafficHidden = androidx.compose.runtime.rememberUpdatedState(hideTraffic)
         val ctx = LocalContext.current
         // (on the main screen: the route, your arrow and the camera, as the app gives them to the Mapbox map)
         val navLayers = remember { arrayOfNulls<MapLibreNav>(1) }
@@ -709,6 +711,7 @@ object MapLibreEngine {
             navLayers[0]?.detach()
             map.setStyle(Style.Builder().fromJson(json)) { st ->
                 if (styleShown[0] != json) return@setStyle
+                if (trafficHidden.value) try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility("none")) } catch (e: Throwable) { }
                 // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
                 lastStatus = "style loaded"
                 // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
@@ -949,6 +952,9 @@ object MapLibreEngine {
             }
             cho.postFrameCallback(cb)
             try { while (true) { kotlinx.coroutines.delay(1000); if (nav == null) onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
+        }
+        LaunchedEffect(hideTraffic) {
+            view.getMapAsync { map -> map.getStyle { st -> try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility(if (hideTraffic) "none" else "visible")) } catch (e: Throwable) { } } }
         }
         DisposableEffect(Unit) {
             switchHook = {

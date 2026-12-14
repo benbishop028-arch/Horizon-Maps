@@ -115,7 +115,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free && packStyle == null
     Box(modifier) {
         MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio,
-            satellite = satellite, satKey = tomTomKey) { }
+            satellite = satellite, satKey = tomTomKey, hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive")) { }
         // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)
         if (satellite) Text(
             if (tomTomKey != null) MapLibreEngine.TOMTOM_SAT_CREDIT else MapLibreEngine.FREE_SAT_CREDIT,
