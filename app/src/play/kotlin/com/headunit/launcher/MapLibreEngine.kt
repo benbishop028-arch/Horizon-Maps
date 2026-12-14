@@ -11,9 +11,11 @@ object MapLibreEngine {
     fun setShow(buildings: Boolean, trees: Boolean, landmarks: Boolean) { }
     fun setShadows(on: Boolean) { }
 
+    const val FREE_SAT_CREDIT = ""
+    const val TOMTOM_SAT_CREDIT = ""
     fun packInUse(ctx: android.content.Context, on: Boolean) { }
     fun startFor(ctx: android.content.Context, lat: Double, lon: Double): Pair<Double, Double> = Pair(lat, lon)
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, onStatus: (String) -> Unit) { }
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, onStatus: (String) -> Unit) { }
 }

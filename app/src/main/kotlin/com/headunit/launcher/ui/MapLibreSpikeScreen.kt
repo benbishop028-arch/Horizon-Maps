@@ -106,10 +106,24 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
         } finally { if (on == true) { com.headunit.launcher.OfflineServer.mapLibreDone(); MapLibreEngine.packInUse(ctx, false) } }
     }
     val style = packStyle ?: online
+    // (the user's own TomTom key, if there is one: for traffic colours and sharp satellite photos)
+    val tomTomKey = engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") }
     // (no traffic on the downloaded map: there's no signal for it, or Offline mode is on)
-    val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
-        .takeIf { packStyle == null }
-    MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio) { }
+    val trafficKey = tomTomKey.takeIf { packStyle == null }
+    // satellite (Map options' Satellite, as for the Mapbox map): TomTom's photos with a TomTom key, otherwise the free Sentinel-2 ones.
+    // Not on the downloaded map, which is shown when there's no signal for the photos
+    val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free && packStyle == null
+    Box(modifier) {
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio,
+            satellite = satellite, satKey = tomTomKey) { }
+        // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)
+        if (satellite) Text(
+            if (tomTomKey != null) MapLibreEngine.TOMTOM_SAT_CREDIT else MapLibreEngine.FREE_SAT_CREDIT,
+            color = Color.White, fontSize = 9.sp, maxLines = 2,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 118.dp, bottom = 6.dp, end = 8.dp)
+                .clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 2.dp),
+        )
+    }
 }
 
 /**
