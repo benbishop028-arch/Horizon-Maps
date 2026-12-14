@@ -438,7 +438,13 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
                     // (the MapLibre map tried in Mapbox's place: Mapbox keeps working out the camera underneath without drawing)
                     // (not while the car screen has it: only one MapLibre map can run at a time)
-                    if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !MapLibreTest.carWants && !MapLibreTest.carShowing) {
+                    // (Android Auto has the MapLibre map: only one can run at a time, and two would cost the phone battery and heat, so the
+                    // phone says so in the map's place; the cards and buttons stay)
+                    val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
+                    if (carHasMap) {
+                        MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
+                        CarHasMapNote(Modifier.fillMaxSize().bleedCutout(bleed))
+                    } else if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN) {
                         PhoneMapLibreMark()
                         MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
                         MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed))
@@ -447,15 +453,15 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         if (tint.alpha > 0f) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(tint))
                     } else MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed))
                     // at night in 3D, stars and the real moon phase in the sky above the horizon
-                    if (c.dark && engine.tilt3d && !sat && !engine.daylightOutside && prefs.b(PreferenceKeys.NIGHTSKY, true))
+                    if (!carHasMap && c.dark && engine.tilt3d && !sat && !engine.daylightOutside && prefs.b(PreferenceKeys.NIGHTSKY, true))
                         // (stretched up behind the camera notch with the map: it used to start under it, a hard edge across the top)
                         Box(Modifier.fillMaxSize().bleedCutout(bleed)) { NightSky(Modifier.fillMaxWidth().fillMaxHeight(0.2f)) }
                     // in a tunnel (no GPS) the map is dimmed a little, as the car's own screen would be
-                    if (engine.deadReckoning && !engine.deadReckoningLong && !c.dark && prefs.b(PreferenceKeys.TUNNELDIM, true)) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(Color.Black.copy(alpha = 0.35f)))
+                    if (!carHasMap && engine.deadReckoning && !engine.deadReckoningLong && !c.dark && prefs.b(PreferenceKeys.TUNNELDIM, true)) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(Color.Black.copy(alpha = 0.35f)))
                     val wxCode = prefs.mapWeather(engine.weather?.code)
                     // rain, snow or fog over the map to match the real weather where you are
                     // (the map draws rain and snow itself now; the screen overlay is kept for fog, and for when the map can't)
-                    if (prefs.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong()) && wxCode != null && (wxCode == 45 || wxCode == 48 || !map.drawsWeather)) WeatherFx(wxCode, Modifier.fillMaxSize())
+                    if (!carHasMap && prefs.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong()) && wxCode != null && (wxCode == 45 || wxCode == 48 || !map.drawsWeather)) WeatherFx(wxCode, Modifier.fillMaxSize())
                     // (in the small picture-in-picture window, #301: just the turn and the time left over the map)
                     if (PipUi.on) PipOverlay(engine) else NavOverlays(engine, onSettings = { settings = true })
                     if (!PipUi.on && prefs.b(PreferenceKeys.PERFORMANCE_METER, false) && engine.perfLine.isNotEmpty()) Text(engine.perfLine, color = Color.White, fontSize = 12.sp,
@@ -673,6 +679,21 @@ internal fun Modifier.bleedCutout(on: Boolean): Modifier {
         } else {
             val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth + l + rr, c.maxHeight + t + b))
             layout(c.maxWidth, c.maxHeight) { p.place(-l, -t) }
+        }
+    }
+}
+
+/** In the map's place on the phone while Android Auto shows the map (only one MapLibre map can run at a time). */
+@Composable
+private fun CarHasMapNote(modifier: Modifier) {
+    val c = LocalVw.current
+    Box(modifier.background(c.bg), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Monitor, null, tint = c.accent, modifier = Modifier.size(64.dp))
+            Text(L.t("The map is on the car screen"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+            Text(L.t("Your route and guidance carry on here, and the phone saves its battery"), color = c.sub, fontSize = 14.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

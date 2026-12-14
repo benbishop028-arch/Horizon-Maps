@@ -36,11 +36,11 @@ object MapLibreTest {
     var open by mutableStateOf(false)
     /** The test map's light (Automatic, Day, Dawn, Dusk or Night), kept while the app runs, like the other test switches. */
     var light by mutableStateOf(MapLight.AUTO)
-    /** The MapLibre map shown on the main screen in Mapbox's place, while you drive. In memory only, like [open]. */
-    var drive by mutableStateOf(false)
-    /** The MapLibre map on the Android Auto screen in Mapbox's place. In memory only, like [drive]. */
-    var car by mutableStateOf(false)
-    /** The car screen is open and wants the MapLibre map: the phone then shows Mapbox's (only one MapLibre map can run at a time). */
+    /** The MapLibre map on the main screen in Mapbox's place (now the normal map; Mapbox's stays hidden underneath for the camera). */
+    var drive by mutableStateOf(true)
+    /** The MapLibre map on the Android Auto screen in Mapbox's place (now the normal map there too). */
+    var car by mutableStateOf(true)
+    /** The car screen is open and wants the MapLibre map: the phone then says the map is on the car screen (only one MapLibre map can run at a time). */
     var carWants by mutableStateOf(false)
     /** The car screen's MapLibre map is showing, until it has fully closed. */
     var carShowing by mutableStateOf(false)

@@ -463,13 +463,6 @@ private fun MapLibreRow() {
     SItem(L.t("MapLibre map (experimental)"), L.t("Shows the OpenStreetMap map drawn by MapLibre, a free map engine, on a separate test screen, with rounded buildings, trees and landmarks"), onClick = { MapLibreTest.open = true }) {
         Switch(MapLibreTest.open, { MapLibreTest.open = it })
     }
-    // (kept in memory only, like the test screen: if the MapLibre map ever stopped the app, it starts on Mapbox again)
-    SItem(L.t("Drive on the MapLibre map (test)"), L.t("Shows the MapLibre map on the main screen, with your route, arrow and destination. Off again when the app restarts"), onClick = { MapLibreTest.drive = !MapLibreTest.drive }) {
-        Switch(MapLibreTest.drive, { MapLibreTest.drive = it })
-    }
-    SItem(L.t("MapLibre map on the car screen (test)"), L.t("Shows the MapLibre map on Android Auto in place of Mapbox's. Off again when the app restarts"), onClick = { MapLibreTest.car = !MapLibreTest.car }) {
-        Switch(MapLibreTest.car, { MapLibreTest.car = it })
-    }
 }
 
 @Composable
