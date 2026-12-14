@@ -159,6 +159,13 @@ object MapboxOffline {
     /** Stops the save that's running (what's been saved so far is kept). */
     fun stop() { try { running?.cancel() } catch (e: Throwable) { } }
 
+    /** Deletes every saved area (the GitHub version, which no longer shows Mapbox's map). */
+    fun deleteAll(ctx: Context) {
+        val app = ctx.applicationContext
+        try { tileStore().getAllTileRegions { res -> for (r in res.value ?: emptyList()) try { tileStore().removeTileRegion(r.id) } catch (e: Throwable) { } } } catch (e: Throwable) { }
+        saveNames(app, JSONObject())
+    }
+
     /** Deletes a saved area (its map is then only kept while there's room, like any recently seen area). */
     fun delete(ctx: Context, id: String) {
         val app = ctx.applicationContext

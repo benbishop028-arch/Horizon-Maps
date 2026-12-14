@@ -111,6 +111,7 @@ import com.headunit.launcher.Geo
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Place
 import com.headunit.launcher.setMapboxToken
+import com.headunit.launcher.setApiKey
 import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.min
@@ -962,6 +963,23 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                 if (p != null && slot != null) { engine.places.setSlot(slot, p); engine.toast(if (slot == "home") L.t("Home saved") else L.t("Work saved"), 2500); close() }
                 else if (p != null) { engine.places.addCustom(label, p); engine.toast(L.t("Saved as {0}", label.trim().ifBlank { p.name }), 2500); close() }
             }, enabled = pk != null, others = listOf(L.t("Cancel") to { close() }))
+        }
+    }
+}
+
+/** A route asked for with no TomTom key and nothing downloaded (the GitHub version): what the key gives, and a box to paste it in. */
+@Composable
+fun TomTomKeyDialog(prefs: com.headunit.launcher.Prefs, onClose: () -> Unit) {
+    val c = LocalVw.current
+    var k by remember { mutableStateOf(prefs.s(PreferenceKeys.API_KEY, "")) }
+    Dialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp)
+            .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LookDialogTitle(L.t("Add your TomTom key"), Icons.Rounded.Map, tint = c.accent)
+            Text(L.t("Online routes need your free TomTom key. Until then, routes come from your downloaded pack."), color = c.text, fontSize = 15.sp)
+            Text(L.t("1. Go to developer.tomtom.com and sign up or log in\n2. Open your Dashboard (Keys) and copy your API key\n3. Paste it here"), color = c.sub, fontSize = 13.sp)
+            SField(k, { k = it }, placeholder = L.t("TomTom API key"), width = 500.dp, fill = true)
+            LookDialogButtons(L.t("Save"), { prefs.setApiKey(k.trim()); onClose() }, enabled = k.isNotBlank(), others = listOf(L.t("Later") to onClose))
         }
     }
 }

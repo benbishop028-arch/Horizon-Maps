@@ -106,7 +106,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
                 override fun cancel() { if (closing) super.cancel() }
             }
             try {
-                val tok = MapboxRest.clean(Prefs(p.context.applicationContext).s(PreferenceKeys.MAPBOX_TOKEN, ""))
+                val tok = if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) "" else MapboxRest.clean(Prefs(p.context.applicationContext).s(PreferenceKeys.MAPBOX_TOKEN, ""))
                 if (tok.isNotEmpty() && com.mapbox.common.MapboxOptions.accessToken != tok) com.mapbox.common.MapboxOptions.accessToken = tok
             } catch (e: Throwable) { }
             val dens = p.context.resources.displayMetrics.density
@@ -180,7 +180,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             p.show()
             try { m.mapView.onStart() } catch (e: Throwable) { }
             presentation = p; map = m
-            val tok = MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
+            val tok = if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) "" else MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
             if (tok.isNotEmpty()) m.setToken(tok)
             start()
         } catch (e: Exception) { android.util.Log.w("CarNav", "couldn't put the map on the driver's display", e) }
@@ -268,7 +268,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         // Mapbox's maps can't load on the free Play edition (its token from the key server is for the map engine only, with no
         // map styles) or with no Mapbox token at all, so the driver's display was left blank: it shows OpenStreetMap's map then, as
         // the main screen does (Venus1504 #583)
-        val noMapbox = com.headunit.launcher.Plus.free ||
+        val noMapbox = com.headunit.launcher.Plus.free || com.headunit.launcher.MapLibreEngine.COMPILED_IN ||
             (e?.hasMapToken?.not() ?: !com.headunit.launcher.MapboxRest.looksValid(com.headunit.launcher.MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))))
         val look = if (noMapbox) "osm|$night" else if (same) "std|${src!!.coloursNow}|$night" else "nav|$night"
         if (look != lookSet || night != dark) {

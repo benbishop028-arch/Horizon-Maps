@@ -20,6 +20,11 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 12. **Map options on Android Auto.** Layers such as traffic and satellite, and reports. Android Auto only allows a few buttons of its own, so this needs a different approach there.
 13. **Android Auto voice search.** Pressing Android Auto's own mic and asking for a place says "Sorry, I didn't understand". "Navigate to …" with the app named may already work. Needs testing.
 
+## After the move to MapLibre (come back to these)
+
+- **Routes and search without a TomTom key.** Once Mapbox is gone, online routes need the user's own free TomTom key (offline routes still work in downloaded areas, and search still works through OpenStreetMap and postcodes.io). Look for a free routing option for people with no key. The public OSRM servers don't allow use by apps.
+- **What Horizon Plus gives.** For now, Plus on Google Play mostly gives the TomTom features (routes, traffic, satellite and so on) through the app's key server, so subscribers don't need their own key. Revisit whether that's the right offer.
+
 ## Can't be fixed in the app
 
 - **The app not showing up in Android Auto on some phones**, especially GrapheneOS and LineageOS, or without installing through AAEnabler. Android Auto only lists unofficial apps under certain conditions; the app shows a note about AAEnabler.

@@ -684,6 +684,9 @@ fun Prefs.mapSource(): String = when {
     // Horizon Maps on Play: the free version is OpenStreetMap's map; Plus is Mapbox's (TomTom's map tiles can't go through the key
     // server, so a TomTom choice shows Mapbox's)
     Plus.free -> "osm"
+    // the GitHub version: the MapLibre map (OpenStreetMap's data) is the map; the hidden map underneath stays on it too, so it
+    // never loads Mapbox's or TomTom's map on your account
+    MapLibreEngine.COMPILED_IN -> "osm"
     Plus.offered -> s(PreferenceKeys.MAP_STYLE, BuildConfig.DEFAULT_MAP).let { if (it == "osm") "osm" else "mapbox" }
     else -> {
         // Left on automatic, the map follows the keys: Mapbox's when a Mapbox token is entered (whatever else is), TomTom's when

@@ -421,7 +421,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     private val frugal: Boolean get() = Plus.offered
 
-    val mbToken: String get() = if (Plus.offered) (if (Plus.active) KeyServer.mapbox else "") else MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
+    // (the GitHub version no longer uses Mapbox's services at all: no token, so no Mapbox routes, search, traffic or map)
+    val mbToken: String get() = if (MapLibreEngine.COMPILED_IN) "" else if (Plus.offered) (if (Plus.active) KeyServer.mapbox else "") else MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
     /** The token the map engine itself starts with: as [mbToken], except that the free version has one too (from the key server). */
     val mapToken: String get() = if (Plus.offered) KeyServer.mapbox else mbToken
     val hasMapToken: Boolean get() = MapboxRest.looksValid(mapToken) && refusedMb != mapToken
@@ -483,6 +484,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
     /** Some online service can plan routes and search. */
     val hasOnline: Boolean get() = provider.isNotEmpty()
+    /** A route was asked for with no TomTom key and nothing downloaded: the app offers the box for the key. (Screen state.) */
+    var askTomTomKey by mutableStateOf(false)
 
     private fun noteMbRefused(e: Exception) {
         val m = e.message ?: ""
@@ -781,6 +784,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var tripDest = ""
 
     init {
+        // (the GitHub version: once, the Mapbox map areas saved for no signal are deleted, as nothing uses them now)
+        if (MapLibreEngine.COMPILED_IN && !prefs.b("mbareasgone", false)) { prefs.put("mbareasgone", true); try { MapboxOffline.deleteAll(ctx) } catch (e: Throwable) { } }
         NetHealth.appCtx = ctx.applicationContext
         BgLog.appCtx = ctx.applicationContext
         EuFuel.filesDir = ctx.filesDir
@@ -3786,6 +3791,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     val haveOffline = OfflineRouter.installed(ctx)
                     // the free version on Play plans routes from the downloaded country pack (no route service): say what's needed
                     if (Plus.free && !haveOffline) throw IllegalStateException(L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus"))
+                    // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
+                    if (!hasOnline && !haveOffline && !Plus.offered) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your free TomTom key")) }
                     if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia()) }
                     else try { netRoutes(from, target, true, departMs, routeVia(), askBoth = true, simple = true) }
                     catch (e: Exception) {
@@ -3910,7 +3917,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         dest?.let { d -> prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
         following = true
         // Settings > Offline maps > Save every route's map: the Mapbox map along this route, kept for when signal drops
-        try { route?.let { r -> MapboxOffline.autoSaveRoute(ctx, prefs, offlineRouteName(), r.pts, onWifi()) } } catch (e: Throwable) { }
+        if (!MapLibreEngine.COMPILED_IN) try { route?.let { r -> MapboxOffline.autoSaveRoute(ctx, prefs, offlineRouteName(), r.pts, onWifi()) } } catch (e: Throwable) { }
         routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= 70 }?.let {
             val snow = it.code in 71..77 || it.code in 85..86
             raiseAlert("rain", L.t(if (snow) "Snow expected in about {0} min on your route" else "Rain expected in about {0} min on your route", it.minutes), 6000)

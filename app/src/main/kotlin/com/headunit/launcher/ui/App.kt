@@ -504,8 +504,10 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // map with only stars on it looked broken, and the short message about it was easy to miss. "Later" puts it off until the
                 // app is next opened. (Not while the downloaded map is showing: that one needs no key.)
                 var mbLater by remember { mutableStateOf(false) }
-                val noMapKey = !engine.hasMapbox && !mbLater && !engine.useOfflineMap() && !(carOn && !phoneMap)
-                if (setupDone && !settings && !PipUi.on && (prefs.b(PreferenceKeys.MAPBOX_PROMPT, false) || noMapKey))
+                val noMapKey = !com.headunit.launcher.MapLibreEngine.COMPILED_IN && !engine.hasMapbox && !mbLater && !engine.useOfflineMap() && !(carOn && !phoneMap)
+                // (the GitHub version: no Mapbox key now; a route asked for with no TomTom key and nothing downloaded offers the box for one)
+                if (com.headunit.launcher.MapLibreEngine.COMPILED_IN && engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
+                if (!com.headunit.launcher.MapLibreEngine.COMPILED_IN && setupDone && !settings && !PipUi.on && (prefs.b(PreferenceKeys.MAPBOX_PROMPT, false) || noMapKey))
                     MapboxKeyDialog(prefs, refused = engine.mbKeyRefused, why = engine.mbRefusedWhy) { prefs.put(PreferenceKeys.MAPBOX_PROMPT, false); mbLater = true }
                 // short messages (saved, sent, no signal...) show over everything
                 val curMsg = engine.message

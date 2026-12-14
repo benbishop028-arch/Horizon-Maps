@@ -574,7 +574,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             // starts the app by itself (after an update, or a restart, before the app has been opened on the phone) it wasn't set yet,
             // so the map couldn't be made and the car screen stayed black
             try {
-                val tok = MapboxRest.clean(Prefs(p.context.applicationContext).s(PreferenceKeys.MAPBOX_TOKEN, ""))
+                val tok = if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) "" else MapboxRest.clean(Prefs(p.context.applicationContext).s(PreferenceKeys.MAPBOX_TOKEN, ""))
                 if (tok.isNotEmpty() && com.mapbox.common.MapboxOptions.accessToken != tok) com.mapbox.common.MapboxOptions.accessToken = tok
             } catch (e: Throwable) { }
             // drawn straight to its own surface (no extra copy each frame, which a texture view would cost)
