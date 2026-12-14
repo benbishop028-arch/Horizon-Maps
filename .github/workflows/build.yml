@@ -175,6 +175,13 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle :app:testPublicReleaseUnitTest
 
+      # On development branches, check that the Google Play version's code still compiles too (it is only built from main otherwise).
+      # Nothing is signed, published or sent anywhere.
+      - name: Check the Google Play version compiles
+        if: ${{ github.ref != 'refs/heads/main' }}
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle :app:compilePlayReleaseKotlin -PwithPlay
+
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
         env:

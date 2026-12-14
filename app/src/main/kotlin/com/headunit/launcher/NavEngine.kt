@@ -424,7 +424,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // (the GitHub version no longer uses Mapbox's services at all: no token, so no Mapbox routes, search, traffic or map)
     val mbToken: String get() = if (MapLibreEngine.COMPILED_IN) "" else if (Plus.offered) (if (Plus.active) KeyServer.mapbox else "") else MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
     /** The token the map engine itself starts with: as [mbToken], except that the free version has one too (from the key server). */
-    val mapToken: String get() = if (Plus.offered) KeyServer.mapbox else mbToken
+    val mapToken: String get() = if (MapLibreEngine.COMPILED_IN) "" else if (Plus.offered) KeyServer.mapbox else mbToken
     val hasMapToken: Boolean get() = MapboxRest.looksValid(mapToken) && refusedMb != mapToken
     val hasMapbox: Boolean get() = MapboxRest.looksValid(mbToken) && refusedMb != mbToken
     /** A Mapbox token that Mapbox turned away: not used again until it's changed. (Screen state, so the map can say so.) */

@@ -75,7 +75,7 @@ android {
             // No TomTom key is ever built into the app: anyone can pull it out of a shared APK and run up the bill on it.
             // People paste their own in Settings > Data (or the app uses Mapbox).
             buildConfigField("String", "TOMTOM_API_KEY", "\"\"")
-            buildConfigField("String", "DEFAULT_MAP", "\"mapbox\"")
+            buildConfigField("String", "DEFAULT_MAP", "\"maplibre\"")
             // where the build's "publish" option puts new versions (the "app" release); the app checks it for updates
             buildConfigField("String", "UPDATE_REPO", "\"benbishop028-arch/Horizon-Maps\"")
             // the APK file the updater looks for in that release
@@ -98,7 +98,7 @@ android {
             // called Horizon Maps on the home screen, in Android Auto and in its own messages, so it's easy to tell from the GitHub one
             resValue("string", "app_name", "Horizon Maps")
             buildConfigField("String", "TOMTOM_API_KEY", "\"\"")
-            buildConfigField("String", "DEFAULT_MAP", "\"mapbox\"")
+            buildConfigField("String", "DEFAULT_MAP", "\"maplibre\"")
             // (kept for the feedback and issue links, which still go to GitHub)
             buildConfigField("String", "UPDATE_REPO", "\"benbishop028-arch/Horizon-Maps\"")
             buildConfigField("String", "UPDATE_APK", "\"\"")
@@ -118,7 +118,7 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        // the Mapbox map and the offline router (Valhalla) both bring the C++ runtime: one copy is kept
+        // the map engine and the offline router (Valhalla) may both bring the C++ runtime: one copy is kept
         jniLibs.pickFirsts += "**/libc++_shared.so"
     }
 }
@@ -144,15 +144,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // The map: Mapbox Maps SDK (v11, Standard style). Needs OpenGL ES 3.0; the app checks for it at start-up.
-    // (the "-ndk27" build, which Mapbox makes for 16 KB memory pages: Google Play now requires apps to support them, and Play Console
-    // showed this app as not supporting them because the standard build's map libraries are made for 4 KB pages)
-    // (Google Play edition only now: the GitHub edition draws with MapLibre and has no Mapbox library at all; small stand-ins in
-    // src/public keep the app's map code the same there)
-    "playImplementation"("com.mapbox.maps:android-ndk27:11.32.1")
-    // GeoJSON shapes (points, lines, features) for the GitHub edition: Mapbox's small open-source (MIT) GeoJSON library, the one the
-    // app's map code is written against. It is not the map engine and needs no account
-    "publicImplementation"("com.mapbox.mapboxsdk:mapbox-sdk-geojson:5.8.0")
+    // The map is drawn with MapLibre (below), in both editions; the Mapbox map library is no longer used. Small stand-ins in
+    // src/main/kotlin/com/mapbox keep the app's layer code the same.
+    // GeoJSON shapes (points, lines, features): Mapbox's small open-source (MIT) GeoJSON library, the one the app's map code is written
+    // against. It is not the map engine and needs no account
+    implementation("com.mapbox.mapboxsdk:mapbox-sdk-geojson:5.8.0")
     // Android Auto: Google's car app library (the navigation layout, search and list screens, and the map surface)
     implementation("androidx.car.app:app:1.4.0")
     implementation("androidx.car.app:app-projected:1.4.0")
@@ -160,9 +156,9 @@ dependencies {
     implementation("io.github.rallista:valhalla-mobile:0.6.4")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
 
-    // MapLibre Native (the free, open-source map engine) for the test map beside Mapbox's. GitHub edition only for now. Its 64-bit
-    // libraries are made for 16 KB memory pages; it also has 32-bit ones.
-    "publicImplementation"("org.maplibre.gl:android-sdk-opengl:13.8.0")
+    // MapLibre Native: the free, open-source map engine, in both editions. Its 64-bit libraries are made for 16 KB memory pages (as
+    // Google Play requires); it also has 32-bit ones.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
 
     // Google Play edition only: Google's billing library, for the Horizon Maps subscription. (It also tells Play Console the app
     // sells something, which Play needs to see in an uploaded build before a subscription can be set up there.) The GitHub edition

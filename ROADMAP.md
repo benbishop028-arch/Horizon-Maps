@@ -24,6 +24,11 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 
 - **Routes and search without a TomTom key.** Once Mapbox is gone, online routes need the user's own free TomTom key (offline routes still work in downloaded areas, and search still works through OpenStreetMap and postcodes.io). Look for a free routing option for people with no key. The public OSRM servers don't allow use by apps.
 - **What Horizon Plus gives.** For now, Plus on Google Play mostly gives the TomTom features (routes, traffic, satellite and so on) through the app's key server, so subscribers don't need their own key. Revisit whether that's the right offer.
+  Still to do for Plus: let people use their own TomTom key alongside Plus; reword the Plus screen, which still lists "3D map" as a Plus feature although everyone has it now (mockup first); and check TomTom's terms before sending traffic map tiles or sharp satellite photos through the key server.
+- **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
+  - Update the privacy policy: the app now fetches map data from OpenFreeMap and satellite photos from EOX, and no longer contacts Mapbox.
+  - Update Play Console's Data safety form to match (add OpenFreeMap and EOX, remove Mapbox).
+  - Check the store listing and screenshots for any mention of Mapbox.
 
 ## Can't be fixed in the app
 
