@@ -1178,6 +1178,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val c = Canvas(bmp)
         val s = n / 1024f; val m = n / 2f
         // the ring: blue with a brighter edge, by day and by night (the night one is the old ring's colours, a little firmer)
+        // a soft glow just outside the ring (drawn once into the picture, so it costs nothing while driving)
+        c.drawCircle(m, m, 450f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 26f * s
+            color = if (night) 0x8C8FD4F0.toInt() else 0x737BA6E8; maskFilter = android.graphics.BlurMaskFilter(maxOf(1f, 22f * s), android.graphics.BlurMaskFilter.Blur.NORMAL) })
         c.drawCircle(m, m, LocatorShape.RING * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xBF2F78AE.toInt() else 0xB2B0C6EA.toInt() })
         c.drawCircle(m, m, 448f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 20f * s; color = if (night) 0xF29ED0E2.toInt() else 0xE67497D6.toInt() })
         fun poly(a: IntArray): Path = Path().apply {
@@ -1188,14 +1191,17 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val outer = poly(LocatorShape.OUTER); val fill = poly(LocatorShape.FILL)
         c.drawPath(Path(outer).apply { offset(0f, 22f * s) }, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (night) 0x55000000 else 0x470B1533; maskFilter = android.graphics.BlurMaskFilter(maxOf(1f, 14f * s), android.graphics.BlurMaskFilter.Blur.NORMAL) })
+        // and a faint light glow round the arrow, so it reads a little brighter
+        c.drawPath(outer, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (night) 0x66D8E8FF else 0x59FFFFFF; maskFilter = android.graphics.BlurMaskFilter(maxOf(1f, 18f * s), android.graphics.BlurMaskFilter.Blur.OUTER) })
         c.drawPath(outer, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFF3A4C73.toInt() else 0xFFFFFFFF.toInt() })
         var y0 = Int.MAX_VALUE; var y1 = Int.MIN_VALUE
         var i = 1
         while (i < LocatorShape.FILL.size) { y0 = minOf(y0, LocatorShape.FILL[i]); y1 = maxOf(y1, LocatorShape.FILL[i]); i += 2 }
         c.drawPath(fill, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.LinearGradient(0f, m + y0 * s, 0f, m + y1 * s,
-                own ?: (if (night) 0xFFEEF3FF.toInt() else 0xFF6C9AE3.toInt()),
-                own?.let { shade(String.format("#%06X", it and 0xFFFFFF), 0.8f) } ?: (if (night) 0xFFC9D8F5.toInt() else 0xFF4569E0.toInt()), android.graphics.Shader.TileMode.CLAMP)
+                own ?: (if (night) 0xFFF6F9FF.toInt() else 0xFF7FAAEC.toInt()),
+                own?.let { shade(String.format("#%06X", it and 0xFFFFFF), 0.85f) } ?: (if (night) 0xFFD9E5FA.toInt() else 0xFF5479E6.toInt()), android.graphics.Shader.TileMode.CLAMP)
         })
         return bmp
     }
@@ -3419,9 +3425,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (on == 1) lanesOnLayer = l
         }
         // Keep the entire turn arrow above the route x-ray (in Standard's top slot) and lane overlays; classic uses insertion order.
-        if (dayLook) addL(st, ln("dl-turn-soft", "dl-turn", TOP).lineColor("#16467A").lineWidth(routeW(1.62f)).lineBlur(routeW(0.3f)).lineOpacity(0.35).minZoom(13.0))
-        addL(st, ln("dl-turn-case", "dl-turn", TOP).lineColor("#16467A").lineWidth(routeW(1.28f)).minZoom(13.0))
-        addL(st, ln("dl-turn-line", "dl-turn", TOP).lineColor("#FFFFFF").lineWidth(routeW(1.08f)).minZoom(13.0))
+        // (as wide as the route's light edge, so no route shows either side of the arrow: the edge is wider on the immersive look)
+        val tk = if (im) 1.5f / 1.25f else 1f
+        if (dayLook) addL(st, ln("dl-turn-soft", "dl-turn", TOP).lineColor("#16467A").lineWidth(routeW(1.62f * tk)).lineBlur(routeW(0.3f)).lineOpacity(0.35).minZoom(13.0))
+        addL(st, ln("dl-turn-case", "dl-turn", TOP).lineColor("#16467A").lineWidth(routeW(1.32f * tk)).minZoom(13.0))
+        addL(st, ln("dl-turn-line", "dl-turn", TOP).lineColor("#FFFFFF").lineWidth(routeW(1.1f * tk)).minZoom(13.0))
         addImg(st, "dl-turn-head-img", turnHeadBitmap(dayLook))
         addL(st, SymbolLayer("dl-turn-head", "dl-turn-head").inSlot(TOP)
             .iconImage("dl-turn-head-img").iconRotate(Expression.get("b"))
@@ -3429,7 +3437,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             // the head's base sits exactly on the end of the shaft, and grows with the zoom the same way the line does
             .iconAnchor(IconAnchor.BOTTOM)
-            .iconSize(zoomed(1.7, 10 to headSize(3f), 13 to headSize(6.5f), 15 to headSize(10f), 17 to headSize(16f), 19 to headSize(24f)))
+            .iconSize(zoomed(1.7, 10 to headSize(3f) * tk, 13 to headSize(6.5f) * tk, 15 to headSize(10f) * tk, 17 to headSize(16f) * tk, 19 to headSize(24f) * tk))
             .minZoom(13.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
@@ -6036,7 +6044,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Icon size for the arrow head at a zoom where the route line is [w] map pixels wide: about 2.4 times the shaft's width. */
-    private fun headSize(w: Float): Float = 2.4f * 1.28f * w * ROUTE_K / 196f
+    private fun headSize(w: Float): Float = 2.4f * 1.32f * w * ROUTE_K / 196f
 
     /**
      * The head of the turn arrow, pointing up, with its flat base along the bottom edge so it joins the shaft as one piece:

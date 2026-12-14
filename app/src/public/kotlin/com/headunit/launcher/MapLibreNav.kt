@@ -80,7 +80,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 PropertyFactory.lineWidth(widths(10.0 to 3.0, 16.0 to 7.0, 19.0 to 18.0))))
             low(LineLayer("nav-track-line", "nav-track").withProperties(
                 PropertyFactory.lineColor(routeCol), PropertyFactory.lineOpacity(if (trackFaint) 0.45f else 0.9f),
-                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(widths(10.0 to 3.0, 16.0 to 6.0, 19.0 to 14.0))))
             // the wide blurred glow under the route (none on the light map: it is one of the most expensive things to draw)
             low(LineLayer("nav-route-glow", "nav-route").withProperties(
