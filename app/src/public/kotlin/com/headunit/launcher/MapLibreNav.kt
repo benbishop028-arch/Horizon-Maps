@@ -108,8 +108,10 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             low(LineLayer("nav-done-line", "nav-done").withProperties(
                 PropertyFactory.lineColor(rl.doneLine), PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(routeW(rl.lineK))))
-            // the 3D flags (destination red, stops amber), standing among the buildings
-            low(FillExtrusionLayer("nav-flags-3d", "nav-flags").withProperties(
+            // the 3D flags (destination red, stops amber), standing among the buildings: drawn after our own 3D buildings, or the buildings
+            // painted over the flag even where it stands in front of them or above them
+            fun overBuildings(l: Layer) { if (style.getLayer("landmarks-3d") != null) style.addLayerAbove(l, "landmarks-3d") else low(l) }
+            overBuildings(FillExtrusionLayer("nav-flags-3d", "nav-flags").withProperties(
                 PropertyFactory.fillExtrusionColor(Expression.raw("[\"case\",[\"==\",[\"get\",\"part\"],\"pole\"],\"#F2F4F8\",[\"==\",[\"get\",\"kind\"],\"stop\"],\"#FFB020\",\"#FF3B30\"]")),
                 PropertyFactory.fillExtrusionHeight(Expression.get("top")), PropertyFactory.fillExtrusionBase(Expression.get("base")),
                 PropertyFactory.fillExtrusionOpacity(1f)).also { it.minZoom = 12f })

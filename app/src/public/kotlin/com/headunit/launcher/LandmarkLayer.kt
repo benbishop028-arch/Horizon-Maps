@@ -101,6 +101,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile var showTrees = true
     @Volatile var showLandmarks = true
     @Volatile var showBuildings = true
+    /** False while the map first opens, until its ground has drawn: the 3D buildings, trees and models wait for it, so they don't appear first. */
+    @Volatile var groundReady = true
     /** Lit windows on our own buildings at dusk and night. */
     @Volatile var showWindows = true
     /** Real shadows from the sun (or moon) on the buildings, landmarks and ground (the test screen's "Shadows" switch). */
@@ -2324,7 +2326,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val treeAlpha = if (tProg != 0 && treeN > 0) (tt * tt * (3 - 2 * tt)).toFloat() else 0f
         if (prog != 0) try { drawSky(c?.tilt ?: p[6]) } catch (e: Throwable) { skyNote = "sky: ${e.javaClass.simpleName}" }
         val bOn = showBuildings && bProg != 0 && zoom >= 14.1 && (buildings.tiles.isNotEmpty() || farBuildings.tiles.isNotEmpty())
-        if (prog == 0 || ((!showLandmarks || models.isEmpty() || alpha <= 0.01f) && (!showTrees || treeAlpha <= 0.01f) && !bOn && !street.anything)) {
+        if (prog == 0 || !groundReady || ((!showLandmarks || models.isEmpty() || alpha <= 0.01f) && (!showTrees || treeAlpha <= 0.01f) && !bOn && !street.anything)) {
             cSkip++; cFramesAll++; skipWhy = "nothing to draw at this zoom"
             drawnLast = 0; earlyExit = if (prog == 0) "no program" else if (models.isEmpty()) "no models" else "zoom ${"%.2f".format(java.util.Locale.US, zoom)} too far out"
             if (prog != 0) drawMode = if (alpha <= 0.01f) "zoom in to see them" else drawMode; return

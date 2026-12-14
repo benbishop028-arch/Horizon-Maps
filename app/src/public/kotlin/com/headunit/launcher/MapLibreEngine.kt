@@ -707,6 +707,11 @@ object MapLibreEngine {
         newest[0] = styleJson; newest[1] = dark
         fun loadStyle(map: MapLibreMap, json: String, dk: Boolean) {
             if (styleShown[0] != null) { pinsSet = ""; smallOn = true; numsOn = true }
+            else {
+                // (the first time the map opens: our 3D layer waits until the map's own ground has fully drawn, at most 3 seconds)
+                overlay.groundReady = false
+                main.postDelayed({ overlay.groundReady = true; try { map.triggerRepaint() } catch (e: Throwable) { } }, 3000L)
+            }
             styleShown[0] = json
             navLayers[0]?.detach()
             map.setStyle(Style.Builder().fromJson(json)) { st ->
@@ -889,7 +894,10 @@ object MapLibreEngine {
                     }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
-                    override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { noteFrame(frameEncodingTime + frameRenderingTime); follow() }
+                    override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) {
+                        noteFrame(frameEncodingTime + frameRenderingTime); follow()
+                        if (fully && !overlay.groundReady && map.style?.isFullyLoaded == true) { overlay.groundReady = true; map.triggerRepaint() }
+                    }
                 })
                 if (nav != null) {
                     val nl = MapLibreNav(map)
