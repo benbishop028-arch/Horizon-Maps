@@ -86,6 +86,140 @@ internal class StreetModels(private val ctx: android.content.Context) {
             return Mesh(verts.toFloatArray(), (solid + clear).toShortArray(), solid.size)
         }
 
+        /** Your own model as read: interleaved vertices (as [Mesh]), the triangles (solid first), as whole numbers (it can be big). */
+        class BigMesh(val v: FloatArray, val idx: IntArray, val solidN: Int)
+
+        /**
+         * Reads your own model (a glTF binary from anywhere): unlike the app's own files it may have its parts placed, turned and scaled
+         * by its node tree, more than 65,000 corners, no normals, and pictures on its faces (each part takes its picture's average colour:
+         * this map has no way to show the picture itself). Null when it can't be read (compressed files, other kinds of shape). Off the
+         * drawing thread: a big file takes a moment.
+         */
+        fun loadOwn(bytes: ByteArray): BigMesh? {
+            val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            if (bytes.size < 20 || bb.getInt(0) != 0x46546C67) return null
+            val jLen = bb.getInt(12)
+            val j = org.json.JSONObject(String(bytes, 20, jLen, Charsets.UTF_8))
+            val binAt = 20 + jLen + 8
+            val accs = j.getJSONArray("accessors"); val views = j.getJSONArray("bufferViews"); val mats = j.optJSONArray("materials")
+            val meshes = j.optJSONArray("meshes") ?: return null
+            // (compressed shapes can't be read here)
+            j.optJSONArray("extensionsRequired")?.let { r -> for (i in 0 until r.length()) if (r.optString(i).contains("draco") || r.optString(i).contains("meshopt") || r.optString(i).contains("quantization")) return null }
+            var vCap = 1 shl 16; var v = FloatArray(vCap * 12); var vN = 0
+            val solid = IntBuf(); val clear = IntBuf()
+            fun floats(ai: Int, n: Int): FloatArray? {
+                val a = accs.getJSONObject(ai)
+                if (a.optInt("componentType", 5126) != 5126 || !a.has("bufferView")) return null
+                val bv = views.getJSONObject(a.getInt("bufferView"))
+                val at = binAt + bv.optInt("byteOffset", 0) + a.optInt("byteOffset", 0)
+                val stride = bv.optInt("byteStride", n * 4).let { if (it == 0) n * 4 else it }
+                val c = a.getInt("count"); val out = FloatArray(c * n)
+                for (i in 0 until c) for (k in 0 until n) out[i * n + k] = bb.getFloat(at + i * stride + k * 4)
+                return out
+            }
+            // a picture's average colour (linear, as the files' colours are), worked out once each
+            val picCol = HashMap<Int, FloatArray?>()
+            fun pictureColour(ti: Int): FloatArray? = picCol.getOrPut(ti) {
+                try {
+                    val src = j.optJSONArray("textures")?.optJSONObject(ti)?.optInt("source", -1) ?: -1
+                    val img = j.optJSONArray("images")?.optJSONObject(src) ?: return@getOrPut null
+                    val bv = views.getJSONObject(img.getInt("bufferView"))
+                    val off = binAt + bv.optInt("byteOffset", 0); val len = bv.getInt("byteLength")
+                    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, off, len, o)
+                    var smp = 1; while (o.outWidth / smp > 64 || o.outHeight / smp > 64) smp *= 2
+                    val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, off, len, android.graphics.BitmapFactory.Options().apply { inSampleSize = smp }) ?: return@getOrPut null
+                    var r = 0.0; var g = 0.0; var b = 0.0; var n = 0
+                    val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height); bmp.recycle()
+                    for (c in px) { if ((c ushr 24) < 32) continue; r += Math.pow(((c shr 16) and 255) / 255.0, 2.2); g += Math.pow(((c shr 8) and 255) / 255.0, 2.2); b += Math.pow((c and 255) / 255.0, 2.2); n++ }
+                    if (n == 0) null else floatArrayOf((r / n).toFloat(), (g / n).toFloat(), (b / n).toFloat())
+                } catch (e: Throwable) { null }
+            }
+            fun addMesh(mi: Int, m: DoubleArray): Boolean {
+                val prims = meshes.optJSONObject(mi)?.optJSONArray("primitives") ?: return true
+                for (pi in 0 until prims.length()) {
+                    val p = prims.getJSONObject(pi)
+                    if (p.optInt("mode", 4) != 4) continue
+                    val attrs = p.getJSONObject("attributes")
+                    if (!attrs.has("POSITION")) continue
+                    val pos = floats(attrs.getInt("POSITION"), 3) ?: continue
+                    val n = pos.size / 3
+                    var col = floatArrayOf(1f, 1f, 1f, 1f); var emissive = false
+                    if (p.has("material") && mats != null) {
+                        val mt = mats.optJSONObject(p.getInt("material"))
+                        val pbr = mt?.optJSONObject("pbrMetallicRoughness")
+                        pbr?.optJSONArray("baseColorFactor")?.let { f -> col = FloatArray(4) { f.optDouble(it, 1.0).toFloat() } }
+                        pbr?.optJSONObject("baseColorTexture")?.optInt("index", -1)?.takeIf { it >= 0 }?.let { ti -> pictureColour(ti)?.let { pc -> for (k in 0 until 3) col[k] *= pc[k] } }
+                        mt?.optJSONArray("emissiveFactor")?.let { e -> emissive = e.optDouble(0) + e.optDouble(1) + e.optDouble(2) > 0.05 }
+                        if (mt?.optString("alphaMode") != "BLEND") col[3] = 1f
+                    }
+                    // the triangles' corners (by number)
+                    val tri: IntArray = if (p.has("indices")) {
+                        val a = accs.getJSONObject(p.getInt("indices")); val bv = views.getJSONObject(a.getInt("bufferView"))
+                        val at = binAt + bv.optInt("byteOffset", 0) + a.optInt("byteOffset", 0); val c = a.getInt("count")
+                        val ct = a.getInt("componentType")
+                        IntArray(c) { i -> when (ct) { 5121 -> bb.get(at + i).toInt() and 0xFF; 5123 -> bb.getShort(at + i * 2).toInt() and 0xFFFF; else -> bb.getInt(at + i * 4) } }
+                    } else IntArray(n) { it }
+                    // normals: the file's, or worked out from the triangles when it has none
+                    val nrm = (if (attrs.has("NORMAL")) floats(attrs.getInt("NORMAL"), 3) else null) ?: FloatArray(n * 3).also { out ->
+                        var t = 0
+                        while (t + 2 < tri.size) {
+                            val a = tri[t]; val b = tri[t + 1]; val c = tri[t + 2]; t += 3
+                            if (a >= n || b >= n || c >= n) continue
+                            val ux = pos[b * 3] - pos[a * 3]; val uy = pos[b * 3 + 1] - pos[a * 3 + 1]; val uz = pos[b * 3 + 2] - pos[a * 3 + 2]
+                            val vx = pos[c * 3] - pos[a * 3]; val vy = pos[c * 3 + 1] - pos[a * 3 + 1]; val vz = pos[c * 3 + 2] - pos[a * 3 + 2]
+                            val nx = uy * vz - uz * vy; val ny = uz * vx - ux * vz; val nz = ux * vy - uy * vx
+                            for (q in intArrayOf(a, b, c)) { out[q * 3] += nx; out[q * 3 + 1] += ny; out[q * 3 + 2] += nz }
+                        }
+                    }
+                    if (vN + n > 400_000) return false
+                    while ((vN + n) * 12 > v.size) { vCap *= 2; v = v.copyOf(vCap * 12) }
+                    val r = Math.pow(col[0].toDouble(), 1 / 2.2).toFloat(); val g = Math.pow(col[1].toDouble(), 1 / 2.2).toFloat(); val bl = Math.pow(col[2].toDouble(), 1 / 2.2).toFloat()
+                    val base = vN
+                    for (i in 0 until n) {
+                        val x = pos[i * 3].toDouble(); val y = pos[i * 3 + 1].toDouble(); val z = pos[i * 3 + 2].toDouble()
+                        val nx0 = nrm[i * 3].toDouble(); val ny0 = nrm[i * 3 + 1].toDouble(); val nz0 = nrm[i * 3 + 2].toDouble()
+                        var nx = m[0] * nx0 + m[4] * ny0 + m[8] * nz0; var ny = m[1] * nx0 + m[5] * ny0 + m[9] * nz0; var nz = m[2] * nx0 + m[6] * ny0 + m[10] * nz0
+                        val nl = Math.sqrt(nx * nx + ny * ny + nz * nz); if (nl > 1e-12) { nx /= nl; ny /= nl; nz /= nl } else { nx = 0.0; ny = 1.0; nz = 0.0 }
+                        val o = (vN + i) * 12
+                        v[o] = (m[0] * x + m[4] * y + m[8] * z + m[12]).toFloat(); v[o + 1] = (m[1] * x + m[5] * y + m[9] * z + m[13]).toFloat(); v[o + 2] = (m[2] * x + m[6] * y + m[10] * z + m[14]).toFloat()
+                        v[o + 3] = nx.toFloat(); v[o + 4] = ny.toFloat(); v[o + 5] = nz.toFloat()
+                        v[o + 6] = r; v[o + 7] = g; v[o + 8] = bl; v[o + 9] = col[3]
+                        v[o + 10] = if (emissive) 1f else 0f; v[o + 11] = 0f
+                    }
+                    vN += n
+                    val to = if (col[3] < 0.99f) clear else solid
+                    for (ix in tri) if (ix in 0 until n) to.add(base + ix)
+                }
+                return true
+            }
+            val id = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+            val nodes = j.optJSONArray("nodes")
+            var any = false
+            if (nodes != null && nodes.length() > 0) {
+                fun walk(ni: Int, parent: DoubleArray, depth: Int): Boolean {
+                    if (depth > 64) return true
+                    val nd = nodes.optJSONObject(ni) ?: return true
+                    val m = OwnModel.mul(parent, OwnModel.local(nd))
+                    if (nd.has("mesh")) { any = true; if (!addMesh(nd.optInt("mesh"), m)) return false }
+                    nd.optJSONArray("children")?.let { ch -> for (i in 0 until ch.length()) if (!walk(ch.optInt(i), m, depth + 1)) return false }
+                    return true
+                }
+                val roots = j.optJSONArray("scenes")?.optJSONObject(j.optInt("scene", 0))?.optJSONArray("nodes")
+                if (roots != null) { for (i in 0 until roots.length()) if (!walk(roots.optInt(i), id, 0)) return null }
+                else {
+                    val child = HashSet<Int>()
+                    for (i in 0 until nodes.length()) nodes.optJSONObject(i)?.optJSONArray("children")?.let { c -> for (k in 0 until c.length()) child += c.optInt(k) }
+                    for (i in 0 until nodes.length()) if (i !in child) if (!walk(i, id, 0)) return null
+                }
+            }
+            if (!any) for (mi in 0 until meshes.length()) if (!addMesh(mi, id)) return null
+            if (solid.n == 0 && clear.n == 0) return null
+            val idx = IntArray(solid.n + clear.n); System.arraycopy(solid.a, 0, idx, 0, solid.n); System.arraycopy(clear.a, 0, idx, solid.n, clear.n)
+            return BigMesh(v.copyOf(vN * 12), idx, solid.n)
+        }
+        private class IntBuf { var a = IntArray(1 shl 16); var n = 0; fun add(x: Int) { if (n == a.size) a = a.copyOf(a.size * 2); a[n++] = x } }
+
         /** A (zoom, size) table blended smoothly, as the Mapbox map sizes its models. */
         fun sizeAt(table: Array<Pair<Double, Double>>, zoom: Double): Double {
             if (zoom <= table.first().first) return table.first().second
@@ -129,7 +263,17 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private fun bump(kind: Int) { val v = verNow.copyOf(); v[kind]++; verNow = v }
 
     /** The full 3D car or arrow under your position. */
-    class Car(val body: String, val parts: String, val colour: Int, val tint: Boolean, val pxPerUnit: Double, val glowBody: Double, val glowParts: Double)
+    /** The full 3D car or arrow: [body] and [parts] are the app's model files, or [body] your own model's file (a full path, no [parts]); [turn] in degrees. */
+    class Car(val body: String, val parts: String, val colour: Int, val tint: Boolean, val pxPerUnit: Double, val glowBody: Double, val glowParts: Double, val turn: Double = 0.0)
+    /** Your own model: 0 being read, 1 ready, 2 couldn't be read. Told to [onOwn] (any thread). */
+    @Volatile var ownState = 0; private set
+    @Volatile var onOwn: ((Int) -> Unit)? = null
+    /** Asks for the map to be drawn again (your own model is ready). */
+    @Volatile var repaint: (() -> Unit)? = null
+    // your own model as read (kept, so it can be sent to the graphics again after the map's drawing restarts), and which file it is
+    @Volatile private var ownMesh: BigMesh? = null
+    @Volatile private var ownKey = ""
+    private var ownReading = ""
     @Volatile var car: Car? = null
     @Volatile private var meLat = Double.NaN; @Volatile private var meLon = 0.0; @Volatile private var meH = 0.0
     fun me(p: LL?, heading: Double) { if (p == null) meLat = Double.NaN else { meLon = p.lon; meH = heading; meLat = p.lat } }
@@ -143,7 +287,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var aE = 0; private var aInst = 0
     private var uMvp = 0; private var uLight = 0; private var uScale = 0; private var uSun = 0; private var uShade = 0; private var uNight = 0
     private var uGlow = 0; private var uTint = 0; private var uHaze = 0; private var uFog = 0
-    private class GlMesh(val vbo: Int, val ibo: Int, val solidN: Int, val allN: Int)
+    private class GlMesh(val vbo: Int, val ibo: Int, val solidN: Int, val allN: Int, val int32: Boolean = false)
     private val meshes = HashMap<String, GlMesh?>()
     private val instVbo = IntArray(KINDS); private val instVer = IntArray(KINDS) { -1 }; private val instN = IntArray(KINDS)
     private val instLat = DoubleArray(KINDS); private val instLon = DoubleArray(KINDS)
@@ -216,6 +360,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
     /** A model (its files joined: the first plain, the rest glowing; or one tinted file), uploaded once. */
     private fun mesh(key: String, files: Array<String>, tinted: Boolean): GlMesh? {
+        if (files.size == 1 && files[0].startsWith("/")) return ownGl(files[0])
         if (meshes.containsKey(key)) return meshes[key]
         var out: GlMesh? = null
         try {
@@ -277,6 +422,37 @@ internal class StreetModels(private val ctx: android.content.Context) {
         return out
     }
 
+    /** Your own model on the graphics: read in the background the first time (null until it's ready, or if it can't be read). */
+    private fun ownGl(path: String): GlMesh? {
+        val f = java.io.File(path)
+        val key = path + "@" + f.lastModified()
+        if (meshes.containsKey(key)) return meshes[key]
+        val m = ownMesh
+        if (m != null && ownKey == key) {
+            val out = try {
+                val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
+                val vb = ByteBuffer.allocateDirect(m.v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(m.v); vb.position(0)
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0]); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, m.v.size * 4, vb, GLES20.GL_STATIC_DRAW)
+                val ib = ByteBuffer.allocateDirect(m.idx.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer(); ib.put(m.idx); ib.position(0)
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, m.idx.size * 4, ib, GLES20.GL_STATIC_DRAW)
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+                GlMesh(ids[0], ids[1], m.solidN, m.idx.size, int32 = true)
+            } catch (e: Throwable) { note = "your model: ${e.javaClass.simpleName}"; null }
+            meshes[key] = out
+            return out
+        }
+        // (read once per file, off the drawing thread; the flat arrow shows meanwhile)
+        if (ownReading != key) {
+            ownReading = key; ownState = 0; onOwn?.invoke(0)
+            Thread({
+                val r = try { loadOwn(f.readBytes()) } catch (e: Throwable) { null }
+                if (r != null) { ownMesh = r; ownKey = key; ownState = 1 } else { ownMesh = null; ownKey = ""; ownState = 2; note = "your 3D model couldn't be read here" }
+                onOwn?.invoke(ownState); repaint?.invoke()
+            }, "own-model").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start()
+        }
+        return null
+    }
+
     private fun upload(v: FloatArray, idx: ShortArray, solidN: Int): GlMesh {
         val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
         val vb = ByteBuffer.allocateDirect(v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(v); vb.position(0)
@@ -295,10 +471,11 @@ internal class StreetModels(private val ctx: android.content.Context) {
         GLES20.glVertexAttribPointer(aCol, 4, GLES20.GL_FLOAT, false, STRIDE, 24)
         GLES20.glVertexAttribPointer(aE, 2, GLES20.GL_FLOAT, false, STRIDE, 40)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, m.ibo)
-        if (m.solidN > 0) GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m.solidN, GLES20.GL_UNSIGNED_SHORT, 0, n)
+        val type = if (m.int32) GLES20.GL_UNSIGNED_INT else GLES20.GL_UNSIGNED_SHORT; val sz = if (m.int32) 4 else 2
+        if (m.solidN > 0) GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m.solidN, type, 0, n)
         if (m.allN > m.solidN) {
             GLES20.glDepthMask(false)
-            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m.allN - m.solidN, GLES20.GL_UNSIGNED_SHORT, m.solidN * 2, n)
+            GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m.allN - m.solidN, type, m.solidN * sz, n)
             GLES20.glDepthMask(true)
         }
     }
@@ -362,7 +539,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
             val mpu = (c.pxPerUnit / density / Math.max(ppm, 1e-9)).toFloat()
             GLES20.glUniform3f(uScale, mpu, mpu, mpu)
             if (carVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); carVbo = ids[0] }
-            carInst.position(0); carInst.put(0f); carInst.put(0f); carInst.put(Math.toRadians(meH).toFloat()); carInst.put(0f); carInst.position(0)
+            carInst.position(0); carInst.put(0f); carInst.put(0f); carInst.put(Math.toRadians(meH + c.turn).toFloat()); carInst.put(0f); carInst.position(0)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 16, carInst, GLES20.GL_DYNAMIC_DRAW)
             GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
             GLES20.glUniformMatrix4fv(uMvp, 1, false, anchor(lat, lon), 0)
@@ -375,14 +552,14 @@ internal class StreetModels(private val ctx: android.content.Context) {
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, 1)
             }
-            mesh(c.parts, arrayOf(c.parts), false)?.let { m ->
+            if (c.parts.isNotEmpty()) mesh(c.parts, arrayOf(c.parts), false)?.let { m ->
                 // (a little more self-lit at night, so it doesn't sink into the dark map)
                 val gp = Math.min(1f, c.glowParts.toFloat() + 0.35f * night)
                 GLES20.glUniform2f(uGlow, gp, gp)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, 1)
             }
-            mesh(c.body + "#t", arrayOf(c.body), true)?.let { m ->
+            (if (c.body.startsWith("/")) ownGl(c.body) else mesh(c.body + "#t", arrayOf(c.body), true))?.let { m ->
                 val col = c.colour
                 GLES20.glUniform4f(uTint, ((col shr 16) and 255) / 255f, ((col shr 8) and 255) / 255f, (col and 255) / 255f, if (c.tint) 1f else 0f)
                 val gb = Math.min(1f, c.glowBody.toFloat() + 0.35f * night)

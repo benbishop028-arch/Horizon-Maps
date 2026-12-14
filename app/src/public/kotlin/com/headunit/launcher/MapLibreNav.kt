@@ -168,11 +168,15 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         street?.set(i, pts, k)
         try { map.triggerRepaint() } catch (e: Throwable) { }
     }
-    override fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double) {
-        if (elsewhere { car(body, parts, colour, tint, pxPerUnit, glowBody, glowParts) }) return
+    override fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double, turn: Double) {
+        if (elsewhere { car(body, parts, colour, tint, pxPerUnit, glowBody, glowParts, turn) }) return
+        // (your own model is a file, read in the background: the flat arrow shows until it's ready, and stays if it can't be read)
+        val own = body != null && body.startsWith("/")
         val ok = body != null && parts != null && body != "own"
-        street?.car = if (ok) StreetModels.Car(body!!, parts!!, colour, tint, pxPerUnit, glowBody, glowParts) else null
-        carMissing = body == "own"
+        val sm = street
+        street?.car = if (ok) StreetModels.Car(body!!, parts!!, colour, tint, pxPerUnit, glowBody, glowParts, turn) else null
+        carMissing = body == "own" || (own && sm?.ownState != 1)
+        sm?.onOwn = if (own) { st -> ui.post { if (street === sm && sm.car?.body == body) { carMissing = st != 1; arrowShown(arrowOn); try { map.triggerRepaint() } catch (e: Throwable) { } } } } else null
         arrowShown(arrowOn)
         try { map.triggerRepaint() } catch (e: Throwable) { }
     }
@@ -230,6 +234,67 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom)
                 .bearing(bearing).tilt(tilt).padding(padL, padT, padR, padB).build()))
         } catch (e: Throwable) { } finally { byCode = false }
+    }
+
+    // ---- the app's camera is this map's own (the Mapbox map underneath no longer works it out) ----
+    override val ownsCamera: Boolean get() = true
+    private fun onMain() = android.os.Looper.myLooper() === android.os.Looper.getMainLooper()
+
+    override fun cameraNow(): DoubleArray? {
+        if (!onMain()) return null
+        return try {
+            val cp = map.cameraPosition; val t = cp.target ?: return null
+            val pd = cp.padding ?: doubleArrayOf(0.0, 0.0, 0.0, 0.0)
+            doubleArrayOf(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt, pd.getOrElse(0) { 0.0 }, pd.getOrElse(1) { 0.0 }, pd.getOrElse(2) { 0.0 }, pd.getOrElse(3) { 0.0 })
+        } catch (e: Throwable) { null }
+    }
+
+    override fun moveTo(lat: Double?, lon: Double?, zoom: Double?, bearing: Double?, tilt: Double?, pad: DoubleArray?, anchorX: Float, anchorY: Float, ms: Long, end: ((Boolean) -> Unit)?) {
+        if (elsewhere { moveTo(lat, lon, zoom, bearing, tilt, pad, anchorX, anchorY, ms, end) }) return
+        byCode = true
+        try {
+            // (a zoom kept round a point of the screen: the car screen's pinch and double tap)
+            if (!anchorX.isNaN() && !anchorY.isNaN() && zoom != null && lat == null) {
+                map.cancelTransitions()
+                map.moveCamera(CameraUpdateFactory.zoomBy(zoom - map.cameraPosition.zoom, android.graphics.PointF(anchorX, anchorY)))
+                end?.invoke(false); return
+            }
+            val b = CameraPosition.Builder(map.cameraPosition)
+            if (lat != null && lon != null) b.target(LatLng(lat, lon))
+            if (zoom != null) b.zoom(zoom)
+            if (bearing != null) b.bearing(bearing)
+            if (tilt != null) b.tilt(tilt)
+            if (pad != null && pad.size >= 4) b.padding(pad[0], pad[1], pad[2], pad[3])
+            val u = CameraUpdateFactory.newCameraPosition(b.build())
+            if (ms <= 0L) {
+                map.cancelTransitions()
+                map.moveCamera(u)
+                end?.invoke(false)
+            } else map.easeCamera(u, ms.toInt().coerceAtLeast(1), object : MapLibreMap.CancelableCallback {
+                override fun onCancel() { end?.invoke(true) }
+                override fun onFinish() { end?.invoke(false) }
+            })
+        } catch (e: Throwable) { end?.invoke(true) } finally { byCode = false }
+    }
+
+    override fun stopMoving() {
+        if (elsewhere { stopMoving() }) return
+        try { map.cancelTransitions() } catch (e: Throwable) { }
+    }
+
+    override fun pixelOf(lat: Double, lon: Double): FloatArray? {
+        if (!onMain()) return null
+        return try { val p = map.projection.toScreenLocation(LatLng(lat, lon)); floatArrayOf(p.x, p.y) } catch (e: Throwable) { null }
+    }
+
+    override fun scrollBy(dx: Float, dy: Float) {
+        if (elsewhere { scrollBy(dx, dy) }) return
+        try { map.cancelTransitions(); map.scrollBy(dx, dy) } catch (e: Throwable) { }
+    }
+
+    override fun visibleBounds(): DoubleArray? {
+        if (!onMain()) return null
+        return try { val b = map.projection.visibleRegion.latLngBounds; doubleArrayOf(b.longitudeWest, b.latitudeSouth, b.longitudeEast, b.latitudeNorth) } catch (e: Throwable) { null }
     }
 
     override fun me(p: LL?, heading: Double) {

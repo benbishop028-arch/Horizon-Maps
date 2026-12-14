@@ -914,7 +914,9 @@ object MapLibreEngine {
                     map.addOnCameraMoveStartedListener { reason ->
                         if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !nl.byCode) { byHand = true; nav.onUserGesture?.invoke() }
                     }
-                    map.addOnCameraIdleListener { handDone() }
+                    map.addOnCameraIdleListener { handDone(); nav.cameraIdleOnMirror() }
+                    // (this map's camera is the app's camera: what the Mapbox map did when its own camera moved happens from here now)
+                    map.addOnCameraMoveListener { nav.cameraMovedOnMirror() }
                     // (while a finger moves the map, the Mapbox camera keeps up, so the car picture and the road name move with it)
                     map.addOnCameraMoveListener {
                         if (byHand && !nl.byCode) { val cp = map.cameraPosition; val t = cp.target; if (t != null) nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }

@@ -46,7 +46,27 @@ interface NavMirror {
      * files (the part in your colour, then the rest), the colour and whether it replaces the paint, the size in screen pixels per model
      * unit, and how self-lit each part is.
      */
-    fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double) {}
+    fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double, turn: Double = 0.0) {}
+
+    // ---- the camera: a second map that [ownsCamera] is moved and read directly, and the map underneath no longer works it out ----
+    /** True: this map's own camera is the app's camera (all the calls below work); false: it only copies the main map's. */
+    val ownsCamera: Boolean get() = false
+    /** The camera now, at this map's own zoom: lat, lon, zoom, bearing, tilt, then the padding left, top, right, bottom in pixels. Null off the main thread or before the map is ready. */
+    fun cameraNow(): DoubleArray? = null
+    /**
+     * Moves the camera (a null part stays as it is; [pad] left, top, right, bottom in pixels; [zoom] at this map's own scale) over
+     * [ms] milliseconds (0: at once). With [anchorX], [anchorY] given, only the zoom changes, keeping that point of the screen where it
+     * is. [end] runs once the move is over: true if it was stopped first.
+     */
+    fun moveTo(lat: Double?, lon: Double?, zoom: Double?, bearing: Double?, tilt: Double?, pad: DoubleArray?, anchorX: Float, anchorY: Float, ms: Long, end: ((Boolean) -> Unit)?) {}
+    /** Stops a camera move under way. */
+    fun stopMoving() {}
+    /** Where on the screen a place is (x, y in pixels), or null off the main thread or before the map is ready. */
+    fun pixelOf(lat: Double, lon: Double): FloatArray? = null
+    /** Drags the map by these pixels, as a finger would. */
+    fun scrollBy(dx: Float, dy: Float) {}
+    /** The part of the world on screen as (west, south, east, north), or null. */
+    fun visibleBounds(): DoubleArray? = null
 }
 
 /**

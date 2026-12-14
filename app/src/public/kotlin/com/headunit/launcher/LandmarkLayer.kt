@@ -89,6 +89,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** Set by the map: asks it to draw a new frame (after a model loaded). Called from any thread. */
     @Volatile var repaint: (() -> Unit)? = null
     private fun requestRender() { repaint?.invoke() }
+    init { street.repaint = { requestRender() } }
 
     /** The map view's height in pixels (to tell whether MapLibre's sizes are in pixels or points). */
     @Volatile var viewHeightPx = 0

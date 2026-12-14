@@ -257,7 +257,7 @@ object OwnModel {
     }
 
     /** A node's own placing as a 4×4 matrix (glTF's order: column by column): its "matrix", or translation × rotation × scale. */
-    private fun local(n: JSONObject): DoubleArray {
+    internal fun local(n: JSONObject): DoubleArray {
         n.optJSONArray("matrix")?.let { a -> if (a.length() == 16) return DoubleArray(16) { a.optDouble(it, 0.0) } }
         val t = n.optJSONArray("translation"); val r = n.optJSONArray("rotation"); val sc = n.optJSONArray("scale")
         val tx = t?.optDouble(0, 0.0) ?: 0.0; val ty = t?.optDouble(1, 0.0) ?: 0.0; val tz = t?.optDouble(2, 0.0) ?: 0.0
@@ -271,7 +271,7 @@ object OwnModel {
         )
     }
 
-    private fun mul(a: DoubleArray, b: DoubleArray): DoubleArray = DoubleArray(16) { i ->
+    internal fun mul(a: DoubleArray, b: DoubleArray): DoubleArray = DoubleArray(16) { i ->
         val col = i / 4; val row = i % 4
         var s = 0.0
         for (k in 0 until 4) s += a[k * 4 + row] * b[col * 4 + k]

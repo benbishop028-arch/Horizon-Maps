@@ -239,25 +239,31 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             override fun onShove(detector: ShoveGestureDetector) { }
             override fun onShoveEnd(detector: ShoveGestureDetector) { }
         })
-        subs += mbMap.subscribeCameraChanged {
-            mirrorCam()
-            // zooming across the level where the turn arrow appears or goes: put the route back together (or cut it for the arrow)
-            if (turnCut != null && cutZoomOk() != cutActive) try { setLine(main) } catch (e: Exception) { }
-            placeAltCards(false)
-            // the compass on the side follows the map's real turn, however it was turned (your heading, your fingers, north up)
-            try { onBearing?.invoke(mbMap.cameraState.bearing) } catch (e: Throwable) { }
-            refreshLamps(); refreshSignals(); refreshScenery(); sizeFurniture()
-            // (while you drive the map never stops moving, so the roads on screen are read on the move too, every few seconds)
-            refreshRoads()
-            // the 3D locator is sized from the zoom: rebuild it when you zoom, even if you are standing still
-            if (locatorStyle != "flat") pushModel(false) else placeLocator()
-        }
-        subs += mbMap.subscribeMapIdle { placeAltCards(true); refreshLamps(); refreshSignals(); refreshScenery(); refreshRoads() }
+        subs += mbMap.subscribeCameraChanged { if (camMap == null) cameraMoved() }
+        subs += mbMap.subscribeMapIdle { if (camMap == null) cameraIdle() }
         installTapSelect()
         // Mapbox must receive Android's memory-pressure callbacks; otherwise native/GPU tile caches
         // can retain memory after the system has started reclaiming it.
         try { ctx.applicationContext.registerComponentCallbacks(this) } catch (e: Exception) { }
     }
+
+    /** The camera moved (whichever map has it). */
+    private fun cameraMoved() {
+            mirrorCam()
+            // zooming across the level where the turn arrow appears or goes: put the route back together (or cut it for the arrow)
+            if (turnCut != null && cutZoomOk() != cutActive) try { setLine(main) } catch (e: Exception) { }
+            placeAltCards(false)
+            // the compass on the side follows the map's real turn, however it was turned (your heading, your fingers, north up)
+            try { onBearing?.invoke(camState().bearing) } catch (e: Throwable) { }
+            refreshLamps(); refreshSignals(); refreshScenery(); sizeFurniture()
+            // (while you drive the map never stops moving, so the roads on screen are read on the move too, every few seconds)
+            refreshRoads()
+            // the 3D locator is sized from the zoom: rebuild it when you zoom, even if you are standing still
+            if (locatorStyle != "flat") pushModel(false) else placeLocator()
+    }
+
+    /** The camera has stopped (whichever map has it). */
+    private fun cameraIdle() { placeAltCards(true); refreshLamps(); refreshSignals(); refreshScenery(); refreshRoads() }
 
     /** This map is the car screen's (Android Auto): no app top bar there to keep the logo clear of. */
     @Volatile var onCar = false
@@ -651,7 +657,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 // With Moonlight on there is always a moon: from where the real one is when it's up, otherwise (set, not risen yet)
                 // the low moon in the south-west below, so the switch never looks like it does nothing
                 if (o.sunReal) {
-                    val m = try { val c = mbMap.cameraState.center; Sun.moon(c.latitude(), c.longitude(), System.currentTimeMillis()) } catch (e: Throwable) { null }
+                    val m = try { val c = camState().center; Sun.moon(c.latitude(), c.longitude(), System.currentTimeMillis()) } catch (e: Throwable) { null }
                     if (m != null) {
                         val (az, alt, lit) = m
                         if (alt > 2.0) {
@@ -679,7 +685,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 } else {
                     var az = 180.0; var polar = 30.0; var sunUp = 1.0
                     if (o.sunReal) try {
-                        val c = mbMap.cameraState.center
+                        val c = camState().center
                         val (a, el) = Sun.position(c.latitude(), c.longitude(), System.currentTimeMillis())
                         az = a; polar = (90.0 - el).coerceIn(15.0, 75.0)
                         // after sunset the sun's light and shadows fade out over the last few degrees, instead of staying on all evening (ILDEMONICO, #335)
@@ -1004,12 +1010,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val list = favs
         if (list.isEmpty()) return null
         // (they show from zoom 5: small and without names up to zoom 10)
-        if ((try { mbMap.cameraState.zoom } catch (e: Throwable) { 15.0 }) < 5.0) return null
+        if ((try { camState().zoom } catch (e: Throwable) { 15.0 }) < 5.0) return null
         val reach = 26f * mapView.resources.displayMetrics.density * favScale.coerceIn(0.8f, 2.5f)
         var best: Int? = null
         var bd = reach * reach
         for ((i, f) in list.withIndex()) {
-            val px = try { mbMap.pixelForCoordinate(Point.fromLngLat(f.first.lon, f.first.lat)) } catch (e: Throwable) { continue }
+            val px = try { pxFor(Point.fromLngLat(f.first.lon, f.first.lat)) } catch (e: Throwable) { continue }
             val dx = px.x.toFloat() - sp.x; val dy = px.y.toFloat() - sp.y
             val dd = dx * dx + dy * dy
             if (dd < bd) { bd = dd; best = i }
@@ -1397,14 +1403,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         sizeFurniture()
         refreshSigns()
     }
-    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }) * lightScale * carBoost
-    private fun lampSize() = Furniture.sizeAt(Furniture.LAMP_SIZE, try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 })
+    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 }) * lightScale * carBoost
+    private fun lampSize() = Furniture.sizeAt(Furniture.LAMP_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 })
     private var furnZoom = -1.0
 
     /** Resizes the 3D street furniture to the zoom, smoothly (only when the zoom has changed a little, so not on every frame). */
     private fun sizeFurniture() {
         if (style == null) return
-        val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { return }
+        val z = try { camState().zoom } catch (e: Throwable) { return }
         if (Math.abs(z - furnZoom) < 0.03) return
         furnZoom = z
         // (written straight to the style by id: looking layers up first costs far more, and this runs as you zoom)
@@ -1814,7 +1820,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 Furniture.offset(nose, h - 90.0, l * 0.025), Furniture.offset(nose, h + 90.0, l * 0.025), Furniture.offset(nose, h, l))
             val out = bv.pts
             for ((i, q) in places.withIndex()) {
-                val px = mbMap.pixelForCoordinate(Point.fromLngLat(q.lon, q.lat))
+                val px = pxFor(Point.fromLngLat(q.lon, q.lat))
                 out[i * 2] = px.x.toFloat(); out[i * 2 + 1] = px.y.toFloat()
             }
             bv.show()
@@ -1826,12 +1832,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * down at an angle, so the roof sits higher on screen), joined into one shape. A little generous, so no light shows on the body.
      */
     private fun modelMask(p: LL, h: Double): android.graphics.Path? {
-        val tilt = try { mbMap.cameraState.pitch } catch (e: Throwable) { tiltNow }
+        val tilt = try { camState().pitch } catch (e: Throwable) { tiltNow }
         val t = Math.toRadians(tilt)
         val k = modelPxPerCarUnit()
-        val a = mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat))
+        val a = pxFor(Point.fromLngLat(p.lon, p.lat))
         val f = Furniture.offset(p, h, 20.0)
-        val b = mbMap.pixelForCoordinate(Point.fromLngLat(f.lon, f.lat))
+        val b = pxFor(Point.fromLngLat(f.lon, f.lat))
         val dl = Math.hypot(b.x - a.x, b.y - a.y)
         if (dl < 1e-3 || k <= 0.0) return null
         val ux = (b.x - a.x) / dl; val uy = (b.y - a.y) / dl
@@ -1869,7 +1875,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * a half times the arrow's or car's length on screen, so it looks the same at any zoom). Null if it can't be worked out.
      */
     private fun beamGeom(p: LL): Pair<Double, Double>? {
-        val tilt = try { mbMap.cameraState.pitch } catch (e: Throwable) { tiltNow }
+        val tilt = try { camState().pitch } catch (e: Throwable) { tiltNow }
         val cosT = Math.cos(Math.toRadians(tilt)).coerceAtLeast(0.2)
         val bmp = spriteBmp
         val reachPx: Double = when {
@@ -1877,9 +1883,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             locatorStyle != "flat" && bmp != null -> (drawnRadius(bmp) * spriteSize() * 0.8).toDouble()
             else -> ((flatArrow?.let { drawnRadius(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale } ?: 0f) * cosT)
         }
-        val a = mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat))
+        val a = pxFor(Point.fromLngLat(p.lon, p.lat))
         val f = Furniture.offset(p, meHeading, 20.0)
-        val b = mbMap.pixelForCoordinate(Point.fromLngLat(f.lon, f.lat))
+        val b = pxFor(Point.fromLngLat(f.lon, f.lat))
         val pxPerM = Math.hypot(b.x - a.x, b.y - a.y) / 20.0
         if (pxPerM < 1e-3) return null
         val ahead = if (reachPx > 0.0) (reachPx / pxPerM).coerceIn(0.0, 60.0) else 0.0
@@ -2025,7 +2031,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (now - destTryAt < 3000L || !canQuery()) return
         destTryAt = now
         try {
-            val sc = mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat))
+            val sc = pxFor(Point.fromLngLat(p.lon, p.lat))
             if (sc.x < 0 || sc.y < 0 || sc.x > mapView.width || sc.y > mapView.height) return
             val r = 14.0 * mapView.resources.displayMetrics.density
             val box = RenderedQueryGeometry(ScreenBox(ScreenCoordinate(sc.x - r, sc.y - r), ScreenCoordinate(sc.x + r, sc.y + r)))
@@ -2299,11 +2305,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (st == null || samples.isEmpty() || !canQuery() || !st.styleLayerExists("dl-hdq")) { done(null, 0); return@post }
             val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
             val onScreen = samples.map { (p, _) ->
-                val sc = try { mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { null }
+                val sc = try { pxFor(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { null }
                 sc != null && sc.x >= 0 && sc.y >= 0 && sc.x <= w && sc.y <= h && !sc.x.isNaN()
             }
             val pts = samples.indices.filter { onScreen[it] }.mapNotNull { i ->
-                try { mbMap.pixelForCoordinate(Point.fromLngLat(samples[i].first.lon, samples[i].first.lat)) } catch (e: Throwable) { null }
+                try { pxFor(Point.fromLngLat(samples[i].first.lon, samples[i].first.lat)) } catch (e: Throwable) { null }
             }
             if (pts.isEmpty()) { done(null, 0); return@post }
             val m = 90f * mapView.resources.displayMetrics.density
@@ -2331,7 +2337,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (roadsQuerying || !canQuery() || !st.styleLayerExists("dl-roadq")) return
         val now = android.os.SystemClock.uptimeMillis()
         if (now - roadsAt < 4000L) return
-        if ((try { mbMap.cameraState.zoom } catch (e: Throwable) { 0.0 }) < 15.0) return
+        if ((try { camState().zoom } catch (e: Throwable) { 0.0 }) < 15.0) return
         roadsAt = now; roadsQuerying = true
         query(RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat()), listOf("dl-roadq")) { feats ->
             roadsQuerying = false
@@ -2403,7 +2409,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (!isOsmMap() || satellite || lite || !buildings3d || !DeviceClass.strong()) return
         val st = style ?: return
         val l = (try { st.getLayer("building-3d") } catch (e: Throwable) { null }) as? FillExtrusionLayer ?: return
-        val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { return }
+        val z = try { camState().zoom } catch (e: Throwable) { return }
         if (z < 14.5) return                         // (nothing to see yet: they rise as you zoom in)
         val token = ++riseToken
         val steps = 8
@@ -2456,7 +2462,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 .fillExtrusionColor(Expression.fromRaw(OsmStyle.extrusionColourJson(nightStyle))).fillExtrusionHeight(Expression.get("h")).fillExtrusionBase(Expression.get("b"))
                 .fillExtrusionOpacity(1.0).fillExtrusionVerticalGradient(true))
             lmHideApplied = null
-            val z = try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }
+            val z = try { camState().zoom } catch (e: Throwable) { 16.0 }
             val ts = Furniture.sizeAt(treeSize, z)
             for (v in 0..2) addL(st, Furniture.layer("dl-tree-$v", "dl-trees", if (v == 2) "dl-m-pine" else "dl-m-tree", 0.0, 15.5, ts * treeScale[v])
                 .filter(Expression.eq(Expression.get("v"), Expression.literal(v.toLong()))).inSlot(MID))
@@ -2487,7 +2493,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val st = style ?: return
         if (!st.styleSourceExists("dl-trees")) return
         val wantTrees = treesOn; val wantLms = landmarksOn && buildings3d
-        val cam = try { mbMap.cameraState } catch (e: Throwable) { return }
+        val cam = try { camState() } catch (e: Throwable) { return }
         val c = LL(cam.center.latitude(), cam.center.longitude())
         val last = sceneryCentre
         if (!wantTrees && !wantLms) {
@@ -2566,7 +2572,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val wantLights = signalsOn && st.styleSourceExists("dl-signals-near")
         if (!wantLamps && !wantLights) return
         val ml = if (mirror != null) mirLampAt else null
-        val cam = if (ml != null) null else try { mbMap.cameraState } catch (e: Throwable) { return }
+        val cam = if (ml != null) null else try { camState() } catch (e: Throwable) { return }
         val camZoom = cam?.zoom ?: (mirLampZoom - mirrorZoomShift)
         if (camZoom < 14.0) { if (wantLamps) lampStage = "zoom in closer to see them"; return }
         val c = ml ?: LL(cam!!.center.latitude(), cam.center.longitude())
@@ -4042,7 +4048,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (nightStyle && o.moon) {
             var maz = 215.0; var mpolar = 68.0; var str = o.moonStr / 100.0
             if (o.sunReal) try {
-                val c = mbMap.cameraState.center
+                val c = camState().center
                 val (a, alt, lit) = Sun.moon(c.latitude(), c.longitude(), System.currentTimeMillis())
                 if (alt > 2.0) { maz = a; mpolar = (90.0 - alt).coerceIn(30.0, 75.0); str *= 0.6 + 0.4 * lit }
             } catch (e: Throwable) { }
@@ -4055,7 +4061,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
         var az = 210.0; var polar = 40.0; var sunUp = !nightStyle
         if (o.sunReal && sunUp) try {
-            val c = mbMap.cameraState.center
+            val c = camState().center
             val (a, el) = Sun.position(c.latitude(), c.longitude(), System.currentTimeMillis())
             az = a; polar = (90.0 - el).coerceIn(30.0, 70.0)
             if (el < 2.0) sunUp = false
@@ -4367,7 +4373,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         var best: LL? = null
         var bd = reach * reach
         for ((p, _) in list) {
-            val px = try { mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { continue }
+            val px = try { pxFor(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { continue }
             val dx = px.x.toFloat() - sp.x
             val dy = px.y.toFloat() - sp.y
             val d = dx * dx + dy * dy
@@ -4393,7 +4399,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         var best: Pair<LL, String>? = null
         var bd = reach * reach
         for (a in list) {
-            val px = try { mbMap.pixelForCoordinate(Point.fromLngLat(a.first.lon, a.first.lat)) } catch (e: Throwable) { continue }
+            val px = try { pxFor(Point.fromLngLat(a.first.lon, a.first.lat)) } catch (e: Throwable) { continue }
             val dx = px.x.toFloat() - sp.x
             val dy = px.y.toFloat() - sp.y
             val d = dx * dx + dy * dy
@@ -4648,8 +4654,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * is ready or when it's tilted so far the box makes no sense. Cheap: no drawing, just the camera's arithmetic (main thread).
      */
     fun visibleBox(): DoubleArray? = try {
-        val b = mbMap.coordinateBoundsForCamera(mbMap.cameraState.toCameraOptions())
-        doubleArrayOf(b.west(), b.south(), b.east(), b.north())
+        val m = camMap
+        if (m != null) m.visibleBounds()
+        else { val b = mbMap.coordinateBoundsForCamera(mbMap.cameraState.toCameraOptions()); doubleArrayOf(b.west(), b.south(), b.east(), b.north()) }
     } catch (e: Throwable) { null }
 
     /**
@@ -4933,7 +4940,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Screen positions of many places at once (one call to the map rather than one each). */
     private fun pixels(pts: List<LL>): List<ScreenCoordinate> =
-        try { mbMap.pixelsForCoordinates(pts.map { Point.fromLngLat(it.lon, it.lat) }) } catch (e: Throwable) { emptyList() }
+        try {
+            if (camMap != null) pts.map { pxFor(Point.fromLngLat(it.lon, it.lat)) }
+            else mbMap.pixelsForCoordinates(pts.map { Point.fromLngLat(it.lon, it.lat) })
+        } catch (e: Throwable) { emptyList() }
 
     /**
      * Keeps every alternative's card on screen: the card goes on the first stretch of its line that's in the clear part of the map
@@ -4985,7 +4995,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             placed += rect(pick)
             pts[pick]
         }
-        val zoom = try { mbMap.cameraState.zoom } catch (e: Throwable) { 15.0 }
+        val zoom = try { camState().zoom } catch (e: Throwable) { 15.0 }
         val moved = spots.size != cardSpots.size || spots.indices.any { k ->
             val a = spots[k]; val b = cardSpots.getOrNull(k)
             if (a == null || b == null) a != b else Geo.dist(a, b) > (if (zoom > 14) 25.0 else 150.0)
@@ -5133,15 +5143,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             tiltNow = tilt
             val cam = CameraOptions.Builder().center(Point.fromLngLat(c.lon, c.lat)).zoom(zoom).pitch(tilt).bearing(br)
                 .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build()
-            var cancelled = false
             try {
-                mbMap.easeTo(cam, MapAnimationOptions.mapAnimationOptions { duration(ms.toLong()) }, object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationCancel(animation: android.animation.Animator) {
-                        cancelled = true
-                        if (token == flyToken) { flyToken++; flyDone = null; done() }
-                    }
-                    override fun onAnimationEnd(animation: android.animation.Animator) { if (!cancelled) step(n + 1) }
-                })
+                camEase(cam, ms.toLong()) { cancelled ->
+                    if (cancelled) { if (token == flyToken) { flyToken++; flyDone = null; done() } }
+                    else step(n + 1)
+                }
             } catch (e: Throwable) { if (token == flyToken) { flyToken++; flyDone = null; done() } }
         }
         step(0)
@@ -5151,7 +5157,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun stopFly() { flyToken++; flyDone = null }
 
     /** Ends a route fly-over now, as a tap on the map does (its finish runs: back to the overview). */
-    fun endFly() { flyDone?.let { d -> flyDone = null; flyToken++; try { mapView.camera.cancelAllAnimators() } catch (e: Throwable) { }; d() } }
+    fun endFly() { flyDone?.let { d -> flyDone = null; flyToken++; try { camCancel() } catch (e: Throwable) { }; d() } }
 
     /** The part of the map's width the route panel covers down the left (a phone held sideways), so the route fits beside it. */
     @Volatile var previewSide = 0.0
@@ -5794,7 +5800,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Picks (and if needed draws, in the background) the picture for the current heading, map bearing and tilt. */
     private fun pushModel(force: Boolean) {
         if (locatorStyle == "flat" || modelOn) { placeLocator(); return }
-        val cam = try { mbMap.cameraState } catch (e: Throwable) { return }
+        val cam = try { camState() } catch (e: Throwable) { return }
         modelZoom = cam.zoom
         val rel = ((meHeading - cam.bearing) % 360.0 + 360.0) % 360.0
         // pictures every 8 degrees of turn; the small difference in between is made up by turning the view itself, so the arrow/car
@@ -5956,7 +5962,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val bmp = spriteBmp
         fun gone(x: android.view.View) { if (x.visibility != android.view.View.GONE) x.visibility = android.view.View.GONE }
         if (p == null || style == null) { gone(v); gone(roadView); mirrorArrow(true); return }
-        val pt = try { mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat)).let { android.graphics.PointF(it.x.toFloat(), it.y.toFloat()) } } catch (e: Throwable) { return }
+        val pt = try { pxFor(Point.fromLngLat(p.lon, p.lat)).let { android.graphics.PointF(it.x.toFloat(), it.y.toFloat()) } } catch (e: Throwable) { return }
         // the road name: drawn at 2x and shown at half, its top a little below the locator (lower when the view is flatter)
         val rb = (roadView.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
         if (roadName.isBlank() || rb == null || roadNameHidden) gone(roadView) else {
@@ -5967,7 +5973,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             roadView.translationX = pt.x - rw / 2f
             // just below whichever reaches lower: the blue disc under the arrow (flattened by the tilt) or the arrow / car picture
             val dens = mapView.resources.displayMetrics.density
-            val tilt = try { mbMap.cameraState.pitch } catch (e: Throwable) { tiltNow }
+            val tilt = try { camState().pitch } catch (e: Throwable) { tiltNow }
             // the Classic look has a flat blue ring on the map under the arrow (the Modern look draws its ring in the picture itself)
             val discHalf = if (theme == "immersive") 0f else 15f * 0.625f * arrowScale * dens * Math.cos(Math.toRadians(tilt)).toFloat()
             // the picture has empty space round the arrow / car: measure where its drawing really ends at the bottom
@@ -5998,7 +6004,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the car sits ahead of it, so in a turn the front swings round and the back follows (it swung the back out, karthikeyansr-lgtm #424)
         var ox = 0f; var oy = 0f
         if (locatorStyle == "car") {
-            val tilt = try { mbMap.cameraState.pitch } catch (e: Throwable) { tiltNow }
+            val tilt = try { camState().pitch } catch (e: Throwable) { tiltNow }
             val cosT = Math.cos(Math.toRadians(tilt)).coerceAtLeast(0.3)
             // (the rear axle is about 60% of the way from the middle to the back; the measured drawing below the middle is foreshortened by the tilt)
             val half = drawnBelowCentre(bmp) * k / cosT
@@ -6088,7 +6094,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The arrow at the next turn, drawn along the route through the junction; an empty list clears it. */
     private var turnCut: List<LL>? = null
     private var cutActive = false
-    private fun cutZoomOk(): Boolean = (try { mbMap.cameraState.zoom } catch (e: Throwable) { 16.0 }) >= 13.0
+    private fun cutZoomOk(): Boolean = (try { camState().zoom } catch (e: Throwable) { 16.0 }) >= 13.0
 
     private var turnPath: List<LL> = emptyList()
 
@@ -6189,7 +6195,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val pad = 22f * dens
         fun over(at: LL?): Boolean {
             if (at == null || Geo.dist(me, at) > 90.0) return false
-            val q = try { mbMap.pixelForCoordinate(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
+            val q = try { pxFor(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
             return q.x >= x - pad && q.x <= x + w + pad && q.y >= y - pad && q.y <= y + h + pad
         }
         // a flat traffic light or Belisha beacon badge stands up from its spot on the road: it covers the area above the spot (it was
@@ -6197,7 +6203,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         fun badgeOver(at: LL): Boolean {
             // (a quick test first: a route can have hundreds of lights, and this runs as the arrow moves)
             if (abs(at.lat - me.lat) > 0.001 || abs(at.lon - me.lon) > 0.002 || Geo.dist(me, at) > 90.0) return false
-            val q = try { mbMap.pixelForCoordinate(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
+            val q = try { pxFor(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
             val half = 18f * dens; val tall = 56f * dens * lightScale.toFloat()
             return q.x + half >= x && q.x - half <= x + w && q.y + 6f * dens >= y && q.y - tall <= y + h
         }
@@ -6382,7 +6388,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             val b = CameraOptions.Builder().center(Point.fromLngLat(p.lon, p.lat)).zoom(16.5).pitch(55.0)
             if (bearing != null) b.bearing(bearing)
-            mbMap.setCamera(b.build())
+            camSet(b.build())
         } catch (e: Throwable) { }
         try { setMe(p, bearing ?: 0.0, 0) } catch (e: Throwable) { }
     }
@@ -6448,8 +6454,70 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         placeLocator()
     }
 
-    // ---- camera ----
-    fun center(): LL? = try { mbMap.cameraState.center.let { LL(it.latitude(), it.longitude()) } } catch (e: Throwable) { null }
+    // ---- the camera: the shown map's own ----
+    // With the MapLibre map shown (the GitHub version), its camera is the app's camera: everything below moves and reads it, and the
+    // Mapbox map underneath no longer works it out. Otherwise (the Google Play version) it is this Mapbox map's, as before. Its zoom is
+    // kept at this map's scale here (the MapLibre map draws at another scale: [mirrorZoomShift]).
+    /** The camera as the Mapbox map gives it, whichever map has it (only the parts used here). */
+    private class Cam(val center: Point, val padding: EdgeInsets, val zoom: Double, val bearing: Double, val pitch: Double) {
+        fun toCameraOptions(): CameraOptions = CameraOptions.Builder().center(center).padding(padding).zoom(zoom).bearing(bearing).pitch(pitch).build()
+    }
+    /** The second map, when it has the camera. */
+    private val camMap: NavMirror? get() = mirror?.takeIf { it.ownsCamera }
+    /** The second map's camera when last seen (for calls off the main thread, and for handing back to this map when it closes). */
+    @Volatile private var camLast: Cam? = null
+
+    private fun camOf(m: NavMirror): Cam? {
+        val v = m.cameraNow() ?: return camLast
+        return Cam(Point.fromLngLat(v[1], v[0]), EdgeInsets(v[6], v[5], v[8], v[7]), v[2] - mirrorZoomShift, v[3], v[4]).also { camLast = it }
+    }
+
+    /** The camera now. */
+    private fun camState(): Cam {
+        camMap?.let { m -> camOf(m)?.let { return it } }
+        val c = mbMap.cameraState
+        return Cam(c.center, c.padding, c.zoom, c.bearing, c.pitch)
+    }
+
+    private fun camMove(m: NavMirror, o: CameraOptions, ms: Long, end: ((Boolean) -> Unit)?) {
+        val c = o.center; val pd = o.padding; val a = o.anchor
+        m.moveTo(c?.latitude(), c?.longitude(), o.zoom?.let { it + mirrorZoomShift }, o.bearing, o.pitch,
+            pd?.let { doubleArrayOf(it.left, it.top, it.right, it.bottom) }, a?.x?.toFloat() ?: Float.NaN, a?.y?.toFloat() ?: Float.NaN, ms, end)
+    }
+
+    /** Moves the camera at once. */
+    private fun camSet(o: CameraOptions) { val m = camMap; if (m != null) camMove(m, o, 0L, null) else mbMap.setCamera(o) }
+
+    /** Moves the camera smoothly over [ms]; [end] runs once it's over (true: it was stopped first). */
+    private fun camEase(o: CameraOptions, ms: Long, end: ((Boolean) -> Unit)? = null) {
+        val m = camMap
+        if (m != null) { camMove(m, o, ms, end); return }
+        if (end == null) mbMap.easeTo(o, MapAnimationOptions.mapAnimationOptions { duration(ms) })
+        else {
+            var cancelled = false
+            mbMap.easeTo(o, MapAnimationOptions.mapAnimationOptions { duration(ms) }, object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true; end(true) }
+                override fun onAnimationEnd(animation: android.animation.Animator) { if (!cancelled) end(false) }
+            })
+        }
+    }
+
+    /** Stops a camera move under way. */
+    private fun camCancel() { val m = camMap; if (m != null) m.stopMoving() else mapView.camera.cancelAllAnimators() }
+
+    /** Where a place is on the screen (throws when it can't be told). */
+    private fun pxFor(p: Point): ScreenCoordinate {
+        val m = camMap ?: return mbMap.pixelForCoordinate(p)
+        val f = m.pixelOf(p.latitude(), p.longitude()) ?: throw IllegalStateException("map not ready")
+        return ScreenCoordinate(f[0].toDouble(), f[1].toDouble())
+    }
+
+    /** The second map's camera moved (a finger, or the app): what this map did when its own camera moved. */
+    fun cameraMovedOnMirror() { if (camMap != null) { camMap?.let { camOf(it) }; cameraMoved() } }
+    /** The second map's camera has stopped. */
+    fun cameraIdleOnMirror() { if (camMap != null) cameraIdle() }
+
+    fun center(): LL? = try { camState().center.let { LL(it.latitude(), it.longitude()) } } catch (e: Throwable) { null }
 
     /**
      * The part of the map that can actually be seen, as insets from the view's edges in pixels (on Android Auto its own cards and
@@ -6492,7 +6560,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val b = CameraOptions.Builder().center(Point.fromLngLat(c.lon, c.lat)).pitch(tilt).zoom(zoom).padding(edge(pd))
         if (bearing != null) b.bearing(bearing)
         tiltNow = tilt
-        try { mbMap.easeTo(b.build(), MapAnimationOptions.mapAnimationOptions { duration(max(1, ms).toLong()) }) } catch (e: Throwable) { }
+        try { camEase(b.build(), max(1, ms).toLong()) } catch (e: Throwable) { }
     }
 
     /** Moves the camera instantly (no animation). Called every frame by the glide loop so motion never stalls between GPS fixes. */
@@ -6502,8 +6570,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         tiltNow = tilt
         try {
             // an eased move still running would fight this one (the old map stopped it the same way)
-            mapView.camera.cancelAllAnimators()
-            mbMap.setCamera(CameraOptions.Builder().center(Point.fromLngLat(c.lon, c.lat)).pitch(tilt).zoom(zoom).bearing(bearing).padding(edge(pd)).build())
+            camCancel()
+            camSet(CameraOptions.Builder().center(Point.fromLngLat(c.lon, c.lat)).pitch(tilt).zoom(zoom).bearing(bearing).padding(edge(pd)).build())
         } catch (e: Throwable) { }
         mirrorCam()
         placeLocator()
@@ -6765,7 +6833,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun findHl(p: LL, t: Int, retry: Boolean) {
         if (!canQuery()) return
         try {
-            val sc = mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat))
+            val sc = pxFor(Point.fromLngLat(p.lon, p.lat))
             if (sc.x < 0 || sc.y < 0 || sc.x > mapView.width || sc.y > mapView.height) return
             val r = 10.0 * mapView.resources.displayMetrics.density
             if (slotsOn) {
@@ -6959,7 +7027,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun tapAt(sp: android.graphics.PointF): Boolean {
         chainAt(sp)?.let { i -> onChainTap?.invoke(i); return true }
         // a tap during the route fly-through skips straight to the overview
-        flyDone?.let { d -> flyDone = null; flyToken++; try { mapView.camera.cancelAllAnimators() } catch (e: Throwable) { }; d(); return true }
+        flyDone?.let { d -> flyDone = null; flyToken++; try { camCancel() } catch (e: Throwable) { }; d(); return true }
         // a number-plate camera: say what it is
         alprAt(sp)?.let { a -> onAlprTap?.invoke(a.second); return true }
         // one of your favourites: its place card, with Go
@@ -7009,6 +7077,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      */
     var mirror: NavMirror? = null
         set(v) {
+            // (a second map that had the camera is going: this map takes the camera back where it was left, so the next map, or this
+            // one, carries on from there rather than from where it was when the second map opened)
+            if (field?.ownsCamera == true && v !== field) {
+                val c = camLast
+                if (c != null) try { mbMap.setCamera(c.toCameraOptions()) } catch (e: Throwable) { }
+                camLast = null
+            }
             field = v; mirrorCamLast[0] = Double.NaN
             main0.removeCallbacks(mirrorTick)
             if (v != null) { main0.post { replayMirror() }; main0.postDelayed(mirrorTick, 4000L) }
@@ -7029,9 +7104,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val mirrorZoomShift: Double
         get() { if (mirrorShiftNow.isNaN()) mirrorShiftNow = shiftFor(mirrorRatio); return mirrorShiftNow }
 
-    private fun mirrorCam() {
+    /** Sends this map's camera to the second map: always while this map has the camera; only when [first] once the second map has it (when it opens). */
+    private fun mirrorCam(first: Boolean = false) {
         val m = mirror ?: return
         if (mirrorEcho) return
+        if (m.ownsCamera && !first) return
         try {
             val cs = mbMap.cameraState; val c = cs.center; val pd = cs.padding
             val z = cs.zoom + mirrorZoomShift
@@ -7045,6 +7122,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The second map was moved by hand: this one goes to the same place (without sending it back), so the next move starts from there. */
     fun cameraFromMirror(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double) {
+        // (once the second map has the camera there is nothing to copy back: only the tilt is noted, for the next move)
+        if (camMap != null) { tiltNow = tilt; return }
         mirrorEcho = true
         try {
             mbMap.setCamera(CameraOptions.Builder().center(Point.fromLngLat(lon, lat)).zoom(zoom - mirrorZoomShift).bearing(bearing).pitch(tilt).build())
@@ -7087,7 +7166,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun tapFromMirror(p: LL): Boolean {
         main0.postDelayed({ tapClears() }, 150L)
         return try {
-            val s = mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat))
+            val s = pxFor(Point.fromLngLat(p.lon, p.lat))
             tapAt(android.graphics.PointF(s.x.toFloat(), s.y.toFloat()))
         } catch (e: Throwable) { false }
     }
@@ -7102,7 +7181,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mirrorFlat?.let { m.arrowShown(it) }
             m.route(main, alts); m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
-            mirrorCamLast[0] = Double.NaN; mirrorCam()
+            mirrorCamLast[0] = Double.NaN; mirrorCam(first = true)
             for ((id, b) in mirImgs) m.image(id, b)
             for ((id, fc) in mirFc) m.data(id, fc.toJson())
             mirLayersSent = null; mirrorOverlays()
@@ -7198,7 +7277,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (!modelOn) { m.car(null, null, 0, false, 0.0, 0.0, 0.0); return }
             val car = carLike
             fun file(part: String) = if (carModel == "saloon" || carModel !in CAR_MODELS) "car_$part" else "car_${part}_$carModel"
-            val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); "own" -> "own" to "own"; else -> { val dn = if (nightStyle) "night" else "day"; "arrow_fill_$dn" to "arrow_base_$dn" } }
+            // (your own model goes as its file, keeping its own colours)
+            if (modelShape == "own") {
+                val f = OwnModel.file(ctx)
+                if (f == null) m.car("own", "own", 0, false, 0.0, 0.0, 0.0) else m.car(f.absolutePath, "", -1, false, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, 0.2, ownTurn)
+                return
+            }
+            val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); else -> { val dn = if (nightStyle) "night" else "day"; "arrow_fill_$dn" to "arrow_base_$dn" } }
             val col = try { android.graphics.Color.parseColor(modelColour) } catch (e: Exception) { -1 }
             val tint = !modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)
             // (only a little self-lit there, unlike on this map: lit by the light, its shape and bevels show; the disc under the arrow
@@ -7256,7 +7341,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     fun cameraNow(): DoubleArray? {
-        val c = try { mbMap.cameraState } catch (e: Throwable) { return null }
+        val c = try { camState() } catch (e: Throwable) { return null }
         val t = c.center
         val pd = c.padding
         val w = max(1, mapView.width).toDouble(); val h = max(1, mapView.height).toDouble()
@@ -7276,20 +7361,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     fun setTilt(tilt: Double) {
         tiltNow = tilt
-        try { mbMap.easeTo(CameraOptions.Builder().pitch(tilt).build(), MapAnimationOptions.mapAnimationOptions { duration(500L) }) } catch (e: Throwable) { }
+        try { camEase(CameraOptions.Builder().pitch(tilt).build(), (500L)) } catch (e: Throwable) { }
     }
 
-    fun zoomNow(): Double = try { mbMap.cameraState.zoom } catch (e: Throwable) { Double.NaN }
+    fun zoomNow(): Double = try { camState().zoom } catch (e: Throwable) { Double.NaN }
 
     fun zoomBy(delta: Double) {
         try {
-            val z = mbMap.cameraState.zoom
-            mbMap.easeTo(CameraOptions.Builder().zoom(z + delta).build(), MapAnimationOptions.mapAnimationOptions { duration(250L) })
+            val z = camState().zoom
+            camEase(CameraOptions.Builder().zoom(z + delta).build(), (250L))
         } catch (e: Throwable) { }
     }
 
     fun resetNorth() {
-        try { mbMap.easeTo(CameraOptions.Builder().bearing(0.0).build(), MapAnimationOptions.mapAnimationOptions { duration(400L) }) } catch (e: Throwable) { }
+        try { camEase(CameraOptions.Builder().bearing(0.0).build(), (400L)) } catch (e: Throwable) { }
     }
 
     /** Drags the map with the user's finger (the car screen's scroll gesture). Android Auto reports
@@ -7298,17 +7383,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun panBy(dx: Float, dy: Float) {
         try {
             val w = mapView.width / 2.0; val h = mapView.height / 2.0
-            mbMap.setCamera(mbMap.cameraForDrag(ScreenCoordinate(w, h), ScreenCoordinate(w - dx, h - dy)))
+            val m = camMap
+            if (m != null) m.scrollBy(-dx, -dy) else mbMap.setCamera(mbMap.cameraForDrag(ScreenCoordinate(w, h), ScreenCoordinate(w - dx, h - dy)))
         } catch (e: Throwable) { }
     }
 
     /** Zooms by [dz] levels keeping the point under ([x], [y]) where it is (the car screen's pinch and double tap). */
     fun zoomAround(dz: Double, x: Float, y: Float) {
         try {
-            val z = mbMap.cameraState.zoom
+            val z = camState().zoom
             val b = CameraOptions.Builder().zoom((z + dz).coerceIn(1.0, 21.0))
             if (!x.isNaN() && !y.isNaN()) b.anchor(ScreenCoordinate(x.toDouble(), y.toDouble()))
-            mbMap.setCamera(b.build())
+            camSet(b.build())
         } catch (e: Throwable) { }
     }
 
@@ -7349,7 +7435,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         tiltNow = 0.0
         val cp = CameraOptions.Builder().center(Point.fromLngLat(lon, lat)).zoom(zoom).pitch(0.0).bearing(0.0)
             .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build()
-        try { mbMap.easeTo(cp, MapAnimationOptions.mapAnimationOptions { duration(1600L) }) } catch (e: Throwable) { }
+        try { camEase(cp, (1600L)) } catch (e: Throwable) { }
     }
 
     private fun mapPixelRatio(): Double = pixelRatioUsed.toDouble()
