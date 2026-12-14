@@ -11,6 +11,7 @@ object MapLibreEngine {
     fun setShow(buildings: Boolean, trees: Boolean, landmarks: Boolean) { }
     fun setShadows(on: Boolean) { }
 
+    fun packInUse(ctx: android.content.Context, on: Boolean) { }
     fun startFor(ctx: android.content.Context, lat: Double, lon: Double): Pair<Double, Double> = Pair(lat, lon)
 
     @Composable

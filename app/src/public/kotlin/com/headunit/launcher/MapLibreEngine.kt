@@ -96,6 +96,16 @@ object MapLibreEngine {
         } catch (e: Throwable) { }
     }
 
+    /**
+     * The map draws the downloaded area's map (from the app's own server on the phone) [on], or is back on the online map. With no
+     * signal MapLibre holds back every download until signal returns, the phone's own server included, so the downloaded map stayed
+     * empty: while it is in use MapLibre is told it is connected (the online map isn't asked for then), and afterwards it goes back
+     * to asking the phone. Call on the main thread.
+     */
+    fun packInUse(ctx: Context, on: Boolean) {
+        try { MapLibre.getInstance(ctx.applicationContext); MapLibre.setConnected(if (on) true else null) } catch (e: Throwable) { }
+    }
+
     /** Where the test screen opens: here if a landmark is within 30 km, else at the London Eye (the landmarks are in 69 cities, listed in the credits). */
     fun startFor(ctx: Context, lat: Double, lon: Double): Pair<Double, Double> {
         try {

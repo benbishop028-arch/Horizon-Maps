@@ -94,17 +94,21 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
                 }
                 if (now != on) {
                     on = now
+                    // (MapLibre must be told it is connected before the downloaded map's style is set, or it waits for signal)
+                    if (now) MapLibreEngine.packInUse(ctx, true)
                     value = if (now) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         try { com.headunit.launcher.OfflineServer.forMapLibre(ctx, online) } catch (e: Throwable) { null }
                     } else null
-                    if (!now) com.headunit.launcher.OfflineServer.mapLibreDone()
+                    if (!now) { com.headunit.launcher.OfflineServer.mapLibreDone(); MapLibreEngine.packInUse(ctx, false) }
                 }
                 kotlinx.coroutines.delay(10_000L)
             }
-        } finally { if (on == true) com.headunit.launcher.OfflineServer.mapLibreDone() }
+        } finally { if (on == true) { com.headunit.launcher.OfflineServer.mapLibreDone(); MapLibreEngine.packInUse(ctx, false) } }
     }
     val style = packStyle ?: online
+    // (no traffic on the downloaded map: there's no signal for it, or Offline mode is on)
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
+        .takeIf { packStyle == null }
     MapLibreEngine.Map(modifier, style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio) { }
 }
 
