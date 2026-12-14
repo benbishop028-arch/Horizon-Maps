@@ -881,6 +881,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun query(box: RectF, layers: List<String>, timeoutMs: Long = 3000L, done: (List<Feature>?) -> Unit) {
         var finished = false
         fun finish(r: List<Feature>?) { if (finished) return; finished = true; try { done(r) } catch (e: Throwable) { } }
+        // (the second map draws the same layers: it answers, when it can)
+        camMap?.let { m ->
+            val json = try { m.query(box.left, box.top, box.right, box.bottom, layers) } catch (e: Throwable) { null }
+            if (json != null) {
+                val list = try { FeatureCollection.fromJson(json).features() ?: emptyList() } catch (e: Throwable) { emptyList<Feature>() }
+                main0.post { finish(list) }
+                return
+            }
+        }
         val c = try {
             mbMap.queryRenderedFeatures(
                 RenderedQueryGeometry(ScreenBox(ScreenCoordinate(box.left.toDouble(), box.top.toDouble()), ScreenCoordinate(box.right.toDouble(), box.bottom.toDouble()))),

@@ -52,3 +52,10 @@
 -keepclassmembers class org.maplibre.android.maps.MapLibreMap { private final org.maplibre.android.maps.NativeMap nativeMapView; }
 -keepclassmembers class org.maplibre.android.maps.NativeMapView { public void setMaxPitch(double); }
 -keepclassmembers class org.maplibre.android.maps.NativeMapView { public void setPitch(double, long); }
+
+# GeoJSON shapes (the GitHub edition's small open-source GeoJSON library, read and written with Gson by reflection)
+-keep class com.mapbox.geojson.** { *; }
+-dontwarn com.mapbox.geojson.**
+-keep class com.google.gson.** { *; }
+-dontwarn com.google.gson.**
+-dontwarn com.google.auto.value.**

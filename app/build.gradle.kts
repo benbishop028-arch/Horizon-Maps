@@ -147,7 +147,12 @@ dependencies {
     // The map: Mapbox Maps SDK (v11, Standard style). Needs OpenGL ES 3.0; the app checks for it at start-up.
     // (the "-ndk27" build, which Mapbox makes for 16 KB memory pages: Google Play now requires apps to support them, and Play Console
     // showed this app as not supporting them because the standard build's map libraries are made for 4 KB pages)
-    implementation("com.mapbox.maps:android-ndk27:11.32.1")
+    // (Google Play edition only now: the GitHub edition draws with MapLibre and has no Mapbox library at all; small stand-ins in
+    // src/public keep the app's map code the same there)
+    "playImplementation"("com.mapbox.maps:android-ndk27:11.32.1")
+    // GeoJSON shapes (points, lines, features) for the GitHub edition: Mapbox's small open-source (MIT) GeoJSON library, the one the
+    // app's map code is written against. It is not the map engine and needs no account
+    "publicImplementation"("com.mapbox.mapboxsdk:mapbox-sdk-geojson:5.8.0")
     // Android Auto: Google's car app library (the navigation layout, search and list screens, and the map surface)
     implementation("androidx.car.app:app:1.4.0")
     implementation("androidx.car.app:app-projected:1.4.0")

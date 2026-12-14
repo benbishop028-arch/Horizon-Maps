@@ -784,8 +784,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var tripDest = ""
 
     init {
-        // (the GitHub version: once, the Mapbox map areas saved for no signal are deleted, as nothing uses them now)
-        if (MapLibreEngine.COMPILED_IN && !prefs.b("mbareasgone", false)) { prefs.put("mbareasgone", true); try { MapboxOffline.deleteAll(ctx) } catch (e: Throwable) { } }
+        // (the GitHub version: once, the map data the old Mapbox map kept on the device is deleted, as nothing uses it now)
+        if (MapLibreEngine.COMPILED_IN && !prefs.b("mbfilesgone", false)) { prefs.put("mbfilesgone", true); try { MapboxOffline.deleteAll(ctx) } catch (e: Throwable) { } }
         NetHealth.appCtx = ctx.applicationContext
         BgLog.appCtx = ctx.applicationContext
         EuFuel.filesDir = ctx.filesDir

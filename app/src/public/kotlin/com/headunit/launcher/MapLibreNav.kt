@@ -240,6 +240,16 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override val ownsCamera: Boolean get() = true
     private fun onMain() = android.os.Looper.myLooper() === android.os.Looper.getMainLooper()
 
+    override fun query(left: Float, top: Float, right: Float, bottom: Float, layers: List<String>): String? {
+        if (!onMain()) return null
+        val style = st ?: return null
+        return try {
+            val ids = layers.filter { style.getLayer(it) != null }
+            val fs = if (ids.isEmpty()) emptyList() else map.queryRenderedFeatures(android.graphics.RectF(left, top, right, bottom), *ids.toTypedArray())
+            org.maplibre.geojson.FeatureCollection.fromFeatures(fs).toJson()
+        } catch (e: Throwable) { null }
+    }
+
     override fun cameraNow(): DoubleArray? {
         if (!onMain()) return null
         return try {

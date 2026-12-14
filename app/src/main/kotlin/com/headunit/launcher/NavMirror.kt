@@ -67,6 +67,8 @@ interface NavMirror {
     fun scrollBy(dx: Float, dy: Float) {}
     /** The part of the world on screen as (west, south, east, north), or null. */
     fun visibleBounds(): DoubleArray? = null
+    /** The features of [layers] drawn inside the box (screen pixels), as GeoJSON (a FeatureCollection); null if it can't say. Main thread only. */
+    fun query(left: Float, top: Float, right: Float, bottom: Float, layers: List<String>): String? = null
 }
 
 /**
