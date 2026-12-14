@@ -256,7 +256,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             // (a zoom kept round a point of the screen: the car screen's pinch and double tap)
             if (!anchorX.isNaN() && !anchorY.isNaN() && zoom != null && lat == null) {
                 map.cancelTransitions()
-                map.moveCamera(CameraUpdateFactory.zoomBy(zoom - map.cameraPosition.zoom, android.graphics.PointF(anchorX, anchorY)))
+                map.moveCamera(CameraUpdateFactory.zoomBy(zoom - map.cameraPosition.zoom, android.graphics.Point(anchorX.toInt(), anchorY.toInt())))
                 end?.invoke(false); return
             }
             val b = CameraPosition.Builder(map.cameraPosition)
