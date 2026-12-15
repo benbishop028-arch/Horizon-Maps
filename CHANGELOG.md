@@ -17,6 +17,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - TomTom and Mapbox combined road data: when both keys are set, lanes, tunnels and bridge/tunnel stretches missing from the chosen provider's route are filled in from the other provider's route for the same trip. TomTom lane arrows use Mapbox's HD lane positions where available, and Mapbox routes get tunnel/bridge data from OpenStreetMap (online, in the background)
 - Bridges and tunnels on the route: overpasses show a pale raised deck and an up-arrow badge; tunnels and underpasses show a dark band, pale dashes and a down-arrow badge, on Mapbox, TomTom and OpenStreetMap maps
 - Tunnels: the map and cards switch to the night look automatically while you're in a tunnel (unless Day was chosen explicitly), then back to day on leaving; GPS dropouts in a tunnel also trigger it
+- Car and phone GPS together: position, speed and heading are now fused from both receivers by accuracy, age and agreement instead of picking one feed at a time, with faster stop/start detection from the car speed sensor and jump/multipath rejection
 
 ## 1.0.1202 — 7 Dec 2026
 

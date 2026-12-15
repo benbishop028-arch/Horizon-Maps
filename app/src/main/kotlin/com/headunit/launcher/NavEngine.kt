@@ -1683,16 +1683,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var carLocationAt = 0L
     /** The usual time between the car's positions (smoothed, ms; 0 until two have come). */
     @Volatile private var carGapMs = 0L
-    /** When the phone's own GPS last gave a position. */
-    @Volatile private var phoneGpsAt = 0L
     /**
      * The car sends its position less than about once every 3.5 seconds. Some cars send one only every 5 seconds or so, and each
      * one held the phone's once-a-second GPS back for 5 seconds, so the arrow jumped along every 5 seconds on Android Auto
      * (nazfalas, #483). Then the phone's GPS is used while it's coming in, and the car's only when the phone's stops.
      */
     private fun carFeedSlow() = carGapMs > 3500L
-    /** The car's last position, to check the phone's against (the two must agree before the phone's is used instead). */
-    @Volatile private var lastCarPos: LL? = null
     fun onCarLocation(location: Location) {
         if (!isCar) return
         // Settings › Android Auto › Use the car's GPS: off, only the phone's GPS is used (some cars give a slow feed or a wrong
@@ -1702,57 +1698,76 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (a long gap, such as a tunnel, counts as 10 s, so the average comes back down soon after)
         if (carLocationAt > 0L) { val g = (now - carLocationAt).coerceIn(0L, 10_000L); carGapMs = if (carGapMs == 0L) g else (carGapMs * 3 + g) / 4 }
         carLocationAt = now
-        lastCarPos = LL(location.latitude, location.longitude)
         // (for the problem report, read on the phone: how often the car sends its position and whether a speed comes with it)
         CarDiag.gps = "car GPS on, a position every ${"%.1f".format(java.util.Locale.US, carGapMs / 1000.0)} s, " +
             (if (location.hasSpeed()) "with speed" else "no speed") + ", car speed sensor " + (if (carSpeedMs != null) "yes" else "no")
-        // (a slow car feed with the phone's GPS standing in: the car's positions wait, #483. Each one is still kept as the last car
-        // position for working out the speed, so the first one used after the phone's GPS stops pairs with the one just before it)
-        if (carFeedSlow() && now - phoneGpsAt < 3000L) { carSpeedFix.note(location.latitude, location.longitude, location.elapsedRealtimeNanos, android.os.SystemClock.elapsedRealtime()); return }
-        val copy = Location(location).apply { provider = LocationManager.GPS_PROVIDER }
-        // The car's GPS often sends no speed. On a route the arrow is moved along the route at the fix's speed and only eased
-        // towards each new fix at a capped rate, so with no speed it crawled along well behind the car until it was 60 m back and
-        // jumped (with no route it follows the fixes directly, so it looked right there). Missing speed is worked out from the
-        // previous car fix instead
-        val tNow = android.os.SystemClock.elapsedRealtime()
-        if (!copy.hasSpeed()) carSpeedFix.speedTo(location.latitude, location.longitude, location.elapsedRealtimeNanos, tNow)?.let { copy.speed = it.toFloat() }
-        carSpeedFix.note(location.latitude, location.longitude, location.elapsedRealtimeNanos, tNow)
-        handleLocation(copy, false)
+        val sample = GpsSample(
+            lat = location.latitude, lon = location.longitude,
+            fixMs = location.elapsedRealtimeNanos / 1_000_000L,
+            arrivalMs = android.os.SystemClock.elapsedRealtime(),
+            accuracyM = if (location.hasAccuracy()) location.accuracy.toDouble() else Double.NaN,
+            speedMps = if (location.hasSpeed()) location.speed.toDouble() else Double.NaN,
+            speedAccuracyMps = if (android.os.Build.VERSION.SDK_INT >= 26 && location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else Double.NaN,
+            bearingDeg = if (location.hasBearing()) location.bearing.toDouble() else Double.NaN,
+            bearingAccuracyDeg = if (android.os.Build.VERSION.SDK_INT >= 26 && location.hasBearingAccuracy()) location.bearingAccuracyDegrees.toDouble() else Double.NaN,
+        )
+        val fused = try { gpsFusion.onCar(sample) } catch (e: Exception) { android.util.Log.w("NavEngine", "car GPS fusion", e); null }
+        if (fused != null) handleFused(fused)
     }
-    /** The last car position, for working out a speed when the car sends none. */
-    private val carSpeedFix = FixSpeed()
+    /** Fuses the phone GPS and the car GPS instead of picking one feed at a time. */
+    private val gpsFusion = GpsFusion()
 
-    /** Speed from the car (Car App API 3, m/s, the dashboard's figure): shown in the problem report only. The arrow moves at the
-     *  position's own speed (or one worked out in onCarLocation): with this figure first it fell behind the car whenever the
-     *  sensor's last value was old or 0. */
+    /** Speed from the car (Car App API 3, m/s, its raw figure when it gives one): used by the fusion for speed and stop/start timing. */
     @Volatile private var carSpeedMs: Double? = null
     /** The last position came with a speed (some head-unit GPS chips send none, so a 0 there doesn't mean standing still). */
     @Volatile private var speedKnown = true
-    fun onCarSpeed(mps: Double?) { carSpeedMs = mps }
+    fun onCarSpeed(mps: Double?) { carSpeedMs = mps; try { gpsFusion.onCarSensorSpeed(mps, android.os.SystemClock.elapsedRealtime()) } catch (e: Exception) { } }
 
     override fun onLocationChanged(l: Location) {
-        // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix (unless the car's are slow:
-        // then the phone's GPS positions are used, never its rough network ones)
-        val now = System.currentTimeMillis()
-        // the phone's GPS stands in for a slow car feed only when it's a good fix that agrees with where the car says it is (a phone on
-        // a hot dashboard, or one with a rough fix, used to pull the arrow off the road, Dotancom #489)
-        val phoneGps = l.provider == LocationManager.GPS_PROVIDER && l.hasAccuracy() && l.accuracy <= 25f &&
-            (lastCarPos?.let { Geo.dist(it, LL(l.latitude, l.longitude)) < 60.0 } ?: true)
-        val usePhone = phoneGps && carFeedSlow()
-        if (usePhone) phoneGpsAt = now
-        // a phone GPS position with no speed gets one worked out from the phone's previous GPS position, as the car's do in
-        // onCarLocation (a 0 there would hold the arrow back along the route). Only GPS positions: network ones jump about
-        var use = l
         if (l.provider == LocationManager.GPS_PROVIDER) {
-            val tNow = android.os.SystemClock.elapsedRealtime()
-            if (!l.hasSpeed()) phoneSpeedFix.speedTo(l.latitude, l.longitude, l.elapsedRealtimeNanos, tNow)?.let { v -> use = Location(l).apply { speed = v.toFloat() } }
-            phoneSpeedFix.note(l.latitude, l.longitude, l.elapsedRealtimeNanos, tNow)
+            val sample = GpsSample(
+                lat = l.latitude, lon = l.longitude,
+                fixMs = l.elapsedRealtimeNanos / 1_000_000L,
+                arrivalMs = android.os.SystemClock.elapsedRealtime(),
+                accuracyM = if (l.hasAccuracy()) l.accuracy.toDouble() else Double.NaN,
+                speedMps = if (l.hasSpeed()) l.speed.toDouble() else Double.NaN,
+                speedAccuracyMps = if (android.os.Build.VERSION.SDK_INT >= 26 && l.hasSpeedAccuracy()) l.speedAccuracyMetersPerSecond.toDouble() else Double.NaN,
+                bearingDeg = if (l.hasBearing()) l.bearing.toDouble() else Double.NaN,
+                bearingAccuracyDeg = if (android.os.Build.VERSION.SDK_INT >= 26 && l.hasBearingAccuracy()) l.bearingAccuracyDegrees.toDouble() else Double.NaN,
+            )
+            gpsFusion.pedestrian = walkOn != null
+            val fused = try { gpsFusion.onPhone(sample) } catch (e: Exception) { android.util.Log.w("NavEngine", "phone GPS fusion", e); null }
+            if (fused != null) handleFused(fused)
+            return
         }
-        if (isCar && now - carLocationAt < 5000L && !usePhone) return
-        handleLocation(use, false)
+        // rough network positions remain the last resort when no GPS is available (handleLocationInner decides whether to use them)
+        val now = System.currentTimeMillis()
+        if (isCar && now - carLocationAt < 5000L) return
+        handleLocation(l, false)
     }
-    /** The phone's last GPS position, for working out a speed when it comes with none. */
-    private val phoneSpeedFix = FixSpeed()
+
+    private var fusedAt = 0L
+    private var fusedStopped = false
+
+    /**
+     * Feeds a fused fix into the normal navigation/location pipeline as a GPS position. At most one every 0.6 s (a stop or a
+     * start always goes straight through): with both the phone's and the car's GPS coming in, and Android Auto passing the car's
+     * on in bursts, every one of them ran the whole route matching on the head unit, and the wrong-turn check, which counts
+     * fixes, rerouted twice as fast. Nothing is lost: the next one carries what the skipped ones said.
+     */
+    private fun handleFused(f: FusedFix) {
+        if (f.atMs - fusedAt in 0L until 600L && f.stopped == fusedStopped) return
+        fusedAt = f.atMs; fusedStopped = f.stopped
+        val loc = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = f.lat; longitude = f.lon
+            accuracy = f.accuracyM.toFloat()
+            speed = f.speedMps.toFloat()
+            bearing = f.bearingDeg.toFloat()
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
+        }
+        handleLocation(loc, false)
+    }
     // Android 10 and older have no built-in versions of these: without them the app crashed as soon as GPS was switched off or on
     override fun onProviderDisabled(provider: String) {}
     override fun onProviderEnabled(provider: String) {}

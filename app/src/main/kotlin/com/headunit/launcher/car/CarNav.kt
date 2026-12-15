@@ -146,9 +146,10 @@ class CarNavSession : Session() {
             carLocationListener = l
         } catch (e: Exception) { android.util.Log.w("CarNav", "Car GPS unavailable; using phone location", e) }
         if (carSpeedListener == null && granted(com.headunit.launcher.CarData.CAR_SPEED)) try {
-            // the dashboard's figure (what the driver compares with the limit), else the raw one
+            // the raw figure, else the dashboard's: this speed moves the arrow along the road, and a dashboard reads a few per cent high
+            // (by law it may not read low), so the arrow crept ahead of the car
             val l = OnCarDataAvailableListener<Speed> { data ->
-                val v = data.displaySpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS && it.value != null } ?: data.rawSpeedMetersPerSecond
+                val v = data.rawSpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS && it.value != null } ?: data.displaySpeedMetersPerSecond
                 pick(v) { holder.engine?.onCarSpeed(it?.toDouble()) }
             }
             hw.carInfo.addSpeedListener(exec, l)
