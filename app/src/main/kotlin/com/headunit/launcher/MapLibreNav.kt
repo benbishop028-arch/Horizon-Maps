@@ -236,8 +236,23 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         try {
             map.cancelTransitions()
             map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom)
-                .bearing(bearing).tilt(tilt).padding(padL, padT, padR, padB).build()))
+                .bearing(bearing).tilt(Math.min(tilt, tiltCap(zoom))).padding(padL, padT, padR, padB).build()))
         } catch (e: Throwable) { } finally { byCode = false }
+    }
+
+    /** The most the map may tilt at [zoom]: no limit from street level to town level, flatter the further out (a whole region seen
+     *  tilted is mostly haze, and fills the screen out to the horizon with map to load and label: the stalls on a fast zoom out). */
+    fun tiltCap(zoom: Double): Double = when {
+        zoom >= 13.5 -> 90.0
+        zoom <= 9.0 -> 20.0
+        else -> 20.0 + (zoom - 9.0) / 4.5 * 60.0
+    }
+    /** A finger zoomed out past the tilt allowed there: flattened to it (from the map's camera listener). */
+    fun keepTiltInBounds() {
+        try {
+            val cp = map.cameraPosition; val cap = tiltCap(cp.zoom)
+            if (cp.tilt > cap + 0.5) { byCode = true; try { map.moveCamera(CameraUpdateFactory.tiltTo(cap)) } finally { byCode = false } }
+        } catch (e: Throwable) { }
     }
 
     // ---- the app's camera is this map's own (the Mapbox map underneath no longer works it out) ----
@@ -279,7 +294,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             if (bearing != null) b.bearing(bearing)
             if (tilt != null) b.tilt(tilt)
             if (pad != null && pad.size >= 4) b.padding(pad[0], pad[1], pad[2], pad[3])
-            val u = CameraUpdateFactory.newCameraPosition(b.build())
+            val cp = b.build()
+            val u = CameraUpdateFactory.newCameraPosition(if (cp.tilt > tiltCap(cp.zoom)) CameraPosition.Builder(cp).tilt(tiltCap(cp.zoom)).build() else cp)
             if (ms <= 0L) {
                 map.cancelTransitions()
                 map.moveCamera(u)

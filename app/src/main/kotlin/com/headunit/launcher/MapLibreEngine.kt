@@ -934,6 +934,7 @@ object MapLibreEngine {
                     map.addOnCameraMoveListener { nav.cameraMovedOnMirror() }
                     // (while a finger moves the map, the Mapbox camera keeps up, so the car picture and the road name move with it)
                     map.addOnCameraMoveListener {
+                        if (byHand && !nl.byCode) nl.keepTiltInBounds()
                         if (byHand && !nl.byCode) { val cp = map.cameraPosition; val t = cp.target; if (t != null) nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }
                     }
                     // a tap: the app's own things on the map first (the route cards and lines, favourites, cameras), then a shop or place
