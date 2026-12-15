@@ -556,6 +556,28 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
+    /**
+     * For Mapbox routes while a TomTom key is set, asks TomTom for the same road's live timing and applies it to the route
+     * before it is shown. Same longest-time/worst-severity rule as the live [TomTomRest.timeAlong] overlay while driving.
+     * The routes are all asked about at once, and only [waitMs] is waited: asked one after another, with TomTom slow, the routes
+     * (or a new route after a wrong turn) could take over a minute to come. A route TomTom hasn't answered for in time keeps its
+     * own time; once you're driving, the live TomTom timing takes over anyway.
+     */
+    private suspend fun applyTomTomTimingToRoutes(rs: List<Route>, waitMs: Long) {
+        if (!hasKey || refusedKey == apiKey || System.currentTimeMillis() < ttDownUntil) return
+        val targets = rs.filter { it.from == "mapbox" && it.pts.size >= 2 && it.len > 800.0 }
+        if (targets.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val key = apiKey
+        val asks = targets.map { r -> r to scope.async(Dispatchers.IO) { try { TomTomRest.timeAlong(key, r.pts) } catch (e: Exception) { null } } }
+        kotlinx.coroutines.withTimeoutOrNull(waitMs) { for ((_, a) in asks) a.await() }
+        for ((r, a) in asks) {
+            if (!a.isCompleted) { a.cancel(); continue }
+            val tt = try { a.await() } catch (e: Exception) { null } ?: continue
+            try { RoadData.applyTomTomTiming(r, tt, now) } catch (e: Exception) { android.util.Log.w("NavEngine", "TomTom route timing", e) }
+        }
+    }
+
     /** Routes from one service ("mapbox" or "tomtom"). */
     private fun routesFrom(p: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
         routesFromInner(p, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
@@ -3842,6 +3864,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         try { RoadData.consolidate(rs[i], rs[j]) } catch (e: Exception) { android.util.Log.w("NavEngine", "route consolidate", e) }
                     }
                 }
+                // Match the live TomTom timing overlay before the user chooses a route, so the route-choice cards and initial ETA
+                // don't suddenly jump once navigation starts (Mapbox-only time 15 min becoming 50 min with TomTom traffic)
+                if (!usedOffline) applyTomTomTimingToRoutes(rs, 4000L)
                 shortRoute = usedOffline && OfflineRouter.endsShort
                 if (shortRoute) toast(L.t("Your downloaded map ends before {0}: the route goes to the edge of it for now, and the rest is planned as soon as there's signal", to.name), 8000)
                 else if (usedOffline && !Plus.free) toast(L.t("Offline route: no traffic or live data"), 4000)
@@ -4230,6 +4255,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         } else fetchReroute(f.pos, d.pos, routeVia(), hd)
                         if (rs.isNotEmpty()) shortRoute = offlineNow && OfflineRouter.endsShort
                         if (rs.isNotEmpty()) {
+                            // (a short wait only: you're driving off the route meanwhile)
+                            if (!offlineNow) try { applyTomTomTimingToRoutes(rs, 2000L) } catch (e: Exception) { }
                             // #287: the new route starts at the car, so its local progress must be added to the trip already completed.
                             routeFracBase = routeFrac.coerceIn(0f, 1f); routeFrac = routeFracBase
                             routes = rs; active = 0; said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0; clearLiveAlts(); drawRoutes(); cardsForStartAlts(); err = null; break

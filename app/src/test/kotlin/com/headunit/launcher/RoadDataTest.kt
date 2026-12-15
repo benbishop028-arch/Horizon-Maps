@@ -130,4 +130,18 @@ class RoadDataTest {
         assertTrue(Geo.dist(pts.last(), r.pts.last()) < 1.0)
         assertFalse(pts.isEmpty())
     }
+    @Test fun tomTomTimingUpdatesRouteChoiceTimeAndTrafficDelay() {
+        val r = route(line())
+        r.from = "mapbox"; r.fetchedAtMs = 1_000L; r.time = 900.0; r.delay = 60.0
+        r.delays = listOf(DelaySeg(0.0, r.len / 2, 60.0))
+        val tt = route(line())
+        tt.from = "tomtom"; tt.time = 3000.0; tt.delay = 2000.0
+        tt.delays = listOf(DelaySeg(0.0, tt.len, 2000.0))
+        RoadData.applyTomTomTiming(r, tt, 2_000L)
+        assertEquals(3000.0, r.time, 0.01)
+        assertEquals(r.delay, r.trafficDelaySec, 0.01)
+        assertEquals(3000.0, r.freeFlow + r.delay, 0.01)
+        assertTrue(r.delay >= 2000.0)
+    }
+
 }

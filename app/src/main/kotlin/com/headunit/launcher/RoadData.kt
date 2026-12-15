@@ -400,4 +400,57 @@ internal object RoadData {
 
     /** The GradeSec under [off], or null. */
     fun gradeAt(r: Route, off: Double): GradeSec? = r.grades.firstOrNull { off >= it.off && off <= it.end }
+
+    /**
+     * Applies TomTom's timing of the same road (from TomTomRest.timeAlong) to a route from another provider (typically Mapbox).
+     * Uses the longer total time and the worse severity of each stretch, exactly like the live TomTom overlay does once driving,
+     * so the route-choice cards, ETA and navigation agree from the first tap.
+     */
+    fun applyTomTomTiming(r: Route, tt: Route, nowMs: Long) {
+        if (r.pts.size < 2 || r.len <= 0.0 || tt.len <= 0.0) return
+        val scale = r.len / tt.len
+        val obs = ArrayList<TrafficObs>()
+        // keep the route's own delay stretches
+        val sevOwn = r.sev.copyOf()
+        fun sevAt(rr: Route, a: Double, b: Double): Int {
+            if (rr.sev.isEmpty()) return 1
+            var mx = 0
+            for (i in rr.sev.indices) {
+                val mid = (rr.cum[i] + rr.cum[i + 1]) / 2.0
+                if (mid >= a && mid <= b) mx = maxOf(mx, rr.sev[i])
+            }
+            return mx.coerceAtLeast(1)
+        }
+        for (d in r.delays) obs += TrafficObs(d.off, d.end, sevAt(r, d.off, d.end), d.secs, r.from.ifBlank { "route" }, maxOf(r.fetchedAtMs, nowMs))
+        for (d in tt.delays) {
+            val a = (d.off * scale).coerceIn(0.0, r.len)
+            val b = (d.end * scale).coerceIn(0.0, r.len)
+            if (b - a >= 5.0) obs += TrafficObs(a, b, sevAt(tt, d.off, d.end), d.secs, "tomtom", nowMs)
+        }
+        // total delay from TomTom: even if it sends no delay sections, its total time still wins
+        val fusedParts = RoadFusion.fuseTraffic(obs, nowMs, "mapbox")
+        val delays = ArrayList<DelaySeg>()
+        for (p in fusedParts) {
+            if (p.delaySec >= 0.5) delays += DelaySeg(p.start, p.end, p.delaySec)
+            if (p.severity > 0 && r.sev.isNotEmpty()) {
+                for (i in r.sev.indices) {
+                    if (i < sevOwn.size && sevOwn[i] > p.severity) continue
+                    val mid = (r.cum[i] + r.cum[i + 1]) / 2.0
+                    if (mid >= p.start && mid <= p.end && p.severity > r.sev[i]) r.sev[i] = p.severity
+                }
+            }
+        }
+        // Take the longer total time; make sure its delay is actually represented in delays so the initial ETA matches the card.
+        r.time = maxOf(r.time, tt.time)
+        var totalDelay = maxOf(r.delay, tt.delay, delays.sumOf { it.secs })
+        if (delays.isEmpty() && totalDelay >= 5.0) {
+            delays += DelaySeg(0.0, r.len, totalDelay)
+        }
+        if (delays.isNotEmpty()) {
+            r.delays = delays.sortedBy { it.off }
+            totalDelay = maxOf(totalDelay, delays.sumOf { it.secs })
+        }
+        r.delay = totalDelay
+        r.freeFlow = maxOf(0.0, r.time - r.delay)
+    }
 }
