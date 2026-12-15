@@ -461,7 +461,7 @@ object TomTomRest {
         keep += pts.last()
         val k = URLEncoder.encode(key, "UTF-8")
         val a = keep.first(); val b = keep.last()
-        val u = "$CLASSIC/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=$k&traffic=true&routeRepresentation=polyline&sectionType=traffic${Vehicle.tomtom()}"
+        val u = "$CLASSIC/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=$k&traffic=true&routeRepresentation=polyline&sectionType=traffic&reconstructionMode=update${Vehicle.tomtom()}"
         val arr = JSONArray()
         for (p in keep) arr.put(JSONObject().put("latitude", p.lat).put("longitude", p.lon))
         val body = try { post(u, JSONObject().put("supportingPoints", arr).toString(), 10000, 15000) } catch (e: IOException) { return null }

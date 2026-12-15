@@ -7739,7 +7739,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var trafficBusy = false
 
     /** TomTom's timing of the road being driven (a Mapbox route), from where you were when it was asked. */
-    private class TtTiming(val route: Route, val at: Double, val span: Double, val free: Double, val delays: List<DelaySeg>)
+    private class TtTiming(val route: Route, val at: Double, val span: Double, val free: Double, val delay: Double, val total: Double, val delays: List<DelaySeg>)
     @Volatile private var ttTiming: TtTiming? = null
 
     /**
@@ -7757,7 +7757,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (route !== cur) return
         val span = cur.len - at
         val scale = if (tt.len > 0) span / tt.len else 1.0
-        ttTiming = TtTiming(cur, at, span, max(0.0, tt.time - tt.delay), tt.delays.map { DelaySeg(at + it.off * scale, at + it.end * scale, it.secs) })
+        ttTiming = TtTiming(cur, at, span, max(0.0, tt.time - tt.delay), tt.delay, tt.time, tt.delays.map { DelaySeg(at + it.off * scale, at + it.end * scale, it.secs) })
         if (tt.sev.isEmpty() || cur.sev.isEmpty()) return
         val base = ownOf(cur).copyOf()
         for (i in max(0, i0) until cur.sev.size) {
@@ -8044,11 +8044,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
-            // time left = what the rest of the road takes with no traffic + the delays that are still ahead of you
-            val ahead = if (r.delays.isEmpty()) r.delay * frac else r.delays.sumOf { d ->
+            // time left = what the rest of the road takes with no traffic + the delays that are still ahead of you.
+            // Some providers' section delays sum to more than the summary trafficDelayInSeconds; scale them to the route's
+            // summary delay so start-navigation never jumps above the route-choice time.
+            val rawAhead = if (r.delays.isEmpty()) r.delay * frac else r.delays.sumOf { d ->
                 val span = max(1.0, d.end - d.off)
                 d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
             }
+            val delaySum = r.delays.sumOf { it.secs }
+            val ahead = if (delaySum > 0.0 && r.delay > 0.0 && delaySum > r.delay) rawAhead * (r.delay / delaySum) else rawAhead
             // plus live incidents' hold-ups that the route's own traffic doesn't know about (a jam announced but not in the time)
             // (only what goes beyond the delay the route already has: the same jam was being counted twice, once in the route's
             // traffic and again as an incident, which could nearly double the time, GitHub #514)
@@ -8066,11 +8070,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             var delayMin = Math.round(ahead2 / 60.0).toInt()
             // TomTom's own timing of this road (a Mapbox route with a TomTom key): the longer of the two is used
             ttTiming?.takeIf { it.route === r && it.span > 0 }?.let { t ->
-                val ttAhead = t.delays.sumOf { d ->
+                val ttRawAhead = t.delays.sumOf { d ->
                     val span = max(1.0, d.end - d.off)
                     d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
                 }
-                val ttSecs = t.free * (rem / t.span).coerceIn(0.0, 1.2) + ttAhead
+                val ttDelaySum = t.delays.sumOf { it.secs }
+                val ttAhead = if (ttDelaySum > 0.0 && t.delay > 0.0 && ttDelaySum > t.delay) ttRawAhead * (t.delay / ttDelaySum) else ttRawAhead
+                val ttSecs = min(t.total * (rem / t.span).coerceIn(0.0, 1.2), t.free * (rem / t.span).coerceIn(0.0, 1.2) + ttAhead)
                 if (ttSecs > secs) { secs = ttSecs; delayMin = max(delayMin, Math.round(ttAhead / 60.0).toInt()) }
             }
             // the time left is smoothed over about half a minute, so a traffic figure that flips back and forth between route
