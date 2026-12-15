@@ -1916,6 +1916,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * this frame (0: none). [lx], [ly], [lz]: towards the light, in metres east, south and up.
      */
     private var shPrevZoom = 0.0; private var shPrevCx = 0.0; private var shPrevCy = 0.0; private var shFastUntil = 0L
+    @Volatile private var shNewTiles = false; private var shTilesAt = 0L
     private fun shadowPass(cx: Double, cy: Double, clat: Double, zoom: Double, tilt: Double, bearing: Double, lx0: Float, ly0: Float, lz0: Float): Float {
         // (fading in between zoom 14.4 and 14.9; below 15.1 the buildings aren't yet full height, and their shadows shrink with them)
         val zt = ((zoom - 14.4) / 0.5).coerceIn(0.0, 1.0).toFloat()
@@ -1946,6 +1947,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         shPrevZoom = zoom; shPrevCx = cx; shPrevCy = cy
         if (fdz > 0.03 || fmv > R * 0.04) shFastUntil = android.os.SystemClock.uptimeMillis() + 300L
         if (android.os.SystemClock.uptimeMillis() < shFastUntil) return 0f
+        if (shNewTiles && android.os.SystemClock.uptimeMillis() - shTilesAt > 500L) { shNewTiles = false; shTilesAt = android.os.SystemClock.uptimeMillis(); shDirty = true }
+        else if (shNewTiles) requestRender()
         if (shDirty || shR == 0.0 || moved > shR / 4 || R > shR * 1.25 || R < shR * 0.8 || dl > 0.004 || Math.abs(tzS - shTz) > 0.05f) {
             shTz = tzS; shMx = wmx; shMy = wmy; shR = R; shK = K; shLast[0] = lx.toFloat(); shLast[1] = ly.toFloat(); shLast[2] = lz.toFloat(); shDirty = false
             // as the light sees it: from far off along its direction, looking at the area's middle, with no perspective
@@ -2749,7 +2752,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                         t.buildings = mesh.buildings
                         if (t.mesh === mesh) t.mesh = null
                         if (t.shownAt == 0L) t.shownAt = now
-                        uploads++; shDirty = true
+                        // (the shadows are drawn again for the new buildings, but at most about twice a second: as a burst of tiles arrived,
+                        // after zooming in from far out, they were drawn again nearly every frame and the map dragged on a slow head unit)
+                        uploads++; shNewTiles = true
                         if (mgr.tiles.values.any { it.mesh != null }) requestRender()
                     }
                     if (t.gl.isEmpty()) continue
