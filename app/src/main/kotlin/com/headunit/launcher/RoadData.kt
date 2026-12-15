@@ -1,0 +1,350 @@
+package com.headunit.launcher
+
+import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+
+/** A bridge/overpass or tunnel/underpass stretch along a route (offsets in metres from the start). */
+data class GradeSec(val off: Double, val end: Double, val kind: String)
+
+/**
+ * Consolidates road data from TomTom, Mapbox and OpenStreetMap for the same route. The selected provider's own lanes and
+ * tunnels stay first; missing stretches are filled in from the other source when it has them.
+ */
+internal object RoadData {
+    const val OVERPASS = "overpass"
+    const val UNDERPASS = "underpass"
+
+    private class Proj(val off: Double, val dist: Double, val bearing: Double)
+
+    /**
+     * "overpass" for a bridge, "underpass" for a tunnel; null for a surface road. A layer number alone doesn't count (roads in a
+     * cutting or on an embankment are often given one without being a bridge or tunnel), nor does covered=yes (a canopy or arcade
+     * over an open road): either turned the map to its night look on ordinary roads.
+     */
+    fun gradeFromTags(tags: JSONObject?): String? {
+        if (tags == null) return null
+        return gradeFromFields(tags.optString("bridge"), tags.optString("tunnel"), tags.optString("covered"),
+            tags.optString("brunnel"), tags.optString("layer"))
+    }
+
+    /** The pure part of [gradeFromTags], kept separate for unit tests without Android's JSON classes. */
+    fun gradeFromFields(bridge0: String, tunnel0: String, covered0: String, brunnel0: String, layer0: String): String? {
+        val bridge = bridge0.trim().lowercase()
+        if (bridge.isNotEmpty() && bridge != "no") return OVERPASS
+        val tunnel = tunnel0.trim().lowercase()
+        if (tunnel.isNotEmpty() && tunnel != "no") return UNDERPASS
+        val brunnel = brunnel0.trim().lowercase()
+        if (brunnel == "bridge" || brunnel == "overpass") return OVERPASS
+        if (brunnel == "tunnel" || brunnel == "underpass") return UNDERPASS
+        return null
+    }
+
+    /**
+     * The route's line simplified to within [eps] metres (Douglas-Peucker), for an OpenStreetMap lookup along it: evenly spaced
+     * samples were 1.7 km apart on a long trip, and the straight lines between them left the road on every bend, so bridges and
+     * tunnels there were missed. Straight roads need few points; the tolerance grows if more than [maxPts] would be needed.
+     */
+    fun queryLine(r: Route, eps: Double = 12.0, maxPts: Int = 350): List<LL> {
+        val pts = r.pts
+        if (pts.size <= 2) return pts.toList()
+        val kx = cos(Math.toRadians(pts[0].lat)).coerceAtLeast(0.2) * 111320.0
+        val ky = 110574.0
+        var e = eps
+        while (true) {
+            val keep = BooleanArray(pts.size); keep[0] = true; keep[pts.size - 1] = true
+            val stack = ArrayList<Long>(); stack += (0L shl 32) or (pts.size - 1).toLong()
+            var count = 2
+            while (stack.isNotEmpty() && count <= maxPts) {
+                val top = stack.removeAt(stack.size - 1)
+                val i0 = (top ushr 32).toInt(); val i1 = (top and 0xffffffffL).toInt()
+                if (i1 - i0 < 2) continue
+                val a = pts[i0]; val b = pts[i1]
+                val bx = (b.lon - a.lon) * kx; val by = (b.lat - a.lat) * ky
+                val l2 = bx * bx + by * by
+                var far = -1.0; var fi = -1
+                for (i in i0 + 1 until i1) {
+                    val px = (pts[i].lon - a.lon) * kx; val py = (pts[i].lat - a.lat) * ky
+                    val t = if (l2 > 0.0) ((px * bx + py * by) / l2).coerceIn(0.0, 1.0) else 0.0
+                    val d = hypot(px - bx * t, py - by * t)
+                    if (d > far) { far = d; fi = i }
+                }
+                if (far > e && fi > 0) {
+                    keep[fi] = true; count++
+                    stack += (i0.toLong() shl 32) or fi.toLong(); stack += (fi.toLong() shl 32) or i1.toLong()
+                }
+            }
+            if (count <= maxPts) return pts.filterIndexed { i, _ -> keep[i] }
+            e *= 2.0
+        }
+    }
+
+    /** Sample points along the route, at most [maxPts], for an OpenStreetMap lookup. */
+    fun sampleRoute(r: Route, step: Double = 180.0, maxPts: Int = 120): List<LL> {
+        if (r.pts.isEmpty()) return emptyList()
+        if (r.len <= 0.0 || r.cum.isEmpty()) return listOf(r.pts.first())
+        val n = ((r.len / step).toInt() + 1).coerceIn(2, maxPts)
+        val out = ArrayList<LL>(n)
+        for (i in 0 until n) {
+            val off = r.len * i / (n - 1)
+            out += pointAt(r, off).first
+        }
+        return out
+    }
+
+    private fun pointAt(r: Route, off: Double): Pair<LL, Double> {
+        if (r.pts.isEmpty()) return LL(0.0, 0.0) to 0.0
+        if (r.pts.size < 2 || r.cum.size != r.pts.size) return r.pts.first() to 0.0
+        var lo = 0; var hi = r.cum.lastIndex
+        while (lo < hi) { val m = (lo + hi) ushr 1; if (r.cum[m] < off) lo = m + 1 else hi = m }
+        val i = (lo - 1).coerceIn(0, r.pts.lastIndex - 1)
+        val span = r.cum[i + 1] - r.cum[i]
+        val t = if (span > 0.0) ((off - r.cum[i]) / span).coerceIn(0.0, 1.0) else 0.0
+        val a = r.pts[i]; val b = r.pts[i + 1]
+        val p = LL(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
+        return p to Geo.bearing(a, b)
+    }
+
+    /**
+     * The route's segments filed by square ([CELL] m), so a point is only compared with the segments near it. Looking up every
+     * bridge and tunnel along a long motorway trip against every point of the route took seconds on a head unit.
+     */
+    internal class SegGrid(r: Route) {
+        private val lat0 = r.pts.firstOrNull()?.lat ?: 0.0
+        private val kx = cos(Math.toRadians(lat0)).coerceAtLeast(0.2) * 111320.0
+        private val ky = 110574.0
+        private val cells = HashMap<Long, IntArrayList>()
+
+        init {
+            val pts = r.pts
+            for (i in 0 until pts.size - 1) {
+                val a = pts[i]; val b = pts[i + 1]
+                val x0 = cellOf(minOf(a.lon, b.lon) * kx); val x1 = cellOf(maxOf(a.lon, b.lon) * kx)
+                val y0 = cellOf(minOf(a.lat, b.lat) * ky); val y1 = cellOf(maxOf(a.lat, b.lat) * ky)
+                // (a very long straight segment is filed under every square of its box: rare, and still bounded)
+                if ((x1 - x0 + 1L) * (y1 - y0 + 1L) > 400L) { for (x in x0..x1) for (y in y0..y1) if (near(a, b, x, y)) add(x, y, i) }
+                else for (x in x0..x1) for (y in y0..y1) add(x, y, i)
+            }
+        }
+
+        private fun cellOf(m: Double): Long = Math.floor(m / CELL).toLong()
+        private fun key(x: Long, y: Long): Long = (x shl 32) xor (y and 0xffffffffL)
+        private fun add(x: Long, y: Long, i: Int) { cells.getOrPut(key(x, y)) { IntArrayList() }.add(i) }
+        private fun near(a: LL, b: LL, x: Long, y: Long): Boolean {
+            // the square's middle within a square's diagonal of the segment
+            val cx = (x + 0.5) * CELL; val cy = (y + 0.5) * CELL
+            val ax = a.lon * kx - cx; val ay = a.lat * ky - cy; val bx = b.lon * kx - cx; val by = b.lat * ky - cy
+            val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
+            val t = if (l2 > 0.0) (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0) else 0.0
+            return hypot(ax + dx * t, ay + dy * t) <= CELL * 1.5
+        }
+
+        /** Calls [f] with each segment index filed within [tol] m of [q] (a segment may come more than once). */
+        fun forNear(q: LL, tol: Double, f: (Int) -> Unit) {
+            // (a margin: the squares are measured at the route's start, and a long trip north or south stretches them a little)
+            val m = tol * 1.3 + 5.0
+            val x0 = cellOf(q.lon * kx - m); val x1 = cellOf(q.lon * kx + m)
+            val y0 = cellOf(q.lat * ky - m); val y1 = cellOf(q.lat * ky + m)
+            for (x in x0..x1) for (y in y0..y1) {
+                val l = cells[key(x, y)] ?: continue
+                for (k in 0 until l.size) f(l[k])
+            }
+        }
+
+        companion object { const val CELL = 150.0 }
+    }
+
+    /** A growable list of ints without boxing. */
+    internal class IntArrayList {
+        private var a = IntArray(4)
+        var size = 0
+            private set
+        fun add(v: Int) { if (size == a.size) a = a.copyOf(size * 2); a[size++] = v }
+        operator fun get(i: Int): Int = a[i]
+    }
+
+    /** Closest point on [r] to [q], within [tol] metres: offset, distance and the route's bearing there. [grid]: [r]'s, to look near [q] only. */
+    private fun project(r: Route, q: LL, tol: Double = 35.0, grid: SegGrid? = null): Proj? {
+        val pts = r.pts
+        if (pts.size < 2 || r.cum.size != pts.size) return null
+        val kx = cos(Math.toRadians(q.lat)) * 111320.0
+        val ky = 110574.0
+        var best = Double.MAX_VALUE; var bestI = -1; var bestT = 0.0
+        fun tryIdx(i: Int) {
+            val a = pts[i]; val b = pts[i + 1]
+            val ax = (a.lon - q.lon) * kx; val ay = (a.lat - q.lat) * ky
+            val bx = (b.lon - q.lon) * kx; val by = (b.lat - q.lat) * ky
+            if ((ax > tol && bx > tol) || (ax < -tol && bx < -tol) || (ay > tol && by > tol) || (ay < -tol && by < -tol)) return
+            val dx = bx - ax; val dy = by - ay
+            val l2 = dx * dx + dy * dy
+            val t = if (l2 > 0.0) (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0) else 0.0
+            val d = hypot(ax + dx * t, ay + dy * t)
+            if (d < best) { best = d; bestI = i; bestT = t }
+        }
+        if (grid != null) grid.forNear(q, tol) { tryIdx(it) } else for (i in 0 until pts.size - 1) tryIdx(i)
+        if (bestI < 0 || best > tol) return null
+        val a = pts[bestI]; val b = pts[bestI + 1]
+        val span = r.cum[bestI + 1] - r.cum[bestI]
+        return Proj(r.cum[bestI] + span * bestT, best, Geo.bearing(a, b))
+    }
+
+    private fun bearingDiff(a: Double, b: Double): Double = abs(((a - b + 540.0) % 360.0) - 180.0)
+    private fun aligned(a: Double, b: Double): Boolean { val d = bearingDiff(a, b); return d <= 35.0 || d >= 145.0 }
+
+    /** The stretch of a route covered by an OpenStreetMap road way, when the way runs along the route (not a crossing road). */
+    fun waySection(r: Route, way: Overpass.Way, kind: String, tol: Double = WAY_TOL, grid: SegGrid? = null): GradeSec? = waySection(r, way.g, kind, tol, grid)
+
+    /**
+     * How close (m) an OpenStreetMap road has to run to the route to be taken as the route's own road. 30 m took in a tunnel or
+     * flyover running alongside (the surface road next to an underpass got marked as a tunnel); a road's line and the route's
+     * line for the same road are within a few metres.
+     */
+    private const val WAY_TOL = 12.0
+
+    /** Pure geometry part of [waySection], for a road's point list. */
+    fun waySection(r: Route, g: List<LL>, kind: String, tol: Double = WAY_TOL, grid: SegGrid? = null): GradeSec? {
+        if (g.size < 2) return null
+        var minOff = Double.MAX_VALUE; var maxOff = -Double.MAX_VALUE
+        for (i in 0 until g.size - 1) {
+            val a = g[i]; val b = g[i + 1]
+            val wb = Geo.bearing(a, b)
+            val pieces = if (Geo.dist(a, b) > 18.0) ((Geo.dist(a, b) / 18.0).toInt() + 1).coerceAtMost(8) else 1
+            for (k in 0..pieces) {
+                val t = if (pieces == 0) 0.0 else k.toDouble() / pieces
+                val q = LL(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
+                val p = project(r, q, tol, grid) ?: continue
+                if (!aligned(wb, p.bearing)) continue
+                if (p.off < minOff) minOff = p.off
+                if (p.off > maxOff) maxOff = p.off
+            }
+        }
+        if (minOff == Double.MAX_VALUE || maxOff - minOff < 15.0) return null
+        return GradeSec(minOff.coerceAtLeast(0.0), maxOff.coerceAtMost(r.len), kind)
+    }
+
+    private fun mapSection(target: Route, other: Route, off0: Double, end0: Double, tol: Double = 40.0): GradeSec? {
+        val a = off0.coerceIn(0.0, other.len); val b = end0.coerceIn(0.0, other.len)
+        if (b - a < 8.0) return null
+        var minOff = Double.MAX_VALUE; var maxOff = -Double.MAX_VALUE
+        val samples = 5
+        for (i in 0 until samples) {
+            val (q, qb) = pointAt(other, a + (b - a) * i / (samples - 1))
+            val p = project(target, q, tol) ?: return null
+            if (!aligned(qb, p.bearing)) return null
+            if (p.off < minOff) minOff = p.off
+            if (p.off > maxOff) maxOff = p.off
+        }
+        // the two routes must run the same way here (not an opposite carriageway)
+        if (samples >= 2) {
+            val (q0, _) = pointAt(other, a); val (q1, _) = pointAt(other, b)
+            val p0 = project(target, q0, tol) ?: return null; val p1 = project(target, q1, tol) ?: return null
+            if (p1.off - p0.off <= 0.0) return null
+        }
+        if (maxOff - minOff < 8.0) return null
+        return GradeSec(minOff.coerceAtLeast(0.0), maxOff.coerceAtMost(target.len), "")
+    }
+
+    /** Adds bridge/tunnel stretches from OSM ways to [r], keeping the provider's own data first. Returns true when changed. */
+    fun applyWays(r: Route, ways: List<Overpass.Way>): Boolean {
+        if (ways.isEmpty()) return false
+        val incoming = ArrayList<GradeSec>()
+        val grid = SegGrid(r)
+        for (w in ways) {
+            val kind = gradeFromTags(w.tags) ?: continue
+            waySection(r, w, kind, grid = grid)?.let { incoming += it }
+        }
+        return mergeGrades(r, incoming)
+    }
+
+    /** Merges [incoming] into [r], preferring sections already there when they overlap an opposite kind. */
+    fun mergeGrades(r: Route, incoming: List<GradeSec>): Boolean {
+        if (incoming.isEmpty()) return false
+        val cur = r.grades.toMutableList()
+        var changed = false
+        for (g in incoming.sortedBy { it.off }) {
+            if (g.end - g.off < 8.0) continue
+            var overlappedOpposite = false
+            var mergedStart = g.off; var mergedEnd = g.end
+            val keep = ArrayList<GradeSec>()
+            for (old in cur) {
+                val overlap = minOf(old.end, mergedEnd) - maxOf(old.off, mergedStart)
+                if (overlap > 3.0) {
+                    if (old.kind != g.kind) { overlappedOpposite = true; break }
+                    mergedStart = minOf(mergedStart, old.off); mergedEnd = maxOf(mergedEnd, old.end)
+                } else keep += old
+            }
+            if (overlappedOpposite) continue
+            val merged = GradeSec(mergedStart, mergedEnd, g.kind)
+            if (keep.size == cur.size && cur.any { it.kind == merged.kind && abs(it.off - merged.off) < 0.5 && abs(it.end - merged.end) < 0.5 }) continue
+            keep += merged; keep.sortBy { it.off }
+            cur.clear(); cur.addAll(keep)
+            changed = true
+        }
+        if (changed) r.grades = cur
+        if (changed) syncTunnels(r)
+        return changed
+    }
+
+    /** Makes sure tunnels known from a provider or OSM are also in [Route.tunnels] (used for dead reckoning and tunnel night). */
+    fun syncTunnels(r: Route) {
+        val extra = r.grades.filter { it.kind == UNDERPASS }.map { it.off to it.end }
+        if (extra.isEmpty()) return
+        val all = (r.tunnels + extra).sortedBy { it.first }
+        val merged = ArrayList<Pair<Double, Double>>()
+        for (t in all) {
+            val last = merged.lastOrNull()
+            if (last != null && t.first <= last.second + 5.0) merged[merged.size - 1] = last.first to maxOf(last.second, t.second)
+            else merged += t
+        }
+        if (merged != r.tunnels) r.tunnels = merged
+    }
+
+    private fun mergeLanes(target: Route, other: Route) {
+        val add = ArrayList<LaneSec>()
+        for (sec in other.lanes) {
+            if (sec.lanes.isEmpty() || sec.end - sec.off < 5.0) continue
+            val mapped = mapSection(target, other, sec.off, sec.end) ?: continue
+            // lane advice says which lanes lead to *that* route's next turn: only borrow it where both routes carry on the same way
+            // after the junction (the approach to where two routes split is shared, and the other route's lanes pointed the wrong way)
+            if (!continuesTogether(target, other, sec.end)) continue
+            // keep the selected route's own lane section when it already covers this approach
+            val existing = target.lanes.any { old ->
+                val overlap = minOf(old.end, mapped.end) - maxOf(old.off, mapped.off)
+                overlap > maxOf(4.0, minOf(old.end - old.off, mapped.end - mapped.off) * 0.45)
+            }
+            if (existing) continue
+            add += LaneSec(mapped.off, mapped.end, sec.lanes)
+        }
+        if (add.isNotEmpty()) target.lanes = (target.lanes + add).sortedBy { it.off }
+    }
+
+    /** [other] and [target] still run along the same road a little after [off] on [other] (or one of them ends first). */
+    private fun continuesTogether(target: Route, other: Route, off: Double): Boolean {
+        for (d in doubleArrayOf(60.0, 120.0)) {
+            val o = off + d
+            if (o > other.len - 1.0) return true
+            val (q, qb) = pointAt(other, o)
+            val p = project(target, q, 15.0) ?: return false
+            if (bearingDiff(qb, p.bearing) > 35.0) return false
+        }
+        return true
+    }
+
+    /**
+     * Fills missing lanes, tunnels and bridge/tunnel stretches of [target] from [other] (the other provider's route for the
+     * same trip). The selected route's own data is never overwritten.
+     */
+    fun consolidate(target: Route, other: Route) {
+        if (target === other || target.pts.size < 2 || other.pts.size < 2) return
+        mergeLanes(target, other)
+        val incoming = ArrayList<GradeSec>()
+        for ((a, b) in other.tunnels) mapSection(target, other, a, b)?.let { incoming += it.copy(kind = UNDERPASS) }
+        for (g in other.grades) mapSection(target, other, g.off, g.end)?.let { incoming += it.copy(kind = g.kind) }
+        mergeGrades(target, incoming)
+        syncTunnels(target)
+    }
+
+    /** The GradeSec under [off], or null. */
+    fun gradeAt(r: Route, off: Double): GradeSec? = r.grades.firstOrNull { off >= it.off && off <= it.end }
+}

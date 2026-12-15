@@ -51,10 +51,12 @@ class Route(
     val len: Double,
     val time: Double,
     val delay: Double,
-    val lanes: List<LaneSec> = emptyList(),
+    var lanes: List<LaneSec> = emptyList(),
     /** Traffic level per route segment (point i to i+1): 0 clear, 1 slow, 2 heavy. */
     val sev: IntArray = IntArray(0),
 ) {
+    /** Bridge/overpass and tunnel/underpass stretches along the route (from the route provider and OpenStreetMap). */
+    @Volatile var grades: List<GradeSec> = emptyList()
     /** Live delays along the route (from TomTom's traffic data), used to work out the time left. Replaced whenever fresh traffic arrives. */
     @Volatile var delays: List<DelaySeg> = emptyList()
     /** Seconds the whole route takes with no traffic at all. */
@@ -94,7 +96,7 @@ class Route(
     /** The same route taking [secs] (no live traffic), with everything else kept. */
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
-        n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
+        n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.grades = grades; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
         return n
@@ -783,6 +785,10 @@ object TomTomRest {
         }
         val cum = DoubleArray(pts.size)
         for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
+        val total = cum.lastOrNull() ?: 0.0
+        // TomTom's reported length and the line's own can differ: scale its step offsets onto the line, as Mapbox's are
+        val apiLen = r.optJSONObject("summary")?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0.0 } ?: total
+        val offsetK = if (apiLen > 0.0) total / apiLen else 1.0
         val insArr = r.optJSONObject("guidance")?.optJSONArray("instructions") ?: r.optJSONArray("instructions") ?: JSONArray()
         // (where each step came from an exit instruction inside a roundabout rather than the roundabout's own: see below)
         val fromExit = HashSet<Int>()
@@ -805,7 +811,7 @@ object TomTomRest {
                 man = if (ang > 135 || ang < -135) "ROUNDABOUT_BACK" else if (ang > 25) "ROUNDABOUT_RIGHT" else if (ang < -25) "ROUNDABOUT_LEFT" else "ROUNDABOUT_CROSS"
             }
             Step(
-                if (i.has("routeOffsetInMeters")) i.getDouble("routeOffsetInMeters") else i.optDouble("offsetInMeters", 0.0),
+                ((if (i.has("routeOffsetInMeters")) i.getDouble("routeOffsetInMeters") else i.optDouble("offsetInMeters", 0.0)) * offsetK),
                 man, street,
                 i.optString("message").ifBlank { i.optString("instructionMessage") },
                 rx, i.optString("exitNumber"), i.optString("signpostText"),
@@ -896,8 +902,9 @@ object TomTomRest {
             tunnelSecs.sortBy { it.first }
         } catch (e: Exception) { /* tunnels are optional */ }
         val s = r.optJSONObject("summary")
-        val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.limits = limits }
+        return Route(pts, cum, steps, total, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also {
+            it.tunnels = tunnelSecs; it.grades = tunnelSecs.map { (a, b) -> GradeSec(a, b, RoadData.UNDERPASS) }; it.delays = delays; it.limits = limits
+        }
     }
 }
 

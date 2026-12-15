@@ -42,7 +42,6 @@ import com.mapbox.maps.toMapboxImage
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mapbox.maps.extension.style.layers.Layer
 import com.mapbox.maps.extension.style.layers.addLayer
-import com.mapbox.maps.extension.style.layers.addLayerAbove
 import com.mapbox.maps.extension.style.layers.addLayerBelow
 import com.mapbox.maps.extension.style.layers.getLayer
 import com.mapbox.maps.extension.style.layers.generated.CircleLayer
@@ -1614,13 +1613,66 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var ribbonOn = true
     fun setRibbon(on: Boolean) { if (on == ribbonOn) return; ribbonOn = on; main0.post { if (style != null) reinstall() } }
     private var tunnelLines: List<List<LL>> = emptyList()
+    private var bridgeLines: List<List<LL>> = emptyList()
+    private var gradeMarks: List<Pair<LL, Boolean>> = emptyList()
 
-    /** The parts of the route that go through tunnels. */
+    /** The parts of the route that go through tunnels/underpasses. */
     fun setTunnels(lines: List<List<LL>>) {
         main0.post {
             tunnelLines = lines
             try { src("dl-tunnels")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) })) } catch (e: Throwable) { }
         }
+    }
+
+    /** The parts of the route that go over bridges/overpasses. */
+    fun setBridges(lines: List<List<LL>>) {
+        main0.post {
+            bridgeLines = lines
+            try { src("dl-bridges")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) })) } catch (e: Throwable) { }
+        }
+    }
+
+    /** Small up/down markers at the middle of each bridge or tunnel stretch. */
+    fun setGradeMarks(marks: List<Pair<LL, Boolean>>) {
+        main0.post {
+            gradeMarks = marks
+            try { src("dl-grades")?.featureCollection(gradeFeatures()) } catch (e: Throwable) { }
+        }
+    }
+
+    private fun gradeFeatures(): FeatureCollection {
+        val out = ArrayList<Feature>()
+        for ((p, up) in gradeMarks) {
+            val f = Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat))
+            f.addStringProperty("img", if (up) "dl-grade-up" else "dl-grade-down")
+            out += f
+        }
+        return FeatureCollection.fromFeatures(out)
+    }
+
+    /** A round up/down arrow badge for an overpass or underpass on the route (no words, so it reads in every language). */
+    private fun gradeBitmap(up: Boolean): Bitmap {
+        val n = 120
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (up) 0xFF1F6FEB.toInt() else 0xFF374151.toInt() }
+        c.drawCircle(n / 2f, n / 2f, 54f, bg)
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 7f; color = 0xFFFFFFFF.toInt() }
+        c.drawCircle(n / 2f, n / 2f, 50f, ring)
+        val white = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 11f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        val cx = n / 2f
+        if (up) {
+            c.drawLine(cx, 90f, cx, 36f, white)
+            c.drawLine(cx, 36f, cx - 21f, 58f, white)
+            c.drawLine(cx, 36f, cx + 21f, 58f, white)
+        } else {
+            c.drawLine(cx, 30f, cx, 84f, white)
+            c.drawLine(cx, 84f, cx - 21f, 62f, white)
+            c.drawLine(cx, 84f, cx + 21f, 62f, white)
+        }
+        return bmp
     }
 
     // ---- sharp bends on the route: yellow with black chevrons, like the warning sign ----
@@ -2955,6 +3007,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var glowLayer: LineLayer? = null
     private var lanesOnLayer: SymbolLayer? = null
 
+    /** Layer to add the app's overlays below on the TomTom and OpenStreetMap maps: the first label after the map's own drawing. */
+    private fun classicOverlayAnchor(st: Style): String? {
+        val layers = st.styleLayers
+        val lastBase = layers.indexOfLast { !it.id.startsWith("dl-") && it.type != "symbol" && it.type != "background" }
+        if (lastBase < 0) return layers.firstOrNull { it.type == "symbol" && !it.id.startsWith("dl-") }?.id
+        for (i in lastBase + 1 until layers.size) {
+            val l = layers[i]
+            if (l.type == "symbol" && !l.id.startsWith("dl-")) return l.id
+        }
+        return null
+    }
+
     private fun install(st: Style) {
         val im = theme == "immersive"
         val dayLook = !nightStyle
@@ -2980,10 +3044,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // live traffic on the other roads (Mapbox Traffic): slow, heavy and stopped traffic coloured, and free-flowing roads in
         // green too unless that's switched off (Settings > Map), under the route
         addS(st, VectorSource.Builder("dl-traffic-src").url("mapbox://mapbox.mapbox-traffic-v1").build())
-        // The map's first names: on maps with no layer slots (Mapbox's classic maps, as on the driver's display, and the TomTom and
-        // OpenStreetMap maps) the traffic, the route and the other lines drawn on the roads go under them, so road names and numbers
-        // stay readable on top (on the driver's display the route covered them, zoidbergdk #566). Standard puts them in its slots instead.
-        val labelBelow = if (slotsOn) null else try { st.styleLayers.firstOrNull { it.type == "symbol" && !it.id.startsWith("dl-") }?.id } catch (e: Throwable) { null }
+        // On maps with no layer slots (Mapbox's classic maps, as on the driver's display, and the TomTom and OpenStreetMap maps) the
+        // traffic, the route and the other lines drawn on the roads go under the names, so road names and numbers stay readable on
+        // top (on the driver's display the route covered them, zoidbergdk #566). Standard puts them in its slots instead.
+        val labelBelow = if (slotsOn) null else try {
+            // (TomTom's and the OpenStreetMap map's own labels are not all at the top: an early border label sat below the roads and
+            // 3D buildings, so the route went under them too. Keep the app's overlays above all of the map's own drawing and below
+            // the labels that follow it.)
+            if (ownLookMap()) classicOverlayAnchor(st) else st.styleLayers.firstOrNull { it.type == "symbol" && !it.id.startsWith("dl-") }?.id
+        } catch (e: Throwable) { null }
         addL(st, LineLayer("dl-traffic", "dl-traffic-src").sourceLayer("traffic").inSlot(MID)
             .filter(trafficFilter())
             .lineColor(Expression.fromRaw("[\"match\",[\"get\",\"congestion\"],\"low\",\"#1EA362\",\"moderate\",\"#F9AB00\",\"heavy\",\"#E8453C\",\"severe\",\"#A51D1D\",\"#F9AB00\"]"))
@@ -3014,6 +3083,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addS(st, GeoJsonSource.Builder("dl-turn").featureCollection(empty()).tolerance(0.1).build())
         addS(st, GeoJsonSource.Builder("dl-turn-head").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-lanes").featureCollection(empty()).build())
+        addS(st, GeoJsonSource.Builder("dl-bridges").featureCollection(FeatureCollection.fromFeatures(bridgeLines.filter { it.size >= 2 }.map { line(it) })).build())
+        addS(st, GeoJsonSource.Builder("dl-tunnels").featureCollection(FeatureCollection.fromFeatures(tunnelLines.filter { it.size >= 2 }.map { line(it) })).build())
+        addS(st, GeoJsonSource.Builder("dl-grades").featureCollection(gradeFeatures()).build())
         // every lane arrow added now in one go (they're small), so nothing new is added to the map as you come up to a junction
         try {
             for (d in listOf("STRAIGHT", "SLIGHT_LEFT", "LEFT", "SHARP_LEFT", "LEFT_U_TURN", "SLIGHT_RIGHT", "RIGHT", "SHARP_RIGHT", "RIGHT_U_TURN"))
@@ -3101,6 +3173,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (ribbonOn && !lite) addL(st, ln("dl-route-shadow", "dl-route").lineColor("#000000").lineOpacity(if (dayLook) 0.22 else 0.35)
             .lineWidth(routeW(if (im) 1.2f else 1.1f)).lineBlur(5.0).lineTranslate(listOf(0.0, 5.0))
             .lineTranslateAnchor(com.mapbox.maps.extension.style.layers.properties.generated.LineTranslateAnchor.VIEWPORT), labelBelow)
+        // overpasses and tunnels: a clear deck / shadow band under the route line, plus up/down markers (both map providers)
+        addL(st, ln("dl-tunnel-band", "dl-tunnels").lineColor(if (dayLook) "#4B5568" else "#05070F").lineBlur(1.5)
+            .lineWidth(routeW(if (im) 1.7f else 1.5f)).lineOpacity(if (dayLook) 0.38 else 0.55), labelBelow)
+        addL(st, ln("dl-bridge-deck", "dl-bridges").lineColor(if (dayLook) "#FFFFFF" else "#C4D0FF").lineBlur(1.5)
+            .lineWidth(routeW(if (im) 1.7f else 1.5f)).lineOpacity(if (dayLook) 0.55 else 0.32), labelBelow)
         // the wide blurred glow under the route is one of the most expensive things to draw; the light map leaves it out
         val glow = ln("dl-route-glow", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.45f else 1.3f)).lineBlur(4.0)
             .lineOpacity(if (im) 0.62 else 0.4).visibility(vis(!lite))
@@ -3112,14 +3189,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
         if (ribbonOn && slotsOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) addL(st, LineLayer("dl-route-xray", "dl-route").inSlot(TOP).lineEmissiveStrength(1.0)
             .lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND).lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28))
-        // (TomTom's map has no slots: the see-through copy goes just above its 3D buildings, so it's drawn over them but under the names)
-        else if (ribbonOn && !slotsOn && ownLookMap() && !satellite && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) try {
-            val top3d = st.styleLayers.lastOrNull { it.type == "fill-extrusion" }?.id
-            if (top3d != null) st.addLayerAbove(LineLayer("dl-route-xray", "dl-route").lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND)
-                .lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28), top3d)
-        } catch (e: Throwable) { android.util.Log.w("MapBinding", "route x-ray: ${e.message}") }
+        // (TomTom and OpenStreetMap have no slots: their route layers sit above the map's own roads and 3D buildings already)
         // tunnels on the route: the line turns dashed and see-through there (pale dashes over it)
-        addS(st, GeoJsonSource.Builder("dl-tunnels").featureCollection(FeatureCollection.fromFeatures(tunnelLines.filter { it.size >= 2 }.map { line(it) })).build())
         addL(st, ln("dl-tunnel-dash", "dl-tunnels").lineCap(LineCap.BUTT).lineColor(if (dayLook) "#EEF2F7" else "#2B3150")
             .lineWidth(routeW(if (im) 1.55f else 1.3f)).lineOpacity(0.6).lineDasharray(listOf(0.9, 1.1)), labelBelow)
         // sharp bends: the route goes yellow with black chevrons through them, like the warning sign (from zoom 12)
@@ -3182,6 +3253,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAnchor(IconAnchor.BOTTOM)
             .iconSize(zoomed(1.7, 10 to headSize(3f), 13 to headSize(6.5f), 15 to headSize(10f), 17 to headSize(16f), 19 to headSize(24f)))
             .minZoom(13.0))
+        // bridge/overpass and tunnel/underpass badges on the route
+        addImg(st, "dl-grade-up", gradeBitmap(true)); addImg(st, "dl-grade-down", gradeBitmap(false))
+        addL(st, SymbolLayer("dl-grade-marks", "dl-grades").inSlot(TOP).iconImage(Expression.get("img"))
+            .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
+            .iconAnchor(IconAnchor.CENTER).iconPitchAlignment(IconPitchAlignment.VIEWPORT)
+            .iconSize(sized("dl-grade-marks") { signSize("dl-grade-up", SIGN_SMALL, fallbackW = 96f) }).minZoom(12.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
         installRoadData(st)
@@ -6441,7 +6518,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (!hlStyled || !st.styleSourceExists("dl-hl")) {
                 if (!st.styleSourceExists("dl-hl")) addS(st, GeoJsonSource.Builder("dl-hl").featureCollection(empty()).build())
                 // (under the labels, so street and place names stay readable on top of it)
-                val below = try { st.styleLayers.firstOrNull { it.type == "symbol" && !it.id.startsWith("dl-") }?.id } catch (e: Throwable) { null }
+                val below = try {
+                    if (ownLookMap()) classicOverlayAnchor(st) else st.styleLayers.firstOrNull { it.type == "symbol" && !it.id.startsWith("dl-") }?.id
+                } catch (e: Throwable) { null }
                 val dark = nightStyle
                 val fill = if (dark) "#85B7EB" else "#378ADD"; val edge = if (dark) "#85B7EB" else "#185FA5"
                 if (!st.styleLayerExists("dl-hl-fill")) addL(st, FillLayer("dl-hl-fill", "dl-hl").fillColor(fill).fillOpacity(0.35), below)

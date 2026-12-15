@@ -178,7 +178,9 @@ object Overpass {
      * [names] holds its name and road numbers (to check another source is talking about the same road), and [sure] says the
      * road was matched closely and runs the way you are heading.
      */
-    class Limit(val ms: Double, val estimated: Boolean, val road: String = "", val wayId: Long = 0L, val names: List<String> = emptyList(), val sure: Boolean = false)
+    class Limit(val ms: Double, val estimated: Boolean, val road: String = "", val wayId: Long = 0L, val names: List<String> = emptyList(), val sure: Boolean = false,
+                /** "overpass" or "underpass" when the matched road is a bridge/tunnel, null for a surface road. */
+                val grade: String? = null)
 
     /** The last speed-limit lookup was answered from a downloaded area (not the network), for the problem report. */
     @Volatile var lastLocal = false
@@ -344,10 +346,11 @@ object Overpass {
             // this the 70 before the sign stayed up, or nothing showed (TheHairforce, GitHub #351)
             val deOpen = if (posted == null && country == "DE" && t.optString("maxspeed").trim().lowercase() == "none" &&
                 t.optString("highway") !in setOf("motorway", "motorway_link", "trunk", "trunk_link")) 100.0 / 3.6 else null
-            if (posted != null) Limit(posted, false, road, w.id, names, sure)
-            else if (deOpen != null) Limit(deOpen, false, road, w.id, names, sure)
-            else estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure) }
-                ?: Limit(-1.0, true, road, w.id, names, sure)
+            val grade = RoadData.gradeFromTags(t)
+            if (posted != null) Limit(posted, false, road, w.id, names, sure, grade)
+            else if (deOpen != null) Limit(deOpen, false, road, w.id, names, sure, grade)
+            else estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure, grade) }
+                ?: Limit(-1.0, true, road, w.id, names, sure, grade)
         }
     } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
 
@@ -559,6 +562,30 @@ object Overpass {
             if (hw == "traffic_signals") sig += p
         }
         return sig to cam
+    }
+
+    /**
+     * Roads with bridge/tunnel/layer tags along a sampled route line (for showing overpasses and underpasses, including tunnels
+     * that weren't in the route provider's own data). Background request, same gate as other route-wide searches.
+     */
+    fun routeGradeWays(pts: List<LL>, radius: Int = 28): List<Way> {
+        if (pts.isEmpty()) return emptyList()
+        val line = pts.joinToString(",") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) }
+        val q = "[out:json][timeout:25];(way(around:$radius,$line)[\"highway\"][\"bridge\"];" +
+            "way(around:$radius,$line)[\"highway\"][\"tunnel\"];);out tags geom;"
+        bgGate.acquire()
+        val els = try { run(q, 12000, 35000) } finally { bgGate.release() }
+        val out = ArrayList<Way>()
+        for (i in 0 until els.length()) {
+            val e = els.optJSONObject(i) ?: continue
+            val tags = e.optJSONObject("tags") ?: continue
+            if (tags.optString("highway") !in driveable) continue
+            if (RoadData.gradeFromTags(tags) == null) continue
+            val g = e.optJSONArray("geometry") ?: continue
+            val wpts = (0 until g.length()).mapNotNull { n -> g.optJSONObject(n)?.let { o -> LL(o.getDouble("lat"), o.getDouble("lon")) } }
+            if (wpts.size >= 2) out += Way(e.optLong("id", 0L), tags, wpts)
+        }
+        return out
     }
 
     /** Speed cameras within [radius] m of [p]; null when the lookup failed (so the ones already shown are kept, not wiped). */

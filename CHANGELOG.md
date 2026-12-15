@@ -7,6 +7,17 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
+### Fixed
+- TomTom map, route line hidden by roads and 3D buildings: the route line, lane overlays and other driving lines now draw above TomTom's own roads and 3D buildings (and under its labels), on the phone, head unit and Android Auto (thanks to marcocebrian, #678, #679)
+- TomTom routes, turns lining up with the map: the turn instructions and turn arrow now match where the junction actually is on the map instead of running late, because TomTom's distance to each turn is scaled onto the drawn route line (thanks to desko1973, #669)
+- Searched places on TomTom: the blue highlight for a searched place now draws above TomTom's own roads and buildings instead of being hidden under them
+- Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward. It now moves at the speed from the car's GPS, worked out straight away from the last two positions when the car sends none, instead of an old or missing reading from the car's speed sensor (thanks to SonicBjork, #648)
+- Android Auto map and car picture turning with the road: when the car's GPS sends no direction, the arrow and map now turn as soon as you've moved a couple of metres instead of waiting for several seconds of travel (thanks to zaheerhakim, #670)
+- Android Auto lanes on A roads: TomTom lane guidance that ends a little before the junction is now kept for the approach instead of being dropped, so lanes to use show there too (thanks to Penfold64, #682)
+- TomTom and Mapbox combined road data: when both keys are set, lanes, tunnels and bridge/tunnel stretches missing from the chosen provider's route are filled in from the other provider's route for the same trip. TomTom lane arrows use Mapbox's HD lane positions where available, and Mapbox routes get tunnel/bridge data from OpenStreetMap (online, in the background)
+- Bridges and tunnels on the route: overpasses show a pale raised deck and an up-arrow badge; tunnels and underpasses show a dark band, pale dashes and a down-arrow badge, on Mapbox, TomTom and OpenStreetMap maps
+- Tunnels: the map and cards switch to the night look automatically while you're in a tunnel (unless Day was chosen explicitly), then back to day on leaving; GPS dropouts in a tunnel also trigger it
+
 ## 1.0.1202 — 7 Dec 2026
 
 ### New
