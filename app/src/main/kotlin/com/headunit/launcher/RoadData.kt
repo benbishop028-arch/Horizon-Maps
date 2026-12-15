@@ -227,14 +227,14 @@ internal object RoadData {
         return GradeSec(minOff.coerceAtLeast(0.0), maxOff.coerceAtMost(r.len), kind)
     }
 
-    private fun mapSection(target: Route, other: Route, off0: Double, end0: Double, tol: Double = 40.0): GradeSec? {
+    private fun mapSection(target: Route, other: Route, off0: Double, end0: Double, tol: Double = 40.0, grid: SegGrid? = null): GradeSec? {
         val a = off0.coerceIn(0.0, other.len); val b = end0.coerceIn(0.0, other.len)
         if (b - a < 8.0) return null
         var minOff = Double.MAX_VALUE; var maxOff = -Double.MAX_VALUE
         val samples = 5
         for (i in 0 until samples) {
             val (q, qb) = pointAt(other, a + (b - a) * i / (samples - 1))
-            val p = project(target, q, tol) ?: return null
+            val p = project(target, q, tol, grid) ?: return null
             if (!aligned(qb, p.bearing)) return null
             if (p.off < minOff) minOff = p.off
             if (p.off > maxOff) maxOff = p.off
@@ -242,7 +242,7 @@ internal object RoadData {
         // the two routes must run the same way here (not an opposite carriageway)
         if (samples >= 2) {
             val (q0, _) = pointAt(other, a); val (q1, _) = pointAt(other, b)
-            val p0 = project(target, q0, tol) ?: return null; val p1 = project(target, q1, tol) ?: return null
+            val p0 = project(target, q0, tol, grid) ?: return null; val p1 = project(target, q1, tol, grid) ?: return null
             if (p1.off - p0.off <= 0.0) return null
         }
         if (maxOff - minOff < 8.0) return null
@@ -349,7 +349,50 @@ internal object RoadData {
         mergeGrades(target, incoming)
         syncTunnels(target)
         // (not for a route already being driven: its time is the live one, and the other service's would make it jump)
+        try { mergeLimits(target, other) } catch (e: Exception) { }
         if (traffic) mergeTraffic(target, other)
+    }
+
+    /**
+     * Speed limits for the stretches of [target] that have none, from [other] (the other service's route along the same road).
+     * Mapbox's limits are missing on many roads, and TomTom's for the same road were already there unused. [target]'s own are
+     * never replaced.
+     */
+    fun mergeLimits(target: Route, other: Route) {
+        if (other.limits.isEmpty()) return
+        val have = target.limits.sortedBy { it.off }
+        val add = ArrayList<LimitSec>()
+        val grid = SegGrid(target)
+        for (l in other.limits) {
+            if (l.ms < 2.0 || l.end - l.off < 20.0) continue
+            // (in pieces of 400 m at most: a long stretch is only mapped where the two routes really share it)
+            var a = l.off
+            while (a < l.end - 10.0) {
+                val b = minOf(l.end, a + 400.0)
+                val m = mapSection(target, other, a, b, 25.0, grid)
+                a = b
+                if (m == null) continue
+                // the parts of it that [target] has no limit for
+                var x = m.off
+                for (h in have) {
+                    if (h.end <= x) continue
+                    if (h.off >= m.end) break
+                    if (h.off - x >= 30.0) add += LimitSec(x, h.off, l.ms)
+                    x = maxOf(x, h.end)
+                    if (x >= m.end) break
+                }
+                if (m.end - x >= 30.0) add += LimitSec(x, m.end, l.ms)
+            }
+        }
+        if (add.isEmpty()) return
+        // (joined where pieces with the same limit touch)
+        val all = (have + add).sortedBy { it.off }
+        val out = ArrayList<LimitSec>()
+        for (l in all) {
+            val p = out.lastOrNull()
+            if (p != null && abs(p.ms - l.ms) < 0.1 && l.off - p.end < 1.0) out[out.size - 1] = LimitSec(p.off, maxOf(p.end, l.end), p.ms) else out += l
+        }
+        target.limits = out
     }
 
 
@@ -384,110 +427,157 @@ internal object RoadData {
     }
 
     /** Fuses traffic delays/severity from both providers, keeping fresh data and preferring the selected route provider. */
+    /** The worst traffic level on [r] between [a] and [b] (1 when the route has no levels). */
+    private fun sevOn(r: Route, a: Double, b: Double): Int {
+        if (r.sev.isEmpty() || r.cum.size < 2) return 1
+        var mx = 0
+        for (i in r.sev.indices) {
+            if (i + 1 >= r.cum.size) break
+            val mid = (r.cum[i] + r.cum[i + 1]) / 2.0
+            if (mid >= a && mid <= b && r.sev[i] > mx) mx = r.sev[i]
+        }
+        return mx.coerceAtLeast(1)
+    }
+
+    /** Keeps the route service's own traffic (its delays, time and delay) before anyone else's is added, so it can stay first. */
+    fun keepOwn(r: Route) {
+        if (r.ownDelays != null) return
+        r.ownDelays = r.delays; r.ownTime = r.time; r.ownDelay = r.delay
+    }
+
+    /** [r]'s own delay stretches (the route service's, as last refreshed). */
+    fun ownDelays(r: Route): List<DelaySeg> = r.ownDelays ?: r.delays
+
+    /**
+     * [other]'s traffic answer (its own service's), moved onto [target] where the two run along the same road: the stretches of
+     * [target] it covers, and its delays on them. Null when they share no road.
+     */
+    fun mappedTraffic(target: Route, other: Route, atMs: Long = other.fetchedAtMs): TrafficAnswer? {
+        if (target.pts.size < 2 || other.pts.size < 2) return null
+        val src = other.from.ifBlank { "route" }
+        val grid = SegGrid(target)
+        // the road the two share, in pieces of 300 m (joined up where they touch)
+        val covers = ArrayList<Pair<Double, Double>>()
+        var a = other.ownFrom.coerceIn(0.0, other.len)
+        while (a < other.len - 10.0) {
+            val b = minOf(other.len, a + 300.0)
+            val m = mapSection(target, other, a, b, 25.0, grid)
+            a = b
+            if (m == null) continue
+            val last = covers.lastOrNull()
+            if (last != null && m.off - last.second < 30.0) covers[covers.size - 1] = last.first to maxOf(last.second, m.end) else covers += m.off to m.end
+        }
+        if (covers.isEmpty()) return null
+        val parts = ArrayList<TrafficObs>()
+        for (d in ownDelays(other)) {
+            if (d.end <= d.off) continue
+            val m = mapSection(target, other, d.off, d.end, grid = grid) ?: continue
+            parts += TrafficObs(m.off, m.end, sevOn(other, d.off, d.end), d.secs, src, atMs)
+        }
+        return TrafficAnswer(src, atMs, covers, parts)
+    }
+
+    /**
+     * Adds another source's answer about [r]'s traffic (replacing what that source said before) and works the traffic out again:
+     * on each stretch the newest answer wins, the route's own service when they're about as new ([RoadFusion.newestTraffic]).
+     * [live]: the route is being driven, so only its delay stretches change (its arrival time is worked out from them); otherwise its
+     * time and delay become its own service's plus whatever the others add beyond it, the same sum the arrival time uses once driving.
+     */
+    fun addTraffic(r: Route, ans: TrafficAnswer?, nowMs: Long, live: Boolean = false, src: String = ans?.source ?: "") = synchronized(r) {
+        if (src.isEmpty()) return@synchronized
+        keepOwn(r)
+        r.trafficOthers = r.trafficOthers.filter { it.source != src } + listOfNotNull(ans)
+        refuse(r, nowMs, live)
+    }
+
+    /** Works [r]'s traffic out again from its own answer and every other source's (see [addTraffic]). */
+    fun refuse(r: Route, nowMs: Long, live: Boolean): Unit = synchronized(r) {
+        keepOwn(r)
+        val ownSrc = r.from.ifBlank { "route" }
+        val own = ownDelays(r)
+        val ownParts = own.filter { it.end > it.off }.map { d -> TrafficObs(d.off, d.end, sevOn(r, d.off, d.end), d.secs, ownSrc, r.fetchedAtMs) }
+        val answers = listOf(TrafficAnswer(ownSrc, r.fetchedAtMs, listOf(r.ownFrom.coerceIn(0.0, r.len) to r.len), ownParts)) + r.trafficOthers
+        val fused = RoadFusion.newestTraffic(answers, nowMs, ownSrc)
+        val delays = ArrayList<DelaySeg>()
+        for (p in fused) {
+            if (p.delaySec >= 0.5) delays += DelaySeg(p.start, p.end, p.delaySec)
+            if (!live && p.severity > 0 && r.sev.isNotEmpty()) {
+                for (i in r.sev.indices) {
+                    if (i + 1 >= r.cum.size) break
+                    val mid = (r.cum[i] + r.cum[i + 1]) / 2.0
+                    if (mid >= p.start && mid <= p.end && p.severity > r.sev[i]) r.sev[i] = p.severity
+                }
+            }
+        }
+        r.delays = delays.sortedBy { it.off }
+        if (live) return@synchronized
+        // (+ or -: a newer answer can also say a jam the route's own service has is gone)
+        val change = r.delays.sumOf { it.secs } - own.sumOf { it.secs }
+        r.delay = maxOf(0.0, r.ownDelay + change)
+        r.time = maxOf(1.0, r.ownTime + change)
+        r.freeFlow = maxOf(0.0, r.time - r.delay)
+    }
+
+    /** Adds [other]'s traffic to [target]'s (the other service's route for the same trip), see [addTraffic]. */
     private fun mergeTraffic(target: Route, other: Route) {
         if (target.fetchedAtMs <= 0L || other.fetchedAtMs <= 0L) return
-        if (target.delays.isEmpty() && other.delays.isEmpty()) return
-        val now = maxOf(target.fetchedAtMs, other.fetchedAtMs)
-        val obs = ArrayList<TrafficObs>()
-        fun add(r: Route) {
-            val src = r.from.ifBlank { "route" }
-            val t = r.fetchedAtMs
-            for (d in r.delays) {
-                if (d.end <= d.off) continue
-                val sev = if (r.sev.isNotEmpty()) {
-                    var mx = 0
-                    val i0 = r.cum.indexOfFirst { it >= d.off }.let { if (it < 0) r.sev.size else it }
-                    val i1 = r.cum.indexOfFirst { it >= d.end }.let { if (it < 0) r.sev.size else it }
-                    for (i in i0 until minOf(i1, r.sev.size)) if (r.sev[i] > mx) mx = r.sev[i]
-                    mx
-                } else 1
-                if (r === target) obs += TrafficObs(d.off, d.end, sev, d.secs, src, t)
-                else mapSection(target, other, d.off, d.end)?.let { mapped ->
-                    obs += TrafficObs(mapped.off, mapped.end, sev, d.secs, src, t)
-                }
-            }
-        }
-        add(target); add(other)
-        if (obs.isEmpty()) return
-        val fused = RoadFusion.fuseTraffic(obs, now, target.from)
-        val delays = ArrayList<DelaySeg>()
-        val sevNew = target.sev.copyOf()
-        for (p in fused) {
-            // (short pieces carry only a little of a jam's delay now it's shared out by length: dropping those under 5 s lost some)
-            if (p.delaySec >= 0.5) delays += DelaySeg(p.start, p.end, p.delaySec)
-            if (p.severity > 0 && sevNew.isNotEmpty()) {
-                for (i in sevNew.indices) {
-                    val mid = (target.cum[i] + target.cum[i + 1]) / 2.0
-                    if (mid >= p.start && mid <= p.end && p.severity > sevNew[i]) sevNew[i] = p.severity
-                }
-            }
-        }
-        val oldDelay = target.delay
-        target.delays = delays.sortedBy { it.off }
-        for (i in sevNew.indices) target.sev[i] = sevNew[i]
-        // keep the route's headline time/delay in step with the fused stretches (otherwise the route-choice cards and ETA
-        // still show the provider's raw, or empty, traffic figure)
-        val delaySec = maxOf(oldDelay, target.delays.sumOf { it.secs })
-        if (abs(delaySec - oldDelay) > 0.5) {
-            target.delay = delaySec
-            target.time = maxOf(1.0, target.time - oldDelay + delaySec)
-        } else target.delay = delaySec
-        target.freeFlow = maxOf(0.0, target.time - target.delay)
+        // (another route from the same service says nothing new about the traffic)
+        if (other.from == target.from) return
+        val ans = mappedTraffic(target, other) ?: return
+        addTraffic(target, ans, maxOf(target.fetchedAtMs, other.fetchedAtMs))
     }
 
     /** The GradeSec under [off], or null. */
     fun gradeAt(r: Route, off: Double): GradeSec? = r.grades.firstOrNull { off >= it.off && off <= it.end }
 
     /**
-     * Applies TomTom's timing of the same road (from TomTomRest.timeAlong) to a route from another provider (typically Mapbox).
-     * Uses the longer total time and the worse severity of each stretch, exactly like the live TomTom overlay does once driving,
-     * so the route-choice cards, ETA and navigation agree from the first tap.
+     * Applies TomTom's timing of the same road (from TomTomRest.timeAlong) to a route from another service (Mapbox): its traffic
+     * stretches are added beside the route's own ([addTraffic]); a total delay with no stretches counts along the whole road.
+     * [nowMs]: the same clock as [Route.fetchedAtMs] (elapsedRealtime). The route-choice cards, the arrival time and navigation
+     * all agree from the first tap.
      */
-    fun applyTomTomTiming(r: Route, tt: Route, nowMs: Long) {
+    fun applyTomTomTiming(r: Route, tt: Route, nowMs: Long, from: Double = 0.0, live: Boolean = false) {
         if (r.pts.size < 2 || r.len <= 0.0 || tt.len <= 0.0) return
-        val scale = r.len / tt.len
+        val span = r.len - from
+        if (span <= 0.0) return
+        val scale = span / tt.len
         val obs = ArrayList<TrafficObs>()
-        // keep the route's own delay stretches
-        val sevOwn = r.sev.copyOf()
-        fun sevAt(rr: Route, a: Double, b: Double): Int {
-            if (rr.sev.isEmpty()) return 1
-            var mx = 0
-            for (i in rr.sev.indices) {
-                val mid = (rr.cum[i] + rr.cum[i + 1]) / 2.0
-                if (mid >= a && mid <= b) mx = maxOf(mx, rr.sev[i])
-            }
-            return mx.coerceAtLeast(1)
-        }
-        for (d in r.delays) obs += TrafficObs(d.off, d.end, sevAt(r, d.off, d.end), d.secs, r.from.ifBlank { "route" }, maxOf(r.fetchedAtMs, nowMs))
         for (d in tt.delays) {
-            val a = (d.off * scale).coerceIn(0.0, r.len)
-            val b = (d.end * scale).coerceIn(0.0, r.len)
-            if (b - a >= 5.0) obs += TrafficObs(a, b, sevAt(tt, d.off, d.end), d.secs, "tomtom", nowMs)
+            val a = (from + d.off * scale).coerceIn(0.0, r.len)
+            val b = (from + d.end * scale).coerceIn(0.0, r.len)
+            if (b - a >= 5.0) obs += TrafficObs(a, b, sevOn(tt, d.off, d.end), d.secs, TOMTOM_LINE, nowMs)
         }
-        // total delay from TomTom: even if it sends no delay sections, its total time still wins
-        val fusedParts = RoadFusion.fuseTraffic(obs, nowMs, "mapbox")
-        val delays = ArrayList<DelaySeg>()
-        for (p in fusedParts) {
-            if (p.delaySec >= 0.5) delays += DelaySeg(p.start, p.end, p.delaySec)
-            if (p.severity > 0 && r.sev.isNotEmpty()) {
-                for (i in r.sev.indices) {
-                    if (i < sevOwn.size && sevOwn[i] > p.severity) continue
-                    val mid = (r.cum[i] + r.cum[i + 1]) / 2.0
-                    if (mid >= p.start && mid <= p.end && p.severity > r.sev[i]) r.sev[i] = p.severity
-                }
-            }
-        }
-        // Take the longer total time; make sure its delay is actually represented in delays so the initial ETA matches the card.
-        r.time = maxOf(r.time, tt.time)
-        var totalDelay = maxOf(r.delay, tt.delay, delays.sumOf { it.secs })
-        if (delays.isEmpty() && totalDelay >= 5.0) {
-            delays += DelaySeg(0.0, r.len, totalDelay)
-        }
-        if (delays.isNotEmpty()) {
-            r.delays = delays.sortedBy { it.off }
-            totalDelay = maxOf(totalDelay, delays.sumOf { it.secs })
-        }
-        r.delay = totalDelay
-        r.freeFlow = maxOf(0.0, r.time - r.delay)
+        if (obs.isEmpty() && tt.delay >= 5.0) obs += TrafficObs(from, r.len, 1, tt.delay, TOMTOM_LINE, nowMs)
+        // (it timed the whole line from [from] to the end)
+        addTraffic(r, TrafficAnswer(TOMTOM_LINE, nowMs, listOf(from to r.len), obs), nowMs, live)
     }
+
+    /** The share of each of [ds]'s delays still ahead of [p] metres. */
+    fun delayAhead(ds: List<DelaySeg>, p: Double): Double = ds.sumOf { d ->
+        val span = maxOf(1.0, d.end - d.off)
+        d.secs * ((d.end - maxOf(p, d.off)) / span).coerceIn(0.0, 1.0)
+    }
+
+    /**
+     * The time [r] takes from [p] metres along it to its end, and the traffic delay in that: the route service's own time (each
+     * stretch's own time where it gave them, Mapbox; otherwise the road with no traffic plus its own delays still ahead), plus or
+     * minus what newer answers from other sources change on the road still ahead ([addTraffic]). The same sum as the route-choice card.
+     */
+    fun timeLeft(r: Route, p: Double): Pair<Double, Double> {
+        val rem = maxOf(0.0, r.len - p)
+        val frac = if (r.len > 0) rem / r.len else 0.0
+        val own = ownDelays(r)
+        val ownDelay = if (r.ownDelays != null) r.ownDelay else r.delay
+        val rawOwn = if (own.isEmpty()) ownDelay * frac else delayAhead(own, p)
+        // (some services' stretches add up to more than their own total delay: scaled to it, so the time doesn't jump at the start)
+        val ownSum = own.sumOf { it.secs }
+        val ownAhead = if (ownSum > 0.0 && ownDelay > 0.0 && ownSum > ownDelay) rawOwn * (ownDelay / ownSum) else rawOwn
+        val change = if (r.delays === own) 0.0 else delayAhead(r.delays, p) - (if (own.isEmpty()) 0.0 else rawOwn)
+        val base = NavigationPolicy.remainingSegmentTime(r.cum, r.segmentTimes, p) ?: (r.freeFlow * frac + ownAhead)
+        val delay = maxOf(0.0, ownAhead + change)
+        return maxOf(0.0, base + change) to delay
+    }
+
+    /** The source name for TomTom's timing of another service's route line. */
+    const val TOMTOM_LINE = "tomtom-line"
 }

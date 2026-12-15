@@ -70,4 +70,21 @@ class RoadFusionTest {
         val bump = HazardObs("bump", 51.0, -1.0, "osm", t0)
         assertEquals(1, RoadFusion.fuseHazards(listOf(bump), t0, "osm").size)
     }
+
+    @Test fun theNewestAnswerWinsOnEachStretch() {
+        val t0 = 10_000_000L
+        // Mapbox, ten minutes ago: 2 minutes on the first km. TomTom, now: 17 minutes on it
+        val mb = TrafficAnswer("mapbox", t0 - 600_000L, listOf(0.0 to 2000.0), listOf(TrafficObs(0.0, 1000.0, 1, 120.0, "mapbox", t0 - 600_000L)))
+        val tt = TrafficAnswer("tomtom", t0, listOf(0.0 to 1000.0), listOf(TrafficObs(0.0, 1000.0, 2, 1020.0, "tomtom", t0)))
+        val out = RoadFusion.newestTraffic(listOf(mb, tt), t0, "mapbox")
+        assertEquals(1020.0, out.sumOf { it.delaySec }, 1.0)
+        // the same moment: the chosen service wins
+        val tt2 = tt.copy(atMs = t0 - 590_000L)
+        assertEquals(120.0, RoadFusion.newestTraffic(listOf(mb, tt2), t0, "mapbox").sumOf { it.delaySec }, 1.0)
+        // a stretch only one of them covers takes that one's
+        val far = TrafficAnswer("tomtom", t0 - 610_000L, listOf(2000.0 to 3000.0), listOf(TrafficObs(2000.0, 3000.0, 1, 300.0, "tomtom", t0 - 610_000L)))
+        assertEquals(420.0, RoadFusion.newestTraffic(listOf(mb, far), t0, "mapbox").sumOf { it.delaySec }, 1.0)
+        // too old: left out
+        assertTrue(RoadFusion.newestTraffic(listOf(mb.copy(atMs = t0 - 30 * 60_000L)), t0, "mapbox").isEmpty())
+    }
 }

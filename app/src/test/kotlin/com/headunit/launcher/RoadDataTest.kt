@@ -158,18 +158,53 @@ class RoadDataTest {
         assertTrue(Geo.dist(pts.last(), r.pts.last()) < 1.0)
         assertFalse(pts.isEmpty())
     }
-    @Test fun tomTomTimingUpdatesRouteChoiceTimeAndTrafficDelay() {
+    @Test fun tomTomTimingCountsWhereItIsNewerAndTheRoutesOwnWinsATie() {
+        // Mapbox's answer from ten minutes ago: a 60 s hold-up on the first half
         val r = route(line())
         r.from = "mapbox"; r.fetchedAtMs = 1_000L; r.time = 900.0; r.delay = 60.0
         r.delays = listOf(DelaySeg(0.0, r.len / 2, 60.0))
         val tt = route(line())
         tt.from = "tomtom"; tt.time = 3000.0; tt.delay = 2000.0
         tt.delays = listOf(DelaySeg(0.0, tt.len, 2000.0))
-        RoadData.applyTomTomTiming(r, tt, 2_000L)
-        assertEquals(3000.0, r.time, 0.01)
+        // TomTom now says 2000 s along the whole road: newer, so it wins everywhere
+        RoadData.applyTomTomTiming(r, tt, 601_000L)
+        assertEquals(2000.0, r.delays.sumOf { it.secs }, 1.0)
+        assertEquals(900.0 + 2000.0 - 60.0, r.time, 1.0)
         assertEquals(r.delay, r.trafficDelaySec, 0.01)
-        assertEquals(3000.0, r.freeFlow + r.delay, 0.01)
-        assertTrue(r.delay >= 2000.0)
+        assertEquals(r.time, r.freeFlow + r.delay, 0.01)
+        // and the time left once driving is the same sum as the card
+        assertEquals(r.time, RoadData.timeLeft(r, 0.0).first, 1.0)
+
+        // given at the same moment: the route's own service wins where it covers the road
+        val r2 = route(line())
+        r2.from = "mapbox"; r2.fetchedAtMs = 1_000L; r2.time = 900.0; r2.delay = 60.0
+        r2.delays = listOf(DelaySeg(0.0, r2.len / 2, 60.0))
+        RoadData.applyTomTomTiming(r2, tt, 5_000L)
+        assertEquals(60.0, r2.delays.sumOf { it.secs }, 1.0)
+        assertEquals(900.0, r2.time, 1.0)
+    }
+
+    @Test fun aNewerClearRoadBeatsAnOlderJam() {
+        val r = route(line())
+        r.from = "tomtom"; r.fetchedAtMs = 1_000L; r.time = 1200.0; r.delay = 600.0
+        r.delays = listOf(DelaySeg(0.0, r.len, 600.0))
+        val mb = route(line(lon = -1.00003))
+        mb.from = "mapbox"; mb.fetchedAtMs = 400_000L; mb.time = 600.0; mb.delay = 0.0
+        RoadData.consolidate(r, mb)
+        assertTrue(r.delays.sumOf { it.secs } < 1.0)
+        assertEquals(600.0, r.time, 1.0)
+    }
+
+    @Test fun speedLimitsFillTheGapsFromTheOtherService() {
+        val a = route(line(n = 41))
+        a.limits = listOf(LimitSec(0.0, 100.0, 13.4))
+        val b = route(line(n = 41, lon = -1.00003))
+        b.limits = listOf(LimitSec(0.0, b.len, 22.3))
+        RoadData.mergeLimits(a, b)
+        // its own limit kept, the rest from the other
+        assertEquals(13.4, a.limits.first().ms, 0.01)
+        assertEquals(100.0, a.limits.first().end, 1.0)
+        assertTrue(a.limits.any { it.ms > 22.0 && it.off <= 101.0 && it.end > a.len - 40.0 })
     }
 
 }

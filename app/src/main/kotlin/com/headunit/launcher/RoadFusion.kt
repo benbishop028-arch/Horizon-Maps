@@ -15,6 +15,12 @@ data class TrafficObs(
     val confidence: Double = 1.0,
 )
 
+/**
+ * One source's whole answer about the traffic on a route: when it was given ([atMs]), the stretches it covers ([covers], metres
+ * along the route) and the delays it reports on them ([parts]). A covered stretch with no report is a road it says is clear.
+ */
+data class TrafficAnswer(val source: String, val atMs: Long, val covers: List<Pair<Double, Double>>, val parts: List<TrafficObs>)
+
 data class TrafficPart(val start: Double, val end: Double, val severity: Int, val delaySec: Double, val source: String)
 
 data class HazardObs(
@@ -113,6 +119,57 @@ internal object RoadFusion {
             out += FusedHazard(rep.kind, lat / wsum, lon / wsum, bestScore, rep.observedAtMs, srcs.toList())
         }
         return out
+    }
+
+    /** Answers this close in time count as given together: the chosen service's then wins. */
+    const val TRAFFIC_TIE_MS = 30_000L
+    /** Answers older than this are left out. */
+    const val TRAFFIC_MAX_AGE_MS = 20 * 60_000L
+
+    /**
+     * The traffic along a route from every source's latest answer: on each stretch the newest answer that covers it wins, whatever
+     * it says (a jam, or a clear road: a jam that has cleared since an older answer is gone). Answers given at about the same time
+     * ([tieMs]) go to the chosen service [ownSource]; a stretch only one source covers takes that one's. Older than [maxAgeMs]: left out.
+     * Mapbox saying 2 minutes ten minutes ago and TomTom saying 17 minutes now: 17 minutes.
+     */
+    fun newestTraffic(answers: List<TrafficAnswer>, nowMs: Long, ownSource: String, tieMs: Long = TRAFFIC_TIE_MS, maxAgeMs: Long = TRAFFIC_MAX_AGE_MS): List<TrafficPart> {
+        val live = answers.filter { nowMs - it.atMs <= maxAgeMs && it.covers.isNotEmpty() }
+        if (live.isEmpty()) return emptyList()
+        val cuts = ArrayList<Double>()
+        for (a in live) {
+            for ((x, y) in a.covers) { cuts += x; cuts += y }
+            for (o in a.parts) { cuts += o.start; cuts += o.end }
+        }
+        cuts.sort()
+        val uniq = ArrayList<Double>()
+        for (c in cuts) if (uniq.isEmpty() || abs(c - uniq.last()) > 0.5) uniq += c
+        // newest first; among those given at about the same time, the chosen service first
+        val order = live.sortedWith(compareByDescending<TrafficAnswer> { it.atMs })
+        val parts = ArrayList<TrafficPart>()
+        for (i in 0 until uniq.size - 1) {
+            val a = uniq[i]; val b = uniq[i + 1]
+            if (b - a < 0.5) continue
+            val mid = (a + b) / 2.0
+            val covering = order.filter { ans -> ans.covers.any { mid >= it.first && mid < it.second } }
+            if (covering.isEmpty()) continue
+            val newest = covering.first().atMs
+            val win = covering.firstOrNull { it.source == ownSource && newest - it.atMs <= tieMs } ?: covering.first()
+            var delay = 0.0; var sev = 0
+            for (o in win.parts) {
+                if (o.end <= o.start) continue
+                val ov = minOf(b, o.end) - maxOf(a, o.start)
+                if (ov > 0.0) delay += o.delaySec * ov / (o.end - o.start)
+                if (mid >= o.start && mid < o.end && o.severity > sev) sev = o.severity
+            }
+            if (delay <= 0.0 && sev <= 0) continue
+            val part = TrafficPart(a, b, sev, delay, win.source)
+            val last = parts.lastOrNull()
+            // (pieces joined back up keep both their delays)
+            if (last != null && abs(last.end - part.start) < 1.0 && last.severity == part.severity && last.source == part.source)
+                parts[parts.size - 1] = last.copy(end = part.end, delaySec = last.delaySec + part.delaySec)
+            else parts += part
+        }
+        return parts
     }
 
     /**

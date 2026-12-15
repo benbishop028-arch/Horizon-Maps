@@ -9,9 +9,17 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Lane guidance from OpenStreetMap: turns that neither TomTom nor Mapbox has lanes for now get OpenStreetMap's lane arrows where they're mapped (often the case in Japan, Taiwan and South-East Asia), with one lookup per trip
 - Lanes at junctions you drive straight through: where a lane turns off (the right lane becomes a turning lane, say), the lanes show and, when it matters, you're told which to keep to, so you aren't caught in one that leaves your route
 - More lanes from both services: after a wrong turn, the slower service's answer is kept for its lanes instead of thrown away, and the routes fetched while looking for faster ways lend their lanes too, with no extra requests
+- Traffic from every source: your chosen service's traffic, TomTom's timing of your road and the other service's latest routes are all used. On each stretch of road the newest report wins (a jam reported a minute ago beats an older "clear road", and the other way round); when they're about as new, the service you chose wins. TomTom's timing is asked for half-way between your service's updates, so the picture is never more than about a minute and a half old
+- Speed limits from both services: stretches where your route's service has no limit get the other service's for the same road (Mapbox's limits are missing on many roads)
+- Incidents from both services: Mapbox's incidents are now shown alongside TomTom's (each once) instead of only when there's no TomTom key
+- Fewer requests while driving: the traffic update is skipped when the check for faster routes has just fetched the same road
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
 ### Fixed
+- Arrival time on Mapbox routes didn't follow the traffic: it stayed as it was when the route was planned, and could show 50 minutes on the route choice, 15 on setting off and 50 again a minute later. It now follows every traffic update and matches the route choice from the start
+- Traffic stopped updating after a wrong turn: the new route can come from either service, and the update asked the other one, whose answer didn't line up with your road, so a TomTom route got no traffic updates for the rest of the trip
+- "Faster route available" could be wrong: routes from TomTom and Mapbox were compared with each other, and the two time the same road differently. Each other way is now compared with your road as timed by the same service
+- Incidents on long straight roads could be missed, as they were only matched to the corner points of the route's line
 - Lane guidance: when the lane data didn't say which lanes to use, "take the exit", "join the motorway" and U-turns lit the straight-on lanes. The lanes are now picked from the way your route actually turns at the junction, the same on the phone, the map and Android Auto
 - Lane advice when the lanes to use aren't side by side: it no longer says "use the left two lanes" when it means the first and the third; the lane picture shows which ones
 - TomTom map, route line hidden by roads and 3D buildings: the route line, lane overlays and other driving lines now draw above TomTom's own roads and 3D buildings (and under its labels), on the phone, head unit and Android Auto (thanks to marcocebrian, #678, #679)

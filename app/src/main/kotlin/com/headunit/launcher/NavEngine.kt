@@ -567,7 +567,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!hasKey || refusedKey == apiKey || System.currentTimeMillis() < ttDownUntil) return
         val targets = rs.filter { it.from == "mapbox" && it.pts.size >= 2 && it.len > 800.0 }
         if (targets.isEmpty()) return
-        val now = System.currentTimeMillis()
+        // (the same clock as the routes' own answers, so which is newer can be told)
+        val now = android.os.SystemClock.elapsedRealtime()
         val key = apiKey
         val asks = targets.map { r -> r to scope.async(Dispatchers.IO) { try { TomTomRest.timeAlong(key, r.pts) } catch (e: Exception) { null } } }
         kotlinx.coroutines.withTimeoutOrNull(waitMs) { for ((_, a) in asks) a.await() }
@@ -609,6 +610,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val before = r.lanes
             withContext(Dispatchers.Default) { fillFromDonors(r, to, traffic = false) }
             if (r.lanes !== before && route === r) pushRouteGrades(r)
+            // and their traffic (the newest answer wins on each stretch)
+            if (route === r && !previewing) try { trafficFromOthers(r) } catch (e: Exception) { }
         }
     }
 
@@ -4382,7 +4385,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                             // (a short wait only: you're driving off the route meanwhile)
                             if (!offlineNow) try { applyTomTomTimingToRoutes(rs, 2000L) } catch (e: Exception) { }
                             // lanes the new route lacks, from the other service's route kept from planning (no new request)
-                            if (!offlineNow) try { withContext(Dispatchers.Default) { fillFromDonors(rs[0], d.pos, traffic = false) } } catch (e: Exception) { }
+                            if (!offlineNow) try { withContext(Dispatchers.Default) { fillFromDonors(rs[0], d.pos, traffic = true) } } catch (e: Exception) { }
                             // #287: the new route starts at the car, so its local progress must be added to the trip already completed.
                             routeFracBase = routeFrac.coerceIn(0f, 1f); routeFrac = routeFracBase
                             routes = rs; active = 0; said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0; clearLiveAlts(); drawRoutes(); cardsForStartAlts(); err = null; break
@@ -7541,8 +7544,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun checkIncidents(r: Route, progress: Double) {
         try { if (camerasOn()) updateRouteCams(r, progress); pushHazards(progress) } catch (e: Exception) { }
         try { pushJams(progress) } catch (e: Exception) { }
-        // TomTom's incident data when there's a key; otherwise the incidents that came with a Mapbox route
-        val fromRoute = (!hasKey || ttDown()) && r.incidents.isNotEmpty()
+        // TomTom's incident data when there's a key, and the incidents that came with Mapbox's routes for this trip (yours, and the
+        // other service's kept for its lanes), each once: they used to be left out whenever there was a TomTom key
+        val donorInc = dest?.pos?.let { to -> laneDonorsFor(to).filter { it.from == "mapbox" && it !== r }.flatMap { it.incidents } }.orEmpty()
+        val routeInc = (r.incidents + donorInc).distinctBy { it.id }
+        val fromRoute = routeInc.isNotEmpty()
         val here = r.pts.getOrNull(r.cum.indexOfFirst { it >= progress }.coerceAtLeast(0)) ?: r.pts.firstOrNull()
         val dgt = here != null && dgtOn(here)
         if ((!hasKey && !fromRoute && !dgt) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
@@ -7561,11 +7567,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         }
                         if (!any) emptyList() else {
                             val dg = if (dgt) try { DgtIncidents.near(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { emptyList() } else emptyList()
-                            val base = when {
-                                fromRoute -> r.incidents
-                                hasKey -> try { TomTomRest.incidents(apiKey, minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { if (dg.isEmpty()) throw e else emptyList() }
-                                else -> emptyList()
-                            }
+                            val tt = if (hasKey && !ttDown()) try { TomTomRest.incidents(apiKey, minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) }
+                                catch (e: Exception) { if (dg.isEmpty() && routeInc.isEmpty()) throw e else emptyList() } else emptyList()
+                            val base = tt + withoutDuplicates(routeInc, tt)
                             val list = base + withoutDuplicates(dg, base)
                             val out = ArrayList<Triple<Incident, Double, String>>()
                             for (inc in list) {
@@ -7582,16 +7586,25 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                                         j < line.lastIndex -> Geo.bearing(q, line[j + 1])
                                         else -> Geo.bearing(line[j - 1], q)
                                     }
+                                    // (the distance to the road's line itself, not just to its corner points: on a long straight road
+                                    // they're hundreds of metres apart, and an incident between them was missed)
+                                    val kx = Math.cos(Math.toRadians(q.lat)) * 111320.0; val ky = 110574.0
                                     for (k in 0 until r.pts.lastIndex) {
                                         if (r.cum[k + 1] < progress - 200 || r.cum[k] > progress + 40_000) continue
-                                        val d = Geo.dist(r.pts[k], q)
+                                        val a = r.pts[k]; val b = r.pts[k + 1]
+                                        val ax = (a.lon - q.lon) * kx; val ay = (a.lat - q.lat) * ky
+                                        val bx = (b.lon - q.lon) * kx; val by = (b.lat - q.lat) * ky
+                                        if ((ax > bestD && bx > bestD) || (ax < -bestD && bx < -bestD) || (ay > bestD && by > bestD) || (ay < -bestD && by < -bestD)) continue
+                                        val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
+                                        val t = if (l2 > 0.0) (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0) else 0.0
+                                        val d = Math.hypot(ax + dx * t, ay + dy * t)
                                         if (d >= bestD) continue
                                         if (incHeading != null) {
-                                            val routeHeading = Geo.bearing(r.pts[k], r.pts[k + 1])
+                                            val routeHeading = Geo.bearing(a, b)
                                             if (abs(angDiff(incHeading, routeHeading)) > 65.0) continue
                                         }
                                         bestD = d
-                                        bestOff = r.cum[k]
+                                        bestOff = r.cum[k] + (r.cum[k + 1] - r.cum[k]) * t
                                     }
                                 }
                                 if (bestOff >= 0) out += Triple(inc, bestOff, incidentLabel(inc))
@@ -7784,17 +7797,31 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     if (s.isEmpty()) return 0.0
                     return s.count { p -> ahead.any { Geo.dist(p, it) < 40.0 } }.toDouble() / s.size
                 }
-                val same = rs.maxByOrNull { overlap(it) } ?: return@launch
+                // the road you're on, as each service timed it just now. Another way is compared with the one from its own service:
+                // the two services time the same road differently, and comparing across them offered "faster" routes that weren't
+                val ov = HashMap<Route, Double>(); for (x in rs) ov[x] = overlap(x)
+                val sameBy = rs.groupBy { it.from }.mapValues { (_, g) -> g.maxByOrNull { ov[it] ?: 0.0 }?.takeIf { (ov[it] ?: 0.0) >= 0.6 } }
+                val same = sameBy[cur.from] ?: rs.maxByOrNull { ov[it] ?: 0.0 } ?: return@launch
                 // (the other service's fresh route is kept by netRoutes: its lanes go onto the route being driven, no new request)
                 borrowFromDonors(cur)
                 // (Prefer main roads: a quicker way through small roads isn't offered, or it would undo the choice, #402)
                 val mainOnly = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
                 fun allowed(r: Route) = !mainOnly || !MainRoadPolicy.clearlyMoreMinor(r.minorM, same.minorM)
-                try { refreshTraffic(cur, same) } catch (e: Exception) { }
+                if (same.from == cur.from) try { refreshTraffic(cur, same) } catch (e: Exception) { }
+                // and the traffic on it from the other service's answer: the newest answer wins on each stretch
+                withContext(Dispatchers.Default) {
+                    for ((p, v) in sameBy) if (v != null && p != cur.from && p.isNotBlank()) try {
+                        RoadData.addTraffic(cur, RoadData.mappedTraffic(cur, v), android.os.SystemClock.elapsedRealtime(), live = true, src = p)
+                    } catch (e: Exception) { }
+                }
+                // a way from a service that gave no time for your road can't be compared fairly: only offered when it's clearly quicker
+                fun baseFor(r: Route): Route? = sameBy[r.from]
+                fun fair(r: Route) = baseFor(r) != null || r.time <= same.time - max(480.0, same.time * 0.15)
+                val cands = rs.filter { c -> c !== same && sameBy.values.none { it === c } && (ov[c] ?: 0.0) < 0.8 && allowed(c) && fair(c) }
                 if (live) {
                     // live comparison: every other way stays on the map in grey with how it compares, to tap any time
-                    val others = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.take(2)
-                    val list = withContext(Dispatchers.Default) { altsFor(cur, same, others, curProgress) }
+                    val others = cands.take(2)
+                    val list = withContext(Dispatchers.Default) { others.flatMap { o -> altsFor(cur, baseFor(o) ?: same, listOf(o), curProgress) } }
                     if (route !== cur) return@launch
                     liveAlts = list
                     map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
@@ -7811,9 +7838,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     }
                     return@launch
                 }
-                val best = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.minByOrNull { it.time } ?: return@launch
-                val saved = ((same.time - best.time) / 60.0).toInt()
-                if (saved >= 3 && best.time < same.time * 0.95) {
+                val best = cands.minByOrNull { it.time - (baseFor(it) ?: same).time } ?: return@launch
+                val base = baseFor(best) ?: same
+                val saved = ((base.time - best.time) / 60.0).toInt()
+                if (saved >= 3 && best.time < base.time * 0.95) {
                     faster = FasterRoute(best, saved)
                     speak(L.t("A faster route is available, saving {0} minutes", saved), true)
                     val shown = faster
@@ -7866,27 +7894,27 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var lastTrafficAt = 0L
     private var trafficBusy = false
 
-    /** TomTom's timing of the road being driven (a Mapbox route), from where you were when it was asked. */
-    private class TtTiming(val route: Route, val at: Double, val span: Double, val free: Double, val delay: Double, val total: Double, val delays: List<DelaySeg>)
-    @Volatile private var ttTiming: TtTiming? = null
+    /** When the route's own service last refreshed its traffic (ms), and when TomTom last timed the line (ms). */
+    @Volatile private var ownRefreshAt = 0L
+    @Volatile private var lineTimedAt = 0L
+    private var lineBusy = false
 
     /**
-     * With a Mapbox route and a TomTom key, TomTom also times the same road at each traffic refresh. Each stretch of the line is
-     * coloured with whichever service says it's worse, and the time left is the longer of the two (so a jam either one knows
-     * about shows on the line and in the arrival time; one service alone sometimes said 5 minutes when 15 was nearer the truth).
+     * With a Mapbox route and a TomTom key, TomTom also times the very same line. Its answer goes in beside the others
+     * ([RoadData.addTraffic]): on each stretch the newest answer wins, so it's asked half-way between the route's own refreshes,
+     * and the picture is never more than a minute and a half old. The line is coloured with the worse of the two.
      */
     private suspend fun tomtomOverlay(cur: Route, at: Double) {
-        if (cur.from != "mapbox" || !hasKey || refusedKey == apiKey || System.currentTimeMillis() < ttDownUntil) return
+        if (cur.from == "tomtom" || !hasKey || refusedKey == apiKey || System.currentTimeMillis() < ttDownUntil) return
         if (cur.len - at < 800.0) return
         val i0 = max(0, idxAt(cur, at))
         val pts = cur.pts.subList(min(i0 + 1, cur.pts.size - 1), cur.pts.size)
         val start = pointAt(cur, at).first
         val tt = withContext(Dispatchers.IO) { try { TomTomRest.timeAlong(apiKey, listOf(start) + pts) } catch (e: Exception) { null } } ?: return
         if (route !== cur) return
-        val span = cur.len - at
-        val scale = if (tt.len > 0) span / tt.len else 1.0
-        ttTiming = TtTiming(cur, at, span, max(0.0, tt.time - tt.delay), tt.delay, tt.time, tt.delays.map { DelaySeg(at + it.off * scale, at + it.end * scale, it.secs) })
+        withContext(Dispatchers.Default) { RoadData.applyTomTomTiming(cur, tt, android.os.SystemClock.elapsedRealtime(), from = at, live = true) }
         if (tt.sev.isEmpty() || cur.sev.isEmpty()) return
+        val scale = if (tt.len > 0) (cur.len - at) / tt.len else 1.0
         val base = ownOf(cur).copyOf()
         for (i in max(0, i0) until cur.sev.size) {
             if (i + 1 >= cur.cum.size) break
@@ -7903,52 +7931,121 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         lastDraw = 0L
     }
 
-    /** Every few minutes asks TomTom for the same trip again, so the amber/red road and the time left follow the traffic as it changes. */
+    /** The other service's routes kept for this trip (from the faster-way checks or a reroute): their traffic goes in too. */
+    private suspend fun trafficFromOthers(cur: Route) {
+        val to = dest?.pos ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        // (by service: the newest route of each; older than 20 minutes says nothing useful)
+        val latest = laneDonorsFor(to).filter { it.from.isNotBlank() && it.from != cur.from && it.fetchedAtMs > 0L && now - it.fetchedAtMs < RoadFusion.TRAFFIC_MAX_AGE_MS }
+            .groupBy { it.from }.values.mapNotNull { g -> g.maxByOrNull { it.fetchedAtMs } }
+        if (latest.isEmpty()) return
+        withContext(Dispatchers.Default) {
+            for (d in latest) try {
+                if (cur.trafficOthers.any { it.source == d.from && it.atMs >= d.fetchedAtMs }) continue
+                RoadData.addTraffic(cur, RoadData.mappedTraffic(cur, d), now, live = true, src = d.from)
+            } catch (e: Exception) { android.util.Log.w("NavEngine", "other service's traffic", e) }
+        }
+    }
+
+    /** The route's own service is working now (its key there, not refused, not skipped after failing). */
+    private fun serviceUp(p: String): Boolean {
+        val now = System.currentTimeMillis()
+        return when (p) {
+            "tomtom" -> hasKey && refusedKey != apiKey && now >= ttDownUntil
+            "mapbox" -> hasMapbox && now >= mbDownUntil
+            else -> false
+        }
+    }
+
+    /**
+     * Every few minutes the route's own service is asked for the same trip again, so the amber/red road and the time left follow
+     * the traffic. It's the service that planned the route (after a missed turn either may have; asking the other one gave a line
+     * that didn't match, and the traffic of a TomTom route then wasn't refreshed for the rest of the trip). TomTom's timing of the
+     * line and the other service's latest routes go in beside it: the newest answer wins.
+     */
     private fun checkTraffic(cur: Route) {
         val now = System.currentTimeMillis()
         val f = fix ?: return
         val d = dest ?: return
         if (previewing || simMode != 0 || trafficBusy || !hasOnline || shadow()) return
-        if (lastTrafficAt == 0L) { lastTrafficAt = now - 120_000L }   // first refresh about a minute after setting off
+        if (lastTrafficAt == 0L) { lastTrafficAt = now - 120_000L; lineTimedAt = now - 30_000L }   // first refresh about a minute after setting off
         // every 3 minutes, every 2 when you're crawling along (in a queue the time left goes stale fastest)
-        if (now - lastTrafficAt < (if (frugal) (if (f.speed < 4.0) 240_000L else 360_000L) else if (f.speed < 4.0) 120_000L else 180_000L)) return
-        lastTrafficAt = now
-        trafficBusy = true
+        val every = if (frugal) (if (f.speed < 4.0) 240_000L else 360_000L) else if (f.speed < 4.0) 120_000L else 180_000L
+        val ownDue = now - lastTrafficAt >= every
+        // TomTom's timing of the line half-way between (not with Plus's shared keys: it doubled each refresh)
+        val lineDue = !frugal && cur.from != "tomtom" && now - lineTimedAt >= every && now - lastTrafficAt >= every / 2
+        if (!ownDue && !lineDue) return
         val viaPts = routeVia()
         val at = curProgress
-        scope.launch {
-            try {
-                syncRoutePrefs(f.pos, d.pos)
-                val rs = try { withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true) } }
-                    catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
-                if (route !== cur) return@launch
-                rs.firstOrNull()?.let { fresh -> refreshTraffic(cur, fresh, at) }
-                // and TomTom's view of the same road, on a Mapbox route (not with Plus's shared keys: it doubled each refresh)
-                if (!frugal) tomtomOverlay(cur, at)
-            } catch (e: Exception) { }
-            finally { trafficBusy = false }
+        if (ownDue) {
+            lastTrafficAt = now
+            trafficBusy = true
+            scope.launch {
+                try {
+                    // (the faster-way check refreshed it a moment ago: no second request for the same answer)
+                    if (System.currentTimeMillis() - ownRefreshAt > 90_000L) {
+                        syncRoutePrefs(f.pos, d.pos)
+                        val own = cur.from.takeIf { serviceUp(it) }
+                        val rs = try { withContext(Dispatchers.IO) { if (own != null) routesFrom(own, f.pos, d.pos, false, 0L, viaPts, -1.0, true) else netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true) } }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+                        if (route !== cur) return@launch
+                        rs.firstOrNull()?.let { fresh ->
+                            if (fresh.from == cur.from) refreshTraffic(cur, fresh, at)
+                            else withContext(Dispatchers.Default) { RoadData.addTraffic(cur, RoadData.mappedTraffic(cur, fresh), android.os.SystemClock.elapsedRealtime(), live = true, src = fresh.from) }
+                        }
+                    }
+                    trafficFromOthers(cur)
+                } catch (e: Exception) { }
+                finally { trafficBusy = false }
+            }
+        } else if (!lineBusy) {
+            lineTimedAt = now
+            lineBusy = true
+            scope.launch { try { tomtomOverlay(cur, at); trafficFromOthers(cur) } catch (e: Exception) { } finally { lineBusy = false } }
         }
     }
 
-    /** Copies the latest traffic colouring from a fresh request for the same road onto the route being driven, so amber and red stay current. */
+    /**
+     * A fresh answer from the route's own service for the same road: its traffic colours, its delays (as the route's own answer,
+     * from where you were when it was asked) and, on a Mapbox route, each stretch's time, which the arrival time is worked out from.
+     * (Those stretch times were kept from when the route was planned, so the arrival time never followed the traffic as it changed.)
+     */
     private fun refreshTraffic(cur: Route, fresh: Route, at: Double = curProgress) {
         if (fresh.sev.isEmpty() || cur.sev.isEmpty()) return
         fun key(p: LL) = Math.round(p.lat * 1e4) * 1000003L + Math.round(p.lon * 1e4)
         val m = HashMap<Long, Int>(fresh.sev.size * 2)
-        for (i in fresh.sev.indices) m[key(fresh.pts[i])] = fresh.sev[i]
-        var hit = 0
+        for (i in fresh.sev.indices) m[key(fresh.pts[i])] = i
         val own = ownOf(cur)
         val base = IntArray(cur.sev.size)
-        for (i in cur.sev.indices) { val v = m[key(cur.pts[i])]; if (v != null) { base[i] = v; hit++ } else base[i] = own[i] }
+        for (i in cur.sev.indices) { val j = m[key(cur.pts[i])]; base[i] = if (j != null) fresh.sev[j] else own[i] }
         // only trust it when it is the same road: a good share of the points still ahead must line up with the fresh route
         val firstAhead = max(0, idxAt(cur, at))
         var ahead = 0; var match = 0
         for (i in firstAhead until cur.sev.size) { ahead++; if (m.containsKey(key(cur.pts[i]))) match++ }
         if (ahead > 0 && match < ahead * 0.6) return
-        // fresh offsets count from where you were when it was asked, so shift them onto the full route
         if (fresh.len > 0) {
             cur.freeFlow = max(0.0, fresh.time - fresh.delay) / fresh.len * cur.len
-            cur.delays = fresh.delays.map { DelaySeg(it.off + at, it.end + at, it.secs) }
+            // each stretch's own time from the fresh answer, where its line is the same stretch (Mapbox)
+            val st = cur.segmentTimes; val ft = fresh.segmentTimes
+            if (st.isNotEmpty() && ft.isNotEmpty()) {
+                val nt = st.copyOf()
+                for (i in firstAhead until min(nt.size, cur.pts.size - 1)) {
+                    val j = m[key(cur.pts[i])] ?: continue
+                    if (j < ft.size && j + 1 < fresh.pts.size && key(fresh.pts[j + 1]) == key(cur.pts[i + 1])) nt[i] = ft[j]
+                }
+                cur.segmentTimes = nt
+            }
+            synchronized(cur) {
+                RoadData.keepOwn(cur)
+                // fresh offsets count from where you were when it was asked, so shift them onto the full route
+                cur.ownDelays = RoadData.ownDelays(fresh).map { DelaySeg(it.off + at, it.end + at, it.secs) }
+                cur.ownDelay = fresh.delay; cur.ownFrom = at
+                // (a Mapbox answer brings the incidents on the road now)
+                if (fresh.from == "mapbox") cur.incidents = fresh.incidents
+                cur.fetchedAtMs = if (fresh.fetchedAtMs > 0L) fresh.fetchedAtMs else android.os.SystemClock.elapsedRealtime()
+                RoadData.refuse(cur, android.os.SystemClock.elapsedRealtime(), live = true)
+            }
+            ownRefreshAt = System.currentTimeMillis()
         }
         ownSev = base.copyOf(); ownSevRoute = cur
         sevBase = base.copyOf(); sevBaseRoute = cur
@@ -8127,15 +8224,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return offs
     }
 
-    /** The time the route takes from [p] metres along it to its end: the road with no traffic, plus the delays still ahead. */
-    private fun remainFrom(r: Route, p: Double): Double {
-        val frac = if (r.len > 0) max(0.0, r.len - p) / r.len else 0.0
-        val ahead = if (r.delays.isEmpty()) r.delay * frac else r.delays.sumOf { d ->
-            val span = max(1.0, d.end - d.off)
-            d.secs * ((d.end - max(p, d.off)) / span).coerceIn(0.0, 1.0)
-        }
-        return NavigationPolicy.remainingSegmentTime(r.cum, r.segmentTimes, p) ?: (r.freeFlow * frac + ahead)
-    }
+    /** The time the route takes from [p] metres along it to its end ([RoadData.timeLeft]). */
+    private fun remainFrom(r: Route, p: Double): Double = RoadData.timeLeft(r, p).first
 
     /** Arrival estimates for intermediate stops while choosing between route options (#405). */
     fun previewStopEtas(r: Route, departAtMs: Long): List<StopEta> {
@@ -8172,41 +8262,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
-            // time left = what the rest of the road takes with no traffic + the delays that are still ahead of you.
-            // Some providers' section delays sum to more than the summary trafficDelayInSeconds; scale them to the route's
-            // summary delay so start-navigation never jumps above the route-choice time.
-            val rawAhead = if (r.delays.isEmpty()) r.delay * frac else r.delays.sumOf { d ->
-                val span = max(1.0, d.end - d.off)
-                d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
-            }
-            val delaySum = r.delays.sumOf { it.secs }
-            val ahead = if (delaySum > 0.0 && r.delay > 0.0 && delaySum > r.delay) rawAhead * (r.delay / delaySum) else rawAhead
-            // plus live incidents' hold-ups that the route's own traffic doesn't know about (a jam announced but not in the time)
+            // time left: the route service's own time for the rest of the road, plus or minus what newer traffic answers from the
+            // other sources change on it (the same sum as the route-choice card, so nothing jumps when you set off)
+            val (base0, ahead) = RoadData.timeLeft(r, progress)
+            // plus live incidents' hold-ups that the route's traffic doesn't know about (a jam announced but not in the time)
             // (only what goes beyond the delay the route already has: the same jam was being counted twice, once in the route's
             // traffic and again as an incident, which could nearly double the time, GitHub #514)
-            val incAhead = if (incDelaysRoute !== r) 0.0 else max(0.0, incDelays.sumOf { d ->
-                val span = max(1.0, d.end - d.off)
-                d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
-            } - ahead)
-            val ahead2 = ahead + incAhead
-            // Mapbox supplies a duration for each road segment. Sum the time still ahead on those segments rather than
-            // spreading the whole route's free-flow time evenly by distance (which made ETA wrong on mixed-speed roads).
-            // Those segment durations already include traffic, so add only separately detected incident delays here.
-            val segmentRemaining = NavigationPolicy.remainingSegmentTime(r.cum, r.segmentTimes, progress)
-            var secs = (segmentRemaining ?: (r.freeFlow * frac + ahead)) + incAhead
+            val incAhead = if (incDelaysRoute !== r) 0.0 else max(0.0, RoadData.delayAhead(incDelays, progress) - ahead)
+            var secs = base0 + incAhead
             // Keep the delay figure separate from travel time; it is the traffic delay still ahead, not a second addition.
-            var delayMin = Math.round(ahead2 / 60.0).toInt()
-            // TomTom's own timing of this road (a Mapbox route with a TomTom key): the longer of the two is used
-            ttTiming?.takeIf { it.route === r && it.span > 0 }?.let { t ->
-                val ttRawAhead = t.delays.sumOf { d ->
-                    val span = max(1.0, d.end - d.off)
-                    d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
-                }
-                val ttDelaySum = t.delays.sumOf { it.secs }
-                val ttAhead = if (ttDelaySum > 0.0 && t.delay > 0.0 && ttDelaySum > t.delay) ttRawAhead * (t.delay / ttDelaySum) else ttRawAhead
-                val ttSecs = min(t.total * (rem / t.span).coerceIn(0.0, 1.2), t.free * (rem / t.span).coerceIn(0.0, 1.2) + ttAhead)
-                if (ttSecs > secs) { secs = ttSecs; delayMin = max(delayMin, Math.round(ttAhead / 60.0).toInt()) }
-            }
+            val delayMin = Math.round((ahead + incAhead) / 60.0).toInt()
             // the time left is smoothed over about half a minute, so a traffic figure that flips back and forth between route
             // refreshes doesn't make the arrival time jump up and down; a change of over 15 minutes shows at once
             val nowMs = System.currentTimeMillis()

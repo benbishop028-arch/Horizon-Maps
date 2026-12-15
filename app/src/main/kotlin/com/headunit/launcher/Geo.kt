@@ -64,6 +64,14 @@ class Route(
     val trafficDelaySec: Double get() = maxOf(delay, delays.sumOf { it.secs })
     /** Live delays along the route (from TomTom's traffic data), used to work out the time left. Replaced whenever fresh traffic arrives. */
     @Volatile var delays: List<DelaySeg> = emptyList()
+    /** The route service's own delay stretches, time and delay, kept once another source's traffic has been added (null until then). */
+    @Volatile var ownDelays: List<DelaySeg>? = null
+    @Volatile var ownTime: Double = 0.0
+    @Volatile var ownDelay: Double = 0.0
+    /** Traffic for this route from other sources (the other service's route, TomTom's timing of this line), fused with its own. */
+    @Volatile var trafficOthers: List<TrafficAnswer> = emptyList()
+    /** Where along the route its own traffic answer starts (0, or where you were at the last refresh). */
+    @Volatile var ownFrom: Double = 0.0
     /** Seconds the whole route takes with no traffic at all. */
     @Volatile var freeFlow: Double = max(0.0, time - delay)
     /** Actual Mapbox duration for each route segment (point i to i+1), including traffic and vehicle speed caps. */
