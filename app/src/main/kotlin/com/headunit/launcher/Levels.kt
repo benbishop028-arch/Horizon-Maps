@@ -14,29 +14,44 @@ object Levels {
     /** A piece of road near the route: [level] above 0 raised (bridge, flyover), below 0 sunk (tunnel, underpass), 0 on the ground. */
     class Road(val g: List<LL>, val level: Int)
 
-    enum class Kind { CLIMB, STAY_BELOW, COME_DOWN, STAY_UP, UNDERPASS, STAY_ABOVE }
+    /** [CROSS_UNDER]: a turn just after passing under a flyover (onto the road along its far side); [TURN_UNDER]: a turn onto a road
+     *  that passes under a flyover right after the corner. Both at a real turn, not a fork. */
+    /** [CONTINUE_UP]: your own road climbs onto the flyover where the route has no fork (a road stays on the ground beside it):
+     *  no side to keep, just stay on it. */
+    enum class Kind { CLIMB, STAY_BELOW, COME_DOWN, STAY_UP, UNDERPASS, STAY_ABOVE, CROSS_UNDER, TURN_UNDER, CONTINUE_UP }
 
     /**
      * The split at [off] m along the route: keep [left] (or right) for [kind]. [deck] is the raised (or sunk) road after the
-     * split with its height above the ground at each point (m), for the 3D map; [deckMine] when it's your road.
+     * split with its height above the ground at each point (m), for the 3D map; [deckMine] when it's your road. [many]: under two
+     * flyovers or more (going different ways), for [Kind.CROSS_UNDER] and [Kind.TURN_UNDER].
      */
-    data class Split(val off: Double, val left: Boolean, val kind: Kind, val deck: List<Pair<LL, Double>> = emptyList(), val deckMine: Boolean = false)
+    data class Split(val off: Double, val left: Boolean, val kind: Kind, val deck: List<Pair<LL, Double>> = emptyList(), val deckMine: Boolean = false,
+        val many: Boolean = false)
 
     /** The words on the card and in the voice; the part in [brackets] is the action, shown highlighted. */
-    fun phrase(kind: Kind, left: Boolean): String = when (kind) {
+    fun phrase(kind: Kind, left: Boolean, many: Boolean = false): String = when (kind) {
         Kind.CLIMB -> if (left) "Keep left and [climb] the flyover" else "Keep right and [climb] the flyover"
         Kind.STAY_BELOW -> if (left) "Keep left and [stay below] the flyover" else "Keep right and [stay below] the flyover"
         Kind.COME_DOWN -> if (left) "Keep left and [come down] the ramp" else "Keep right and [come down] the ramp"
         Kind.STAY_UP -> if (left) "Keep left and [stay up] on the flyover" else "Keep right and [stay up] on the flyover"
         Kind.UNDERPASS -> if (left) "Keep left and [take] the underpass" else "Keep right and [take] the underpass"
         Kind.STAY_ABOVE -> if (left) "Keep left and [stay above] the underpass" else "Keep right and [stay above] the underpass"
+        Kind.CONTINUE_UP -> "[Continue] onto the flyover"
+        Kind.CROSS_UNDER -> when {
+            many -> if (left) "[Pass under] the flyovers, then turn left" else "[Pass under] the flyovers, then turn right"
+            else -> if (left) "[Pass under] the flyover, then turn left" else "[Pass under] the flyover, then turn right"
+        }
+        Kind.TURN_UNDER -> when {
+            many -> if (left) "Turn left and [pass under] the flyovers" else "Turn right and [pass under] the flyovers"
+            else -> if (left) "Turn left and [pass under] the flyover" else "Turn right and [pass under] the flyover"
+        }
     }
 
     /** [phrase] translated, still with its [brackets] (for the card, which highlights that part). */
-    fun marked(kind: Kind, left: Boolean): String = L.t(phrase(kind, left))
+    fun marked(kind: Kind, left: Boolean, many: Boolean = false): String = L.t(phrase(kind, left, many))
 
     /** [phrase] translated, for speaking (no brackets). */
-    fun spoken(kind: Kind, left: Boolean): String = marked(kind, left).replace("[", "").replace("]", "")
+    fun spoken(kind: Kind, left: Boolean, many: Boolean = false): String = marked(kind, left, many).replace("[", "").replace("]", "")
 
     /**
      * A road's level from what a map says about it: TomTom (bridge, tunnel, z_level), Mapbox (structure, layer) or OpenStreetMap
@@ -63,6 +78,13 @@ object Levels {
     private fun sideOf(maneuver: String): Boolean? {
         val m = maneuver.uppercase()
         return when { m.contains("LEFT") -> true; m.contains("RIGHT") -> false; else -> null }
+    }
+
+    /** A real turn (left, right, sharp or U-turn), not a fork: you leave the road at a corner rather than take one of two branches. */
+    fun isTurn(maneuver: String): Boolean {
+        val m = maneuver.uppercase()
+        if (m.contains("SLIGHT") || m.startsWith("KEEP") || m.startsWith("BEAR") || m.contains("FORK") || m.contains("RAMP") || m.contains("EXIT")) return false
+        return m.contains("TURN") || m.contains("SHARP") || m.contains("UTURN") || m.contains("U_TURN")
     }
 
     /** Manoeuvres where the road splits (keep, fork, slip roads, exits): a choice of branch. */
@@ -151,7 +173,12 @@ object Levels {
             val score = abs(s.lat) + if (s.same) 0.0 else ON_ROUTE
             if (abs(s.lat) <= ON_ROUTE && score < near[k]) { near[k] = score; prof[k] = s.level }
         }
-        for (k in 0 until n) if (prof[k] == null) {
+        // (OpenStreetMap's bridges along the route are matched loosely: a flyover running right beside a service road gets put on
+        // the route too. Where the map shows the raised road a few metres to the side and nothing on the route itself, you're
+        // beside it, not on it)
+        val besideRaised = BooleanArray(n)
+        for (s in ss) if (s.level != 0 && abs(s.lat) > ON_ROUTE && abs(s.lat) <= 25.0) besideRaised[((s.off - a) / BUCKET).toInt().coerceIn(0, n - 1)] = true
+        for (k in 0 until n) if (prof[k] == null && !besideRaised[k]) {
             val o = a + (k + 0.5) * BUCKET
             prof[k] = r.grades.firstOrNull { o >= it.off && o <= it.end }?.let { if (it.kind == RoadData.OVERPASS) 1 else -1 }
         }
@@ -207,7 +234,10 @@ object Levels {
                 val left = turn?.let { sideOf(it.maneuver) } ?: stayLeft?.let { !it } ?: continue
                 val at = turn?.off ?: (o - RAMP)
                 if (at < from - 1.0 || at > to) continue
-                return Split(at, left, kind, deckOf(r, null, at, now, before), deckMine = now != 0)
+                // (your road itself climbs and the route gives no fork or turn there: "keep right" with nothing on the right, only a
+                // road staying down on the left, was confusing; you just carry on up)
+                val k2 = if (kind == Kind.CLIMB && turn == null) Kind.CONTINUE_UP else kind
+                return Split(at, left, k2, deckOf(r, null, at, now, before), deckMine = now != 0)
             }
             // another level starts beside you while yours stays (a flyover rising beside your road): it must start here (not there
             // already in the 90 m before), on the same side all along
@@ -217,6 +247,12 @@ object Levels {
                 val ahead = (k until minOf(n, k + 6)).flatMap { bucketsBeside[it] }.filter { it.level == lvl && it.same }
                 val earlier = (maxOf(0, k - 6) until k).flatMap { bucketsBeside[it] }.filter { it.level == lvl }
                 if (ahead.size < 5 || earlier.isNotEmpty()) continue
+                // (the other road has to leave from yours, its start right beside you: a bridge on a street running alongside 25 m
+                // away isn't a branch you could take)
+                if (ahead.filter { it.off < offOf(k) + 2 * BUCKET }.none { abs(it.lat) <= 15.0 }) continue
+                // (just round a corner: a flyover beside the road you've turned onto was there before the corner too, out of sight
+                // along the road you came from; it isn't starting here. A turn under a flyover isn't a fork either)
+                if (r.steps.any { isTurn(it.maneuver) && it.off in (offOf(k) - 150.0)..(offOf(k) + 30.0) }) continue
                 // (your own road has to stay at its level past where the other one has risen: when yours climbs too, it's the same
                 // flyover, its lanes drawn apart, not a choice)
                 if ((k until minOf(n, k + 12)).any { lv[it] != now }) continue
@@ -240,6 +276,93 @@ object Levels {
                 val road = ahead.groupingBy { it.road }.eachCount().maxByOrNull { it.value }!!.key
                 return Split(at, left, kind, deckOf(r, roads[road], at, lvl, now), deckMine = false)
             }
+        }
+        return null
+    }
+
+    /**
+     * A flyover at a turn between [from] and [to] m: a raised road crossing your way in the 100 m before a left or right turn (you
+     * pass under it, then turn, usually onto the road along its far side), or in the 80 m after it (you turn and pass under it).
+     * Your own road has to be on the ground there. Null when there's none. Pure, for the unit tests.
+     */
+    fun turnUnder(r: Route, roads: List<Road>, from: Double, to: Double): Split? {
+        val pts = r.pts; val cum = r.cum
+        if (pts.size < 2) return null
+        val raised = roads.filter { it.level > 0 && it.g.size >= 2 }
+        if (raised.isEmpty()) return null
+        for (st in r.steps) {
+            if (st.off < from - 1.0 || st.off > to) continue
+            if (!isTurn(st.maneuver)) continue
+            val m = st.maneuver.uppercase()
+            if (m.contains("UTURN") || m.contains("U_TURN")) continue
+            val left = sideOf(m) ?: continue
+            // (you're on the ground at the corner: not turning off on top of a flyover)
+            if (r.grades.any { it.kind == RoadData.OVERPASS && st.off >= it.off - 20.0 && st.off <= it.end + 20.0 }) continue
+            var i0 = 0
+            while (i0 < pts.size - 2 && cum[i0 + 1] < st.off - 100.0) i0++
+            var i1 = i0
+            while (i1 < pts.size - 1 && cum[i1] < st.off + 80.0) i1++
+            if (i1 <= i0) continue
+            val ref = pts[i0]
+            val kx = cos(Math.toRadians(ref.lat)).coerceAtLeast(0.2) * 111320.0; val ky = 110574.0
+            fun x(p: LL) = (p.lon - ref.lon) * kx
+            fun y(p: LL) = (p.lat - ref.lat) * ky
+            // the way you're heading well before the turn and well after it (metres east, north)
+            fun at(o: Double): Pair<Double, Double> {
+                var j = 0
+                while (j < pts.size - 2 && cum[j + 1] < o) j++
+                val seg = (cum[j + 1] - cum[j]).coerceAtLeast(1e-6)
+                val t = ((o - cum[j]) / seg).coerceIn(0.0, 1.0)
+                val p = pts[j]; val q = pts[j + 1]
+                return (x(p) + (x(q) - x(p)) * t) to (y(p) + (y(q) - y(p)) * t)
+            }
+            fun dir(o1: Double, o2: Double): Double { val a1 = at(o1); val a2 = at(o2); return Math.toDegrees(Math.atan2(a2.second - a1.second, a2.first - a1.first)) }
+            fun diff(a: Double, b: Double): Double { var d = abs(a - b) % 360.0; if (d > 180.0) d = 360.0 - d; return d }
+            val inDir = dir(st.off - 110.0, st.off - 50.0)
+            val outDir = dir(st.off + 50.0, st.off + 110.0)
+            // where raised roads cross your way: how far along, and which way the raised road runs (0..180 degrees)
+            val before = ArrayList<Double>(); val after = ArrayList<Double>()
+            var onTop = false
+            for (rd in raised) for (k in 0 until rd.g.size - 1) {
+                val ax = x(rd.g[k]); val ay = y(rd.g[k]); val bx = x(rd.g[k + 1]); val by = y(rd.g[k + 1])
+                val ex = bx - ax; val ey = by - ay
+                if (ex * ex + ey * ey < 0.25) continue
+                for (i in i0 until i1) {
+                    val cx = x(pts[i]); val cy = y(pts[i]); val dx = x(pts[i + 1]) - cx; val dy = y(pts[i + 1]) - cy
+                    val den = ex * dy - ey * dx
+                    val l1 = hypot(ex, ey); val l2 = hypot(dx, dy)
+                    if (l2 < 0.5) continue
+                    // (a raised road right on top of yours at the corner, running along it: you're on it, or it's the same road)
+                    val sin = abs(den) / (l1 * l2)
+                    if (sin < 0.5) {
+                        val t = (((cx - ax) * ex + (cy - ay) * ey) / (l1 * l1))
+                        if (t in 0.0..1.0 && abs((cx - ax) * ey - (cy - ay) * ex) / l1 < 5.0 && abs(cum[i] - st.off) < 25.0) onTop = true
+                        continue
+                    }
+                    // (crossing at 30 degrees or more)
+                    val u = ((cx - ax) * dy - (cy - ay) * dx) / den
+                    val v = ((cx - ax) * ey - (cy - ay) * ex) / den
+                    if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0) continue
+                    val off = cum[i] + v * (cum[i + 1] - cum[i])
+                    var brg = Math.toDegrees(Math.atan2(ey, ex)); brg = ((brg % 180.0) + 180.0) % 180.0
+                    if (off < st.off - 100.0 || off > st.off + 80.0) continue
+                    // before or after the turn: by which way you're heading where you pass under, not by where the turn's point is put
+                    // (Mapbox puts it in the middle of a big junction, so a flyover you pass right under before turning counted as after:
+                    // "turn right and pass under" where you pass under all of it and then turn)
+                    val here = Math.toDegrees(Math.atan2(dy, dx))
+                    val stillStraight = diff(here, inDir) + 10.0 < diff(here, outDir)
+                    when {
+                        off < st.off - 8.0 || stillStraight -> before += brg
+                        else -> after += brg
+                    }
+                }
+            }
+            if (onTop) continue
+            val kind = when { before.isNotEmpty() -> Kind.CROSS_UNDER; after.isNotEmpty() -> Kind.TURN_UNDER; else -> continue }
+            // (two flyovers or more: running different ways, not the two carriageways of one)
+            val all = before + after
+            val many = all.any { a -> all.any { b -> var d = abs(a - b) % 180.0; if (d > 90.0) d = 180.0 - d; d > 30.0 } }
+            return Split(st.off, left, kind, many = many)
         }
         return null
     }

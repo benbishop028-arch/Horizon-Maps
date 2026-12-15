@@ -8389,14 +8389,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val laneSec = realSec ?: pass
             // a flyover (or underpass) and the road beside it coming up: which level to take, and on which side
             try { checkLevels(r, progress, fastRoad) } catch (e: Exception) { android.util.Log.w("NavEngine", "levels", e) }
-            val lvl = levelNext?.takeIf { !arriving && it.off - progress in -20.0..(if (fastRoad) 1100.0 else 700.0) }
+            // (shown from 600 m on fast roads, 400 m in town, until just past it: from over a kilometre away it sat on the card all the
+            // way along the road before)
+            val lvl = levelNext?.takeIf { !arriving && it.off - progress in -20.0..(if (fastRoad) 600.0 else 400.0) &&
+                // (once past it, not on the next turn's card: "turn right and pass under" stayed up on the left turn just after)
+                !(it.off < progress && cur.off - it.off > 80.0) }
             // (said with this turn when it's the same split; otherwise on its own)
             val lvTied = lvl != null && abs(lvl.off - cur.off) < 80.0
-            val lvSpoken = lvl?.let { Levels.spoken(it.kind, it.left) }
+            val lvSpoken = lvl?.let { Levels.spoken(it.kind, it.left, it.many) }
             if (lvl != null && !lvTied && lvSpoken != null) {
                 val dl = lvl.off - progress
                 val key = "${System.identityHashCode(r)}|${lvl.off.toInt()}"
-                if (dl in (if (fastRoad) 300.0..800.0 else 150.0..450.0) && levelSaid.add("$key a")) speak(L.t("In {0}, {1}", Geo.spoken(dl, imperial), lowerFirst(lvSpoken)))
+                if (dl in (if (fastRoad) 300.0..600.0 else 150.0..400.0) && levelSaid.add("$key a")) speak(L.t("In {0}, {1}", Geo.spoken(dl, imperial), lowerFirst(lvSpoken)))
                 if (dl in 30.0..120.0 && levelSaid.add("$key b")) speak(lvSpoken)
             }
             val laneAdv = laneSec?.let { Geo.laneAdvice(it, if (realSec == null) "STRAIGHT" else cur.maneuver) }
@@ -10482,7 +10486,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             scope.launch(Dispatchers.Default) {
                 try {
                     var src = if (!roads.isNullOrEmpty()) "map" else "OpenStreetMap"
-                    var s = Levels.find(r, (roads ?: emptyList()) + r.levelRoads, from, to)
+                    val known = (roads ?: emptyList()) + r.levelRoads
+                    var s = Levels.find(r, known, from, to)
+                    // (a turn under a flyover, or just past one, said and drawn as such: whichever comes first)
+                    Levels.turnUnder(r, known, from, to)?.let { tu -> if (s == null || tu.off < s!!.off) s = tu }
                     if (s == null && roads.isNullOrEmpty()) { s = probeLevels(r, from, to); if (s != null) src = "Mapbox" }
                     if (route !== r || levelOn !== r || s == null) return@launch
                     val off = s.off

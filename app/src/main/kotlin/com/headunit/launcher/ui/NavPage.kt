@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1272,15 +1273,15 @@ private fun StepPill(text: String, step: () -> Unit, done: () -> Unit) {
 }
 
 /**
- * A split between levels coming up (a flyover and the road beside it): a small picture of the two roads seen from behind, as
- * through the windscreen, with yours lit, and one line saying what to do, the action in bold mint capitals.
+ * A split between levels coming up (a flyover and the road beside it): a small 3D picture of the roads with yours lit (see
+ * [LevelPic]), and one line saying what to do, the action in bold mint capitals.
  */
 @Composable
 internal fun LevelRow(s: com.headunit.launcher.Levels.Split) {
     val mint = Color(0xFF7FFFE6)
-    val text = remember(s.kind, s.left) { levelText(com.headunit.launcher.Levels.marked(s.kind, s.left), mint) }
+    val text = remember(s.kind, s.left, s.many) { levelText(com.headunit.launcher.Levels.marked(s.kind, s.left, s.many), mint) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-        LevelPic(s, Modifier.width(300.dp).height(128.dp))
+        LevelPic(s, Modifier.width(290.dp).height(160.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(mint))
             Text(text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -1304,102 +1305,54 @@ private fun levelText(s: String, c: Color): androidx.compose.ui.text.AnnotatedSt
     }
 }
 
-/** The pieces of the level picture, worked out once per split (in a 300 x 128 box, scaled to fit when drawn). */
-private class LevelShapes(val fills: List<Pair<androidx.compose.ui.graphics.Path, Color>>, val strokes: List<Triple<androidx.compose.ui.graphics.Path, Color, Float>>,
-    val arrow: androidx.compose.ui.graphics.Path, val head: androidx.compose.ui.graphics.Path)
-
-private fun levelShapes(s: com.headunit.launcher.Levels.Split): LevelShapes {
-    val side = if (s.left) 'L' else 'R'
-    val other = if (s.left) 'R' else 'L'
-    // which branch is the raised one, and whether you start up on an elevated road (an underpass is drawn as the road over it)
-    val high = when (s.kind) { com.headunit.launcher.Levels.Kind.CLIMB, com.headunit.launcher.Levels.Kind.STAY_UP, com.headunit.launcher.Levels.Kind.STAY_ABOVE -> side; else -> other }
-    val startUp = s.kind == com.headunit.launcher.Levels.Kind.COME_DOWN || s.kind == com.headunit.launcher.Levels.Kind.STAY_UP
-    fun bez(p0: FloatArray, p1: FloatArray, p2: FloatArray, t: Float) = floatArrayOf(
-        (1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
-    class Piece(val c: (Float) -> FloatArray, val w: (Float) -> Float)
-    val stem = Piece({ t -> floatArrayOf(150f, 128f - 44f * t) }, { t -> 70f - 28f * t })
-    fun br(b: Char): Piece {
-        val k = if (b == 'L') -1f else 1f
-        val f0 = floatArrayOf(150f + k * 10.5f, 84f); val ctrl = floatArrayOf(150f + k * 22f, 54f)
-        // (coming down off an elevated road, the ramp lands nearer, so it plainly goes down)
-        val far = if (startUp && b != high) floatArrayOf(150f + k * 86f, 34f) else floatArrayOf(150f + k * 80f, 16f)
-        return Piece({ t -> bez(f0, ctrl, far, t) }, { t -> 21f * (1 - t) + 5f })
+/**
+ * The picture for each kind of split, drawn for the right (R) or the left (L); the other side is the same picture mirrored.
+ * Drawn in the owner's "3D soft" style: art/levels (gen.js and render.sh) makes them. Cars sit in the middle of their road and
+ * the route runs down the middle, so they suit countries driving on either side.
+ */
+private fun levelArt(s: com.headunit.launcher.Levels.Split): Pair<Int, Boolean> {
+    // (res, drawn for the left?)
+    val (res, drawnLeft) = when (s.kind) {
+        com.headunit.launcher.Levels.Kind.CLIMB -> com.headunit.launcher.R.drawable.lv_climb to false
+        com.headunit.launcher.Levels.Kind.STAY_BELOW -> com.headunit.launcher.R.drawable.lv_stay_below to false
+        com.headunit.launcher.Levels.Kind.COME_DOWN -> com.headunit.launcher.R.drawable.lv_come_down to false
+        com.headunit.launcher.Levels.Kind.STAY_UP -> com.headunit.launcher.R.drawable.lv_stay_up to false
+        com.headunit.launcher.Levels.Kind.UNDERPASS -> com.headunit.launcher.R.drawable.lv_underpass to false
+        com.headunit.launcher.Levels.Kind.STAY_ABOVE -> com.headunit.launcher.R.drawable.lv_stay_above to false
+        // (the owner's drawing has your road climbing on the left of the one that stays below)
+        com.headunit.launcher.Levels.Kind.CONTINUE_UP -> com.headunit.launcher.R.drawable.lv_continue_up to true
+        com.headunit.launcher.Levels.Kind.CROSS_UNDER -> (if (s.many) com.headunit.launcher.R.drawable.lv_cross_under_many else com.headunit.launcher.R.drawable.lv_cross_under) to false
+        com.headunit.launcher.Levels.Kind.TURN_UNDER -> (if (s.many) com.headunit.launcher.R.drawable.lv_turn_under_many else com.headunit.launcher.R.drawable.lv_turn_under) to false
     }
-    val up = 34f
-    val liftStem: (Float) -> Float = { if (startUp) up * 0.8f else 0f }
-    fun liftBr(b: Char, t: Float): Float {
-        val fade = 1f - 0.55f * t
-        return if (startUp) { if (b == high) up * 0.8f * fade else up * 0.8f * Math.pow((1.0 - t).coerceAtLeast(0.0), 1.8).toFloat() * fade }
-        else if (b == high) up * minOf(1f, t / 0.5f) * fade else 0f
-    }
-    val n = 30
-    fun strip(pc: Piece, lift: (Float) -> Float, down: Float = 0f): androidx.compose.ui.graphics.Path {
-        val l = ArrayList<FloatArray>(); val r = ArrayList<FloatArray>()
-        for (i in 0..n) { val t = i / n.toFloat(); val c = pc.c(t); val w = pc.w(t) / 2; val h = lift(t) - down; l += floatArrayOf(c[0] - w, c[1] - h); r += floatArrayOf(c[0] + w, c[1] - h) }
-        return androidx.compose.ui.graphics.Path().apply { val all = l + r.asReversed(); moveTo(all[0][0], all[0][1]); for (p in all.drop(1)) lineTo(p[0], p[1]); close() }
-    }
-    fun face(pc: Piece, lift: (Float) -> Float, th: Float, left: Boolean): androidx.compose.ui.graphics.Path {
-        val top = ArrayList<FloatArray>(); val bot = ArrayList<FloatArray>()
-        for (i in 0..n) { val t = i / n.toFloat(); val c = pc.c(t); val x = c[0] + (if (left) -1 else 1) * pc.w(t) / 2; top += floatArrayOf(x, c[1] - lift(t)); bot += floatArrayOf(x, c[1] - lift(t) + th) }
-        return androidx.compose.ui.graphics.Path().apply { val all = top + bot.asReversed(); moveTo(all[0][0], all[0][1]); for (p in all.drop(1)) lineTo(p[0], p[1]); close() }
-    }
-    val fills = ArrayList<Pair<androidx.compose.ui.graphics.Path, Color>>()
-    val strokes = ArrayList<Triple<androidx.compose.ui.graphics.Path, Color, Float>>()
-    val mint = Color(0xFF7FFFE6); val dull = Color(0xFF557079)
-    fun piece(pc: Piece, lift: (Float) -> Float, mine: Boolean, raised: Boolean) {
-        if (raised) {
-            fills += strip(pc, { 0f }) to Color.Black.copy(alpha = 0.22f)                        // its shadow on the ground
-            for (t in floatArrayOf(0.2f, 0.45f, 0.7f, 0.92f)) {
-                val h = lift(t); if (h < 6f) continue
-                val c = pc.c(t); val w = maxOf(2f, pc.w(t) * 0.09f)
-                fills += androidx.compose.ui.graphics.Path().apply { addRect(androidx.compose.ui.geometry.Rect(c[0] - w / 2, c[1] - h + 3f, c[0] + w / 2, c[1])) } to Color.White.copy(alpha = 0.25f)
-            }
-            val th = maxOf(2f, pc.w(0f) * 0.07f)
-            val fc = if (mine) Color(0xFF2AA58F) else Color(0xFF34474F)
-            fills += face(pc, lift, th, true) to fc; fills += face(pc, lift, th, false) to fc
-        }
-        val top = strip(pc, lift)
-        fills += top to (if (mine) mint else dull)
-        strokes += Triple(top, if (mine) Color.White else Color.White.copy(alpha = 0.35f), 1.5f)
-    }
-    val low = if (high == 'L') 'R' else 'L'
-    if (startUp) {
-        piece(br(high), { liftBr(high, it) }, high == side, true)
-        piece(br(low), { liftBr(low, it) }, low == side, true)
-        piece(stem, liftStem, true, true)
-    } else {
-        piece(br(low), { liftBr(low, it) }, low == side, false)
-        piece(stem, liftStem, true, false)
-        piece(br(high), { liftBr(high, it) }, high == side, true)
-    }
-    // the arrow, painted along your way: up the stem and into your branch
-    val pts = ArrayList<FloatArray>()
-    for (i in 0..12) { val t = 0.12f + i / 12f * 0.68f; val c = stem.c(t); pts += floatArrayOf(c[0], c[1] - liftStem(t) + 4f) }
-    val yb = br(side)
-    for (i in 1..16) { val t = i / 16f * 0.62f; val c = yb.c(t); pts += floatArrayOf(c[0], c[1] - liftBr(side, t)) }
-    val arrow = androidx.compose.ui.graphics.Path().apply { moveTo(pts[0][0], pts[0][1]); for (p in pts.drop(1)) lineTo(p[0], p[1]) }
-    val e = pts.last(); val pr = pts[pts.size - 3]
-    val ang = Math.atan2((e[1] - pr[1]).toDouble(), (e[0] - pr[0]).toDouble())
-    val ca = Math.cos(ang).toFloat(); val sa = Math.sin(ang).toFloat()
-    fun rot(x: Float, y: Float) = floatArrayOf(e[0] + x * ca - y * sa, e[1] + x * sa + y * ca)
-    val h0 = rot(-2f, -8f); val h1 = rot(12f, 0f); val h2 = rot(-2f, 8f)
-    val head = androidx.compose.ui.graphics.Path().apply { moveTo(h0[0], h0[1]); lineTo(h1[0], h1[1]); lineTo(h2[0], h2[1]); close() }
-    return LevelShapes(fills, strokes, arrow, head)
+    return res to (s.left != drawnLeft)
 }
+
+/** The level pictures decoded at the size they're shown (the files are 1200 x 660), a few kept: they come round again. */
+private val levelArtCache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(4)
 
 @Composable
 private fun LevelPic(s: com.headunit.launcher.Levels.Split, modifier: Modifier) {
-    val shapes = remember(s.kind, s.left) { levelShapes(s) }
-    val ink = Color(0xFF0E3B40)
-    androidx.compose.foundation.Canvas(modifier) {
-        val sx = size.width / 300f; val sy = size.height / 128f
-        withTransform({ scale(sx, sy, pivot = androidx.compose.ui.geometry.Offset.Zero) }) {
-            drawRect(Color.White.copy(alpha = 0.08f), topLeft = androidx.compose.ui.geometry.Offset(0f, 14f), size = androidx.compose.ui.geometry.Size(300f, 1f))
-            for ((p, c) in shapes.fills) drawPath(p, c)
-            for ((p, c, w) in shapes.strokes) drawPath(p, c, style = androidx.compose.ui.graphics.drawscope.Stroke(w, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            drawPath(shapes.arrow, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(5f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            drawPath(shapes.head, ink)
-            drawPath(shapes.head, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(2f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    val (res, mirror) = remember(s.kind, s.left, s.many) { levelArt(s) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val wantPx = with(androidx.compose.ui.platform.LocalDensity.current) { 290.dp.roundToPx() }
+    // (decoded away from the main thread, shrunk to about the size shown: a full-size picture is 3 MB and took a frame or two
+    // to decode on a slow head unit)
+    val img by androidx.compose.runtime.produceState(levelArtCache.get("$res/$wantPx"), res, wantPx) {
+        if (value != null) return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val o = android.graphics.BitmapFactory.Options()
+                var sample = 1
+                while (1200 / (sample * 2) >= wantPx) sample *= 2
+                o.inSampleSize = sample
+                android.graphics.BitmapFactory.decodeResource(ctx.resources, res, o)?.asImageBitmap()?.also { levelArtCache.put("$res/$wantPx", it) }
+            } catch (e: Throwable) { null }
+        }
+    }
+    Box(modifier) {
+        img?.let {
+            androidx.compose.foundation.Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().then(if (mirror) Modifier.scale(-1f, 1f) else Modifier))
         }
     }
 }
