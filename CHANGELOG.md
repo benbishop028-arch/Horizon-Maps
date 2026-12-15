@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Lane guidance from both services: when your route's service has no lanes for a junction, Horizon Nav uses the other service's lanes for the same road (with keys for both). Its route is asked for once and kept for the whole trip, including after a wrong turn, so it doesn't use up your free requests
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
 ### Fixed

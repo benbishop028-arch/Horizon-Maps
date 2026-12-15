@@ -90,6 +90,34 @@ class RoadDataTest {
         assertTrue(a.lanes.isEmpty())
     }
 
+    @Test fun borrowedLanesRememberWhereTheyCameFrom() {
+        val a = route(line(lon = -1.0)); a.from = "mapbox"
+        val b = route(line(lon = -1.00006)); b.from = "tomtom"
+        b.lanes = listOf(LaneSec(b.cum[5], b.cum[8], listOf(Lane(listOf("STRAIGHT"), "STRAIGHT"))))
+        RoadData.consolidate(a, b, traffic = false)
+        assertEquals("tomtom", a.lanes.single().src)
+    }
+
+    @Test fun missingLanesNeedsSeveralTurnsWithout() {
+        val pts = line(n = 60)
+        fun withSteps(lanes: List<LaneSec>): Route {
+            val r0 = route(pts, lanes)
+            val steps = listOf(Step(0.0, "DEPART", "", ""), Step(r0.cum[15], "LEFT", "", ""), Step(r0.cum[30], "RIGHT", "", ""),
+                Step(r0.cum[45], "LEFT", "", ""), Step(r0.len, "ARRIVE", "", ""))
+            return Route(r0.pts, r0.cum, steps, r0.len, 0.0, 0.0, lanes)
+        }
+        assertTrue(RoadData.missingLanes(withSteps(emptyList())))
+        val r = route(pts)
+        val all = listOf(15, 30, 45).map { i -> LaneSec(r.cum[i - 5], r.cum[i], listOf(Lane(listOf("LEFT"), null))) }
+        assertFalse(RoadData.missingLanes(withSteps(all)))
+    }
+
+    @Test fun coverageTellsTheSameRoadFromAnother() {
+        val a = route(line(n = 40))
+        assertTrue(RoadData.coverage(a, route(line(n = 40, lon = -1.00005))) > 0.9)
+        assertTrue(RoadData.coverage(a, route(line(n = 40, lon = -1.01))) < 0.1)
+    }
+
     @Test fun gridLookupFindsTheSameSectionAsAFullScan() {
         // a long winding route, and a bridge along part of it
         val pts = (0 until 2000).map { i -> LL(51.0 + i * 0.0001, -1.0 + 0.002 * Math.sin(i / 40.0)) }

@@ -578,6 +578,58 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
+    /**
+     * The other service's route(s) for the trip, kept to fill in lanes the chosen route lacks. Both services have limited free
+     * requests, so one answer is reused for the whole trip (and after a wrong turn) rather than asked for again.
+     */
+    private class LaneDonors(val to: LL, val routes: List<Route>)
+    @Volatile private var laneDonors: LaneDonors? = null
+    /** When the other service was last asked just for its lanes (ms): at most once every 10 minutes. */
+    @Volatile private var laneDonorAskAt = 0L
+
+    private fun rememberLaneDonors(rs: List<Route>, to: LL) {
+        if (rs.isEmpty()) return
+        val old = laneDonors?.takeIf { Geo.dist(it.to, to) < 300.0 }?.routes.orEmpty()
+        // (the newest first; a few kept, so going back onto the first route after a detour still finds its lanes)
+        laneDonors = LaneDonors(to, (rs + old.filter { o -> rs.none { it === o } }).take(4))
+    }
+
+    private fun laneDonorsFor(to: LL): List<Route> = laneDonors?.takeIf { Geo.dist(it.to, to) < 300.0 }?.routes.orEmpty()
+
+    /** Fills [r]'s missing lanes (and tunnels and bridges) from the kept routes of the other service. [traffic]: its traffic too. */
+    private fun fillFromDonors(r: Route, to: LL, traffic: Boolean) {
+        for (d in laneDonorsFor(to)) if (d !== r && d.from != r.from) try { RoadData.consolidate(r, d, traffic) }
+            catch (e: Exception) { android.util.Log.w("NavEngine", "lanes from the other service", e) }
+    }
+
+    /**
+     * The route being driven still has no lanes for many of its turns, and none of the kept routes of the other service runs along
+     * it: asks that service once for its route (in the background) and borrows its lanes. Only with keys for both services, and at
+     * most once every 10 minutes.
+     */
+    private fun maybeFetchLaneDonor(r: Route) {
+        val to = dest?.pos ?: return
+        if (frugal || !hasKey || !hasMapbox || refusedKey == apiKey || Net.offline || !online()) return
+        val now = System.currentTimeMillis()
+        if (now < ttDownUntil || now < mbDownUntil || now - laneDonorAskAt < 600_000L) return
+        val otherP = when (r.from) { "mapbox" -> "tomtom"; "tomtom" -> "mapbox"; else -> return }
+        if (!RoadData.missingLanes(r)) return
+        if (laneDonorsFor(to).any { it.from == otherP && RoadData.coverage(r, it) >= 0.6 }) return
+        laneDonorAskAt = now
+        val from = fix?.pos ?: r.pts.first()
+        val hd = fix?.takeIf { it.speed > 2.0 }?.heading ?: -1.0
+        val viaPts = routeVia()
+        scope.launch {
+            val got = withContext(Dispatchers.IO) {
+                try { routesFrom(otherP, from, to, false, 0L, viaPts, hd, false) } catch (e: Exception) { emptyList() }
+            }
+            if (got.isEmpty()) return@launch
+            rememberLaneDonors(got, to)
+            withContext(Dispatchers.Default) { fillFromDonors(r, to, traffic = false) }
+            if (route === r) pushRouteGrades(r)
+        }
+    }
+
     /** Routes from one service ("mapbox" or "tomtom"). */
     private fun routesFrom(p: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
         routesFromInner(p, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
@@ -677,6 +729,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         // the main service has answered: the other gets a few more seconds at most, so nobody waits long for a route
         val theirs = try { other.get(6, java.util.concurrent.TimeUnit.SECONDS) } catch (x: Exception) { other.cancel(true); emptyList() }
+        // kept for its lanes even when it's the same road as ours and isn't offered (it used to be thrown away, lanes and all)
+        rememberLaneDonors(theirs, to)
         val best = theirs.firstOrNull() ?: return mine
         val top = mine.firstOrNull() ?: run { lastRouteProvider = otherP; return theirs }
         if (mine.any { sameRoad(it, best) }) return mine
@@ -3859,10 +3913,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 rs = rsAll
                 // With both TomTom and Mapbox available, fill gaps in each route's lanes/tunnels/grades from the other provider's
                 // route for the same trip (the selected route's own data is kept wherever it has it)
-                if (rs.size > 1) withContext(Dispatchers.Default) {
-                    for (i in rs.indices) for (j in rs.indices) if (i != j) {
+                if (!usedOffline) withContext(Dispatchers.Default) {
+                    if (rs.size > 1) for (i in rs.indices) for (j in rs.indices) if (i != j) {
                         try { RoadData.consolidate(rs[i], rs[j]) } catch (e: Exception) { android.util.Log.w("NavEngine", "route consolidate", e) }
                     }
+                    // and from the other service's version of the same road, which isn't offered as a choice of its own
+                    for (r in rs) fillFromDonors(r, target, traffic = true)
                 }
                 // Match the live TomTom timing overlay before the user chooses a route, so the route-choice cards and initial ETA
                 // don't suddenly jump once navigation starts (Mapbox-only time 15 min becoming 50 min with TomTom traffic)
@@ -4033,6 +4089,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         pushRouteGrades(r)
         enrichRouteGrades(r)
         drawBends(r)
+        try { maybeFetchLaneDonor(r) } catch (e: Exception) { android.util.Log.w("NavEngine", "lane donor", e) }
     }
 
     /** Pushes the route's bridge/tunnel stretches and their markers to the map. */
@@ -4257,6 +4314,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         if (rs.isNotEmpty()) {
                             // (a short wait only: you're driving off the route meanwhile)
                             if (!offlineNow) try { applyTomTomTimingToRoutes(rs, 2000L) } catch (e: Exception) { }
+                            // lanes the new route lacks, from the other service's route kept from planning (no new request)
+                            if (!offlineNow) try { withContext(Dispatchers.Default) { fillFromDonors(rs[0], d.pos, traffic = false) } } catch (e: Exception) { }
                             // #287: the new route starts at the car, so its local progress must be added to the trip already completed.
                             routeFracBase = routeFrac.coerceIn(0f, 1f); routeFrac = routeFracBase
                             routes = rs; active = 0; said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0; clearLiveAlts(); drawRoutes(); cardsForStartAlts(); err = null; break
@@ -8152,19 +8211,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val fastRoad = seenFast || (laneFastFor == cur.off && laneFast)
             laneFast = fastRoad; laneFastFor = cur.off
             // TomTom's lane section for an A road can end well before the junction: keep it for the current approach
-            val laneBack = if (provider == "tomtom") 250.0 else 60.0
+            // (by where each section came from: one borrowed from TomTom's route onto a Mapbox route ends early too)
+            val ownSrc = r.from.ifBlank { provider }
             val realSec = if (d < (if (fastRoad) 1900 else 1000) && !arriving) r.lanes.filter {
+                val laneBack = if (it.src.ifBlank { ownSrc } == "tomtom") 250.0 else 60.0
                 // a section has to run up to this junction: one ending well before it belongs to a junction on the way (an
                 // earlier slip road), and lit its exit lane as if that were the turn to take
                 progress < it.end + 5 && it.end > cur.off - laneBack && it.end < cur.off + 200 &&
                     // nor one that belongs to the turn after this (two roundabouts close together: the second one's lanes were shown
                     // on the way into the first, Reddit)
                     (nxt == null || nxt.off - cur.off < 15.0 || it.end < nxt.off - 10.0 || abs(it.end - cur.off) < abs(it.end - nxt.off))
-            }.sortedWith(compareByDescending<LaneSec> { it.lanes.size }.thenBy { abs(it.end - cur.off) }).firstOrNull() else null
+            // (the route's own lanes before ones borrowed from the other service's route)
+            }.sortedWith(compareBy<LaneSec> { if (it.src.isBlank()) 0 else 1 }.thenByDescending { it.lanes.size }.thenBy { abs(it.end - cur.off) }).firstOrNull() else null
             // for the feedback report: the lane list in use, as the route data gives it (so a junction with the wrong arrows can be
             // traced to the data or the app)
             laneNote = realSec?.let { s0 ->
-                "Lanes for the next turn (${provider.ifBlank { "offline" }}, ${Math.round(s0.off - cur.off)} to ${Math.round(s0.end - cur.off)} m from it): " +
+                "Lanes for the next turn (${s0.src.ifBlank { ownSrc }.ifBlank { "offline" }}${if (s0.src.isNotBlank()) ", borrowed" else ""}, ${Math.round(s0.off - cur.off)} to ${Math.round(s0.end - cur.off)} m from it): " +
                     s0.lanes.joinToString(" | ") { ln -> ln.dirs.joinToString("+") { it.lowercase() } + (ln.follow?.let { f -> " (use: ${f.lowercase()})" } ?: "") }
             } ?: laneNote
             // for the feedback report: the roundabout ahead as the route data gives it (the exit number and the roads' compass bearings),

@@ -42,7 +42,8 @@ private val HOUSE_NUMBER_STREET = Regex("^\\d+[a-z]?(?:[-/]\\d+[a-z]?)?\\s+\\p{L
 /** A live incident. [mag]: how much it holds traffic up, 0 unknown, 1 minor, 2 moderate, 3 major (TomTom's magnitude / Mapbox's impact). */
 class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0)
 class Lane(val dirs: List<String>, val follow: String?)
-class LaneSec(val off: Double, val end: Double, val lanes: List<Lane>)
+/** [src]: the service the lanes came from when they were borrowed from another service's route ("" for the route's own). */
+class LaneSec(val off: Double, val end: Double, val lanes: List<Lane>, val src: String = "")
 
 class Route(
     val pts: List<LL>,
@@ -51,7 +52,7 @@ class Route(
     val len: Double,
     var time: Double,
     var delay: Double,
-    var lanes: List<LaneSec> = emptyList(),
+    @Volatile var lanes: List<LaneSec> = emptyList(),
     /** Traffic level per route segment (point i to i+1): 0 clear, 1 slow, 2 heavy. */
     val sev: IntArray = IntArray(0),
 ) {

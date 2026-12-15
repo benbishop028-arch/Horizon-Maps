@@ -314,7 +314,7 @@ internal object RoadData {
                 overlap > maxOf(4.0, minOf(old.end - old.off, mapped.end - mapped.off) * 0.45)
             }
             if (existing) continue
-            add += LaneSec(mapped.off, mapped.end, sec.lanes)
+            add += LaneSec(mapped.off, mapped.end, sec.lanes, sec.src.ifBlank { other.from })
         }
         if (add.isNotEmpty()) target.lanes = (target.lanes + add).sortedBy { it.off }
     }
@@ -335,7 +335,7 @@ internal object RoadData {
      * Fills missing lanes, tunnels and bridge/tunnel stretches of [target] from [other] (the other provider's route for the
      * same trip). The selected route's own data is never overwritten.
      */
-    fun consolidate(target: Route, other: Route) {
+    fun consolidate(target: Route, other: Route, traffic: Boolean = true) {
         if (target === other || target.pts.size < 2 || other.pts.size < 2) return
         mergeLanes(target, other)
         val incoming = ArrayList<GradeSec>()
@@ -343,7 +343,44 @@ internal object RoadData {
         for (g in other.grades) mapSection(target, other, g.off, g.end)?.let { incoming += it.copy(kind = g.kind) }
         mergeGrades(target, incoming)
         syncTunnels(target)
-        mergeTraffic(target, other)
+        // (not for a route already being driven: its time is the live one, and the other service's would make it jump)
+        if (traffic) mergeTraffic(target, other)
+    }
+
+    /** Turns that lane advice matters for: not "carry on", the start or the end. */
+    private fun laneTurn(m0: String): Boolean {
+        val m = m0.uppercase()
+        return !(m.startsWith("DEPART") || m.startsWith("ARRIVE") || m == "STRAIGHT" || m == "FOLLOW" || m == "CONTINUE")
+    }
+
+    /**
+     * The route has no lane data for a good share of its turns (at least two, and a third of them): worth asking the other
+     * service for its lanes. Turns on small roads often have none from anyone, hence not "any turn without".
+     */
+    fun missingLanes(r: Route): Boolean {
+        var turns = 0; var missing = 0
+        val secs = r.lanes
+        for (s in r.steps) {
+            if (!laneTurn(s.maneuver)) continue
+            turns++
+            if (secs.none { it.end > s.off - 250.0 && it.end < s.off + 200.0 }) missing++
+        }
+        return missing >= 2 && missing * 3 >= turns
+    }
+
+    /** The share (0..1) of [target] that [other] runs along (within 40 m, the same way), from up to 30 points along it. */
+    fun coverage(target: Route, other: Route): Double {
+        if (target.pts.size < 2 || other.pts.size < 2 || target.len <= 0.0) return 0.0
+        val pts = sampleRoute(target, step = 200.0, maxPts = 30)
+        if (pts.size < 2) return 0.0
+        var near = 0
+        for (i in pts.indices) {
+            val off = target.len * i / (pts.size - 1)
+            val (q, qb) = pointAt(target, off)
+            val p = project(other, q, 40.0) ?: continue
+            if (bearingDiff(qb, p.bearing) <= 60.0) near++
+        }
+        return near.toDouble() / pts.size
     }
 
     /** Fuses traffic delays/severity from both providers, keeping fresh data and preferring the selected route provider. */
