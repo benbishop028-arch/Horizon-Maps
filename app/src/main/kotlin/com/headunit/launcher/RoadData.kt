@@ -93,7 +93,7 @@ internal object RoadData {
         return out
     }
 
-    private fun pointAt(r: Route, off: Double): Pair<LL, Double> {
+    internal fun pointAt(r: Route, off: Double): Pair<LL, Double> {
         if (r.pts.isEmpty()) return LL(0.0, 0.0) to 0.0
         if (r.pts.size < 2 || r.cum.size != r.pts.size) return r.pts.first() to 0.0
         var lo = 0; var hi = r.cum.lastIndex
@@ -188,6 +188,10 @@ internal object RoadData {
         val span = r.cum[bestI + 1] - r.cum[bestI]
         return Proj(r.cum[bestI] + span * bestT, best, Geo.bearing(a, b))
     }
+
+    /** Closest point on [r] to [q] within [tol] m: its offset along [r] and [r]'s bearing there; null when none. */
+    internal fun projectOff(r: Route, q: LL, tol: Double, grid: SegGrid? = null): Pair<Double, Double>? =
+        project(r, q, tol, grid)?.let { it.off to it.bearing }
 
     private fun bearingDiff(a: Double, b: Double): Double = abs(((a - b + 540.0) % 360.0) - 180.0)
     private fun aligned(a: Double, b: Double): Boolean { val d = bearingDiff(a, b); return d <= 35.0 || d >= 145.0 }
@@ -316,7 +320,8 @@ internal object RoadData {
             if (existing) continue
             add += LaneSec(mapped.off, mapped.end, sec.lanes, sec.src.ifBlank { other.from })
         }
-        if (add.isNotEmpty()) target.lanes = (target.lanes + add).sortedBy { it.off }
+        // (under the route's lock: lanes from OpenStreetMap can be added to it at the same moment on another thread)
+        if (add.isNotEmpty()) synchronized(target) { target.lanes = (target.lanes + add).sortedBy { it.off } }
     }
 
     /** [other] and [target] still run along the same road a little after [off] on [other] (or one of them ends first). */
@@ -347,11 +352,6 @@ internal object RoadData {
         if (traffic) mergeTraffic(target, other)
     }
 
-    /** Turns that lane advice matters for: not "carry on", the start or the end. */
-    private fun laneTurn(m0: String): Boolean {
-        val m = m0.uppercase()
-        return !(m.startsWith("DEPART") || m.startsWith("ARRIVE") || m == "STRAIGHT" || m == "FOLLOW" || m == "CONTINUE")
-    }
 
     /**
      * The route has no lane data for a good share of its turns (at least two, and a third of them): worth asking the other
@@ -361,7 +361,7 @@ internal object RoadData {
         var turns = 0; var missing = 0
         val secs = r.lanes
         for (s in r.steps) {
-            if (!laneTurn(s.maneuver)) continue
+            if (!Lanes.isTurn(s.maneuver)) continue
             turns++
             if (secs.none { it.end > s.off - 250.0 && it.end < s.off + 200.0 }) missing++
         }

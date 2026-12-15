@@ -602,6 +602,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             catch (e: Exception) { android.util.Log.w("NavEngine", "lanes from the other service", e) }
     }
 
+    /** Lanes (and tunnels) the route being driven lacks, from the other service's kept routes: no new request. */
+    private fun borrowFromDonors(r: Route) {
+        val to = dest?.pos ?: return
+        scope.launch {
+            val before = r.lanes
+            withContext(Dispatchers.Default) { fillFromDonors(r, to, traffic = false) }
+            if (r.lanes !== before && route === r) pushRouteGrades(r)
+        }
+    }
+
     /**
      * The route being driven still has no lanes for many of its turns, and none of the kept routes of the other service runs along
      * it: asks that service once for its route (in the background) and borrows its lanes. Only with keys for both services, and at
@@ -636,6 +646,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val at = android.os.SystemClock.elapsedRealtime()
             for (r in rs) { r.from = p; r.fetchedAtMs = at }
             if (Vehicle.lorry) for (r in rs) r.lorry = if (p == "mapbox") "partial" else "full"
+            // lanes that don't say which to be in get it from the route's own turn there (one rule for every source)
+            val left = roundaboutClockwise
+            for (r in rs) try { Lanes.fillFollow(r, left) } catch (e: Exception) { android.util.Log.w("NavEngine", "lane follow", e) }
         }
 
     private fun routesFromInner(p: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
@@ -4031,6 +4044,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         lastFasterCheck = System.currentTimeMillis(); faster = null; lastTrafficAt = 0L
         dest?.let { d -> prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
         following = true
+        try { route?.let { maybeOsmLanes(it) } } catch (e: Exception) { }
         // Settings > Offline maps > Save every route's map: the Mapbox map along this route, kept for when signal drops
         try { route?.let { r -> MapboxOffline.autoSaveRoute(ctx, prefs, offlineRouteName(), r.pts, onWifi()) } } catch (e: Throwable) { }
         routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= 70 }?.let {
@@ -4090,6 +4104,44 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         enrichRouteGrades(r)
         drawBends(r)
         try { maybeFetchLaneDonor(r) } catch (e: Exception) { android.util.Log.w("NavEngine", "lane donor", e) }
+        if (!previewing) try { maybeOsmLanes(r) } catch (e: Exception) { android.util.Log.w("NavEngine", "OSM lanes", e) }
+    }
+
+    /** OpenStreetMap's roads with lane arrows looked up on this trip, and the junctions they were looked for at (reused after a reroute). */
+    private val osmLaneWays = java.util.concurrent.ConcurrentHashMap<Long, Lanes.OsmWay>()
+    private val osmLaneAsked = java.util.Collections.synchronizedList(ArrayList<LL>())
+    @Volatile private var osmLaneTo: LL? = null
+    private val osmLaneTried: MutableSet<Route> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+    /**
+     * The turns that still have no lanes from either route service get OpenStreetMap's, where it has them (once per route, in the
+     * background: one request for all of them, and none for the junctions already asked about on this trip).
+     */
+    private fun maybeOsmLanes(r: Route) {
+        val to = dest?.pos ?: return
+        if (r.steps.isEmpty()) return
+        synchronized(osmLaneTried) { if (!osmLaneTried.add(r)) return }
+        val t0 = osmLaneTo
+        if (t0 == null || Geo.dist(t0, to) > 300.0) { osmLaneWays.clear(); osmLaneAsked.clear(); osmLaneTo = to }
+        val left = roundaboutClockwise
+        scope.launch(Dispatchers.Default) {
+            val from = if (route === r && !previewing) max(0.0, curProgress - 50.0) else 0.0
+            fun apply() {
+                val add = Lanes.osmSections(r, osmLaneWays.values.toList(), left, from)
+                if (add.isNotEmpty()) synchronized(r) { r.lanes = (r.lanes + add).sortedBy { it.off } }
+            }
+            try { apply() } catch (e: Exception) { android.util.Log.w("NavEngine", "OSM lanes", e) }
+            if (Net.offline || !online()) return@launch
+            val asked = synchronized(osmLaneAsked) { osmLaneAsked.toList() }
+            val spots = Lanes.junctionsWanting(r, from, 80).filter { p -> asked.none { Geo.dist(it, p) < 40.0 } }
+            if (spots.isEmpty()) return@launch
+            val ways = withContext(Dispatchers.IO) { try { Overpass.turnLaneWays(spots) } catch (e: Exception) { null } }
+            // (failed: the next route asks again)
+            if (ways == null) { synchronized(osmLaneTried) { osmLaneTried.remove(r) }; return@launch }
+            osmLaneAsked.addAll(spots)
+            if (osmLaneWays.size < 5000) for (w in ways) osmLaneWays[w.id] = w
+            try { apply() } catch (e: Exception) { android.util.Log.w("NavEngine", "OSM lanes", e) }
+        }
     }
 
     /** Pushes the route's bridge/tunnel stretches and their markers to the map. */
@@ -4227,17 +4279,32 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             !prefs.b(PreferenceKeys.ROUTE_ECO, false) && !prefs.b(PreferenceKeys.AVOID_TRAIN, false) && now >= ttDownUntil && now >= mbDownUntil
         if (race) {
             val ch = kotlinx.coroutines.channels.Channel<Pair<String, List<Route>>>(2)
-            val jobs = listOf("tomtom", "mapbox").map { p ->
-                launch {
+            // (in the engine's scope, so the slower one can finish after the quicker has been used: below)
+            val asks = listOf("tomtom", "mapbox").map { p ->
+                scope.async(Dispatchers.IO) {
                     val rs = try { mainRoadsFirst(routesFrom(p, from, to, alts, 0L, viaPts, hd, true)).take(1) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; emptyList() }
                     ch.trySend(p to rs)
+                    rs
                 }
             }
             var got: Pair<String, List<Route>>? = null
-            repeat(2) { if (got == null) { val a = ch.receive(); if (a.second.isNotEmpty()) got = a } }
-            jobs.forEach { it.cancel() }
+            try { repeat(2) { if (got == null) { val a = ch.receive(); if (a.second.isNotEmpty()) got = a } } }
+            catch (e: kotlinx.coroutines.CancellationException) { asks.forEach { it.cancel() }; throw e }
             val g = got
-            if (g != null) { lastRouteProvider = g.first; return@withContext g.second to false }
+            if (g != null) {
+                lastRouteProvider = g.first
+                // the slower service's answer is already paid for: it's kept for its lanes (and traffic) rather than thrown away
+                val slower = asks[if (g.first == "tomtom") 1 else 0]
+                scope.launch {
+                    val late = kotlinx.coroutines.withTimeoutOrNull(12_000L) { try { slower.await() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; emptyList() } }
+                    if (late == null) { slower.cancel(); return@launch }
+                    if (late.isEmpty()) return@launch
+                    rememberLaneDonors(late, to)
+                    val r = route ?: return@launch
+                    if (!r.from.isBlank() && r.from != late.first().from) borrowFromDonors(r)
+                }
+                return@withContext g.second to false
+            }
         }
         try { mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1) to false }
         catch (e: Exception) {
@@ -7718,6 +7785,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     return s.count { p -> ahead.any { Geo.dist(p, it) < 40.0 } }.toDouble() / s.size
                 }
                 val same = rs.maxByOrNull { overlap(it) } ?: return@launch
+                // (the other service's fresh route is kept by netRoutes: its lanes go onto the route being driven, no new request)
+                borrowFromDonors(cur)
                 // (Prefer main roads: a quicker way through small roads isn't offered, or it would undo the choice, #402)
                 val mainOnly = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
                 fun allowed(r: Route) = !mainOnly || !MainRoadPolicy.clearlyMoreMinor(r.minorM, same.minorM)
@@ -8222,7 +8291,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // on the way into the first, Reddit)
                     (nxt == null || nxt.off - cur.off < 15.0 || it.end < nxt.off - 10.0 || abs(it.end - cur.off) < abs(it.end - nxt.off))
             // (the route's own lanes before ones borrowed from the other service's route)
-            }.sortedWith(compareBy<LaneSec> { if (it.src.isBlank()) 0 else 1 }.thenByDescending { it.lanes.size }.thenBy { abs(it.end - cur.off) }).firstOrNull() else null
+            }.sortedWith(compareBy<LaneSec> { if (it.src.isBlank()) 0 else if (it.src == "osm") 2 else 1 }.thenByDescending { it.lanes.size }.thenBy { abs(it.end - cur.off) }).firstOrNull() else null
             // for the feedback report: the lane list in use, as the route data gives it (so a junction with the wrong arrows can be
             // traced to the data or the app)
             laneNote = realSec?.let { s0 ->
@@ -8235,15 +8304,29 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 .also { rbNote = "Last roundabout ahead (${provider.ifBlank { "offline" }}): ${cur.maneuver}, exit ${cur.roundExit}, " +
                 "way in ${Math.round(cur.rbIn)}, way out ${Math.round(cur.rbOut)}, other roads ${cur.rbExits.joinToString(" ") { Math.round(it).toString() }.ifBlank { "none" }}, " +
                 "traffic goes ${if (roundaboutClockwise) "clockwise" else "anticlockwise"} (${detectedCountry.ifBlank { "country unknown" }})" }
-            val laneSec = realSec
-            val laneAdv = laneSec?.let { Geo.laneAdvice(it, cur.maneuver) }
-            val laneMove = laneSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
+            // no lanes for the next turn yet, but a junction on the way that you go straight through where some lanes turn off (the
+            // right lane becomes a turning lane, say): its lanes show meanwhile, so you aren't caught in one that leaves the route
+            val pass = if (realSec == null && !arriving) try {
+                Lanes.passThrough(r, progress, min(cur.off - 60.0, progress + (if (fastRoad) 1200.0 else 500.0)))
+            } catch (e: Exception) { null } else null
+            if (pass != null) {
+                val pd = pass.end - progress
+                val n = pass.lanes.size; val use = pass.lanes.count { it.follow != null }
+                // said once, when it matters: on fast roads, or when fewer than half the lanes carry on
+                if ((fastRoad || use * 2 <= n) && pd in (if (fastRoad) 250.0..900.0 else 80.0..350.0) && passSaid.add(System.identityHashCode(r).toLong() * 10_000_000L + pass.end.toLong())) {
+                    Geo.laneAdvice(pass, "STRAIGHT", move = fastRoad)?.let { speak(it.replaceFirstChar { c -> c.uppercase() }) }
+                }
+            }
+            val laneSec = realSec ?: pass
+            val laneAdv = laneSec?.let { Geo.laneAdvice(it, if (realSec == null) "STRAIGHT" else cur.maneuver) }
+            val laneMove = realSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
-            if (fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
+            if (fastRoad && realSec != null && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
                 earlyLaneFor = cur.off
                 speak(L.t(if (imperial) "In about a mile, {0}" else "In about one and a half kilometres, {0}", laneMove ?: laneAdv))
             }
-            updateLaneMarks(r, cur, laneSec, d)
+            // (the lanes painted on the map are for the next turn's junction only)
+            updateLaneMarks(r, cur, realSec, d)
             updateTurnArrow(r, if (onApproach) k + 100_000 else k, cur, d, arriving)
             // (after an unnamed slip road the step's "street" is the exit sign's text, not a road: the map's own name is used then)
             onRoad = ins.getOrNull(k - 1)?.let { st -> if (st.exitNo.isNotBlank() || st.maneuver.uppercase().contains("RAMP")) "" else st.street } ?: ""
@@ -8280,7 +8363,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val word = Geo.maneuverText(cur.maneuver, cur.roundExit)
             // (Settings > Sound > Say road names off: just the direction, "In 200 metres, turn left")
             val tail = if (arriving || cur.street.isBlank() || !prefs.b(PreferenceKeys.VOICE_ROADS, true)) "" else L.t(" onto {0}", cur.street)
-            val lane = if (laneAdv != null) ". $laneAdv" else ""
+            // (only the next turn's own lanes join its call-out, not those of a junction on the way)
+            val lane = if (laneAdv != null && realSec != null) ". $laneAdv" else ""
             if (onRoad.isNotBlank()) tripRoads.add(onRoad)
             // smarter voice: junction numbers, sign destinations and the next move when it follows quickly
             val phrase0 = if (arriving) word else smartPhrase(cur, nxt, word, tail)
@@ -10001,15 +10085,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
     private var laneKey: Pair<Double, LaneSec>? = null
 
-    private fun laneHit(dir: String, maneuver: String): Boolean {
-        val m = maneuver.uppercase()
-        return when {
-            m.contains("U_TURN") -> dir.endsWith("U_TURN")
-            m.contains("LEFT") -> dir.contains("LEFT")
-            m.contains("RIGHT") -> dir.contains("RIGHT")
-            else -> dir == "STRAIGHT"
-        }
-    }
+    private fun laneHit(dir: String, maneuver: String): Boolean = Lanes.fits(dir, maneuver)
 
     /** Paints the lane arrows on the road ahead of the junction (approximate: placed across the route line). */
     /** Set when you're on a motorway or dual carriageway: lane guidance then starts further out. */
@@ -10267,6 +10343,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The last lane list shown, as the route data gave it (for the feedback report). */
     var laneNote = ""
         private set
+    /** Junctions driven straight through whose lanes have been said (where along the route they are). */
+    private val passSaid = HashSet<Long>()
     /** The last roundabout ahead, as the route data gave it (for the feedback report, #589). */
     var rbNote = ""
         private set

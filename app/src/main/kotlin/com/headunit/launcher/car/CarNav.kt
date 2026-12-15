@@ -1006,15 +1006,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         /** The last lanes picture (the same junction is sent many times on the approach). */
         private var lanesCache: Pair<String, android.graphics.Bitmap>? = null
 
-        private fun laneHit(dir: String, maneuver: String): Boolean {
-            val m = maneuver.uppercase()
-            return when {
-                m.contains("U_TURN") || m.contains("UTURN") -> dir.contains("U_TURN")
-                m.contains("LEFT") -> dir.contains("LEFT") && !dir.contains("U_TURN")
-                m.contains("RIGHT") -> dir.contains("RIGHT") && !dir.contains("U_TURN")
-                else -> dir == "STRAIGHT"
-            }
-        }
+        private fun laneHit(dir: String, maneuver: String): Boolean = com.headunit.launcher.Lanes.fits(dir, maneuver)
 
         private fun laneShape(d: String): Int {
             val left = d.contains("LEFT")

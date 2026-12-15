@@ -759,6 +759,46 @@ object MapboxRest {
                             if (out.any { it.follow != null } && out.any { it.follow == null } && from < at - 20.0) laneSecs += LaneSec(from, at, out)
                         }
                     } catch (e: Exception) { }
+                    // the junctions along this step that it goes straight through, where some lanes turn off (the right lane becomes
+                    // a turning lane): Mapbox marks the lanes that carry on along the route there too. Kept for the lane guidance on
+                    // the way (they used to be thrown away, so you could end up in a lane that turns off the route)
+                    try {
+                        val ints = s.optJSONArray("intersections")
+                        val sd = s.optDouble("distance", 0.0) * k
+                        if (ints != null && type != "arrive" && sd > 0.0) {
+                            var lastAt = at
+                            for (ii in 1 until ints.length()) {
+                                val x = ints.getJSONObject(ii)
+                                val la = x.optJSONArray("lanes") ?: continue
+                                if (la.length() < 2) continue
+                                val valid = (0 until la.length()).map { la.getJSONObject(it).optBoolean("valid", false) }
+                                if (valid.none { it } || valid.all { it }) continue
+                                val loc = x.optJSONArray("location") ?: continue
+                                val q = LL(loc.getDouble(1), loc.getDouble(0))
+                                // where it is along the line: the nearest point of the line within this step
+                                var bi = -1; var bd = 40.0
+                                for (pi in pts.indices) {
+                                    if (cum[pi] < at - 5.0) continue
+                                    if (cum[pi] > at + sd + 5.0) break
+                                    val dd = Geo.dist(pts[pi], q); if (dd < bd) { bd = dd; bi = pi }
+                                }
+                                if (bi < 0) continue
+                                val xo = cum[bi]
+                                // (not one just before the next turn: that turn's own lanes are the ones for there)
+                                if (xo > at + sd - 70.0) continue
+                                val lanesHere = (0 until la.length()).map { n ->
+                                    val ln = la.getJSONObject(n)
+                                    val ind = ln.optJSONArray("indications") ?: JSONArray()
+                                    val dirs = (0 until ind.length()).map { laneDir(ind.optString(it), leftHand) }.distinct().ifEmpty { listOf("STRAIGHT") }
+                                    val vi = ln.optString("valid_indication")
+                                    Lane(dirs, if (valid[n]) (if (vi.isNotBlank()) laneDir(vi, leftHand) else dirs.first()) else null)
+                                }
+                                val from = max(lastAt, xo - 200.0)
+                                if (xo - from > 20.0) laneSecs += LaneSec(from, xo, lanesHere)
+                                lastAt = xo
+                            }
+                        }
+                    } catch (e: Exception) { }
                 }
                 prevOff = off
                 off += s.optDouble("distance", 0.0)

@@ -588,6 +588,32 @@ object Overpass {
         return out
     }
 
+    /**
+     * Roads with lane arrows (turn:lanes) at the junctions [spots], within [radius] m of each: OpenStreetMap's lanes, for the turns
+     * neither route service has lanes for. Many cities in Asia have them mapped where the services have none. One request for
+     * all the junctions of a route; a background request, through the same gate as the other route-wide lookups.
+     */
+    internal fun turnLaneWays(spots: List<LL>, radius: Int = 50): List<Lanes.OsmWay> {
+        if (spots.isEmpty()) return emptyList()
+        val sel = spots.joinToString("") { String.format(java.util.Locale.US, "way(around:%d,%.6f,%.6f)[\"highway\"][~\"^turn:lanes(:forward|:backward)?$\"~\".\"];", radius, it.lat, it.lon) }
+        val q = "[out:json][timeout:25];($sel);out tags geom;"
+        bgGate.acquire()
+        val els = try { run(q, 12000, 35000) } finally { bgGate.release() }
+        val out = ArrayList<Lanes.OsmWay>()
+        for (i in 0 until els.length()) {
+            val e = els.optJSONObject(i) ?: continue
+            val tags = e.optJSONObject("tags") ?: continue
+            val hw = tags.optString("highway")
+            if (hw !in driveable) continue
+            val g = e.optJSONArray("geometry") ?: continue
+            val wpts = (0 until g.length()).mapNotNull { n -> g.optJSONObject(n)?.let { o -> LL(o.getDouble("lat"), o.getDouble("lon")) } }
+            if (wpts.size < 2) continue
+            out += Lanes.OsmWay(e.optLong("id", 0L), wpts, hw, tags.optString("oneway"), tags.optString("turn:lanes"),
+                tags.optString("turn:lanes:forward"), tags.optString("turn:lanes:backward"))
+        }
+        return out
+    }
+
     /** Speed cameras within [radius] m of [p]; null when the lookup failed (so the ones already shown are kept, not wiped). */
     fun cameras(p: LL, radius: Int): List<LL>? = try {
         val els = run("[out:json][timeout:15];(node(around:$radius,${p.lat},${p.lon})[\"highway\"=\"speed_camera\"];node(around:$radius,${p.lat},${p.lon})[\"enforcement\"=\"traffic_signals\"];);out;${redLightRels("(around:$radius,${p.lat},${p.lon})")}", 10000, 20000)

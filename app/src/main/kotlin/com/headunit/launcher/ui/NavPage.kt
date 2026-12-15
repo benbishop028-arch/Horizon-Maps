@@ -825,15 +825,7 @@ private fun laneAngle(d: String): Float = when (d) {
     else -> 0f
 }
 
-private fun laneMatches(dir: String, maneuver: String): Boolean {
-    val m = maneuver.uppercase()
-    return when {
-        m.contains("U_TURN") -> dir.endsWith("U_TURN")
-        m.contains("LEFT") -> dir.contains("LEFT")
-        m.contains("RIGHT") -> dir.contains("RIGHT")
-        else -> dir == "STRAIGHT"
-    }
-}
+private fun laneMatches(dir: String, maneuver: String): Boolean = com.headunit.launcher.Lanes.fits(dir, maneuver)
 
 /** Lane guidance in the style of Google Maps: one arrow per lane, the lanes you should use in solid white and the rest dimmed, with thin dividers. */
 @Composable

@@ -194,22 +194,12 @@ object Geo {
         return t[u]?.let { L.t(it) } ?: u.lowercase().replace('_', ' ')
     }
 
-    private fun laneFits(dir: String, maneuver: String): Boolean {
-        val m = maneuver.uppercase()
-        return when {
-            m.contains("U_TURN") -> dir.endsWith("U_TURN")
-            m.contains("LEFT") -> dir.contains("LEFT")
-            m.contains("RIGHT") -> dir.contains("RIGHT")
-            else -> dir == "STRAIGHT"
-        }
-    }
 
     /** "Stay in the left two lanes" and similar, from the lanes that lead where the route goes. Null when every lane works. */
     fun laneAdvice(sec: LaneSec, maneuver: String, move: Boolean = false): String? {
         val n = sec.lanes.size
         if (n < 2) return null
-        val anyFollow = sec.lanes.any { it.follow != null }
-        val act = sec.lanes.indices.filter { i -> if (anyFollow) sec.lanes[i].follow != null else sec.lanes[i].dirs.any { laneFits(it, maneuver) } }
+        val act = sec.lanes.indices.filter { i -> Lanes.active(sec, i, maneuver) }
         if (act.isEmpty() || act.size == n) return null
         val cnt = act.size
         // (lanes to use that aren't side by side, say the first and the third: "the left two lanes" would send you into the wrong
