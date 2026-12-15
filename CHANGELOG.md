@@ -9,6 +9,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 
 ### Fixed
+- Lane advice when the lanes to use aren't side by side: it no longer says "use the left two lanes" when it means the first and the third; the lane picture shows which ones
 - TomTom map, route line hidden by roads and 3D buildings: the route line, lane overlays and other driving lines now draw above TomTom's own roads and 3D buildings (and under its labels), on the phone, head unit and Android Auto (thanks to marcocebrian, #678, #679)
 - TomTom routes, turns lining up with the map: the turn instructions and turn arrow now match where the junction actually is on the map instead of running late, because TomTom's distance to each turn is scaled onto the drawn route line (thanks to desko1973, #669)
 - Searched places on TomTom: the blue highlight for a searched place now draws above TomTom's own roads and buildings instead of being hidden under them
