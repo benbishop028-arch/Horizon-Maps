@@ -208,7 +208,7 @@ private fun WrappedChoices(options: List<Pair<String, String>>, value: String, o
 
 /** A slider with its value shown beside it; the value is saved when you let go. */
 @Composable
-internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sub: String? = null, steps: Int = 0, reset: Float? = null, live: Boolean = false, onDone: (Int) -> Unit) {
+internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sub: String? = null, steps: Int = 0, reset: Float? = null, live: Boolean = false, ends: Pair<String, String>? = null, onDone: (Int) -> Unit) {
     val c = LocalVw.current
     var v by remember(title, value) { mutableStateOf(value) }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -221,6 +221,11 @@ internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRang
             valueRange = range, steps = steps,
             colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.tile),
         )
+        // (what each end means, under the slider)
+        if (ends != null) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
+            Text(ends.first, color = c.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(ends.second, color = c.sub, fontSize = 12.sp)
+        }
     }
 }
 

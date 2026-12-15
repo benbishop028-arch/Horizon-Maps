@@ -31,6 +31,8 @@ internal object PreferenceKeys {
     const val TRAFFIC = "traffic"
     const val SATELLITE = "satellite"
     const val BUILDINGS_3D = "buildings3d"
+    /** How see-through the 3D buildings are, 0 (solid) to 85 (%) (Settings > Light & 3D). */
+    const val BUILDING_SEE = "buildingsee"
     const val SIGNALS = "signals"
     const val HAZARD_ICONS = "hazardicons"
     const val LAMPS = "lamps"

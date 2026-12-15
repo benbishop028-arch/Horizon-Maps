@@ -121,6 +121,34 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** The distant buildings (plain blocks from the larger tiles, out to about 4.5 km ahead when the map is tilted). */
     val farBuildings = BuildingTiles(ctx, 13, true) { onBuildings?.invoke(); requestRender() }
     private val cut = FloatArray(48)
+    /** How see-through all the 3D buildings are (0 solid, up to 0.85), from Settings > Light & 3D. */
+    @Volatile var buildingSee = 0f
+    /** The route you're following (empty: none): the buildings right beside it are drawn see-through, so it shows through them. */
+    @Volatile var seeRoute: List<LL> = emptyList()
+        set(v) { if (v !== field) { field = v; seeCache.clear() } }
+    private val seeCache = java.util.concurrent.ConcurrentHashMap<String, Pair<FloatArray, Int>>()
+    /** The route's pieces in and just round tile [t], in the tile's own metres (as the shaders' positions), at most 24. */
+    private fun seeSegs(t: BuildingTiles.Tile): Pair<FloatArray, Int> = seeCache.getOrPut(t.key) {
+        val out = FloatArray(96); var k = 0
+        val r = seeRoute
+        if (r.size >= 2) {
+            val kx = 40075016.686 * Math.cos(Math.toRadians(t.lat))
+            val cxw = (t.lon + 180.0) / 360.0; val cyw = mercY(t.lat)
+            fun mx(lon: Double) = ((lon + 180.0) / 360.0 - cxw) * kx
+            fun my(lat: Double) = (mercY(lat) - cyw) * kx
+            val x0 = mx(t.w) - 50.0; val x1 = mx(t.e) + 50.0; val y0 = my(t.n) - 50.0; val y1 = my(t.s) + 50.0
+            var px = mx(r[0].lon); var py = my(r[0].lat)
+            for (i in 1 until r.size) {
+                val qx = mx(r[i].lon); val qy = my(r[i].lat)
+                if (Math.max(px, qx) >= x0 && Math.min(px, qx) <= x1 && Math.max(py, qy) >= y0 && Math.min(py, qy) <= y1) {
+                    if (k >= 24) break
+                    out[k * 4] = px.toFloat(); out[k * 4 + 1] = py.toFloat(); out[k * 4 + 2] = qx.toFloat(); out[k * 4 + 3] = qy.toFloat(); k++
+                }
+                px = qx; py = qy
+            }
+        }
+        Pair(out, k)
+    }
     private fun mercY(lat: Double) = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat) / 2)) / (2 * Math.PI)
     /** The map's 3D building colours by height (0, 20, 60, 150 m), as the style has them. */
     @Volatile private var bCols = floatArrayOf(0.95f, 0.93f, 0.91f, 0.94f, 0.92f, 0.90f, 0.93f, 0.91f, 0.89f, 0.91f, 0.89f, 0.86f)
@@ -1266,13 +1294,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         for (g in t.gl) GLES20.glDeleteBuffers(2, intArrayOf(g[0], g[1]), 0)
         t.gl.clear(); t.bytes = 0
     }
+    private var bRs = -1; private var bRsn = -1; private var bSee = -1; private var bRsee = -1
     private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0; private var bPass = 0; private var bCut = 0; private var bNcut = 0; private var bHaze = 0; private var bFog = 0
     private val bvs = """
         precision highp float;
         uniform mat4 u_mvp; uniform float u_q; uniform vec3 u_light; uniform float u_night; uniform vec3 u_cols[4]; uniform float u_pass; uniform vec3 u_sun; uniform vec3 u_shade;
         uniform mat4 u_shm; uniform vec3 u_pal[16]; uniform float u_warm; uniform mat4 u_aom;
+        // see-through: [u_see] for every building (Settings), and [u_rsee] for those beside the route's pieces [u_rs] (x1, y1, x2, y2)
+        uniform vec4 u_rs[24]; uniform float u_rsn; uniform float u_see; uniform float u_rsee;
         attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_ext;
-        varying vec2 v_ao;
+        varying vec2 v_ao; varying float v_see;
         varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy; varying float v_w;
         varying vec3 v_cs; varying vec4 v_sh; varying vec4 v_win;
         // a wall's or roof's colour for how much of the light reaches it (l: 0 turned away, 1 facing it)
@@ -1303,6 +1334,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           // (the roof-edge lines a hair nearer than the roof, so they aren't lost in it)
           if (u_pass < -0.5) gl_Position.z -= 0.0006 * gl_Position.w;
           v_xy = p.xy;
+          // (worked out per corner, not per pixel, so it costs little; nothing at all with no route pieces in this tile)
+          float rd = 1e6;
+          for (int i = 0; i < 24; i++) {
+            if (float(i) >= u_rsn) break;
+            vec4 sg = u_rs[i]; vec2 ab = sg.zw - sg.xy;
+            float tt = clamp(dot(p.xy - sg.xy, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0);
+            rd = min(rd, length(p.xy - sg.xy - ab * tt));
+          }
+          v_see = max(u_see, u_rsee * (1.0 - smoothstep(18.0, 40.0, rd)));
           float h = a_ext.x * 150.0;
           vec3 c = h < 20.0 ? mix(u_cols[0], u_cols[1], h / 20.0) : (h < 60.0 ? mix(u_cols[1], u_cols[2], (h - 20.0) / 40.0) : mix(u_cols[2], u_cols[3], (h - 60.0) / 90.0));
           // the building's own colour (from the map data, or guessed from its size; 0: none): its hue, at a brightness between its own
@@ -1335,7 +1375,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         precision highp float;
         uniform float u_pass; uniform vec4 u_cut[12]; uniform float u_ncut; uniform vec3 u_haze; uniform vec3 u_fog;
         varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy; varying float v_w;
-        varying vec3 v_cs; varying vec4 v_sh; varying vec4 v_win;
+        varying vec3 v_cs; varying vec4 v_sh; varying vec4 v_win; varying float v_see;
         uniform float u_win; uniform float u_winK; uniform float u_gk;
         varying vec2 v_ao;
         ${shadowGlsl()}
@@ -1345,10 +1385,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           for (int i = 0; i < 12; i++) {
             if (float(i) < u_ncut) { vec4 r = u_cut[i]; if (v_xy.x > r.x && v_xy.x < r.z && v_xy.y > r.y && v_xy.y < r.w) discard; }
           }
-          if (u_pass < -0.5) { gl_FragColor = vec4(v_col * 0.86, 1.0); return; }
+          if (u_pass < -0.5) { gl_FragColor = vec4(v_col * 0.86, 1.0 - v_see); return; }
           if (u_pass > 0.0) {
             // the shade on the ground: darkest along the wall, fading out (u_pass is its strength)
-            float a = (1.0 - v_out); a = a * a * u_pass;
+            float a = (1.0 - v_out); a = a * a * u_pass * (1.0 - v_see);
             gl_FragColor = vec4(0.0, 0.0, 0.0, a);
             return;
           }
@@ -1378,7 +1418,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             vec3 avg = mix(col, mix(glass, warm, share), 0.22 * tall);
             col = mix(col, mix(avg, mix(col, pane, inW), near), u_win);
           }
-          gl_FragColor = vec4(mix(col * ao, u_haze, smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z), 1.0);
+          gl_FragColor = vec4(mix(col * ao, u_haze, smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z), 1.0 - v_see);
         }""".trimIndent()
 
     private val vs = """
@@ -2145,6 +2185,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     bAom = GLES20.glGetUniformLocation(bp, "u_aom"); bAoTex = GLES20.glGetUniformLocation(bp, "u_aotex"); bAos = GLES20.glGetUniformLocation(bp, "u_aos")
                     bAox = GLES20.glGetUniformLocation(bp, "u_aox"); bAoy = GLES20.glGetUniformLocation(bp, "u_aoy"); bAot = GLES20.glGetUniformLocation(bp, "u_aot")
                     bPal = GLES20.glGetUniformLocation(bp, "u_pal"); bWin = GLES20.glGetUniformLocation(bp, "u_win"); bWinK = GLES20.glGetUniformLocation(bp, "u_winK"); bGk = GLES20.glGetUniformLocation(bp, "u_gk")
+                    bRs = GLES20.glGetUniformLocation(bp, "u_rs"); bRsn = GLES20.glGetUniformLocation(bp, "u_rsn"); bSee = GLES20.glGetUniformLocation(bp, "u_see"); bRsee = GLES20.glGetUniformLocation(bp, "u_rsee")
                     bProg = bp
                 } else { bNote = "buildings: link failed " + (GLES20.glGetProgramInfoLog(bp) ?: "").trim().take(80); GLES20.glDeleteProgram(bp) }
             } else bNote = "buildings: shader failed $initDetail"
@@ -2786,15 +2827,37 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 GLES20.glVertexAttribPointer(bExt, 3, GLES20.GL_UNSIGNED_BYTE, true, BuildingMesh.STRIDE, 9)
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, g[1])
             }
+            // see-through (Settings > Light & 3D, and beside the route while you follow one): drawn twice, first only into the depth so
+            // only each building's nearest side is seen, then in colour, blended over what's under it (the route among it)
+            val seeAll = buildingSee.coerceIn(0f, 0.85f)
+            val routeSee = if (seeRoute.size >= 2) 0.6f else 0f
+            GLES20.glUniform1f(bSee, seeAll); GLES20.glUniform1f(bRsee, routeSee); GLES20.glUniform1f(bRsn, 0f)
+            val seeNear = seeAll > 0.01f || (routeSee > 0f && shown.any { seeSegs(it).second > 0 })
+            fun twice(see: Boolean, pass: () -> Unit) {
+                if (!see) { pass(); return }
+                // (the blending as it was, put back afterwards; only asked when see-through is in use)
+                val blendWas = GLES20.glIsEnabled(GLES20.GL_BLEND)
+                val bf = IntArray(4)
+                GLES20.glGetIntegerv(GLES20.GL_BLEND_SRC_RGB, bf, 0); GLES20.glGetIntegerv(GLES20.GL_BLEND_DST_RGB, bf, 1)
+                GLES20.glGetIntegerv(GLES20.GL_BLEND_SRC_ALPHA, bf, 2); GLES20.glGetIntegerv(GLES20.GL_BLEND_DST_ALPHA, bf, 3)
+                GLES20.glColorMask(false, false, false, false); pass()
+                GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
+                GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE)
+                pass()
+                GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
+                if (!blendWas) GLES20.glDisable(GLES20.GL_BLEND)
+                GLES20.glBlendFuncSeparate(bf[0], bf[1], bf[2], bf[3])
+            }
             // the buildings near (colour and depth)...
             GLES20.glUniform1f(bPass, 0f); GLES20.glUniform1f(bNcut, 0f)
-            for (t in shown) {
+            twice(seeNear) { for (t in shown) {
                 tileMatrix(t)
+                if (routeSee > 0f) { val sg = seeSegs(t); GLES20.glUniform4fv(bRs, 24, sg.first, 0); GLES20.glUniform1f(bRsn, sg.second.toFloat()) }
                 if (shs > 0f) { shadowMatrix((t.lon + 180.0) / 360.0, mercY(t.lat)); GLES20.glUniformMatrix4fv(bShm, 1, false, shM, 0) }
                 if (aos > 0f) { aoMatrix((t.lon + 180.0) / 360.0, mercY(t.lat)); GLES20.glUniformMatrix4fv(bAom, 1, false, aoM, 0) }
                 for (g in t.gl) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[2], GLES20.GL_UNSIGNED_SHORT, 0) }
                 n++
-            }
+            } }
             nMin = Math.min(nMin, shown.size); nMax = Math.max(nMax, shown.size); fMin = Math.min(fMin, shownFar.size); fMax = Math.max(fMax, shownFar.size)
             probe(1)
             GLES20.glUseProgram(bProg)
@@ -2802,7 +2865,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glColorMask(true, true, true, true); GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
             GLES20.glUniform1f(bPass, 0f)
             // ...the distant ones (plain blocks), left out where a near tile is drawn (so each building is drawn once)
-            if (shownFar.isNotEmpty()) {
+            if (shownFar.isNotEmpty()) twice(seeAll > 0.01f) {
+                GLES20.glUniform1f(bRsn, 0f)   // (the route only clears the near buildings)
                 GLES20.glUniform1f(bShs, 0f); GLES20.glUniform1f(bAos, 0f)
                 for (t in shownFar) {
                     val kx = 40075016.686 * Math.cos(Math.toRadians(t.lat))
@@ -2827,6 +2891,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
                 for (t in shown) {
                     tileMatrix(t)
+                    if (routeSee > 0f) { val sg = seeSegs(t); GLES20.glUniform4fv(bRs, 24, sg.first, 0); GLES20.glUniform1f(bRsn, sg.second.toFloat()) }
                     for (g in t.gl) if (g[3] > 0) { bind(g); GLES20.glDrawElements(GLES20.GL_TRIANGLES, g[3], GLES20.GL_UNSIGNED_SHORT, g[2] * 2) }
                 }
             }

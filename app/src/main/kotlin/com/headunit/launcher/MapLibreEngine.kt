@@ -625,7 +625,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, onStatus: (String) -> Unit) {
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
         val trafficHidden = androidx.compose.runtime.rememberUpdatedState(hideTraffic)
         val ctx = LocalContext.current
@@ -648,6 +648,8 @@ object MapLibreEngine {
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
         LaunchedEffect(dark, dusk) { overlay.setLook(dark, landmarkTint(dark)); overlay.setBuildingColours(buildingSet(dark, dusk)) }
+        // (Settings > Light & 3D: how see-through the 3D buildings are)
+        LaunchedEffect(buildingSee) { overlay.buildingSee = buildingSee.coerceIn(0, 85) / 100f; view.getMapAsync { m -> try { m.triggerRepaint() } catch (e: Throwable) { } } }
         val refresh = remember {
             Runnable {
                 view.getMapAsync { map ->
@@ -911,6 +913,8 @@ object MapLibreEngine {
                             map.triggerRepaint(); main.postDelayed(this, if (DeviceClass.strong()) 40L else 50L)
                         }
                     }
+                    // (the route you follow: the 3D buildings right beside it are drawn see-through, so it shows through them)
+                    nl.onRoute = { pts -> overlay.seeRoute = pts; map.triggerRepaint() }
                     nl.onWeather = { code -> overlay.setWeather(code); main.removeCallbacks(wxTick); if (overlay.weatherOn) main.post(wxTick) }
                     // a finger on the map (drag, pinch, twist, tilt) stops the follow camera, as on the Mapbox map; once it lets go, the
                     // Mapbox map is moved to the same place, so the app's next move (the zoom buttons, back to you) starts from there

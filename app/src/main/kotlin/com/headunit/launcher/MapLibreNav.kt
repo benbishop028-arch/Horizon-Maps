@@ -160,6 +160,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     }
     /** Where the weather goes (the map's 3D layer draws the rain or snow). */
     var onWeather: ((Int?) -> Unit)? = null
+    /** The route changed (empty: none). */
+    var onRoute: ((List<LL>) -> Unit)? = null
     override fun weather(code: Int?) { if (elsewhere { weather(code) }) return; onWeather?.invoke(code) }
     override fun furniture(kind: String, pts: DoubleArray, k: Double) {
         if (elsewhere { furniture(kind, pts, k) }) return
@@ -323,7 +325,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun route(main: List<LL>, alts: List<List<LL>>) {
         if (elsewhere { route(main, alts) }) return
         if (main === route && alts === this.alts) return
-        route = main; this.alts = alts; pushRoute()
+        route = main; this.alts = alts; pushRoute(); onRoute?.invoke(main)
     }
     private fun pushRoute() {
         try {

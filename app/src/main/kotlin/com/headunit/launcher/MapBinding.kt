@@ -3437,7 +3437,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             // the head's base sits exactly on the end of the shaft, and grows with the zoom the same way the line does
             .iconAnchor(IconAnchor.BOTTOM)
-            .iconSize(zoomed(1.7, 10 to headSize(3f) * tk, 13 to headSize(6.5f) * tk, 15 to headSize(10f) * tk, 17 to headSize(16f) * tk, 19 to headSize(24f) * tk))
+            .iconSize(zoomed(1.7, 10 to headSize(3f) * tk, 13 to headSize(6.5f) * tk, 15 to headSize(10f) * tk, 17 to headSize(16f) * tk, 19 to headSize(28f) * tk, 20 to headSize(42f) * tk))
             .minZoom(13.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
@@ -4102,7 +4102,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
 
     /** The route line's width (map units) at the zooms the map's sizes are given for, before any [routeW] scale. */
-    private val routeStops = listOf(10 to 3f, 13 to 6.5f, 15 to 10f, 17 to 16f, 19 to 24f)
+    // (keeps growing right in, so the line still fills the street at the closest zooms, as the roads do)
+    private val routeStops = listOf(10 to 3f, 13 to 6.5f, 15 to 10f, 17 to 16f, 19 to 28f, 20 to 42f)
 
     /** Line width that grows with zoom the way road widths do: clearly wider than the road under it, but always well under the locator arrow's width. */
     private fun routeW(scale: Float): Expression {
