@@ -356,7 +356,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             Text(L.t("{0} · arrive {1}", Geo.fmtDist(stop.dist, engine.imperial), stop.arrive), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val via = viaOf(r)
-        val delayMin = Math.round(r.delay / 60.0).toInt()
+        val delayMin = Math.round(r.trafficDelaySec / 60.0).toInt()
         val mine = mineLine(rs, r)
         Text(
             mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays"),

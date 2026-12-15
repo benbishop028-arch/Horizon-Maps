@@ -385,8 +385,17 @@ internal object RoadData {
                 }
             }
         }
+        val oldDelay = target.delay
         target.delays = delays.sortedBy { it.off }
         for (i in sevNew.indices) target.sev[i] = sevNew[i]
+        // keep the route's headline time/delay in step with the fused stretches (otherwise the route-choice cards and ETA
+        // still show the provider's raw, or empty, traffic figure)
+        val delaySec = maxOf(oldDelay, target.delays.sumOf { it.secs })
+        if (abs(delaySec - oldDelay) > 0.5) {
+            target.delay = delaySec
+            target.time = maxOf(1.0, target.time - oldDelay + delaySec)
+        } else target.delay = delaySec
+        target.freeFlow = maxOf(0.0, target.time - target.delay)
     }
 
     /** The GradeSec under [off], or null. */

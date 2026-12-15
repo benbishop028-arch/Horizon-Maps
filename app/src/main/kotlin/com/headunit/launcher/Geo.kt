@@ -49,8 +49,8 @@ class Route(
     val cum: DoubleArray,
     val steps: List<Step>,
     val len: Double,
-    val time: Double,
-    val delay: Double,
+    var time: Double,
+    var delay: Double,
     var lanes: List<LaneSec> = emptyList(),
     /** Traffic level per route segment (point i to i+1): 0 clear, 1 slow, 2 heavy. */
     val sev: IntArray = IntArray(0),
@@ -59,6 +59,8 @@ class Route(
     @Volatile var grades: List<GradeSec> = emptyList()
     /** When the route/traffic answer was received (monotonic ms), for freshness fusion with another provider. */
     @Volatile var fetchedAtMs: Long = 0L
+    /** Traffic delay actually represented by the route's delay stretches (fused data safe for cards/ETA). */
+    val trafficDelaySec: Double get() = maxOf(delay, delays.sumOf { it.secs })
     /** Live delays along the route (from TomTom's traffic data), used to work out the time left. Replaced whenever fresh traffic arrives. */
     @Volatile var delays: List<DelaySeg> = emptyList()
     /** Seconds the whole route takes with no traffic at all. */

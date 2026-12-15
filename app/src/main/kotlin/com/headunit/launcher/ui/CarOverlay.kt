@@ -1199,7 +1199,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
                 Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("${Geo.fmtDist(r.len, engine.imperial)} · ${L.t("arrive {0}", fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))}", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val via = viaOf(r)
-                val delayMin = Math.round(r.delay / 60.0).toInt()
+                val delayMin = Math.round(r.trafficDelaySec / 60.0).toInt()
                 val mine = mineLine(rs, r)
                 Text(mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays"),
                     color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1278,7 +1278,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
                 val sel = i == engine.active
                 val label = L.t(if (r.mine.isNotBlank()) "Your route" else if (i == fastest) "Fastest" else if (rs[i].mainRoads) "Main roads" else if (rs[i].simpler) "Simplest" else if (i == shortest) "Shortest" else "Alternative")
                 val via = viaOf(r)
-                val delayMin = Math.round(r.delay / 60.0).toInt()
+                val delayMin = Math.round(r.trafficDelaySec / 60.0).toInt()
                 Column(Modifier.fillMaxWidth().inset(14.dp, if (sel) c.accent else null).carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = 10.dp, vertical = 5.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(Geo.fmtDur(r.time), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)

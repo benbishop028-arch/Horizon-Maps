@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Traffic fusion: when both TomTom and Mapbox routes are available, delays and traffic severity are merged per route stretch by freshness and confidence, the selected provider wins while fresh, gaps are filled by the other, and stale data expires instead of sticking
 - Speed bumps and potholes: road roughness lookups now read OpenStreetMap timestamps and merge duplicates/stale entries by freshness (fresh confirmed reports win; a fresh "gone" report suppresses old ones; potholes decay faster than permanent bumps)
 - Speed bumps and potholes are icon-only: they no longer make a chime, pop-up alert or appear in the hazard radar; other hazards keep their current settings. An optional chime can be turned on in Settings > Alerts > Hazards (off by default)
+- Route alternatives now use fused traffic: route-choice cards and ETA reflect merged/fresh delay stretches from both TomTom and Mapbox instead of ignoring or showing stale provider traffic
 
 ## 1.0.1202 — 7 Dec 2026
 
