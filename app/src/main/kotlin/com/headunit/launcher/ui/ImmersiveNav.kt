@@ -1,5 +1,8 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawBehind
 import com.headunit.launcher.L
 
 import androidx.activity.compose.BackHandler
@@ -1989,7 +1992,11 @@ internal fun ImmTurnCard(
     val glow by androidx.compose.animation.core.animateFloatAsState(if (near) (0.25f + 0.55f * frac) else 0f, androidx.compose.animation.core.tween(500), label = "glow")
     // only runs in the last 80 m, so the screen isn't redrawn constantly the rest of the time
     // read only while drawing, so the pulse repaints the card without recomposing it 60 times a second
-    val pulse = rememberPulse(alive && t.dist < 80.0, 650)
+    // (and only while you're moving: stopped at a light inside those 80 m it pulsed, and redrew the card, for as long as you waited.
+    // Read through derivedStateOf, so the card only recomposes when you start or stop, not on every speed change)
+    val demo = LocalSpeedDemo.current
+    val moving by remember(demo) { androidx.compose.runtime.derivedStateOf { ((demo?.speed ?: engine.fix?.speed) ?: 0.0) > 1.5 } }
+    val pulse = rememberPulse(alive && t.dist < 80.0 && moving, 650)
     val glowCol = Color(0xFF7FFFE6)
     // Settings › sizes › Turn arrow size and Turn card height (ZarulOfficial #317): the arrow on its own, and how much room there
     // is above and below the writing (70% is a tight card, 130% a roomy one)
@@ -2009,14 +2016,24 @@ internal fun ImmTurnCard(
         Modifier.fillMaxWidth()
             // (grows from its top middle, evenly both ways: grown from its left edge, a card the full width of an upright phone went off
             // the right of the screen as the turn came up)
-            .graphicsLayer { scaleX = grow; scaleY = grow; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }
-            .shadow((if (compact) 5f else 12f + 14f * glow).dp, shape, ambientColor = glowCol, spotColor = glowCol)
-            .clip(shape)
-            .background(androidx.compose.ui.graphics.lerp(Teal, Color(0xFF14C9A6), 0.35f * glow))
-            // (Horizon: a flat card, as Mapbox's navigation demo has it; the edge only shows as the turn comes up)
-            .border(if (rich) 1.dp else 1.5.dp, Color.White.copy(alpha = (if (rich) 0f else 0.18f) + 0.25f * glow), shape)
+            // (the grow, glow, shadow, colour and edge are all read while drawing, not while building the card: read while building,
+            // the whole card was built again on every frame of their animations as a turn came up)
+            .graphicsLayer {
+                scaleX = grow; scaleY = grow; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                shadowElevation = (if (compact) 5f else 12f + 14f * glow).dp.toPx()
+                this.shape = shape; clip = true
+                ambientShadowColor = glowCol; spotShadowColor = glowCol
+            }
+            .drawBehind { drawRect(androidx.compose.ui.graphics.lerp(Teal, Color(0xFF14C9A6), 0.35f * glow)) }
             .drawWithContent {
                 drawContent()
+                // (Horizon: a flat card, as Mapbox's navigation demo has it; the edge only shows as the turn comes up)
+                val edgeA = (if (rich) 0f else 0.18f) + 0.25f * glow
+                if (edgeA > 0.005f) {
+                    val bw = (if (rich) 1.dp else 1.5.dp).toPx()
+                    val o = shape.createOutline(androidx.compose.ui.geometry.Size(size.width - bw, size.height - bw), layoutDirection, this)
+                    translate(bw / 2f, bw / 2f) { drawOutline(o, Color.White.copy(alpha = edgeA), style = androidx.compose.ui.graphics.drawscope.Stroke(bw)) }
+                }
                 val pv = pulse.value
                 if (pv > 0.01f) {
                     drawRect(Color.White.copy(alpha = 0.10f * pv))

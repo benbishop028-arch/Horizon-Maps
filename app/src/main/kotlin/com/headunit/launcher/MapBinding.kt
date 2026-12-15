@@ -932,6 +932,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         catch (e: Throwable) { android.util.Log.w("MapBinding", "layer ${l.layerId}: ${e.message}") }
     }
     private fun addS(st: Style, s: com.mapbox.maps.extension.style.StyleContract.StyleSourceExtension) {
+        srcMiss.clear()
         try { st.addSource(s) } catch (e: Throwable) { android.util.Log.w("MapBinding", "source: ${e.message}") }
     }
     private fun vis(on: Boolean) = if (on) Visibility.VISIBLE else Visibility.NONE
@@ -2240,7 +2241,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Moves the clear-view area along with you (at most about twice a second, and only once you've moved a few metres). */
     private fun updateClear(force: Boolean) {
-        if (!clearOn) return
+        if (!clearOn || !slotsOn) return
         val p = me ?: return
         val now = android.os.SystemClock.uptimeMillis()
         val last = clearAt
@@ -2340,6 +2341,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             Sky.clearTerrain(st)
             for (l in st.styleLayers.map { it.id }.filter { it.startsWith("dl-") }.reversed()) try { st.removeStyleLayer(l) } catch (e: Throwable) { }
+            srcCache.clear(); srcMiss.clear()
             for (src in st.styleSources.map { it.id }.filter { it.startsWith("dl-") }) try { st.removeStyleSource(src) } catch (e: Throwable) { }
             install(st)
         } catch (e: Throwable) { android.util.Log.w("MapBinding", "reinstall failed", e) }
@@ -3400,6 +3402,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (ribbonOn && slotsOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) addL(st, LineLayer("dl-route-xray", "dl-route").inSlot(TOP).lineEmissiveStrength(1.0)
             .lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND).lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28))
         // (TomTom and OpenStreetMap have no slots: their route layers sit above the map's own roads and 3D buildings already)
+        // ...but the map hides a line wherever a 3D building stands in front of it, so behind buildings the route vanished on TomTom's
+        // map. There it shows through faintly instead, as it does on Mapbox's map (its x-ray line above)
+        if (!slotsOn) for ((id, op) in listOf("dl-route-line" to 0.32, "dl-route-casing" to 0.18))
+            try { if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-occlusion-opacity", Value.valueOf(op)) } catch (e: Throwable) { }
         // tunnels on the route: the line turns dashed and see-through there (pale dashes over it)
         addL(st, ln("dl-tunnel-dash", "dl-tunnels").lineCap(LineCap.BUTT).lineColor(if (dayLook) "#EEF2F7" else "#2B3150")
             .lineWidth(routeW(if (im) 1.55f else 1.3f)).lineOpacity(0.6).lineDasharray(listOf(0.9, 1.1)), labelBelow)
@@ -4629,7 +4635,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     // (never throws: asking a style that's being replaced by a newer one is an error in the map engine, and these are called from
     // posted jobs that can run just as the map reloads; that was a crash in the old map engine)
-    private fun src(id: String): GeoJsonSource? = try { style?.getSourceAs<GeoJsonSource>(id) } catch (e: Throwable) { null }
+    // (looked up once per style and kept: getSourceAs reads the whole source back from the map engine, and the car, its beam and the
+    // route line ask for theirs every frame, about 6% of the main thread while driving. Emptied whenever a source is taken out)
+    private val srcCache = java.util.concurrent.ConcurrentHashMap<String, GeoJsonSource>()
+    private val srcMiss: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    @Volatile private var srcCacheStyle: Style? = null
+    private fun src(id: String): GeoJsonSource? {
+        val st = style ?: return null
+        if (st !== srcCacheStyle) { srcCache.clear(); srcMiss.clear(); srcCacheStyle = st }
+        srcCache[id]?.let { return it }
+        // (a source this map doesn't have, such as Mapbox's clear-view one on TomTom's map: asked for every frame, each miss wrote
+        // a warning to the system log, 7% of the app's work while driving. Remembered until a source is added or the map changes)
+        if (id in srcMiss) return null
+        val got = try { st.getSourceAs<GeoJsonSource>(id) } catch (e: Throwable) { null } ?: run { srcMiss += id; return null }
+        srcCache[id] = got
+        return got
+    }
 
     /** The route line's stretch moved into the lane you need before a junction (from the road's line, back onto it), or empty. */
     private var routeShift: List<LL> = emptyList()
@@ -5125,6 +5146,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val st = style ?: return
         try {
             if (st.styleLayerExists("dl-radar")) st.removeStyleLayer("dl-radar")
+            srcCache.remove("dl-radar")
             if (st.styleSourceExists("dl-radar")) st.removeStyleSource("dl-radar")
             val u = radarUrl ?: return
             addS(st, RasterSource.Builder("dl-radar").tiles(listOf(u)).tileSize(256).minzoom(0).maxzoom(7).build())
@@ -5152,6 +5174,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val st = style ?: return
         try {
             if (st.styleLayerExists("dl-ttsat")) st.removeStyleLayer("dl-ttsat")
+            srcCache.remove("dl-ttsat")
             if (st.styleSourceExists("dl-ttsat")) st.removeStyleSource("dl-ttsat")
             val u = satFallbackUrl ?: return
             // (only on the satellite view, and only where Standard's slots keep it under the roads, names and the app's own layers)

@@ -19,6 +19,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 - More routes to choose from: the other service is asked for its alternatives too, and its quickest route that isn't already on the list is offered. Before, only its first route was asked for, so when that was the same road as yours, nothing of the other service's was offered at all
 - Earlier warning for exits on fast roads: on a motorway or expressway the first heads-up now comes 900 m to 2 km before the exit, the main announcement from 800 m (as the turn card comes up) and the last one at 200 m. It was often only said at 300 m, too late to get across
+- Smoother driving screen on slow head units: the route bar, the turn card and the map's own layers do much less work every frame, and the turn card no longer keeps pulsing while you wait at a light just before a turn
 
 ### Fixed
 - Arrival time on Mapbox routes didn't follow the traffic: it stayed as it was when the route was planned, and could show 50 minutes on the route choice, 15 on setting off and 50 again a minute later. It now follows every traffic update and matches the route choice from the start
@@ -46,6 +47,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - TomTom traffic timing lookups use `reconstructionMode=update` (TomTom's documented mode for refreshing dynamic traffic on a known route), so Mapbox route-choice cards and live navigation actually pull TomTom traffic; route ETA also caps over-counted section delays to the provider's summary delay so TomTom routes no longer jump from 23 to 55 minutes on Start
 - Speed-bump/pothole road icons are sent for the whole route like STOP and box-junction signs (instead of only for a short distance just ahead), so they are visible consistently
 - Mapbox times far too long: when Mapbox's live time was well over its usual time for the route while it showed no traffic on it at all, the usual time is now used (at night in Mumbai a trip showed 26 minutes instead of 15). With traffic shown, its time is used as given
+- TomTom map, route hidden behind 3D buildings: the route now shows through buildings faintly, as on Mapbox's map, instead of disappearing behind them
 
 ## 1.0.1202 — 7 Dec 2026
 

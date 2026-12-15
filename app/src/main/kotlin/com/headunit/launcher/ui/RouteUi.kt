@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -190,35 +191,50 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     val dot = if (thin) 16.dp else 20.dp
     BoxWithConstraints(modifier.height(if (thin) 34.dp else 48.dp)) {
         val w = maxWidth
-        // the track, with the part already driven greyed out, and the arrow
-        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (thin) 18.dp else 26.dp)) {
-            // (thicker, so the traffic colours can be told apart: the thin bar was hard to read, GitHub #336)
-            val th = (if (thin) 6.dp else 11.dp).toPx()
-            val y0 = (size.height - th) / 2f
-            val bw = size.width / bins
-            drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(0f, y0 - 1.5f), Size(size.width, th + 3f), CornerRadius(th))
-            // the coloured bar has round ends (it used to be square inside the rounded dark track)
-            val ends = androidx.compose.ui.graphics.Path().apply {
-                addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f)))
-            }
-            clipPath(ends) {
-                for (b in 0 until bins) {
-                    val done = (b + 1f) / bins <= frac
-                    val v = smooth[b]
-                    val col = if (v <= 1f) androidx.compose.ui.graphics.lerp(accent, Warn, v) else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f))
-                    drawRect(if (done) Color(0xFF8A8F99) else col, Offset(b * bw, y0), Size(bw + 0.6f, th))
+        // the track, with the part already driven greyed out, and the arrow. The coloured track is drawn on its own and kept; only the
+        // grey part and the arrow, on a layer of their own, are redrawn as the arrow glides (every frame while it moves): redrawing
+        // the 120 coloured pieces every frame, and with them everything else on the panel, cost a slow head unit a lot
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (thin) 18.dp else 26.dp)) {
+            val th = with(androidx.compose.ui.platform.LocalDensity.current) { (if (thin) 6.dp else 11.dp).toPx() }
+            Canvas(Modifier.matchParentSize()) {
+                // (thicker, so the traffic colours can be told apart: the thin bar was hard to read, GitHub #336)
+                val y0 = (size.height - th) / 2f
+                val bw = size.width / bins
+                drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(0f, y0 - 1.5f), Size(size.width, th + 3f), CornerRadius(th))
+                // the coloured bar has round ends (it used to be square inside the rounded dark track)
+                val ends = androidx.compose.ui.graphics.Path().apply {
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f)))
+                }
+                clipPath(ends) {
+                    for (b in 0 until bins) {
+                        val v = smooth[b]
+                        val col = if (v <= 1f) androidx.compose.ui.graphics.lerp(accent, Warn, v) else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f))
+                        drawRect(col, Offset(b * bw, y0), Size(bw + 0.6f, th))
+                    }
                 }
             }
-            // the arrow: the map's own locator, shrunk and turned to point along the bar
-            val sz = arrowPx.toFloat()
-            val ax = (frac * size.width).coerceIn(sz / 2f, size.width - sz / 2f)
-            val cy = size.height / 2f
-            rotate(90f, Offset(ax, cy)) {
-                drawImage(
-                    locator, dstOffset = androidx.compose.ui.unit.IntOffset((ax - sz / 2f).toInt(), (cy - sz / 2f).toInt()),
-                    dstSize = androidx.compose.ui.unit.IntSize(arrowPx, arrowPx),
-                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                )
+            Canvas(Modifier.matchParentSize().graphicsLayer()) {
+                val y0 = (size.height - th) / 2f
+                val bw = size.width / bins
+                // the part already driven, greyed out (whole pieces of the bar, as before)
+                val doneBins = kotlin.math.floor(frac * bins + 1e-4f).toInt().coerceIn(0, bins)
+                if (doneBins > 0) {
+                    val ends = androidx.compose.ui.graphics.Path().apply {
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f)))
+                    }
+                    clipPath(ends) { drawRect(Color(0xFF8A8F99), Offset(0f, y0), Size(doneBins * bw + 0.6f, th)) }
+                }
+                // the arrow: the map's own locator, shrunk and turned to point along the bar
+                val sz = arrowPx.toFloat()
+                val ax = (frac * size.width).coerceIn(sz / 2f, size.width - sz / 2f)
+                val cy = size.height / 2f
+                rotate(90f, Offset(ax, cy)) {
+                    drawImage(
+                        locator, dstOffset = androidx.compose.ui.unit.IntOffset((ax - sz / 2f).toInt(), (cy - sz / 2f).toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(arrowPx, arrowPx),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    )
+                }
             }
         }
         // markers above the track (ones that would sit on top of each other are left out)
