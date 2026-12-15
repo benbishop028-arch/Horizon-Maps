@@ -889,6 +889,7 @@ object I18nAr {
         "Wrong-way warning" to "تحذير الاتجاه الخاطئ",
         "If you turn the wrong way into a one-way street" to "إذا انعطفت في الاتجاه الخاطئ إلى شارع باتجاه واحد",
         "Speed bumps" to "المطبات",
+        "Chime before speed bumps" to "تنبيه صوتي قبل المطبات",
         "Schools at school-run times" to "المدارس في أوقات الذهاب والعودة",
         "Level crossings and fords" to "معابر السكك والمخاضات",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "لافتة تحذير وتحذير منطوق لمعابر السكك والمخاضات على مسارك",

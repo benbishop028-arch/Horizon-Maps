@@ -889,6 +889,7 @@ object I18nRo {
         "Wrong-way warning" to "Avertizare de contrasens",
         "If you turn the wrong way into a one-way street" to "Dacă virați greșit pe o stradă cu sens unic",
         "Speed bumps" to "Limitatoare de viteză",
+        "Chime before speed bumps" to "Semnal sonor înaintea limitatoarelor de viteză",
         "Schools at school-run times" to "Școli la orele de intrare și ieșire",
         "Level crossings and fords" to "Treceri la nivel și vaduri",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Un indicator de avertizare și un avertisment vocal pentru trecerile la nivel și vadurile de pe traseu",

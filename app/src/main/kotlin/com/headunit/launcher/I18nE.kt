@@ -889,6 +889,7 @@ object I18nE {
         "Wrong-way warning" to listOf("Opozorilo za napačno smer"),
         "If you turn the wrong way into a one-way street" to listOf("Če zavijete v napačno smer v enosmerno ulico"),
         "Speed bumps" to listOf("Grbine"),
+        "Chime before speed bumps" to listOf("Zvok pred grbinami"),
         "Schools at school-run times" to listOf("Šole v času prevozov otrok"),
         "Level crossings and fords" to listOf("Železniški prehodi in brodovi"),
         "A warning sign and a spoken warning for level crossings and fords on your route" to listOf("Opozorilni znak in glasovno opozorilo za železniške prehode in brodove na vaši poti"),

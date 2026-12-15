@@ -889,6 +889,7 @@ object I18nVi {
         "Wrong-way warning" to "Cảnh báo đi ngược chiều",
         "If you turn the wrong way into a one-way street" to "Nếu bạn rẽ ngược chiều vào đường một chiều",
         "Speed bumps" to "Gờ giảm tốc",
+        "Chime before speed bumps" to "Chuông trước gờ giảm tốc",
         "Schools at school-run times" to "Trường học vào giờ đưa đón",
         "Level crossings and fords" to "Đường ngang đường sắt và đoạn ngập",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Biển cảnh báo và cảnh báo bằng giọng nói cho đường ngang đường sắt và đoạn ngập trên tuyến của bạn",

@@ -889,6 +889,7 @@ object I18nKn {
         "Wrong-way warning" to "ತಪ್ಪು ದಿಕ್ಕಿನ ಎಚ್ಚರಿಕೆ",
         "If you turn the wrong way into a one-way street" to "ನೀವು ಏಕಮುಖ ಬೀದಿಗೆ ತಪ್ಪು ದಿಕ್ಕಿನಲ್ಲಿ ತಿರುಗಿದರೆ",
         "Speed bumps" to "ಸ್ಪೀಡ್ ಬ್ರೇಕರ್‌ಗಳು",
+        "Chime before speed bumps" to "ಸ್ಪೀಡ್ ಬ್ರೇಕರ್‌ಗಳ ಮೊದಲು ಸದ್ದು",
         "Schools at school-run times" to "ಶಾಲಾ ಸಮಯದಲ್ಲಿ ಶಾಲೆಗಳು",
         "Level crossings and fords" to "ರೈಲ್ವೆ ಕ್ರಾಸಿಂಗ್‌ಗಳು ಮತ್ತು ನೀರಿನ ದಾಟುಗಳು",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "ನಿಮ್ಮ ಮಾರ್ಗದ ರೈಲ್ವೆ ಕ್ರಾಸಿಂಗ್‌ಗಳು ಮತ್ತು ನೀರಿನ ದಾಟುಗಳಿಗೆ ಎಚ್ಚರಿಕೆ ಫಲಕ ಮತ್ತು ಮಾತಿನ ಎಚ್ಚರಿಕೆ",

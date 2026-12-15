@@ -8539,7 +8539,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (prefs.b(PreferenceKeys.AVGZONES, true)) for (a in pl.avg) add("avg", a.start, "Average speed check")
         val school = RouteExtras.schoolTime(System.currentTimeMillis())
         for (h in pl.hz) when (h.poi.kind) {
-            "bump" -> if (prefs.b(PreferenceKeys.BUMPS, true)) add("bump", h.off, "Speed bump")
+            // speed bumps/potholes are map icons only now (no radar card, pop-up, chime or voice)
             "school" -> if (prefs.b(PreferenceKeys.SCHOOLS, true)) add("school", h.off, if (school) "School · school run" else "School")
             // (with Zebra crossings switched off in Settings › On the map, they leave the radar too: joel941703)
             "crossing" -> if (prefs.b("zebras", true)) add("crossing", h.off, "Crossing")
@@ -9329,10 +9329,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (ahead < 0.0 || ahead > 320.0 || h.poi.kind == "crossing" || h.poi.kind == "rail" || h.poi.kind == "ford" || h.poi.kind == "stop") continue
             val key = "${h.poi.kind}${Math.round(h.poi.pos.lat * 1e5)},${Math.round(h.poi.pos.lon * 1e5)}"
             if (h.poi.kind == "bump") {
-                if (prefs.b(PreferenceKeys.BUMPS, true) && sp > 6.7 && ahead < max(100.0, sp * 6.0) && now - lastBumpAt > 25_000L && hzAlerted.add(key)) {
+                // icon-only by default; an optional chime can be switched on in Settings (never a pop-up or voice)
+                if (prefs.b(PreferenceKeys.BUMPS, true) && prefs.b(PreferenceKeys.BUMPSOUND, false) && sp > 6.7 &&
+                    ahead < max(100.0, sp * 6.0) && now - lastBumpAt > 25_000L && hzAlerted.add(key)) {
                     lastBumpAt = now
                     chime(android.media.ToneGenerator.TONE_PROP_ACK)
-                    raiseAlert("bump", L.t("Speed bump ahead"), 5000)
                 }
             // (only a school close to the road: one found within 90 m, measured to the middle of its grounds, was warned about too, with
             // the school well away from the street, joel941703-hash #462)

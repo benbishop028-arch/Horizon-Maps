@@ -889,6 +889,7 @@ object I18nSk {
         "Wrong-way warning" to "Varovanie pred jazdou v protismere",
         "If you turn the wrong way into a one-way street" to "Keď odbočíte do jednosmerky v protismere",
         "Speed bumps" to "Spomaľovače",
+        "Chime before speed bumps" to "Zvuk pred spomaľovačmi",
         "Schools at school-run times" to "Školy v čase cesty do školy",
         "Level crossings and fords" to "Železničné priecestia a brody",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Výstražná značka a hlasové upozornenie na železničné priecestia a brody na trase",

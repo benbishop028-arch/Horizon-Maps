@@ -889,6 +889,7 @@ object I18nHe {
         "Wrong-way warning" to "אזהרת כיוון שגוי",
         "If you turn the wrong way into a one-way street" to "אם תפנה נגד הכיוון לרחוב חד-סטרי",
         "Speed bumps" to "פסי האטה",
+        "Chime before speed bumps" to "צליל לפני פסי האטה",
         "Schools at school-run times" to "בתי ספר בשעות ההסעות",
         "Level crossings and fords" to "מפגשי מסילה ומעברי מים",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "שלט אזהרה ואזהרה קולית למפגשי מסילה ומעברי מים במסלול",

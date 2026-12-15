@@ -223,6 +223,8 @@ internal object PreferenceKeys {
     const val BREAKREMIND = "breakremind"
     const val BRIGHT = "bright"
     const val BUMPS = "bumps"
+    /** Optional chime for speed bumps/potholes; off by default (icon-only). */
+    const val BUMPSOUND = "bumpsound"
     const val CAMBANOBEY = "cambanobey"
     /** Countries whose "camera alerts are off here" message has already been shown (comma-separated codes): it's said once, ever. */
     const val CAMBAN_SEEN = "cambanseen"

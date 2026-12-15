@@ -895,6 +895,7 @@ object I18nC {
         "Wrong-way warning" to listOf("เตือนการขับผิดทาง", "逆走警告", "Peringatan salah arah"),
         "If you turn the wrong way into a one-way street" to listOf("ถ้าคุณเลี้ยวเข้าถนนเดินรถทางเดียวผิดทาง", "一方通行に逆向きで入ったとき", "Jika Anda berbelok salah arah ke jalan satu arah"),
         "Speed bumps" to listOf("ลูกระนาด", "段差", "Polisi tidur"),
+        "Chime before speed bumps" to listOf("เสียงเตือนก่อนถึงลูกระนาด", "段差の前にチャイム", "Bunyi sebelum polisi tidur"),
         "Schools at school-run times" to listOf("โรงเรียนในช่วงเวลารับส่ง", "登下校時間の学校", "Sekolah pada jam antar-jemput"),
         "Level crossings and fords" to listOf("ทางรถไฟตัดผ่านและทางน้ำข้าม", "踏切と渡河地点", "Perlintasan kereta dan genangan"),
         "A warning sign and a spoken warning for level crossings and fords on your route" to listOf("ป้ายเตือนและเสียงเตือนสำหรับทางรถไฟตัดผ่านและทางน้ำข้ามบนเส้นทาง", "ルート上の踏切と渡河地点で警告標識と音声警告", "Rambu dan peringatan suara untuk perlintasan kereta dan genangan di rute Anda"),

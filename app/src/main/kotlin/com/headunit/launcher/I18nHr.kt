@@ -890,6 +890,7 @@ object I18nHr {
         "Wrong-way warning" to "Upozorenje na krivi smjer",
         "If you turn the wrong way into a one-way street" to "Ako skrenete u krivom smjeru u jednosmjernu ulicu",
         "Speed bumps" to "Usporivači",
+        "Chime before speed bumps" to "Zvučni signal prije usporivača",
         "Schools at school-run times" to "Škole u vrijeme dolaska i odlaska djece",
         "Level crossings and fords" to "Željeznički prijelazi i gazovi",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Znak upozorenja i izgovoreno upozorenje za željezničke prijelaze i gazove na vašoj ruti",

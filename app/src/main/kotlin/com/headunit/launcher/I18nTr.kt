@@ -889,6 +889,7 @@ object I18nTr {
         "Wrong-way warning" to "Ters yön uyarısı",
         "If you turn the wrong way into a one-way street" to "Tek yönlü bir sokağa ters yönden girerseniz",
         "Speed bumps" to "Hız kesiciler",
+        "Chime before speed bumps" to "Hız kesicilerden önce zil",
         "Schools at school-run times" to "Okul saatlerinde okullar",
         "Level crossings and fords" to "Hemzemin geçitler ve su geçitleri",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Rotanızdaki hemzemin geçitler ve su geçitleri için uyarı levhası ve sesli uyarı",

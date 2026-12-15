@@ -984,6 +984,7 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b("incidents", true)) SToggle(prefs, L.t("Police warnings"), PreferenceKeys.POLICE_WARN, true, L.t("Turn off to stop the warning line and voice for police directing traffic. They stay on the map"))
         SToggle(prefs, L.t("Wrong-way warning"), "wrongway", true, L.t("If you turn the wrong way into a one-way street"), sign = "wrongway")
         SToggle(prefs, L.t("Speed bumps"), "bumps", true, sign = "bump")
+        if (prefs.b("bumps", true)) SToggle(prefs, L.t("Chime before speed bumps"), PreferenceKeys.BUMPSOUND, false)
         SToggle(prefs, L.t("Sharp bends"), PreferenceKeys.BEND_WARN, true, L.t("Bends that need slowing for are striped yellow on the route, with a warning and a comfortable speed before each"), sign = "bend")
         SToggle(prefs, L.t("Schools at school-run times"), "schools", true, sign = "school")
         SToggle(prefs, L.t("Level crossings and fords"), "railford", true, L.t("A warning sign and a spoken warning for level crossings and fords on your route"), sign = "rail")

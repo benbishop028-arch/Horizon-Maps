@@ -889,6 +889,7 @@ object I18nNb {
         "Wrong-way warning" to "Varsel om feil kjøreretning",
         "If you turn the wrong way into a one-way street" to "Hvis du svinger feil vei inn i en enveiskjørt gate",
         "Speed bumps" to "Fartsdumper",
+        "Chime before speed bumps" to "Lydsignal før fartsdumper",
         "Schools at school-run times" to "Skoler i skoletiden",
         "Level crossings and fords" to "Planoverganger og vadesteder",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Et varselskilt og et opplest varsel for planoverganger og vadesteder på ruten din",

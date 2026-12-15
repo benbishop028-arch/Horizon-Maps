@@ -889,6 +889,7 @@ object I18nEsAr {
         "Wrong-way warning" to "Aviso de sentido contrario",
         "If you turn the wrong way into a one-way street" to "Si entra en sentido contrario en una calle de sentido único",
         "Speed bumps" to "Badenes",
+        "Chime before speed bumps" to "Sonido antes de los badenes",
         "Schools at school-run times" to "Colegios en horario escolar",
         "Level crossings and fords" to "Pasos a nivel y vados",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Una señal y un aviso hablado para pasos a nivel y vados en tu ruta",

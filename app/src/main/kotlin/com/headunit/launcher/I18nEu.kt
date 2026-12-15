@@ -889,6 +889,7 @@ object I18nEu {
         "Wrong-way warning" to "Kontrako norabidearen abisua",
         "If you turn the wrong way into a one-way street" to "Noranzko bakarreko kale batean kontrako norabidean sartzen bazara",
         "Speed bumps" to "Abiadura-moteltzaileak",
+        "Chime before speed bumps" to "Soinua abiadura-moteltzaileen aurretik",
         "Schools at school-run times" to "Eskolak sarrera eta irteera orduetan",
         "Level crossings and fords" to "Trenbide-pasaguneak eta ibiak",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Abisu-seinale bat eta ahozko abisu bat zure ibilbideko trenbide-pasaguneetarako eta ibietarako",

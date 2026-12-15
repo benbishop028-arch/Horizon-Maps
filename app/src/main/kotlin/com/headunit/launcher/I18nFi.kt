@@ -889,6 +889,7 @@ object I18nFi {
         "Wrong-way warning" to "Väärän suunnan varoitus",
         "If you turn the wrong way into a one-way street" to "Jos käännyt väärään suuntaan yksisuuntaiselle kadulle",
         "Speed bumps" to "Hidasteet",
+        "Chime before speed bumps" to "Merkkiääni ennen hidasteita",
         "Schools at school-run times" to "Koulut koulumatka-aikoina",
         "Level crossings and fords" to "Tasoristeykset ja kahlaamot",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Varoitusmerkki ja puhuttu varoitus reitilläsi olevista tasoristeyksistä ja kahlaamoista",

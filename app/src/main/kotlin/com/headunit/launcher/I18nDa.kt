@@ -889,6 +889,7 @@ object I18nDa {
         "Wrong-way warning" to "Advarsel om forkert vej",
         "If you turn the wrong way into a one-way street" to "Hvis du drejer den forkerte vej ind i en ensrettet gade",
         "Speed bumps" to "Bump",
+        "Chime before speed bumps" to "Lyd før vejbump",
         "Schools at school-run times" to "Skoler i skoletiden",
         "Level crossings and fords" to "Jernbaneoverkørsler og vadesteder",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Et advarselsskilt og en talt advarsel ved jernbaneoverkørsler og vadesteder på din rute",

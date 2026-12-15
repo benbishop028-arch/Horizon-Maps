@@ -892,6 +892,7 @@ object I18nMk {
         "Wrong-way warning" to "Предупредување за погрешна насока",
         "If you turn the wrong way into a one-way street" to "Ако свртите во погрешна насока на еднонасочна улица",
         "Speed bumps" to "Лежечки полицајци",
+        "Chime before speed bumps" to "Звук пред лежечки полицајци",
         "Schools at school-run times" to "Училишта во време на одење на училиште",
         "Level crossings and fords" to "Железнички премини и газови",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Знак за предупредување и изговорено предупредување за железнички премини и газови на вашата рута",

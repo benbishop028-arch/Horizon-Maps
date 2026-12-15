@@ -889,6 +889,7 @@ object I18nD {
         "Wrong-way warning" to listOf("Предупреждение за грешна посока"),
         "If you turn the wrong way into a one-way street" to listOf("Ако влезете в еднопосочна улица в грешна посока"),
         "Speed bumps" to listOf("Изкуствени неравности"),
+        "Chime before speed bumps" to listOf("Сигнал преди изкуствени неравности"),
         "Schools at school-run times" to listOf("Училища в часовете за водене и взимане"),
         "Level crossings and fords" to listOf("Жп прелези и бродове"),
         "A warning sign and a spoken warning for level crossings and fords on your route" to listOf("Предупредителен знак и гласово предупреждение за жп прелези и бродове по маршрута"),

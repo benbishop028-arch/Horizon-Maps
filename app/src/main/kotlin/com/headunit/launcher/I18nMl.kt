@@ -898,6 +898,7 @@ object I18nMl {
         "Wrong-way warning" to "തെറ്റായ ദിശ മുന്നറിയിപ്പ്",
         "If you turn the wrong way into a one-way street" to "നിങ്ങൾ വൺ-വേ തെരുവിലേക്ക് തെറ്റായ ദിശയിൽ തിരിഞ്ഞാൽ",
         "Speed bumps" to "സ്പീഡ് ബ്രേക്കറുകൾ",
+        "Chime before speed bumps" to "സ്പീഡ് ബ്രേക്കറുകൾക്ക് മുമ്പ് മണിനാദം",
         "Schools at school-run times" to "സ്കൂൾ സമയങ്ങളിൽ സ്കൂളുകൾ",
         "Level crossings and fords" to "ലെവൽ ക്രോസുകളും വെള്ളം കയറിയ ഭാഗങ്ങളും",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "നിങ്ങളുടെ റൂട്ടിലെ ലെവൽ ക്രോസുകൾക്കും വെള്ളം കയറിയ ഭാഗങ്ങൾക്കും മുന്നറിയിപ്പ് ബോർഡും ശബ്ദ മുന്നറിയിപ്പും",

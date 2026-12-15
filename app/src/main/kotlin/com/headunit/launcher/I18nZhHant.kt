@@ -889,6 +889,7 @@ object I18nZhHant {
         "Wrong-way warning" to "逆向警示",
         "If you turn the wrong way into a one-way street" to "若轉錯方向駛入單行道",
         "Speed bumps" to "減速丘",
+        "Chime before speed bumps" to "減速丘前提示音",
         "Schools at school-run times" to "上下學時段的學校",
         "Level crossings and fords" to "平交道與涉水路段",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "路線上的平交道與涉水路段會顯示警示標誌並語音提醒",

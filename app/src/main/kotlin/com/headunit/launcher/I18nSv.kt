@@ -889,6 +889,7 @@ object I18nSv {
         "Wrong-way warning" to "Varning för fel körriktning",
         "If you turn the wrong way into a one-way street" to "Om du svänger åt fel håll in på en enkelriktad gata",
         "Speed bumps" to "Farthinder",
+        "Chime before speed bumps" to "Signal före farthinder",
         "Schools at school-run times" to "Skolor vid skoltider",
         "Level crossings and fords" to "Järnvägskorsningar och vadställen",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "En varningsskylt och en talad varning för järnvägskorsningar och vadställen på din rutt",

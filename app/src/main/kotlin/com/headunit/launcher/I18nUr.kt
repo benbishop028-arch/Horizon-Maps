@@ -889,6 +889,7 @@ object I18nUr {
         "Wrong-way warning" to "غلط سمت کا انتباہ",
         "If you turn the wrong way into a one-way street" to "اگر آپ یک طرفہ سڑک میں غلط سمت مڑ جائیں",
         "Speed bumps" to "سپیڈ بریکر",
+        "Chime before speed bumps" to "سپیڈ بریکر سے پہلے گھنٹی",
         "Schools at school-run times" to "اسکول آنے جانے کے اوقات میں اسکول",
         "Level crossings and fords" to "ریلوے پھاٹک اور پانی کی گزرگاہیں",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "آپ کے راستے پر ریلوے پھاٹک اور پانی کی گزرگاہوں کے لیے انتباہی نشان اور بولا گیا انتباہ",

@@ -889,6 +889,7 @@ object I18nEl {
         "Wrong-way warning" to "Προειδοποίηση λάθος κατεύθυνσης",
         "If you turn the wrong way into a one-way street" to "Αν στρίψετε αντίθετα σε μονόδρομο",
         "Speed bumps" to "Σαμαράκια",
+        "Chime before speed bumps" to "Ηχητικό σήμα πριν από τα σαμαράκια",
         "Schools at school-run times" to "Σχολεία τις ώρες σχολείου",
         "Level crossings and fords" to "Σιδηροδρομικές διαβάσεις και περάσματα ποταμών",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Πινακίδα και φωνητική προειδοποίηση για σιδηροδρομικές διαβάσεις και περάσματα ποταμών στη διαδρομή σας",

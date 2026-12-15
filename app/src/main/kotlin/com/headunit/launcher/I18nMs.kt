@@ -889,6 +889,7 @@ object I18nMs {
         "Wrong-way warning" to "Amaran salah arah",
         "If you turn the wrong way into a one-way street" to "Jika anda membelok salah arah ke jalan sehala",
         "Speed bumps" to "Bonggol",
+        "Chime before speed bumps" to "Bunyi isyarat sebelum bonggol",
         "Schools at school-run times" to "Sekolah pada waktu persekolahan",
         "Level crossings and fords" to "Lintasan kereta api dan laluan air",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Papan tanda amaran dan amaran suara untuk lintasan kereta api dan laluan air di laluan anda",

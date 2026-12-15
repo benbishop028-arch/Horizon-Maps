@@ -889,6 +889,7 @@ object I18nUk {
         "Wrong-way warning" to "Попередження про рух проти напрямку",
         "If you turn the wrong way into a one-way street" to "Якщо ви повернете не туди на вулицю з одностороннім рухом",
         "Speed bumps" to "Лежачі поліцейські",
+        "Chime before speed bumps" to "Сигнал перед лежачими поліцейськими",
         "Schools at school-run times" to "Школи в години, коли везуть дітей",
         "Level crossings and fords" to "Залізничні переїзди й броди",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Знак і голосове попередження про залізничні переїзди й броди на маршруті",

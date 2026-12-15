@@ -889,6 +889,7 @@ object I18nMr {
         "Wrong-way warning" to "चुकीच्या दिशेची सूचना",
         "If you turn the wrong way into a one-way street" to "तुम्ही एकेरी रस्त्यावर चुकीच्या दिशेने वळल्यास",
         "Speed bumps" to "गतिरोधक",
+        "Chime before speed bumps" to "गतिरोधकांपूर्वी घंटी",
         "Schools at school-run times" to "शाळेच्या वेळी शाळा",
         "Level crossings and fords" to "रेल्वे फाटक आणि पाण्यातील रस्ते",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "तुमच्या मार्गावरील रेल्वे फाटक आणि पाण्यातील रस्त्यांसाठी सूचना फलक आणि बोललेली सूचना",

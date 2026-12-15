@@ -889,6 +889,7 @@ object I18nRu {
         "Wrong-way warning" to "Предупреждение о встречном направлении",
         "If you turn the wrong way into a one-way street" to "Если вы свернули не туда на улицу с односторонним движением",
         "Speed bumps" to "Лежачие полицейские",
+        "Chime before speed bumps" to "Сигнал перед лежачими полицейскими",
         "Schools at school-run times" to "Школы в часы, когда везут детей",
         "Level crossings and fords" to "Ж/д переезды и броды",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Предупреждающий знак и голосовое предупреждение о ж/д переездах и бродах на маршруте",

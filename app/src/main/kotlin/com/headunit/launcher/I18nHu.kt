@@ -889,6 +889,7 @@ object I18nHu {
         "Wrong-way warning" to "Rossz irány figyelmeztetés",
         "If you turn the wrong way into a one-way street" to "Ha rossz irányba hajt be egy egyirányú utcába",
         "Speed bumps" to "Fekvőrendőrök",
+        "Chime before speed bumps" to "Hangjelzés fekvőrendőrök előtt",
         "Schools at school-run times" to "Iskolák a tanítási időszakokban",
         "Level crossings and fords" to "Vasúti átjárók és gázlók",
         "A warning sign and a spoken warning for level crossings and fords on your route" to "Figyelmeztető tábla és hangos figyelmeztetés az útvonal vasúti átjáróinál és gázlóinál",
