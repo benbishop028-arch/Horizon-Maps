@@ -762,8 +762,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         else if (p == "night" && hzFamily() && hzLight == "dusk") "dusk" else p
 
     private fun laneFillColor(night: Boolean): Expression {
-        val onCol = if (night) "#2FC9B8" else "#1FB5A8"
-        val offCol = if (night) "#262C38" else "#AEB6C4"
+        // (your lane a bright mint, the others a quiet shade of the road: strong contrast by day and by night)
+        val onCol = if (night) "#40E6CD" else "#5FF0D8"
+        val offCol = if (night) "#0B0F16" else "#3A4656"
         val on = Expression.eq(Expression.get("on"), lit(1))
         return Expression.switchCase(on, col(onCol), col(offCol))
     }
@@ -1145,12 +1146,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         p.color = 0xFF1F5E52.toInt(); c.drawRoundRect(panel, 14f, 14f, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = 0xFFFFFFFF.toInt(); c.drawRoundRect(panel, 14f, 14f, p)
         p.style = Paint.Style.FILL
+        // (the same look as the lanes under the turn card: dashed lines between the lanes, yours a white chip with a mint edge)
+        val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = 0x55FFFFFF
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(9f, 7f), 0f) }
+        for (i in 1 until lanes.size) {
+            if (lanes[i - 1].second && lanes[i].second) continue
+            val x = pad + i * (cw + gap) - gap / 2f
+            c.drawLine(x, pad + 10f, x, pad + ch - 10f, dash)
+        }
         for ((i, lane) in lanes.withIndex()) {
             val x = pad + i * (cw + gap)
-            val cell = android.graphics.RectF(x.toFloat(), pad.toFloat(), (x + cw).toFloat(), (pad + ch).toFloat())
-            p.color = if (lane.second) 0xFF3FB596.toInt() else 0xFF173F37.toInt()
-            c.drawRoundRect(cell, 9f, 9f, p)
-            for ((d, hit) in lane.first.sortedBy { it.second }) c.drawBitmap(laneBitmap(d, hit && lane.second), x.toFloat(), pad.toFloat(), null)
+            val cell = android.graphics.RectF(x.toFloat() + 2f, pad.toFloat() + 2f, (x + cw).toFloat() - 2f, (pad + ch).toFloat() - 2f)
+            if (lane.second) {
+                p.color = 0xFF7FFFE6.toInt(); c.drawRoundRect(android.graphics.RectF(cell.left - 3f, cell.top - 3f, cell.right + 3f, cell.bottom + 3f), 14f, 14f, p)
+                p.color = 0xFFFFFFFF.toInt(); c.drawRoundRect(cell, 12f, 12f, p)
+            }
+            for ((d, hit) in lane.first.sortedBy { it.second }) c.drawBitmap(laneBitmap(d, hit && lane.second, ink = lane.second), x.toFloat(), pad.toFloat(), null)
         }
         return bmp
     }
@@ -3297,21 +3308,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val isOn = Expression.eq(Expression.get("on"), lit(1))
         addL(st, FillLayer("dl-lane-fill", "dl-lane-bands").inSlot(MID)
             .fillColor(laneFillColor(nightStyle))
-            .fillOpacity(Expression.product(Expression.toNumber(Expression.get("a")), Expression.switchCase(isOn, lit(0.95), lit(0.9))))
-            .fillEmissiveStrength(1.0).minZoom(15.5), labelBelow)
+            .fillOpacity(Expression.product(Expression.toNumber(Expression.get("a")), Expression.switchCase(isOn, lit(0.9), lit(0.3))))
+            .fillEmissiveStrength(1.0).minZoom(14.5), labelBelow)
         val lineCol = "#FFFFFF"
         addL(st, LineLayer("dl-lane-edge", "dl-lane-divs").inSlot(MID).filter(Expression.eq(Expression.get("s"), lit(1)))
             .lineColor(lineCol).lineOpacity(0.95).lineEmissiveStrength(1.0)
-            .lineWidth(zoomed(2.0, 15 to 0.25, 20 to 3.5)).minZoom(15.5), labelBelow)
+            .lineWidth(zoomed(2.0, 15 to 0.4, 20 to 5.0)).minZoom(14.5), labelBelow)
         addL(st, LineLayer("dl-lane-div", "dl-lane-divs").inSlot(MID).filter(Expression.eq(Expression.get("s"), lit(0)))
-            .lineColor(lineCol).lineOpacity(0.9).lineEmissiveStrength(1.0).lineDasharray(listOf(3.0, 4.0))
-            .lineWidth(zoomed(2.0, 15 to 0.2, 20 to 2.8)).minZoom(15.5), labelBelow)
+            .lineColor(lineCol).lineOpacity(0.95).lineEmissiveStrength(1.0).lineDasharray(listOf(2.0, 2.5))
+            .lineWidth(zoomed(2.0, 15 to 0.35, 20 to 4.4)).minZoom(14.5), labelBelow)
+        // the arrows above the route line (under it, they were hidden by it), as wide as a lane
         for ((id, on) in listOf("dl-lanes-off" to 0, "dl-lanes-on" to 1)) {
-            val l = SymbolLayer(id, "dl-lanes").inSlot(MID).filter(Expression.eq(Expression.get("on"), lit(on)))
+            val l = SymbolLayer(id, "dl-lanes").inSlot(TOP).filter(Expression.eq(Expression.get("on"), lit(on))).minZoom(14.5)
                 .iconImage(Expression.get("img")).iconRotate(Expression.get("rot"))
                 .iconRotationAlignment(IconRotationAlignment.MAP).iconPitchAlignment(IconPitchAlignment.MAP)
                 .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
-                .iconSize(zoomed(2.0, 15 to 0.1, 20 to 2.6))
+                .iconSize(zoomed(2.0, 15 to 0.1, 20 to 3.2))
             addL(st, l)
             if (on == 1) lanesOnLayer = l
         }
@@ -4674,7 +4686,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val laneImgs = HashSet<String>()
     private var lanePulse: android.animation.ValueAnimator? = null
 
-    private fun laneBitmap(dir: String, on: Boolean): Bitmap {
+    /**
+     * A lane arrow like the ones painted on the road: a stem bending into its direction and a solid, slightly rounded head, set
+     * across the picture so all of it stays inside its lane (a turn arrow drawn from the middle reached over into the next lane).
+     * [on]: the way you go (solid white with a dark edge); otherwise faint. [ink]: dark, for a light background (the lane sign).
+     */
+    private fun laneBitmap(dir: String, on: Boolean, ink: Boolean = false): Bitmap {
         val bmp = Bitmap.createBitmap(64, 80, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val ang = when (dir) {
@@ -4682,21 +4699,35 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             "SLIGHT_RIGHT" -> 45f; "RIGHT" -> 90f; "SHARP_RIGHT" -> 135f; "RIGHT_U_TURN" -> 180f
             else -> 0f
         }
-        fun draw(p: Paint) {
-            c.drawLine(32f, 74f, 32f, 44f, p)
-            c.save(); c.rotate(ang, 32f, 44f)
-            c.drawLine(32f, 44f, 32f, 18f, p)
-            c.drawLine(32f, 18f, 22f, 28f, p)
-            c.drawLine(32f, 18f, 42f, 28f, p)
+        val len = 22f; val hw = 10f; val hh = 13f
+        // how far it reaches sideways: the stem moves over by half of it, so the whole arrow is centred in the lane
+        val rad = Math.toRadians(ang.toDouble())
+        val reach = ((len + hh) * Math.sin(rad)).toFloat()
+        val side = (hw * Math.abs(Math.cos(rad))).toFloat()
+        val cx = 32f - (minOf(-hw / 2, reach - side) + maxOf(hw / 2, reach + side)) / 2f
+        // (a U-turn's head comes back down beside its stem: the bend sits higher so the head stays inside the picture)
+        val midY = if (abs(ang) >= 150f) 30f else 46f; val baseY = 72f
+        val head = Path().apply {
+            moveTo(cx, midY - len - hh); lineTo(cx + hw, midY - len + 1f)
+            quadTo(cx, midY - len - 3f, cx - hw, midY - len + 1f); close()
+        }
+        fun draw(stroke: Paint, fill: Paint) {
+            c.drawLine(cx, baseY, cx, midY, stroke)
+            c.save(); c.rotate(ang, cx, midY)
+            c.drawLine(cx, midY, cx, midY - len + 2f, stroke)
+            c.drawPath(head, fill)
             c.restore()
         }
-        val out = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 12f; color = if (on) 0x66000000 else 0x99000000.toInt() }
-        draw(out)
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 8f
-            color = if (on) 0xFFFFFFFF.toInt() else 0xDDFFFFFF.toInt()
+        val edge = if (ink) 0x00000000 else if (on) 0xAA0B3D3A.toInt() else 0x66000000
+        val col = if (ink) (if (on) 0xFF0E3B40.toInt() else 0x550E3B40) else if (on) 0xFFFFFFFF.toInt() else 0x8CFFFFFF.toInt()
+        if (edge != 0) {
+            val es = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = 13f; color = edge }
+            val ef = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL_AND_STROKE; strokeJoin = Paint.Join.ROUND; strokeWidth = 5f; color = edge }
+            draw(es, ef)
         }
-        draw(fill)
+        val fs = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = if (on) 8f else 6.5f; color = col }
+        val ff = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL_AND_STROKE; strokeJoin = Paint.Join.ROUND; strokeWidth = 2f; color = col }
+        draw(fs, ff)
         return bmp
     }
 

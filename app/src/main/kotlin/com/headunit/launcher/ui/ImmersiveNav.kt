@@ -2123,10 +2123,12 @@ internal fun ImmTurnCard(
             // (the Road picture follows Settings > Sizes > Turn card height, and sits lower on a short screen)
             val laneK = engine.prefs.i(PreferenceKeys.TURN_HEIGHT, 100).coerceIn(70, 130) / 100f
             if (hero) FixedSides { LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, k = if (shortScreen) laneK * 0.75f else laneK) }
-            else Box(Modifier.fillMaxWidth().background(rowBg).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
+            // (the lane advice goes inside the strip, under the lanes, rather than in a band of its own; not on the car screen, as before)
+            else Box(Modifier.fillMaxWidth().background(rowBg).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0, if (car || compact) null else t.laneAdvice) } }
         }
         val heroShown = !car && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
-        if (!compact && !heroShown && !(car && t.lanes != null && engine.prefs.b(PreferenceKeys.LANE_STRIP, true))) t.laneAdvice?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(rowBg).padding(horizontal = 18.dp, vertical = 6.dp)) }
+        val stripShown = (!compact || car) && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && t.lanes != null && !heroShown
+        if (!compact && !heroShown && !stripShown && !(car && t.lanes != null && engine.prefs.b(PreferenceKeys.LANE_STRIP, true))) t.laneAdvice?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(rowBg).padding(horizontal = 18.dp, vertical = 6.dp)) }
         // (the "then" line stays on a small car screen too)
         if ((!compact || car) && t.thenManeuver != null && !thenIcon) {
             Row(Modifier.fillMaxWidth().background(rowBg).padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

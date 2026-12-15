@@ -10179,7 +10179,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val nLanes = sec?.lanes?.size ?: 0
                 // several places across the approach: close to the junction the exit lanes have often already split off behind
                 // the hatched area, so the lanes are looked at further back too, and followed from one place to the next
-                val backs = listOf(150.0, 120.0, 90.0, 60.0, 35.0, 15.0).filter { cur.off - it > 0.0 }
+                // (further back on motorways, where the lanes are painted along a longer stretch)
+                val backs = (if (laneFast) listOf(250.0, 200.0, 150.0, 120.0, 90.0, 60.0, 35.0, 15.0) else listOf(150.0, 120.0, 90.0, 60.0, 35.0, 15.0)).filter { cur.off - it > 0.0 }
                 map.laneCentresAlong(backs.map { pointAt(r, cur.off - it) }) { res, lines ->
                     if (hdTriesFor != askOff) return@laneCentresAlong
                     val prof = ArrayList<Pair<Double, List<Double>>>()
@@ -10290,16 +10291,29 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // every lane painted: where the real lanes are known (any style but the sign), or laid out on the road (lit lane)
         val paint = lined || (style == "lit" && (road != null || aligned) && activeIdx.isNotEmpty())
         val litOnly = style == "lit" && !paint && activeIdx.isNotEmpty()
+        // (longer than before, so they're seen in time: 250 m on motorways and 150 m elsewhere where the lanes are known or are just
+        // your lane under the route line; lanes laid out from the road's line on an ordinary road stay short, as it often only
+        // widens at the junction. Where the real lanes were read off the map, not beyond the first place they were read)
+        val reach = when {
+            lined -> min(if (laneFast) 250.0 else 150.0, cur.off - prof.first().first + 10.0)
+            aligned -> if (laneFast) 250.0 else 150.0
+            paint -> 80.0
+            else -> if (laneFast) 250.0 else 150.0
+        }
+        val from = max(0.0, cur.off - reach)
+        val to = cur.off - 6.0
+        // the arrows, spread along the strip (two to four, about as far apart as painted road arrows)
+        val arrowBacks = listOf(30.0, 80.0, 140.0, 210.0).filter { it < cur.off - from - 10.0 }.ifEmpty { listOf(28.0) }
         if (litOnly) {
             val lane = sec.lanes[activeIdx.first()]
-            for (back in listOf(28.0, 65.0)) {
+            for (back in arrowBacks) {
                 val off = cur.off - back
                 if (off < 0) continue
                 val (p, brg) = pointAt(r, off)
                 lane.dirs.forEach { dir -> marks += MapBinding.LaneMark(p, brg, dir, if (anyFollow) dir == lane.follow else laneHit(dir, cur.maneuver)) }
             }
         }
-        for (back in if (paint) listOf(28.0, 65.0) else emptyList()) {
+        for (back in if (paint) arrowBacks else emptyList()) {
             val off = cur.off - back
             if (off < 0) continue
             val (p, brg) = pointAt(r, off)
@@ -10317,8 +10331,6 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // TomTom's lane section can be short, but the lanes carry on back along the approach, so the strips do not stop where the section starts
         // (only the last stretch before the junction, where the lanes really are: about 110 m on motorways, 60 m elsewhere,
         // so lanes aren't painted far back along a road that only widens at the junction)
-        val from = max(0.0, cur.off - (if (lined || aligned) 110.0 else 60.0))
-        val to = cur.off - 6.0
         val bands = ArrayList<MapBinding.LaneBand>()
         val divs = ArrayList<MapBinding.LaneEdge>()
         if (paint && to - from > 20.0) {

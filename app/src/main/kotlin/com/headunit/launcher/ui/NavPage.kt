@@ -827,50 +827,96 @@ private fun laneAngle(d: String): Float = when (d) {
 
 private fun laneMatches(dir: String, maneuver: String): Boolean = com.headunit.launcher.Lanes.fits(dir, maneuver)
 
-/** Lane guidance in the style of Google Maps: one arrow per lane, the lanes you should use in solid white and the rest dimmed, with thin dividers. */
+/**
+ * The lanes under the turn card, drawn like a short stretch of road: dashed white lines between the lanes, the lanes to be in as
+ * glowing white chips with a mint bar under them, the others just their arrows, faded. Arrows are solid, like road paint (the one
+ * you take in your lane solid, any others in it faint). [advice] ("Use the right lane") sits underneath, inside the strip.
+ */
 @Composable
-internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false) {
-    val anyFollow = sec.lanes.any { it.follow != null }
+internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false, advice: String? = null) {
     // fades and settles in once when the strip appears; nothing pulses or bounces afterwards
     val appear by androidx.compose.animation.core.animateFloatAsState(1f, androidx.compose.animation.core.tween(320), label = "laneIn")
     val grow by androidx.compose.animation.core.animateFloatAsState(if (near) 1f else 0f, androidx.compose.animation.core.tween(350), label = "laneBig")
-    val cellW = (42 + 6 * grow).dp
     val n = sec.lanes.size
-    androidx.compose.foundation.Canvas(Modifier.width(cellW * n + 16.dp).height((58 + 8 * grow).dp)) {
-        val pad = 8.dp.toPx()
-        val gap = 5.dp.toPx()
-        val cw = (size.width - 2 * pad) / n
-        val stroke = 4.2.dp.toPx() + 0.8.dp.toPx() * grow
-        val round = androidx.compose.ui.graphics.StrokeCap.Round
-        fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
-        val a = appear.coerceIn(0f, 1f)
-        val ink = Color(0xFF12303A)
-        sec.lanes.forEachIndexed { idx, lane ->
-            val x0 = pad + idx * cw
-            val cx = x0 + cw / 2
-            val active = if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) }
-            // each lane is its own rounded chip: solid white for the lane you need, a faint wash for the others
-            drawRoundRect(
-                Color.White.copy(alpha = a * (if (active) 0.96f else 0.12f)), o(x0 + gap / 2, 3.dp.toPx()),
-                androidx.compose.ui.geometry.Size(cw - gap, size.height - 6.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(13.dp.toPx()),
-            )
-            // the arrows that are not the one you need are drawn first, so the highlighted one sits on top
-            val dirs = lane.dirs.sortedBy { d -> if (if (anyFollow) d == lane.follow else laneMatches(d, maneuver)) 1 else 0 }
-            dirs.forEach { d ->
-                val hit = if (anyFollow) d == lane.follow else laneMatches(d, maneuver)
-                val col = if (active) ink.copy(alpha = a * (if (hit) 1f else 0.35f)) else Color.White.copy(alpha = a * 0.5f)
-                val baseY = size.height - 13.dp.toPx()
-                val midY = size.height * 0.52f
-                val len = (14.dp.toPx() + 2.dp.toPx() * grow)
-                drawLine(col, o(cx, baseY), o(cx, midY), stroke, round)
-                rotate(laneAngle(d), o(cx, midY)) {
-                    val tip = o(cx, midY - len)
-                    drawLine(col, o(cx, midY), tip, stroke, round)
-                    val hd = 6.5.dp.toPx()
-                    drawLine(col, tip, o(cx - hd, tip.y + hd), stroke, round)
-                    drawLine(col, tip, o(cx + hd, tip.y + hd), stroke, round)
+    val actives = remember(sec, maneuver) { BooleanArray(n) { com.headunit.launcher.Lanes.active(sec, it, maneuver) } }
+    val cellW = (46 + 4 * grow).dp
+    val mint = Color(0xFF7FFFE6)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.width(cellW * n + 12.dp).height((62 + 6 * grow).dp)) {
+            val a = appear.coerceIn(0f, 1f)
+            val pad = 6.dp.toPx()
+            val cw = (size.width - 2 * pad) / n
+            val top = 4.dp.toPx(); val bottom = size.height - 9.dp.toPx()
+            fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
+            // the tray: a little darker than the card, with a faint light top edge
+            val tray = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
+            drawRoundRect(Color.Black.copy(alpha = 0.2f * a), cornerRadius = tray)
+            drawRoundRect(Color.White.copy(alpha = 0.07f * a), cornerRadius = tray, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            // dashed lines between lanes, as painted on the road (not between two lanes that are both lit)
+            val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+            for (i in 1 until n) {
+                if (actives[i - 1] && actives[i]) continue
+                val x = pad + i * cw
+                drawLine(Color.White.copy(alpha = 0.3f * a), o(x, top + 8.dp.toPx()), o(x, bottom - 6.dp.toPx()), 2.dp.toPx(), pathEffect = dash)
+            }
+            // the lanes to be in: white chips with a soft mint halo
+            val chipR = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
+            for (i in 0 until n) if (actives[i]) {
+                val x0 = pad + i * cw + 3.dp.toPx()
+                val tl = o(x0, top); val sz = androidx.compose.ui.geometry.Size(cw - 6.dp.toPx(), bottom - top)
+                drawRoundRect(mint.copy(alpha = 0.35f * a), o(x0 - 2.dp.toPx(), top - 2.dp.toPx()), androidx.compose.ui.geometry.Size(sz.width + 4.dp.toPx(), sz.height + 4.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
+                drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White, Color(0xFFD8FFF6)), startY = top, endY = bottom), tl, sz, chipR, alpha = a)
+            }
+            // "you go here": a mint bar under each run of lit lanes
+            var run = -1
+            for (i in 0..n) {
+                val on = i < n && actives[i]
+                if (on && run < 0) run = i
+                if (!on && run >= 0) {
+                    drawLine(mint.copy(alpha = a), o(pad + run * cw + 10.dp.toPx(), size.height - 3.dp.toPx()), o(pad + i * cw - 10.dp.toPx(), size.height - 3.dp.toPx()), 4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                    run = -1
                 }
             }
+            // the arrows (the faint ones first, the one to take on top)
+            val ink = Color(0xFF0E3B40)
+            val len = 12.dp.toPx() + 1.5.dp.toPx() * grow
+            val hw = 6.5.dp.toPx(); val hh = 9.dp.toPx()
+            for (i in 0 until n) {
+                val lane = sec.lanes[i]
+                val baseY = bottom - 9.dp.toPx(); val midY = (top + bottom) / 2 + 3.dp.toPx()
+                val dirs = lane.dirs.sortedBy { d -> if (com.headunit.launcher.Lanes.hit(sec, i, d, maneuver)) 1 else 0 }
+                // the lane's arrows are set across it so the whole of them stays inside the lane (a turn arrow drawn from the middle
+                // ran out of its lane and over the line beside it): the stem moves over by half of how far they reach sideways
+                var minX = -hw / 2; var maxX = hw / 2
+                for (d in dirs) {
+                    val rad = Math.toRadians(laneAngle(d).toDouble())
+                    val reach = ((len + hh) * Math.sin(rad)).toFloat()
+                    val side = (hw * Math.abs(Math.cos(rad))).toFloat()
+                    minX = minOf(minX, reach - side); maxX = maxOf(maxX, reach + side)
+                }
+                val cx = pad + i * cw + cw / 2 - (minX + maxX) / 2
+                for (d in dirs) {
+                    val hit = com.headunit.launcher.Lanes.hit(sec, i, d, maneuver)
+                    val col = if (actives[i]) ink.copy(alpha = a * (if (hit) 1f else 0.28f)) else Color.White.copy(alpha = a * 0.45f)
+                    val w = if (actives[i] && hit) 5.dp.toPx() else 3.6.dp.toPx()
+                    drawLine(col, o(cx, baseY), o(cx, midY), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                    rotate(laneAngle(d), o(cx, midY)) {
+                        val tipY = midY - len
+                        drawLine(col, o(cx, midY), o(cx, tipY + 5.dp.toPx()), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                        // a solid, slightly rounded head, like the arrows painted on the road
+                        val head = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(cx, tipY - 2.dp.toPx()); lineTo(cx + hw, tipY + hh - 2.dp.toPx())
+                            quadraticBezierTo(cx, tipY + hh - 4.5.dp.toPx(), cx - hw, tipY + hh - 2.dp.toPx()); close()
+                        }
+                        drawPath(head, col)
+                        drawPath(head, col, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    }
+                }
+            }
+        }
+        if (!advice.isNullOrBlank()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(mint))
+            Text(advice, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
