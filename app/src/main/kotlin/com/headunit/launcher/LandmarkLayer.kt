@@ -1915,6 +1915,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * Before the frame's drawing: draws the shadow texture again if something changed, and binds it. Returns how strong the shadows are
      * this frame (0: none). [lx], [ly], [lz]: towards the light, in metres east, south and up.
      */
+    private var shPrevZoom = 0.0; private var shPrevCx = 0.0; private var shPrevCy = 0.0; private var shFastUntil = 0L
     private fun shadowPass(cx: Double, cy: Double, clat: Double, zoom: Double, tilt: Double, bearing: Double, lx0: Float, ly0: Float, lz0: Float): Float {
         // (fading in between zoom 14.4 and 14.9; below 15.1 the buildings aren't yet full height, and their shadows shrink with them)
         val zt = ((zoom - 14.4) / 0.5).coerceIn(0.0, 1.0).toFloat()
@@ -1939,6 +1940,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // (trees switched on or off: shadows drawn again. New trees come with the next redraw, as the map moves, so they don't add redraws)
         val tv = if (showTrees && dtProg != 0) 1 else -2
         if (tv != shTreeVer) { shTreeVer = tv; shDirty = true }
+        // (moving fast, like the zoom out to the route overview: the shadow picture would be drawn again nearly every frame, which made
+        // the map choppy on a slow head unit. The shadows rest until the map slows, then come back)
+        val fdz = Math.abs(zoom - shPrevZoom); val fmv = Math.hypot((cx - shPrevCx) * K, (cy - shPrevCy) * K)
+        shPrevZoom = zoom; shPrevCx = cx; shPrevCy = cy
+        if (fdz > 0.03 || fmv > R * 0.04) shFastUntil = android.os.SystemClock.uptimeMillis() + 300L
+        if (android.os.SystemClock.uptimeMillis() < shFastUntil) return 0f
         if (shDirty || shR == 0.0 || moved > shR / 4 || R > shR * 1.25 || R < shR * 0.8 || dl > 0.004 || Math.abs(tzS - shTz) > 0.05f) {
             shTz = tzS; shMx = wmx; shMy = wmy; shR = R; shK = K; shLast[0] = lx.toFloat(); shLast[1] = ly.toFloat(); shLast[2] = lz.toFloat(); shDirty = false
             // as the light sees it: from far off along its direction, looking at the area's middle, with no perspective

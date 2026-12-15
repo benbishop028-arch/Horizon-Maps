@@ -2204,7 +2204,10 @@ private fun SettingsMapPreview(engine: NavEngine, heightDp: Int) {
     }
     androidx.compose.runtime.DisposableEffect(Unit) { engine.previewInSettings(true); onDispose { engine.map.forceLight(null); PreviewLight.mode = "now"; engine.previewInSettings(false) } }
     Box(Modifier.fillMaxWidth().widthIn(max = 820.dp).height(heightDp.dp).padding(bottom = 10.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, c.line, RoundedCornerShape(20.dp))) {
-        MapHost(engine.map, Modifier.fillMaxSize(), cornerDp = 20)
+        // (the MapLibre map, as on the main screen: the main screen's map is closed while the settings are open. Not while Android
+        // Auto shows the map: only one MapLibre map can run at a time)
+        MapHost(engine.map, Modifier.fillMaxSize(), cornerDp = 20, hidden = true)
+        if (!(MapLibreTest.carWants || MapLibreTest.carShowing)) MapLibreNavMap(engine, Modifier.fillMaxSize())
         // (touches stop here: the preview only shows)
         Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
         // (the label and the Day / Night / Now tabs share one row, so a long label gives way rather than running under the tabs:
