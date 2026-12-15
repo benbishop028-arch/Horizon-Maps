@@ -559,7 +559,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Routes from one service ("mapbox" or "tomtom"). */
     private fun routesFrom(p: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
         routesFromInner(p, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
-            for (r in rs) r.from = p
+            val at = android.os.SystemClock.elapsedRealtime()
+            for (r in rs) { r.from = p; r.fetchedAtMs = at }
             if (Vehicle.lorry) for (r in rs) r.lorry = if (p == "mapbox") "partial" else "full"
         }
 

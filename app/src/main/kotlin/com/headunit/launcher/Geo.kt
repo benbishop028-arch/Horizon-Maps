@@ -57,6 +57,8 @@ class Route(
 ) {
     /** Bridge/overpass and tunnel/underpass stretches along the route (from the route provider and OpenStreetMap). */
     @Volatile var grades: List<GradeSec> = emptyList()
+    /** When the route/traffic answer was received (monotonic ms), for freshness fusion with another provider. */
+    @Volatile var fetchedAtMs: Long = 0L
     /** Live delays along the route (from TomTom's traffic data), used to work out the time left. Replaced whenever fresh traffic arrives. */
     @Volatile var delays: List<DelaySeg> = emptyList()
     /** Seconds the whole route takes with no traffic at all. */
@@ -96,7 +98,7 @@ class Route(
     /** The same route taking [secs] (no live traffic), with everything else kept. */
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
-        n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.grades = grades; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
+        n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.grades = grades; n.fetchedAtMs = fetchedAtMs; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
         return n

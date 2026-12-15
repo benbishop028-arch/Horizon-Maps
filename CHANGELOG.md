@@ -18,6 +18,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Bridges and tunnels on the route: overpasses show a pale raised deck and an up-arrow badge; tunnels and underpasses show a dark band, pale dashes and a down-arrow badge, on Mapbox, TomTom and OpenStreetMap maps
 - Tunnels: the map and cards switch to the night look automatically while you're in a tunnel (unless Day was chosen explicitly), then back to day on leaving; GPS dropouts in a tunnel also trigger it
 - Car and phone GPS together: position, speed and heading are now fused from both receivers by accuracy, age and agreement instead of picking one feed at a time, with faster stop/start detection from the car speed sensor and jump/multipath rejection
+- Day/night switch much faster: the app no longer rebuilds every map layer or reloads the Mapbox style for the night colours; route, lane, tunnel, bridge, turn-arrow and favourite colours update in place (TomTom/OSM still reload their own base style where required)
+- Traffic fusion: when both TomTom and Mapbox routes are available, delays and traffic severity are merged per route stretch by freshness and confidence, the selected provider wins while fresh, gaps are filled by the other, and stale data expires instead of sticking
+- Speed bumps and potholes: road roughness lookups now read OpenStreetMap timestamps and merge duplicates/stale entries by freshness (fresh confirmed reports win; a fresh "gone" report suppresses old ones; potholes decay faster than permanent bumps)
 
 ## 1.0.1202 — 7 Dec 2026
 

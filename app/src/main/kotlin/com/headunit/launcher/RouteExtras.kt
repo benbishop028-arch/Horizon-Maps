@@ -254,7 +254,8 @@ object RouteExtras {
         val pl = poly(line)
         val q = "[out:json][timeout:30];" +
             "(node(around:18,$pl)[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"];" +
-            "node(around:90,$pl)[\"amenity\"=\"school\"];way(around:90,$pl)[\"amenity\"=\"school\"];)->.a;.a out center tags 300;" +
+            "node(around:18,$pl)[\"hazard\"~\"^(pothole|speed_bump)$\"];node(around:18,$pl)[\"surface\"=\"potholes\"];" +
+            "node(around:90,$pl)[\"amenity\"=\"school\"];way(around:90,$pl)[\"amenity\"=\"school\"];)->.a;.a out center tags meta 300;" +
             "(node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|traffic_signals|uncontrolled|pelican|toucan|puffin|pegasus)$\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing:markings\"=\"zebra\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"];)->.c;.c out body 400;" +
             "node(around:15,$pl)[\"highway\"~\"^(stop|give_way)$\"]->.s;.s out body 300;way(bn.s)[\"highway\"]->.sw;.sw out body geom 600;" +
             "(node(around:12,$pl)[\"railway\"=\"level_crossing\"];node(around:12,$pl)[\"ford\"=\"yes\"];way(around:12,$pl)[\"ford\"=\"yes\"];)->.f;.f out center tags 200;" +
@@ -264,6 +265,8 @@ object RouteExtras {
         // search for bumps and schools can't take them down with it, GitHub #135)
         val els = Overpass.query(q, 12000, 40000, 3)
         val pois = ArrayList<RoutePoi>()
+        val hazardObs = ArrayList<HazardObs>()
+        val nowMs = System.currentTimeMillis()
         // (crossings come from their own set, so they never crowd out the bumps and schools)
         val nodes = HashMap<Long, LL>()
         val rels = ArrayList<JSONObject>()
@@ -295,10 +298,23 @@ object RouteExtras {
                         val crossing = if (isZebra(t)) "zebra" else t.optString("crossing").ifBlank { markings }
                         pois += RoutePoi("crossing", crossing, pos)
                     }
-                    else if (t.has("traffic_calming")) pois += RoutePoi("bump", t.optString("traffic_calming"), pos)
+                    else if (t.has("traffic_calming") || t.optString("hazard").lowercase().contains("speed_bump")) {
+                        // (a bump is built into the road: when it was last edited on the map says nothing about whether it's still
+                        // there, and counting that as its age dropped every bump not touched for two or three years)
+                        hazardObs += HazardObs("bump", pos.lat, pos.lon, "osm", nowMs)
+                    }
+                    else if (t.optString("hazard").lowercase().contains("pothole") || t.optString("surface").equals("potholes", true)) {
+                        val ts = try { java.time.Instant.parse(e.optString("timestamp")).toEpochMilli() } catch (x: Exception) { nowMs }
+                        hazardObs += HazardObs("pothole", pos.lat, pos.lon, "osm", ts)
+                    }
                     else if (t.optString("amenity") == "school") pois += RoutePoi("school", t.optString("name").ifBlank { "School" }, pos)
                 }
             }
+        }
+        // Freshness-weighted merge (duplicates, stale entries and pothole/bump overlap handled in one place)
+        for (h in RoadFusion.fuseHazards(hazardObs, nowMs, "osm")) {
+            // potholes use the existing road-roughness warning slot until a separate pothole warning is added
+            pois += RoutePoi("bump", if (h.kind == "pothole") "pothole" else "bump", LL(h.lat, h.lon))
         }
         // #280: missing or malformed road geometry is not evidence that a sign controls this route.
         for ((id, pos, t) in signs) if (try { stopForRoute(id, pos, t, signWays, line) } catch (x: Exception) { false }) {

@@ -518,8 +518,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // Horizon at night: the buildings their own colour (below). Back to day, Mapbox's own building colours return; a colour once
         // given can't be taken back while the map is showing, so the map is loaded again (only at that switch, once or twice a day)
         if (horizonNightBuildings()) { setBase("colorBuildings", Value.valueOf(nightBuildings())); setBase("colorLand", Value.valueOf(hzLand())); buildingsTinted = true }
-        else if (buildingsTinted) { buildingsTinted = false; if (isMapboxStyle(wantedStyle)) { loadedStyle = null; setStyleUrl(baseStyle()) } }
-        applyLights()
+        else if (buildingsTinted) {
+            buildingsTinted = false
+            // restore the day colours in place (no style reload: that reloaded every tile and texture on the phone). Only when they
+            // were read from the map by day: started at night, they're unknown, and a guess left the wrong colours all day, so the
+            // map is loaded again then, as before (once)
+            val bld = dayBuildingsColor; val land = dayLandColor
+            if (bld != null && land != null) { setBase("colorBuildings", Value.valueOf(bld)); setBase("colorLand", Value.valueOf(land)) }
+            else if (isMapboxStyle(wantedStyle)) { loadedStyle = null; setStyleUrl(baseStyle()) }
+        }
+        applyLights(allowReload = false)
         applyCustom()
         // the hill shading has its own day and night shades
         if (hillsOn) style?.let { installHills(it) }
@@ -687,11 +695,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
-    private fun applyLights() {
+    private fun applyLights(allowReload: Boolean = true) {
         val want = wantedLights()
         if (want == null) {
             if (lightsApplied != null) {
                 lightsApplied = null
+                // in-place day/night switches must not reload the map: use an equivalent built-in light instead
+                if (!allowReload) {
+                    val fallback = if (lightPreset == "night" || lightPreset == "dusk") lightJson("#B4BCE6", 0.12, "#D2DCFF", 0.04, 200.0, 20.0, false, 0.0)
+                        else lightJson("#FFFFFF", 0.8, "#FFFFFF", 0.2, 210.0, 40.0, true, 0.3)
+                    try { style?.let { st -> Value.fromJson(fallback).value?.let { st.setStyleLights(it); lightsApplied = fallback } } } catch (e: Throwable) { }
+                    return
+                }
                 // (unless the map is already being loaded again, for the Horizon colours)
                 if (loadedStyle != null && isMapboxStyle(wantedStyle)) { loadedStyle = null; setStyleUrl(baseStyle()); return }
             }
@@ -733,6 +748,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return mix(land, if (twilight()) 0xF7F2FF else 0xEEF4FF, 0.15 + 0.85 * hzBld / 100.0)
     }
     private var buildingsTinted = false
+    private var dayLandColor: String? = null
+    private var dayBuildingsColor: String? = null
     /** The buildings at night: the Horizon map colours' pale slate, or in the Horizon app theme warm brown, as Mapbox's demo has them. */
     private fun nightBuildings(): String = if (richRoute) "#9C7B63" else hzBuildings()
 
@@ -743,6 +760,61 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      *  night (the screen's own night dimming still applies). */
     private fun satLight(p: String): String = if (satellite && p == "night") "day"
         else if (p == "night" && hzFamily() && hzLight == "dusk") "dusk" else p
+
+    private fun laneFillColor(night: Boolean): Expression {
+        val onCol = if (night) "#2FC9B8" else "#1FB5A8"
+        val offCol = if (night) "#262C38" else "#AEB6C4"
+        val on = Expression.eq(Expression.get("on"), lit(1))
+        return Expression.switchCase(on, col(onCol), col(offCol))
+    }
+
+    /** Fast in-place day/night repaint of the app's own layers (no removing/rebuilding all layers). */
+    private fun applyNightLook() {
+        val st = style ?: return
+        val im = theme == "immersive"; val day = !nightStyle
+        try {
+            for (id in listOf("dl-route-line", "dl-route-glow", "dl-route-xray"))
+                if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-color", sevColor(im, day))
+            if (st.styleLayerExists("dl-route-casing")) {
+                st.setStyleLayerProperty("dl-route-casing", "line-color", Value.valueOf(
+                    if (richRoute && customRouteCol() == null) routeCaseRich(day)
+                    else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
+                st.setStyleLayerProperty("dl-route-casing", "line-opacity", Value.valueOf(if (day) 1.0 else if (im) 0.95 else 0.92))
+            }
+            fun prop(id: String, key: String, v: Any) {
+                if (!st.styleLayerExists(id)) return
+                val value = when (v) {
+                    is String -> Value.valueOf(v)
+                    is Boolean -> Value.valueOf(v)
+                    is Double -> Value.valueOf(v)
+                    is Int -> Value.valueOf(v.toDouble())
+                    is Long -> Value.valueOf(v)
+                    else -> Value.valueOf(v.toString())
+                }
+                st.setStyleLayerProperty(id, key, value)
+            }
+            prop("dl-route-shadow", "line-opacity", if (day) 0.22 else 0.35)
+            prop("dl-tunnel-band", "line-color", if (day) "#4B5568" else "#05070F")
+            prop("dl-tunnel-band", "line-opacity", if (day) 0.38 else 0.55)
+            prop("dl-bridge-deck", "line-color", if (day) "#FFFFFF" else "#C4D0FF")
+            prop("dl-bridge-deck", "line-opacity", if (day) 0.55 else 0.32)
+            prop("dl-tunnel-dash", "line-color", if (day) "#EEF2F7" else "#2B3150")
+            prop("dl-avg-band", "line-opacity", if (nightStyle) 0.30 else 0.38)
+            if (st.styleLayerExists("dl-lane-fill")) st.setStyleLayerProperty("dl-lane-fill", "fill-color", laneFillColor(nightStyle))
+            prop("dl-turn-soft", "visibility", if (day) "visible" else "none")
+            prop("dl-turn-head", "icon-image", if (day) "dl-turn-head-img-d" else "dl-turn-head-img-n")
+            // street lamps: lit, with their pools of light, at night only (these were left as they were at the last full redraw)
+            val lit = litNight
+            prop("dl-lamp-pool", "visibility", if (lit) "visible" else "none")
+            prop("dl-lamp-post", "model-emissive-strength", if (lit) 0.3 else 0.0)
+            prop("dl-lamp-light", "model-emissive-strength", if (lit) 1.0 else 0.15)
+            Sky.atmosphere(st, skyCode, nightStyle, daylightOutside)
+            if (hillsOn) installHills(st)
+            lightsApplied = null
+            applyLights(allowReload = false)
+            pushFavs()
+        } catch (e: Throwable) { android.util.Log.w("MapBinding", "night look", e) }
+    }
 
     /** One of Standard's settings (only once a style is showing; they're also written into the style when it loads). */
     private fun setBase(key: String, v: Value) {
@@ -810,6 +882,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mbMap.loadStyle(if (standard) wrapperJson(url) else url) { st ->
                 if (token != styleToken) return@loadStyle
                 style = st
+                try {
+                    if (!buildingsTinted) {
+                        (st.getStyleImportConfigProperty(BASE, "colorLand").value?.value?.contents as? String)?.takeIf { it.startsWith("#") }?.let { dayLandColor = it }
+                        (st.getStyleImportConfigProperty(BASE, "colorBuildings").value?.value?.contents as? String)?.takeIf { it.startsWith("#") }?.let { dayBuildingsColor = it }
+                    }
+                } catch (e: Throwable) { }
                 if (url.contains("/assets/styles/")) { ttFieldOrig.clear(); ttFillOrig.clear(); tomTomLabels(st, L.locale) }
                 try { install(st) } catch (e: Throwable) { android.util.Log.w("MapBinding", "install failed", e) }
                 onStyleLoaded?.invoke()
@@ -1199,7 +1277,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         set(v) {
             if (field == v) return
             field = v
-            main0.post { reinstall() }
+            main0.post { applyNightLook() }
         }
 
     /**
@@ -2369,9 +2447,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addS(st, GeoJsonSource.Builder("dl-lamps").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-lamp-pools").featureCollection(empty()).build())
         // at night, a soft warm pool of light on the road under each lamp (about 9 m across, growing with the map as you zoom)
-        if (night) addL(st, CircleLayer("dl-lamp-pool", "dl-lamp-pools").inSlot(MID)
+        // (always added, hidden by day, so the quick day / night switch only has to show or hide it: see applyNightLook)
+        addL(st, CircleLayer("dl-lamp-pool", "dl-lamp-pools").inSlot(MID)
             .circleRadius(zoomed(2.0, 15 to 5.5, 22 to 5.5 * 128)).circleBlur(1.0).circleColor("#FFD9A0").circleOpacity(0.38)
-            .circlePitchAlignment(CirclePitchAlignment.MAP).circlePitchScale(CirclePitchScale.MAP).circleEmissiveStrength(1.0).minZoom(15.0))
+            .circlePitchAlignment(CirclePitchAlignment.MAP).circlePitchScale(CirclePitchScale.MAP).circleEmissiveStrength(1.0).minZoom(15.0)
+            .visibility(vis(night)))
         // the lamp post itself, and its lamp (lit up at night)
         addL(st, Furniture.layer("dl-lamp-post", "dl-lamps", Furniture.LAMP, if (night) 0.3 else 0.0, 15.0, lampSize()).inSlot(MID))
         addL(st, Furniture.layer("dl-lamp-light", "dl-lamps", Furniture.LAMP_LENS, if (night) 1.0 else 0.15, 15.0, lampSize()).inSlot(MID))
@@ -2394,7 +2474,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val again = force || lampRoadsNew || last == null || Geo.dist(last, c) > 120.0
         if (!again || now - lampsAt < 1200L) return
         lampsBusy = true; lampsAt = now; lampsCentre = c; lampRoadsNew = false
-        val roads = lampRoads; val gap = lampGap; val night = litNight
+        val roads = lampRoads; val gap = lampGap
         try {
             lampExec.execute {
                 try {
@@ -2406,7 +2486,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         if (destroyed) return@post
                         if (wantLamps) {
                             src("dl-lamps")?.featureCollection(FeatureCollection.fromFeatures(posts))
-                            if (night) src("dl-lamp-pools")?.featureCollection(FeatureCollection.fromFeatures(pools))
+                            src("dl-lamp-pools")?.featureCollection(FeatureCollection.fromFeatures(pools))
                         }
                         if (wantLights) {
                             src("dl-signals-near")?.featureCollection(FeatureCollection.fromFeatures(lights))
@@ -3214,14 +3294,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, ln("dl-done-casing", "dl-done").lineColor(if (im) "#B4B9CE" else "#C3C8D8").lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(0.9).lineCap(LineCap.BUTT), labelBelow)
         addL(st, ln("dl-done-line", "dl-done").lineColor(if (im) "#7E849F" else "#8C92AC").lineWidth(routeW(if (im) 1.0f else 0.85f)).lineCap(LineCap.BUTT), labelBelow)
         // lane ribbons: the lane you need is a solid teal ribbon that fades away into the distance, the others are quiet road-coloured strips
-        val night = nightStyle
-        val onCol = if (night) "#2FC9B8" else "#1FB5A8"
-        // the lanes not to use: a darker road-surface strip with clear white lines, so they stand out from the map's road under them
-        // (they used to be close to the road's own colour and faded into it)
-        val offCol = if (night) "#262C38" else "#AEB6C4"
         val isOn = Expression.eq(Expression.get("on"), lit(1))
         addL(st, FillLayer("dl-lane-fill", "dl-lane-bands").inSlot(MID)
-            .fillColor(Expression.switchCase(isOn, col(onCol), col(offCol)))
+            .fillColor(laneFillColor(nightStyle))
             .fillOpacity(Expression.product(Expression.toNumber(Expression.get("a")), Expression.switchCase(isOn, lit(0.95), lit(0.9))))
             .fillEmissiveStrength(1.0).minZoom(15.5), labelBelow)
         val lineCol = "#FFFFFF"
@@ -3241,12 +3316,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (on == 1) lanesOnLayer = l
         }
         // Keep the entire turn arrow above the route x-ray (in Standard's top slot) and lane overlays; classic uses insertion order.
-        if (dayLook) addL(st, ln("dl-turn-soft", "dl-turn", TOP).lineColor("#16467A").lineWidth(routeW(1.62f)).lineBlur(routeW(0.3f)).lineOpacity(0.35).minZoom(13.0))
+        addL(st, ln("dl-turn-soft", "dl-turn", TOP).lineColor("#16467A").lineWidth(routeW(1.62f)).lineBlur(routeW(0.3f)).lineOpacity(0.35).minZoom(13.0).visibility(vis(dayLook)))
         addL(st, ln("dl-turn-case", "dl-turn", TOP).lineColor("#16467A").lineWidth(routeW(1.28f)).minZoom(13.0))
         addL(st, ln("dl-turn-line", "dl-turn", TOP).lineColor("#FFFFFF").lineWidth(routeW(1.08f)).minZoom(13.0))
-        addImg(st, "dl-turn-head-img", turnHeadBitmap(dayLook))
+        addImg(st, "dl-turn-head-img-d", turnHeadBitmap(true)); addImg(st, "dl-turn-head-img-n", turnHeadBitmap(false))
         addL(st, SymbolLayer("dl-turn-head", "dl-turn-head").inSlot(TOP)
-            .iconImage("dl-turn-head-img").iconRotate(Expression.get("b"))
+            .iconImage(if (dayLook) "dl-turn-head-img-d" else "dl-turn-head-img-n").iconRotate(Expression.get("b"))
             .iconRotationAlignment(IconRotationAlignment.MAP).iconPitchAlignment(IconPitchAlignment.MAP)
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             // the head's base sits exactly on the end of the shaft, and grows with the zoom the same way the line does

@@ -343,6 +343,50 @@ internal object RoadData {
         for (g in other.grades) mapSection(target, other, g.off, g.end)?.let { incoming += it.copy(kind = g.kind) }
         mergeGrades(target, incoming)
         syncTunnels(target)
+        mergeTraffic(target, other)
+    }
+
+    /** Fuses traffic delays/severity from both providers, keeping fresh data and preferring the selected route provider. */
+    private fun mergeTraffic(target: Route, other: Route) {
+        if (target.fetchedAtMs <= 0L || other.fetchedAtMs <= 0L) return
+        if (target.delays.isEmpty() && other.delays.isEmpty()) return
+        val now = maxOf(target.fetchedAtMs, other.fetchedAtMs)
+        val obs = ArrayList<TrafficObs>()
+        fun add(r: Route) {
+            val src = r.from.ifBlank { "route" }
+            val t = r.fetchedAtMs
+            for (d in r.delays) {
+                if (d.end <= d.off) continue
+                val sev = if (r.sev.isNotEmpty()) {
+                    var mx = 0
+                    val i0 = r.cum.indexOfFirst { it >= d.off }.let { if (it < 0) r.sev.size else it }
+                    val i1 = r.cum.indexOfFirst { it >= d.end }.let { if (it < 0) r.sev.size else it }
+                    for (i in i0 until minOf(i1, r.sev.size)) if (r.sev[i] > mx) mx = r.sev[i]
+                    mx
+                } else 1
+                if (r === target) obs += TrafficObs(d.off, d.end, sev, d.secs, src, t)
+                else mapSection(target, other, d.off, d.end)?.let { mapped ->
+                    obs += TrafficObs(mapped.off, mapped.end, sev, d.secs, src, t)
+                }
+            }
+        }
+        add(target); add(other)
+        if (obs.isEmpty()) return
+        val fused = RoadFusion.fuseTraffic(obs, now, target.from)
+        val delays = ArrayList<DelaySeg>()
+        val sevNew = target.sev.copyOf()
+        for (p in fused) {
+            // (short pieces carry only a little of a jam's delay now it's shared out by length: dropping those under 5 s lost some)
+            if (p.delaySec >= 0.5) delays += DelaySeg(p.start, p.end, p.delaySec)
+            if (p.severity > 0 && sevNew.isNotEmpty()) {
+                for (i in sevNew.indices) {
+                    val mid = (target.cum[i] + target.cum[i + 1]) / 2.0
+                    if (mid >= p.start && mid <= p.end && p.severity > sevNew[i]) sevNew[i] = p.severity
+                }
+            }
+        }
+        target.delays = delays.sortedBy { it.off }
+        for (i in sevNew.indices) target.sev[i] = sevNew[i]
     }
 
     /** The GradeSec under [off], or null. */
