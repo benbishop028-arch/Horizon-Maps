@@ -43,6 +43,14 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     @Volatile private var tileUrl: String? = null
     @Volatile private var tileJsonTried = 0L
     private val failedAt = ConcurrentHashMap<String, Long>()
+    /** Tries that failed in a row, per tile: the wait before the next try grows with them (10 s, 20 s, 40 s, then a minute). */
+    private val failures = ConcurrentHashMap<String, Int>()
+    private fun waitAfter(key: String): Long = Math.min(60_000L, 10_000L shl Math.min(3, ((failures[key] ?: 1) - 1).coerceAtLeast(0)))
+    private val retry = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "buildings-retry").apply { isDaemon = true } }
+    @Volatile private var retryPending = false
+    /** Where the camera is, in tiles: the tiles nearest it are made first (the ones round the car, not the middle of the square). */
+    @Volatile private var focusX = 0.0
+    @Volatile private var focusY = 0.0
 
     private val work = Executors.newSingleThreadExecutor { r -> Thread(r, "buildings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "buildings-net").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
@@ -81,6 +89,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         while (x1 - x0 >= side) { if (fx - x0 > x1 + 1 - fx) x0++ else x1-- }
         while (y1 - y0 >= side) { if (fy - y0 > y1 + 1 - fy) y0++ else y1-- }
         val w = intArrayOf(x0, y0, x1, y1)
+        if (!far) { focusX = tileX(lon); focusY = tileY(lat) } else { focusX = fx; focusY = fy }
         val old = wanted
         if (old != null && old.contentEquals(w)) return
         wanted = w
@@ -109,7 +118,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         val c = coveredT
         fun keep(t: Tile) = (t.x in w[0]..w[2] && t.y in w[1]..w[3]) || (c != null && t.x in c[0]..c[2] && t.y in c[1]..c[3])
         for (t in tiles.values) if (!keep(t)) { t.dead = true; tiles.remove(t.key); gone.add(t) }
-        val cx = (w[0] + w[2]) / 2.0; val cy = (w[1] + w[3]) / 2.0
+        val cx = focusX - 0.5; val cy = focusY - 0.5
         val need = ArrayList<Tile>()
         for (x in w[0]..w[2]) for (y in w[1]..w[3]) {
             val t = tiles.getOrPut("$Z/$x/$y") { Tile(x, y, "$Z/$x/$y", tileLat(y + 0.5), tileLon(x + 0.5), tileLon(x.toDouble()), tileLat(y + 1.0), tileLon(x + 1.0), tileLat(y.toDouble())) }
@@ -118,6 +127,13 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         need.sortBy { (it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy) }
         for (t in need) make(t)
         checkCovered()
+    }
+
+    private fun retryLater(ms: Long) {
+        if (retryPending) return
+        retryPending = true
+        try { retry.schedule({ retryPending = false; work.execute { refresh() } }, ms + 200L, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        catch (e: Throwable) { retryPending = false }
     }
 
     private fun checkCovered() {
@@ -139,7 +155,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         if (f.length() > 0) { buildFrom(t, f); return }
         // (in Offline mode nothing is fetched: the downloaded area's map is read instead)
         val url = if (Net.offline) null else url()
-        if ((failedAt[t.key] ?: 0L) + 60_000L > System.currentTimeMillis()) return
+        val due = (failedAt[t.key] ?: 0L) + waitAfter(t.key) - System.currentTimeMillis()
+        if (due > 0L) { retryLater(due); return }
         t.busy = true
         net.execute {
             var ok = false
@@ -153,7 +170,10 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             } catch (e: Throwable) { note = "fetch: ${e.javaClass.simpleName} ${e.message?.take(40) ?: ""}" }
             // no signal: the same tile from the downloaded area, where it covers this one (the pack's map has the same buildings)
             if (!ok) try { OfflineServer.packTile(context, Z, t.x, t.y)?.takeIf { it.isNotEmpty() }?.let { keep(it); ok = true } } catch (e: Throwable) { }
-            if (!ok) failedAt[t.key] = System.currentTimeMillis()
+            // (a failed tile is tried again on its own a little later: before, it waited until the map moved on to a new square of tiles,
+            // which on mobile data while driving could leave the houses missing for minutes, with only the bigger distant ones showing)
+            if (!ok) { failures[t.key] = (failures[t.key] ?: 0) + 1; failedAt[t.key] = System.currentTimeMillis(); retryLater(waitAfter(t.key)) }
+            else { failures.remove(t.key); failedAt.remove(t.key) }
             work.execute { t.busy = false; if (ok && !t.dead) buildFrom(t, f); prune() }
         }
     }
