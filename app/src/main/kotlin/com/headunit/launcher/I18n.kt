@@ -834,6 +834,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nLightSize.rows(code))
         for (code in m.keys) addOwn(m, code, I18nImportFolder.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRedLight.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nLevels.rows(code))
         for (code in m.keys) addOwn(m, code, I18nDusk.rows(code))
         for (code in m.keys) addOwn(m, code, I18nLimitSource.rows(code))
         for (code in m.keys) addOwn(m, code, I18nWalkThen.rows(code))

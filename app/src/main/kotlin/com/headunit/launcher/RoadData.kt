@@ -254,6 +254,11 @@ internal object RoadData {
         if (ways.isEmpty()) return false
         val incoming = ArrayList<GradeSec>()
         val grid = SegGrid(r)
+        // (all of them, beside the route too: a flyover rising beside your road is how a split between levels is told)
+        r.levelRoads = ways.mapNotNull { w ->
+            val kind = gradeFromTags(w.tags) ?: return@mapNotNull null
+            Levels.Road(w.g, Levels.levelOf(kind == OVERPASS, kind == UNDERPASS, w.tags.optString("layer").trim().toIntOrNull()))
+        }
         for (w in ways) {
             val kind = gradeFromTags(w.tags) ?: continue
             waySection(r, w, kind, grid = grid)?.let { incoming += it }

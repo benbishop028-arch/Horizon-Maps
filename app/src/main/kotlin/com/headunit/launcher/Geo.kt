@@ -58,6 +58,8 @@ class Route(
 ) {
     /** Bridge/overpass and tunnel/underpass stretches along the route (from the route provider and OpenStreetMap). */
     @Volatile var grades: List<GradeSec> = emptyList()
+    /** OpenStreetMap's bridges and tunnels along and beside the route, with their levels: the backup for which level to take at a split. */
+    @Volatile internal var levelRoads: List<Levels.Road> = emptyList()
     /** When the route/traffic answer was received (monotonic ms), for freshness fusion with another provider. */
     @Volatile var fetchedAtMs: Long = 0L
     /** Traffic delay actually represented by the route's delay stretches (fused data safe for cards/ETA). */
@@ -109,7 +111,7 @@ class Route(
     /** The same route taking [secs] (no live traffic), with everything else kept. */
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
-        n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.grades = grades; n.fetchedAtMs = fetchedAtMs; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
+        n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.grades = grades; n.levelRoads = levelRoads; n.fetchedAtMs = fetchedAtMs; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
         return n
@@ -143,6 +145,12 @@ object Geo {
         val dLon = rad(b.lon - a.lon)
         val x = sin(dLat / 2).pow(2) + cos(rad(a.lat)) * cos(rad(b.lat)) * sin(dLon / 2).pow(2)
         return 2 * r * asin(sqrt(x))
+    }
+
+    /** The point [d] metres from [p] heading [brg] degrees (short distances). */
+    fun offset(p: LL, brg: Double, d: Double): LL {
+        val rad = Math.toRadians(brg)
+        return LL(p.lat + d * Math.cos(rad) / 111320.0, p.lon + d * Math.sin(rad) / (111320.0 * Math.cos(Math.toRadians(p.lat)).coerceAtLeast(0.2)))
     }
 
     fun bearing(a: LL, b: LL): Double {

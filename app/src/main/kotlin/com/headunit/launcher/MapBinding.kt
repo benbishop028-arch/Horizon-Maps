@@ -1721,6 +1721,125 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
+    // ---- flyovers: which level to take where the road splits (Levels) ----
+
+    /**
+     * The roads the map has drawn round [pts] (the route ahead), with their levels, from the map's own data: TomTom's map (bridge,
+     * tunnel, z_level) or Mapbox's (structure, layer). Nothing is fetched: it's what's already on screen. [done] gets null when that
+     * stretch isn't on screen or the map didn't answer in time.
+     */
+    internal fun queryRoads(pts: List<LL>, done: (List<Levels.Road>?) -> Unit) {
+        main0.post {
+            if (style == null) { done(null); return@post }
+            val w = mapView.width.toDouble(); val h = mapView.height.toDouble()
+            var l = w; var t = h; var r = 0.0; var b = 0.0; var any = false
+            for (p in pts) {
+                val sc = try { mbMap.pixelForCoordinate(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { continue }
+                if (sc.x < 0.0 || sc.y < 0.0 || sc.x > w || sc.y > h) continue
+                any = true; l = minOf(l, sc.x); t = minOf(t, sc.y); r = maxOf(r, sc.x); b = maxOf(b, sc.y)
+            }
+            if (!any) { done(null); return@post }
+            l = (l - 90.0).coerceAtLeast(0.0); t = (t - 90.0).coerceAtLeast(0.0); r = (r + 90.0).coerceAtMost(w); b = (b + 90.0).coerceAtMost(h)
+            if (r - l < 20.0 || b - t < 20.0) { done(null); return@post }
+            var finished = false
+            fun finish(x: List<Levels.Road>?) { if (finished) return; finished = true; try { done(x) } catch (e: Throwable) { } }
+            // (only the map's road layers, found once per map style: asking every layer, buildings and labels too, is slow on a head
+            // unit. Mapbox's own map keeps its roads inside an imported style, which can't be listed: all layers are asked there)
+            val st0 = style
+            if (roadLayersFor !== st0) {
+                roadLayersFor = st0
+                roadLayers = try {
+                    st0?.styleLayers?.map { it.id }?.filter { id ->
+                        val sl = try { st0.getStyleLayerProperty(id, "source-layer").value.contents as? String } catch (e: Throwable) { null }
+                        sl == "road" || sl == "roads"
+                    }?.takeIf { it.isNotEmpty() }
+                } catch (e: Throwable) { null }
+            }
+            val c = try {
+                mbMap.queryRenderedFeatures(RenderedQueryGeometry(ScreenBox(ScreenCoordinate(l, t), ScreenCoordinate(r, b))), RenderedQueryOptions(roadLayers, null)) { res ->
+                    // (read off the main thread: there can be a few hundred road pieces)
+                    val list = try { res.value } catch (e: Throwable) { null }
+                    Thread {
+                        val roads = try { list?.let { roadsOf(it) } } catch (e: Throwable) { null }
+                        main0.post { finish(roads) }
+                    }.apply { priority = Thread.MIN_PRIORITY }.start()
+                }
+            } catch (e: Throwable) { finish(null); return@post }
+            main0.postDelayed({ if (!finished) { try { c.cancel() } catch (e: Throwable) { }; finish(null) } }, 4000L)
+        }
+    }
+
+    private var roadLayersFor: Any? = null
+    private var roadLayers: List<String>? = null
+
+    private fun roadsOf(list: List<com.mapbox.maps.QueriedRenderedFeature>): List<Levels.Road> {
+        val out = ArrayList<Levels.Road>()
+        val seen = HashSet<String>()
+        fun str(o: com.google.gson.JsonObject, k: String): String = try { o.get(k)?.takeIf { !it.isJsonNull }?.asString ?: "" } catch (e: Throwable) { "" }
+        for (q in list) {
+            val qf = q.queriedFeature
+            val sl = qf.sourceLayer ?: continue
+            val f = qf.feature
+            val pr = f.properties() ?: continue
+            val (cls, lvl) = when (sl) {
+                // Mapbox's map
+                "road" -> str(pr, "class") to Levels.levelOf(str(pr, "structure") == "bridge", str(pr, "structure") == "tunnel", str(pr, "layer").toIntOrNull())
+                // TomTom's map
+                "roads" -> str(pr, "category") to Levels.levelOf(str(pr, "bridge") == "true", str(pr, "tunnel") == "true", str(pr, "z_level").toIntOrNull())
+                else -> continue
+            }
+            if (!Levels.drivable(cls)) continue
+            val lines: List<List<Point>> = when (val g = f.geometry()) {
+                is LineString -> listOf(g.coordinates())
+                is com.mapbox.geojson.MultiLineString -> g.coordinates()
+                else -> continue
+            }
+            for (ln in lines) {
+                if (ln.size < 2) continue
+                // (the same road comes back once per layer drawing it: casing, fill...)
+                val key = "$lvl|${ln.first().longitude()},${ln.first().latitude()}|${ln.last().longitude()},${ln.last().latitude()}"
+                if (!seen.add(key)) continue
+                out += Levels.Road(ln.map { LL(it.latitude(), it.longitude()) }, lvl)
+            }
+        }
+        return out
+    }
+
+    private var deckFc: FeatureCollection = FeatureCollection.fromFeatures(emptyList())
+
+    /**
+     * The flyover at the next split, drawn raised in 3D: [pts] its line with the height of each point above the ground (m).
+     * [mine]: it's your road (your route colour, solid), else grey and see-through so your route shows underneath. Empty hides it.
+     */
+    fun setDeck(pts: List<Pair<LL, Double>>, mine: Boolean) {
+        val fs = ArrayList<Feature>()
+        val half = 4.0
+        for (i in 0 until pts.size - 1) {
+            val (a, ha) = pts[i]; val (b, hb) = pts[i + 1]
+            val h = (ha + hb) / 2.0
+            if (h < 0.5) continue
+            val brg = Geo.bearing(a, b)
+            fun side(p: LL, d: Double) = Geo.offset(p, brg + 90.0, d)
+            val ring = listOf(side(a, -half), side(b, -half), side(b, half), side(a, half), side(a, -half)).map { Point.fromLngLat(it.lon, it.lat) }
+            val f = Feature.fromGeometry(com.mapbox.geojson.Polygon.fromLngLats(listOf(ring)))
+            f.addNumberProperty("b", (h - 1.2).coerceAtLeast(0.0)); f.addNumberProperty("h", h); f.addNumberProperty("m", if (mine) 1 else 0)
+            fs += f
+            // a pillar every few pieces, under the raised part
+            if (i % 3 == 1 && h > 2.5) {
+                val c = LL((a.lat + b.lat) / 2, (a.lon + b.lon) / 2)
+                val sq = listOf(Geo.offset(Geo.offset(c, brg, -0.9), brg + 90.0, -0.9), Geo.offset(Geo.offset(c, brg, 0.9), brg + 90.0, -0.9),
+                    Geo.offset(Geo.offset(c, brg, 0.9), brg + 90.0, 0.9), Geo.offset(Geo.offset(c, brg, -0.9), brg + 90.0, 0.9))
+                val pf = Feature.fromGeometry(com.mapbox.geojson.Polygon.fromLngLats(listOf((sq + sq.first()).map { Point.fromLngLat(it.lon, it.lat) })))
+                pf.addNumberProperty("b", 0.0); pf.addNumberProperty("h", h - 1.2); pf.addNumberProperty("m", 2)
+                fs += pf
+            }
+        }
+        main0.post {
+            deckFc = FeatureCollection.fromFeatures(fs)
+            try { src("dl-deck")?.featureCollection(deckFc) } catch (e: Throwable) { }
+        }
+    }
+
     /** Small up/down markers at the middle of each bridge or tunnel stretch. */
     fun setGradeMarks(marks: List<Pair<LL, Boolean>>) {
         main0.post {
@@ -3304,6 +3423,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the part of the route you have already driven turns grey, drawn over the blue
         addL(st, ln("dl-done-casing", "dl-done").lineColor(if (im) "#B4B9CE" else "#C3C8D8").lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(0.9).lineCap(LineCap.BUTT), labelBelow)
         addL(st, ln("dl-done-line", "dl-done").lineColor(if (im) "#7E849F" else "#8C92AC").lineWidth(routeW(if (im) 1.0f else 0.85f)).lineCap(LineCap.BUTT), labelBelow)
+        // the flyover at the next split, raised in 3D: yours solid in the route colour, another see-through grey, and pillars
+        addS(st, GeoJsonSource.Builder("dl-deck").featureCollection(deckFc).build())
+        for ((id, m, col, op) in listOf(
+            Quad("dl-deck-pillars", 2, if (dayLook) "#9AA3AB" else "#5A6470", 0.9),
+            Quad("dl-deck-other", 0, if (dayLook) "#A9B2BC" else "#6B7684", 0.45),
+            Quad("dl-deck-mine", 1, customRouteCol() ?: "#3D7CF0", 0.95),
+        )) addL(st, FillExtrusionLayer(id, "dl-deck").filter(Expression.eq(Expression.get("m"), lit(m)))
+            .fillExtrusionColor(col).fillExtrusionOpacity(op)
+            .fillExtrusionBase(Expression.get("b")).fillExtrusionHeight(Expression.get("h"))
+            .fillExtrusionEmissiveStrength(0.6).minZoom(14.0), labelBelow)
         // lane ribbons: the lane you need is a solid teal ribbon that fades away into the distance, the others are quiet road-coloured strips
         val isOn = Expression.eq(Expression.get("on"), lit(1))
         addL(st, FillLayer("dl-lane-fill", "dl-lane-bands").inSlot(MID)
@@ -6915,3 +7044,5 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
 /** The fonts offered for the map's lettering: wider and heavier than Mapbox's narrow DIN Pro, all with the weights the map uses. */
 internal val MAP_FONTS = listOf("Roboto", "Open Sans", "Inter", "Lato", "Montserrat")
+
+private data class Quad(val id: String, val m: Int, val col: String, val op: Double)

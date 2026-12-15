@@ -2245,6 +2245,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try { append(SessionWatch.report(ctx)) } catch (e: Exception) { }
             if (laneDiag.isNotBlank()) appendLine(laneDiag)
             if (laneNote.isNotBlank()) appendLine(laneNote)
+            if (levelNote.isNotBlank()) appendLine(levelNote)
             if (rbNote.isNotBlank()) appendLine(rbNote)
             if (prefs.mapSource() == "tomtom" && map.tomTomLayers.isNotBlank()) appendLine(map.tomTomLayers)
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
@@ -8383,6 +8384,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             }
             val laneSec = realSec ?: pass
+            // a flyover (or underpass) and the road beside it coming up: which level to take, and on which side
+            try { checkLevels(r, progress, fastRoad) } catch (e: Exception) { android.util.Log.w("NavEngine", "levels", e) }
+            val lvl = levelNext?.takeIf { !arriving && it.off - progress in -20.0..(if (fastRoad) 1100.0 else 700.0) }
+            // (said with this turn when it's the same split; otherwise on its own)
+            val lvTied = lvl != null && abs(lvl.off - cur.off) < 80.0
+            val lvSpoken = lvl?.let { Levels.spoken(it.kind, it.left) }
+            if (lvl != null && !lvTied && lvSpoken != null) {
+                val dl = lvl.off - progress
+                val key = "${System.identityHashCode(r)}|${lvl.off.toInt()}"
+                if (dl in (if (fastRoad) 300.0..800.0 else 150.0..450.0) && levelSaid.add("$key a")) speak(L.t("In {0}, {1}", Geo.spoken(dl, imperial), lowerFirst(lvSpoken)))
+                if (dl in 30.0..120.0 && levelSaid.add("$key b")) speak(lvSpoken)
+            }
             val laneAdv = laneSec?.let { Geo.laneAdvice(it, if (realSec == null) "STRAIGHT" else cur.maneuver) }
             val laneMove = realSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
@@ -8420,11 +8433,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 thenStreet = if (thenOn) nxt?.street.orEmpty() else "",
                 ref = cur.ref, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
                 thenRbIn = if (thenOn) (nxt?.rbIn ?: -1.0) else -1.0, thenRbOut = if (thenOn) (nxt?.rbOut ?: -1.0) else -1.0,
+                level = lvl,
                 landmark = if (d <= 500) when (lm) { 1 -> L.t("At the lights"); 2 -> L.t("At the second set of lights"); 3 -> L.t("At the stop sign"); else -> "" } else "",
             )
             // only publish a new turn card when something a driver can see changed (about 3 m of distance), so the screen is not redrawn four times a second for nothing
             val ot = turn
-            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
+            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.level !== newTurn.level || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
             val word = Geo.maneuverText(cur.maneuver, cur.roundExit)
             // (Settings > Sound > Say road names off: just the direction, "In 200 metres, turn left")
             val tail = if (arriving || cur.street.isBlank() || !prefs.b(PreferenceKeys.VOICE_ROADS, true)) "" else L.t(" onto {0}", cur.street)
@@ -8432,7 +8446,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val lane = if (laneAdv != null && realSec != null) ". $laneAdv" else ""
             if (onRoad.isNotBlank()) tripRoads.add(onRoad)
             // smarter voice: junction numbers, sign destinations and the next move when it follows quickly
-            val phrase0 = if (arriving) word else smartPhrase(cur, nxt, word, tail)
+            // (a split between levels: "keep left and climb the flyover" says the turn and the level together)
+            val phrase0 = if (arriving) word else if (lvTied && lvSpoken != null) lowerFirst(lvSpoken) else smartPhrase(cur, nxt, word, tail)
             // "At the traffic lights, turn right onto Smith Street" in place of the distance, when the turn is at the lights
             val lmPhrase = when (lm) { 1 -> L.t("At the traffic lights, {0}", phrase0); 2 -> L.t("At the second set of lights, {0}", phrase0); 3 -> L.t("At the stop sign, {0}", phrase0); else -> "" }
             val phrase = phrase0
@@ -8442,12 +8457,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // a heads-up well ahead on fast roads, then the main call-out, then the final one at the junction
             // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out)
             if (!familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
-                speak(L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)))
+                speak(L.t("In {0}, {1}", Geo.spoken(d, imperial), if (lvTied && lvSpoken != null) lowerFirst(lvSpoken) else smartPhrase(cur, null, word, tail)))
             if (d <= fFrom && d > 200 && said.add("${sk}f"))
                 speak(if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane)
             // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
             // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
-            val finalPhrase = if (said.contains("${sk}f") || said.contains("${sk}e")) smartPhrase(cur, null, word, "", brief = true) else phrase
+            val finalPhrase = if (lvTied && lvSpoken != null) lvSpoken else if (said.contains("${sk}f") || said.contains("${sk}e")) smartPhrase(cur, null, word, "", brief = true) else phrase
             if (d <= 120 && said.add("${sk}n"))
                 speak(if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() })
         }
@@ -10422,6 +10437,76 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         private set
     /** Junctions driven straight through whose lanes have been said (where along the route they are). */
     private val passSaid = HashSet<Long>()
+
+    // ---- flyovers: which level to take where the road splits (Levels) ----
+    /** The next split between levels ahead (a flyover and the road beside it), once found. */
+    @Volatile private var levelNext: Levels.Split? = null
+    /** The splits already shown on this route: one found again near the same spot (maybe read the other way) isn't shown again. */
+    private val levelShown = java.util.Collections.synchronizedList(ArrayList<Double>())
+    @Volatile private var levelOn: Route? = null
+    @Volatile private var levelBusy = false
+    private var levelAskAt = 0L
+    private val levelSaid = HashSet<String>()
+    private val levelProbed = java.util.Collections.synchronizedSet(HashSet<Long>())
+    private val levelCache = java.util.concurrent.ConcurrentHashMap<Long, List<Pair<LL, Int>>>()
+    /** For the problem report: the last split between levels found, and where from. */
+    @Volatile var levelNote = ""
+        private set
+
+    /** "Keep left…" in the middle of a sentence ("In 400 metres, keep left…"); left as it is where case doesn't apply. */
+    private fun lowerFirst(s: String): String = if (s.length > 1 && s[0].isUpperCase() && !s[1].isUpperCase()) s[0].lowercase() + s.substring(1) else s
+
+    /**
+     * Looks for the next split between levels on the route ahead, every few seconds until one is found: first in the roads the map
+     * has drawn (TomTom's or Mapbox's map data, nothing fetched) together with OpenStreetMap's bridges along the route; for a split
+     * the route service gives that isn't on screen yet, Mapbox's map data for that spot (once each).
+     */
+    private fun checkLevels(r: Route, progress: Double, fast: Boolean) {
+        if (levelOn !== r) { levelOn = r; levelNext = null; levelShown.clear(); map.setDeck(emptyList(), false) }
+        levelNext?.let { if (it.off < progress - 40.0) { levelNext = null; map.setDeck(emptyList(), false) } else return }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (levelBusy || now - levelAskAt < 4000L) return
+        val from = progress + 30.0
+        val to = min(r.len - 50.0, progress + if (fast) 1100.0 else 700.0)
+        if (to - from < 60.0) return
+        levelAskAt = now; levelBusy = true
+        val end = min(r.len, to + 320.0)
+        val pts = (0..10).map { pointAt(r, from + (end - from) * it / 10.0).first }
+        map.queryRoads(pts) { roads ->
+            scope.launch(Dispatchers.Default) {
+                try {
+                    var src = if (!roads.isNullOrEmpty()) "map" else "OpenStreetMap"
+                    var s = Levels.find(r, (roads ?: emptyList()) + r.levelRoads, from, to)
+                    if (s == null && roads.isNullOrEmpty()) { s = probeLevels(r, from, to); if (s != null) src = "Mapbox" }
+                    if (route !== r || levelOn !== r || s == null) return@launch
+                    val off = s.off
+                    if (synchronized(levelShown) { levelShown.any { abs(it - off) < 200.0 } }) return@launch
+                    levelShown += off
+                    levelNext = s
+                    levelNote = "Next split between levels: ${s.kind.name.lowercase()}, keep ${if (s.left) "left" else "right"}, ${Math.round(s.off - progress)} m ahead (from the $src)"
+                    map.setDeck(s.deck, s.deckMine)
+                } catch (e: Exception) { android.util.Log.w("NavEngine", "levels", e) } finally { levelBusy = false }
+            }
+        }
+    }
+
+    /** Mapbox's map data just before and after the splits the route service gives between [from] and [to] (two at most, each spot once). */
+    private suspend fun probeLevels(r: Route, from: Double, to: Double): Levels.Split? {
+        val tok = mbToken
+        if (tok.isBlank() || Net.offline || !online()) return null
+        val steps = r.steps.filter { Levels.isSplit(it.maneuver) && it.off in from..to }.take(2)
+        if (steps.isEmpty()) return null
+        val roads = ArrayList<Levels.Road>()
+        for (st in steps) for (o in listOf(st.off - 60.0, st.off + 170.0)) {
+            if (o < 0.0 || o > r.len) continue
+            val (p, brg) = pointAt(r, o)
+            val key = (Math.round(p.lat * 1e4) + 1_000_000L) * 10_000_000L + (Math.round(p.lon * 1e4) + 2_000_000L)
+            val got = levelCache[key] ?: (if (levelProbed.add(key)) withContext(Dispatchers.IO) { MapboxRest.roadLevels(tok, p) }?.also { levelCache[key] = it } else null) ?: continue
+            // (each nearest point stands for a short piece of road running along the route there)
+            for ((q, lv) in got) roads += Levels.Road(listOf(Geo.offset(q, brg, -20.0), Geo.offset(q, brg, 20.0)), lv)
+        }
+        return Levels.find(r, roads + r.levelRoads, from, to)
+    }
     /** The last roundabout ahead, as the route data gave it (for the feedback report, #589). */
     var rbNote = ""
         private set

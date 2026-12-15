@@ -2113,6 +2113,8 @@ internal fun ImmTurnCard(
         // (the lanes stay on a small car screen too: they were left off with everything else, so small screens had no lane guidance)
         // (not while the lane close-up under the turn card shows them already: wide screens, GitHub #597)
         val closeupHasLanes = !car && !engine.alertsUnderTurn && !engine.minimalHud && laneCloseupUp(engine)
+        // a flyover (or underpass) and the road beside it coming up: which level to take and on which side, with the lanes under it
+        if (!compact || car) t.level?.let { lv -> Box(Modifier.fillMaxWidth().background(rowBg).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LevelRow(lv) } } }
         if ((!compact || car) && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true)) t.lanes?.let { ls ->
             // lane hero view: before a complex junction the lanes grow into a big picture with yours lit; simple ones keep the strip
             // (not in Android Auto: the big lane picture made the card grow to fill much of a car screen as soon as a junction came up)

@@ -1219,6 +1219,27 @@ object MapboxRest {
         Here(road, kind, land, place, cls, ref, landCls)
     } catch (e: Exception) { null }
 
+    /**
+     * The roads within [radius] m of [p] with their levels (bridge, tunnel, layer), from Mapbox's map data: the nearest point of
+     * each. One small request; for a split ahead that isn't on screen yet. Null when it failed.
+     */
+    internal fun roadLevels(token: String, p: LL, radius: Int = 60): List<Pair<LL, Int>>? = try {
+        val url = String.format(java.util.Locale.US, "$API/v4/mapbox.mapbox-streets-v8/tilequery/%.6f,%.6f.json?radius=%d&limit=30&geometry=linestring&layers=road&access_token=%s",
+            p.lon, p.lat, radius, enc(token))
+        val fs = JSONObject(get(url, 8000, 10000)).optJSONArray("features") ?: JSONArray()
+        val out = ArrayList<Pair<LL, Int>>()
+        for (i in 0 until fs.length()) {
+            val f = fs.optJSONObject(i) ?: continue
+            val pr = f.optJSONObject("properties") ?: continue
+            if (!Levels.drivable(pr.optString("class"))) continue
+            val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+            if (c.length() < 2 || c.opt(0) !is Number) continue
+            val st = pr.optString("structure")
+            out += LL(c.getDouble(1), c.getDouble(0)) to Levels.levelOf(st == "bridge", st == "tunnel", pr.opt("layer")?.toString()?.toIntOrNull())
+        }
+        out
+    } catch (e: Exception) { null }
+
     /** Road kinds you can't drive along to a destination: footpaths, pedestrian streets, tracks and roads closed to the public. */
     val NOT_FOR_CARS = setOf("path", "pedestrian", "track", "street_limited", "steps", "footway", "cycleway", "bridleway")
 

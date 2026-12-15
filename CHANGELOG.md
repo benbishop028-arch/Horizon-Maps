@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Flyover or not: where the road splits into a flyover (or underpass) and the road beside it, the turn card shows a small 3D picture of the two roads with yours lit, and says what to do, "Keep left and CLIMB the flyover", "Keep right and STAY BELOW the flyover", "Keep left and COME DOWN the ramp", with the lanes underneath. The voice says it in one sentence, and the flyover is drawn raised on the 3D map. It reads TomTom's or Mapbox's map data, with OpenStreetMap as backup, so it works whichever service you use
 - Lane guidance from both services: when your route's service has no lanes for a junction, Horizon Nav uses the other service's lanes for the same road (with keys for both). Its route is asked for once and kept for the whole trip, including after a wrong turn, so it doesn't use up your free requests
 - Lane guidance from OpenStreetMap: turns that neither TomTom nor Mapbox has lanes for now get OpenStreetMap's lane arrows where they're mapped (often the case in Japan, Taiwan and South-East Asia), with one lookup per trip
 - Lanes at junctions you drive straight through: where a lane turns off (the right lane becomes a turning lane, say), the lanes show and, when it matters, you're told which to keep to, so you aren't caught in one that leaves your route
