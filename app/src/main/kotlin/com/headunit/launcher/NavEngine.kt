@@ -8455,18 +8455,21 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val lmPhrase = when (lm) { 1 -> L.t("At the traffic lights, {0}", phrase0); 2 -> L.t("At the second set of lights, {0}", phrase0); 3 -> L.t("At the stop sign, {0}", phrase0); else -> "" }
             val phrase = phrase0
             // on roads you drive a lot the early heads-ups are skipped and the main one comes a little later
-            val familiar = prefs.b(PreferenceKeys.SMARTVOICE, true) && onRoad.isNotBlank() && (roadFam[onRoad] ?: 0) >= 6
-            val fFrom = if (familiar) 330.0 else 520.0
+            // (not on fast roads: a motorway exit you take every day was first said at 300 m, too late to get across at speed)
+            val familiar = !fastRoad && prefs.b(PreferenceKeys.SMARTVOICE, true) && onRoad.isNotBlank() && (roadFam[onRoad] ?: 0) >= 6
+            val fFrom = if (fastRoad) 800.0 else if (familiar) 330.0 else 520.0
             // a heads-up well ahead on fast roads, then the main call-out, then the final one at the junction
-            // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out)
-            if (!familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
+            // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out. On a fast road
+            // it comes from 2 km, or as soon as the card shows this turn when that's nearer)
+            if (!familiar && d <= (if (fastRoad) 2000 else 1700) && d > (if (fastRoad) 900 else 1100) && (fastRoad || p0Speed() > 18.0) && !arriving && said.add("${sk}e"))
                 speak(L.t("In {0}, {1}", Geo.spoken(d, imperial), if (lvTied && lvSpoken != null) lowerFirst(lvSpoken) else smartPhrase(cur, null, word, tail)))
-            if (d <= fFrom && d > 200 && said.add("${sk}f"))
+            if (d <= fFrom && d > (if (fastRoad) 300.0 else 200.0) && said.add("${sk}f"))
                 speak(if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane)
             // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
             // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
             val finalPhrase = if (lvTied && lvSpoken != null) lvSpoken else if (said.contains("${sk}f") || said.contains("${sk}e")) smartPhrase(cur, null, word, "", brief = true) else phrase
-            if (d <= 120 && said.add("${sk}n"))
+            // (on a fast road a little earlier: 120 m is four seconds at 110 km/h)
+            if (d <= (if (fastRoad) 200 else 120) && said.add("${sk}n"))
                 speak(if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() })
         }
         // a route that stops short of the destination (the downloaded map ran out): at its end, plan on from here instead

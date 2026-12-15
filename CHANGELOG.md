@@ -18,6 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Fewer requests while driving: the traffic update is skipped when the check for faster routes has just fetched the same road
 - New app icon on Google Play: a little map with a glowing arrow, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode). The GitHub version keeps its own icon
 - More routes to choose from: the other service is asked for its alternatives too, and its quickest route that isn't already on the list is offered. Before, only its first route was asked for, so when that was the same road as yours, nothing of the other service's was offered at all
+- Earlier warning for exits on fast roads: on a motorway or expressway the first heads-up now comes 900 m to 2 km before the exit, the main announcement from 800 m (as the turn card comes up) and the last one at 200 m. It was often only said at 300 m, too late to get across
 
 ### Fixed
 - Arrival time on Mapbox routes didn't follow the traffic: it stayed as it was when the route was planned, and could show 50 minutes on the route choice, 15 on setting off and 50 again a minute later. It now follows every traffic update and matches the route choice from the start
