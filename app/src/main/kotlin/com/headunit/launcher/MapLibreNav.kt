@@ -69,7 +69,9 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     fun install(style: Style) {
         st = style
         try {
-            for (id in listOf("nav-alts", "nav-route", "nav-done", "nav-track", "nav-dest", "nav-sign", "nav-flags")) style.addSource(GeoJsonSource(id))
+            for (id in listOf("nav-alts", "nav-done", "nav-track", "nav-dest", "nav-sign", "nav-flags")) style.addSource(GeoJsonSource(id))
+            // (the route knows how far along it each point is, so the glow can start at the car: see [pushGlow])
+            style.addSource(GeoJsonSource("nav-route", GeoJsonOptions().withLineMetrics(true)))
             // (your arrow is moved every frame: drawn the same frame it's set, so it never trails the camera)
             style.addSource(GeoJsonSource("nav-me", GeoJsonOptions().withSynchronousUpdate(true)))
             val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
@@ -86,7 +88,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             low(LineLayer("nav-route-glow", "nav-route").withProperties(
                 PropertyFactory.lineColor(routeCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(routeW(rl.glowK)), PropertyFactory.lineBlur(4f), PropertyFactory.lineOpacity(rl.glowOpacity.toFloat()),
-                PropertyFactory.visibility(if (rl.glow) Property.VISIBLE else Property.NONE)))
+                PropertyFactory.visibility(if (rl.glow) Property.VISIBLE else Property.NONE), glowFrom(glowAt)))
             low(LineLayer("nav-route-casing", "nav-route").withProperties(
                 PropertyFactory.lineColor(caseCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(routeW(rl.casingK)), PropertyFactory.lineOpacity(rl.casingOpacity.toFloat())))
@@ -341,7 +343,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun route(main: List<LL>, alts: List<List<LL>>) {
         if (elsewhere { route(main, alts) }) return
         if (main === route && alts === this.alts) return
-        route = main; this.alts = alts; pushRoute(); onRoute?.invoke(main)
+        route = main; this.alts = alts; pushRoute(); onRoute?.invoke(main); pushGlow()
     }
     private fun pushRoute() {
         try {
@@ -350,7 +352,60 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         } catch (e: Throwable) { }
     }
 
-    override fun done(pts: List<LL>) { if (elsewhere { done(pts) }) return; if (pts === done) return; done = pts; pushDone() }
+    override fun done(pts: List<LL>) { if (elsewhere { done(pts) }) return; if (pts === done) return; done = pts; pushDone(); pushGlow() }
+
+    // ---- the glow only on the route still ahead (it showed round the grey driven stretch behind the arrow) ----
+    /** How far along the drawn route the glow starts (0..1): where the car is. */
+    private var glowAt = 0.0
+    private var cum = DoubleArray(0)
+    private var cumOf: List<LL>? = null
+    private var near = 0
+    /** The glow's colour from [from] (0..1 along the route) on; nothing before it. */
+    private fun glowFrom(from: Double) = PropertyFactory.lineGradient(
+        if (from <= 0.0005) Expression.color(colourInt(routeCol))
+        else Expression.step(Expression.lineProgress(), Expression.color(0x00000000), Expression.stop(from, Expression.color(colourInt(routeCol)))))
+    private fun colourInt(c: String): Int = try { android.graphics.Color.parseColor(c) } catch (e: Throwable) { 0xFF2F7BFF.toInt() }
+    /** Works out where the car is along the route (from the end of the driven stretch) and moves the glow's start there. */
+    private fun pushGlow() {
+        val r = route
+        val car = done.lastOrNull()
+        var f = 0.0
+        if (r.size >= 2 && car != null && done.size >= 2) {
+            if (cumOf !== r) {
+                // (the length along the route at each point, worked out once per route)
+                cum = DoubleArray(r.size); val k = Math.cos(Math.toRadians(r[0].lat))
+                for (i in 1 until r.size) { val dx = (r[i].lon - r[i - 1].lon) * k; val dy = r[i].lat - r[i - 1].lat; cum[i] = cum[i - 1] + Math.sqrt(dx * dx + dy * dy) }
+                cumOf = r; near = 0
+            }
+            val total = cum[r.size - 1]
+            if (total > 0.0) {
+                // (the nearest piece of route: looked for just round the last one first, the whole route only if that's far off)
+                val k = Math.cos(Math.toRadians(car.lat))
+                fun best(a: Int, b: Int): Pair<Int, Double> {
+                    var bi = a; var bd = Double.MAX_VALUE
+                    for (i in a until b) {
+                        val ax = r[i].lon * k; val ay = r[i].lat; val ex = r[i + 1].lon * k - ax; val ey = r[i + 1].lat - ay
+                        val l2 = ex * ex + ey * ey
+                        val t = if (l2 > 0) (((car.lon * k - ax) * ex + (car.lat - ay) * ey) / l2).coerceIn(0.0, 1.0) else 0.0
+                        val dx = ax + ex * t - car.lon * k; val dy = ay + ey * t - car.lat; val d = dx * dx + dy * dy
+                        if (d < bd) { bd = d; bi = i }
+                    }
+                    return bi to bd
+                }
+                var (i, d) = best(Math.max(0, near - 20), Math.min(r.size - 1, near + 200))
+                if (d > 1e-7) { val all = best(0, r.size - 1); i = all.first }   // (more than about 30 m off: look along it all)
+                near = i
+                val ax = r[i].lon * k; val ay = r[i].lat; val ex = r[i + 1].lon * k - ax; val ey = r[i + 1].lat - ay
+                val l2 = ex * ex + ey * ey
+                val t = if (l2 > 0) (((car.lon * k - ax) * ex + (car.lat - ay) * ey) / l2).coerceIn(0.0, 1.0) else 0.0
+                f = ((cum[i] + (cum[i + 1] - cum[i]) * t) / total).coerceIn(0.0, 1.0)
+            }
+        }
+        // (only sent to the map when it has moved on a little: cheap on a slow head unit)
+        if (Math.abs(f - glowAt) < 0.0003 && !(f == 0.0 && glowAt != 0.0)) return
+        glowAt = f
+        try { st?.getLayer("nav-route-glow")?.setProperties(glowFrom(f)) } catch (e: Throwable) { }
+    }
     private fun pushDone() { try { src("nav-done")?.setGeoJson(if (done.size >= 2) FeatureCollection.fromFeature(line(done)) else none()) } catch (e: Throwable) { } }
 
     override fun track(pts: List<LL>, faint: Boolean) {
@@ -434,7 +489,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         try {
             s.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.iconSize(arrowSize.toFloat()))
             s.getLayer("nav-route-line")?.setProperties(PropertyFactory.lineColor(routeColour), PropertyFactory.lineWidth(routeW(route.lineK)))
-            s.getLayer("nav-route-glow")?.setProperties(PropertyFactory.lineColor(routeColour), PropertyFactory.lineWidth(routeW(route.glowK)),
+            s.getLayer("nav-route-glow")?.setProperties(PropertyFactory.lineColor(routeColour), glowFrom(glowAt), PropertyFactory.lineWidth(routeW(route.glowK)),
                 PropertyFactory.lineOpacity(route.glowOpacity.toFloat()), PropertyFactory.visibility(if (route.glow) Property.VISIBLE else Property.NONE))
             s.getLayer("nav-route-chev")?.setProperties(PropertyFactory.visibility(if (route.chevrons) Property.VISIBLE else Property.NONE))
             s.getLayer("nav-done-casing")?.setProperties(PropertyFactory.lineColor(route.doneCasing), PropertyFactory.lineWidth(routeW(route.casingK)))

@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Weak GPS ring: when your GPS is poor (worse than about 35 m) or has gone quiet for a few seconds, a soft ring spreads out from your arrow, so you can tell the dot is a rough guess. It goes away by itself when the signal is good again
 
 ### Improved
+- Route glow only ahead of you: the soft glow along the route line now starts at your arrow, so the grey stretch you've already driven no longer glows
 - Houses no longer go missing while driving: if the 3D houses near you fail to download (easy on mobile data), the app now tries again within seconds, and it loads the ones round your car first. Before, it could wait minutes and show only the bigger buildings
 - Smoother zooming out: when you zoom far out, the map flattens its tilt the further out you go, so it has far less map to load and label at once and no longer stalls on a fast zoom out. At street and town level nothing changes
 - See-through buildings and a fuller route line: while you follow a route, the 3D buildings right beside it turn see-through so the route shows through them; a new slider in Settings › Light & 3D sets how see-through all the 3D buildings are; and the route line keeps growing when you zoom right in, so it fills the street
