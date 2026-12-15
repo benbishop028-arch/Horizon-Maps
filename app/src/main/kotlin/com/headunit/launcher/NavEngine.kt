@@ -9212,9 +9212,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // zebra and other marked crossings on the route, painted on the road
                     // (drawn only once within about 500 m ahead, see the check as you drive, #510)
                     crossShownSig = -1; map.setCrossings(emptyList())
-                    // Speed bumps and raised tables are also marked on the map, reusing the existing route lookup.
-                    // (drawn only once close: see the hazard checks as you drive, #476)
-                    bumpsShownSig = -1; map.setSpeedBumps(emptyList())
+                    // Speed bumps / potholes are shown along the route as road icons, exactly like STOP / Give Way / box signs
+                    // (same size/anchor/zoom rules and the same Hazards > Speed bumps switch); silent by default.
+                    map.setSpeedBumps(if (bumpOn) pl.hz.filter { it.poi.kind == "bump" }.take(300).map { it.poi.pos } else emptyList())
                     // STOP and Give Way signs on the route (only where OpenStreetMap has a road-matched sign)
                     map.setStopSigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "stop" }.take(300).map { it.poi.pos } else emptyList())
                     map.setGiveWaySigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "give_way" }.take(300).map { it.poi.pos } else emptyList())
@@ -9325,19 +9325,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             else { raiseAlert("ford", L.t("Ford ahead: the road may be flooded"), 7000); speak(L.t("Ford ahead. The road may be flooded"), true) }
         }
 
-        // speed bump markers on the map only when one is close ahead (about 100 m, a little more at speed), not all along the route
-        // from far off: on Android Auto they showed from a long way away (desko1973, #476). Sent to the map only when that changes
-        run {
-            val reach = max(100.0, sp * 7.0).coerceAtMost(250.0)
-            var near: ArrayList<LL>? = null
-            if (prefs.b(PreferenceKeys.BUMPS, true)) for (h in pl.hz) {
-                if (h.poi.kind != "bump") continue
-                val ahead = h.off - progress
-                if (ahead >= -15.0 && ahead <= reach) (near ?: ArrayList<LL>().also { near = it }).add(h.poi.pos)
-            }
-            val sig = near?.hashCode() ?: 0
-            if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList()) }
-        }
+        // (speed bumps/potholes are placed with the other road signs above, like STOP / box junctions; no close-only filter)
         // zebra and other marked crossings only once within about 500 m ahead: on Android Auto they showed from 2 km away (#510).
         // Which ones are in range is worked out without making a list; the list is made and sent to the map only when that changes
         run {

@@ -25,6 +25,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Route alternatives now use fused traffic: route-choice cards and ETA reflect merged/fresh delay stretches from both TomTom and Mapbox instead of ignoring or showing stale provider traffic
 - Route-choice traffic timing: Mapbox route options now get TomTom's live timing before the cards are shown, so a route can no longer say 15 min, then change to 50 min with traffic after Start
 - TomTom traffic timing lookups use `reconstructionMode=update` (TomTom's documented mode for refreshing dynamic traffic on a known route), so Mapbox route-choice cards and live navigation actually pull TomTom traffic; route ETA also caps over-counted section delays to the provider's summary delay so TomTom routes no longer jump from 23 to 55 minutes on Start
+- Speed-bump/pothole road icons are sent for the whole route like STOP and box-junction signs (instead of only for a short distance just ahead), so they are visible consistently
 
 ## 1.0.1202 — 7 Dec 2026
 
