@@ -726,7 +726,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val otherP = if (mainP == "mapbox") "tomtom" else "mapbox"
         // the other service on a thread of its own, so the two are asked at the same time
         val other = java.util.concurrent.FutureTask<List<Route>>(java.util.concurrent.Callable {
-            try { routesFrom(otherP, from, to, false, departAtMs, via, headingDeg, false) } catch (e: Exception) {
+            // (with its alternatives: only its first was asked for, and when that was the same road as ours, nothing of the other
+            // service's was offered at all, however good its other routes)
+            try { routesFrom(otherP, from, to, alternatives, departAtMs, via, headingDeg, false) } catch (e: Exception) {
                 // (a refused key or a used-up limit: stop asking that service alongside for an hour, instead of on every route)
                 val m = e.message ?: ""
                 if (m.startsWith("TomTom didn't accept") || m.startsWith("This TomTom key")) ttDownUntil = System.currentTimeMillis() + 3_600_000L
@@ -747,9 +749,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val theirs = try { other.get(6, java.util.concurrent.TimeUnit.SECONDS) } catch (x: Exception) { other.cancel(true); emptyList() }
         // kept for its lanes even when it's the same road as ours and isn't offered (it used to be thrown away, lanes and all)
         rememberLaneDonors(theirs, to)
-        val best = theirs.firstOrNull() ?: return mine
         val top = mine.firstOrNull() ?: run { lastRouteProvider = otherP; return theirs }
-        if (mine.any { sameRoad(it, best) }) return mine
+        if (theirs.isEmpty()) return mine
+        // the other service's quickest route that isn't one of ours already
+        val best = theirs.filter { t -> mine.none { sameRoad(it, t) } }.minByOrNull { it.time } ?: return mine
         // clearly quicker (2 minutes, or 5% on longer trips): it goes first. Otherwise it's offered as another choice
         return if (best.time < top.time - max(120.0, top.time * 0.05)) {
             lastRouteProvider = otherP

@@ -862,8 +862,18 @@ object MapboxRest {
         }
         // traffic level per segment of the line (filled to its length if the counts differ)
         val sev = IntArray(max(0, pts.size - 1)) { i -> sevList.getOrElse(i) { 0 } }
-        val time = r.optDouble("duration", 0.0) + capExtra
-        val typical = r.optDouble("duration_typical", time - capExtra) + capExtra
+        // Mapbox's live time can be far over its usual time for the route while it shows no traffic on it at all (at midnight in
+        // Mumbai: 26 minutes "live", 15 usual, not one slow stretch). With no traffic shown, a live time over 1.4 times the usual one
+        // isn't believed: the usual time is used, and each stretch's time scaled down to match. With traffic shown, it's kept as given.
+        val rawDur = r.optDouble("duration", 0.0)
+        val rawTyp = r.optDouble("duration_typical", -1.0)
+        if (rawTyp > 0.0 && rawDur > rawTyp * 1.4 && sevList.none { it >= 1 }) {
+            val k = rawTyp / rawDur
+            for (i in segDur.indices) segDur[i] = segDur[i] * k
+            for (i in segEta.indices) segEta[i] = segEta[i] * k
+        }
+        val time = (if (rawTyp > 0.0 && rawDur > rawTyp * 1.4 && sevList.none { it >= 1 }) rawTyp else rawDur) + capExtra
+        val typical = (if (rawTyp > 0.0) rawTyp else time - capExtra) + capExtra
         // the traffic delay: on the stretches Mapbox shows as slow (amber or red), the time over what they take with no traffic.
         // It used to be the time over the *usual* time for that hour, so traffic that's there every rush hour counted as none:
         // the time left stayed green with red on the map (the total time always included the traffic; only the delay was missing)
