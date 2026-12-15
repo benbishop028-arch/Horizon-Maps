@@ -6615,7 +6615,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun isPolice(i: Incident): Boolean = policeWord.containsMatchIn(i.text)
 
     private fun incidentLabel(i: Incident): String = when (i.cat) {
-        "roadWorks" -> "Roadworks"; "roadClosed" -> "Road closed"; "accident" -> "Accident"; "breakdown" -> "Broken-down vehicle"
+        "roadWorks" -> "Roadworks"; "roadClosed" -> if (i.closureTrusted()) "Road closed" else "Possible road closure"; "accident" -> "Accident"; "breakdown" -> "Broken-down vehicle"
         "jam" -> "Traffic jam"; "laneClosed" -> "Lane closed"; "danger" -> "Hazard"
         // Mapbox only writes its incidents in English ("Police directing traffic"): in another language a known kind is named in
         // that language and anything else is called an incident, rather than showing English (desko1973, #240)
@@ -7430,7 +7430,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val out = ArrayList<List<LL>>()
         val seen = HashSet<String>()
         for ((id, pts) in closuresAvoided) if (pts.isNotEmpty() && seen.add(id)) out += pts
-        for ((inc, _, _) in incMatches) if (inc.cat.equals("roadclosed", true) && inc.pts.isNotEmpty() && seen.add(inc.id)) out += inc.pts
+        // (only closures to believe, see Incident.closureTrusted: an older "probable" one is said and shown on your route, but not
+        // driven round. Round Mumbai every closure is "probable" and many are long over, and keeping Mapbox off them hid the best way)
+        for ((inc, _, _) in incMatches) if (inc.cat.equals("roadclosed", true) && inc.closureTrusted() && !inc.staleClosure() && inc.pts.isNotEmpty() && seen.add(inc.id)) out += inc.pts
         return out.take(20)
     }
 
@@ -7459,7 +7461,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun avoidClosuresAhead(r: Route, found: List<Triple<Incident, Double, String>>, progress: Double) {
         var hit: Incident? = null
         for ((inc, off, _) in found) {
-            if (!inc.cat.equals("roadclosed", true) || inc.id in closuresAvoided) continue
+            if (!inc.cat.equals("roadclosed", true) || !inc.closureTrusted() || inc.id in closuresAvoided) continue
             if (off < progress + 30 || off > progress + 30_000) continue
             val near = inc.pts.count { distToRoute(r, it, off) < 25.0 }
             if (near < min(2, inc.pts.size)) continue
@@ -7497,7 +7499,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val dg = if (dgt) try { DgtIncidents.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { emptyList() } else emptyList()
                 if (tt == null && dg.isEmpty()) null else (tt ?: emptyList()) to dg
             } ?: return@launch
-            val tt = got.first.filter { it.cat.lowercase() in setOf("roadclosed", "roadworks", "laneclosed") }
+            // (closures off your route only when they're to be believed: dozens of old "probable" ones covered the map round Mumbai)
+            val tt = got.first.filter { (it.cat.lowercase() in setOf("roadworks", "laneclosed") || (it.cat.equals("roadclosed", true) && it.closureTrusted())) && !it.staleClosure() }
             nearIncidents = (tt + withoutDuplicates(got.second.filter { hazardKind(it) >= 0 }, got.first)).take(80)
             pushHazards(hzProgress)
         }
@@ -7514,7 +7517,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val shown = HashSet<String>()
             for ((inc, off, _) in incMatches) {
                 if (off <= progress - 20) continue
-                val k = hazardKind(inc)
+                val k = if (inc.id in incStale) reportIcon("hazard") else hazardKind(inc)
                 if (k >= 0) { list += inc.pts.first() to k; shown += inc.id }
             }
             // roadworks and closures round about, on the route or not (as Google Maps and Waze show them)
@@ -7536,9 +7539,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         (detectedCountry.equals("ES", true) || (detectedCountry.isBlank() && DgtIncidents.inSpain(p)))
 
     /** The map icon for an incident: roadworks and closures from anyone; accidents, hazards and broken-down cars from the DGT. */
+    // (accidents, broken-down cars and other hazards on the route get their pin too: they were only marked on the route bar, so the
+    // map showed nothing where the bar had a warning; jams are already the red stretch of the route line)
     private fun hazardKind(inc: Incident): Int = when (inc.cat.lowercase()) {
         "roadclosed" -> 2; "roadworks", "laneclosed" -> 1
-        else -> if (!inc.id.startsWith("dgt-")) -1 else when (inc.cat) { "breakdown" -> reportIcon("breakdown"); "accident" -> reportIcon("accident"); "danger" -> reportIcon("hazard"); else -> -1 }
+        "accident" -> reportIcon("accident"); "breakdown" -> reportIcon("breakdown"); "jam" -> -1
+        else -> if (!inc.id.startsWith("dgt-") || inc.cat == "danger") reportIcon("hazard") else -1
     }
 
     /** The DGT incidents that TomTom (or the route) doesn't already have within 100 m, so nothing is announced twice. */
@@ -7618,6 +7624,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     } catch (e: Exception) { null }
                 }
                 if (found != null) {
+                    // (old leftover closures: see Incident.staleClosure)
+                    val found = found.filter { !it.first.staleClosure() }
                     incMatches = found
                     try { applyIncidentSev(r, found) } catch (e: Exception) { }
                     if (route === r && !previewing && simMode == 0) try { avoidClosuresAhead(r, found, curProgress) } catch (e: Exception) { }
@@ -7628,18 +7636,27 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val worksOn = prefs.b("roadworkswarn", true)
         // "Police warnings" off: the traffic service's "Police directing traffic" gives no line, pop-up or voice (desko1973, #569)
         val policeOn = prefs.b(PreferenceKeys.POLICE_WARN, true)
-        val next = incMatches.filter { it.second > progress - 30 && (worksOn || !it.first.cat.contains("work", true)) && (policeOn || !isPolice(it.first)) }.minByOrNull { it.second }
+        // (not a jam under a minute: "Traffic jam ahead" for 15 seconds of slow traffic)
+        val next = incMatches.filter { it.second > progress - 30 && (worksOn || !it.first.cat.contains("work", true)) && (policeOn || !isPolice(it.first)) &&
+            !(it.first.cat.equals("jam", true) && it.first.delaySec in 1..59 && it.first.mag <= 1) }.minByOrNull { it.second }
         if (next == null) { incidentAhead = null; return }
         val d = max(0.0, next.second - progress)
         if (d > 15_000) { incidentAhead = null; return }
-        incidentAhead = IncidentAhead(next.third, d, next.first.delaySec)
+        // (a jam TomTom's own live route doesn't see: told as an incident, with its cause where TomTom gives one, and no delay)
+        val stale = next.first.id in incStale
+        val label = if (stale) staleLabel(next.first) else L.t(next.third)
+        val delay = if (stale) 0 else next.first.delaySec
+        incidentAhead = IncidentAhead(label, d, delay)
         if (d < 8000 && incAlerted.add(next.first.id)) {
-            val mins = next.first.delaySec / 60
+            val mins = delay / 60
             val sx = if (mins >= 2) L.t(", about {0} minutes delay", mins) else ""
-            raiseAlert(if (next.first.cat == "jam") "jam" else "incident", L.t("{0} ahead, {1}", L.t(next.third), Geo.fmtDist(d, imperial)) + sx, 7000)
-            speak(L.t("{0} ahead in {1}{2}", L.t(next.third), Geo.spoken(d, imperial), sx), true)
+            raiseAlert(if (next.first.cat == "jam" && !stale) "jam" else "incident", L.t("{0} ahead, {1}", label, Geo.fmtDist(d, imperial)) + sx, 7000)
+            speak(L.t("{0} ahead in {1}{2}", label, Geo.spoken(d, imperial), sx), true)
         }
     }
+
+    /** "Incident: lane narrowing" (TomTom's own words for the cause), or just "Incident". */
+    private fun staleLabel(i: Incident): String = if (i.cause.isNotBlank()) L.t("Incident") + ": " + i.cause else L.t("Incident")
 
     private var sevBase: IntArray? = null
     private var sevBaseRoute: Route? = null
@@ -7655,12 +7672,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Colours the stretch of road around each live incident amber (slow) or red (heavy), on top of the route's own traffic data. */
+    /** TomTom jams its own live route doesn't see (out of date): left off the map, the voice and the time left. */
+    @Volatile private var incStale: Set<String> = emptySet()
     private fun applyIncidentSev(r: Route, found: List<Triple<Incident, Double, String>>) {
         if (sevBaseRoute !== r) { sevBase = r.sev.copyOf(); sevBaseRoute = r }
         val base = sevBase ?: return
         if (base.size != r.sev.size) return
         System.arraycopy(base, 0, r.sev, 0, base.size)
         val extra = ArrayList<DelaySeg>()
+        val stale = HashSet<String>()
         val freeMs = if (r.freeFlow > 1) r.len / r.freeFlow else 13.0
         for ((inc, startOff, _) in found) {
             val jam = inc.cat.equals("jam", true)
@@ -7684,20 +7704,25 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             }
             if (endOff < startOff) endOff = startOff + 250.0
+            val own = r.delays.sumOf { d -> val o = min(d.end, endOff) - max(d.off, startOff); if (o > 0) d.secs * o / max(1.0, d.end - d.off) else 0.0 }
+            // TomTom's own jam on a route TomTom worked out with live traffic: the route's time already has it, and where that route
+            // sees no hold-up at all, the jam is out of date (a jam was announced and 4 minutes added at midnight on an empty road,
+            // with TomTom's route clear there). Not shown, said or added
+            val sameSvc = jam && r.from == "tomtom" && inc.id.startsWith("TTI")
+            if (sameSvc && own < 1.0 && (r.sev.indices).none { r.cum[it] >= startOff - 20 && r.cum[it] <= endOff + 20 && base[it] > 0 }) { stale += inc.id; continue }
             for (i in r.sev.indices) if (r.cum[i] >= startOff - 20 && r.cum[i] <= endOff + 20) r.sev[i] = max(r.sev[i], level)
             // its hold-up in the time left, unless the route's own traffic already has it: the delay given, or for a jam with none
             // given, the stretch at a crawl (about 25, 15 or 7 km/h by how bad it is)
-            if (inc.cat.equals("roadClosed", true)) continue
+            if (inc.cat.equals("roadClosed", true) || sameSvc) continue
             val len = endOff - startOff
             val est = if (inc.delaySec > 0) inc.delaySec.toDouble() else if (jam) {
                 val crawl = when (inc.mag) { 3 -> 7.0; 2 -> 15.0; else -> 25.0 } / 3.6
                 max(0.0, len / crawl - len / freeMs)
             } else 0.0
             if (est < 30) continue
-            val own = r.delays.sumOf { d -> val o = min(d.end, endOff) - max(d.off, startOff); if (o > 0) d.secs * o / max(1.0, d.end - d.off) else 0.0 }
             if (own < est * 0.6) extra += DelaySeg(startOff, endOff, est - own)
         }
-        incDelays = extra; incDelaysRoute = r
+        incDelays = extra; incDelaysRoute = r; incStale = stale
         lastDraw = 0L
     }
 
@@ -8804,7 +8829,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val out = ArrayList<RadarItem>()
         fun add(kind: String, off: Double, label: String) { val d = off - progress; if (d in -5.0..reach) out += RadarItem(kind, max(0.0, d), label) }
         if (camerasOn()) for ((_, off) in routeCams) add("camera", off, "Speed camera")
-        for ((inc, off, _) in incMatches) add(if (inc.cat.contains("work", true)) "works" else "incident", off, incidentLabel(inc))
+        for ((inc, off, _) in incMatches) add(if (inc.cat.contains("work", true)) "works" else "incident", off, if (inc.id in incStale) staleLabel(inc) else incidentLabel(inc))
         if (prefs.b(PreferenceKeys.AVGZONES, true)) for (a in pl.avg) add("avg", a.start, "Average speed check")
         val school = RouteExtras.schoolTime(System.currentTimeMillis())
         for (h in pl.hz) when (h.poi.kind) {

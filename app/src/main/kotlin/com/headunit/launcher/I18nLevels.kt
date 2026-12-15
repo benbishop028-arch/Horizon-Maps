@@ -185,8 +185,59 @@ internal object I18nLevels {
         "mk" to "[Продолжете] по надвозникот",
     )
 
+    // (a road closure TomTom only calls "probable", reported days ago: see Incident.closureTrusted)
+    private const val EN4 = "Possible road closure"
+    private val t4: Map<String, String> = mapOf(
+        "nl" to "Mogelijke wegafsluiting",
+        "de" to "Mögliche Straßensperrung",
+        "fr" to "Fermeture de route possible",
+        "es" to "Posible corte",
+        "esar" to "Posible corte",
+        "esmx" to "Posible cierre",
+        "it" to "Possibile chiusura stradale",
+        "pt" to "Possível corte de estrada",
+        "ptbr" to "Possível bloqueio",
+        "pl" to "Możliwe zamknięcie drogi",
+        "th" to "อาจมีการปิดถนน",
+        "ja" to "通行止めの可能性",
+        "id" to "Kemungkinan jalan ditutup",
+        "bg" to "Възможно затваряне на пътя",
+        "sl" to "Morebitna zapora ceste",
+        "ro" to "Posibilă închidere a drumului",
+        "eu" to "Errepidea itxita egon daiteke",
+        "zh" to "可能封路",
+        "zhhk" to "可能封路",
+        "zhs" to "可能封路",
+        "el" to "Πιθανό κλείσιμο δρόμου",
+        "cs" to "Možná uzavírka",
+        "fi" to "Mahdollinen tiesulku",
+        "sk" to "Možná uzávierka",
+        "da" to "Mulig vejspærring",
+        "hr" to "Moguće zatvaranje ceste",
+        "bs" to "Moguće zatvaranje puta",
+        "sr" to "Moguće zatvaranje puta",
+        "ms" to "Kemungkinan jalan ditutup",
+        "hu" to "Lehetséges útlezárás",
+        "tr" to "Olası yol kapanması",
+        "ar" to "احتمال إغلاق الطريق",
+        "he" to "ייתכן שהכביש סגור",
+        "ur" to "سڑک بند ہونے کا امکان",
+        "sv" to "Möjlig vägavstängning",
+        "kn" to "ರಸ್ತೆ ಮುಚ್ಚಿರಬಹುದು",
+        "mr" to "रस्ता बंद असण्याची शक्यता",
+        "nb" to "Mulig veistengning",
+        "ru" to "Возможно перекрытие дороги",
+        "uk" to "Можливе перекриття дороги",
+        "vi" to "Có thể đường bị đóng",
+        "ml" to "റോഡ് അടച്ചിരിക്കാം",
+        "ta" to "சாலை மூடப்பட்டிருக்கலாம்",
+        "te" to "రహదారి మూసివేసి ఉండవచ్చు",
+        "ko" to "도로 통제 가능성",
+        "ca" to "Possible tall de carretera",
+        "mk" to "Можно затворање на патот")
+
     fun rows(code: String): List<Pair<String, String>> {
         val x = t[code] ?: return emptyList()
-        return en.zip(x) + (t2[code]?.let { en2.zip(it) } ?: emptyList()) + listOfNotNull(t3[code]?.let { EN3 to it })
+        return en.zip(x) + (t2[code]?.let { en2.zip(it) } ?: emptyList()) + listOfNotNull(t3[code]?.let { EN3 to it }, t4[code]?.let { EN4 to it })
     }
 }

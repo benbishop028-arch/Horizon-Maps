@@ -20,6 +20,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - More routes to choose from: the other service is asked for its alternatives too, and its quickest route that isn't already on the list is offered. Before, only its first route was asked for, so when that was the same road as yours, nothing of the other service's was offered at all
 - Earlier warning for exits on fast roads: on a motorway or expressway the first heads-up now comes 900 m to 2 km before the exit, the main announcement from 800 m (as the turn card comes up) and the last one at 200 m. It was often only said at 300 m, too late to get across
 - Smoother driving screen on slow head units: the route bar, the turn card and the map's own layers do much less work every frame, and the turn card no longer keeps pulsing while you wait at a light just before a turn
+- Incident pins on the map: accidents, hazards and broken-down vehicles on your route now get a pin on the map, not just a mark on the route bar
 
 ### Fixed
 - Arrival time on Mapbox routes didn't follow the traffic: it stayed as it was when the route was planned, and could show 50 minutes on the route choice, 15 on setting off and 50 again a minute later. It now follows every traffic update and matches the route choice from the start
@@ -48,6 +49,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Speed-bump/pothole road icons are sent for the whole route like STOP and box-junction signs (instead of only for a short distance just ahead), so they are visible consistently
 - Mapbox times far too long: when Mapbox's live time was well over its usual time for the route while it showed no traffic on it at all, the usual time is now used (at night in Mumbai a trip showed 26 minutes instead of 15). With traffic shown, its time is used as given
 - TomTom map, route hidden behind 3D buildings: the route now shows through buildings faintly, as on Mapbox's map, instead of disappearing behind them
+- Old road closures: TomTom keeps some closures for weeks after the road has reopened (in Mumbai, dozens, some from months ago), and they covered the map with red pins and kept the routes off open roads. A closure TomTom is sure of, or one reported in the last 3 days, works as before; an older one it only calls "probable" is shown and said on your route as "Possible road closure" but not driven round, and is left out after 30 days. Off your route only the first kind is pinned
+- Traffic jams that weren't there: a TomTom jam report on your route that TomTom's own live route doesn't see is now told as an incident, with its cause where TomTom gives one ("Incident: lane narrowing"), and adds no time; a jam of under a minute no longer gets an alert
 
 ## 1.0.1202 — 7 Dec 2026
 

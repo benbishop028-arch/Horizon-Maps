@@ -40,7 +40,21 @@ data class Place(val name: String, val sub: String, val pos: LL, val web: String
 private val HOUSE_NUMBER_STREET = Regex("^\\d+[a-z]?(?:[-/]\\d+[a-z]?)?\\s+\\p{L}")
 
 /** A live incident. [mag]: how much it holds traffic up, 0 unknown, 1 minor, 2 moderate, 3 major (TomTom's magnitude / Mapbox's impact). */
-class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0)
+/** [cause]: what's behind it where the service says (TomTom's events other than how the traffic moves: "Lane narrowing"), or "". */
+class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0, val cause: String = "",
+    /** When it began and is due to end (epoch ms; 0 when not given). */
+    val startMs: Long = 0L, val endMs: Long = 0L,
+    /** False when TomTom only calls it "probable" (or less): round Mumbai every closure is, and many are long over. */
+    val certain: Boolean = true) {
+    /** A closure with no end that began over 30 days ago (closures of two weeks or more are normal in India) and is only "probable": TomTom keeps dozens of these round Mumbai for
+     *  months (since June, September...), long after the road reopened. Not shown, said or driven round. */
+    /** A closure to believe (drive round, pin anywhere): one TomTom is sure of, or a "probable" one reported in the last 3 days.
+     *  An older "probable" one is only a possible closure: said and pinned on your route, never driven round. */
+    fun closureTrusted(now: Long = System.currentTimeMillis()): Boolean = certain || (startMs > 0L && now - startMs < 3L * 86_400_000L)
+
+    fun staleClosure(now: Long = System.currentTimeMillis()): Boolean =
+        cat.equals("roadClosed", true) && endMs == 0L && startMs > 0L && now - startMs > 30L * 86_400_000L
+}
 class Lane(val dirs: List<String>, val follow: String?)
 /** [src]: the service the lanes came from when they were borrowed from another service's route ("" for the route's own). */
 class LaneSec(val off: Double, val end: Double, val lanes: List<Lane>, val src: String = "")
@@ -719,7 +733,19 @@ object TomTomRest {
         if (++incidentFails >= 3) incidentsPausedUntil = System.currentTimeMillis() + 30 * 60_000L
     }
 
-    private fun incidentsOnce(key: String, minLon: Double, minLat: Double, maxLon: Double, maxLat: Double, noLang: Boolean): List<Incident> {
+    /** Asking for the extra incident details (since when, until when, how sure, how many reports); off once TomTom turns them down. */
+    @Volatile private var incidentRich = true
+
+    private fun incidentsOnce(key: String, minLon: Double, minLat: Double, maxLon: Double, maxLat: Double, noLang: Boolean): List<Incident> =
+        try { incidentsOnce0(key, minLon, minLat, maxLon, maxLat, noLang) }
+        catch (e: IOException) {
+            // (TomTom refuses the whole request for a field it doesn't know: ask again for the plain set, and from then on)
+            if (!incidentRich || !(e.message ?: "").startsWith("HTTP 400")) throw e
+            incidentRich = false
+            incidentsOnce0(key, minLon, minLat, maxLon, maxLat, noLang)
+        }
+
+    private fun incidentsOnce0(key: String, minLon: Double, minLat: Double, maxLon: Double, maxLat: Double, noLang: Boolean): List<Incident> {
         // the incident's words ("Police directing traffic") in the app's language where TomTom has it, English otherwise (desko1973,
         // #240: they came in English in Polish). Only languages TomTom's traffic service lists, as an unknown one could fail the request
         val ttLang = when (com.headunit.launcher.L.lang) {
@@ -735,7 +761,9 @@ object TomTomRest {
         val body = Http.text(via?.first ?: url0, connectMs = 15000, readMs = 25000, what = "TomTom incidents",
             headers = mapOf(
                 (if (via != null) "X-Plus-Session" else "TomTom-Api-Key") to (via?.second ?: key),
-                "Attributes" to "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,from,to,roadNumbers,events(description)))",
+                "Attributes" to (if (incidentRich) "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,from,to,roadNumbers," +
+                    "events(description,code),startTime,endTime,probabilityOfOccurrence,numberOfReports,lastReportTime))"
+                    else "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,from,to,roadNumbers,events(description)))"),
                 "TomTom-Api-Version" to "2"),
             errors = { code, b -> IOException("HTTP $code ${b.take(120)}") })
         val arr = JSONObject(body).optJSONArray("incidents") ?: JSONArray()
@@ -751,6 +779,11 @@ object TomTomRest {
                 else for (n in 0 until co.length()) { val q = co.getJSONArray(n); pts += LL(q.getDouble(1), q.getDouble(0)) }
                 if (pts.isEmpty()) continue
                 val ev = pr.optJSONArray("events")?.optJSONObject(0)?.optString("description").orEmpty()
+                // (every event, not just the first: "Stationary traffic" often comes with its cause, "Lane narrowing", after it. Codes
+                // under 200 only say how the traffic moves)
+                val evs = pr.optJSONArray("events")
+                val cause = if (evs == null) "" else (0 until evs.length()).mapNotNull { evs.optJSONObject(it) }
+                    .filter { it.optInt("code", 0) >= 200 }.map { it.optString("description").trim() }.filter { it.isNotEmpty() }.distinct().joinToString(" · ")
                 // TomTom gives the kind as a number (and the delay as "delay"): both were read wrongly before, so its jams had no
                 // delay and no colour, and its closures and roadworks were never recognised
                 val cat = when (pr.optInt("iconCategory", -1)) {
@@ -758,7 +791,13 @@ object TomTomRest {
                     2, 3, 4, 5, 10, 11, 14 -> "danger"
                     else -> pr.optString("iconCategory").let { if (it.isNotEmpty() && !it[0].isDigit()) it else "other" }
                 }
-                out += Incident(pr.optString("id"), cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts, pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3))
+                fun iso(k: String): Long = try { java.time.Instant.parse(pr.optString(k)).toEpochMilli() } catch (e: Exception) { 0L }
+                // (a closure TomTom isn't sure of: only "probable" ones can be old leftovers; a "certain" one is kept whatever its age)
+                val sure = pr.optString("probabilityOfOccurrence").equals("certain", true)
+                out += Incident(pr.optString("id"), cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts, pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3), cause,
+                    if (sure) 0L else iso("startTime"), iso("endTime"),
+                    // (not given, as when TomTom turned the extra fields down: taken as before, as certain)
+                    pr.optString("probabilityOfOccurrence").let { it.isBlank() || it.equals("certain", true) })
             } catch (e: Exception) { /* skip bad entry */ }
         }
         return out
