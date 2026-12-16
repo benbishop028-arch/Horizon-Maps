@@ -2380,6 +2380,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Streets lamps stand along (not motorways or tunnels), from the last look at the roads on screen. */
     @Volatile private var lampRoads: List<List<Point>> = emptyList()
+    /**
+     * Where the built-up places are, for guessed lamps: 200 m squares with at least 5 side streets in and around them (a town or
+     * village, not a country road with a lane or two off it). Guessed lamps go only there, or on roads OpenStreetMap marks lit; real
+     * mapped lamps show wherever they are (TheHairforce, #633). [cos] is the one the squares were cut with; null: not known (all
+     * roads count, as before).
+     */
+    private class Town(val cos: Double, val cells: Set<Long>)
+    @Volatile private var lampTown: Town? = null
     @Volatile private var lampRoadsNew = false
     private var lampsCentre: LL? = null
     private var lampsAt = 0L
@@ -2628,6 +2636,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * if the area has hardly any mapped, lamps every [gap] metres along the streets on screen, at the left kerb, arm over the road.
      * The nearest 90 are kept. Returns the posts, the light pools under their lamps, and a line for Settings.
      */
+    /** The 200 m square [lat], [lon] is in (see [lampTown]). */
+    private fun townCell(lat: Double, lon: Double, cos: Double): Long =
+        Math.floor(lat * 111320.0 / 200.0).toLong() * 1000003L + Math.floor(lon * 111320.0 * cos / 200.0).toLong()
+
     private fun placeLamps(c: LL, roads: List<List<Point>>, gap: Double): Triple<List<Feature>, List<Feature>, String> {
         val dLat = 0.008; val dLon = dLat / Math.cos(Math.toRadians(c.lat))
         val packed = if (OfflineRouter.hasLamps(ctx)) OfflineRouter.lamps(ctx, c.lat - dLat, c.lon - dLon, c.lat + dLat, c.lon + dLon, maxTiles = 64) else emptyList()
@@ -2724,7 +2736,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             }
             return best
         }
-        var skippedUnlit = 0
+        var skippedUnlit = 0; var skippedRural = 0
+        val town = lampTown
         if (roads.isNotEmpty()) {
             val taken = HashSet<Long>()
             val cell = Math.max(8.0, gap * 0.6)
@@ -2747,6 +2760,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         d += gap
                         val lit = litAt(lat, lon)
                         if (lit == false || (thorough && lit != true)) { skippedUnlit++; continue }
+                        // (out in the country, only on a road marked lit)
+                        if (lit != true && town != null && townCell(lat, lon, town.cos) !in town.cells) { skippedRural++; continue }
                         if (mappedNear(lat, lon)) continue
                         val dir = Math.toDegrees(Math.atan2(bx - ax, by - ay))
                         // at the left kerb, about 5.5 m from the middle of the road, arm reaching back over it
@@ -2765,7 +2780,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val pools = kept.map { val h = Furniture.offset(LL(it[0], it[1]), it[2], 2.5); Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)) }
         val realShown = minOf(kept.size, near.size)
         val placedOnRoads = kept.size - realShown
-        val litNote = if (litWays > 0) ", $litWays roads marked lit or unlit" + (if (skippedUnlit > 0) " (dark ones left dark)" else "") else ""
+        val litNote = (if (litWays > 0) ", $litWays roads marked lit or unlit" + (if (skippedUnlit > 0) " (dark ones left dark)" else "") else "") +
+            (if (skippedRural > 0) ", none guessed out of town" else "")
         val note = when {
             kept.isEmpty() && roads.isEmpty() -> "no streets read from the map here yet"
             kept.isEmpty() -> "none here" + litNote
@@ -6647,6 +6663,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             lampExec.execute {
                 val all = ArrayList<List<Point>>(roads.size); val streets = ArrayList<List<Point>>()
                 val lampClasses = setOf("primary", "secondary", "tertiary", "street", "street_limited", "primary_link", "secondary_link", "tertiary_link")
+                val cos = Math.max(0.2, Math.cos(Math.toRadians(centre.lat)))
+                val perCell = HashMap<Long, Int>()
                 for ((cls, g) in roads) {
                     if (g.size < 4) continue
                     val pts = ArrayList<Point>(g.size / 2)
@@ -6654,7 +6672,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     while (i + 1 < g.size) { pts += Point.fromLngLat(g[i + 1], g[i]); i += 2 }
                     all += pts
                     if (cls in lampClasses) streets += pts
+                    // each side street counted once in every square it passes through
+                    if (cls == "street" || cls == "street_limited") {
+                        val seen = HashSet<Long>()
+                        var j = 0
+                        while (j + 1 < g.size) { seen += townCell(g[j], g[j + 1], cos); j += 2 }
+                        for (k in seen) perCell[k] = (perCell[k] ?: 0) + 1
+                    }
                 }
+                val town = HashSet<Long>()
+                // (a neighbouring square's key is this one's plus or minus a row (1000003) and a column (1), west of Greenwich too)
+                for (k in perCell.keys) {
+                    var n = 0
+                    for (di in -1L..1L) for (dj in -1L..1L) n += perCell[k + di * 1000003L + dj] ?: 0
+                    if (n >= 5) for (di in -1L..1L) for (dj in -1L..1L) town += k + di * 1000003L + dj
+                }
+                lampTown = Town(cos, town)
                 main0.post {
                     if (destroyed) return@post
                     mirLampAt = centre; mirLampZoom = zoom
