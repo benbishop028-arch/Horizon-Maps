@@ -28,8 +28,10 @@ object MapLight {
     // (now a dark dawn, as the owner asked: the bright one clashed with head units still in dark mode. The night map and dark cards, under
     // a cool deep-blue sky lighter than night's, a few fading stars, a thin pale peach line along the horizon, and the first light a pale
     // peach on the walls facing east; cool, so it is never mistaken for dusk's warm glow and mauve buildings)
-    private val dawnLook = look(0.85f, floatArrayOf(1.12f, 1.00f, 0.95f), floatArrayOf(0.72f, 0.78f, 0.90f), 78f, 95f, c(0x6F8FA3), c(0x16244A), 0.25f, c(0x5E7A90), 0.05f, 0f, 0.16f,
-        c(0xE9B9A0) + floatArrayOf(0.85f))
+    // (made much stronger after the first try looked just like night: a clearly lighter blue sky fading to a pale teal at the horizon with
+    // a wide peach band, a cool blue lift over the ground, hardly any stars, and a strong peach first light on the sunny walls)
+    private val dawnLook = look(0.75f, floatArrayOf(1.32f, 1.10f, 1.00f), floatArrayOf(0.66f, 0.74f, 0.92f), 76f, 95f, c(0x86A7B8), c(0x1F3A66), 0.12f, c(0x4F7393), 0.14f, 0f, 0.20f,
+        c(0xF0B898) + floatArrayOf(0.95f))
     // dusk, as Mapbox's: the night map under a dark starry sky with a soft warm glow at the horizon, buildings a light mauve-grey (only a
     // little warmer on the lit side: more red made them brown), landmarks a warm tan with their floodlights coming on, and a very faint
     // mauve wash over the ground
@@ -73,7 +75,8 @@ object MapLight {
                 if (elev > 5.0) { look[AZIMUTH] = az.toFloat(); look[POLAR] = (90.0 - elev.coerceIn(25.0, 62.0)).toFloat() }
             } else {
                 val (az, elev) = Sun.position(lat, lon, nowMs)
-                look[AZIMUTH] = az.toFloat()
+                // (dawn picked by hand keeps its morning light from the east, whatever the time)
+                if (real || mode != DAWN) look[AZIMUTH] = az.toFloat()
                 // (by day never lower than 30 degrees, as Mapbox's: a low winter sun made shadows three or four times as long as the
                 // buildings; dawn and dusk may go down to 12)
                 if (real) look[POLAR] = (90.0 - elev.coerceIn(if (mode == DAY) 30.0 else 12.0, 62.0)).toFloat()

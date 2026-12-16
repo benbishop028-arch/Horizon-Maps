@@ -1577,7 +1577,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float t = clamp((u_h - y) / max(u_h - u_hy, 1.0), 0.0, 1.0);   // 0 at the top, 1 at the horizon
           vec3 c = mix(u_top, u_low, t * t);
           // (a thin band of colour right along the horizon: the first light at dawn)
-          c = mix(c, u_line.rgb, u_line.a * smoothstep(0.86, 1.0, t));
+          c = mix(c, u_line.rgb, u_line.a * smoothstep(0.78, 1.0, t) * smoothstep(0.78, 1.0, t));
           if (u_stars > 0.01) {
             vec2 g = gl_FragCoord.xy / u_cell; vec2 cell = floor(g); vec2 f = fract(g);
             float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);

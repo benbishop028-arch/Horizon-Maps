@@ -79,7 +79,9 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val dark = MapLight.darkMap(mode)
     // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
     val dusk = mode == MapLight.DUSK
-    val online = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
+    // (dawn uses the evening map's lighter, bluer ground too, so it doesn't look just like night; its buildings keep the night colours)
+    val lighterGround = dusk || mode == MapLight.DAWN
+    val online = remember(dark, lighterGround) { OsmStyle.json(dark, lighterGround) }
     // with no signal (or in Offline mode, or with "Downloaded" chosen) the map comes from the downloaded area instead, where it covers
     // the map: checked every 10 seconds on a work thread, and the style only changes when the answer does
     val ctx = LocalContext.current
@@ -159,7 +161,8 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     val dark = MapLight.darkMap(mode)
     // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
     val dusk = mode == MapLight.DUSK
-    val style = remember(dark, dusk) { OsmStyle.json(dark, dusk) }
+    val lighterGround = dusk || mode == MapLight.DAWN
+    val style = remember(dark, lighterGround) { OsmStyle.json(dark, lighterGround) }
     // (live traffic colours need the user's own TomTom key; none entered: no traffic)
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
     var status by remember { mutableStateOf("") }
