@@ -8137,6 +8137,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             NavigationPolicy.mayDeclareArrival(isCar, RouteSync.carConnected(), simMode != 0, navStartMs, liveFixAt)
         if (atEnd && said.add("end")) {
             toast(L.t("You have arrived"), 5000)
+            // an electric car: the battery you're likely to have now becomes the starting level for the next trip, instead of the one
+            // typed in before this one (not when the car itself reports it, nor in a simulation; Dixet, #675)
+            if (simMode == 0 && CarData.soc == null && navStartMs > 0 && tripDist - navStartDist > 1000.0) try {
+                evArrivalPct()?.let { prefs.put(PreferenceKeys.EV_CHARGE_PCT, it.coerceIn(5, 100)) }
+            } catch (e: Exception) { }
             // (why it counted as arrived, for the problem report: distances only, never places; carlb051, #360)
             val stationarySeconds = if (parkedSince > 0L) ((nowP - parkedSince) / 1000L) else 0L
             val speedKmh = f0?.let { Math.round(it.speed * 3.6).toString() + " km/h" } ?: "unknown"
