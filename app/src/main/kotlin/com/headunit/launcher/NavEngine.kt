@@ -2447,8 +2447,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (pts.size < 2) return
         val kx = cos(Math.toRadians(p.lat)) * 111320.0; val ky = 110540.0
         var best = Double.MAX_VALUE; var bi = walkIdx; var bt = 0.0
-        // (round where you were last: a walk back the same way never jumps to the far side of the line)
+        // (round where you were last: a walk back the same way never jumps to the far side of the line. Only the next 150 m of
+        // the line (400 m on a bike) are looked at: a walk back to the car often loops round and ends close to where it starts,
+        // and matching its last stretch said you'd arrived a minute after setting off; Penfold64, #683. Leaving the line for
+        // a short cut gets a new route, below)
+        val reach = w.cum[walkIdx.coerceIn(0, w.cum.size - 1)] + if (w.bike) 400.0 else 150.0
         for (i in maxOf(0, walkIdx - 3)..minOf(pts.size - 2, walkIdx + 60)) {
+            if (i > walkIdx && w.cum[i] > reach) break
             val a = pts[i]; val b = pts[i + 1]
             val dx = (b.lon - a.lon) * kx; val dy = (b.lat - a.lat) * ky
             val px = (p.lon - a.lon) * kx; val py = (p.lat - a.lat) * ky
@@ -2460,7 +2465,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         walkIdx = bi
         val prog = w.cum[bi] + (w.cum[bi + 1] - w.cum[bi]) * bt
         val left = (w.len - prog).coerceAtLeast(0.0)
-        if (Geo.dist(p, w.to) < 25.0 || left < 12.0) {
+        // (the end of the line counts only when you are really near it too, not just matched to it)
+        if (Geo.dist(p, w.to) < 25.0 || (left < 12.0 && Geo.dist(p, pts[pts.size - 1]) < 30.0)) {
             val mins = ((System.currentTimeMillis() - walkStartMs) / 60_000L).toInt().coerceAtLeast(1)
             val done = WalkDone(w.name, w.car, mins, w.bike)
             endWalk()
