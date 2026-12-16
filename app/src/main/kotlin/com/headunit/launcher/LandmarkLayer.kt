@@ -1548,7 +1548,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     // ---- the sky above the horizon, drawn first in this layer: our buildings and landmarks then stand in front of it (drawn over the
     // map, it cut the tops off tall towers when the map was tilted right back) ----
     private var skyProg = 0; private var skyTried = false
-    private var sF = 0; private var sPitch = 0; private var sFog = 0; private var sA = 0; private var sHy = 0; private var sH = 0; private var sTop = 0; private var sLow = 0; private var sStars = 0; private var sCell = 0; private var sTint = 0; private var sLine = -1
+    private var sF = 0; private var sPitch = 0; private var sFog = 0; private var sA = 0; private var sHy = 0; private var sH = 0; private var sTop = 0; private var sLow = 0; private var sStars = 0; private var sCell = 0; private var sTint = 0; private var sLine = -1; private var sCy = -1
     @Volatile private var skyNote = ""
     private val skyQuad: java.nio.FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
     private val skyVs = """
@@ -1558,13 +1558,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val skyFs = """
         precision highp float;
         uniform float u_hy; uniform float u_h; uniform vec3 u_top; uniform vec3 u_low; uniform float u_stars; uniform float u_cell; uniform vec4 u_tint; uniform vec4 u_line;
-        uniform float u_f; uniform float u_pitch; uniform vec3 u_fog;
+        uniform float u_f; uniform float u_pitch; uniform vec3 u_fog; uniform float u_cy;
         void main() {
           float y = gl_FragCoord.y;
           if (y < u_hy) {
             // the map's ground fading into the haze with distance (worked out from where this pixel's line of sight meets the ground, in
             // the same units as the buildings' haze; our buildings are drawn after, with their own haze)
-            float a0 = atan((y - u_h * 0.5) / u_f);
+            float a0 = atan((y - u_cy) / u_f);
             float dep = 1.5707963 - u_pitch - a0;
             float r = dep > 0.0005 ? cos(u_pitch) * cos(a0) / sin(dep) : 1000.0;
             float a = smoothstep(u_fog.x, u_fog.y, r) * u_fog.z;
@@ -1700,7 +1700,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (H <= 0 || W <= 0) return
         // where the horizon falls: above the middle by the angle between the view and the level (the map's field of view is fixed)
         val f = (H / 2.0) / Math.tan(0.6435011087932844 / 2)
-        val yTop = H / 2.0 - f * Math.tan(Math.toRadians(90.0 - tilt))
+        // (the view's middle is moved down by the camera's padding, which keeps your arrow low on the main screen: the horizon moves down
+        // with it. It used to be worked out from the screen's middle, which put the dawn's horizon line a good way up in the sky)
+        val cyTop = H / 2.0 + (cam?.padY ?: 0.0) * H / 2.0
+        val yTop = cyTop - f * Math.tan(Math.toRadians(90.0 - tilt))
         val fm = fogMaxFor(tilt)
         // (nothing to draw: no sky in view, no haze and no tint on the ground)
         if (yTop <= 0.0 && fm < 0.01f && lk[MapLight.TINT + 3] < 0.004f) return
@@ -1713,7 +1716,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val ok = IntArray(1); GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
                 if (ok[0] != 0) {
                     sA = GLES20.glGetAttribLocation(p, "a_pos"); sHy = GLES20.glGetUniformLocation(p, "u_hy"); sH = GLES20.glGetUniformLocation(p, "u_h")
-                    sTop = GLES20.glGetUniformLocation(p, "u_top"); sLow = GLES20.glGetUniformLocation(p, "u_low"); sStars = GLES20.glGetUniformLocation(p, "u_stars"); sLine = GLES20.glGetUniformLocation(p, "u_line")
+                    sTop = GLES20.glGetUniformLocation(p, "u_top"); sLow = GLES20.glGetUniformLocation(p, "u_low"); sStars = GLES20.glGetUniformLocation(p, "u_stars"); sLine = GLES20.glGetUniformLocation(p, "u_line"); sCy = GLES20.glGetUniformLocation(p, "u_cy")
                     sCell = GLES20.glGetUniformLocation(p, "u_cell"); sF = GLES20.glGetUniformLocation(p, "u_f"); sPitch = GLES20.glGetUniformLocation(p, "u_pitch"); sFog = GLES20.glGetUniformLocation(p, "u_fog")
                     sTint = GLES20.glGetUniformLocation(p, "u_tint")
                     skyProg = p
@@ -1729,7 +1732,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(skyProg)
         GLES20.glUniform1f(sF, f.toFloat()); GLES20.glUniform1f(sPitch, Math.toRadians(tilt).toFloat()); GLES20.glUniform3f(sFog, FOG_S.toFloat(), FOG_E.toFloat(), fm)
-        GLES20.glUniform1f(sHy, if (yTop > 0.0) (H - yTop).toFloat() else (H + 10).toFloat()); GLES20.glUniform1f(sH, H.toFloat())
+        GLES20.glUniform1f(sHy, if (yTop > 0.0) (H - yTop).toFloat() else (H + 10).toFloat()); GLES20.glUniform1f(sH, H.toFloat()); GLES20.glUniform1f(sCy, (H - cyTop).toFloat())
         // (Mapbox's sky by day: a pale grey-blue, palest at the horizon, where it meets the haze)
         val hz = haze
         // (the top of the sky, the stars and the ground's tint come from the light: day, dawn, dusk or night)
