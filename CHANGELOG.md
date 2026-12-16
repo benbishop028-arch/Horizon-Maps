@@ -35,6 +35,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Richer 3D on the OpenStreetMap map: houses and shops with no mapped height are drawn a little taller (9 m), building corners are rounded with a soft shade at the foot (new switch: Soft rounded buildings), and simple 3D trees (broadleaf and conifer) and well-known churches, castles and towers appear when you zoom in (drawn from their real mapped shape, with roofs, where OpenStreetMap has it, in the same colour as the other 3D buildings; ones with no mapped shape are left out) (the Trees in parks and 3D landmarks switches now work on this map too). Buildings now rise out of the ground for about a second when the map opens or 3D buildings are switched on (strong devices, Full map detail). Settings shows what the trees and landmarks are doing. All of it can be turned off for a slow head unit Trees in parks and woods are now fewer and spread evenly, instead of crowded into a few spots.
 - New app icon: a blue arrow with a white edge on a little street map, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode), now on both the Google Play and GitHub versions. Launchers with themed icons show the arrow alone.
 
+### Fixed
+- Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward. The arrow now moves at the speed from the car's GPS, worked out straight away from the car's last two positions when the car sends none, instead of an old or missing reading from the car's speed sensor (thanks to SonicBjork, #530)
+
 ## 1.0.1202 — 7 Dec 2026
 
 ### New
