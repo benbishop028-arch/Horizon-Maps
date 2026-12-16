@@ -4178,7 +4178,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun sized(layerId: String, f: () -> Expression): Expression { signLayers[layerId] = f; return f() }
 
     /** How a sign's size changes with zoom: a little smaller zoomed out, full size close up (it used to vary eightfold). */
-    private val signZooms = listOf(10.0 to 0.7, 12.0 to 0.75, 13.0 to 0.8, 15.0 to 0.9, 17.0 to 1.0, 19.0 to 1.05)
+    // (full size from town level outwards: they used to shrink to 70% zoomed out, where they were hard to see; a little bigger close in)
+    private val signZooms = listOf(10.0 to 1.0, 12.0 to 1.0, 13.0 to 1.0, 15.0 to 1.0, 17.0 to 1.1, 19.0 to 1.15)
 
     /** How wide a sign is at full size, in the app's own screen units, and so how wide it shows on the map at [z]. */
     private fun signWidth(baseUi: Double, z: Double, f: Double, routeMin: Boolean = true): Double =
@@ -7191,7 +7192,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Whether a tap on a shop or place opens its card (Settings). */
     val placeTapsOn: Boolean get() = tapSelectOn
 
+    /** The names of the roads the route follows: left off the second map's road labels (they sat on top of the route line). */
+    private var routeNamesNow: Set<String> = emptySet()
+    fun setRouteNames(names: Set<String>) { if (names == routeNamesNow) return; routeNamesNow = names; mirror?.routeNames(names) }
+
     private fun replayMirror() {
+        try { mirror?.routeNames(routeNamesNow) } catch (e: Throwable) { }
         val m = mirror ?: return
         try {
             mirrorLook()

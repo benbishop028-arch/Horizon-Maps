@@ -2415,9 +2415,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** The driving routes taken off the map while a walk or ride is chosen (their traffic, tunnels and bends too). */
+    /** The names of the streets the route follows (from its turns), so the map can leave them off: they sat on top of the route line. */
+    private fun routeNamesOf(r: Route): Set<String> =
+        r.steps.asSequence().map { it.street.trim() }.filter { it.isNotEmpty() }.take(300).toSet()
+
     private fun hideDriveLines() {
         jamSig = 0; map.showJams(emptyList())
         map.setRoute(emptyList(), emptyList())
+        map.setRouteNames(emptySet())
         map.setTunnels(emptyList())
         sharpFor = null; sharpBends = emptyList(); map.setBends(emptyList())
     }
@@ -3970,6 +3975,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (tripMode != "drive") { hideDriveLines(); return }
         try { pushJams() } catch (e: Exception) { }
         map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev)
+        map.setRouteNames(routeNamesOf(r))
         map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
         map.setTunnels(r.tunnels.map { (a, b) -> slice(r, a, b) })
         drawBends(r)
@@ -4223,7 +4229,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         placed = null; placedSig = 0; avgAlerted.clear(); hzAlerted.clear(); zoneAlerted.clear(); stopsEditor = false
         jamSig = 0; map.showJams(emptyList())
         sharpFor = null; sharpBends = emptyList(); map.setBends(emptyList())
-        map.setRoute(emptyList(), emptyList()); map.setDest(null); map.setTurnPulse(false); laneKey = null; map.setLanes(emptyList()); map.setLaneSign(null, emptyList()); laneSignFor = -1.0; map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0
+        map.setRoute(emptyList(), emptyList()); map.setRouteNames(emptySet()); map.setDest(null); map.setTurnPulse(false); laneKey = null; map.setLanes(emptyList()); map.setLaneSign(null, emptyList()); laneSignFor = -1.0; map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0
         map.highlightDestination(null)
         stopSim()
         tts?.stop(); try { clearVia() } catch (e: Exception) { }

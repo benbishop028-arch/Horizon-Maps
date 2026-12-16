@@ -11,6 +11,8 @@ interface NavMirror {
     fun me(p: LL?, heading: Double)
     /** The route being followed and the other routes on offer (empty: none). */
     fun route(main: List<LL>, alts: List<List<LL>>)
+    /** The names of the roads the route follows (empty: none): their names are left off the map while it's shown, so they don't sit on the line. */
+    fun routeNames(names: Set<String>) {}
     /** The stretch already driven, in grey (empty: none). */
     fun done(pts: List<LL>)
     /** A walk, ride or recorded track (empty: none). */

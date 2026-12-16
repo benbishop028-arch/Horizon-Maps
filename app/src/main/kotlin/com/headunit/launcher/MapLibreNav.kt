@@ -135,7 +135,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         arrow?.let { try { style.addImage("nav-arrow", it) } catch (e: Throwable) { } }
         rl.chevron?.let { try { style.addImage("nav-chev", it) } catch (e: Throwable) { } }
         signBmp?.let { try { style.addImage("nav-sign", it) } catch (e: Throwable) { } }
-        pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH)
+        pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH); pushRouteNames()
         ovAdded.clear(); ovSources.clear(); ovImgsIn.clear()
         installOverlays()
     }
@@ -345,6 +345,27 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         if (main === route && alts === this.alts) return
         route = main; this.alts = alts; pushRoute(); onRoute?.invoke(main); pushGlow()
     }
+    // ---- the road names along the route are left off the map (they sat on top of the route line and hid it) ----
+    private var routeNames: Set<String> = emptySet()
+    override fun routeNames(names: Set<String>) {
+        if (elsewhere { routeNames(names) }) return
+        if (names == routeNames) return
+        routeNames = names; pushRouteNames()
+    }
+    private fun pushRouteNames() {
+        val l = st?.getLayer("road-label") as? SymbolLayer ?: return
+        try {
+            val has = org.json.JSONArray().put("has").put("name")
+            val f = if (routeNames.isEmpty()) has else {
+                val name = org.json.JSONArray("[\"coalesce\",[\"get\",\"name:en\"],[\"get\",\"name:latin\"],[\"get\",\"name\"]]")
+                val list = org.json.JSONArray(); for (n in routeNames) list.put(n)
+                // (shown unless the name is one of the route's)
+                org.json.JSONArray().put("all").put(has).put(org.json.JSONArray().put("match").put(name).put(list).put(false).put(true))
+            }
+            l.setFilter(Expression.raw(f.toString()))
+        } catch (e: Throwable) { }
+    }
+
     private fun pushRoute() {
         try {
             src("nav-route")?.setGeoJson(if (route.size >= 2) FeatureCollection.fromFeature(line(route)) else none())
