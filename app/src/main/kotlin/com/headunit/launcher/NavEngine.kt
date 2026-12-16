@@ -40,7 +40,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var routes by mutableStateOf<List<Route>>(emptyList())
     var routeFrac by mutableStateOf(0f)
     // #287: carry the completed share of the trip forward when the remaining route is recalculated.
-    private var routeFracBase = 0f
+    /** How much of the trip was already behind you when the current route was planned (a reroute starts a new route at the car). */
+    var routeFracBase = 0f
+        private set
     var active by mutableIntStateOf(0)
     var dest by mutableStateOf<Place?>(null)
     var turn by mutableStateOf<TurnInfo?>(null)

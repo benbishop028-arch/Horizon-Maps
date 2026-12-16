@@ -47,6 +47,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Car data: the switch for using the car's speed, battery level and position in Settings > Android Auto can now be switched off again; it could only be allowed before, never turned off. The page also says your car has to support car data (thanks to Penfold64, #666)
 - Clean air zone list: Settings now shows each zone's name once, instead of the same city over and over, and says it in your language (thanks to desko1973, #634)
 - Walking back to your car: the walk no longer says you've reached your car a minute after setting off when the walking route loops round and ends near where it started. It now ends only when you are really there (thanks to Penfold64, #683)
+- Route strip after a wrong turn: when the route is planned again (a wrong turn, or a faster route), the strip showing the whole route no longer jumps back to the start. The part you've already driven stays grey and the arrow carries on from where it was (thanks to yurividal, #638)
 
 ## 1.0.1202 — 7 Dec 2026
 

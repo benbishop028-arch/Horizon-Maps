@@ -154,7 +154,10 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     val r = engine.route ?: return
     val c = LocalVw.current
     val len = max(1.0, r.len)
-    val target = (engine.barProgress / len).coerceIn(0.0, 1.0).toFloat()
+    // after a wrong turn or a faster route, the new route starts at the car: the part of the trip already driven stays grey on
+    // the left and the new route fills the rest, so the arrow carries on instead of going back to the start (yurividal, #638)
+    val base = engine.routeFracBase.coerceIn(0f, 0.99f)
+    val target = (base + (1f - base) * (engine.barProgress / len).coerceIn(0.0, 1.0).toFloat()).coerceIn(0f, 1f)
     // progress arrives about once a second; the arrow glides between updates (only the drawing is redone, nothing is recomposed)
     val frac by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "barArrow")
     val bins = 120
@@ -205,7 +208,9 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
             clipPath(ends) {
                 for (b in 0 until bins) {
                     val done = (b + 1f) / bins <= frac
-                    val v = smooth[b]
+                    // (this bin's place on the current route: the bins are laid out on the route's own length)
+                    val rb = if (base <= 0f) b else ((((b + 0.5f) / bins - base) / (1f - base)) * bins).toInt().coerceIn(0, bins - 1)
+                    val v = if ((b + 0.5f) / bins < base) 0f else smooth[rb]
                     val col = if (v <= 1f) androidx.compose.ui.graphics.lerp(accent, Warn, v) else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f))
                     drawRect(if (done) Color(0xFF8A8F99) else col, Offset(b * bw, y0), Size(bw + 0.6f, th))
                 }
@@ -225,7 +230,7 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
         // markers above the track (ones that would sit on top of each other are left out)
         var lastX = -100f
         for (e in engine.barEvents.sortedBy { it.off }) {
-            val f = (e.off / len).coerceIn(0.0, 1.0).toFloat()
+            val f = base + (1f - base) * (e.off / len).coerceIn(0.0, 1.0).toFloat()
             val x = w.value * f
             if (x - lastX < 22f) continue
             lastX = x
