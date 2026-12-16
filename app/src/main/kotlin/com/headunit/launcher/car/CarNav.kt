@@ -1794,7 +1794,6 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
             rows += Row.Builder().setTitle(L.t("Driver's display card"))
                 .addText(L.t("{0} · tap to move it", if (cp == 0) L.t("Top") else if (cp >= 100) L.t("Bottom") else "$cp%"))
                 .setOnClickListener { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, if (cp >= 100) 0 else (cp + 25).coerceAtMost(100)); invalidate() }.build()
-            rows += toggleRow("Same look on the driver's display", PreferenceKeys.CLUSTER_SAME_LOOK, true, "The main screen's map and colours, kept flat. Off gives Mapbox's plain driving map, lighter for the phone")
             rows += Row.Builder().setTitle(L.t("Driver's display zoom"))
                 .addText(L.t(when (cz) { 1 -> "Closer"; -1 -> "Further out"; -2 -> "Furthest out"; else -> "Normal" }) + L.t(" · tap to change"))
                 .setOnClickListener { prefs.put(PreferenceKeys.CLUSTER_ZOOM, when (cz) { 0 -> -1; -1 -> -2; -2 -> 1; else -> 0 }); invalidate() }.build()

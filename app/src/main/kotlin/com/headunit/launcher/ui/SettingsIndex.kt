@@ -11,7 +11,7 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
 private val githubHidden = setOf("Song and artwork")
 
 /** Not in the Google Play edition (no updater, no PayPal, no Android Auto workarounds). */
-private val playHidden = setOf("MapLibre map (experimental)", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
+private val playHidden = setOf("Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
 
 private val allSettingsIndex = listOf(
     SettingRef("Day and night", "", "Day and night", 0),
@@ -22,7 +22,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Moonlight at night", "A low blue moonlight with long shadows at night", "Light", 1),
     SettingRef("Shadows", "Building and tree shadows on or off", "Light", 1),
     SettingRef("Sun in its real place", "Light and shadows from where the sun really is", "Light", 1),
-    SettingRef("Map source", "", "The map", 0),
     SettingRef("Map detail", "Full 3D, Lite or Lightest", "The map", 0),
     SettingRef("Default zoom", "Your normal zoom when not on a route, and reset", "The map", 0),
     SettingRef("Auto zoom", "Zooms out at speed and in at junctions. Off keeps one steady zoom, which + and − still change", "The map", 0),
@@ -31,7 +30,6 @@ private val allSettingsIndex = listOf(
     SettingRef("App theme", "Horizon: square buttons and flat panels, by day and by night", "Screen", 13),
     SettingRef("Glass panels", "See-through cards tinted by the map. Off gives solid cards", "Screen", 13),
     SettingRef("New portrait layout", "Search bar at the top, places in a sheet along the bottom", "Screen", 13),
-    SettingRef("Mapbox logo position", "Pick the corner for Mapbox's logo", "Screen", 13),
     SettingRef("Satellite", "Satellite pictures instead of the drawn map", "The map", 0),
     SettingRef("Live weather", "Checks the weather where you are, for rain, snow and fog on the map", "Live weather", 2),
     SettingRef("Rain on the map", "Rain falling on the map", "Live weather", 2),
@@ -45,14 +43,11 @@ private val allSettingsIndex = listOf(
     SettingRef("3D buildings", "", "3D", 1),
     SettingRef("3D buildings see-through", "How solid the 3D buildings are, all the time. Solid is how they look now.", "3D", 1),
     SettingRef("Hill shading", "Shading on hillsides, even on a flat map", "3D", 1),
-    SettingRef("Detailed building fronts", "Windows and shopfronts on buildings", "3D", 1),
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
-    SettingRef("MapLibre map (experimental)", "", "The map", 0),
     SettingRef("Soft rounded buildings", "Rounded corners and soft shading on 3D buildings", "3D", 1),
     SettingRef("3D hills and valleys", "Terrain", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),
     SettingRef("Trees in parks", "Mapbox's 3D trees in parks and along streets", "3D", 1),
-    SettingRef("Keep the road ahead clear", "Trees left out round your arrow and ahead", "3D", 1),
     SettingRef("Tap to highlight", "Tap buildings and places", "3D", 1),
     SettingRef("Live traffic", "", "Traffic", 3),
     SettingRef("What's here", "Holding on the map shows the road, limit and area", "Holding on the map", 3),
@@ -136,7 +131,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Next turn in the notification", "Turn arrow and distance for launchers and watches", "Other screens", 6),
     SettingRef("Shown as", "", "Turn card", 6),
     SettingRef("Lanes on the map", "", "Lanes and junctions", 6),
-    SettingRef("Junction pictures", "Mapbox's pictures of motorway junctions", "Lanes and junctions", 6),
     SettingRef("Lanes shown as", "Lit lane, close-up picture or a sign over the road", "Lanes and junctions", 6),
     SettingRef("Zoom in on lanes before a junction", "", "Lanes and junctions", 6),
     SettingRef("Junction close-up", "A closer, flatter view at slip roads, exits and forks", "Lanes and junctions", 6),
@@ -256,7 +250,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Speed position", "Bottom, middle or top", "Speed display", 13),
     SettingRef("Where the road name goes", "Under the arrow, at the bottom or off", "While driving", 9),
     SettingRef("Road name when driving without a route", "", "While driving", 9),
-    SettingRef("Town or district after the road name", "", "While driving", 9),
     SettingRef("Heading next to the road name", "\"Heading E\" after the road. Off shows just the road", "While driving", 9),
     SettingRef("Keep the arrow on the road with no route", "", "Where your arrow sits", 4),
     SettingRef("Keep the arrow to the side", "When the cards fold away, instead of moving to the middle", "Where your arrow sits", 4),
@@ -292,6 +285,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Android Auto settings", "", "Setting it up", 14),
     SettingRef("Android Auto app info", "", "Setting it up", 14),
     SettingRef("Not showing in Android Auto?", "", "Setting it up", 14),
+    SettingRef("Map test screen", "", "Map test screen", 15),
     SettingRef("Map sharpness", "", "Smoothness", 15),
     SettingRef("Frame rate", "", "Smoothness", 15),
     SettingRef("Fast map drawing", "", "Smoothness", 15),

@@ -866,6 +866,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nCarScreenMap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNoMapbox.rows(code))
         for (code in m.keys) addOwn(m, code, I18nBuildingSee.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nNoMapboxSettings.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSizes.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOrbit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nZebras.rows(code))
