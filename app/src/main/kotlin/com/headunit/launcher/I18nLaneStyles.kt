@@ -5,7 +5,7 @@ internal object I18nLaneStyles {
     private val en: List<String> = listOf("Road picture",
         "The road ahead in perspective with the arrows painted on it and the lane you need lit")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Wegbeeld", "De weg vooruit in perspectief met de pijlen op het wegdek en de rijstrook die je nodig hebt verlicht"),
         "de" to listOf("Straßenbild", "Die Straße voraus in Perspektive, mit auf die Fahrbahn gemalten Pfeilen und der benötigten Spur beleuchtet"),
         "fr" to listOf("Vue de la route", "La route devant en perspective, avec les flèches peintes sur la chaussée et la voie à prendre allumée"),

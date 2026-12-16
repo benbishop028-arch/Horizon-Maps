@@ -15,7 +15,7 @@ internal object I18nNoMapbox {
         "Auto: the online map while there's signal. With no signal, the map keeps what you've seen recently and the downloaded pack's map takes over; the online map comes back with signal",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Voeg je TomTom-sleutel toe", "Je TomTom-sleutel", "Voor routes, zoeken, live verkeer en satelliet", "Online routes hebben je gratis TomTom-sleutel nodig",
             "Online routes hebben je gratis TomTom-sleutel nodig. Tot dan komen routes uit je gedownloade pakket.",
             "Nodig voor online routes, nauwkeurig adressen zoeken, live verkeer en scherpe satellietbeelden. Gratis via developer.tomtom.com",

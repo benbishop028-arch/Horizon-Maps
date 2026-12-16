@@ -11,7 +11,7 @@ internal object I18nChargerDetour {
         "On a route, how many minutes off it a charger can be and still be listed. Bigger finds chargers further from the road"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Omweg naar laadpalen", "Gebruikelijk", "Hoeveel minuten van de route af een laadpaal mag liggen om nog in de lijst te staan. Hoger vindt laadpalen verder van de weg"),
         "de" to listOf("Umweg zu Ladestationen", "Üblich", "Wie viele Minuten abseits der Route eine Ladestation liegen darf und trotzdem aufgelistet wird. Mehr findet Ladestationen weiter von der Straße"),
         "fr" to listOf("Détour vers les bornes", "Habituel", "Sur un itinéraire, combien de minutes de détour une borne peut représenter pour rester listée. Plus grand trouve des bornes plus loin de la route"),

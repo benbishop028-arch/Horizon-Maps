@@ -5,7 +5,7 @@ internal object I18nClusterCard {
     private val en: List<String> = listOf("Driver's display card", "{0} · tap to move it", "Same look on the driver's display",
         "The main screen's map and colours, kept flat. Off gives Mapbox's plain driving map, lighter for the phone")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Infokaart op bestuurdersscherm", "{0} · tik om te verplaatsen", "Zelfde uiterlijk op bestuurdersscherm", "De kaart en kleuren van het hoofdscherm, plat. Uit geeft de eenvoudige rijkaart van Mapbox, lichter voor de telefoon"),
         "de" to listOf("Infokarte im Fahrerdisplay", "{0} · tippen zum Verschieben", "Gleiches Aussehen im Fahrerdisplay", "Karte und Farben des Hauptbildschirms, flach. Aus zeigt die einfache Fahrkarte von Mapbox, leichter für das Handy"),
         "fr" to listOf("Encadré sur l'écran conducteur", "{0} · touchez pour le déplacer", "Même aspect sur l'écran conducteur", "La carte et les couleurs de l'écran principal, à plat. Désactivé : la carte de conduite simple de Mapbox, plus légère pour le téléphone"),

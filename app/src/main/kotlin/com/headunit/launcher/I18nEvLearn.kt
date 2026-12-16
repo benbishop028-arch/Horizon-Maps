@@ -6,7 +6,7 @@ internal object I18nEvLearn {
         "Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Je gebruikelijke rijstijl bij mild weer. De app houdt rekening met snelheid, kou en heuvels, en leert via Android Auto je auto kennen aan de hand van het accupercentage, als de auto dat deelt en autogegevens zijn toegestaan"),
         "de" to listOf("Dein üblicher Verbrauch bei mildem Wetter. Die App berücksichtigt Tempo, Kälte und Steigungen und lernt über Android Auto dein Auto aus dem Akkustand kennen, wenn das Auto ihn teilt und Fahrzeugdaten erlaubt sind"),
         "fr" to listOf("Votre conduite habituelle par temps doux. L'appli tient compte de la vitesse, du froid et du dénivelé, et sur Android Auto elle apprend votre voiture grâce au niveau de batterie, si la voiture le partage et si les données du véhicule sont autorisées"),

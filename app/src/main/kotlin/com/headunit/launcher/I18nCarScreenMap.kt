@@ -7,7 +7,7 @@ internal object I18nCarScreenMap {
         "Your route and guidance carry on here, and the phone saves its battery",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("De kaart staat op het autoscherm", "Je route en begeleiding gaan hier gewoon door, en de telefoon spaart zijn batterij"),
         "de" to listOf("Die Karte ist auf dem Autobildschirm", "Route und Zielführung laufen hier weiter, und das Handy schont seinen Akku"),
         "fr" to listOf("La carte est sur l'écran de la voiture", "Votre itinéraire et le guidage continuent ici, et le téléphone économise sa batterie"),

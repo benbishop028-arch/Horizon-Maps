@@ -8,7 +8,7 @@ internal object I18nOrbit {
         "Start after", "Circling speed", "Slow", "Medium", "Direction", "Clockwise", "Anticlockwise",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Rond de auto draaien bij stilstand", "Als je een tijdje stilstaat, draait de camera langzaam rond je auto en draait terug zodra je wegrijdt. Dit vervangt het verkeersoverzicht. Meer werk voor een trage headunit", "Starten na", "Draaisnelheid", "Langzaam", "Gemiddeld", "Richting", "Met de klok mee", "Tegen de klok in"),
         "de" to listOf("Beim Stehen um das Auto kreisen", "Wenn du eine Weile stehst, kreist die Kamera langsam um dein Auto und dreht zurück, sobald du losfährst. Ersetzt die Verkehrsübersicht. Mehr Arbeit für ein langsames Radio", "Starten nach", "Kreisgeschwindigkeit", "Langsam", "Mittel", "Richtung", "Im Uhrzeigersinn", "Gegen den Uhrzeigersinn"),
         "fr" to listOf("Tourner autour de la voiture à l'arrêt", "Après un moment à l'arrêt, la caméra tourne lentement autour de votre voiture et revient dès que vous repartez. Remplace la vue du trafic. Plus de travail pour un autoradio lent", "Démarrer après", "Vitesse de rotation", "Lente", "Moyenne", "Sens", "Sens horaire", "Sens antihoraire"),

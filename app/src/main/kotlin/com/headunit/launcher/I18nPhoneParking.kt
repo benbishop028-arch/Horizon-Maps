@@ -10,7 +10,7 @@ internal object I18nPhoneParking {
         "Makes the spoken directions louder than the music. Very high settings can sound distorted, so turn it up a little at a time. It plays the voice like the chimes, so moving it up turns that switch on"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Nog niet opgeslagen", "Hier geparkeerd", "Parkeerplek opgeslagen", "Stemversterking",
             "Maakt de gesproken aanwijzingen luider dan de muziek. Heel hoge standen kunnen vervormd klinken, dus zet het stapje voor stapje hoger. De stem wordt afgespeeld zoals de piepjes, dus als je het hoger zet gaat die schakelaar aan"),
         "de" to listOf("Noch nicht gespeichert", "Hier geparkt", "Parkplatz gespeichert", "Sprachverstärkung",

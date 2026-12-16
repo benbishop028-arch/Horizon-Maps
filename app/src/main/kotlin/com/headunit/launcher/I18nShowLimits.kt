@@ -10,7 +10,7 @@ internal object I18nShowLimits {
         "Off hides the speed limit sign, the warnings for going over it and the limit signs on the map"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Snelheidslimieten tonen", "Uit verbergt het limietbord, de waarschuwingen voor te hard rijden en de limietborden op de kaart"),
         "de" to listOf("Tempolimits anzeigen", "Aus blendet das Tempolimit-Schild, die Warnungen bei Überschreitung und die Limit-Schilder auf der Karte aus"),
         "fr" to listOf("Afficher les limitations de vitesse", "Désactivé : masque le panneau de limite, les alertes de dépassement et les panneaux sur la carte"),

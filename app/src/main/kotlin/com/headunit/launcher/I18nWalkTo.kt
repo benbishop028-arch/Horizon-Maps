@@ -7,7 +7,7 @@ package com.headunit.launcher
 internal object I18nWalkTo {
     private val keys = listOf("Walk to {0}", "Walking to {0}", "You've reached {0}", "You've reached your car")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Loop naar {0}", "Lopen naar {0}", "Je bent bij {0}", "Je bent bij je auto"),
         "de" to listOf("Zu Fuß zu {0}", "Zu Fuß zu {0}", "Du bist bei {0}", "Du bist bei deinem Auto"),
         "fr" to listOf("À pied vers {0}", "À pied vers {0}", "Vous êtes arrivé à {0}", "Vous êtes à votre voiture"),

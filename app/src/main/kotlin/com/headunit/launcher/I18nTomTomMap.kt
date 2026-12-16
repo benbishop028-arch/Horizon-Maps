@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nTomTomMap {
     private const val KEY = "TomTom's map is a separate product from its routes and search: check it's switched on for your key at developer.tomtom.com"
 
-    private val t: Map<String, String> = mapOf(
+    private val t: Map<String, String> get() = mapOf(
         "nl" to "De kaart van TomTom is een apart product naast routes en zoeken: controleer op developer.tomtom.com of het voor je sleutel aanstaat",
         "de" to "Die Karte von TomTom ist ein eigenes Produkt neben Routen und Suche: Prüfe auf developer.tomtom.com, ob sie für deinen Schlüssel aktiviert ist",
         "fr" to "La carte TomTom est un produit distinct des itinéraires et de la recherche : vérifiez sur developer.tomtom.com qu'elle est activée pour votre clé",

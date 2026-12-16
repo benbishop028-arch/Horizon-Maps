@@ -13,7 +13,7 @@ internal object I18nImportFolder {
         "Shows where the street is, for streets that run through more than one town. Looked up online with your Mapbox key, about every 250 m",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Groep opheffen", "Google Maps importeren in", "Google Maps-map", "Een map met mijn naam", "{0} geïmporteerd in Uw plaatsen · al opgeslagen {1}", "Kies een Saved Places.json-bestand van Google Takeout. De plaatsen komen waar u hierboven hebt gekozen", "Plaats of wijk na de straatnaam", "Toont waar de straat ligt, voor straten die door meer dan één plaats lopen. Online opgezocht met uw Mapbox-sleutel, ongeveer elke 250 m"),
         "de" to listOf("Gruppe auflösen", "Google Maps importieren in", "Google-Maps-Ordner", "Ein Ordner mit eigenem Namen", "{0} in Ihre Orte importiert · bereits gespeichert {1}", "Wähle eine Saved Places.json-Datei aus Google Takeout. Die Orte landen dort, wo du oben gewählt hast", "Ort oder Stadtteil nach dem Straßennamen", "Zeigt, wo die Straße liegt, bei Straßen, die durch mehrere Orte führen. Online mit deinem Mapbox-Schlüssel abgefragt, etwa alle 250 m"),
         "fr" to listOf("Dissocier", "Importer Google Maps dans", "Dossier Google Maps", "Un dossier que je nomme", "{0} importé(s) dans Vos lieux · déjà enregistrés {1}", "Choisissez un fichier Saved Places.json de Google Takeout. Les lieux vont à l'endroit choisi ci-dessus", "Ville ou quartier après le nom de la rue", "Indique où se trouve la rue, pour les rues qui traversent plusieurs villes. Recherché en ligne avec votre clé Mapbox, environ tous les 250 m"),

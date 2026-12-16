@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nRouteLimit {
     private val keys = listOf("Limit sign size on the route", "The speed limit signs drawn on your route where the limit changes")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Grootte limietborden op de route", "De snelheidsborden op je route waar de limiet verandert"),
         "de" to listOf("Größe der Tempolimit-Schilder auf der Route", "Die Tempolimit-Schilder auf deiner Route, wo sich das Limit ändert"),
         "fr" to listOf("Taille des panneaux de limite sur l'itinéraire", "Les panneaux de limitation dessinés sur votre itinéraire là où la limite change"),

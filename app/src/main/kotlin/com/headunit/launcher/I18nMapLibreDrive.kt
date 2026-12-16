@@ -7,7 +7,7 @@ internal object I18nMapLibreDrive {
         "Shows the MapLibre map on the main screen, with your route, arrow and destination. Off again when the app restarts",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Rijden op de MapLibre-kaart (test)", "Toont de MapLibre-kaart op het hoofdscherm, met je route, pijl en bestemming. Weer uit als de app opnieuw start"),
         "de" to listOf("Mit der MapLibre-Karte fahren (Test)", "Zeigt die MapLibre-Karte auf dem Hauptbildschirm, mit Route, Pfeil und Ziel. Nach einem Neustart der App wieder aus"),
         "fr" to listOf("Conduire sur la carte MapLibre (test)", "Affiche la carte MapLibre sur l'écran principal, avec votre itinéraire, votre flèche et votre destination. Désactivé au redémarrage de l'app"),

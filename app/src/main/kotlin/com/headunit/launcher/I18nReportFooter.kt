@@ -5,7 +5,7 @@ internal object I18nReportFooter {
     private const val A = "Make a report with the orange Report button on the map. Reports fade after a few hours."
     private const val B = "Make a report with the orange Report button on the map. Reports stay on this unit and fade after a few hours."
 
-    private val t: Map<String, Pair<String, String>> = mapOf(
+    private val t: Map<String, Pair<String, String>> get() = mapOf(
         "nl" to ("Meld iets met de oranje meldknop op de kaart. Meldingen verdwijnen na een paar uur." to "Meld iets met de oranje meldknop op de kaart. Meldingen blijven op dit apparaat en verdwijnen na een paar uur."),
         "de" to ("Melde etwas mit der orangefarbenen Melden-Taste auf der Karte. Meldungen verschwinden nach ein paar Stunden." to "Melde etwas mit der orangefarbenen Melden-Taste auf der Karte. Meldungen bleiben auf diesem Gerät und verschwinden nach ein paar Stunden."),
         "fr" to ("Signalez avec le bouton orange Signaler sur la carte. Les signalements disparaissent après quelques heures." to "Signalez avec le bouton orange Signaler sur la carte. Les signalements restent sur cet appareil et disparaissent après quelques heures."),

@@ -7,7 +7,7 @@ package com.headunit.launcher
 internal object I18nCleanView {
     private val keys = listOf("Full view", "Minimal view", "Map only")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Volledig beeld", "Minimaal beeld", "Alleen kaart"),
         "de" to listOf("Volle Ansicht", "Minimale Ansicht", "Nur Karte"),
         "fr" to listOf("Vue complète", "Vue minimale", "Carte seule"),

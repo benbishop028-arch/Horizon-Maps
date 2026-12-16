@@ -15,7 +15,7 @@ internal object I18nMapButtons {
         "Overview (while navigating)"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Kaartknoppen", "Kaartopties is er altijd. Overzicht toont de hele route een paar seconden en gaat dan weer je positie volgen", "Kompas", "Geluid (tijdens navigeren)", "Andere routes (tijdens navigeren)", "Schone weergave (tijdens navigeren)", "Overzicht (tijdens navigeren)"),
         "de" to listOf("Kartentasten", "Kartenoptionen ist immer da. Übersicht zeigt einige Sekunden die ganze Route und folgt dir dann wieder", "Kompass", "Ton (während der Navigation)", "Andere Routen (während der Navigation)", "Reduzierte Ansicht (während der Navigation)", "Übersicht (während der Navigation)"),
         "fr" to listOf("Boutons de la carte", "Options de la carte est toujours là. Aperçu montre tout l'itinéraire quelques secondes, puis revient à vous suivre", "Boussole", "Son (pendant la navigation)", "Autres itinéraires (pendant la navigation)", "Vue épurée (pendant la navigation)", "Aperçu (pendant la navigation)"),

@@ -5,7 +5,7 @@ internal object I18nTravelMode {
     private val en: List<String> = listOf("Cycle", "Start walking", "Start cycling", "Cycling to {0}", "{0} min ride", "Finding a cycling route…",
         "No cycling route found", "Walking and cycling directions", "The voice says each turn as you come to it on a walk or a ride")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Fietsen", "Start lopen", "Start fietsen", "Fietsen naar {0}", "{0} min fietsen", "Fietsroute zoeken…", "Geen fietsroute gevonden", "Loop- en fietsaanwijzingen", "De stem noemt elke afslag als je eraan komt, lopend of op de fiets"),
         "de" to listOf("Rad", "Gehen starten", "Radfahren starten", "Mit dem Rad zu {0}", "{0} Min. Fahrt", "Radroute wird gesucht…", "Keine Radroute gefunden", "Ansagen zu Fuß und mit dem Rad", "Die Stimme sagt jede Abbiegung an, wenn du sie erreichst, zu Fuß oder mit dem Rad"),
         "fr" to listOf("Vélo", "Partir à pied", "Partir à vélo", "À vélo vers {0}", "{0} min à vélo", "Recherche d'un itinéraire à vélo…", "Aucun itinéraire à vélo trouvé", "Indications à pied et à vélo", "La voix annonce chaque virage à l'approche, à pied ou à vélo"),

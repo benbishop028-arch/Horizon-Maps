@@ -9,7 +9,7 @@ internal object I18nBuildingSee {
         "Very see-through",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("3D-gebouwen doorzichtig", "Hoe massief de 3D-gebouwen altijd zijn. Massief is hoe ze er nu uitzien.", "Massief", "Heel doorzichtig"),
         "de" to listOf("3D-Gebäude durchsichtig", "Wie massiv die 3D-Gebäude immer sind. Massiv ist, wie sie jetzt aussehen.", "Massiv", "Sehr durchsichtig"),
         "fr" to listOf("Bâtiments 3D transparents", "L'opacité des bâtiments 3D, en permanence. Opaque correspond à leur aspect actuel.", "Opaque", "Très transparent"),

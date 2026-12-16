@@ -8,7 +8,7 @@ internal object I18nLimitSource {
         "{0} uses your route's limits, otherwise TomTom when you have a key, then Mapbox, then OpenStreetMap. Pick one to use it with or without a route; where it has no limit for the road, OpenStreetMap fills in",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Bron snelheidslimieten", "Hiervoor is een sleutel nodig in Instellingen › Sleutels en accounts. Tot dan wordt {0} gebruikt",
             "{0} gebruikt de limieten van je route, anders TomTom als je een sleutel hebt, dan Mapbox, dan OpenStreetMap. Kies er een om die met of zonder route te gebruiken; waar die geen limiet voor de weg heeft, vult OpenStreetMap aan"),
         "de" to listOf("Quelle der Tempolimits", "Dafür ist ein Schlüssel unter Einstellungen › Schlüssel und Konten nötig. Bis dahin wird „{0}“ verwendet",

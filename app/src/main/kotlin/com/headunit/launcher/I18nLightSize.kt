@@ -2,7 +2,7 @@ package com.headunit.launcher
 
 /** Settings > On your route > Traffic light size (#496). Each entry: the title, then the line under it. */
 internal object I18nLightSize {
-    private val t: Map<String, Pair<String, String>> = mapOf(
+    private val t: Map<String, Pair<String, String>> get() = mapOf(
         "nl" to ("Grootte verkeerslichten" to "Kleinere of grotere verkeerslichticonen op de kaart"),
         "de" to ("Größe der Ampeln" to "Kleinere oder größere Ampel-Symbole auf der Karte"),
         "fr" to ("Taille des feux de circulation" to "Icônes de feux plus petites ou plus grandes sur la carte"),

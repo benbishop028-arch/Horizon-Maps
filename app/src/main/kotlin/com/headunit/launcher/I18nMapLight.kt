@@ -7,7 +7,7 @@ internal object I18nMapLight {
         "Dawn",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Kaartlicht", "Dageraad"),
         "de" to listOf("Kartenlicht", "Morgendämmerung"),
         "fr" to listOf("Lumière de la carte", "Aube"),

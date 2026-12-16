@@ -5,7 +5,7 @@ internal object I18nTurnFullFar {
     private val en: List<String> = listOf("Full turn card when the turn is far off",
         "Off: one slim line while the turn is still far off, so more map shows")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Volledige afslagkaart als de afslag nog ver is", "Uit: één smalle regel zolang de afslag nog ver is, zodat er meer kaart te zien is"),
         "de" to listOf("Volle Abbiegekarte, auch wenn das Abbiegen noch weit ist", "Aus: eine schmale Zeile, solange das Abbiegen noch weit ist, damit mehr Karte zu sehen ist"),
         "fr" to listOf("Encadré de direction complet quand la manœuvre est loin", "Désactivé : une seule ligne fine tant que la manœuvre est loin, pour voir plus de carte"),

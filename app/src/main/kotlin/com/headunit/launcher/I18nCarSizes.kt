@@ -10,7 +10,7 @@ internal object I18nCarSizes {
         "Once you've set the turn card's own sizes, Overall size no longer changes it. Put them back to 100% to have it follow Overall size again"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Nog {0} tonen", "Zodra je de eigen maten van de afslagkaart hebt ingesteld, verandert Totale grootte die niet meer. Zet ze terug op 100% om Totale grootte weer te volgen"),
         "de" to listOf("{0} weitere zeigen", "Sobald du die eigenen Größen der Abbiegekarte eingestellt hast, ändert die Gesamtgröße sie nicht mehr. Stelle sie auf 100 % zurück, damit sie wieder der Gesamtgröße folgt"),
         "fr" to listOf("Afficher {0} de plus", "Une fois les tailles propres de la carte de direction réglées, la taille globale ne la change plus. Remettez-les à 100 % pour qu'elle suive à nouveau la taille globale"),

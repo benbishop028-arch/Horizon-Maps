@@ -7,7 +7,7 @@ internal object I18nRedLight {
         "Red-light camera",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Roodlichtcamera in de buurt", "Roodlichtcamera"),
         "de" to listOf("Rotlichtblitzer voraus", "Rotlichtblitzer"),
         "fr" to listOf("Radar de feu rouge à l'approche", "Radar de feu rouge"),

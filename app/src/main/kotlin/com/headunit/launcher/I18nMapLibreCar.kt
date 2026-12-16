@@ -7,7 +7,7 @@ internal object I18nMapLibreCar {
         "Shows the MapLibre map on Android Auto in place of Mapbox's. Off again when the app restarts",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("MapLibre-kaart op het autoscherm (test)", "Toont de MapLibre-kaart op Android Auto in plaats van die van Mapbox. Weer uit als de app opnieuw start"),
         "de" to listOf("MapLibre-Karte auf dem Autobildschirm (Test)", "Zeigt die MapLibre-Karte in Android Auto statt der von Mapbox. Nach einem Neustart der App wieder aus"),
         "fr" to listOf("Carte MapLibre sur l'écran de la voiture (test)", "Affiche la carte MapLibre dans Android Auto à la place de celle de Mapbox. Désactivé au redémarrage de l'app"),

@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nBoxJunction {
     private const val KEY = "STOP and Give Way signs and yellow box junctions on your route shown on the map; a short chime before STOP signs (where OpenStreetMap has them)"
 
-    private val t: Map<String, String> = mapOf(
+    private val t: Map<String, String> get() = mapOf(
         "nl" to "STOP- en voorrangsborden en gele kruispuntvakken op je route op de kaart; een korte toon vóór STOP-borden (waar OpenStreetMap ze heeft)",
         "de" to "STOP- und Vorfahrt-gewähren-Schilder sowie gelbe Kreuzungsfelder auf deiner Route auf der Karte; ein kurzer Ton vor STOP-Schildern (wo OpenStreetMap sie hat)",
         "fr" to "Panneaux STOP et Cédez le passage et cases jaunes de carrefour sur votre itinéraire, affichés sur la carte ; un court signal avant les STOP (là où OpenStreetMap les connaît)",

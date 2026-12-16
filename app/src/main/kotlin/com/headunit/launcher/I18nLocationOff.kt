@@ -3,7 +3,7 @@ package com.headunit.launcher
 /** The "Location is off" pop-up shown at start when the phone's location switch is off (#520). Each entry: title, message, button. */
 internal object I18nLocationOff {
     private const val MSG = "Turn on your phone's location so Horizon Nav can show where you are and plan routes from here."
-    private val t: Map<String, Triple<String, String, String>> = mapOf(
+    private val t: Map<String, Triple<String, String, String>> get() = mapOf(
         "nl" to Triple("Locatie staat uit", "Zet de locatie van je telefoon aan, zodat Horizon Nav kan tonen waar je bent en routes vanaf hier kan plannen.", "Instellingen openen"),
         "de" to Triple("Standort ist aus", "Schalte den Standort deines Telefons ein, damit Horizon Nav zeigen kann, wo du bist, und Routen von hier planen kann.", "Einstellungen öffnen"),
         "fr" to Triple("La localisation est désactivée", "Activez la localisation de votre téléphone pour que Horizon Nav puisse afficher où vous êtes et calculer des itinéraires d'ici.", "Ouvrir les réglages"),

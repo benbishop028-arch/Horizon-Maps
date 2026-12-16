@@ -7,7 +7,7 @@ internal object I18nKeepZoom {
         "Off: the map zooms by itself and goes back after a few seconds. On: the zoom you choose with pinch, + or − stays until you change it. Re-centre only centres the car",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Mijn zoom behouden tijdens het rijden", "Uit: de kaart zoomt zelf en gaat na een paar seconden terug. Aan: de zoom die u kiest met knijpen, + of − blijft staan tot u hem wijzigt. Opnieuw centreren zet alleen de auto weer in het midden"),
         "de" to listOf("Meinen Zoom beim Fahren beibehalten", "Aus: Die Karte zoomt selbst und springt nach einigen Sekunden zurück. An: Der Zoom, den Sie mit Zwei-Finger-Geste, + oder − wählen, bleibt, bis Sie ihn ändern. „Zentrieren“ setzt nur das Auto wieder in die Mitte"),
         "fr" to listOf("Garder mon zoom en conduisant", "Désactivé : la carte zoome toute seule et revient après quelques secondes. Activé : le zoom choisi par pincement, + ou − reste jusqu'à ce que vous le changiez. Recentrer ne fait que recentrer la voiture"),

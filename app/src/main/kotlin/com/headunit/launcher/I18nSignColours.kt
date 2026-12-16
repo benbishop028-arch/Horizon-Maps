@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nSignColours {
     private val keys = listOf("Match road signs", "The card takes the colour of the road signs where you're driving: motorway colour on motorways, the usual colour elsewhere")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Zoals de verkeersborden", "De kaart krijgt de kleur van de borden waar je rijdt: snelwegkleur op de snelweg, elders de gewone kleur"),
         "de" to listOf("Wie die Verkehrsschilder", "Die Karte nimmt die Farbe der Schilder an, wo du fährst: Autobahnfarbe auf der Autobahn, sonst die übliche Farbe"),
         "fr" to listOf("Comme les panneaux", "La carte prend la couleur des panneaux là où vous roulez : couleur autoroute sur autoroute, la couleur habituelle ailleurs"),

@@ -6,7 +6,7 @@ internal object I18nLandmarks {
         "Landmark models by Codriver (CC BY 4.0). Map data © OpenStreetMap contributors",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Modellen van bezienswaardigheden door Codriver (CC BY 4.0). Kaartgegevens © OpenStreetMap-bijdragers"),
         "de" to listOf("Modelle der Wahrzeichen von Codriver (CC BY 4.0). Kartendaten © OpenStreetMap-Mitwirkende"),
         "fr" to listOf("Modèles de monuments par Codriver (CC BY 4.0). Données cartographiques © contributeurs d'OpenStreetMap"),

@@ -11,7 +11,7 @@ internal object I18nAppTheme {
         "Horizon: square buttons and flat panels, by day and by night"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("App-thema", "Klassiek", "Horizon: vierkante knoppen en vlakke panelen, overdag en 's nachts"),
         "de" to listOf("App-Design", "Klassisch", "Horizon: eckige Tasten und flache Felder, bei Tag und bei Nacht"),
         "fr" to listOf("Thème de l'appli", "Classique", "Horizon : boutons carrés et panneaux plats, de jour comme de nuit"),

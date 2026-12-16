@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nCardPreview {
     private const val KEY = "Example turn"
 
-    private val t: Map<String, String> = mapOf(
+    private val t: Map<String, String> get() = mapOf(
         "nl" to "Voorbeeldafslag", "de" to "Beispielabbiegung", "fr" to "Exemple de virage", "es" to "Giro de ejemplo",
         "esar" to "Giro de ejemplo", "esmx" to "Vuelta de ejemplo", "it" to "Svolta di esempio", "pt" to "Viragem de exemplo",
         "ptbr" to "Conversão de exemplo", "pl" to "Przykładowy skręt", "th" to "ตัวอย่างการเลี้ยว", "ja" to "曲がり角の例",

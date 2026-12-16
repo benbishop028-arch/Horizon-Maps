@@ -15,7 +15,7 @@ internal object I18nPostcodes {
         "middle of the postcode area",
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Postcodegebied", "midden van de postcode (ongeveer 15 woningen)", "Huisnummer {0} staat niet in de offline lijst: de speld staat in het midden van de postcode", "Kaart- en postcodegegevens", "OpenStreetMap, en Britse postcodes van Ordnance Survey en Royal Mail", "midden van het postcodegebied"),
         "de" to listOf("Postleitzahlbezirk", "Mitte der Postleitzahl (etwa 15 Wohnungen)", "Hausnummer {0} ist nicht in der Offline-Liste: Die Nadel steht in der Mitte der Postleitzahl", "Karten- und Postleitzahldaten", "OpenStreetMap und britische Postleitzahlen von Ordnance Survey und Royal Mail", "Mitte des Postleitzahlgebiets"),
         "fr" to listOf("Secteur postal", "centre du code postal (environ 15 logements)", "Le numéro {0} n'est pas dans la liste hors ligne : l'épingle est au centre du code postal", "Données de carte et de codes postaux", "OpenStreetMap, et codes postaux britanniques d'Ordnance Survey et Royal Mail", "centre de la zone du code postal"),

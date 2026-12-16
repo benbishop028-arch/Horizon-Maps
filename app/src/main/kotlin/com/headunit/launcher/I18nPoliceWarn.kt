@@ -6,7 +6,7 @@ internal object I18nPoliceWarn {
         "Turn off to stop the warning line and voice for police directing traffic. They stay on the map",
         "The warning line and voice for police directing traffic")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Politiewaarschuwingen", "Zet uit om de waarschuwingsregel en stem voor verkeersregeling door de politie te stoppen. Ze blijven op de kaart", "De waarschuwingsregel en stem voor verkeersregeling door de politie"),
         "de" to listOf("Polizeiwarnungen", "Ausschalten, um Warnzeile und Ansage für Verkehrsregelung durch die Polizei zu stoppen. Sie bleiben auf der Karte", "Warnzeile und Ansage für Verkehrsregelung durch die Polizei"),
         "fr" to listOf("Alertes police", "Désactivez pour arrêter la ligne d'alerte et la voix pour la circulation réglée par la police. Elles restent sur la carte", "La ligne d'alerte et la voix pour la circulation réglée par la police"),

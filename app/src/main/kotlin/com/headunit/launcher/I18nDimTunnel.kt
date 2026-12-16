@@ -10,7 +10,7 @@ internal object I18nDimTunnel {
         "While your route goes through a tunnel, day or night, so the screen doesn't dazzle"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Scherm dimmen in tunnels", "Terwijl je route door een tunnel gaat, dag of nacht, zodat het scherm niet verblindt"),
         "de" to listOf("Bildschirm im Tunnel dimmen", "Solange deine Route durch einen Tunnel führt, bei Tag und Nacht, damit der Bildschirm nicht blendet"),
         "fr" to listOf("Atténuer l'écran dans les tunnels", "Pendant que l'itinéraire passe dans un tunnel, de jour comme de nuit, pour que l'écran n'éblouisse pas"),
