@@ -43,6 +43,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Fixed
 - Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward. The arrow now moves at the speed from the car's GPS, worked out straight away from the car's last two positions when the car sends none, instead of an old or missing reading from the car's speed sensor (thanks to SonicBjork, #530)
 - Car data: the switch for using the car's speed, battery level and position in Settings > Android Auto can now be switched off again; it could only be allowed before, never turned off. The page also says your car has to support car data (thanks to Penfold64, #666)
+- Clean air zone list: Settings now shows each zone's name once, instead of the same city over and over, and says it in your language (thanks to desko1973, #634)
 
 ## 1.0.1202 — 7 Dec 2026
 

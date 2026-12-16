@@ -44,8 +44,19 @@ object Zones {
             }
         } catch (e: Exception) { }
         cache = out
-        status = if (out.isEmpty()) L.t("No zones found in the map data") else L.t("{0} zones: {1}", out.size, out.joinToString(", ") { it.name }.take(200))
+        status = summary(out)
         return out
+    }
+
+    /**
+     * "3 zones: London, Birmingham, Bristol": each zone's name once. One zone is often mapped as several areas with the same name
+     * (an inner and an outer ring, or pieces of one city), which used to list the same name again and again (desko1973, #634).
+     */
+    fun summary(zones: List<Zone>): String {
+        val names = zones.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (zones.isEmpty()) return L.t("No zones found in the map data")
+        val n = if (names.isEmpty()) zones.size else names.size
+        return L.t("{0} zones: {1}", n, names.joinToString(", ").take(200))
     }
 
     fun needsRefresh(ctx: Context): Boolean {
