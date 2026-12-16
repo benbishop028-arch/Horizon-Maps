@@ -1072,7 +1072,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, oneL
             CarStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) "+${e.delayMin} min" else L.t("left"), dc, m, share)
             CarStat(e.arrive, L.t("arrive"), c.text, m, share)
             CarStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, m, share)
-            engine.evCardPct()?.let { p -> CarStat("$p%", L.t("battery") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), if (p < 10) Bad else if (p < 20) Warn else Good, m, share) }
+            engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), if (p < 10) Bad else if (p < 20) Warn else Good, m, share) }
         }
         // the whole route, and other routes (as in the app): Android Auto has no room left for them among its own buttons
         val small: @Composable (androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit, androidx.compose.ui.unit.Dp) -> Unit = { icon, id, act, sz ->

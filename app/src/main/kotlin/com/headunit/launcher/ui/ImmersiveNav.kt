@@ -1578,7 +1578,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                             ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true)
                             ImmStat(e.arrive, L.t("arrival"), c.text, compact = true)
                             ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true)
-                            if (evStat) ImmStat("$evPct%", L.t("battery") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = true)
+                            if (evStat) ImmStat("$evPct%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = true)
                         }
                     }
                     val smallButtons: @Composable (Modifier) -> Unit = { m ->
