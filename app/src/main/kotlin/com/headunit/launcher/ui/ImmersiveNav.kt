@@ -1529,7 +1529,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                     ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, compact = slim, readable = slim)
                     ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim)
                     ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim)
-                    if (evStat) ImmStat("$evPct%", L.t("battery at arrival"), evCol, compact = slim, readable = slim)
+                    if (evStat) ImmStat("$evPct%", L.t("battery at arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = slim, readable = slim)
                 }
                 // send your arrival time (WhatsApp, a text...): only while stopped, so nobody picks a contact while driving (#213)
                 val shareCtx = androidx.compose.ui.platform.LocalContext.current
@@ -1578,7 +1578,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                             ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true)
                             ImmStat(e.arrive, L.t("arrival"), c.text, compact = true)
                             ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true)
-                            if (evStat) ImmStat("$evPct%", "battery", evCol, compact = true)
+                            if (evStat) ImmStat("$evPct%", L.t("battery") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = true)
                         }
                     }
                     val smallButtons: @Composable (Modifier) -> Unit = { m ->

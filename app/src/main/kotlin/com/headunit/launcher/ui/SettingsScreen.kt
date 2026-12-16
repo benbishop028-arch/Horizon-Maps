@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.headunit.launcher.BuildConfig
+import com.headunit.launcher.EvModel
 import com.headunit.launcher.FuelFinder
 import com.headunit.launcher.Geo
 import com.headunit.launcher.L
@@ -1348,6 +1349,10 @@ private fun SharingGroups(prefs: Prefs) {
     }
 }
 
+/** The permissions for the car's own speed, battery level and position (given through Android Auto). */
+private val CAR_PERMS = arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, com.headunit.launcher.CarData.CAR_SPEED, com.headunit.launcher.CarData.CAR_FUEL)
+private fun carDataAllowed(ctx: android.content.Context) = CAR_PERMS.all { ctx.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+
 // ------------------------------------------------------------------ Fuel & charging
 
 @Composable
@@ -1394,8 +1399,8 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         SChoice(L.t("Charger detour"), listOf("0" to L.t("Usual"), "5" to L.t("{0} min", 5), "10" to L.t("{0} min", 10), "15" to L.t("{0} min", 15)), prefs.i(PreferenceKeys.EV_DETOUR_MIN, 0).toString(),
             L.t("On a route, how many minutes off it a charger can be and still be listed. Bigger finds chargers further from the road")) { prefs.put(PreferenceKeys.EV_DETOUR_MIN, it.toIntOrNull() ?: 0) }
         SFieldItem(L.t("Only these providers"), prefs.s(PreferenceKeys.EV_PROVIDERS, ""), L.t("Names separated by commas. Blank shows all"), placeholder = "Ionity, Tesla, Fastned") { prefs.put(PreferenceKeys.EV_PROVIDERS, it.take(120)) }
-        if (mi) SFieldItem(L.t("Efficiency (miles per kWh)"), prefs.s(PreferenceKeys.EVMPK, ""), placeholder = L.t("e.g. 3.5"), number = true) { s -> prefs.put(PreferenceKeys.EVMPK, num(s).take(5)) }
-        else SFieldItem(L.t("Efficiency (km per kWh)"), prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.let { fmt1(it * 1.609344) } ?: "", placeholder = L.t("e.g. 5.6"), number = true) { s ->
+        if (mi) SFieldItem(L.t("Efficiency (miles per kWh)"), prefs.s(PreferenceKeys.EVMPK, ""), L.t("Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed"), placeholder = L.t("e.g. 3.5"), number = true) { s -> prefs.put(PreferenceKeys.EVMPK, num(s).take(5)) }
+        else SFieldItem(L.t("Efficiency (km per kWh)"), prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.let { fmt1(it * 1.609344) } ?: "", L.t("Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed"), placeholder = L.t("e.g. 5.6"), number = true) { s ->
             prefs.put(PreferenceKeys.EVMPK, num(s).toDoubleOrNull()?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.3f", it / 1.609344) } ?: "")
         }
         SFieldItem(L.t("Usable battery (kWh)"), prefs.s(PreferenceKeys.EV_BATTERY_KWH, ""), L.t("For the battery estimate and charging stops (60 if left blank)"), placeholder = L.t("e.g. 64"), number = true) { s -> prefs.put(PreferenceKeys.EV_BATTERY_KWH, s.filter { it.isDigit() || it == '.' }.take(5)) }
@@ -1405,6 +1410,8 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         val small = smallUnitPrices(cur)
         val sym = try { cur.getSymbol(java.util.Locale.getDefault()) } catch (e: Exception) { cur.currencyCode }
         SFieldItem(if (!small) L.t("Electricity price per kWh ({0})", sym) else if (mi) L.t("Electricity price (pence per kWh)") else L.t("Electricity price (cents per kWh)"), prefs.s(PreferenceKeys.EVPPK, ""), placeholder = if (small) L.t("e.g. 28") else "", number = true) { s -> prefs.put(PreferenceKeys.EVPPK, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
+        // (only with car data on and allowed, Settings > Android Auto: the battery level it learns from comes from there)
+        if (prefs.b(PreferenceKeys.CAR_DATA, true) && carDataAllowed(ctx)) SToggle(prefs, L.t("Learn from your driving"), PreferenceKeys.EV_LEARN, true, L.t("Your car's battery use is learned from real driving, to improve the battery estimate. At the moment this only works with Android Auto, and only if your car supports car data and shares its battery level"))
     } else SGroup(L.t("Fuel cost on the route options"), footer = L.t("With both filled in, each route shows roughly what it will cost in fuel.")) {
         if (mi) SFieldItem(L.t("Fuel economy (miles per gallon)"), prefs.s(PreferenceKeys.FUELMPG, ""), placeholder = L.t("e.g. 45"), number = true) { s -> prefs.put(PreferenceKeys.FUELMPG, num(s).take(5)) }
         // litres per 100 km: 282.48 / UK miles per gallon
@@ -1416,12 +1423,41 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         val sym = try { cur.getSymbol(java.util.Locale.getDefault()) } catch (e: Exception) { cur.currencyCode }
         SFieldItem(if (!small) L.t("Fuel price per litre ({0})", sym) else if (mi) L.t("Fuel price (pence per litre)") else L.t("Fuel price (cents per litre)"), prefs.s(PreferenceKeys.FUELPPL, ""), placeholder = if (small) L.t("e.g. 139.9") else "", number = true) { s -> prefs.put(PreferenceKeys.FUELPPL, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
     }
+    EvLearnedGroup(prefs, engine)
     // (ZarulOfficial #316)
     SGroup(L.t("Live fuel cost")) {
         SToggle(prefs, L.t("Live fuel cost"), PreferenceKeys.LIVE_FUEL, false, L.t("What the trip has cost so far, from the distance you've really driven, under the trip card's figures, and the total when you arrive. Uses the economy and price above"))
     }
 }
 
+
+/** What the app has learned about the electric car from its drives, next to the start figures. Only there once something has been learned. */
+@Composable
+private fun EvLearnedGroup(prefs: Prefs, engine: NavEngine) {
+    if (!engine.isEv) return
+    val text = prefs.s(PreferenceKeys.EV_SAMPLES, "")
+    val learned = remember(text) { EvModel.learned(text) } ?: return
+    val mi = engine.imperial
+    val k = engine.evKwhPerKm()
+    val kwh = engine.evBatteryKwh()
+    val start = remember(k) { EvModel.start(k) }
+    val now = remember(text, k, kwh) { EvModel.params(text, k, kwh) }
+    // (the model is in kWh per km; shown as km or miles per kWh, like the efficiency field above)
+    fun eff(c: Double) = String.format(java.util.Locale.US, "%.1f", 1.0 / (c * (if (mi) 1.609344 else 1.0)))
+    fun pct(s: Double, n: Double): String { val d = Math.round((s / n - 1.0) * 100.0).toInt(); return (if (d > 0) "+" else "") + "$d%" }
+    val unit = if (mi) L.t("miles per kWh") else L.t("km per kWh")
+    @Composable fun band(title: String, s: Double, n: Double, km: Double) = SItem(title,
+        if (km < 1.0) L.t("Start {0} {1}, not driven yet", eff(s), unit)
+        else L.t("Start {0}, now {1} {2} ({3})", eff(s), eff(n), unit, pct(s, n)) + "\n" + L.t("learned from {0}", Geo.fmtDist(km * 1000.0, mi)))
+    SGroup(L.t("What your car has learned"), footer = L.t("Worked out from your car's battery level on Android Auto. A speed you haven't driven yet stays at the start figure.")) {
+        SItem(L.t("Learned from {0} stretches of driving, {1} in all", learned.pieces, Geo.fmtDist(learned.km * 1000.0, mi)))
+        band(L.t("Town ({0})", if (mi) "30 mph" else "50 km/h"), start.c50, now.c50, learned.km50)
+        band(L.t("Open road ({0})", if (mi) "55 mph" else "90 km/h"), start.c90, now.c90, learned.km90)
+        band(L.t("Motorway ({0})", if (mi) "80 mph" else "130 km/h"), start.c130, now.c130, learned.km130)
+        SItem(L.t("Cold weather"), L.t("Start {0}, now {1} kW per °C below 18 °C", String.format(java.util.Locale.US, "%.2f", start.coldKw), String.format(java.util.Locale.US, "%.2f", now.coldKw)))
+        SItem(L.t("Forget what it learned")) { SButton(L.t("Clear"), danger = true) { prefs.put(PreferenceKeys.EV_SAMPLES, "") } }
+    }
+}
 
 /** Town and village names for your country, so search works with no signal even without the full pack. */
 @Composable
@@ -1638,11 +1674,15 @@ private fun AndroidAutoSection(prefs: Prefs) {
     // The car's own speed, battery level and position, read through Android Auto (Car App API 3): runtime permissions, asked
     // here for the same reason as the microphone
     run {
-        val carPerms = arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, com.headunit.launcher.CarData.CAR_SPEED, com.headunit.launcher.CarData.CAR_FUEL)
-        fun carOk() = carPerms.all { ctx.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        val carPerms = CAR_PERMS
+        fun carOk() = carDataAllowed(ctx)
         var ok by remember { mutableStateOf(carOk()) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok = carOk() }
-        SGroup(L.t("Car data"), footer = L.t("Lets Android Auto pass on the car's speed, battery level and position. Without it the app uses GPS and the battery % you set.")) {
+        val carDataOn = prefs.b(PreferenceKeys.CAR_DATA, true)
+        // (switched off: the battery level the car gave is forgotten at once, not at its next reading)
+        if (!carDataOn) androidx.compose.runtime.LaunchedEffect(Unit) { com.headunit.launcher.CarData.soc = null }
+        SGroup(L.t("Car data"), footer = L.t("Lets Android Auto pass on the car's speed, battery level and position. Without it the app uses GPS and the battery % you set.") + " " + L.t("Your car has to support car data for this to work.")) {
+            SToggle(prefs, L.t("Use car data"), PreferenceKeys.CAR_DATA, true, L.t("Off ignores the car's speed, battery level and position, even when allowed"))
             SItem(L.t("Speed, battery and position"), if (ok) L.t("Allowed") else L.t("Not allowed")) {
                 if (!ok) SButton(L.t("Allow"), primary = true) { ask.launch(carPerms.filter { ctx.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
                     // Android 12+ ignores a request for fine location without coarse location in the same request

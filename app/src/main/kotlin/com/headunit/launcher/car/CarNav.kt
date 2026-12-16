@@ -131,6 +131,9 @@ class CarNavSession : Session() {
      * permission for one may be missing (they're asked for in the phone's Settings > Android Auto). Safe to call again: only what
      * isn't listening yet is tried, so a permission allowed during the drive is picked up when the car screen comes back.
      */
+    /** Settings > Android Auto > Car data: off ignores what the car says (the listeners stay on, so switching back on needs no reconnect). */
+    private fun carDataOn() = holder.engine?.prefs?.b(PreferenceKeys.CAR_DATA, true) != false
+
     private fun startCarData() {
         if (carContext.carAppApiLevel < 3) return
         val hw = try { carContext.getCarService(CarHardwareManager::class.java) } catch (e: Exception) { return }
@@ -142,7 +145,7 @@ class CarNavSession : Session() {
         if (carLocationListener == null && granted(android.Manifest.permission.ACCESS_FINE_LOCATION)) try {
             val l = OnCarDataAvailableListener<CarHardwareLocation> { data ->
                 val value = data.location
-                if (value.status == CarValue.STATUS_SUCCESS) value.value?.let { holder.engine?.onCarLocation(it) }
+                if (carDataOn() && value.status == CarValue.STATUS_SUCCESS) value.value?.let { holder.engine?.onCarLocation(it) }
             }
             hw.carSensors.addCarHardwareLocationListener(CarSensors.UPDATE_RATE_NORMAL, exec, l)
             carLocationListener = l
@@ -151,13 +154,14 @@ class CarNavSession : Session() {
             // the dashboard's figure (what the driver compares with the limit), else the raw one
             val l = OnCarDataAvailableListener<Speed> { data ->
                 val v = data.displaySpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS && it.value != null } ?: data.rawSpeedMetersPerSecond
-                pick(v) { holder.engine?.onCarSpeed(it?.toDouble()) }
+                if (carDataOn()) pick(v) { holder.engine?.onCarSpeed(it?.toDouble()) } else holder.engine?.onCarSpeed(null)
             }
             hw.carInfo.addSpeedListener(exec, l)
             carSpeedListener = l
         } catch (e: Exception) { android.util.Log.w("CarNav", "Car speed unavailable; using GPS speed", e) }
         if (carEnergyListener == null && granted(com.headunit.launcher.CarData.CAR_FUEL)) try {
             val l = OnCarDataAvailableListener<EnergyLevel> { data ->
+                if (!carDataOn()) { com.headunit.launcher.CarData.soc = null; return@OnCarDataAvailableListener }
                 pick(data.batteryPercent) { pct ->
                     val first = com.headunit.launcher.CarData.soc == null
                     com.headunit.launcher.CarData.soc = pct?.let { Math.round(it).coerceIn(0, 100) }
