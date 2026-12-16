@@ -1548,7 +1548,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     // ---- the sky above the horizon, drawn first in this layer: our buildings and landmarks then stand in front of it (drawn over the
     // map, it cut the tops off tall towers when the map was tilted right back) ----
     private var skyProg = 0; private var skyTried = false
-    private var sF = 0; private var sPitch = 0; private var sFog = 0; private var sA = 0; private var sHy = 0; private var sH = 0; private var sTop = 0; private var sLow = 0; private var sStars = 0; private var sCell = 0; private var sTint = 0
+    private var sF = 0; private var sPitch = 0; private var sFog = 0; private var sA = 0; private var sHy = 0; private var sH = 0; private var sTop = 0; private var sLow = 0; private var sStars = 0; private var sCell = 0; private var sTint = 0; private var sLine = -1
     @Volatile private var skyNote = ""
     private val skyQuad: java.nio.FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
     private val skyVs = """
@@ -1557,7 +1557,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     """
     private val skyFs = """
         precision highp float;
-        uniform float u_hy; uniform float u_h; uniform vec3 u_top; uniform vec3 u_low; uniform float u_stars; uniform float u_cell; uniform vec4 u_tint;
+        uniform float u_hy; uniform float u_h; uniform vec3 u_top; uniform vec3 u_low; uniform float u_stars; uniform float u_cell; uniform vec4 u_tint; uniform vec4 u_line;
         uniform float u_f; uniform float u_pitch; uniform vec3 u_fog;
         void main() {
           float y = gl_FragCoord.y;
@@ -1576,6 +1576,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           }
           float t = clamp((u_h - y) / max(u_h - u_hy, 1.0), 0.0, 1.0);   // 0 at the top, 1 at the horizon
           vec3 c = mix(u_top, u_low, t * t);
+          // (a thin band of colour right along the horizon: the first light at dawn)
+          c = mix(c, u_line.rgb, u_line.a * smoothstep(0.86, 1.0, t));
           if (u_stars > 0.01) {
             vec2 g = gl_FragCoord.xy / u_cell; vec2 cell = floor(g); vec2 f = fract(g);
             float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
@@ -1711,7 +1713,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val ok = IntArray(1); GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
                 if (ok[0] != 0) {
                     sA = GLES20.glGetAttribLocation(p, "a_pos"); sHy = GLES20.glGetUniformLocation(p, "u_hy"); sH = GLES20.glGetUniformLocation(p, "u_h")
-                    sTop = GLES20.glGetUniformLocation(p, "u_top"); sLow = GLES20.glGetUniformLocation(p, "u_low"); sStars = GLES20.glGetUniformLocation(p, "u_stars")
+                    sTop = GLES20.glGetUniformLocation(p, "u_top"); sLow = GLES20.glGetUniformLocation(p, "u_low"); sStars = GLES20.glGetUniformLocation(p, "u_stars"); sLine = GLES20.glGetUniformLocation(p, "u_line")
                     sCell = GLES20.glGetUniformLocation(p, "u_cell"); sF = GLES20.glGetUniformLocation(p, "u_f"); sPitch = GLES20.glGetUniformLocation(p, "u_pitch"); sFog = GLES20.glGetUniformLocation(p, "u_fog")
                     sTint = GLES20.glGetUniformLocation(p, "u_tint")
                     skyProg = p
@@ -1735,6 +1737,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glUniform3f(sLow, hz[0], hz[1], hz[2])
         GLES20.glUniform4f(sTint, lk[MapLight.TINT], lk[MapLight.TINT + 1], lk[MapLight.TINT + 2], lk[MapLight.TINT + 3])
         GLES20.glUniform1f(sStars, lk[MapLight.STARS]); GLES20.glUniform1f(sCell, (9f * pxDens))
+        GLES20.glUniform4f(sLine, lk[MapLight.LINE], lk[MapLight.LINE + 1], lk[MapLight.LINE + 2], lk[MapLight.LINE + 3])
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         GLES20.glEnableVertexAttribArray(sA)
         GLES20.glVertexAttribPointer(sA, 2, GLES20.GL_FLOAT, false, 8, skyQuad)

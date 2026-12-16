@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Weak GPS ring: when your GPS is poor (worse than about 35 m) or has gone quiet for a few seconds, a soft ring spreads out from your arrow, so you can tell the dot is a rough guess. It goes away by itself when the signal is good again
 
 ### Improved
+- Darker dawn: the dawn light before sunrise now keeps the dark map and dark cards, under a cool blue sky with a thin pale peach line at the horizon, so it matches a head unit still in its dark mode. It used to switch to the bright day map
 - Tidier Settings: the settings that only worked on the old Mapbox map are gone (map source, HD roads, detailed building fronts, keep the road ahead clear, the Mapbox logo position, junction pictures, the town after the road name and the driver's display's "Same look"), and texts that still mentioned Mapbox are reworded. The map test screen, with the map's drawing speed, is now under Performance
 - Route glow only ahead of you: the soft glow along the route line now starts at your arrow, so the grey stretch you've already driven no longer glows
 - Houses no longer go missing while driving: if the 3D houses near you fail to download (easy on mobile data), the app now tries again within seconds, and it loads the ones round your car first. Before, it could wait minutes and show only the bigger buildings

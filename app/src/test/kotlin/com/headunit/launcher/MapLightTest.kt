@@ -34,7 +34,7 @@ class MapLightTest {
     fun nightAndDuskUseTheNightMap() {
         assertTrue(MapLight.darkMap(MapLight.NIGHT))
         assertTrue(MapLight.darkMap(MapLight.DUSK))
-        assertFalse(MapLight.darkMap(MapLight.DAWN))
+        assertTrue(MapLight.darkMap(MapLight.DAWN))   // (the dark dawn: the night map, to match a head unit still in dark mode)
         assertFalse(MapLight.darkMap(MapLight.DAY))
     }
 

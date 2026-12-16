@@ -11,20 +11,25 @@ object MapLight {
     /** Places in a look: how far towards night (0 to 1), the light's colour on lit sides and on sides turned away (red, green, blue
      * multipliers), its angle from straight up and the compass direction it comes from (degrees, 0 north, clockwise), the haze colour,
      * the colour at the top of the sky, how many stars show (0 to 1), a tint laid over the ground (red, green, blue, strength), how far the
-     * landmarks take the warm stone and golden floodlights of dusk (0: the cool grey night look), and how dark the shadows are (0: none). */
+     * landmarks take the warm stone and golden floodlights of dusk (0: the cool grey night look), how dark the shadows are (0: none), and a
+     * thin band of colour along the horizon (red, green, blue, strength: the first light before sunrise). */
     const val NIGHTNESS = 0; const val SUN = 1; const val SHADE = 4; const val POLAR = 7; const val AZIMUTH = 8
-    const val HAZE = 9; const val SKY = 12; const val STARS = 15; const val TINT = 16; const val WARM = 20; const val SHADOW = 21; const val SIZE = 22
+    const val HAZE = 9; const val SKY = 12; const val STARS = 15; const val TINT = 16; const val WARM = 20; const val SHADOW = 21; const val LINE = 22; const val SIZE = 26
 
     private fun c(hex: Int) = floatArrayOf((hex shr 16 and 255) / 255f, (hex shr 8 and 255) / 255f, (hex and 255) / 255f)
-    private fun look(night: Float, sun: FloatArray, shade: FloatArray, polar: Float, az: Float, haze: FloatArray, sky: FloatArray, stars: Float, tint: FloatArray, tintA: Float, warm: Float, shadow: Float) =
-        floatArrayOf(night) + sun + shade + floatArrayOf(polar, az) + haze + sky + floatArrayOf(stars) + tint + floatArrayOf(tintA, warm, shadow)
+    private fun look(night: Float, sun: FloatArray, shade: FloatArray, polar: Float, az: Float, haze: FloatArray, sky: FloatArray, stars: Float, tint: FloatArray, tintA: Float, warm: Float, shadow: Float, line: FloatArray = floatArrayOf(0f, 0f, 0f, 0f)) =
+        floatArrayOf(night) + sun + shade + floatArrayOf(polar, az) + haze + sky + floatArrayOf(stars) + tint + floatArrayOf(tintA, warm, shadow) + line
 
     // (day: exactly the look the test map had before, so nothing changes by day)
     private val dayLook = look(0f, floatArrayOf(1f, 1f, 1f), floatArrayOf(1f, 1f, 1f), 48f, 215f, floatArrayOf(0.85f, 0.87f, 0.90f), floatArrayOf(0.74f, 0.77f, 0.83f), 0f, c(0x000000), 0f, 0f, 0.22f)
     // dawn (Mapbox has none to copy): the day map with a low golden light on the sunny sides and a soft cool blue in the shade, a clear
     // blue sky turning gold at the horizon, and only a faint warm wash over the ground (more made it all look washed out)
     // (a golden light on the sunny walls and a clearer cool blue in the shade; soft shadows)
-    private val dawnLook = look(0f, floatArrayOf(1.10f, 0.98f, 0.82f), floatArrayOf(0.80f, 0.85f, 0.97f), 66f, 200f, c(0xE6D3C8), c(0x7E95C9), 0f, c(0xF6CBAA), 0.08f, 0f, 0.28f)
+    // (now a dark dawn, as the owner asked: the bright one clashed with head units still in dark mode. The night map and dark cards, under
+    // a cool deep-blue sky lighter than night's, a few fading stars, a thin pale peach line along the horizon, and the first light a pale
+    // peach on the walls facing east; cool, so it is never mistaken for dusk's warm glow and mauve buildings)
+    private val dawnLook = look(0.85f, floatArrayOf(1.12f, 1.00f, 0.95f), floatArrayOf(0.72f, 0.78f, 0.90f), 78f, 95f, c(0x6F8FA3), c(0x16244A), 0.25f, c(0x5E7A90), 0.05f, 0f, 0.16f,
+        c(0xE9B9A0) + floatArrayOf(0.85f))
     // dusk, as Mapbox's: the night map under a dark starry sky with a soft warm glow at the horizon, buildings a light mauve-grey (only a
     // little warmer on the lit side: more red made them brown), landmarks a warm tan with their floodlights coming on, and a very faint
     // mauve wash over the ground
@@ -88,6 +93,6 @@ object MapLight {
         return if (elev < 10.0) (if (az < 180.0) DAWN else DUSK) else DAY
     }
 
-    /** Whether the map itself uses its night colours for [mode]: at night and at dusk (as Mapbox's dusk is), not by day or at dawn. */
-    fun darkMap(mode: String) = mode == NIGHT || mode == DUSK
+    /** Whether the map itself uses its night colours for [mode]: at night, at dusk (as Mapbox's dusk is) and at dawn (the dark dawn), not by day. */
+    fun darkMap(mode: String) = mode == NIGHT || mode == DUSK || mode == DAWN
 }

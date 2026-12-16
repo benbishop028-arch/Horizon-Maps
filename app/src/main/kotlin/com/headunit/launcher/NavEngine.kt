@@ -1505,8 +1505,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun setLight(preset: String) {
         map.setLightPreset(preset)
-        // (dawn's light is bright: the cards stay light with it, as the Dawn choice promises)
-        val dim = preset != "day" && preset != "dawn"
+        // (dawn is the dark dawn now: the cards go dark with it, to match a head unit still in its dark mode)
+        val dim = preset != "day"
         if (dim != mapLooksDark) mapLooksDark = dim
     }
 
@@ -1644,7 +1644,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun osmLookNow(dark: Boolean): String {
         if (!dark && !mapLooksDark && map.lightShown.value != "dawn") return "day"
         val p = lightPreset(dark)
-        return if (p == "dusk" || p == "dawn") "dusk" else "night"
+        return if (p == "dusk") "dusk" else "night"
     }
 
     // ---- location ----
