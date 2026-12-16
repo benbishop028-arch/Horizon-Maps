@@ -32,6 +32,35 @@ internal object ScreenFit {
         val byDpi = dens * (if (narrow) 0.45f else 0.5f)
         return byDpi.coerceIn(short / MAX_UNITS, short / MIN_UNITS) * shapeFactor(wPx, hPx)
     }
+    /**
+     * Car screen pixels per Android Auto dp (dpi / 160): the size Android Auto draws its own buttons and text at. Only an impossible
+     * dpi is held back, so a 76 dp button stays between a sixteenth and a quarter of the screen's short edge (CroniX-Business, #681).
+     */
+    fun aaDpPx(wPx: Int, hPx: Int, dpi: Int): Float {
+        val short = min(wPx, hPx).coerceAtLeast(1).toFloat()
+        return (dpi.coerceAtLeast(1) / 160f).coerceIn(short / 16f / AA_TOUCH_DP, short / 4f / AA_TOUCH_DP)
+    }
+    /** Android Auto's tap area for a button, in its dp. */
+    const val AA_TOUCH_DP = 76f
+    /** Android Auto's round buttons as drawn (64 px on Google's test head unit at 800 x 480, 160 dpi); the tap area is a fifth bigger. */
+    const val AA_BUTTON_DP = 64f
+
+    /**
+     * How much bigger than [carUnitPx] everything is drawn at Overall size 100%, so that one unit is one Android Auto dp and the
+     * cards come out the size of Android Auto's own buttons and text on every screen. Before, on small and sharp screens (800 x 480,
+     * 1024 x 600, 1280 x 720, any 240 dpi screen) they were about half that, and people had to set Overall size to about 200%
+     * (CroniX-Business, #681; windrush50, #680; N8-Yue, #629). 1920 x 1080 at 160 dpi stays as it was (1). Never below 1. The
+     * squarer-screen (#418) and split-screen allowances of [carUnitPx] are kept.
+     */
+    fun carAutoScale(wPx: Int, hPx: Int, dpi: Int): Float {
+        if (wPx <= 0 || hPx <= 0 || dpi <= 0) return 1f
+        val narrow = wPx < 760 || wPx < hPx
+        val target = aaDpPx(wPx, hPx, dpi) * shapeFactor(wPx, hPx) * (if (narrow) 0.9f else 1f)
+        return (target / carUnitPx(wPx, hPx, dpi)).coerceIn(1f, AUTO_MAX)
+    }
+    /** The most [carAutoScale] makes things bigger. */
+    const val AUTO_MAX = 2.5f
+
     /** The car screen's short edge is at least this many units: the cards never take more of a small screen than this allows. */
     const val MIN_UNITS = 800f
     /** ...and at most this many: the cards never come out smaller on a big screen than this allows. */

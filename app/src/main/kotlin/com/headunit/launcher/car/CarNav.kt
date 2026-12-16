@@ -505,7 +505,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             field = v
             if (v != null) {
                 v.setCarViewport(width, height, currentDpi)
-                overlay?.setContent { com.headunit.launcher.ui.CarOverlay(v, area, dark, uiScale, actions) }
+                overlay?.setContent { com.headunit.launcher.ui.CarOverlay(v, area, dark, uiScale, actions, autoScale = autoScale, aaPx = aaPx) }
                 val m = map; val rt = mlRoot; val r = mlRatio
                 if (m != null && rt != null) mlView?.setContent { CarMapLibre(v, m, rt, r) }
             }
@@ -514,6 +514,10 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     var actions: com.headunit.launcher.ui.CarActions = object : com.headunit.launcher.ui.CarActions { override fun search() {}; override fun places() {}; override fun nearby(kind: String) {}; override fun settings() {} }
     /** How much larger the app's cards are drawn on the car screen than its own pixel density would make them (same as the map). */
     private val uiScale = androidx.compose.runtime.mutableStateOf(1.7f)
+    /** How much bigger than [uiScale] the cards are at Overall size 100%, so they're Android Auto's own size (ScreenFit.carAutoScale, #681). */
+    private val autoScale = androidx.compose.runtime.mutableStateOf(1f)
+    /** Car screen pixels per Android Auto dp (ScreenFit.aaDpPx). */
+    private val aaPx = androidx.compose.runtime.mutableStateOf(0f)
     private var displayDensity = 1f
     private var currentDpi = 160
     private var width = 1; private var height = 1
@@ -529,7 +533,29 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
         val dens = displayDensity.coerceAtLeast(0.5f)
         val short = minOf(width, height).toFloat()
         // (the rule, from the size the car reports kept within the pixel rule, and the screens it's checked against: ScreenFit)
-        uiScale.value = com.headunit.launcher.ScreenFit.carUnitPx(width, height, Math.round(dens * 160f)) / dens
+        val dpi = Math.round(dens * 160f)
+        uiScale.value = com.headunit.launcher.ScreenFit.carUnitPx(width, height, dpi) / dens
+        if (width > 1 && height > 1) {
+            val auto = com.headunit.launcher.ScreenFit.carAutoScale(width, height, dpi)
+            aaPx.value = com.headunit.launcher.ScreenFit.aaDpPx(width, height, dpi)
+            // once: an Overall size raised (or lowered) by hand before the automatic size came in is turned into the setting that looks
+            // the same now, so nobody's screen jumps. Only for people who changed it and have used a car before; everyone else gets
+            // the new 100%
+            try {
+                val prefs = Prefs(carContext.applicationContext)
+                if (!prefs.b(PreferenceKeys.CARSCALE_AA, false)) {
+                    val old = prefs.i(PreferenceKeys.CARSCALE, 100)
+                    if (prefs.i(PreferenceKeys.CARSCALE_MAX, 0) > 0 && old != 100) {
+                        prefs.put(PreferenceKeys.CARSCALE, com.headunit.launcher.CarScalePolicy.convertOldSetting(old, auto))
+                        // (the turn card's own size is compared with Overall size, so it's turned too)
+                        val pin = prefs.i(PreferenceKeys.CAR_TURN_AT_SCALE, 0)
+                        if (pin in 40..300) prefs.put(PreferenceKeys.CAR_TURN_AT_SCALE, com.headunit.launcher.CarScalePolicy.convertOldSetting(pin, auto))
+                    }
+                    prefs.put(PreferenceKeys.CARSCALE_AA, true)
+                }
+            } catch (_: Exception) { }
+            autoScale.value = auto
+        }
         val fit = (short / 900f).coerceIn(0.55f, 1f)
         if (fit != carScreenFit) {
             carScreenFit = fit

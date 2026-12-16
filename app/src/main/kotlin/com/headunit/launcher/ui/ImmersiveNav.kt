@@ -1713,7 +1713,9 @@ private fun MapClock() {
 @Composable
 private fun ImmSpeedOnly(engine: NavEngine) {
     // the size from Settings (100% = the standard size): it's laid out at that size, so it keeps clear of the edges and other cards
-    val pct = engine.prefs.i(PreferenceKeys.SPEED_SIZE, 100).coerceIn(50, 200)
+    // (the phone's Speedometer size only: on the car screen CarOverlay already applies the car's own, and the phone's on top of it
+    // made the car's speedometer smaller on every car screen, CroniX-Business #681)
+    val pct = if (shownCar(engine)) 100 else engine.prefs.i(PreferenceKeys.SPEED_SIZE, 100).coerceIn(50, 200)
     if (pct == 100) { SpeedWithNext(engine); return }
     val base = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(
@@ -3494,7 +3496,9 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
         val d = (if (dpi > 0) dpi else 160) / 160f
         if (pw > 0 && ph > 0) (pw / d) to (ph / d) else 800f to 480f
     }
-    val carEff = com.headunit.launcher.CarScalePolicy.resolve(carPct, car100.first, car100.second).effective
+    // (with the automatic size that makes 100% Android Auto's own size on this screen, as the car screen has it, #681)
+    val carAuto = engine.carScreenSize.let { (pw, ph, dpi) -> com.headunit.launcher.ScreenFit.carAutoScale(pw, ph, dpi) }
+    val carEff = com.headunit.launcher.CarScalePolicy.resolve(com.headunit.launcher.CarScalePolicy.requestedPercent(carPct, carAuto), car100.first, car100.second).effective
     val carDpi = engine.carScreenSize.third.let { if (it > 0) it / 160f else 1f }
     // (the phone or head unit: in the app's own units, which Text and button size makes bigger or smaller than the screen's dp)
     val appDens = LocalDensity.current
@@ -3532,7 +3536,7 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
         val turnK = if (turnPin in 40..300) turnPin / carPct.toFloat() else 1f
         val wk = prefs.i(PreferenceKeys.CAR_TURN_WIDTH, 100).coerceIn(60, 130) / 100f * turnK
         val small = carLay.small
-        val ovr = ((carPct - 100) / 150f).coerceIn(0f, 1f)
+        val ovr = (((if (car) carEff * 100f else carPct.toFloat()) - 100f) / 150f).coerceIn(0f, 1f)
         val base = if (upright) minOf(600f, scrW - 32f) else if (small) minOf(340f, scrW * (0.42f + 0.08f * ovr)) else minOf(420f, scrW * (0.36f + 0.14f * ovr))
         (base * wk).coerceAtMost(scrW * (if (upright) 1f else 0.55f))
     } else {

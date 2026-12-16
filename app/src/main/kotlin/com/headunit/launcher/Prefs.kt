@@ -324,6 +324,8 @@ internal object PreferenceKeys {
     const val SEARCH_AS_TYPE = "searchastype"
     /** The largest Overall size (%) the car screen last seen fits without a cramped layout (written by the car, shown in the setting). */
     const val CARSCALE_MAX = "carscale_max"
+    /** Overall size (Android Auto) has been turned into the setting that looks the same with the automatic size (#681). */
+    const val CARSCALE_AA = "carscale_aa"
     /** Android Auto: the search bar, Home / Work and shortcuts drawn on the map (off for rotary-knob cars that can't tap them, #222). */
     const val CAR_MAPUI = "car_mapui"
     /** When one of your saved routes fits the trip (#321): "offer" (listed first, and picked), "start" (start on it straight away) or "off". */

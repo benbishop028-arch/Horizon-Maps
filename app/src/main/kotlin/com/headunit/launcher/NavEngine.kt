@@ -131,7 +131,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val (w, h, dpi) = carScreen
         if (w <= 0) return ""
         val user = prefs.i(PreferenceKeys.CARSCALE, 100).coerceIn(40, 300)
-        return ScreenFit.carNote(w, h, dpi, user / 100f) + ", Overall size $user%" + (if (carTight) ", cards a size smaller to leave the map room" else "")
+        // (the automatic size that makes 100% Android Auto's own size, #681; built without format(): "%" then " (" reads as a flag)
+        val auto = ScreenFit.carAutoScale(w, h, dpi)
+        val drawn = CarScalePolicy.requestedPercent(user, auto)
+        return ScreenFit.carNote(w, h, dpi, drawn / 100f) + ", Overall size " + user + "% (automatic size x" + String.format(java.util.Locale.US, "%.2f", auto) +
+            ", drawn at " + drawn + "%)" + (if (carTight) ", cards a size smaller to leave the map room" else "")
     }
     /** The car screen as it was last reported, for the problem report. */
     @Volatile private var carScreen = Triple(0, 0, 0)

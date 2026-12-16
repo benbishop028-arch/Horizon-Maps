@@ -69,6 +69,39 @@ class ScreenFitTest {
         }
     }
 
+    // ---- 100% is Android Auto's own size (#681) ----
+
+    /** Overall size 100% as drawn, with the automatic size, as CarOverlay and CarScreen work it out. */
+    private fun drawnAt100(s: ScreenFit.Screen): Float {
+        val u = ScreenFit.carUnitPx(s.wPx, s.hPx, s.dpi)
+        val auto = ScreenFit.carAutoScale(s.wPx, s.hPx, s.dpi)
+        return CarScalePolicy.resolve(CarScalePolicy.requestedPercent(100, auto), s.wPx / u, s.hPx / u).effective
+    }
+
+    @Test fun defaultSizeMatchesAndroidAutosOwn() {
+        for (name in listOf("7-inch 800x480", "7-inch 1024x600", "1280x720", "1280x720 sharp", "1920x1080", "1920x1080 low dpi", "small screen, high dpi")) {
+            val s = cars.first { it.name == name }
+            val px = ScreenFit.carUnitPx(s.wPx, s.hPx, s.dpi) * drawnAt100(s)
+            val aa = ScreenFit.aaDpPx(s.wPx, s.hPx, s.dpi)
+            assertEquals(name, 1f, px / aa, 0.03f)
+        }
+        assertEquals(2f, ScreenFit.carAutoScale(800, 480, 160), 0.001f)
+        assertEquals(1f, ScreenFit.carAutoScale(1920, 1080, 160), 0.001f)
+        for (s in cars) assertTrue(s.name, ScreenFit.carAutoScale(s.wPx, s.hPx, s.dpi) in 1f..ScreenFit.AUTO_MAX)
+    }
+
+    @Test fun cardsStillFitAndKeepTheirLayoutAtTheNewDefault() {
+        for (s in cars) {
+            val eff = drawnAt100(s)
+            val k = if (ScreenFit.needsRoom(ScreenFit.carCardsCover(s, eff), false)) ScreenFit.TIGHT_SCALE else 1f
+            assertTrue(s.name, ScreenFit.carCardsFit(s, eff * k))
+            assertTrue("${s.name}: covers ${ScreenFit.carCardsCover(s, eff * k)}", ScreenFit.carCardsCover(s, eff * k) <= 0.4f)
+            // (the layout is picked from the screen at the old 100%, so it doesn't change)
+            val u = ScreenFit.carUnitPx(s.wPx, s.hPx, s.dpi); val w = s.wPx / u; val h = s.hPx / u
+            assertEquals(s.name, ScreenFit.carLayout(w, h, w, h).room, ScreenFit.carLayout(w, h, w / eff, h / eff).room)
+        }
+    }
+
     @Test fun cardsLeaveMostOfTheMapAtNormalSize() {
         for (s in cars) assertTrue("${s.name}: ${ScreenFit.carCardsCover(s)}", ScreenFit.carCardsCover(s) <= 0.15f)
     }
