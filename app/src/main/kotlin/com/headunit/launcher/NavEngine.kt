@@ -4238,7 +4238,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         turnArrowKey = -1; map.setTurnArrow(emptyList())
         clearLiveAlts(); liveSaid.clear(); radar = emptyList(); radarSig = 0; bendsFor = null; bends = emptyList()
         flushRoads()
-        sessionAvoid.clear(); closuresAvoided.clear(); altListOpen = false; nextLimit = null; map.setSpeedChange(null, null); routeZones = emptyList(); avgInfo = null; avgIn = null; avgInId = 0L; avgInRoute = null; servicesAhead = emptyList(); barEvents = emptyList()
+        sessionAvoid.clear(); closuresAvoided.clear(); altListOpen = false; nextLimit = null; map.setSpeedChange(null, null); osmLim = emptyList(); osmLimRoute = null; osmLimFrom = -1.0; osmLimTo = -1.0; routeZones = emptyList(); avgInfo = null; avgIn = null; avgInId = 0L; avgInRoute = null; servicesAhead = emptyList(); barEvents = emptyList()
         rawServices = emptyList(); servicesFor = null; rawHz = emptyList(); rawAvg = emptyList(); hzWinRoute = null; hzWinEnd = -1.0; avgWinRoute = null; avgWinEnd = -1.0; avgCacheFor = null
         placed = null; placedSig = 0; avgAlerted.clear(); hzAlerted.clear(); zoneAlerted.clear(); stopsEditor = false
         jamSig = 0; map.showJams(emptyList())
@@ -4493,11 +4493,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             return
         }
         val secs = r.limits
-        if (secs.isEmpty()) { clearRouteLimitIfNeeded(); return }
         // a few metres ahead, to make up for the GPS being about a second behind. On the car screen more: the car's position comes
         // every second or two and the picture is a moment late reaching the screen, so the new limit showed well after the sign (timblr1989, #494)
         val lead = if (isCar) 1.5 + min(carGapMs / 2000.0, 1.5) else 0.8
         val at = prog + min(max(p.speed, 0.0) * lead, if (isCar) 45.0 else 20.0)
+        // where the route came without limits (the downloaded area's routes and, often, TomTom's), the posted limits on the road
+        // ahead are read in the background from the downloaded area or OpenStreetMap, so the sign on the map still shows where
+        // the limit changes. With none of either, nothing below finds a section and only the limit by the speedometer shows
+        val osm = osmAheadFor(r, at, secs)
         var lo = 0; var hi = secs.size - 1; var hit: LimitSec? = null
         while (lo <= hi) {
             val m = (lo + hi) ushr 1
@@ -4519,6 +4522,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (sc.ms < 2.0) continue
             if (curMs == null || kotlin.math.abs(sc.ms - curMs) > 0.5) { nx = sc.ms to (sc.off - at); break }
         }
+        // a change the downloaded area or OpenStreetMap knows of, in a stretch the route has no limits for, if it comes sooner
+        if (osm.isNotEmpty()) {
+            val o = RouteLimitsAhead.nextChange(osm, at, ahead, curMs) { RouteLimitsAhead.inside(secs, it) }
+            if (o != null && (nx == null || o.second < nx.second)) nx = o
+        }
         if (hit == null) {
             // #283: a gap in the route's speed-limit sections must not leave the last section's limit showing as if it still applied.
             clearRouteLimitIfNeeded()
@@ -4531,6 +4539,78 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (speedLimit != hit.ms || limitEstimated) { speedLimit = hit.ms; limitEstimated = false; noteLimit(hit.ms, "the route (" + r.from.ifBlank { "offline" } + ")", false) }
         checkLimitChange(hit.ms, false)
         limitOkAt = routeLimitAt; limitOkPos = p.pos
+    }
+
+    /** The posted limits along the current route (metres along it) from the downloaded area or OpenStreetMap, for the stretches the route has none for. */
+    private var osmLim: List<LimitSec> = emptyList()
+    private var osmLimRoute: Route? = null
+    /** The stretch of the route ([osmLimFrom] to [osmLimTo] metres along it) whose limits have been read. */
+    private var osmLimFrom = -1.0
+    private var osmLimTo = -1.0
+    private var osmLimBusy = false
+    private var osmLimFailAt = 0L
+
+    /**
+     * The posted limits known for [r] ahead (empty when none, when the route's own limits cover the road ahead, or when Settings ›
+     * Alerts › Upcoming speed limits is off), and starts reading the next few kilometres when the known ones are about to run out.
+     */
+    private fun osmAheadFor(r: Route, at: Double, secs: List<LimitSec>): List<LimitSec> {
+        if (osmLimRoute !== r) { osmLim = emptyList(); osmLimRoute = r; osmLimFrom = -1.0; osmLimTo = -1.0; osmLimFailAt = 0L }
+        if (!prefs.b(PreferenceKeys.NEXT_LIMIT, true)) return emptyList()
+        val win = min(1500.0, r.len - at)
+        if (win <= 50.0) return osmLim
+        // the route's own limits cover the road ahead: nothing to fill in
+        if (RouteLimitsAhead.covered(secs, at, at + win) >= win - 40.0) return osmLim
+        val now = System.currentTimeMillis()
+        // (read again when the known stretch is about to run out, or when you're back behind it: a demo drive that skipped ahead
+        // and then returned you to where you really are)
+        val behind = osmLimFrom >= 0.0 && at < osmLimFrom
+        if (!osmLimBusy && (behind || (osmLimTo < at + 1200.0 && osmLimTo < r.len)) && now - osmLimFailAt > 30_000L) {
+            osmLimBusy = true
+            val from = max(0.0, at - 30.0); val to = min(r.len, at + 3000.0)
+            scope.launch {
+                val got = try {
+                    withContext(Dispatchers.IO) {
+                        val start = RouteLimitsAhead.pointAt(r, from) ?: return@withContext null
+                        val country = Overpass.countryAt(start)
+                        // a downloaded area with speed limits: its roads, straight from the file. Where the stretch runs out of the
+                        // downloaded area (or there is none), one small online request covers it; with no signal, only the part
+                        // the downloaded area covers counts as read, so the rest is tried again later
+                        val local = Overpass.localWays
+                        val seen = HashMap<Long, Overpass.Way>()
+                        var localTo = from - 1.0
+                        var gap = local == null
+                        if (local != null) {
+                            var o = from
+                            while (o <= to) {
+                                val near = RouteLimitsAhead.pointAt(r, o)?.let { pt -> local(pt) }
+                                if (near == null) gap = true else { near.forEach { w -> seen.putIfAbsent(w.id, w) }; if (!gap) localTo = o }
+                                o += 200.0
+                            }
+                        }
+                        var readTo = to
+                        if (gap) {
+                            // (a failed online request still leaves the downloaded part's changes to show)
+                            val online = if (online()) try { Overpass.waysAlong(RouteLimitsAhead.lineBetween(r, from, to)) } catch (e: Exception) { null } else null
+                            if (online != null) online.forEach { w -> seen.putIfAbsent(w.id, w) }
+                            else if (localTo > from) readTo = localTo
+                            else return@withContext null
+                        }
+                        RouteLimitsAhead.sections(r, from, readTo, seen.values.toList(), country) to readTo
+                    }
+                } catch (e: Exception) { null }
+                osmLimBusy = false
+                if (osmLimRoute !== r) return@launch
+                if (got == null) { osmLimFailAt = System.currentTimeMillis(); return@launch }
+                val (secsGot, readTo) = got
+                // keep what's still ahead (all of it is dropped when you're back behind it), then the new stretch
+                osmLim = (if (osmLimFrom >= 0.0 && from < osmLimFrom) emptyList() else osmLim.filter { it.end > from - 500.0 && it.off < from }.map { if (it.end > from) LimitSec(it.off, from, it.ms) else it }) + secsGot
+                // (what's kept starts at most 500 m before this read: being back behind that reads it again)
+                osmLimFrom = if (osmLimFrom < 0.0 || from < osmLimFrom) from else max(osmLimFrom, from - 500.0)
+                osmLimTo = readTo
+            }
+        }
+        return osmLim
     }
 
     /** Shows (or clears) the next speed limit change [nx] (m/s to metres ahead of [at]) by the limit sign and on the map. */
