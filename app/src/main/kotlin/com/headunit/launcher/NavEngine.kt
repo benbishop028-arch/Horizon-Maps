@@ -4590,7 +4590,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         }
                         var readTo = to
                         if (gap) {
-                            if (online()) Overpass.waysAlong(RouteLimitsAhead.lineBetween(r, from, to)).forEach { w -> seen.putIfAbsent(w.id, w) }
+                            // (a failed online request still leaves the downloaded part's changes to show)
+                            val online = if (online()) try { Overpass.waysAlong(RouteLimitsAhead.lineBetween(r, from, to)) } catch (e: Exception) { null } else null
+                            if (online != null) online.forEach { w -> seen.putIfAbsent(w.id, w) }
                             else if (localTo > from) readTo = localTo
                             else return@withContext null
                         }
@@ -4603,7 +4605,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val (secsGot, readTo) = got
                 // keep what's still ahead (all of it is dropped when you're back behind it), then the new stretch
                 osmLim = (if (osmLimFrom >= 0.0 && from < osmLimFrom) emptyList() else osmLim.filter { it.end > from - 500.0 && it.off < from }.map { if (it.end > from) LimitSec(it.off, from, it.ms) else it }) + secsGot
-                osmLimFrom = if (osmLimFrom < 0.0 || from < osmLimFrom) from else osmLimFrom
+                // (what's kept starts at most 500 m before this read: being back behind that reads it again)
+                osmLimFrom = if (osmLimFrom < 0.0 || from < osmLimFrom) from else max(osmLimFrom, from - 500.0)
                 osmLimTo = readTo
             }
         }
