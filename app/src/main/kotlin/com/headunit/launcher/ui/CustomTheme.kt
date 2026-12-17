@@ -94,7 +94,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
         // what it starts from
         SItem(L.t("Starts from"), L.t("The theme your colours go on top of"))
         Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((id, label) in listOf("mapbox" to L.t("Mapbox"), "horizon" to L.t("Horizon"), "twilight" to L.t("Twilight"), "mono" to L.t("Mono"), "ember" to L.t("Ember"), "arctic" to L.t("Arctic"))) {
+            for ((id, label) in listOf("mapbox" to L.t("Standard"), "horizon" to L.t("Horizon"), "twilight" to L.t("Twilight"), "mono" to L.t("Mono"), "ember" to L.t("Ember"), "arctic" to L.t("Arctic"))) {
                 val sel = base == id
                 Box(
                     Modifier.clip(RoundedCornerShape(50)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)

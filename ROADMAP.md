@@ -27,13 +27,14 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
   Still to do for Plus: let people use their own TomTom key alongside Plus; reword the Plus screen, which still lists "3D map" as a Plus feature although everyone has it now (mockup first); and check TomTom's terms before sending traffic map tiles or sharp satellite photos through the key server.
 - **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
   - Update the privacy policy: the app now fetches map data from OpenFreeMap and satellite photos from EOX, and no longer contacts Mapbox.
+    Wording ready in PRIVACY.md: OpenFreeMap (map tiles, fonts and symbols; gets the area of the map you look at and your IP address), EOX (free satellite photos when no TomTom key is set; gets the area of satellite photo and your IP address), TomTom (routes, traffic, search and satellite photos). Still to decide: the Play key server still makes a Mapbox token from the developer's Mapbox account and hands it to the app each hour, though the map no longer uses it. Remove it (server change the owner deploys, plus a small app change), then update the key-server paragraph of the policy, which still mentions "an access token for the map engine".
   - Update Play Console's Data safety form to match (add OpenFreeMap and EOX, remove Mapbox).
   - Check the store listing and screenshots for any mention of Mapbox.
 
 ## Can't be fixed in the app
 
 - **The app not showing up in Android Auto on some phones**, especially GrapheneOS and LineageOS, or without installing through AAEnabler. Android Auto only lists unofficial apps under certain conditions; the app shows a note about AAEnabler.
-- **Some speed limits are wrong.** They come from the map data (OpenStreetMap / Mapbox). Wrong limits can be corrected on openstreetmap.org.
+- **Some speed limits are wrong.** They come from the map data (OpenStreetMap). Wrong limits can be corrected on openstreetmap.org.
 - **Live police alerts from other drivers.** Reports are now shared between Horizon drivers, but they're only as good as the number of people reporting nearby, so expect gaps until more drivers use it.
 
 ## Done (from these requests)

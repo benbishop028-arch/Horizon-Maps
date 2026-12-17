@@ -101,8 +101,8 @@ object MapboxRest {
         val tiles = code("https://$host/planet")
         val sprite = if (tiles in 200..299) code("https://$host/sprites/ofm_f384/ofm.json") else -1
         when {
-            tiles !in 200..299 -> "tiles HTTP $tiles" to "OpenFreeMap's map server isn't answering properly from this device. Try again later, or switch the map to Mapbox in Settings › Map."
-            sprite !in 200..299 -> "sprite HTTP $sprite" to "OpenFreeMap's map server isn't answering properly from this device. Try again later, or switch the map to Mapbox in Settings › Map."
+            tiles !in 200..299 -> "tiles HTTP $tiles" to "OpenFreeMap's map server isn't answering properly from this device. Try again later."
+            sprite !in 200..299 -> "sprite HTTP $sprite" to "OpenFreeMap's map server isn't answering properly from this device. Try again later."
             else -> "ok" to "OpenFreeMap answers, but the map isn't drawing on this device. Please send a report from Settings › Feedback so it can be looked into."
         }
     } catch (e: Exception) {
