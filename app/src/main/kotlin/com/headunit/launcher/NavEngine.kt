@@ -1590,8 +1590,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!hasMapToken) {
             map.setToken("")
             val now = System.currentTimeMillis()
-            // (with Plus set up, the token comes from the key server: nothing to add, it's just on its way)
-            if (Plus.offered) { KeyServer.refreshSoon(); return }
+            // (with Plus set up on the old Mapbox map, the token comes from the key server: nothing to add, it's just on its way.
+            // The MapLibre map needs no token, so it never waits here: it used to, which stopped the Play edition's map loading)
+            if (Plus.offered && !MapLibreEngine.COMPILED_IN) { KeyServer.refreshSoon(); return }
             // (no Mapbox token: the OpenStreetMap map is shown, which needs none, instead of a blank screen: [Prefs.mapSource])
             noTokenToldAt = now
         } else map.setToken(mapToken)
