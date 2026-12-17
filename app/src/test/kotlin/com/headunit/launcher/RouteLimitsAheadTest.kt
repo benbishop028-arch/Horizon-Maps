@@ -49,6 +49,16 @@ class RouteLimitsAheadTest {
         assertEquals(500.0, RouteLimitsAhead.covered(routeOwn, 0.0, 1000.0), 0.1)
     }
 
+    @Test fun keepsTheRoutesOwnLimitWhereYouAre() {
+        // the route says 40 for the first 300 m; the map's roads say 30 to 400 m, then 40: no "40 ahead" sign at 200 m
+        val mph = 0.44704
+        val routeOwn = listOf(LimitSec(0.0, 300.0, 40 * mph))
+        val osm = listOf(LimitSec(0.0, 400.0, 30 * mph), LimitSec(400.0, 1000.0, 40 * mph))
+        assertNull(RouteLimitsAhead.nextChange(osm, 200.0, 800.0, 40 * mph) { RouteLimitsAhead.inside(routeOwn, it) })
+        // where the route has nothing for where you are, the map's roads are compared with
+        assertNotNull(RouteLimitsAhead.nextChange(osm, 200.0, 800.0, null))
+    }
+
     @Test fun pointAtAndLine() {
         val p = RouteLimitsAhead.pointAt(r, 125.0)!!
         assertEquals(125.0, Geo.dist(r.pts[0], p), 0.5)

@@ -96,7 +96,8 @@ object RouteLimitsAhead {
     fun nextChange(secs: List<LimitSec>, at: Double, ahead: Double, cur: Double?, skip: (Double) -> Boolean = { false }): Pair<Double, Double>? {
         var c = cur
         for (sc in secs) {
-            if (sc.off <= at) { if (sc.end > at) c = sc.ms; continue }
+            // (where the route has its own limit for where you are, that stays the one to compare with)
+            if (sc.off <= at) { if (sc.end > at && !skip(at)) c = sc.ms; continue }
             if (sc.off - at > ahead) break
             if (sc.ms < 2.0 || skip(sc.off)) continue
             if (c == null || abs(sc.ms - c) > 0.5) return sc.ms to (sc.off - at)
