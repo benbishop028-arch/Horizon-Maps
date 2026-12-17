@@ -1,8 +1,9 @@
 // Horizon Maps Plus key server (a Cloudflare Worker). See README.md for setting it up.
 //
 // POST /session            the app asks for access. Body: { install, purchaseToken, product, package, version }.
-//                          Plus subscribers (checked with Google Play) get a Mapbox token that lasts an hour, and a session for
-//                          TomTom. Everyone else (the free OpenStreetMap version) gets a token for Mapbox's map engine only.
+//                          Plus subscribers (checked with Google Play) get a session for TomTom that lasts an hour. App versions
+//                          with the MapLibre map send map:"maplibre" and get no Mapbox token. Older Mapbox versions of the app
+//                          still get an hour-long Mapbox token (Plus: the full map; free: the map engine only) until they're gone.
 // ANY  /tomtom/<path>      a TomTom request from a Plus subscriber (header X-Plus-Session), passed on with the real TomTom key.
 // POST /session {want:"reports"}   a session for shared road reports only (any edition, free or Plus; no Mapbox token).
 // GET  /reports?bbox=w,s,e,n       shared road reports in a box (header X-Report-Session). Shared on a grid, like incidents.
@@ -10,7 +11,8 @@
 // POST /reports/<id>/vote          { vote: "still_there" | "no_longer_there" }.
 // Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
 //
-// Secrets (set with `wrangler secret put NAME`): MAPBOX_USER, MAPBOX_SECRET, TOMTOM_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT.
+// Secrets (set with `wrangler secret put NAME`): TOMTOM_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT, and (only while old Mapbox
+// versions of the app are still in use) MAPBOX_USER, MAPBOX_SECRET.
 // The keys never leave this server: the app only ever sees hour-long tokens.
 
 import * as R from "./reports.js";
@@ -68,8 +70,8 @@ async function health(env) {
   if (healthCache.body && Date.now() - healthCache.at < 60000) return json(healthCache.body);
   const safe = (e, prefix, fallback) => { const m = String(e && e.message || e); return m.startsWith(prefix) ? m : fallback; };
   const out = {};
-  for (const k of ["MAPBOX_USER", "MAPBOX_SECRET", "TOMTOM_KEY", "SESSION_SECRET", "GOOGLE_SERVICE_ACCOUNT"]) if (!env[k]) out[k] = "missing";
-  out.mapbox = "not checked"; out.tomtom = "not checked"; out.google = "not checked";
+  for (const k of ["TOMTOM_KEY", "SESSION_SECRET", "GOOGLE_SERVICE_ACCOUNT"]) if (!env[k]) out[k] = "missing";
+  out.mapbox = "not set (only old Mapbox versions of the app need it)"; out.tomtom = "not checked"; out.google = "not checked";
   if (env.MAPBOX_USER && env.MAPBOX_SECRET) {
     try { await newMapboxToken(env, PLUS_SCOPES); out.mapbox = "ok"; }
     catch (e) { out.mapbox = safe(e, "Mapbox token: HTTP", "could not reach Mapbox"); }
@@ -110,8 +112,14 @@ async function session(req, env) {
     plus = await subscriptionActive(env, token);
     checked = true;
   }
-  const { token: mapbox, expiresIn } = await mapboxToken(env, plus ? PLUS_SCOPES : FREE_SCOPES);
-  const out = { mapbox, expiresIn, plus, checked };
+  // the MapLibre app needs no Mapbox token; old Mapbox versions still get one, while the Mapbox secrets are set
+  let out;
+  if (body.map === "maplibre") out = { mapbox: "", expiresIn: HOUR, plus, checked };
+  else {
+    if (!env.MAPBOX_USER || !env.MAPBOX_SECRET) return json({ error: "this version of the app is too old: please update" }, 410);
+    const { token: mapbox, expiresIn } = await mapboxToken(env, plus ? PLUS_SCOPES : FREE_SCOPES);
+    out = { mapbox, expiresIn, plus, checked };
+  }
   if (plus) out.session = await sign(env, install, Math.floor(Date.now() / 1000) + HOUR);
   return json(out);
 }
