@@ -55,9 +55,10 @@ object Plus {
 }
 
 /**
- * The key server (see server/README.md): hands out a Mapbox token that lasts an hour (from the developer's Mapbox account) and
- * passes TomTom requests on with the developer's TomTom key, which never leaves the server. Plus subscribers get both; the free
- * OpenStreetMap version gets a token for the map engine only (Mapbox's engine needs one to start, even to draw OpenStreetMap).
+ * The key server (see server/README.md): checks a Plus subscription with Google Play and passes TomTom requests on with the
+ * developer's TomTom key, which never leaves the server. The MapLibre map needs no token, so the app says so ("map": "maplibre")
+ * and the server makes no Mapbox token for it; only old Mapbox versions of the app still get one. Without a Plus purchase the app
+ * doesn't ask the server at all.
  */
 object KeyServer {
     /** Stands in for a TomTom key in the app: requests carrying it go through the key server instead. */
@@ -92,8 +93,10 @@ object KeyServer {
 
     private fun refresh(ctx: Context, p: Prefs) = synchronized(lock) {
         val now = System.currentTimeMillis()
-        // (a fresh one is kept for 50 of its 60 minutes; after a failure, tried again in a minute)
-        if (now < until - 10 * 60_000L && mapbox.isNotBlank() && tomtom == Plus.active) return
+        // nothing to check without a Plus purchase: the free version doesn't ask the server at all
+        if (Plus.purchaseToken.isBlank()) { session = ""; tomtom = false; until = 0L; handler.removeCallbacks(again); return }
+        // (a fresh session is kept for 50 of its 60 minutes; after a failure, tried again in a minute)
+        if (now < until - 10 * 60_000L && tomtom == Plus.active) return
         if (now - failAt < 60_000L) { later(60_000L); return }
         try {
             val body = JSONObject()
@@ -102,11 +105,12 @@ object KeyServer {
                 .put("product", Plus.productId)
                 .put("package", ctx.packageName)
                 .put("version", BuildConfig.VERSION_NAME)
+                .put("map", "maplibre")
             val text = Http.text(BuildConfig.KEY_SERVER.trimEnd('/') + "/session", "POST", body.toString(), "application/json",
                 connectMs = 10_000, readMs = 15_000, what = "key server")
             val o = JSONObject(text)
+            if (o.has("error")) throw java.io.IOException("key server: " + o.optString("error"))
             val mb = o.optString("mapbox")
-            if (mb.isBlank()) throw java.io.IOException("no token")
             session = o.optString("session")
             tomtom = o.optBoolean("plus", false) && session.isNotBlank()
             // the server's word on the subscription wins (a cancelled one stops here, even before Play tells the app)

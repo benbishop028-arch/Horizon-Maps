@@ -1,10 +1,12 @@
 # Horizon Maps Plus key server
 
-A small Cloudflare Worker that lets the Google Play edition use the developer's Mapbox and TomTom accounts without putting
-any key inside the app.
+A small Cloudflare Worker that lets Plus subscribers on the Google Play edition use the developer's TomTom account without
+putting any key inside the app.
 
-- `POST /session`: the app asks for access. Plus subscribers (checked with Google Play) get a Mapbox token that lasts one
-  hour and a session for TomTom. Everyone else (the free OpenStreetMap version) gets a token for Mapbox's map engine only.
+- `POST /session`: the app asks for access. Plus subscribers (checked with Google Play) get a session for TomTom that lasts
+  one hour. The MapLibre app sends `"map": "maplibre"` and gets no Mapbox token; the free MapLibre app doesn't ask at all.
+  Older Mapbox versions of the app still get an hour-long Mapbox token while `MAPBOX_USER` and `MAPBOX_SECRET` are set (see
+  **Retiring Mapbox** below).
 - `/tomtom/...`: TomTom requests from Plus subscribers, passed on with the real TomTom key added here.
   Traffic incident requests (`maps/orbis/traffic/incidents/details`) are shared: the box is moved to a 0.1 degree grid
   (and made a little larger, so every phone in the square gets what it asked for) and the answer is kept for 90 seconds
@@ -106,10 +108,20 @@ can be left out: reports still work.
 
 `node --test server/test/*.test.mjs` (Node 22 or later; it uses Node's own SQLite in place of D1).
 
+## Retiring Mapbox
+
+Once nearly everyone has the MapLibre version (Play Console › Statistics, by app version), remove the Mapbox secrets:
+```
+wrangler secret delete MAPBOX_USER
+wrangler secret delete MAPBOX_SECRET
+```
+then delete the `sk.` token at account.mapbox.com › Tokens. From then on, an old Mapbox version that asks is told to update,
+and the server never contacts Mapbox. `/health` shows `mapbox: not set`, which is expected.
+
 ## Setting it up (once)
 
 1. **Cloudflare**: make a free account at dash.cloudflare.com. Install Wrangler (`npm i -g wrangler`), then `wrangler login`.
-2. **Mapbox**: at account.mapbox.com › Tokens, create a new token with the secret scope `tokens:write` and the public
+2. **Mapbox** (only while old Mapbox versions of the app are still in use): at account.mapbox.com › Tokens, create a new token with the secret scope `tokens:write` and the public
    scopes `styles:read`, `styles:tiles`, `fonts:read`, `datasets:read`, `vision:read`. Copy it (it starts `sk.`).
 3. **TomTom**: your TomTom API key from developer.tomtom.com.
 4. **Google Play**: in Google Cloud, create a service account, download its JSON key, and in Play Console › Users and

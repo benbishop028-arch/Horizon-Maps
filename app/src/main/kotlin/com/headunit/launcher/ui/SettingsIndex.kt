@@ -6,6 +6,8 @@ internal class SettingRef(val title: String, val sub: String, val group: String,
 internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex.filter { it.title !in githubHidden })
     // (other drivers' reports only in a build with the report server)
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
+    // (the Mapbox-only settings are gone with Mapbox: searching for them found nothing to open)
+    .filter { it.group != "Mapbox map with no signal" && it.title != "Mapbox access token" }
 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */
 private val githubHidden = setOf("Song and artwork")
@@ -47,7 +49,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Soft rounded buildings", "Rounded corners and soft shading on 3D buildings", "3D", 1),
     SettingRef("3D hills and valleys", "Terrain", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),
-    SettingRef("Trees in parks", "Mapbox's 3D trees in parks and along streets", "3D", 1),
+    SettingRef("Trees in parks", "Simple 3D trees from OpenStreetMap, close in", "3D", 1),
     SettingRef("Tap to highlight", "Tap buildings and places", "3D", 1),
     SettingRef("Live traffic", "", "Traffic", 3),
     SettingRef("What's here", "Holding on the map shows the road, limit and area", "Holding on the map", 3),
@@ -114,7 +116,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Avoid Clean Air Zones and ULEZ", "A zone you start or finish in can't be avoided", "Avoid", 5),
     SettingRef("Eco routes", "Fuel-efficient instead of fastest", "Choosing a route", 5),
     SettingRef("Prefer simpler routes", "Fastest first when off", "Choosing a route", 5),
-    SettingRef("Prefer main roads", "Main roads rather than residential streets and lanes, online (Mapbox) and offline", "Choosing a route", 5),
+    SettingRef("Prefer main roads", "Main roads rather than residential streets and lanes, online and offline", "Choosing a route", 5),
     SettingRef("Arrive on your side of the road", "The kerb side of where you're going", "Choosing a route", 5),
     SettingRef("Offer faster routes", "", "Choosing a route", 5),
     SettingRef("Keep other routes on the map", "Grey lines with +/− minutes you can tap any time. Off shows a Faster route found card instead", "Choosing a route", 5),
@@ -243,7 +245,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Text size", "", "Sizes", 13),
     SettingRef("Road name size", "", "Sizes", 13),
     SettingRef("Show speed limits", "Off hides the speed limit sign, the warnings for going over it and the limit signs on the map", "Speed display", 13),
-    SettingRef("Speed limit source", "Auto uses your route's limits, otherwise TomTom when you have a key, then Mapbox, then OpenStreetMap. Pick one to use it with or without a route; where it has no limit for the road, OpenStreetMap fills in", "Speed display", 13),
+    SettingRef("Speed limit source", "Auto uses your route's limits, otherwise TomTom when you have a key, then OpenStreetMap. Pick one to use it with or without a route; where it has no limit for the road, OpenStreetMap fills in", "Speed display", 13),
     SettingRef("Your speed next to the limit", "", "Speed display", 13),
     SettingRef("Speedometer ring", "Fills towards the limit, turning amber then red", "Speed display", 13),
     SettingRef("Big speed limit sign", "Swaps them round: the limit sign big, your speed small beside it", "Speed display", 13),
@@ -323,7 +325,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Trip log", "Every drive, recorded when you park", "Trip log", 10),
     SettingRef("Speedometer and speed-limit sign", "Speed limit and speedometer size", "Speed display", 13),
     SettingRef("Map lettering", "Font for road and place names: Roboto, Open Sans, Inter, Lato, Montserrat", "Colours and lettering", 0),
-    SettingRef("Colours", "Mapbox, Horizon, Twilight, Faded, Grey, Ember, Mono Night, Forest, Arctic, High Contrast, Sepia, Neon, Pastel, Match my car, Custom", "Colours and lettering", 0),
+    SettingRef("Colours", "Standard, Horizon, Twilight, Faded, Grey, Ember, Mono Night, Forest, Arctic, High Contrast, Sepia, Neon, Pastel, Match my car, Custom", "Colours and lettering", 0),
     SettingRef("Custom colours", "Your own map colours, day and night, route line colour and width, save as a theme", "Custom colours", 0),
     SettingRef("Your themes", "Themes you saved from Custom", "Your themes", 0),
     SettingRef("Text and button size", "The size of everything on screen", "Sizes", 13),

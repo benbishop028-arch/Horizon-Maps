@@ -25,7 +25,8 @@ Nothing here changes the app until the very last step. `README.md` in this folde
 6. Play Console › **Users and permissions** › **Invite new users**. Paste that email. Give it permission **View financial data, orders and cancellation survey responses**. Send the invite.
 7. Google can take up to a day or two before this starts working. If the next steps fail with a Google error, wait and try again.
 
-## 3. Your Mapbox key
+## 3. Your Mapbox key (only for old Mapbox versions of the app)
+The MapLibre version of the app doesn't need this. Skip it on a new server; on an existing one, see "Retiring Mapbox" in README.md.
 1. account.mapbox.com › **Tokens** › **Create a token**.
 2. Tick the secret scope **TOKENS:WRITE**. Also tick the public scopes: **STYLES:READ**, **STYLES:TILES**, **FONTS:READ**, **DATASETS:READ**, **VISION:READ**.
 3. Create it, then copy the token straight away (it starts `sk.`). It is only shown once.
@@ -65,7 +66,7 @@ Nothing changes for the GitHub version. Only the Play version gets the Plus scre
 
 ## Costs to check
 - **Cloudflare:** the free plan allows 100,000 requests a day. Every search, route and traffic update from every Plus user goes through it. If you outgrow it, the paid plan is about $5 a month.
-- **Mapbox and TomTom:** every Plus user now uses your accounts. Look at both companies' free allowances and prices, and compare with £1.99 a month. Check your usage pages weekly for the first month.
+- **TomTom:** every Plus user now uses your account. Look at TomTom's free allowance and prices, and compare with £1.99 a month. Check your usage page weekly for the first month.
 - Nothing stops one person using a lot. If that becomes a problem, a per-person limit can be added later.
 
 ## Deploying

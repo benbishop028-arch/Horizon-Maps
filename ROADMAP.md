@@ -22,18 +22,45 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 
 ## After the move to MapLibre (come back to these)
 
-- **Routes and search without a TomTom key.** Once Mapbox is gone, online routes need the user's own free TomTom key (offline routes still work in downloaded areas, and search still works through OpenStreetMap and postcodes.io). Look for a free routing option for people with no key. The public OSRM servers don't allow use by apps.
+- **Routes and search without a TomTom key.** Online routes need the user's own free TomTom key (or Plus). Without one, people get offline routes in downloaded areas, and search through Photon, Nominatim and postcodes.io. Search is fine as it is: Photon is the best free choice, and running our own search server would cost about €40 a month or more. For routes, see the plan just below this list.
+
 - **What Horizon Plus gives.** For now, Plus on Google Play mostly gives the TomTom features (routes, traffic, satellite and so on) through the app's key server, so subscribers don't need their own key. Revisit whether that's the right offer.
   Still to do for Plus: let people use their own TomTom key alongside Plus; reword the Plus screen, which still lists "3D map" as a Plus feature although everyone has it now (mockup first); and check TomTom's terms before sending traffic map tiles or sharp satellite photos through the key server.
 - **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
   - Update the privacy policy: the app now fetches map data from OpenFreeMap and satellite photos from EOX, and no longer contacts Mapbox.
+    Wording ready in PRIVACY.md: OpenFreeMap (map tiles, fonts and symbols; gets the area of the map you look at and your IP address), EOX (free satellite photos when no TomTom key is set; gets the area of satellite photo and your IP address), TomTom (routes, traffic, search and satellite photos). Key server: done. The MapLibre app no longer gets a Mapbox token, and the free version no longer contacts the key server; the policy wording in PRIVACY.md is updated to match. Later, once nearly everyone has the MapLibre version, remove the Mapbox secrets from the key server (see "Retiring Mapbox" in server/README.md).
   - Update Play Console's Data safety form to match (add OpenFreeMap and EOX, remove Mapbox).
   - Check the store listing and screenshots for any mention of Mapbox.
+
+### Plan: routes with no key and no download
+
+**The idea in plain words.** The app's own route engine (the one used for offline routes) works out the route on the phone. Instead of needing a whole country downloaded first, it downloads only the small "route pieces" along the trip, a few MB, from cheap online storage. There's no sign-up, no daily limit and no server doing the work, and busy days cost nothing extra.
+
+**Checked so far.** The route engine in the app (valhalla-mobile 0.6.4) can't download pieces by itself: it was built without internet support. So the app has to fetch the pieces first, then hand the folder to the engine. The pack builder already makes these pieces (Valhalla routing tiles) for every country.
+
+**Steps**
+1. **Pack builder** (`build-country-packs.yml`): as well as `tiles.tar`, keep the loose route pieces and upload them to Cloudflare R2, into a new folder per build (for example `routes/2027-01/2/000/123/456.gph`) plus a small `version.json`. Pieces from different builds must never be mixed.
+2. **Borders.** Pieces are built per country today, so a trip across a border would break. Build bigger joined-up areas instead (Europe, North America and so on). Europe may be too big for GitHub's free build machines (disk, memory, 6-hour limit), so test that first. If it doesn't fit, build pieces in big overlapping regions, or use a paid build machine for this one job.
+3. **App: choosing pieces.** The engine uses three sizes of piece: big for motorways, medium, and small for local streets. For a trip, fetch the small pieces only around the start and the end (about 25 km), and the bigger pieces along a band around the straight line between them. If no route is found, widen the band and try once more.
+4. **App: download and keep.** Fetch in the background (never on the main thread), a few at a time, with a progress line on the route card. Keep the pieces on the device for next time, up to a size cap (say 300 MB, oldest removed first). Clear them when a new build is published.
+5. **App: when to use it.** Only when there's no TomTom key, no Plus and no downloaded area covering the trip. For very long trips (say over 800 km), suggest downloading the area instead.
+6. **Fallback.** If the pieces can't be downloaded, say so in plain words and offer the offline download.
+
+**What the owner needs to do**
+- Create an R2 storage bucket in Cloudflare with a public web address. It's the same account as the key server.
+- Add an R2 upload key to GitHub Secrets for the pack builder. Claude will give exact steps and never sees the key.
+- Add the new storage to the privacy policy: it sees the IP address and roughly which area a trip is in.
+
+**Cost (rough):** about $1–2 a month for Europe and North America (R2 storage is $0.015 per GB a month after 10 GB free, and downloads are free). Reads are free for the first 10 million a month.
+
+**Slow head units:** downloads and the cap keep memory use small, but long trips mean more pieces. Test on the owner's head unit, with and without signal, before release.
+
+**Later:** a smaller "routes and search only" area download, without the map, a fraction of the full area's size.
 
 ## Can't be fixed in the app
 
 - **The app not showing up in Android Auto on some phones**, especially GrapheneOS and LineageOS, or without installing through AAEnabler. Android Auto only lists unofficial apps under certain conditions; the app shows a note about AAEnabler.
-- **Some speed limits are wrong.** They come from the map data (OpenStreetMap / Mapbox). Wrong limits can be corrected on openstreetmap.org.
+- **Some speed limits are wrong.** They come from the map data (OpenStreetMap). Wrong limits can be corrected on openstreetmap.org.
 - **Live police alerts from other drivers.** Reports are now shared between Horizon drivers, but they're only as good as the number of people reporting nearby, so expect gaps until more drivers use it.
 
 ## Done (from these requests)
