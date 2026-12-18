@@ -272,6 +272,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Speed, battery and position", "The car's own speed, battery level and position over Android Auto", "Car data", 14),
     SettingRef("Learn from your driving", "Electric car: learn its battery use from real driving, Android Auto", "Your electric car", 11),
     SettingRef("Cool running", "For phones that get hot on Android Auto: 30 frames a second, a flatter map", "Android Auto", 14),
+    SettingRef("Close the app when Android Auto disconnects", "When you unplug from the car, Horizon Nav on the phone closes too and any trip on the phone ends", "Android Auto", 14),
     SettingRef("Hide them after", "The search bar and places on the car screen fold away", "Android Auto", 14),
     SettingRef("Picture in picture", "The map in a small window when you leave the app on a route", "While driving", 9),
     SettingRef("Speedometer and speed-limit sign size", "", "Sizes on the car screen", 14),
