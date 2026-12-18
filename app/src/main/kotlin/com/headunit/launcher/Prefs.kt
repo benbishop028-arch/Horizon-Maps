@@ -340,6 +340,8 @@ internal object PreferenceKeys {
     const val CAR_MAPUI_HIDE = "car_mapui_hide"
     /** Android Auto: the sound button (Sound on / Alerts only / Muted) on the map when not navigating. */
     const val CAR_SOUND_BTN = "car_soundbtn"
+    /** Android Auto: close the app on the phone too (ending its trip) when the car disconnects. Off by default. */
+    const val CAR_CLOSE_ON_UNPLUG = "car_closeunplug"
     /** The map in 3D (true) or flat 2D: remembered between drives, and shared by the phone / head unit and Android Auto. */
     const val VIEW_3D = "view3d"
     /** The donate card has been shown (it's shown once, a day or more after install). */
