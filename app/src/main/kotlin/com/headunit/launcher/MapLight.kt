@@ -96,6 +96,42 @@ object MapLight {
         return if (elev < 10.0) (if (az < 180.0) DAWN else DUSK) else DAY
     }
 
+    /**
+     * Settings › Light and Weather applied to [look]: Moon strength ([moonK], 1 as it was) at night with Moonlight on, no stars with
+     * Night sky off, and the weather ([code], Open-Meteo's, already filtered by the weather switches): a pale wash and thick grey haze in
+     * fog, and with [skyWx] (Haze towards the horizon) a greyer sky when overcast, greyer still in rain or snow. Changes [look] and gives it back.
+     */
+    fun withSettings(look: FloatArray, mode: String, moon: Boolean, moonK: Float, stars: Boolean, code: Int?, skyWx: Boolean): FloatArray {
+        if (mode == NIGHT && moon) {
+            // (the lit sides move away from the shaded ones by the moon's strength; its shadows likewise)
+            for (i in 0..2) look[SUN + i] = look[SHADE + i] + (look[SUN + i] - look[SHADE + i]) * moonK
+            look[SHADOW] = look[SHADOW] * moonK
+        }
+        if (!stars) look[STARS] = 0f
+        val c = code ?: -1
+        val fog = c == 45 || c == 48
+        val wet = c in 51..67 || c in 71..77 || c in 80..86 || c in 95..99
+        val grey = when { fog -> 0.7f; !skyWx -> 0f; wet -> 0.5f; c == 3 -> 0.35f; else -> 0f }
+        if (grey > 0f) {
+            val n = look[NIGHTNESS]
+            for (i in 0..2) {
+                val g = 0.80f + (0.26f - 0.80f) * n + i * 0.02f
+                look[HAZE + i] = look[HAZE + i] + (g - look[HAZE + i]) * grey
+                look[SKY + i] = look[SKY + i] + (g * 0.95f - look[SKY + i]) * grey
+            }
+            // (fewer stars through cloud)
+            look[STARS] = look[STARS] * (1f - grey)
+        }
+        if (fog) {
+            // (a pale wash over the ground, softer at night)
+            val n = look[NIGHTNESS]
+            for (i in 0..2) look[TINT + i] = 0.82f + (0.35f - 0.82f) * n
+            look[TINT + 3] = maxOf(look[TINT + 3], 0.22f - 0.1f * n)
+            look[SHADOW] = look[SHADOW] * 0.3f
+        }
+        return look
+    }
+
     /** Whether the map itself uses its night colours for [mode]: at night, at dusk (as Mapbox's dusk is) and at dawn (the dark dawn), not by day. */
     fun darkMap(mode: String) = mode == NIGHT || mode == DUSK || mode == DAWN
 }

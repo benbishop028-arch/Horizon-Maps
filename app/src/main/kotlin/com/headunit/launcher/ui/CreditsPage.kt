@@ -98,6 +98,9 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         onClick = { openLink(ctx, "https://www.openstreetmap.org/copyright") })
                     SItem(L.t("Satellite photos"), MapLibreEngine.FREE_SAT_CREDIT + if (tomTom) "\n" + MapLibreEngine.TOMTOM_SAT_CREDIT else "",
                         onClick = { openLink(ctx, "https://s2maps.eu") })
+                    // (only shown with Settings › Hill shading on, the one time those tiles are used)
+                    if (MapLibreEngine.hillsUsed) SItem(L.t("Hill shading"), MapLibreEngine.HILLS_CREDIT,
+                        onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
                     SItem(L.t("Map and postcode data"), OfflinePostcodes.attribution() + " US ZIP codes: U.S. Census Bureau.")
                 }
                 for (f in files) {

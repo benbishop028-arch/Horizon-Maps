@@ -489,11 +489,10 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
             sub = L.t("How solid the 3D buildings are, all the time. Solid is how they look now."), reset = 0f,
             ends = L.t("Solid") to L.t("Very see-through")) { prefs.put(PreferenceKeys.BUILDING_SEE, it) }
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", true, if (prefs.mapSource() == "mapbox") L.t("Detailed models of well-known buildings, bridges and stadiums") else L.t("Simple 3D models of well-known churches, castles and towers on the OpenStreetMap map"))
-        SToggle(prefs, L.t("3D hills and valleys"), "terrain", false, L.t("Real terrain. Lovely in hilly areas, but harder work for a slow head unit"))
         SToggle(prefs, L.t("Trees in parks"), "trees", true, if (prefs.mapSource() == "mapbox") L.t("Mapbox's 3D trees in parks and along streets") else L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         if (prefs.mapSource() != "mapbox") SNote(L.t("Now: ") + engine.map.sceneryInfo())
         if (prefs.mapSource() != "mapbox") SToggle(prefs, L.t("Soft rounded buildings"), PreferenceKeys.SOFT_BUILDINGS, com.headunit.launcher.DeviceClass.strong(), L.t("Rounded corners and a soft shade at the foot of 3D buildings on the OpenStreetMap map. Off is lighter for a slow head unit"))
-        SToggle(prefs, L.t("Tap to highlight"), "tapselect", true, L.t("Tap a building to light it up; tap a shop or place, then hold on it to go there"))
+        SToggle(prefs, L.t("Tap to highlight"), "tapselect", true, L.t("Tap a shop or place on the map to see what it is and go there"))
         SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark"))
     }
 }
@@ -1740,7 +1739,6 @@ private fun PerformanceSection(prefs: Prefs) {
     if (prefs.mapSource() == "mapbox") SGroup(L.t("Slow head unit? Try these")) {
         SJump(L.t("Map detail"), 0, "Map detail")
         SJump(L.t("Shadows"), 1, "Shadows")
-        SJump(L.t("3D hills and valleys"), 1, "3D hills and valleys")
     }
     // (the test screen with the map's drawing speed: what to look at when the map feels slow)
     SGroup(L.t("Map test screen")) { MapLibreRow() }

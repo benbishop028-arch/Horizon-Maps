@@ -51,16 +51,22 @@ object MapExtras {
      * shops blue, parks green, health red, schools tan, travel violet, things to do pink, the rest grey), its name in the same colour,
      * from zoom 15. The circle pictures are made only when the map first needs one (see [poiIcon]).
      */
-    /** Settings › On the map › Car parks: every car park shown, not only named ones. */
+    /** Settings › Places on the map: every car park, petrol station and charger shown (named or not, from further out), or only named ones. */
     @Volatile var parkingAll = false
+    @Volatile var fuelAll = true
+    @Volatile var evAll = true
     /** Each places layer's own filter (before [poiFilter] adds to it), for redoing it when the setting changes. */
     val poiBase = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
-    fun poiFilter(base: Any?, allParks: Boolean): JSONArray {
+    fun poiFilter(base: Any?, allParks: Boolean, allFuel: Boolean = fuelAll, allEv: Boolean = evAll): JSONArray {
         val cls = a("get", "class")
         val park = a("==", cls, "parking")
-        val named = a("any", a("has", "name"), if (allParks) park else false)
-        val when0 = a("any", a("!", park), a(">=", a("zoom"), if (allParks) 15 else 16))
+        val fuel = a("==", a("get", "subclass"), "fuel")
+        val ev = a("==", a("get", "subclass"), "charging_station")
+        val named = a("any", a("has", "name"), if (allParks) park else false, if (allFuel) fuel else false, if (allEv) ev else false)
+        val z = a("zoom")
+        val when0 = a("case", park, a(">=", z, if (allParks) 15 else 16),
+            fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), true)
         val rule = a("all", named, when0)
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
     }
@@ -88,7 +94,7 @@ object MapExtras {
         // Car parks on, every car park, named or not, from zoom 15)
         val f = l.opt("filter")
         poiBase[l.optString("id")] = f
-        l.put("filter", poiFilter(f, parkingAll))
+        l.put("filter", poiFilter(f, parkingAll, fuelAll, evAll))
         val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
         paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)
     }

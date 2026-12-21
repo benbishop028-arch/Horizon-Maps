@@ -78,7 +78,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
             fun low(l: Layer) { if (under != null) style.addLayerBelow(l, under) else style.addLayer(l) }
             low(LineLayer("nav-alts-line", "nav-alts").withProperties(
-                PropertyFactory.lineColor("#8E9AA8"), PropertyFactory.lineOpacity(0.85f),
+                PropertyFactory.lineColor(altCol), PropertyFactory.lineOpacity(0.85f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(widths(10.0 to 3.0, 16.0 to 7.0, 19.0 to 18.0))))
             low(LineLayer("nav-track-line", "nav-track").withProperties(
@@ -141,7 +141,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         arrow?.let { try { style.addImage("nav-arrow", it) } catch (e: Throwable) { } }
         rl.chevron?.let { try { style.addImage("nav-chev", it) } catch (e: Throwable) { } }
         signBmp?.let { try { style.addImage("nav-sign", it) } catch (e: Throwable) { } }
-        pushRoute(); pushTraffic(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH); pushRouteNames()
+        pushRadar(); pushRoute(); pushTraffic(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH); pushRouteNames()
         ovAdded.clear(); ovSources.clear(); ovImgsIn.clear()
         installOverlays()
     }
@@ -366,6 +366,32 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun pulse(id: String, opacity: Double) {
         if (elsewhere { pulse(id, opacity) }) return
         try { (st?.getLayer(id) as? SymbolLayer)?.setProperties(PropertyFactory.iconOpacity(opacity.toFloat())) } catch (e: Throwable) { }
+    }
+
+    private var altCol = "#8E9AA8"
+    override fun altColour(hex: String) {
+        if (elsewhere { altColour(hex) }) return
+        altCol = hex
+        try { st?.getLayer("nav-alts-line")?.setProperties(PropertyFactory.lineColor(hex)) } catch (e: Throwable) { }
+    }
+    private var radarUrl: String? = null
+    override fun radar(url: String?) {
+        if (elsewhere { radar(url) }) return
+        radarUrl = url; pushRadar()
+    }
+    /** The rain radar, see-through over the ground and under the routes (as on the Mapbox map). */
+    private fun pushRadar() {
+        val style = st ?: return
+        try {
+            style.getLayer("nav-radar")?.let { style.removeLayer(it) }
+            style.getSource("nav-radar")?.let { style.removeSource(it) }
+            val u = radarUrl ?: return
+            style.addSource(org.maplibre.android.style.sources.RasterSource("nav-radar",
+                org.maplibre.android.style.sources.TileSet("2.2.0", u).also { it.setMinZoom(0f); it.setMaxZoom(7f) }, 256))
+            val l = org.maplibre.android.style.layers.RasterLayer("nav-radar", "nav-radar").withProperties(
+                PropertyFactory.rasterOpacity(0.55f), PropertyFactory.rasterFadeDuration(0f))
+            if (style.getLayer("nav-alts-line") != null) style.addLayerBelow(l, "nav-alts-line") else style.addLayer(l)
+        } catch (e: Throwable) { }
     }
 
     private var sevJson: String? = null

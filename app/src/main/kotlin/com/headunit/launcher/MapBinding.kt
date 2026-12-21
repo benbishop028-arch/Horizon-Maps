@@ -1701,7 +1701,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // ---- route ribbon and tunnels ----
     /** Settings > Route ribbon: the route's soft shadow and the see-through copy over 3D buildings. */
     private var ribbonOn = true
-    fun setRibbon(on: Boolean) { if (on == ribbonOn) return; ribbonOn = on; main0.post { if (style != null) reinstall() } }
+    fun setRibbon(on: Boolean) { if (on == ribbonOn) return; ribbonOn = on; main0.post { if (style != null) reinstall(); mirrorLook() } }
     private var tunnelLines: List<List<LL>> = emptyList()
 
     /** The parts of the route that go through tunnels. */
@@ -2212,7 +2212,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Which kinds of place get their own icon on the map. */
     fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean) {
         // (the MapLibre map: its own car park setting)
-        try { MapLibreEngine.setParking(park) } catch (e: Throwable) { }
+        try { MapLibreEngine.setPoiKinds(fuel, ev, park) } catch (e: Throwable) { }
         if (fuel == poiFuel && ev == poiEv && park == poiPark) return
         poiFuel = fuel; poiEv = ev; poiPark = park
         main0.post {
@@ -5112,8 +5112,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var radarUrl: String? = null
 
     /** Shows the live rain radar tiles under the route ([url] with {z}/{x}/{y}), or hides it with null. */
+    private var altColourNow: String? = null
     fun setRadar(url: String?) {
         radarUrl = url
+        main0.post { try { mirror?.radar(url) } catch (e: Throwable) { } }
         main0.post { pushRadar() }
     }
 
@@ -6291,6 +6293,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Recolours the other-route lines straight away when the colour is changed in Settings (the style itself is only built once). */
     fun setAltColour(hex: String) {
         val c = try { android.graphics.Color.parseColor(hex); hex } catch (e: Exception) { return }
+        altColourNow = c
+        main0.post { try { mirror?.altColour(c) } catch (e: Throwable) { } }
         main0.post {
             val st = style ?: return@post
             for (id in listOf("dl-alts-line", "dl-live-alts-line")) try {
@@ -7214,7 +7218,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density
             val look = RouteLook(routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() },
                 lineK = if (im) 1.0 else 0.85, casingK = if (im) 1.5 else 1.25, casingOpacity = if (day) 1.0 else if (im) 0.95 else 0.92,
-                glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite,
+                glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite && ribbonOn,
                 chevron = mirrorChev ?: chevronBitmap().also { mirrorChev = it }, chevrons = chevOn,
                 doneCasing = if (im) "#B4B9CE" else "#C3C8D8", doneLine = if (im) "#7E849F" else "#8C92AC")
             m.look(arrow, (if (im) 0.25 else 0.625) * arrowScale, route, case, look)
@@ -7251,6 +7255,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mirrorLook()
             m.flags(if (flagsOn) dest else null, if (flagsOn && dest != null) stopPts.take(10) else emptyList())
             mirrorFlat?.let { m.arrowShown(it) }
+            altColourNow?.let { m.altColour(it) }; m.radar(radarUrl)
             m.route(main, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam(first = true)

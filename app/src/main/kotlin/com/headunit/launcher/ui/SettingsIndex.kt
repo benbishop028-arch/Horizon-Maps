@@ -47,7 +47,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Hill shading", "Shading on hillsides, even on a flat map", "3D", 1),
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
     SettingRef("Soft rounded buildings", "Rounded corners and soft shading on 3D buildings", "3D", 1),
-    SettingRef("3D hills and valleys", "Terrain", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),
     SettingRef("Trees in parks", "Simple 3D trees from OpenStreetMap, close in", "3D", 1),
     SettingRef("Tap to highlight", "Tap buildings and places", "3D", 1),

@@ -15,6 +15,10 @@ interface NavMirror {
     fun routeTraffic(json: String) {}
     /** The flowing light along the route: where its band is now (0..1 along the route). */
     fun flow(phase: Float) {}
+    /** The other routes' colour (Settings › Alternative route line colour). */
+    fun altColour(hex: String) {}
+    /** The rain radar's picture tiles ({z}/{x}/{y}; null: no radar). */
+    fun radar(url: String?) {}
     /** A copied layer's opacity changed by a pulse (the lane arrows' blink): set straight on it, without copying the layers again. */
     fun pulse(id: String, opacity: Double) {}
     /** The names of the roads the route follows (empty: none): their names are left off the map while it's shown, so they don't sit on the line. */

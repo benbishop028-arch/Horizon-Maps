@@ -94,6 +94,15 @@ object OsmStyle {
         arr("interpolate", arr("linear"), arr("zoom"), 14.5, 0, 15.5, if (factor >= 1.0) heightExpr() else arr("*", factor, heightExpr()))
 
     /** [dusk]: the evening look (at dusk and dawn, or all night with "Night looks like dusk"), only with [dark]. */
+    /** The palette's colours by the parts Custom colours can change (see [CustomLook.parts]). */
+    fun roles(dark: Boolean, dusk: Boolean): Map<String, List<String>> {
+        val p = if (!dark) day else if (dusk) this.dusk else night
+        return mapOf(
+            "land" to listOf(p.land, p.res), "water" to listOf(p.water), "green" to listOf(p.park, p.wood, p.grass),
+            "buildings" to listOf(p.bld) + p.ext.toList(), "roads" to listOf(p.road), "main" to listOf(p.major, p.motor),
+        )
+    }
+
     fun json(dark: Boolean, dusk: Boolean = false): String {
         val p = if (!dark) day else if (dusk) this.dusk else night
         val L = JSONArray()
@@ -176,9 +185,10 @@ object OsmStyle {
         // points of interest (shops, cafés, stations...) with the OpenFreeMap icons, only close in
         val icon = arr("match", get("subclass"), arr("florist", "furniture"), get("subclass"), get("class"))
         fun poi(id: String, lo: Int, hi: Int?, z: Int) {
-            // (car parks always with the first group, which shows on the tilted driving view too; the second group is hidden then)
+            // (car parks, petrol stations and chargers always with the first group, which shows on the tilted driving view too; the
+            // second group is hidden then)
             val ranked = arr("all", arr(">=", get("rank"), lo)).apply { if (hi != null) put(arr("<", get("rank"), hi)) }
-            val park = arr("==", get("class"), "parking")
+            val park = arr("any", arr("==", get("class"), "parking"), arr("match", get("subclass"), arr("fuel", "charging_station"), true, false))
             val f = arr("all", arr("match", arr("geometry-type"), arr("MultiPoint", "Point"), true, false),
                 if (lo <= 1) arr("any", park, ranked) else arr("all", arr("!", park), ranked))
             L.put(layer(id, "symbol", "poi", halo(p.sub, 1.4), f,

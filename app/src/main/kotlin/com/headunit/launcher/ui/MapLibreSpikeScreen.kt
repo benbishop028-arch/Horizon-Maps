@@ -30,6 +30,7 @@ import com.headunit.launcher.MapLibreEngine
 import com.headunit.launcher.MapLight
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.OsmStyle
+import com.headunit.launcher.mapWeather
 
 /** Whether the MapLibre test screen is open. In memory only, never saved (so a crash can't loop the app back into it). */
 object MapLibreTest {
@@ -67,21 +68,48 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     // the light is the one the app gives the Mapbox map (Day, Dawn, Dusk or Night from Map options, or Automatic's own choice), from
     // where the sun (at night the moon) really is; with Automatic the sun's real height too. Worked out again once a minute as the sun moves
     val mode = when (engine.map.lightShown.value) { "day" -> MapLight.DAY; "dawn" -> MapLight.DAWN; "dusk" -> MapLight.DUSK; else -> MapLight.NIGHT }
-    val moon = remember { engine.prefs.b(com.headunit.launcher.PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()) }
+    // (Settings › Light and Weather, read here so a change shows straight away)
+    val prefs = engine.prefs
+    val strong = com.headunit.launcher.DeviceClass.strong()
+    val moon = prefs.b(com.headunit.launcher.PreferenceKeys.MOONLIT, strong)
+    val moonK = prefs.i(com.headunit.launcher.PreferenceKeys.MOON_STR, 100).coerceIn(0, 200) / 100f
+    val sunReal = prefs.b(com.headunit.launcher.PreferenceKeys.SUN_REAL, strong)
+    val stars = prefs.b(com.headunit.launcher.PreferenceKeys.NIGHTSKY, true)
+    val skyWx = prefs.b(com.headunit.launcher.PreferenceKeys.SKYWEATHER, true)
+    val wxCode = if (prefs.b(com.headunit.launcher.PreferenceKeys.RAIN_EFFECTS, strong)) prefs.mapWeather(engine.weather?.code) else null
     var light by remember { mutableStateOf<FloatArray?>(null) }
-    androidx.compose.runtime.LaunchedEffect(mode) {
+    androidx.compose.runtime.LaunchedEffect(mode, moon, moonK, sunReal, stars, skyWx, wxCode) {
         while (true) {
-            val auto = engine.prefs.s(com.headunit.launcher.PreferenceKeys.THEME, "auto").let { it != "day" && it != "night" && it != "dusk" && it != "dawn" }
-            light = MapLight.withRealLight(MapLight.look(mode, moon), mode, auto, lat, lon, System.currentTimeMillis())
+            val auto = prefs.s(com.headunit.launcher.PreferenceKeys.THEME, "auto").let { it != "day" && it != "night" && it != "dusk" && it != "dawn" }
+            // (Sun in its real place off: the light keeps its usual fixed direction and height)
+            val base = MapLight.look(mode, moon)
+            val lit = if (sunReal) MapLight.withRealLight(base, mode, auto, lat, lon, System.currentTimeMillis()) else base
+            light = MapLight.withSettings(lit, mode, moon, moonK, stars, wxCode, skyWx)
             kotlinx.coroutines.delay(60_000L)
         }
     }
+    // shadows, 3D buildings, landmarks and trees (Settings › Light and 3D)
+    val shadows = prefs.b(com.headunit.launcher.PreferenceKeys.SHADOWS, strong)
+    val b3d = prefs.b(com.headunit.launcher.PreferenceKeys.BUILDINGS_3D, true)
+    val trees = prefs.b(com.headunit.launcher.PreferenceKeys.TREES, strong)
+    val marks = prefs.b(com.headunit.launcher.PreferenceKeys.LANDMARKS3D, strong)
+    androidx.compose.runtime.LaunchedEffect(shadows, b3d, trees, marks) { MapLibreEngine.setShow(b3d, trees, marks); MapLibreEngine.setShadows(shadows) }
     val dark = MapLight.darkMap(mode)
     // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
     val dusk = mode == MapLight.DUSK
     // (dawn uses the evening map's lighter, bluer ground too, so it doesn't look just like night; its buildings keep the night colours)
     val lighterGround = dusk || mode == MapLight.DAWN
     val online = remember(dark, lighterGround) { OsmStyle.json(dark, lighterGround) }
+    // the colour theme (Settings › Map colours; Custom: its starting theme with your own colours, day or night)
+    val colours = prefs.s(com.headunit.launcher.PreferenceKeys.MAP_COLOURS, "horizon")
+    val custom = colours == "custom"
+    val themeId = if (custom) prefs.s(com.headunit.launcher.PreferenceKeys.CUSTOM_BASE, "horizon") else colours
+    val ownJson = if (!custom) "" else prefs.s(if (mode == MapLight.NIGHT || mode == MapLight.DUSK) com.headunit.launcher.PreferenceKeys.CUSTOM_NIGHT else com.headunit.launcher.PreferenceKeys.CUSTOM_DAY, "")
+    val tint = prefs.s(com.headunit.launcher.PreferenceKeys.CAR_TINT, "#8A5AD0")
+    val tintK = prefs.i(com.headunit.launcher.PreferenceKeys.CAR_TINT_STR, 40)
+    val theme = remember(themeId, ownJson, tint, tintK, dark, lighterGround) {
+        MapLibreEngine.themeFor(themeId, dark, lighterGround, com.headunit.launcher.CustomLook.parse(ownJson).colours, tint, tintK)
+    }
     // with no signal (or in Offline mode, or with "Downloaded" chosen) the map comes from the downloaded area instead, where it covers
     // the map: checked every 10 seconds on a work thread, and the style only changes when the answer does
     val ctx = LocalContext.current
@@ -117,8 +145,14 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free && packStyle == null
     Box(modifier) {
         MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio,
-            satellite = satellite, satKey = tomTomKey, hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive"),
-            buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0)) { }
+            satellite = satellite, satKey = tomTomKey,
+            // (also off with Settings › Live traffic off, and while navigating with "Only show traffic on your route", where the route
+            // line itself shows the slow and stopped stretches)
+            hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive") || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||
+                (prefs.b(com.headunit.launcher.PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing),
+            buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), theme = theme,
+            paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),
+            hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false)) { }
         // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)
         if (satellite) Text(
             if (tomTomKey != null) MapLibreEngine.TOMTOM_SAT_CREDIT else MapLibreEngine.FREE_SAT_CREDIT,
