@@ -78,6 +78,22 @@ object MapLibreEngine {
     }
     @Volatile private var tiltMap: MapLibreMap? = null
 
+    /** Settings › On the map › Car parks: every car park on the map (named or not), from zoom 15. Applied to the map as it is. */
+    fun setParking(on: Boolean) {
+        if (on == MapExtras.parkingAll) return
+        MapExtras.parkingAll = on
+        val map = tiltMap ?: return
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try {
+                map.style?.let { st ->
+                    for ((id, base) in MapExtras.poiBase) st.getLayer(id)?.let { l ->
+                        (l as? org.maplibre.android.style.layers.SymbolLayer)?.setFilter(org.maplibre.android.style.expressions.Expression.raw(MapExtras.poiFilter(base, on).toString()))
+                    }
+                }
+            } catch (e: Throwable) { }
+        }
+    }
+
     /**
      * MapLibre's public setting won't allow more than 60 degrees of tilt (Mapbox goes to 85, which is how its sky shows), so the
      * limit is asked of MapLibre's native part directly. It may refuse that too; the result is reported, never assumed.

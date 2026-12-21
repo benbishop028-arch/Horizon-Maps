@@ -176,7 +176,11 @@ object OsmStyle {
         // points of interest (shops, cafés, stations...) with the OpenFreeMap icons, only close in
         val icon = arr("match", get("subclass"), arr("florist", "furniture"), get("subclass"), get("class"))
         fun poi(id: String, lo: Int, hi: Int?, z: Int) {
-            val f = arr("all", arr("match", arr("geometry-type"), arr("MultiPoint", "Point"), true, false), arr(">=", get("rank"), lo)).apply { if (hi != null) put(arr("<", get("rank"), hi)) }
+            // (car parks always with the first group, which shows on the tilted driving view too; the second group is hidden then)
+            val ranked = arr("all", arr(">=", get("rank"), lo)).apply { if (hi != null) put(arr("<", get("rank"), hi)) }
+            val park = arr("==", get("class"), "parking")
+            val f = arr("all", arr("match", arr("geometry-type"), arr("MultiPoint", "Point"), true, false),
+                if (lo <= 1) arr("any", park, ranked) else arr("all", arr("!", park), ranked))
             L.put(layer(id, "symbol", "poi", halo(p.sub, 1.4), f,
                 JSONObject().put("icon-image", icon).put("text-field", name).put("text-font", reg).put("text-size", 11).put("text-max-width", 8)
                     .put("text-anchor", "top").put("text-offset", arr(0, 0.7)).put("text-optional", true), z))

@@ -11,6 +11,8 @@ interface NavMirror {
     fun me(p: LL?, heading: Double)
     /** The route being followed and the other routes on offer (empty: none). */
     fun route(main: List<LL>, alts: List<List<LL>>)
+    /** The slow and stopped stretches of the route (GeoJSON lines, each with "sev": 1 slow, 2 stopped, in between where blended), drawn over it. */
+    fun routeTraffic(json: String) {}
     /** The names of the roads the route follows (empty: none): their names are left off the map while it's shown, so they don't sit on the line. */
     fun routeNames(names: Set<String>) {}
     /** The stretch already driven, in grey (empty: none). */

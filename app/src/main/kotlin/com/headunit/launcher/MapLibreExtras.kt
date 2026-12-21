@@ -51,6 +51,20 @@ object MapExtras {
      * shops blue, parks green, health red, schools tan, travel violet, things to do pink, the rest grey), its name in the same colour,
      * from zoom 15. The circle pictures are made only when the map first needs one (see [poiIcon]).
      */
+    /** Settings › On the map › Car parks: every car park shown, not only named ones. */
+    @Volatile var parkingAll = false
+    /** Each places layer's own filter (before [poiFilter] adds to it), for redoing it when the setting changes. */
+    val poiBase = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    fun poiFilter(base: Any?, allParks: Boolean): JSONArray {
+        val cls = a("get", "class")
+        val park = a("==", cls, "parking")
+        val named = a("any", a("has", "name"), if (allParks) park else false)
+        val when0 = a("any", a("!", park), a(">=", a("zoom"), if (allParks) 15 else 16))
+        val rule = a("all", named, when0)
+        return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
+    }
+
     fun restylePoi(l: JSONObject, dark: Boolean) {
         val lay = l.optJSONObject("layout") ?: return
         if (lay.opt("icon-image") == null) return
@@ -70,10 +84,11 @@ object MapExtras {
         lay.put("text-anchor", "top").put("text-offset", a(0, 0.95)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
         val col = if (dark) a("match", cat, "food", "#E2B04A", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
             else a("match", cat, "food", "#B5770E", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
-        // (only places with a name, as Mapbox's: residential parking and other unnamed spots no longer crowd the map; parking only from zoom 17)
+        // (only places with a name, as Mapbox's, so unnamed spots don't crowd the map; car parks from zoom 16, and with Settings ›
+        // Car parks on, every car park, named or not, from zoom 15)
         val f = l.opt("filter")
-        val named = a("all", a("has", "name"), a("any", a("!=", cls, "parking"), a(">=", a("zoom"), 17)))
-        l.put("filter", if (f != null) a("all", f, named) else named)
+        poiBase[l.optString("id")] = f
+        l.put("filter", poiFilter(f, parkingAll))
         val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
         paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)
     }

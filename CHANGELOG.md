@@ -55,6 +55,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Walking back to your car: the walk no longer says you've reached your car a minute after setting off when the walking route loops round and ends near where it started. It now ends only when you are really there (thanks to Penfold64, #683)
 - Route strip after a wrong turn: when the route is planned again (a wrong turn, or a faster route), the strip showing the whole route no longer jumps back to the start. The part you've already driven stays grey and the arrow carries on from where it was (thanks to yurividal, #638)
 - Electric cars, clearer battery figure: the battery figure on the trip card is now labelled "on arrival" instead of "battery", so it's clear it's the app's estimate for when you get there and not a live reading from your car
+- Traffic on the route line: slow and stopped stretches of your route show in amber and red again, instead of the route staying all blue.
+- Give way, stop and box junction signs: drawn on top of the route line again, not hidden under it.
+- Car parks on the map: they now show close in, also while the map is tilted for driving. With Settings › Car parks on, every car park shows, including ones without a name.
 
 ## 1.0.1202 — 7 Dec 2026
 

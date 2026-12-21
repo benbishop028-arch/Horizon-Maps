@@ -2211,6 +2211,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Which kinds of place get their own icon on the map. */
     fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean) {
+        // (the MapLibre map: its own car park setting)
+        try { MapLibreEngine.setParking(park) } catch (e: Throwable) { }
         if (fuel == poiFuel && ev == poiEv && park == poiPark) return
         poiFuel = fuel; poiEv = ev; poiPark = park
         main0.post {
@@ -4672,7 +4674,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             addRun(listOf(pb.second) + pts.subList(pb.first + 1, pts.size), pb.first)
         } else addRun(pts, 0)
         s.featureCollection(FeatureCollection.fromFeatures(feats))
+        // (the MapLibre map draws the route itself: its slow and stopped stretches go to it too, or its route stayed all blue)
+        mirror?.let { m ->
+            val slow = feats.filter { (it.getNumberProperty("sev")?.toDouble() ?: 0.0) > 0.0 }
+            val json = FeatureCollection.fromFeatures(slow).toJson()
+            if (json != mirTrafficSent) { mirTrafficSent = json; m.routeTraffic(json) }
+        }
     }
+    private var mirTrafficSent: String? = null
 
 
     private fun pushRoute() {
@@ -7236,7 +7245,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mirrorLook()
             m.flags(if (flagsOn) dest else null, if (flagsOn && dest != null) stopPts.take(10) else emptyList())
             mirrorFlat?.let { m.arrowShown(it) }
-            m.route(main, alts); m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
+            m.route(main, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam(first = true)
             for ((id, b) in mirImgs) m.image(id, b)
@@ -7374,7 +7383,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val j = org.json.JSONObject(v.toJson())
                 if (j.optString("source") in mirrorSkip || !j.has("source")) return@forEachIndexed
                 if (j.optString("type") !in setOf("symbol", "line", "fill", "circle", "fill-extrusion")) return@forEachIndexed
-                j.put("_low", routeAt >= 0 && i < routeAt)
+                // (signs and icons go over the route, as they did on the Mapbox map, where they sat in its top slot: give way, stop and
+                // box junction signs showed under the route line here. Zebra crossings are painted on the road, so they stay under it)
+                val sign = j.optString("type") == "symbol" && id != "dl-zebra"
+                j.put("_low", routeAt >= 0 && i < routeAt && !sign)
                 out.put(j)
             }
             val txt = out.toString()

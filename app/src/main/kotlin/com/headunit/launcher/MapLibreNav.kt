@@ -72,6 +72,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             for (id in listOf("nav-alts", "nav-done", "nav-track", "nav-dest", "nav-sign", "nav-flags")) style.addSource(GeoJsonSource(id))
             // (the route knows how far along it each point is, so the glow can start at the car: see [pushGlow])
             style.addSource(GeoJsonSource("nav-route", GeoJsonOptions().withLineMetrics(true)))
+            style.addSource(GeoJsonSource("nav-sev"))
             // (your arrow is moved every frame: drawn the same frame it's set, so it never trails the camera)
             style.addSource(GeoJsonSource("nav-me", GeoJsonOptions().withSynchronousUpdate(true)))
             val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
@@ -94,6 +95,11 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 PropertyFactory.lineWidth(routeW(rl.casingK)), PropertyFactory.lineOpacity(rl.casingOpacity.toFloat())))
             low(LineLayer("nav-route-line", "nav-route").withProperties(
                 PropertyFactory.lineColor(routeCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(routeW(rl.lineK))))
+            // the slow (amber) and stopped (red) stretches of the route, over its blue (as on the Mapbox map)
+            low(LineLayer("nav-route-sev", "nav-sev").withProperties(
+                PropertyFactory.lineColor(Expression.raw("[\"interpolate\",[\"linear\"],[\"to-number\",[\"get\",\"sev\"],0],0,\"rgba(255,176,32,0)\",0.5,\"#FFB020\",1,\"#FFB020\",2,\"#FF4D4D\"]")),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(routeW(rl.lineK))))
             // small direction chevrons along the route line (only close in, where they help)
             low(SymbolLayer("nav-route-chev", "nav-route").withProperties(
@@ -135,7 +141,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         arrow?.let { try { style.addImage("nav-arrow", it) } catch (e: Throwable) { } }
         rl.chevron?.let { try { style.addImage("nav-chev", it) } catch (e: Throwable) { } }
         signBmp?.let { try { style.addImage("nav-sign", it) } catch (e: Throwable) { } }
-        pushRoute(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH); pushRouteNames()
+        pushRoute(); pushTraffic(); pushDone(); pushTrack(); pushDest(); pushSign(); pushFlags(); me(meAt, meH); pushRouteNames()
         ovAdded.clear(); ovSources.clear(); ovImgsIn.clear()
         installOverlays()
     }
@@ -343,7 +349,15 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun route(main: List<LL>, alts: List<List<LL>>) {
         if (elsewhere { route(main, alts) }) return
         if (main === route && alts === this.alts) return
-        route = main; this.alts = alts; pushRoute(); onRoute?.invoke(main); pushGlow()
+        route = main; this.alts = alts; pushRoute(); pushTraffic(); onRoute?.invoke(main); pushGlow()
+    }
+    private var sevJson: String? = null
+    override fun routeTraffic(json: String) {
+        if (elsewhere { routeTraffic(json) }) return
+        sevJson = json; pushTraffic()
+    }
+    private fun pushTraffic() {
+        try { src("nav-sev")?.setGeoJson(sevJson?.takeIf { route.size >= 2 } ?: "{\"type\":\"FeatureCollection\",\"features\":[]}") } catch (e: Throwable) { }
     }
     // ---- the road names along the route are left off the map (they sat on top of the route line and hid it) ----
     private var routeNames: Set<String> = emptySet()
