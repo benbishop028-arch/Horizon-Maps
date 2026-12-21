@@ -102,7 +102,8 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 20
+      # (Geofabrik turns away a burst of downloads: at 20 at once, about one area in ten couldn't connect for half an hour)
+      max-parallel: 8
       matrix:
         area: ${{ fromJson(needs.plan.outputs.areas) }}
     name: ${{ matrix.area.tag }}
@@ -142,7 +143,7 @@ jobs:
             done
             [ -n "$ok" ] && break
           done
-          [ -n "$ok" ] || { echo "Couldn't download $P from Geofabrik or the mirror - check the path on download.geofabrik.de"; exit 1; }
+          [ -n "$ok" ] || { echo "::error::Couldn't download $P from Geofabrik (it may be turning away downloads for a while). Use Re-run failed jobs on this run later"; exit 1; }
           B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
           [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
           echo "Area box: $B"
