@@ -351,6 +351,23 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         if (main === route && alts === this.alts) return
         route = main; this.alts = alts; pushRoute(); pushTraffic(); onRoute?.invoke(main); pushGlow()
     }
+    /** The flowing light (a copied layer): its band moved along the route, as on the Mapbox map. */
+    override fun flow(phase: Float) {
+        if (elsewhere { flow(phase) }) return
+        val l = st?.getLayer("dl-flow-line") as? LineLayer ?: return
+        val c = phase.coerceIn(0.07f, 0.93f).toDouble()
+        fun w(a: Double) = Expression.rgba(255, 255, 255, a)
+        try {
+            l.setProperties(PropertyFactory.lineGradient(Expression.interpolate(Expression.linear(), Expression.lineProgress(),
+                Expression.stop(0.0, w(0.0)), Expression.stop(c - 0.06, w(0.0)), Expression.stop(c, w(0.7)),
+                Expression.stop(c + 0.06, w(0.0)), Expression.stop(1.0, w(0.0)))))
+        } catch (e: Throwable) { }
+    }
+    override fun pulse(id: String, opacity: Double) {
+        if (elsewhere { pulse(id, opacity) }) return
+        try { (st?.getLayer(id) as? SymbolLayer)?.setProperties(PropertyFactory.iconOpacity(opacity.toFloat())) } catch (e: Throwable) { }
+    }
+
     private var sevJson: String? = null
     override fun routeTraffic(json: String) {
         if (elsewhere { routeTraffic(json) }) return

@@ -45,6 +45,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Cleaner map wording: leftover mentions of Mapbox are gone from messages, saved themes and settings search, and the OpenFreeMap error no longer tells you to switch to Mapbox
 - More private on Google Play: the free version no longer contacts the Horizon key server when it starts. Only Plus subscribers use it, to check the subscription and reach TomTom
 - Data and credits: Settings › About now has a Data and credits page listing where the map, satellite photos, postcodes and offline search come from, with their licences. Tap a source to read its licence.
+- Smoother map on slower head units: the map no longer stutters every few seconds while driving, and it moves more smoothly when the device can keep up. The light flowing along the route and the blinking lane arrows move properly again.
 
 - TomTom routes without tolls: with your TomTom key, a toll-free route is now offered next to the normal one when it's worth taking, as Mapbox's routes did (thanks to andretiagogr, #611)
 

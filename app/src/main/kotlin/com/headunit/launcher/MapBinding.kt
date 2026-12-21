@@ -4891,14 +4891,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             srcM("dl-lanes")?.featureCollection(FeatureCollection.fromFeatures(feats))
             val layer = lanesOnLayer
             lanePulse?.cancel(); lanePulse = null
-            if (feats.isEmpty()) { try { layer?.iconOpacity(1.0) } catch (e: Throwable) { }; return@post }
+            if (feats.isEmpty()) { try { layer?.iconOpacity(1.0); mirror?.pulse("dl-lanes-on", 1.0) } catch (e: Throwable) { }; return@post }
             lanePulse = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 600; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
                 // only four brightness steps, so the map is not asked to redraw on every screen refresh just for a blink
                 var lastStep = -1
                 addUpdateListener {
                     val step = Math.round((it.animatedValue as Float) * 3f)
-                    if (step != lastStep) { lastStep = step; try { layer?.iconOpacity(0.7 + 0.3 * step / 3.0) } catch (e: Throwable) { } }
+                    if (step != lastStep) {
+                        lastStep = step
+                        try { layer?.iconOpacity(0.7 + 0.3 * step / 3.0) } catch (e: Throwable) { }
+                        try { mirror?.pulse("dl-lanes-on", 0.7 + 0.3 * step / 3.0) } catch (e: Throwable) { }
+                    }
                 }
                 start()
                 if (standing) pause()
@@ -5248,7 +5252,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val now = android.os.SystemClock.uptimeMillis()
         if (now - flowLastPush < 30) return
         flowLastPush = now
-        try { flowLayer?.lineGradient(flowGradient((now % 3200L) / 3200f)) } catch (e: Exception) { }
+        val phase = (now % 3200L) / 3200f
+        try { flowLayer?.lineGradient(flowGradient(phase)) } catch (e: Exception) { }
+        try { mirror?.flow(phase) } catch (e: Throwable) { }
     }
 
     private var pulseAnim: android.animation.ValueAnimator? = null
@@ -7262,6 +7268,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * Sources the second map doesn't take from here: its own driving layers draw the route, arrow, destination, flags and track; the trees,
      * lamp posts and 3D models are this map's own (the second map has its own trees); the rest have nothing to show there.
      */
+    /** Copied layers whose values animate, sent on their own rather than by copying all the layers again. */
+    private val mirrorAnimated = setOf("dl-flow-line", "dl-lanes-on")
     private val mirrorSkip = setOf("dl-me", "dl-me-glow", "dl-me-ma", "dl-me-mb", "dl-route", "dl-done", "dl-dest", "dl-flags", "dl-track", "dl-lanesign",
         "dl-alts", "dl-trees", "dl-lmshapes", "dl-lamps", "dl-signals-m", "dl-cams-m", "dl-beacon3d", "dl-clip", "dl-radar", "dl-ttsat", "dl-hills")
     private val mirImgs = LinkedHashMap<String, Bitmap>()
@@ -7389,9 +7397,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 j.put("_low", routeAt >= 0 && i < routeAt && !sign)
                 out.put(j)
             }
+            // (compared without the values that animate: the flowing light changes its layer on every frame and the lane arrows blink,
+            // which made every copied layer be taken off and put back every 4 seconds while driving, a regular stutter on a head unit.
+            // Those values go to the second map on their own, see flow() and pulse())
             val txt = out.toString()
-            if (txt == mirLayersSent) return
-            mirLayersSent = txt
+            val cmp = org.json.JSONArray(txt).also { a ->
+                for (k in 0 until a.length()) {
+                    val l = a.getJSONObject(k)
+                    if (l.optString("id") !in mirrorAnimated) continue
+                    for (p in listOf("line-gradient", "icon-opacity")) { l.remove(p); l.optJSONObject("paint")?.remove(p) }
+                }
+            }.toString()
+            if (cmp == mirLayersSent) return
+            mirLayersSent = cmp
             m.overlays(txt, (pixelRatioUsed / mirrorRatioNow()).toDouble(), mirrorZoomShift)
         } catch (e: Throwable) { }
     }

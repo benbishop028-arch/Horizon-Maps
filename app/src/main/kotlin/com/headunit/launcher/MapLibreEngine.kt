@@ -50,6 +50,9 @@ object MapLibreEngine {
         // (MapLibre gives the times in seconds on some versions: a value under 1 is taken as seconds)
         val ms = if (ms0 < 1.0) ms0 * 1000.0 else ms0
         frameEnds[frameIdx % frameEnds.size] = now; frameIdx++
+        // (the frames the map really drew, for the app's smoothness control and the performance meter: it counted the old Mapbox map's,
+        // which draws nothing now, so it always thought the map was falling behind and held the camera at 20 moves a second)
+        PerfStats.renders++
         mapMs = mapMs * 0.9 + ms * 0.1
         if (ms > mapWorstMs || now - mapWorstAt > 3000L) { mapWorstMs = ms; mapWorstAt = now }
     }
