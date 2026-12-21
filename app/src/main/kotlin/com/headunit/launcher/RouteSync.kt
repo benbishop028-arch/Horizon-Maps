@@ -21,6 +21,9 @@ object RouteSync {
     var carOn by androidx.compose.runtime.mutableStateOf(false)
         private set
 
+    /** Closes the app on the phone, set while its screen exists (for "Close the app when Android Auto disconnects"). */
+    @Volatile var closePhoneApp: (() -> Unit)? = null
+
     private fun noteCar() {
         val on = carConnected()
         android.os.Handler(android.os.Looper.getMainLooper()).post { carOn = on }

@@ -885,6 +885,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nReportUpdate.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPostcodes.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCarGps.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nCloseOnUnplug.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPopups.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCarSizes.rows(code))
         for (code in m.keys) addOwn(m, code, I18nUpright.rows(code))

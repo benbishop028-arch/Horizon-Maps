@@ -38,8 +38,12 @@ class MainActivity : ComponentActivity() {
     // (a walk or a ride too: its GPS and voice went quiet as soon as the phone went in a pocket)
     private fun guiding() = (engine.route != null && !engine.previewing) || engine.simMode != 0 || engine.walk != null
 
+    /** Settings > Android Auto > Close the app when Android Auto disconnects: the car screen calls this when it's unplugged. */
+    private val closeOnUnplug: () -> Unit = { runOnUiThread { if (!isFinishing) closeApp() } }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RouteSync.closePhoneApp = closeOnUnplug
         // keep the last crash so it can be read in Settings > About & backup
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         val crashFile = java.io.File(applicationContext.filesDir, "lastcrash.txt")
@@ -390,6 +394,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (RouteSync.closePhoneApp === closeOnUnplug) RouteSync.closePhoneApp = null
         if (!::engine.isInitialized) return
         if (!RouteSync.carConnected()) NavService.stop(applicationContext)
         engine.shutdown()
