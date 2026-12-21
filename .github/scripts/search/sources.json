@@ -1,0 +1,68 @@
+{
+  "_about": "Every source a search file may use, with its licence and credit lines copied exactly from the source's own page (Overture: docs.overturemaps.org/attribution, read 2026-12-21; Ordnance Survey: the licence.txt inside each download, read at build time, so its year is always right). A source not listed here can't be used: build_search.py refuses it.",
+  "osm": {
+    "name": "OpenStreetMap",
+    "url": "https://www.openstreetmap.org/copyright",
+    "licence": "Open Database License (ODbL) 1.0",
+    "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "credit": ["© OpenStreetMap contributors"],
+    "note": "This search file is a database made from OpenStreetMap data. It is offered under the ODbL, and anyone can download it."
+  },
+  "os_open_names": {
+    "name": "OS Open Names (Ordnance Survey)",
+    "url": "https://www.ordnancesurvey.co.uk/products/os-open-names",
+    "licence": "Open Government Licence v3.0",
+    "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "credit_from": "licence.txt inside the download"
+  },
+  "os_codepoint_open": {
+    "name": "Code-Point Open (Ordnance Survey)",
+    "url": "https://www.ordnancesurvey.co.uk/products/code-point-open",
+    "licence": "Open Government Licence v3.0",
+    "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "credit_from": "licence.txt inside the download",
+    "note": "Great Britain only: Northern Ireland postcodes are not included."
+  },
+  "overture_places": {
+    "name": "Overture Maps places",
+    "url": "https://docs.overturemaps.org/attribution/",
+    "licence": "CDLA Permissive 2.0 or CC0 1.0, by source (below)",
+    "licence_url": "https://cdla.dev/permissive-2-0/",
+    "credit": ["Overture Maps Foundation, overturemaps.org"],
+    "datasets": {
+      "meta": "Data from Meta. Available under CDLA Permissive 2.0.",
+      "microsoft": "Data from Microsoft. Available under CDLA Permissive 2.0.",
+      "pinmeto": "Data from PinMeTo. Available under CDLA Permissive 2.0.",
+      "krick": "Data from Krick. Available under CDLA Permissive 2.0.",
+      "renderseo": "Data from RenderSEO. Available under CDLA Permissive 2.0.",
+      "dac": "Data from DAC. Available under CDLA Permissive 2.0.",
+      "brightquery": "Data from BrightQuery. Available under CDLA Permissive 2.0.",
+      "birdeye": "Data from Birdeye. Available under CDLA Permissive 2.0.",
+      "uberall": "Data from Uberall. Available under CDLA Permissive 2.0.",
+      "opentravel": "Data from OpenTravel Alliance. Available under CDLA Permissive 2.0.",
+      "alltheplaces": "Data from AllThePlaces. Available under CC0 1.0."
+    },
+    "note": "Places from Foursquare are left out for now."
+  },
+  "overture_addresses_nl": {
+    "name": "BAG addresses (Netherlands), via Overture Maps",
+    "url": "https://www.pdok.nl/",
+    "licence": "CC0 1.0",
+    "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.nl",
+    "credit": ["BAG (Basisregistratie Adressen en Gebouwen) from PDOK (Publieke Dienstverlening Op de Kaart), sourced from Kadaster. Available under CC0 1.0."]
+  },
+  "overture_addresses_fr": {
+    "name": "Base Adresse Nationale (France), via Overture Maps",
+    "url": "https://adresse.data.gouv.fr/",
+    "licence": "Licence Ouverte / Open Licence v2.0 (Etalab 2.0)",
+    "licence_url": "https://github.com/etalab/licence-ouverte/blob/master/LO.md",
+    "credit": ["Data from The national address site of the French Republic. Available under LICENCE OUVERTE / OPEN LICENCE V2 - Etalab 2.0. Distributed by OpenAddresses."]
+  },
+  "overture_addresses_es": {
+    "name": "scne.es addresses (Spain), via Overture Maps",
+    "url": "https://centrodedescargas.cnig.es/CentroDescargas/buscadorCatalogo.do",
+    "licence": "CC BY 4.0",
+    "licence_url": "http://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf",
+    "credit": ["scne.es. Available under CC BY 4.0. Distributed by OpenAddresses."]
+  }
+}

@@ -1,0 +1,255 @@
+# Builds the offline search files for areas, and puts them on the app's own storage (Cloudflare R2), with a manifest the app
+# reads for downloads and for its credits screen. Nothing here sends anyone's searches anywhere: the phone searches the files.
+#
+# Two files per area, never mixed:
+#   search-osm.sqlite.gz   OpenStreetMap only (towns, streets, house numbers, postcodes, places). ODbL: anyone can download it.
+#   search-open.sqlite.gz  other open data: Ordnance Survey (Great Britain), Overture places (businesses and landmarks, no
+#                          Foursquare), and Overture addresses for the Netherlands (BAG), France (Base Adresse Nationale) and
+#                          Spain (scne.es) only. Every source and its exact credit lines are in .github/scripts/search/sources.json.
+#
+# Run it from the Actions tab: Build search files > Run workflow. Areas are typed as in "Build country packs" (Geofabrik paths,
+# comma separated, e.g. europe/netherlands, europe/france), or gb / ew for the UK packs. Each area's files go in a folder named
+# like its pack (europe/france -> pack-france/).
+#
+# "upload" = no builds the files and keeps them on the run's page (Artifacts) for 7 days, so their sizes can be checked before
+# anything is published. "upload" = yes also puts them on R2, which needs these set once in Settings > Secrets and variables >
+# Actions: secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and the variable R2_BUCKET.
+name: Build search files
+on:
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: "Areas, comma separated (e.g. europe/netherlands, europe/france, gb)"
+        required: true
+        default: "europe/netherlands"
+      upload:
+        description: "Put the files on R2 for the app (no = just build them and keep them on this run's page)"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      areas: ${{ steps.plan.outputs.areas }}
+    steps:
+      - name: Work out the areas
+        id: plan
+        env:
+          REGIONS: ${{ inputs.regions }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          # the country of each area, for Overture places (and addresses where allowed). Areas not listed use their box only.
+          CC = {"great-britain": "GB", "united-kingdom": "GB", "netherlands": "NL", "france": "FR", "spain": "ES", "germany": "DE",
+                "belgium": "BE", "ireland-and-northern-ireland": "", "italy": "IT", "austria": "AT", "portugal": "PT",
+                "poland": "PL", "sweden": "SE", "norway": "NO", "finland": "FI", "denmark": "DK", "switzerland": "CH",
+                "czech-republic": "CZ", "greece": "GR", "hungary": "HU", "romania": "RO", "luxembourg": "LU", "slovakia": "SK",
+                "slovenia": "SI", "croatia": "HR", "bulgaria": "BG", "serbia": "RS", "turkey": "TR", "us": "US", "canada": "CA",
+                "australia": "AU", "new-zealand": "NZ", "brazil": "BR", "mexico": "MX", "japan": "JP"}
+          out = []
+          for p in os.environ["REGIONS"].replace("\n", ",").split(","):
+              p = p.strip().strip("/")
+              if not p: continue
+              if p.endswith("-latest.osm.pbf"): p = p[:-len("-latest.osm.pbf")]
+              p = p.replace("https://download.geofabrik.de/", "")
+              if p.lower() in ("ew", "gb"):
+                  out.append({"path": "europe/great-britain", "tag": "pack-" + p.lower(), "cc": "GB"}); continue
+              if p.startswith("cut/"): raise SystemExit("Cut-out areas (" + p + ") aren't supported here yet")
+              parts = p.split("/")
+              tag = "pack-" + "-".join(parts[1:] if len(parts) > 1 else parts)
+              cc = next((CC[x] for x in parts[1:] if x in CC), "")
+              out.append({"path": p, "tag": tag, "cc": cc})
+          if len(out) > 256: raise SystemExit("Too many areas in one run (%d): the most is 256" % len(out))
+          print("areas=" + json.dumps(out))
+          PY
+          cat "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        area: ${{ fromJson(needs.plan.outputs.areas) }}
+    name: ${{ matrix.area.tag }}
+    env:
+      TAG: ${{ matrix.area.tag }}
+      CC: ${{ matrix.area.cc }}
+    steps:
+      - name: Fetch the build scripts from this repo
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift /usr/local/.ghcup || true
+          df -h /
+      - name: Download the OpenStreetMap extract
+        run: |
+          if [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
+            sudo mkdir -p /mnt/data && sudo chown "$USER" /mnt/data && ln -s /mnt/data data
+          else
+            mkdir -p data
+          fi
+          sleep $(( RANDOM % 60 ))
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q pyarrow
+          P="${{ matrix.area.path }}"
+          ok=""
+          for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
+            for try in 1 2 3 4 5 6; do
+              echo "Downloading $U (try $try)"
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-search-builder" -o data/region.osm.pbf "$U" \
+                 && [ "$(stat -c%s data/region.osm.pbf)" -gt 10000 ]; then ok=1; break; fi
+              rm -f data/region.osm.pbf
+              sleep $(( 60 * try ))
+            done
+            [ -n "$ok" ] && break
+          done
+          [ -n "$ok" ] || { echo "Couldn't download $P from Geofabrik or the mirror - check the path on download.geofabrik.de"; exit 1; }
+          B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
+          echo "Area box: $B"
+          echo "BBOX=$B" >> "$GITHUB_ENV"
+          mkdir -p out/$TAG
+
+      # ---------------- File A: OpenStreetMap only ----------------
+      - name: Build the OpenStreetMap search file
+        run: |
+          osmium tags-filter data/region.osm.pbf w/highway nwr/amenity nwr/shop nwr/tourism nwr/leisure nwr/office nwr/railway=station nwr/aeroway=aerodrome,terminal nwr/healthcare nwr/historic nwr/place -o data/named.osm.pbf --overwrite
+          osmium export data/named.osm.pbf -f geojsonseq --geometry-types=point,linestring,polygon -o data/named.geojsonseq --overwrite
+          rm -f data/named.osm.pbf
+          osmium tags-filter data/region.osm.pbf nwr/addr:housenumber -o data/addr.osm.pbf --overwrite
+          osmium export data/addr.osm.pbf -f geojsonseq --geometry-types=point,polygon -o data/addr.geojsonseq --overwrite
+          rm -f data/addr.osm.pbf data/region.osm.pbf
+          python3 -I horizon-src/.github/scripts/search/build_search.py osm --region "$TAG" \
+            --named data/named.geojsonseq --addr data/addr.geojsonseq --out data/search-osm.sqlite
+          rm -f data/named.geojsonseq data/addr.geojsonseq
+
+      # ---------------- File B: other open data ----------------
+      - name: Fetch the other open data
+        run: |
+          P="${{ matrix.area.path }}"
+          ARGS=""
+          # Great Britain: Ordnance Survey's OS Open Names and Code-Point Open (no Northern Ireland in either)
+          case "$TAG|$P" in
+            "pack-ew|"*)                                 OSC="E,W" ;;
+            *"|europe/great-britain")                    OSC="E,W,S" ;;
+            *"|europe/united-kingdom/england"*)          OSC="E" ;;
+            *"|europe/united-kingdom/scotland")          OSC="S" ;;
+            *"|europe/united-kingdom/wales")             OSC="W" ;;
+            *) OSC="" ;;
+          esac
+          if [ -n "$OSC" ]; then
+            for prod in OpenNames CodePointOpen; do
+              ok=""
+              for try in 1 2 3 4 5; do
+                read -r URL MD5 < <(curl -fsSL --connect-timeout 30 "https://api.os.uk/downloads/v1/products/$prod/downloads" \
+                  | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin) if x.get("area")=="GB" and x.get("format")=="CSV"]; print(d[0]["url"], d[0]["md5"]) if d else None') || true
+                if [ -n "$URL" ] && curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-search-builder" -o "data/$prod.zip" "$URL" \
+                   && [ "$(md5sum "data/$prod.zip" | cut -d' ' -f1)" = "$MD5" ]; then ok=1; break; fi
+                rm -f "data/$prod.zip"; sleep $(( 60 * try ))
+              done
+              [ -n "$ok" ] || echo "::warning::Couldn't download Ordnance Survey's $prod: this area's open data file is built without it"
+            done
+            [ -s data/OpenNames.zip ] && ARGS="$ARGS --os-names data/OpenNames.zip"
+            [ -s data/CodePointOpen.zip ] && ARGS="$ARGS --codepoint data/CodePointOpen.zip"
+            ARGS="$ARGS --os-countries $OSC"
+            # a county: only what's in its box
+            case "$P" in europe/united-kingdom/england/*) ARGS="$ARGS --bbox=$BBOX" ;; esac
+          fi
+          # businesses and landmarks from Overture (places theme only), in this area's box (and country, when known)
+          if python3 -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --places data/ov_places.tsv; then
+            [ -s data/ov_places.tsv ] && ARGS="$ARGS --overture-places data/ov_places.tsv"
+          else echo "::warning::Couldn't read Overture places: this area's open data file is built without them"; fi
+          # addresses, only for the countries cleared for them
+          case "$CC" in
+            NL|FR|ES)
+              if python3 -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --addresses data/ov_addresses.tsv; then
+                [ -s data/ov_addresses.tsv ] && ARGS="$ARGS --overture-addresses data/ov_addresses.tsv --address-country $CC"
+              else echo "::warning::Couldn't read Overture addresses for $CC"; fi ;;
+          esac
+          echo "OPEN_ARGS=$ARGS" >> "$GITHUB_ENV"
+      - name: Build the open data search file
+        run: |
+          [ -n "$OPEN_ARGS" ] || { echo "No other open data for this area"; exit 0; }
+          python3 -I horizon-src/.github/scripts/search/build_search.py open --region "$TAG" --out data/search-open.sqlite $OPEN_ARGS
+          rm -f data/*.zip data/ov_*.tsv
+
+      - name: Pack the files and note their sizes
+        run: |
+          for k in osm open; do
+            f="data/search-$k.sqlite"
+            [ -s "$f" ] || continue
+            gzip -6 -c "$f" > "out/$TAG/search-$k.sqlite.gz"
+            python3 - "$f.json" "$TAG/search-$k.sqlite.gz" "out/$TAG/search-$k.sqlite.gz" "out/$TAG/search-$k.sqlite.gz.json" <<'PY'
+          import json, os, sys
+          s = json.load(open(sys.argv[1], encoding="utf-8"))
+          s["file"] = sys.argv[2]; s["size"] = os.path.getsize(sys.argv[3])
+          json.dump(s, open(sys.argv[4], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          print("%s: %d MB to download, %d MB on the phone" % (sys.argv[2], s["size"] // 1048576, s["unpacked"] // 1048576))
+          PY
+          done
+          ls -l out/$TAG
+          {
+            echo "### $TAG"
+            for j in out/$TAG/*.json; do python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('- %s: **%d MB** to download, %d MB on the phone, %s' % (s['file'], s['size']//1048576, s['unpacked']//1048576, ', '.join('%s %s' % (v, k) for k, v in s['counts'].items())))" "$j"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the files on this run's page
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.area.tag }}
+          path: out/${{ matrix.area.tag }}
+          retention-days: 7
+      - name: Put the files on R2
+        if: inputs.upload == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "R2 isn't set up yet (see the notes at the top of this workflow): the files are kept on this run's page only"; exit 1; }
+          for f in out/$TAG/*.gz; do
+            aws s3 cp "$f" "s3://$R2_BUCKET/$TAG/$(basename "$f")" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+          done
+
+  manifest:
+    needs: build
+    if: ${{ !cancelled() && inputs.upload == 'yes' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+      - name: Update the manifest on R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          aws s3 cp "s3://$R2_BUCKET/manifest.json" old.json --endpoint-url "$E" --only-show-errors || echo "No manifest yet: starting one"
+          ls built/*/*.json > /dev/null 2>&1 || { echo "No area was built: the manifest is left as it is"; exit 0; }
+          # only files that really reached R2 go in (an area whose upload failed keeps its old entry)
+          ok=""
+          for j in built/*/*.json; do
+            f=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['file'])" "$j")
+            if aws s3 ls "s3://$R2_BUCKET/$f" --endpoint-url "$E" > /dev/null 2>&1; then ok="$ok $j"; else echo "::warning::$f isn't on R2: left out of the manifest"; fi
+          done
+          [ -n "$ok" ] || { echo "Nothing reached R2: the manifest is left as it is"; exit 1; }
+          python3 -I .github/scripts/search/manifest.py --old old.json --out manifest.json $ok
+          aws s3 cp manifest.json "s3://$R2_BUCKET/manifest.json" --endpoint-url "$E" --content-type application/json --cache-control "max-age=300" --only-show-errors
+          cat manifest.json | head -c 4000

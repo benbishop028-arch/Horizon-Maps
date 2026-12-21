@@ -2852,32 +2852,36 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 Place(t.name, L.t("GPX track") + " · " + Geo.fmtDist(t.len, imperial), t.start!!, "gpx:" + t.id)
             }
             val own = places.searchLocal(q, near)
+            // the downloaded areas' search files (towns, streets, house numbers, postcodes, places), where an area has them;
+            // areas without them use their older search lists below, as before
+            val withFiles = OfflineSearchDb.areasWithFiles(ctx)
+            val act = OfflineRouter.activeId(ctx)
+            val oldLists = OfflineRouter.installedIds(ctx).filter { it !in withFiles }
+            val files = (if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, q, near, alive)).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
             // (a postcode the area in use hasn't got may be in another downloaded area: a London postcode with Hampshire in use)
-            val addr0 = OfflineRouter.searchAddresses(ctx, q, near, alive).let { a ->
+            val addr0 = (if (act != null && act in withFiles) emptyList() else OfflineRouter.searchAddresses(ctx, q, near, alive)).let { a ->
                 if (a.isNotEmpty() || OfflinePostcodes.parse(q) == null && OfflinePostcodes.houseAndPostcode(q) == null && !OfflinePostcodes.looksLikeAny(q)) a else {
-                    val act = OfflineRouter.activeId(ctx)
-                    OfflineRouter.installedIds(ctx).filter { it != act }.asSequence()
+                    oldLists.filter { it != act }.asSequence()
                         .map { id -> if (alive()) OfflineRouter.searchAddresses(ctx, q, near, alive, OfflineRouter.packDir(ctx, id)) else emptyList() }
                         .firstOrNull { it.isNotEmpty() }.orEmpty()
                 }
             }
-            val addr = addr0.filter { t -> own.none { Geo.dist(it.pos, t.pos) < 30 } }
+            val addr = addr0.filter { t -> own.none { Geo.dist(it.pos, t.pos) < 30 } && files.none { Geo.dist(it.pos, t.pos) < 30 } }
             val pack = (if (q.trim().length >= 3) {
                 // the area in use first; the other downloaded areas too when it has little (a place over the border, say)
-                val first = OfflineRouter.searchPlaces(ctx, q, near, alive)
+                val first = if (act != null && act in withFiles) emptyList() else OfflineRouter.searchPlaces(ctx, q, near, alive)
                 if (first.size >= 8) first else {
-                    val act = OfflineRouter.activeId(ctx)
-                    first + OfflineRouter.installedIds(ctx).filter { it != act }.flatMap { id ->
+                    first + oldLists.filter { it != act }.flatMap { id ->
                         if (alive()) OfflineRouter.searchPlaces(ctx, q, near, alive, OfflineRouter.packDir(ctx, id)) else emptyList()
                     }
                 }
-            } else emptyList()).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
-            val towns = OfflinePlaces.search(ctx, q, near).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 400 } && pack.none { Geo.dist(it.pos, t.pos) < 1500 && it.name.equals(t.name, true) } }
+            } else emptyList()).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } && files.none { Geo.dist(it.pos, t.pos) < 150 && it.name.equals(t.name, true) } }
+            val towns = OfflinePlaces.search(ctx, q, near).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 400 } && (pack + files).none { Geo.dist(it.pos, t.pos) < 1500 && it.name.equals(t.name, true) } }
             // a postcode district on its own ("M25") is also how roads are named: it goes third, as online, so the motorway
             // still comes first
             val districtOnly = addr.isNotEmpty() && addr.all { it.sub == OfflinePostcodes.districtSub() }
-            if (districtOnly && pack.size >= 2) gpx + own + pack.take(2) + addr + pack.drop(2) + towns
-            else gpx + own + addr + pack + towns
+            if (districtOnly && pack.size >= 2) gpx + own + files + pack.take(2) + addr + pack.drop(2) + towns
+            else gpx + own + files + addr + pack + towns
         } catch (e: Throwable) { emptyList() }
     }
 

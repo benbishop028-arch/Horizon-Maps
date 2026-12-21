@@ -220,6 +220,7 @@ object OfflineRouter {
         val d = packDir(ctx, id).also { it.mkdirs() }
         // updating the area in use: let go of its routing file while it's replaced
         if (d.path == dir(ctx).path) closeEngine()
+        OfflineSearchDb.closeAll()
         File(d, "bounds.txt").delete(); boundsCache.remove(id); invalidate()
         for (name in listOf("valhalla.json", "admins.sqlite")) if (!fetch(d, base, name, progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", name))
         if (!fetchJoined(d, base, "tiles.tar", progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", "tiles.tar"))
@@ -238,6 +239,8 @@ object OfflineRouter {
             if (!fetch(d, extras, name, progress) && (extras == base || !fetch(d, base, name, progress)))
                 progress(L.t("No {0} yet: {1} will be looked up online", name, if (name == "limits.bin") L.t("speed limits") else L.t("speed cameras")))
         }
+        // the offline search files, from the app's own storage, for the same area (named like its pack: "pack-france")
+        SearchFiles.download(d, base.substringAfterLast('/'), progress)
         invalidate()
         progress(L.t("Download finished"))
     }
@@ -332,14 +335,14 @@ object OfflineRouter {
     /** Removes the whole pack (routing data, map, search list, fonts) and frees the space. */
     @Synchronized
     fun deleteAll(ctx: Context) {
-        closeEngine()
+        closeEngine(); OfflineSearchDb.closeAll()
         dir(ctx).deleteRecursively(); invalidate()
     }
 
     /** Removes one downloaded area and frees its space; another area (if any) takes over. */
     @Synchronized
     fun deleteArea(ctx: Context, id: String) {
-        closeEngine()
+        closeEngine(); OfflineSearchDb.closeAll()
         packDir(ctx, id).deleteRecursively(); boundsCache.remove(id); invalidate()
         if (active == id) setActive(ctx, installedIds(ctx).firstOrNull())
     }

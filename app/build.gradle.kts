@@ -87,6 +87,9 @@ android {
             buildConfigField("String", "KEY_SERVER", "\"\"")
             // Shared road reports (server/README.md): the same Cloudflare Worker's address. Empty: shared reports are switched off.
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
+            // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
+            // they aren't downloaded and areas keep their older search lists. Fill in only once the credits screen is in.
+            buildConfigField("String", "SEARCH_FILES", "\"\"")
         }
         // The Google Play edition: the same app as its own package (com.headunit.nav.play), so it installs beside the GitHub one.
         // Play only allows apps to update through Play, so it has no updater (and no permission to install apps), no PayPal
@@ -109,6 +112,9 @@ android {
             buildConfigField("String", "KEY_SERVER", "\"\"")
             // Shared road reports: the same server's address (both editions share one set of reports). Empty: switched off.
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
+            // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
+            // they aren't downloaded and areas keep their older search lists. Fill in only once the credits screen is in.
+            buildConfigField("String", "SEARCH_FILES", "\"\"")
         }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
