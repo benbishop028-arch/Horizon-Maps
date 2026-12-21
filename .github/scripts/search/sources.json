@@ -23,6 +23,14 @@
     "credit_from": "licence.txt inside the download",
     "note": "Great Britain only: Northern Ireland postcodes are not included."
   },
+  "us_census_zcta": {
+    "name": "ZIP Code Tabulation Areas (U.S. Census Bureau)",
+    "url": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html",
+    "licence": "Public domain (a work of the U.S. government)",
+    "licence_url": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html",
+    "credit": ["Source: U.S. Census Bureau, Gazetteer Files"],
+    "note": "A point inside each ZIP code area, not an exact address."
+  },
   "overture_places": {
     "name": "Overture Maps places",
     "url": "https://docs.overturemaps.org/attribution/",

@@ -37,7 +37,8 @@ object SearchQuery {
         var w = words(q)
         if (w.isEmpty()) return null
         val compact = q.lowercase().filter { it.isLetterOrDigit() }
-        val pc = if (compact.length in 2..8 && compact.any { it.isDigit() } && compact.first().isLetter() && compact.length <= 8 && w.size <= 2) compact else null
+        // (letters first, as in the UK and Canada, or digits first, as in the Netherlands, France, Spain, the US and most places)
+        val pc = if (compact.length in 2..10 && compact.any { it.isDigit() } && (compact.first().isLetter() || compact.length >= 3) && w.size <= 2) compact else null
         var house: String? = null
         if (w.size >= 2) {
             if (HOUSE.matches(w.first())) { house = w.first(); w = w.drop(1) }

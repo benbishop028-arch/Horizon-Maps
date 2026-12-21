@@ -118,7 +118,8 @@ def build_osm(a):
                 s = pcs.get(pc)
                 if s: s[0] += m[0]; s[1] += m[1]; s[2] += 1
                 else: pcs[pc] = [m[0], m[1], 1]
-    w.postcodes((pc.replace(" ", "").lower(), pc, s[0] / s[2], s[1] / s[2]) for pc, s in sorted(pcs.items()))
+    # (the key is letters and digits only, as the app types it: "00-950" and "1017 SE" become "00950" and "1017se")
+    w.postcodes(("".join(ch for ch in pc.lower() if ch.isalnum()), pc, s[0] / s[2], s[1] / s[2]) for pc, s in sorted(pcs.items()))
     counts = w.finish()
     sidecar(a, "osm", counts, [source("osm")])
 
@@ -199,6 +200,23 @@ def codepoint(w, zpath, bbox, countries):
     return lines
 
 
+def census_zips(w, zpath, bbox):
+    """US ZIP codes from the Census Bureau's Gazetteer, through the pack builder's own script (the same as the packs' list)."""
+    import subprocess, tempfile
+    tmp = tempfile.NamedTemporaryFile(suffix=".tsv", delete=False).name
+    args = [sys.executable, "-I", os.path.join(HERE, "..", "us_zips.py"), "--zip", zpath, "--out", tmp]
+    if bbox: args += ["--bbox=" + ",".join(str(x) for x in bbox)]
+    subprocess.run(args, check=True)
+    rows = []
+    with open(tmp, encoding="utf-8") as f:
+        for line in f:
+            p = line.rstrip("\n").split("\t")
+            if len(p) >= 4: rows.append((p[0], p[1], float(p[2]), float(p[3])))
+    os.remove(tmp)
+    w.postcodes(rows)
+    print("Census ZIP codes:", len(rows))
+
+
 def overture_places(w, path, towns_hint):
     known = SOURCES["overture_places"]["datasets"]
     used, skipped = set(), 0
@@ -231,6 +249,7 @@ def build_open(a):
     ids = []
     if a.os_names: ids.append("os_open_names")
     if a.codepoint: ids.append("os_codepoint_open")
+    if a.census_zips: ids.append("us_census_zcta")
     if a.overture_places: ids.append("overture_places")
     if a.overture_addresses:
         c = (a.address_country or "").lower()
@@ -244,6 +263,9 @@ def build_open(a):
         if f and os.path.exists(f + ".release"): rel = open(f + ".release").read().strip()
     if a.os_names: used.append(source("os_open_names", credit=os_names(w, a.os_names, bbox, countries)))
     if a.codepoint: used.append(source("os_codepoint_open", credit=codepoint(w, a.codepoint, bbox, countries)))
+    if a.census_zips:
+        census_zips(w, a.census_zips, bbox)
+        used.append(source("us_census_zcta"))
     if a.overture_places:
         lines = overture_places(w, a.overture_places, None)
         used.append(source("overture_places", credit=SOURCES["overture_places"]["credit"] + lines, release=rel))
@@ -276,6 +298,7 @@ if __name__ == "__main__":
     b.add_argument("--os-names")
     b.add_argument("--os-countries")
     b.add_argument("--codepoint")
+    b.add_argument("--census-zips")
     b.add_argument("--overture-places")
     b.add_argument("--overture-addresses")
     b.add_argument("--address-country")

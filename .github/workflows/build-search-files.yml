@@ -3,13 +3,15 @@
 #
 # Two files per area, never mixed:
 #   search-osm.sqlite.gz   OpenStreetMap only (towns, streets, house numbers, postcodes, places). ODbL: anyone can download it.
-#   search-open.sqlite.gz  other open data: Ordnance Survey (Great Britain), Overture places (businesses and landmarks, no
-#                          Foursquare), and Overture addresses for the Netherlands (BAG), France (Base Adresse Nationale) and
-#                          Spain (scne.es) only. Every source and its exact credit lines are in .github/scripts/search/sources.json.
+#   search-open.sqlite.gz  other open data: Ordnance Survey (Great Britain), the Census Bureau's ZIP codes (US states), Overture
+#                          places (businesses and landmarks, no Foursquare), and Overture addresses for France (Base Adresse
+#                          Nationale) and Spain (scne.es) only (the Netherlands' BAG is already in OpenStreetMap). Every source and its exact credit lines are in .github/scripts/search/sources.json.
 #
 # Run it from the Actions tab: Build search files > Run workflow. Areas are typed as in "Build country packs" (Geofabrik paths,
 # comma separated, e.g. europe/netherlands, europe/france), or gb / ew for the UK packs. Each area's files go in a folder named
-# like its pack (europe/france -> pack-france/).
+# like its pack (europe/france -> pack-france/). "all 1/2" and "all 2/2" are every area the app offers (read from the app's own
+# list, PackRegions.kt), in two halves, as one run can't hold them all. It also runs by itself on the 1st (first half) and 15th
+# (second half) of each month, uploading to R2, so the files keep up with OpenStreetMap and Overture.
 #
 # "upload" = no builds the files and keeps them on the run's page (Artifacts) for 7 days, so their sizes can be checked before
 # anything is published. "upload" = yes also puts them on R2, which needs these set once in Settings > Secrets and variables >
@@ -19,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       regions:
-        description: "Areas, comma separated (e.g. europe/netherlands, europe/france, gb)"
+        description: "Areas, comma separated (e.g. europe/netherlands, europe/france, gb), or all 1/2 or all 2/2 for every area"
         required: true
         default: "europe/netherlands"
       upload:
@@ -27,6 +29,9 @@ on:
         type: choice
         options: ["no", "yes"]
         default: "no"
+  schedule:
+    # (1st: the first half of the areas; 15th: the second half; uploaded to R2)
+    - cron: "17 3 1,15 * *"
 permissions:
   contents: read
 jobs:
@@ -35,11 +40,21 @@ jobs:
     outputs:
       areas: ${{ steps.plan.outputs.areas }}
     steps:
+      - name: Fetch the app's list of areas and the build scripts
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts
+            app/src/main/kotlin/com/headunit/launcher/PackRegions.kt
+          sparse-checkout-cone-mode: false
       - name: Work out the areas
         id: plan
         env:
-          REGIONS: ${{ inputs.regions }}
+          # (the scheduled runs: the first half on the 1st, the second half on the 15th)
+          REGIONS: ${{ inputs.regions || (github.event.schedule && 'scheduled') || '' }}
         run: |
+          python3 -I .github/scripts/search/all_areas.py app/src/main/kotlin/com/headunit/launcher/PackRegions.kt > all_areas.jsonl
+          echo "The app offers $(wc -l < all_areas.jsonl) areas (the cut-out ones aside)" >&2
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           # the country of each area, for Overture places (and addresses where allowed). Areas not listed use their box only.
@@ -49,18 +64,32 @@ jobs:
                 "czech-republic": "CZ", "greece": "GR", "hungary": "HU", "romania": "RO", "luxembourg": "LU", "slovakia": "SK",
                 "slovenia": "SI", "croatia": "HR", "bulgaria": "BG", "serbia": "RS", "turkey": "TR", "us": "US", "canada": "CA",
                 "australia": "AU", "new-zealand": "NZ", "brazil": "BR", "mexico": "MX", "japan": "JP"}
+          known = [json.loads(l) for l in open("all_areas.jsonl", encoding="utf-8")]
+          CC.update({a["path"].split("/")[-1]: a["cc"] for a in known if a["cc"]})
+          regions = os.environ["REGIONS"].strip().lower()
+          if regions == "scheduled":
+              import datetime
+              regions = "all 1/2" if datetime.date.today().day < 8 else "all 2/2"
+          if regions == "all": raise SystemExit("There are too many areas for one run: type all 1/2, then all 2/2 in another run")
+          if regions in ("all 1/2", "all 2/2"):
+              paths = ["ew"] + [a["path"] for a in known]
+              half = (len(paths) + 1) // 2
+              paths = paths[:half] if regions == "all 1/2" else paths[half:]
+              regions = ",".join(paths)
           out = []
-          for p in os.environ["REGIONS"].replace("\n", ",").split(","):
+          for p in regions.replace("\n", ",").split(","):
               p = p.strip().strip("/")
               if not p: continue
               if p.endswith("-latest.osm.pbf"): p = p[:-len("-latest.osm.pbf")]
               p = p.replace("https://download.geofabrik.de/", "")
-              if p.lower() in ("ew", "gb"):
-                  out.append({"path": "europe/great-britain", "tag": "pack-" + p.lower(), "cc": "GB"}); continue
+              # (England & Wales has its own pack; "gb" is the app's older name for Great Britain, now pack-great-britain)
+              if p.lower() == "ew":
+                  out.append({"path": "europe/great-britain", "tag": "pack-ew", "cc": "GB"}); continue
+              if p.lower() == "gb": p = "europe/great-britain"
               if p.startswith("cut/"): raise SystemExit("Cut-out areas (" + p + ") aren't supported here yet")
               parts = p.split("/")
               tag = "pack-" + "-".join(parts[1:] if len(parts) > 1 else parts)
-              cc = next((CC[x] for x in parts[1:] if x in CC), "")
+              cc = next((a["cc"] for a in known if a["path"] == p), "") or next((CC[x] for x in reversed(parts) if x in CC), "")
               out.append({"path": p, "tag": tag, "cc": cc})
           if len(out) > 256: raise SystemExit("Too many areas in one run (%d): the most is 256" % len(out))
           print("areas=" + json.dumps(out))
@@ -165,6 +194,22 @@ jobs:
             # a county: only what's in its box
             case "$P" in europe/united-kingdom/england/*) ARGS="$ARGS --bbox=$BBOX" ;; esac
           fi
+          # US states: every ZIP code area from the Census Bureau's Gazetteer (a US government work), the state's box only
+          case "$P" in north-america/us/*)
+            G=https://www2.census.gov/geo/docs/maps-data/data/gazetteer
+            ok=""
+            for try in 1 2 3 4 5; do
+              for y in $(curl -fsSL --connect-timeout 30 "$G/" | grep -oE '20[0-9]{2}_Gazetteer' | sort -u -r | head -3); do
+                if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-search-builder" -o data/zcta.zip "$G/$y/${y%_Gazetteer}_Gaz_zcta_national.zip" \
+                   && unzip -tq data/zcta.zip; then ok=1; echo "Census ZIP codes from $y"; break; fi
+                rm -f data/zcta.zip
+              done
+              [ -n "$ok" ] && break
+              sleep $(( 60 * try ))
+            done
+            if [ -n "$ok" ]; then ARGS="$ARGS --census-zips data/zcta.zip --bbox=$BBOX"
+            else echo "::warning::Couldn't download the Census ZIP code list: this area's open data file is built without it"; fi ;;
+          esac
           # businesses and landmarks from Overture (places theme only), in this area's box (and country, when known)
           if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --places data/ov_places.tsv; then
             [ -s data/ov_places.tsv ] && ARGS="$ARGS --overture-places data/ov_places.tsv"
@@ -203,14 +248,24 @@ jobs:
             echo "### $TAG"
             for j in out/$TAG/*.json; do python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('- %s: **%d MB** to download, %d MB on the phone, %s' % (s['file'], s['size']//1048576, s['unpacked']//1048576, ', '.join('%s %s' % (v, k) for k, v in s['counts'].items())))" "$j"; done
           } >> "$GITHUB_STEP_SUMMARY"
+      # (when they're only being checked: kept on the run's page for a week. Uploaded runs keep only the small notes, for the
+      # manifest, rather than hundreds of large files)
       - name: Keep the files on this run's page
+        if: github.event_name != 'schedule' && inputs.upload != 'yes'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.area.tag }}
           path: out/${{ matrix.area.tag }}
           retention-days: 7
+      - name: Keep the notes for the manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: info-${{ matrix.area.tag }}
+          path: out/${{ matrix.area.tag }}/*.json
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Put the files on R2
-        if: inputs.upload == 'yes'
+        if: github.event_name == 'schedule' || inputs.upload == 'yes'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -225,7 +280,7 @@ jobs:
 
   manifest:
     needs: build
-    if: ${{ !cancelled() && inputs.upload == 'yes' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.upload == 'yes') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -233,6 +288,7 @@ jobs:
           sparse-checkout: .github/scripts
       - uses: actions/download-artifact@v4
         with:
+          pattern: info-*
           path: built
       - name: Update the manifest on R2
         env:

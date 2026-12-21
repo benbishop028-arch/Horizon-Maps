@@ -32,6 +32,12 @@ class SearchQueryTest {
         assertEquals("so171bj", SearchQuery.parse("SO17 1BJ")!!.postcodeKey)
         assertEquals("so17", SearchQuery.parse("so17")!!.postcodeKey)
         assertNull(SearchQuery.parse("Tesco Southampton")!!.postcodeKey)
+        // digits first, as in most countries
+        assertEquals("1017se", SearchQuery.parse("1017 SE")!!.postcodeKey)
+        assertEquals("75001", SearchQuery.parse("75001")!!.postcodeKey)
+        assertEquals("00950", SearchQuery.parse("00-950")!!.postcodeKey)
+        assertNull(SearchQuery.parse("12")!!.postcodeKey)
+        assertNull(SearchQuery.parse("12 High Street")!!.postcodeKey)
     }
 
     @Test fun aSingleLetterIsTooShortButFiltersAfterAWord() {

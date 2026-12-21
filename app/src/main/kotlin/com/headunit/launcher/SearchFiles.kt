@@ -29,7 +29,9 @@ object SearchFiles {
             val m = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             if (m.optInt("format", 0) != 1) return emptyList()
             val files = m.optJSONArray("files") ?: return emptyList()
-            return (0 until files.length()).mapNotNull { files.optJSONObject(it) }.filter { it.optString("region") == region }
+            // (the older Great Britain download, pack-gb, is the same area as today's pack-great-britain)
+            val want = if (region == "pack-gb") "pack-great-britain" else region
+            return (0 until files.length()).mapNotNull { files.optJSONObject(it) }.filter { it.optString("region") == want }
         } finally { c.disconnect() }
     }
 
