@@ -30,6 +30,7 @@ To work, the app sends requests to these services. A request contains only what 
 - **Postcodes.io:** looking up UK postcodes you search for.
 - **Fuel price services** (the UK government's Fuel Finder and similar official services in other countries): fuel prices near you or along your route, only when you use fuel features.
 - **GeoNames:** town names for offline use, downloaded only when you choose offline maps.
+- **Offline search files (Cloudflare R2):** when you download an offline area, the app also downloads that area's search files from the developer's storage, hosted on Cloudflare R2. It is the same file for everyone: only which area is downloaded and your IP address are seen. Searching these files happens on your device, so nothing you type is sent.
 - **Offline packs (GitHub):** the offline maps you choose are downloaded from GitHub. They are the same files for everyone: nothing about you is sent. The UK packs include postcodes from Ordnance Survey's Code-Point Open (Contains Ordnance Survey data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026), and the US packs include ZIP codes from the U.S. Census Bureau, so postcodes can be found with no signal, on the device.
 
 ## Optional features

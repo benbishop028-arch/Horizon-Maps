@@ -88,8 +88,8 @@ android {
             // Shared road reports (server/README.md): the same Cloudflare Worker's address. Empty: shared reports are switched off.
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
             // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
-            // they aren't downloaded and areas keep their older search lists. Fill in only once the credits screen is in.
-            buildConfigField("String", "SEARCH_FILES", "\"\"")
+            // they aren't downloaded and areas keep their older search lists.
+            buildConfigField("String", "SEARCH_FILES", "\"https://pub-14d76447b13f4db7bb323b878bcb8e5f.r2.dev\"")
         }
         // The Google Play edition: the same app as its own package (com.headunit.nav.play), so it installs beside the GitHub one.
         // Play only allows apps to update through Play, so it has no updater (and no permission to install apps), no PayPal
@@ -113,8 +113,8 @@ android {
             // Shared road reports: the same server's address (both editions share one set of reports). Empty: switched off.
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
             // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
-            // they aren't downloaded and areas keep their older search lists. Fill in only once the credits screen is in.
-            buildConfigField("String", "SEARCH_FILES", "\"\"")
+            // they aren't downloaded and areas keep their older search lists.
+            buildConfigField("String", "SEARCH_FILES", "\"https://pub-14d76447b13f4db7bb323b878bcb8e5f.r2.dev\"")
         }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
