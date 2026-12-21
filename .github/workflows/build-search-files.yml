@@ -99,7 +99,8 @@ jobs:
           fi
           sleep $(( RANDOM % 60 ))
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-          pip install -q pyarrow
+          # (its own Python, so the scripts, run isolated with -I, can see pyarrow: a plain pip install goes where -I doesn't look)
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pyarrow
           P="${{ matrix.area.path }}"
           ok=""
           for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
@@ -165,13 +166,13 @@ jobs:
             case "$P" in europe/united-kingdom/england/*) ARGS="$ARGS --bbox=$BBOX" ;; esac
           fi
           # businesses and landmarks from Overture (places theme only), in this area's box (and country, when known)
-          if python3 -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --places data/ov_places.tsv; then
+          if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --places data/ov_places.tsv; then
             [ -s data/ov_places.tsv ] && ARGS="$ARGS --overture-places data/ov_places.tsv"
           else echo "::warning::Couldn't read Overture places: this area's open data file is built without them"; fi
           # addresses, only for the countries cleared for them
           case "$CC" in
             NL|FR|ES)
-              if python3 -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --addresses data/ov_addresses.tsv; then
+              if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --addresses data/ov_addresses.tsv; then
                 [ -s data/ov_addresses.tsv ] && ARGS="$ARGS --overture-addresses data/ov_addresses.tsv --address-country $CC"
               else echo "::warning::Couldn't read Overture addresses for $CC"; fi ;;
           esac
