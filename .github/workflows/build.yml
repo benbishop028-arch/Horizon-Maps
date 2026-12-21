@@ -279,7 +279,7 @@ jobs:
             echo "PASS: The APK uses the existing signing key (no new key in Secrets yet)."
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: HorizonNav-public-apk
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
@@ -447,7 +447,7 @@ jobs:
           open(sys.argv[1], "w", encoding="utf-8").write(out)
           PY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ steps.playbundle.outcome == 'success' }}
         with:
           name: HorizonNav-play-aab

@@ -89,7 +89,7 @@ jobs:
           rm -rf "$W"
           echo "Done: the new key and rotation record are saved in Secrets. Download the backup below, then delete it here."
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: horizon-nav-signing-backup-LOCKED
           path: ${{ runner.temp }}/backup/horizon-nav-signing-backup.7z
