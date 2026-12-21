@@ -43,6 +43,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto at a readable size: at the normal size (100%), the turn card, trip card, speedometer, search bar and buttons on the car screen are now about as big as Android Auto's own buttons and clock. On small and sharp car screens (800×480, 1024×600, 1280×720) that's up to twice as big as before; big 1920×1080 screens stay as they were. If you had already changed Overall size, it's adjusted once so your screen looks the same. Large and Extra large in Settings now match what fits your car's screen, Button size can go down to 50%, and the phone's Speedometer size no longer shrinks the speedometer on the car screen (thanks to CroniX-Business, #681; windrush50, #680; N8-Yue, #629)
 - Cleaner map wording: leftover mentions of Mapbox are gone from messages, saved themes and settings search, and the OpenFreeMap error no longer tells you to switch to Mapbox
 - More private on Google Play: the free version no longer contacts the Horizon key server when it starts. Only Plus subscribers use it, to check the subscription and reach TomTom
+- Data and credits: Settings › About now has a Data and credits page listing where the map, satellite photos, postcodes and offline search come from, with their licences. Tap a source to read its licence.
 
 - TomTom routes without tolls: with your TomTom key, a toll-free route is now offered next to the normal one when it's worth taking, as Mapbox's routes did (thanks to andretiagogr, #611)
 
