@@ -224,14 +224,20 @@ object OfflineRouter {
         File(d, "bounds.txt").delete(); boundsCache.remove(id); invalidate()
         for (name in listOf("valhalla.json", "admins.sqlite")) if (!fetch(d, base, name, progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", name))
         if (!fetchJoined(d, base, "tiles.tar", progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", "tiles.tar"))
-        if (!fetchJoined(d, base, "places.tsv", progress)) progress(L.t("No places.tsv: streets and shops will not be searchable offline"))
+        // the offline search files, from the app's own storage, for the same area (named like its pack: "pack-france"). When they all
+        // arrive, the older search lists aren't downloaded, and any from before are removed: they would only take up space
+        val searchFiles = SearchFiles.download(d, base.substringAfterLast('/'), progress)
+        if (searchFiles) SearchFiles.removeOldLists(d)
+        else if (!fetchJoined(d, base, "places.tsv", progress)) progress(L.t("No places.tsv: streets and shops will not be searchable offline"))
         if (fetchJoined(d, base, "fonts.zip", progress)) OfflineMap.unpackFonts(File(d, "fonts.zip"), File(d, "fonts"))
         if (!fetchJoined(d, base, "map.pmtiles", progress)) progress(L.t("No map.pmtiles in this pack"))
-        // (the England & Wales pack's postcodes from Ordnance Survey are built in the same separate release as its speed limits)
-        if (!(extras != base && fetchJoined(d, extras, "postcodes.tsv", progress)) && !fetchJoined(d, base, "postcodes.tsv", progress))
-            progress(L.t("No postcodes.tsv in this pack"))
-        if (!fetchJoined(d, base, "addresses.tsv", progress)) progress(L.t("No addresses.tsv: house numbers will not be searchable offline"))
-        if (fetchJoined(d, base, "names.idx", progress)) progress(L.t("Search index ready"))
+        if (!searchFiles) {
+            // (the England & Wales pack's postcodes from Ordnance Survey are built in the same separate release as its speed limits)
+            if (!(extras != base && fetchJoined(d, extras, "postcodes.tsv", progress)) && !fetchJoined(d, base, "postcodes.tsv", progress))
+                progress(L.t("No postcodes.tsv in this pack"))
+            if (!fetchJoined(d, base, "addresses.tsv", progress)) progress(L.t("No addresses.tsv: house numbers will not be searchable offline"))
+            if (fetchJoined(d, base, "names.idx", progress)) progress(L.t("Search index ready"))
+        }
         if (!fetchJoined(d, base, "lamps.tsv", progress)) progress(L.t("No lamps.tsv: night map will use estimated lamps"))
         if (!fetchJoined(d, base, "signals.tsv", progress)) progress(L.t("No signals.tsv: traffic lights will be fetched online instead"))
         // speed limits and cameras (added to packs later, so they may live in a separate release for the older UK packs)
@@ -239,8 +245,6 @@ object OfflineRouter {
             if (!fetch(d, extras, name, progress) && (extras == base || !fetch(d, base, name, progress)))
                 progress(L.t("No {0} yet: {1} will be looked up online", name, if (name == "limits.bin") L.t("speed limits") else L.t("speed cameras")))
         }
-        // the offline search files, from the app's own storage, for the same area (named like its pack: "pack-france")
-        SearchFiles.download(d, base.substringAfterLast('/'), progress)
         invalidate()
         progress(L.t("Download finished"))
     }

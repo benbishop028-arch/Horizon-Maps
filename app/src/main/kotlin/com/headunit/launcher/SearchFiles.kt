@@ -33,15 +33,20 @@ object SearchFiles {
         } finally { c.disconnect() }
     }
 
-    /** Fetches the area's search files into [d] (the area's folder). Never throws: a failure leaves the older search lists. */
-    fun download(d: File, region: String, progress: (String) -> Unit) {
-        if (!enabled) return
-        try {
-            for (e in entries(region)) {
+    /**
+     * Fetches the area's search files into [d] (the area's folder). True when the storage lists files for this area and every one of
+     * them is now on the device (then the area's older search lists aren't needed). Never throws: false leaves the older lists.
+     */
+    fun download(d: File, region: String, progress: (String) -> Unit): Boolean {
+        if (!enabled) return false
+        return try {
+            val list = entries(region)
+            var all = list.isNotEmpty()
+            for (e in list) {
                 val kind = e.optString("kind")
                 if (kind !in OfflineSearchDb.KINDS) continue
                 val path = e.optString("file")
-                if (path.isBlank() || path.contains("..")) continue
+                if (path.isBlank() || path.contains("..")) { all = false; continue }
                 val dst = OfflineSearchDb.file(d, kind)
                 val info = infoFile(d, kind)
                 val have = try { JSONObject(info.readText()) } catch (x: Exception) { null }
@@ -51,9 +56,22 @@ object SearchFiles {
                 fetchUnpacked("$base/$path", dst, e.optLong("size"), progress)
                 info.writeText(e.toString())
             }
-            progress(L.t("Search index ready"))
+            if (all) progress(L.t("Search index ready"))
+            all
         } catch (x: Exception) {
             // (the area still works: its older search lists are used)
+            false
+        }
+    }
+
+    /** The older search lists (and their parts), which an area with search files no longer uses: removed to free the space. */
+    val OLD_LISTS = listOf("places.tsv", "addresses.tsv", "postcodes.tsv", "names.idx")
+
+    fun removeOldLists(d: File) {
+        for (name in OLD_LISTS) {
+            File(d, name).delete()
+            File(d, "$name.joining").delete()
+            (d.listFiles { f -> f.name.startsWith("$name.part") } ?: emptyArray()).forEach { it.delete() }
         }
     }
 

@@ -169,9 +169,10 @@ jobs:
           if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --places data/ov_places.tsv; then
             [ -s data/ov_places.tsv ] && ARGS="$ARGS --overture-places data/ov_places.tsv"
           else echo "::warning::Couldn't read Overture places: this area's open data file is built without them"; fi
-          # addresses, only for the countries cleared for them
+          # addresses, only for the countries cleared for them. Not the Netherlands: OpenStreetMap there already has the whole BAG
+          # (the same ten million addresses), so Overture's copy would only double the download
           case "$CC" in
-            NL|FR|ES)
+            FR|ES)
               if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --addresses data/ov_addresses.tsv; then
                 [ -s data/ov_addresses.tsv ] && ARGS="$ARGS --overture-addresses data/ov_addresses.tsv --address-country $CC"
               else echo "::warning::Couldn't read Overture addresses for $CC"; fi ;;

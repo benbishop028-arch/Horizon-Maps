@@ -305,7 +305,8 @@ object PackRegions {
         // UK postcodes (every postcode in Great Britain, from Ordnance Survey, redone each quarter) and US ZIP codes (from the
         // Census Bureau): new for older packs. Only the postcode file is downloaded then: the pack's other files are kept when
         // they haven't changed
-        if (!newer && (r.country.equals("GB", true) || r.country.equals("US", true))) {
+        // (not for an area with search files: its postcodes are in those, and the old postcode list was removed)
+        if (!newer && (r.country.equals("GB", true) || r.country.equals("US", true)) && !OfflineSearchDb.hasFiles(d)) {
             val h = head("${r.extrasUrl}/postcodes.tsv") ?: (if (r.extrasUrl != r.url) head("${r.url}/postcodes.tsv") else null)
             val f = java.io.File(d, "postcodes.tsv")
             if (h != null && (!f.exists() || (h > 0L && h > f.lastModified() + 600_000L))) newer = true
