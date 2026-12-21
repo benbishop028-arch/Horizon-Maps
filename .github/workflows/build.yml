@@ -110,7 +110,7 @@ jobs:
           cp "$RUNNER_TEMP/signing.keystore" "$GITHUB_WORKSPACE/signing.keystore"
           echo "Existing signing key restored successfully."
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 8.14.4
 
