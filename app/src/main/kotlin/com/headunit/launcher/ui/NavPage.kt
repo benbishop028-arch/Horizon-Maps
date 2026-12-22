@@ -889,14 +889,10 @@ internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false) {
                 val baseY = size.height - 13.dp.toPx()
                 val midY = size.height * 0.52f
                 val len = (14.dp.toPx() + 2.dp.toPx() * grow)
-                drawLine(col, o(cx, baseY), o(cx, midY), stroke, round)
-                rotate(laneAngle(d), o(cx, midY)) {
-                    val tip = o(cx, midY - len)
-                    drawLine(col, o(cx, midY), tip, stroke, round)
-                    val hd = 6.5.dp.toPx()
-                    drawLine(col, tip, o(cx - hd, tip.y + hd), stroke, round)
-                    drawLine(col, tip, o(cx + hd, tip.y + hd), stroke, round)
-                }
+                val ar = com.headunit.launcher.LaneArrow.of(laneAngle(d), cx, baseY, midY, len, 6.5.dp.toPx())
+                val path = androidx.compose.ui.graphics.Path()
+                for (l in arrayOf(ar.shaft, ar.head)) for (i in l.indices step 2) if (i == 0) path.moveTo(l[0], l[1]) else path.lineTo(l[i], l[i + 1])
+                drawPath(path, col, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
         }
     }

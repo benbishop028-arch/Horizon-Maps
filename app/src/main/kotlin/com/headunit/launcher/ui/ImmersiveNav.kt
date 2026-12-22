@@ -207,8 +207,10 @@ private fun Modifier.centredArrow(maneuver: String, sides: List<Double>?): Modif
     val u = maneuver.uppercase()
     if (!sides.isNullOrEmpty() || u.startsWith("ARRIVE") || u.contains("ROUNDABOUT") || u.contains("UTURN") || u.contains("U_TURN") || u.startsWith("KEEP_") || u.contains("FORK")) return this
     val a = Math.toRadians(Geo.maneuverAngle(maneuver).toDouble())
-    val dx = (-9.0 * kotlin.math.sin(a) / 48.0).toFloat()
-    val dy = (-10.0 * (1.0 - kotlin.math.cos(a)).coerceIn(0.0, 1.0) / 48.0).toFloat()
+    // (a sharp turn is drawn nearly in the middle already)
+    val back = kotlin.math.abs(Geo.maneuverAngle(maneuver)) > 110f
+    val dx = if (back) (if (a > 0.0) -0.75f else 0.75f) / 48f else (-9.0 * kotlin.math.sin(a) / 48.0).toFloat()
+    val dy = if (back) -5.5f / 48f else (-10.0 * (1.0 - kotlin.math.cos(a)).coerceIn(0.0, 1.0) / 48.0).toFloat()
     return graphicsLayer { translationX = dx * size.width; translationY = dy * size.height }
 }
 

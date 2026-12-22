@@ -4845,16 +4845,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             "SLIGHT_RIGHT" -> 45f; "RIGHT" -> 90f; "SHARP_RIGHT" -> 135f; "RIGHT_U_TURN" -> 180f
             else -> 0f
         }
-        fun draw(p: Paint) {
-            c.drawLine(32f, 74f, 32f, 44f, p)
-            c.save(); c.rotate(ang, 32f, 44f)
-            // (on the road, an arrow pointing sideways is a little shorter, so its tip stays inside the lane)
-            val tip = if (k > 1 && Math.abs(ang) in 80f..100f) 26f else 18f
-            c.drawLine(32f, 44f, 32f, tip, p)
-            c.drawLine(32f, tip, 22f, tip + 10f, p)
-            c.drawLine(32f, tip, 42f, tip + 10f, p)
-            c.restore()
-        }
+        // (on the road, an arrow pointing sideways is a little shorter, so its tip stays inside the lane)
+        val ar = LaneArrow.of(ang, 32f, 74f, 44f, if (k > 1 && Math.abs(ang) in 80f..100f) 18f else 26f, 10f)
+        val path = android.graphics.Path()
+        for (l in arrayOf(ar.shaft, ar.head)) for (i in l.indices step 2) if (i == 0) path.moveTo(l[0], l[1]) else path.lineTo(l[i], l[i + 1])
+        fun draw(p: Paint) { p.strokeJoin = Paint.Join.ROUND; c.drawPath(path, p) }
         val out = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 12f; color = if (on) 0x66000000 else 0x99000000.toInt() }
         draw(out)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -460,10 +460,16 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
     }
     // an ordinary turn: the road you leave faded behind it (straight on, or the other branch at a fork), then the arrow,
     // which bends in a curve rather than a sharp corner, with a notched head
-    val r = Math.toRadians(angle.toDouble())
+    val back = !(u.startsWith("KEEP_") || u.contains("FORK")) && kotlin.math.abs(angle) > 110f
+    val r = Math.toRadians((if (back) (if (angle > 0f) 130f else -130f) else angle).toDouble())
     val ux = sin(r).toFloat(); val uy = -cos(r).toFloat()
     val by = 30f
     val keep = u.startsWith("KEEP_") || u.contains("FORK")
+    // (a sharp turn points back down beside its own stem: from the usual turn point its head landed on the stem and the two ran into
+    // one blot, so it turns higher up, with a longer arm, and the stem moves over to make room)
+    val jx = if (back) (if (angle > 0f) 14f else 34f) else 24f
+    val jy = if (back) 15f else by
+    val arm = if (back) 21f else 11f
     // The faint roads: at a fork, the branch not taken; at any other turn, only the roads that really meet the junction (from the
     // route data), so a T-junction has no road straight on (mjdshibly #237). Not known: none, rather than a guess.
     // The arrow itself is drawn at a set angle for its kind of turn (a right turn straight across, 90 degrees), but the roads come
@@ -481,7 +487,8 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
             val a = Math.toRadians(d)
             val sx = sin(a).toFloat(); val sy = -cos(a).toFloat()
             // (from the turn point outwards, about as long as the arrow's own arm)
-            drawLine(color, p(24f, by), p(24f + sx * 21f, by + sy * 21f), sw, StrokeCap.Round)
+            val far = if (back) 10f else 21f
+            drawLine(color, p(jx, jy), p(jx + sx * far, jy + sy * far), sw, StrokeCap.Round)
         }
         if (keep) {
             val o = Math.toRadians((if (angle < 0f) 30.0 else -30.0))
@@ -493,18 +500,18 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
             }, color, style = stroke)
         }
     }
-    val ex = 24f + ux * 11f; val ey = by + uy * 11f
+    val ex = jx + ux * arm; val ey = jy + uy * arm
     val shaft = Path().apply {
-        moveTo(24 * s, 45 * s)
-        if (kotlin.math.abs(angle) < 1f) lineTo(24 * s, ey * s)
+        moveTo(jx * s, 45 * s)
+        if (kotlin.math.abs(angle) < 1f) lineTo(jx * s, ey * s)
         else {
-            lineTo(24 * s, (by + 4f) * s)
-            quadraticTo(24 * s, by * s, (24f + ux * 4f) * s, (by + uy * 4f) * s)
+            lineTo(jx * s, (jy + 4f) * s)
+            quadraticTo(jx * s, jy * s, (jx + ux * 4f) * s, (jy + uy * 4f) * s)
             lineTo(ex * s, ey * s)
         }
     }
     drawPath(shaft, color, style = stroke)
-    notched(ex, ey, ux, uy)
+    if (back) notched(ex, ey, ux, uy, wing = 8.5f) else notched(ex, ey, ux, uy)
 }
 
 /** Returns a function that opens the system speech recogniser and passes back the first result. */
