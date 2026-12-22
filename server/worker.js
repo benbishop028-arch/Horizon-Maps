@@ -339,7 +339,7 @@ function tooManySessions(req) {
   return n > SESSIONS_PER_HOUR;
 }
 
-const REPORTS_TTL = 90;   // seconds a box's answer is shared, as for incidents
+const REPORTS_TTL = 20;   // seconds a box's answer is shared: short, so a new report reaches other drivers quickly
 
 async function reports(req, env, url, ctx) {
   if (!env.DB || !env.SESSION_SECRET) return json({ error: "reports are not set up on this server" }, 503);
@@ -355,7 +355,7 @@ async function reports(req, env, url, ctx) {
   if (url.pathname === "/reports" && req.method === "GET") {
     const box = snapIncidentBox(url.searchParams);
     if (!box) return json({ error: "bbox must be west,south,east,north and under 0.8 degrees across" }, 400);
-    // one shared answer for everyone in the same grid square, kept 90 seconds
+    // one shared answer for everyone in the same grid square, kept for a few seconds
     const key = new Request("https://reports.cache.invalid/?bbox=" + box.join(","));
     let list = null;
     const hit = await caches.default.match(key);

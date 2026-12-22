@@ -69,6 +69,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Old answers coming back: clearing the search box, picking another destination, ending a route while it was rerouting or closing a nearby list no longer lets a slow, older answer pop up afterwards
 - Offline area downloads: a busy server is asked again instead of leaving part of a big area out, which could leave a broken map
 - Getting out of the search bar: closing the keyboard without typing anything now takes you back to the main screen instead of leaving just the search bar. The search bar also has a back arrow while you're in it, and the Back button or a touch on the map works too
+- Reports from other drivers: they now show up within about a minute or two instead of up to six or seven, they're on from the start on every device, a report made with no signal is sent once it's back, and removing your report takes it off other drivers' maps too
 
 ## 1.0.1202 — 7 Dec 2026
 

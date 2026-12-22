@@ -27,7 +27,7 @@ and Play, free or Plus) use it. The code is in `reports.js`; the endpoints are i
 - `POST /session` with `{"install": "<random id>", "want": "reports"}`: a 6-hour reports session, for anyone. No Mapbox token,
   no Play check. It can't be used for TomTom, and a Plus session can't be used for reports.
 - `GET /reports?bbox=west,south,east,north` (header `X-Report-Session`): the reports in a box. Like the incidents, the box is
-  moved to the 0.1 degree grid and the answer is kept 90 seconds, so many phones in one area cost one database lookup.
+  moved to the 0.1 degree grid and the answer is kept 20 seconds, so many phones in one area cost one database lookup.
 - `POST /reports` with `{"type", "lat", "lon", "heading"?, "accuracy"?}`: a new report.
 - `POST /reports/<id>/vote` with `{"vote": "still_there"}` or `{"vote": "no_longer_there"}`.
 
@@ -73,12 +73,12 @@ reports are in this box", which is one indexed SQL query; with a Durable Object 
 or split the world into many objects. D1 needs one command to create and works on the free plan.
 
 **Free-plan limits** (Cloudflare's, as of late 2026; check dash.cloudflare.com › D1 for current figures):
-- 5 million rows read a day. Thanks to the 90-second shared answers, each grid square costs at most one lookup every 90
+- 5 million rows read a day. Thanks to the 20-second shared answers, each grid square costs at most one lookup every 20
   seconds however many phones are there.
 - 100,000 rows written a day. A report or a vote is about 3 writes, so roughly 30,000 reports and votes a day.
 - 5 GB stored. A report is a few hundred bytes and they're deleted when they run out, so this won't be reached.
-- The Worker itself: 100,000 requests a day (shared with the Plus key server). A phone asks for reports about every 2
-  minutes while driving.
+- The Worker itself: 100,000 requests a day (shared with the Plus key server). A phone asks for reports about every
+  minute while driving: the one or two squares nearest it, and the rest of the route ahead (up to 6 squares) every third time.
 
 **If a limit is passed:** the report calls fail until midnight UTC (the app keeps using the reports already on the phone and
 carries on; the map and guidance are never affected). Nothing is lost or charged. If it happens often, the Workers paid plan

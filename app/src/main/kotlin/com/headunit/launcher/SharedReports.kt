@@ -240,10 +240,22 @@ object SharedReportLogic {
         val i = e.indexOf(':'); if (i != 2) null else e.substring(0, 2).uppercase() to e.substring(3).split(',').filter { it.isNotBlank() }.toSet()
     }.toMap()
 
-    /** How long to wait before the next fetch: sooner when moving fast (the boxes ahead change), never under a minute. */
-    fun refreshEvery(speedMs: Double, onRoute: Boolean): Long = when {
-        speedMs > 20.0 -> 90_000L
-        speedMs > 3.0 || onRoute -> 120_000L
-        else -> 300_000L
-    }
+    /** How long to wait before the next fetch: a minute on the move or on a route, a little longer standing still. */
+    fun refreshEvery(speedMs: Double, onRoute: Boolean): Long = if (speedMs > 3.0 || onRoute) 60_000L else 90_000L
+
+    // ------------------------------------------------------------------ sending yours
+
+    /** One of your reports on its way to the server; [t]: when you made it (ms). */
+    class Waiting(val kind: String, val pos: LL, val heading: Double, val accuracy: Double, val t: Long) { val key get() = "$kind,$t" }
+
+    /** A report older than this isn't sent any more: it's no longer news. */
+    const val SEND_WITHIN = 10 * 60_000L
+
+    /** Whether to try again after the server answered [code] (0: no answer at all): not when it said no to the report itself. */
+    fun sendAgain(code: Int): Boolean = code == 0 || code == 401 || code >= 500
+
+    /** Which of your reports the server knows by which ID, as kept in the settings: "kind,time=id;…", the last [cap]. */
+    fun noteSent(text: String, key: String, id: String, cap: Int = 30): String =
+        (text.split(';').filter { it.isNotBlank() && !it.startsWith("$key=") } + "$key=$id").takeLast(cap).joinToString(";")
+    fun sentId(text: String, key: String): String = text.split(';').firstOrNull { it.startsWith("$key=") }?.substringAfter('=').orEmpty()
 }

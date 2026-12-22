@@ -6672,6 +6672,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         prefs.put(PreferenceKeys.POLICEREP, "")
         if (reportCard != null) { reportCard = null; reportCardToken++ }
         pushHazards(hzProgress)
+        // (and from other drivers' maps, if it was shared)
+        if (SharedReportSync.available) scope.launch(Dispatchers.IO) { SharedReportSync.takeBack(prefs, r.kind, r.t) }
         toast(L.t("Report removed"), 2500)
     }
 
@@ -6679,9 +6681,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     // ------------------------------------------------------------------ shared road reports (other drivers' reports; SharedReportSync)
 
-    /** Other drivers' reports are fetched and shown: the switch in Settings; until it's touched, on except in Lite mode. */
-    fun sharedShowOn(): Boolean = SharedReportSync.available &&
-        prefs.s(PreferenceKeys.SHARED_SHOW, "").toBooleanStrictOrNull() ?: (prefs.mapDetail() != "lite")
+    /** Other drivers' reports are fetched and shown: the switch in Settings (on until it's touched). */
+    fun sharedShowOn(): Boolean = SharedReportSync.available && prefs.b(PreferenceKeys.SHARED_SHOW, true)
 
     private var sharedOffText = ""
     private var sharedOffSet = emptySet<String>()
@@ -6705,6 +6706,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var sharedSortRules = ""
     private val sharedAlerted = HashSet<String>()
     @Volatile private var sharedBusy = false
+    @Volatile private var sharedRound = 0
     private var sharedLoadAsked = false
 
     private fun shareReport(r: Report) {
@@ -6729,7 +6731,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val f = fix
         val heading = if (f != null && f.speed > 3.0) f.heading else -1.0
         val acc = f?.acc ?: 0.0
-        scope.launch(Dispatchers.IO) { SharedReportSync.send(prefs, r.kind, r.pos, heading, acc) }
+        scope.launch(Dispatchers.IO) { SharedReportSync.send(prefs, SharedReportLogic.Waiting(r.kind, r.pos, heading, acc, r.t)) }
     }
 
     /** "Still there" or "Gone" pressed on the pop-up for another driver's report [id]. Never waits for the server. */
@@ -6755,6 +6757,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     private fun sharedTick(p: Fix) {
         if (!SharedReportSync.available) return
+        // (one of yours that couldn't be sent, with no signal say: tried again every half a minute until it's 10 minutes old)
+        if (SharedReportSync.retryDue() && !Net.offline) scope.launch(Dispatchers.IO) { SharedReportSync.sendWaiting(prefs) }
         if (!sharedShowOn()) {
             if (sharedMarkers.isNotEmpty() || sharedNear.isNotEmpty()) { sharedMarkers = emptyList(); sharedNear = emptyList(); pushHazards(hzProgress) }
             return
@@ -6776,7 +6780,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 scope.launch(Dispatchers.IO) {
                     try {
                         SharedReportSync.load(ctx.filesDir, prefs)   // (no-op once read)
-                        SharedReportSync.fetch(prefs, SharedReportLogic.boxesFor(view, ahead), p.pos)
+                        // (the squares nearest you each time, the rest of the route ahead every third time: the server's free daily
+                        // allowance is shared by everyone)
+                        val all = SharedReportLogic.boxesFor(view, ahead)
+                        SharedReportSync.fetch(prefs, if (sharedRound++ % 3 == 0) all else all.take(2), p.pos)
                     } catch (e: Exception) { } finally { sharedBusy = false }
                 }
             }

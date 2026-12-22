@@ -133,4 +133,24 @@ class SharedReportLogicTest {
         assertTrue("markers took ${(t1 - t0) / 1e6} ms", (t1 - t0) < 200_000_000L)
         a.hashCode()
     }
+
+    @Test fun looksEveryMinuteOrSo() {
+        org.junit.Assert.assertEquals(60_000L, SharedReportLogic.refreshEvery(30.0, false))
+        org.junit.Assert.assertEquals(60_000L, SharedReportLogic.refreshEvery(0.0, true))
+        org.junit.Assert.assertEquals(90_000L, SharedReportLogic.refreshEvery(0.0, false))
+    }
+
+    @Test fun triesAgainOnlyWhenItCouldWork() {
+        for (c in listOf(0, 401, 500, 503)) org.junit.Assert.assertTrue("$c", SharedReportLogic.sendAgain(c))
+        for (c in listOf(200, 201, 400, 403, 429)) org.junit.Assert.assertFalse("$c", SharedReportLogic.sendAgain(c))
+    }
+
+    @Test fun remembersWhichReportsWereSent() {
+        var t = ""
+        for (i in 1..40) t = SharedReportLogic.noteSent(t, "police,$i", "id$i")
+        org.junit.Assert.assertEquals("id40", SharedReportLogic.sentId(t, "police,40"))
+        org.junit.Assert.assertEquals("", SharedReportLogic.sentId(t, "police,4"))
+        org.junit.Assert.assertEquals("", SharedReportLogic.sentId(t, "hazard,40"))
+        org.junit.Assert.assertEquals(30, t.split(';').size)
+    }
 }

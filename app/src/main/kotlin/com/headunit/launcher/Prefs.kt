@@ -507,6 +507,8 @@ internal object PreferenceKeys {
     const val SHARED_OFF = "sharedoff"
     const val SHARED_INSTALL = "sharedinstall"
     const val SHARED_RULES = "sharedrules"
+    /** The server's IDs of the reports you shared, so removing one removes it for everyone (SharedReportLogic.noteSent). */
+    const val SHARED_SENT = "sharedsent"
     const val RESUME = "resume"
     const val ROADFAM = "roadfam"
     const val ROUTE_ECO = "route_eco"
@@ -628,7 +630,7 @@ class Prefs(ctx: Context) {
         val OFTEN_KEYS = setOf(PreferenceKeys.RESUME)
         val SECRET_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             // (the random ID for shared reports: two phones restored from one backup shouldn't look like one phone to the server)
-            PreferenceKeys.SHARED_INSTALL)
+            PreferenceKeys.SHARED_INSTALL, PreferenceKeys.SHARED_SENT)
         var RAW: HashMap<String, String>? = null
         val STATES = HashMap<String, MutableState<String?>>()
     }

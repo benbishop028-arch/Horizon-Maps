@@ -81,6 +81,8 @@ object SharedReportSync {
 
     /** A new random ID: the server can no longer tell this phone's next reports from a new phone's. */
     fun resetId(prefs: Prefs) {
+        // (removing an older report would tie the new ID to it)
+        prefs.put(PreferenceKeys.SHARED_SENT, "")
         prefs.put(PreferenceKeys.SHARED_INSTALL, java.util.UUID.randomUUID().toString())
         session = ""; sessionUntil = 0L
     }
@@ -186,17 +188,69 @@ object SharedReportSync {
         )
     }
 
-    /** Sends one of your reports. Background thread only. Returns the server's copy, or null (not sent; it stays on this device). */
-    fun send(prefs: Prefs, kind: String, pos: LL, heading: Double, accuracy: Double): SharedReport? {
-        if (!available) return null
-        return try {
-            val body = JSONObject().put("type", SharedReportLogic.typeOf(kind)).put("lat", pos.lat).put("lon", pos.lon)
-            if (heading >= 0) body.put("heading", Math.round(heading).toInt())
-            if (accuracy > 0) body.put("accuracy", Math.round(accuracy).toInt())
-            val a = withSession(prefs, "POST", "/reports", body) ?: return null
-            if (a.code !in 200..299) { lastProblem = "send: HTTP ${a.code}"; return null }
-            parse(JSONObject(a.text).optJSONObject("report"))
-        } catch (e: Exception) { lastProblem = "send: " + e.javaClass.simpleName; null }
+    // ------------------------------------------------------------------ your own reports
+
+    private val waiting = ArrayList<SharedReportLogic.Waiting>()
+    /** Taken back while still on their way: removed from the server as soon as it answers. */
+    private val takenBack = HashSet<String>()
+    @Volatile private var sendTriedAt = 0L
+    private val sending = AtomicBoolean(false)
+
+    /** Whether a report that couldn't be sent is due another try. */
+    fun retryDue(): Boolean = sendTriedAt > 0L && System.currentTimeMillis() - sendTriedAt > 30_000L && synchronized(waiting) { waiting.isNotEmpty() }
+
+    /** Sends one of your reports; if that fails it's kept and tried again (see [retryDue]). Background thread only. */
+    fun send(prefs: Prefs, w: SharedReportLogic.Waiting) {
+        if (!available) return
+        synchronized(waiting) { waiting += w }
+        sendWaiting(prefs)
+    }
+
+    fun sendWaiting(prefs: Prefs) {
+        if (!sending.compareAndSet(false, true)) return
+        try {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val w = synchronized(waiting) { waiting.removeAll { now - it.t > SharedReportLogic.SEND_WITHIN }; waiting.firstOrNull() } ?: break
+                sendTriedAt = now
+                val code = sendOne(prefs, w)
+                if (SharedReportLogic.sendAgain(code)) break
+                synchronized(waiting) { waiting.remove(w) }
+            }
+        } finally { sending.set(false) }
+    }
+
+    /** One try. Returns the server's answer code, or 0 for no answer. */
+    private fun sendOne(prefs: Prefs, w: SharedReportLogic.Waiting): Int = try {
+        val body = JSONObject().put("type", SharedReportLogic.typeOf(w.kind)).put("lat", w.pos.lat).put("lon", w.pos.lon)
+        if (w.heading >= 0) body.put("heading", Math.round(w.heading).toInt())
+        if (w.accuracy > 0) body.put("accuracy", Math.round(w.accuracy).toInt())
+        val a = withSession(prefs, "POST", "/reports", body)
+        if (a == null) 0
+        else if (a.code !in 200..299) { lastProblem = "send: HTTP ${a.code}"; a.code }
+        else {
+            val o = JSONObject(a.text)
+            val id = o.optJSONObject("report")?.optString("id").orEmpty()
+            // (merged: another driver had already reported it, so yours confirmed theirs, and there's nothing of yours to take back)
+            if (id.isNotBlank() && !o.optBoolean("merged")) {
+                if (synchronized(waiting) { takenBack.remove(w.key) }) vote(prefs, id, false)
+                else prefs.put(PreferenceKeys.SHARED_SENT, SharedReportLogic.noteSent(prefs.s(PreferenceKeys.SHARED_SENT, ""), w.key, id))
+            }
+            // (the map asks again soon, rather than in a minute or two)
+            triedAt = 0L
+            a.code
+        }
+    } catch (e: Exception) { lastProblem = "send: " + e.javaClass.simpleName; 0 }
+
+    /** You removed one of your reports: it goes from other drivers' maps too. Background thread only. */
+    fun takeBack(prefs: Prefs, kind: String, t: Long) {
+        val key = "$kind,$t"
+        val id = SharedReportLogic.sentId(prefs.s(PreferenceKeys.SHARED_SENT, ""), key)
+        if (id.isNotBlank()) { vote(prefs, id, false); return }
+        synchronized(waiting) {
+            val on = waiting.any { it.key == key }
+            if (on && sending.get()) takenBack += key else waiting.removeAll { it.key == key }
+        }
     }
 
     /** "Still there" ([still] true) or "gone" on a report. Background thread only. True when the server took it. */
@@ -218,6 +272,6 @@ object SharedReportSync {
     fun status(): String {
         if (!available) return "shared reports: not in this build"
         val ago = { t: Long -> if (t == 0L) "never" else "${(System.currentTimeMillis() - t) / 1000}s ago" }
-        return "shared reports: ${all.size} kept, last answer ${ago(okAt)}, last failure ${ago(failAt)}" + (if (lastProblem.isNotBlank()) " ($lastProblem)" else "")
+        return "shared reports: ${all.size} kept, ${synchronized(waiting) { waiting.size }} waiting to be sent, last answer ${ago(okAt)}, last failure ${ago(failAt)}" + (if (lastProblem.isNotBlank()) " ($lastProblem)" else "")
     }
 }

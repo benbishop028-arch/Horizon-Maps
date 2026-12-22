@@ -71,7 +71,7 @@ internal fun ShareReportsDialog(engine: NavEngine) {
 @Composable
 internal fun SharedReportsSettings(prefs: Prefs, engine: NavEngine) {
     if (!SharedReportSync.available) return
-    SGroup(L.t("Reports from other drivers"), footer = L.t("Where warning of police or mobile cameras isn't allowed, those reports are hidden there, whatever is set here. On Lite mode, other drivers' reports start switched off.")) {
+    SGroup(L.t("Reports from other drivers"), footer = L.t("Where warning of police or mobile cameras isn't allowed, those reports are hidden there, whatever is set here.")) {
         val show = engine.sharedShowOn()
         SItem(L.t("Show reports from other drivers"), L.t("Police, crashes, hazards and more, reported by other Horizon drivers near you and along your route"),
             onClick = { prefs.put(PreferenceKeys.SHARED_SHOW, !show) }) { Switch(show, { prefs.put(PreferenceKeys.SHARED_SHOW, it) }) }
