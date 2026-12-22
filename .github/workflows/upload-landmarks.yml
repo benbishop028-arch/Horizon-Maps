@@ -1,0 +1,58 @@
+# Copies the finished landmark library (the `landmark-data` branch, made by "Publish landmark library") to the app's own storage
+# (Cloudflare R2), where the app downloads it from: landmarks/manifest.json, landmarks/index/... and landmarks/models/...
+#
+# Run it from the Actions tab: Upload landmarks > Run workflow (nothing to choose). It also runs by itself after each successful
+# "Publish landmark library". It uses the same R2 secrets and variable as "Build search files".
+name: Upload landmarks
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Publish landmark library"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-landmarks
+
+jobs:
+  upload:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: app
+          sparse-checkout: |
+            tools
+            app/src/main/assets/landmarks
+      - uses: actions/checkout@v5
+        with:
+          ref: landmark-data
+          path: data
+      - name: Check the library is complete
+        run: python3 app/tools/check_landmarks.py data app/app/src/main/assets/landmarks/index.json
+      - name: Upload
+        run: |
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::R2 isn't set up"; exit 1; }
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          aws configure set default.s3.max_concurrent_requests 32
+          # the models, then the lists, and the manifest last: the app only looks for what the manifest names
+          aws s3 cp data/models "s3://$R2_BUCKET/landmarks/models" --recursive --endpoint-url "$E" \
+            --content-type application/octet-stream --cache-control "public, max-age=86400" --only-show-errors
+          aws s3 cp data/index "s3://$R2_BUCKET/landmarks/index" --recursive --endpoint-url "$E" \
+            --content-type application/json --cache-control "public, max-age=3600" --only-show-errors
+          want=$(ls data/models | wc -l)
+          have=$(aws s3 ls "s3://$R2_BUCKET/landmarks/models/" --endpoint-url "$E" | wc -l)
+          echo "models here $want, on the storage $have"
+          [ "$have" -ge "$want" ] || { echo "::error::some models didn't arrive, so the manifest is left as it was"; exit 1; }
+          aws s3 cp data/manifest.json "s3://$R2_BUCKET/landmarks/manifest.json" --endpoint-url "$E" \
+            --content-type application/json --cache-control "max-age=300" --only-show-errors

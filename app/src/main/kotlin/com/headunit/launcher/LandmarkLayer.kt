@@ -531,7 +531,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         retry.postDelayed({ soonWaiting.set(false); cam?.let { c -> ensureNear(c.lat, c.lon, c.zoom, true) } }, 600L)
     }
     private fun ensureNear(lat: Double, lon: Double, zoom: Double, force: Boolean = false) {
-        if (zoom < 12.0 || models.isEmpty()) return
+        // (nothing is downloaded or read while landmarks are switched off)
+        if (zoom < 12.0 || models.isEmpty() || !MapLibreEngine.showLandmarks) return
         // (tilted, the view reaches well ahead of the map's middle: landmarks are also gathered round a point up to 2.5 km ahead in the
         // direction the map faces, so far-off towers down the street don't drop out, and turning on the spot brings in what comes into view)
         val c = cam

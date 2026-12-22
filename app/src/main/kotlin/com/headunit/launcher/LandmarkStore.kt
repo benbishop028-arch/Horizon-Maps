@@ -13,16 +13,38 @@ import java.util.zip.GZIPInputStream
 
 /**
  * The downloadable landmark library: about 3,000 more landmarks (mostly in the US), hosted on the owner's own storage (the files made by
- * tools/landmarks/build_dataset.py and published by .github/workflows/landmarks.yml). Nothing is bundled in the app: the map asks for the
+ * tools/landmarks/build_dataset.py, published by .github/workflows/landmarks.yml and copied to the storage by upload-landmarks.yml). Nothing is bundled in the app: the map asks for the
  * small list of landmarks around where it is looking (one file per ~10 km square), then downloads each model the first time the map is
- * near it. Everything is kept in the app's cache folder, so a place seen once works again without a connection. If the address is empty or
- * can't be reached, the app just uses the bundled landmarks.
+ * near it. Everything is kept in the app's cache folder, so a place seen once works again without a connection.
  *
  * All the work happens on background threads; [onChanged] is called (from one of them) after new landmarks or models arrive.
  */
 object LandmarkStore {
-    /** Where the published files live (GitHub Pages of this repository's `landmark-data` branch). Empty turns downloading off. */
-    const val BASE_URL = "https://benbishop028-arch.github.io/Horizon-Maps/"
+    /** Where the published files live: the app's own storage, and a second copy (GitHub Pages of the `landmark-data` branch) for when that is down. */
+    private val places = Places(listOf("https://files.hrznmaps.com/landmarks/", "https://benbishop028-arch.github.io/Horizon-Maps/")) { fetchUrl(it) }
+
+    /** The address answered, but without the file. */
+    internal class NotThere(code: Int) : java.io.IOException("HTTP $code")
+
+    /**
+     * The same files at more than one address. One is used until it fails while another works; that one is then used until the app closes.
+     * A file missing from the address in use is taken as missing (some landmarks have no distant copy), except the manifest, which every
+     * address has: without it, that address isn't set up.
+     */
+    internal class Places(private val urls: List<String>, private val get: (String) -> ByteArray) {
+        @Volatile var at = 0; private set
+        fun fetch(path: String): ByteArray {
+            val first = at; var err: Throwable? = null
+            for (k in urls.indices) {
+                val i = (first + k) % urls.size
+                try { val b = get(urls[i] + path); if (k > 0) at = i; return b }
+                catch (e: NotThere) { if (path != "manifest.json" && k == 0) throw e; err = err ?: e }
+                catch (e: java.io.IOException) { err = err ?: e }
+            }
+            throw err ?: java.io.IOException("no address")
+        }
+    }
+    private fun fetch(path: String): ByteArray = places.fetch(path)
 
     private const val ZOOM = 12
     private const val RETRY_MS = 60_000L
@@ -60,11 +82,14 @@ object LandmarkStore {
         return ok
     }
 
-    private fun fetch(url: String): ByteArray {
+    private fun fetchUrl(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 8000; c.readTimeout = 10000; c.instanceFollowRedirects = true
-            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+            c.setRequestProperty("User-Agent", "HorizonNav/1.0")
+            val code = c.responseCode
+            if (code == 404) throw NotThere(code)
+            if (code != 200) throw java.io.IOException("HTTP $code")
             val out = ByteArrayOutputStream(maxOf(c.contentLength, 4096))
             c.inputStream.use { copyLimited(it, out) }
             return out.toByteArray()
@@ -95,7 +120,7 @@ object LandmarkStore {
         var text: String? = null
         if (System.currentTimeMillis() - manifestTried > RETRY_MS) {
             manifestTried = System.currentTimeMillis()
-            try { val b = fetch(BASE_URL + "manifest.json"); text = String(b, Charsets.UTF_8); JSONObject(text); write(f, b) } catch (e: Throwable) { text = null }
+            try { val b = fetch("manifest.json"); text = String(b, Charsets.UTF_8); JSONObject(text); write(f, b) } catch (e: Throwable) { text = null }
         }
         if (text == null && f.exists()) text = try { f.readText() } catch (e: Throwable) { null }
         if (text == null) return null
@@ -120,7 +145,6 @@ object LandmarkStore {
 
     /** Makes sure the landmark lists for the map's tile and its eight neighbours are loaded (downloading what is missing). Returns at once. */
     fun nearTiles(ctx: Context, lat: Double, lon: Double) {
-        if (BASE_URL.isEmpty()) return
         val app = ctx.applicationContext
         later(LIST) {
             try {
@@ -141,7 +165,7 @@ object LandmarkStore {
         if (f.exists()) text = try { f.readText() } catch (e: Throwable) { null }
         if (text == null) {
             if (!mayTry("t$key")) return
-            try { val b = fetch("${BASE_URL}index/$ZOOM/$key.json"); text = String(b, Charsets.UTF_8); JSONArray(text); write(f, b) }
+            try { val b = fetch("index/$ZOOM/$key.json"); text = String(b, Charsets.UTF_8); JSONArray(text); write(f, b) }
             catch (e: Throwable) { failedAt["t$key"] = System.currentTimeMillis(); return }
         }
         val a = try { JSONArray(text) } catch (e: Throwable) { f.delete(); return }
@@ -161,11 +185,11 @@ object LandmarkStore {
     fun fetchModel(ctx: Context, id: String, done: (Boolean) -> Unit) {
         val app = ctx.applicationContext
         if (isCached(app, id)) { done(true); return }
-        if (BASE_URL.isEmpty() || !mayTry("m$id") || !modelBusy.add(id)) { done(false); return }
+        if (!mayTry("m$id") || !modelBusy.add(id)) { done(false); return }
         later(if (id.endsWith(".far")) DISTANT else NEAR) {
             var ok = false
             try {
-                val b = fetch("${BASE_URL}models/$id.lm.gz")
+                val b = fetch("models/$id.lm.gz")
                 if (b.size > 12) { write(modelFile(app, id), b); kept += id; ok = true }
             } catch (e: Throwable) { failedAt["m$id"] = System.currentTimeMillis() }
             modelBusy.remove(id)

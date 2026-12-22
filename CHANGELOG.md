@@ -60,6 +60,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Smoother in cities: the map does much less work around landmarks, on every frame and while they download
 - Zoomed far out: at night the land is lighter and the sea darker, and country names and borders now show
 - 3D landmarks appear sooner: the ones nearest you now download first, instead of waiting behind distant ones
+- 3D landmarks download from the app's own storage, with a second copy to fall back on, so they keep working as more people use the app
+- 3D landmarks switched off: they no longer download in the background, which saves data and work on slower devices
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

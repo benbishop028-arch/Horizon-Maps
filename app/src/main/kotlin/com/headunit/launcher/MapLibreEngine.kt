@@ -1193,7 +1193,7 @@ object MapLibreEngine {
                     overlay.showTrees = showTrees && !sat; overlay.showLandmarks = showLandmarks && !sat; overlay.showBuildings = showBuildings && !sat; overlay.showShadows = showShadows && !sat
                     overlay.onBuildings?.invoke()
                     // (landmarks switched on or off: their badges go too, and the ordinary buildings come back in their place)
-                    if (marksWere != showLandmarks) { marksWere = showLandmarks; hiddenAt = 0L; refreshHook?.invoke() }
+                    if (marksWere != showLandmarks) { marksWere = showLandmarks; hiddenAt = 0L; if (showLandmarks) overlay.sync(); refreshHook?.invoke() }
                     view.getMapAsync { map ->
                         map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !sat) "visible" else "none"))
                             st.getLayer("landmark-pins")?.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none")) } catch (e: Throwable) { } }
