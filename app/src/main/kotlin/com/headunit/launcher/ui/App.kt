@@ -298,43 +298,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         val la = ps.getOrNull(0)?.toDoubleOrNull(); val lo = ps.getOrNull(1)?.toDoubleOrNull(); val at = ps.getOrNull(2)?.toLongOrNull() ?: 0L
         map.setParked(if (la != null && lo != null && System.currentTimeMillis() - at < 48 * 3600_000L) com.headunit.launcher.LL(la, lo) else null)
     }
-    // your favourites as stars on the map (Settings > On the map; Xundey, #249): smaller and without names while navigating,
-    // and a tap on one opens its place card, with Go
-    // ...and Home, Work and the starred places in Your places too, with their own icons, all one size from Settings › On the map ›
-    // Saved places icons (starred places in Your places never showed, so a list moved there looked lost)
-    val favsOn = prefs.b(PreferenceKeys.FAVS_ON_MAP, true)
-    val favsRaw = prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
-    val customsRaw = prefs.s(PreferenceKeys.PLACES_CUSTOM, "")
-    val homeRaw = prefs.s(PreferenceKeys.PLACE_HOME, ""); val workRaw = prefs.s("place_work", "")
-    val savedScale = prefs.i(PreferenceKeys.SAVED_ICON_SIZE, 100).coerceIn(50, 250) / 100f
-    val favsSmall = engine.route != null && !engine.previewing
-    val savedOnMap = remember(favsOn, favsRaw, customsRaw, homeRaw, workRaw) {
-        if (!favsOn) emptyList() else {
-            val out = ArrayList<Triple<com.headunit.launcher.Place, String, String>>()
-            fun near(p: com.headunit.launcher.Place) = out.any { com.headunit.launcher.Geo.dist(it.first.pos, p.pos) < 30.0 }
-            engine.places.slot("home")?.let { out += Triple(it, com.headunit.launcher.L.t("Home"), "home") }
-            engine.places.slot("work")?.let { if (!near(it)) out += Triple(it, com.headunit.launcher.L.t("Work"), "work") }
-            for (f in engine.places.favourites()) if (!near(f)) out += Triple(f, f.name, "fav")
-            for (c in engine.places.customs()) if (c.pinned && !near(c.place)) out += Triple(c.place, c.label, "fav")
-            out
-        }
-    }
-    // (a saved place you're at, Home when you're home, is left off the map: its icon and name sat right under your arrow and the
-    // road name. Worked out from your position here, but only a change in which places are that close redraws anything)
-    val savedList = androidx.compose.runtime.rememberUpdatedState(savedOnMap)
-    val atPlaces by remember { androidx.compose.runtime.derivedStateOf {
-        val here = engine.fix?.pos
-        if (here == null) emptySet() else savedList.value.indices.filter { com.headunit.launcher.Geo.dist(savedList.value[it].first.pos, here) < 100.0 }.toSet()
-    } }
-    val savedShown = remember(savedOnMap, atPlaces) { savedOnMap.filterIndexed { i, _ -> i !in atPlaces } }
-    LaunchedEffect(savedShown, favsSmall, savedScale) {
-        map.setFavourites(savedShown.map { it.first.pos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
-    }
-    val savedNow = androidx.compose.runtime.rememberUpdatedState(savedShown)
-    androidx.compose.runtime.DisposableEffect(map) {
-        map.onFavTap = { i -> savedNow.value.getOrNull(i)?.let { engine.showHere(it.first) } }
-        onDispose { map.onFavTap = null }
-    }
+    SavedPlacesOnMap(engine, taps = true)
     // the extra 3D features (Settings > On the map)
     val xFacades = prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()); val xLand = prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()); val xPaths = prefs.b(PreferenceKeys.PATHS, true)
     val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
@@ -636,5 +600,48 @@ private fun CarHasMapNote(modifier: Modifier) {
             Text(L.t("Your route and guidance carry on here, and the phone saves its battery"), color = c.sub, fontSize = 14.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         }
+    }
+}
+
+/** Your saved places on the map (the phone's and the car's), with [taps] opening their place card. */
+@Composable
+internal fun SavedPlacesOnMap(engine: com.headunit.launcher.NavEngine, taps: Boolean) {
+    val prefs = engine.prefs; val map = engine.map
+    // your favourites as stars on the map (Settings > On the map; Xundey, #249): smaller and without names while navigating,
+    // and a tap on one opens its place card, with Go
+    // ...and Home, Work and the starred places in Your places too, with their own icons, all one size from Settings › On the map ›
+    // Saved places icons (starred places in Your places never showed, so a list moved there looked lost)
+    val favsOn = prefs.b(PreferenceKeys.FAVS_ON_MAP, true)
+    val favsRaw = prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
+    val customsRaw = prefs.s(PreferenceKeys.PLACES_CUSTOM, "")
+    val homeRaw = prefs.s(PreferenceKeys.PLACE_HOME, ""); val workRaw = prefs.s("place_work", "")
+    val savedScale = prefs.i(PreferenceKeys.SAVED_ICON_SIZE, 100).coerceIn(50, 250) / 100f
+    val favsSmall = engine.route != null && !engine.previewing
+    val savedOnMap = remember(favsOn, favsRaw, customsRaw, homeRaw, workRaw) {
+        if (!favsOn) emptyList() else {
+            val out = ArrayList<Triple<com.headunit.launcher.Place, String, String>>()
+            fun near(p: com.headunit.launcher.Place) = out.any { com.headunit.launcher.Geo.dist(it.first.pos, p.pos) < 30.0 }
+            engine.places.slot("home")?.let { out += Triple(it, com.headunit.launcher.L.t("Home"), "home") }
+            engine.places.slot("work")?.let { if (!near(it)) out += Triple(it, com.headunit.launcher.L.t("Work"), "work") }
+            for (f in engine.places.favourites()) if (!near(f)) out += Triple(f, f.name, "fav")
+            for (c in engine.places.customs()) if (c.pinned && !near(c.place)) out += Triple(c.place, c.label, "fav")
+            out
+        }
+    }
+    // (a saved place you're at, Home when you're home, is left off the map: its icon and name sat right under your arrow and the
+    // road name. Worked out from your position here, but only a change in which places are that close redraws anything)
+    val savedList = androidx.compose.runtime.rememberUpdatedState(savedOnMap)
+    val atPlaces by remember { androidx.compose.runtime.derivedStateOf {
+        val here = engine.fix?.pos
+        if (here == null) emptySet() else savedList.value.indices.filter { com.headunit.launcher.Geo.dist(savedList.value[it].first.pos, here) < 100.0 }.toSet()
+    } }
+    val savedShown = remember(savedOnMap, atPlaces) { savedOnMap.filterIndexed { i, _ -> i !in atPlaces } }
+    LaunchedEffect(savedShown, favsSmall, savedScale) {
+        map.setFavourites(savedShown.map { it.first.pos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
+    }
+    val savedNow = androidx.compose.runtime.rememberUpdatedState(savedShown)
+    if (taps) androidx.compose.runtime.DisposableEffect(map) {
+        map.onFavTap = { i -> savedNow.value.getOrNull(i)?.let { engine.showHere(it.first) } }
+        onDispose { map.onFavTap = null }
     }
 }

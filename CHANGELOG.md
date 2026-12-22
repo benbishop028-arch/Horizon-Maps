@@ -40,6 +40,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Bigger arrow: your arrow starts out larger, and that size is now 100% in Settings. A size you chose yourself stays as it was
 - Tidier settings: Tap to highlight is gone, and tapping a shop or place always shows what it is
 - Rain on the map: it looks like real rain again, with soft drops near and far, heavier in a downpour, and slightly darker screen corners
+- Android Auto follows more of your settings: chevrons, the route glow, the flowing light, the other routes' colour, street lamps and traffic light size now match your phone. The GitHub edition also shows your saved places and the rain radar
+- Fewer dead switches: Fewer buttons while driving is gone, as it no longer changed anything, and Speedometer ring only shows with the Classic theme, which has the ring
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -56,6 +58,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Reports from other drivers: they now show up within about a minute or two instead of up to six or seven, they're on from the start on every device, a report made with no signal is sent once it's back, and removing your report takes it off other drivers' maps too
 - Moonlight, cloud and rain on the map: these settings now make a difference you can see. Moonlight lights up buildings and casts shadows, and dull weather softens the light
 - 3D settings on weaker devices: Shadows, Trees in parks, 3D landmarks and 3D street lamps now work when you turn them on
+- Settings that did nothing: Speed-limit sign size and the classic lane strip work on Android Auto again, and Route glow (it was called Route ribbon) shows whether it is really on
 
 ## 1.0.1202 — 7 Dec 2026
 

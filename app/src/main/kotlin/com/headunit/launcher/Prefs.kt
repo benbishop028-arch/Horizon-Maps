@@ -258,7 +258,6 @@ internal object PreferenceKeys {
     const val CLEAN_VIEW = "cleanview"
     /** Map buttons switched off in Settings > Map buttons, comma separated (compass, report, sound, routes, clean, overview). Overview starts off. */
     const val RAIL_HIDDEN = "rail_hidden"
-    const val DRIVESIMPLE = "drivesimple"
     const val EVMPK = "evmpk"
     const val EVPPK = "evppk"
     const val FACADES = "facades"

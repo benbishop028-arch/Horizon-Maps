@@ -348,7 +348,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     BackHandler(enabled = quickReportOpen) { quickReportOpen = false }
     val routing = engine.route != null && !engine.previewing
     val previewing = engine.previewing
-    val simple by remember { derivedStateOf { engine.driving && engine.prefs.b(PreferenceKeys.DRIVESIMPLE, true) } }
+    val simple by remember { derivedStateOf { engine.driving } }
     // Clean view has two states: Full (0) and Map only (2). Older saved Minimal (1) is migrated to Full.
     val savedCleanView = engine.prefs.i(PreferenceKeys.CLEAN_VIEW, 0)
     var cleanView by remember { mutableStateOf(if (savedCleanView == 2) 2 else 0) }
@@ -2357,7 +2357,7 @@ internal fun ImmTurnCard(
             val laneK = engine.prefs.i(PreferenceKeys.TURN_HEIGHT, 100).coerceIn(70, 130) / 100f
             if (hero && dock) FixedSides { LaneGlow(ls, t.maneuver, t.laneAdvice, Teal, TealDeep, k = if (shortScreen) laneK * 0.8f else laneK) }
             // (Android Auto: the same panel, lower, so the card doesn't grow over the map)
-            else if (dock && car) FixedSides { LaneGlow(ls, t.maneuver, null, Teal, TealDeep, k = 0.62f) }
+            else if (dock && car && bigLanes) FixedSides { LaneGlow(ls, t.maneuver, null, Teal, TealDeep, k = 0.62f) }
             else if (hero) FixedSides { LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, k = if (shortScreen) laneK * 0.75f else laneK) }
             else Box(Modifier.fillMaxWidth().background(rowBg).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
         }

@@ -175,6 +175,32 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     val map = engine.map
     val (locStyle, locColor) = prefs.locatorSpec()
     OnChange(locStyle, locColor) { map.setLocator(locStyle, locColor) }
+    // the route line's own settings, set from the start as well as on a change: the car's map never got them, so Chevrons, Route glow
+    // and Flowing light stayed on whatever their switches said, and the other routes and saved places looked different from the phone's
+    val chevrons = prefs.b(PreferenceKeys.ROUTECHEVRONS, true)
+    LaunchedEffect(chevrons) { map.setRouteArrows(chevrons) }
+    val glow = prefs.b(PreferenceKeys.RIBBON, com.headunit.launcher.DeviceClass.strong())
+    LaunchedEffect(glow) { map.setRibbon(glow) }
+    val flowOn = prefs.b(PreferenceKeys.ROUTEFLOW, true) && engine.route != null && !engine.previewing
+    LaunchedEffect(flowOn) { map.setFlow(flowOn) }
+    val altColour = prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")
+    LaunchedEffect(altColour) { map.setAltColour(altColour) }
+    // (extras, so not in the Google Play edition, whose car screen shows only the map and driving information)
+    if (com.headunit.launcher.BuildConfig.STORE != "play") {
+        SavedPlacesOnMap(engine, taps = false)
+        val radarOn = prefs.b(PreferenceKeys.RAIN_RADAR, false)
+        LaunchedEffect(radarOn) { engine.setRadarOn(radarOn) }
+    }
+    val routeColour = prefs.s(PreferenceKeys.ROUTE_COLOUR, "")
+    OnChange(routeColour) { map.setRouteColour() }
+    val blendTraffic = prefs.b(PreferenceKeys.BLEND_TRAFFIC, true)
+    OnChange(blendTraffic) { map.setBlendTraffic(blendTraffic) }
+    val lightSize = prefs.i(PreferenceKeys.LIGHT_SIZE, 100)
+    OnChange(lightSize) { map.setLightSize(lightSize) }
+    val lampsOn = prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())
+    val lampGap = prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0
+    OnChange(lampsOn) { map.lampsEnabled(lampsOn) }
+    OnChange(lampGap) { map.applyLampGap(lampGap) }
     val arrow = prefs.carArrowScale()
     OnChange(arrow) { map.setArrowScale(arrow) }
     val detail = prefs.mapDetail()
