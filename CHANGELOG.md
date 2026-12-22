@@ -99,6 +99,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - 3D landmarks switch: turning it off now removes the landmarks and their badges and brings the ordinary buildings back
 - Street lamps and 3D traffic lights switches: turning them off now takes them off the map straight away
 - Your arrow zoomed far out: it no longer stretches or shoots up into a tall beam
+- Crash while moving round the map: the app could close by itself while tidying its saved 3D buildings
 
 ## 1.0.1202 — 7 Dec 2026
 

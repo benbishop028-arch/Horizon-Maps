@@ -55,7 +55,14 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     private val work = Executors.newSingleThreadExecutor { r -> Thread(r, "buildings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "buildings-net").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
-    companion object { private const val MAX_FILES = 400 }
+    companion object {
+        /**
+         * The [n] oldest of [items]. Each age is read once, before sorting: the near and the distant buildings share one folder, and one
+         * marking a file as just used while the other sorted by those times crashed the app.
+         */
+        internal fun <T> oldest(items: List<T>, n: Int, age: (T) -> Long): List<T> =
+            if (n <= 0) emptyList() else items.map { Pair(age(it), it) }.sortedBy { it.first }.take(n).map { it.second }
+ private const val MAX_FILES = 400 }
         fun tileLon(x: Double) = x / (1 shl Z) * 360.0 - 180.0
         fun tileLat(y: Double): Double { val n = Math.PI - 2.0 * Math.PI * y / (1 shl Z); return Math.toDegrees(Math.atan(Math.sinh(n))) }
         fun tileX(lon: Double) = (lon + 180.0) / 360.0 * (1 shl Z)
@@ -318,10 +325,10 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         val now = System.currentTimeMillis()
         if (now - lastPrune < 60_000L) return
         lastPrune = now
-        val fs = root().listFiles { f -> f.name.endsWith(".pbf") } ?: return
-        if (fs.size <= MAX_FILES) return
-        fs.sortBy { it.lastModified() }
-        for (i in 0 until fs.size - MAX_FILES) fs[i].delete()
+        try {
+            val fs = root().listFiles { f -> f.name.endsWith(".pbf") } ?: return
+            for (f in oldest(fs.asList(), fs.size - MAX_FILES) { it.lastModified() }) f.delete()
+        } catch (e: Throwable) { note = "tidying: ${e.javaClass.simpleName}" }
     }
 
     fun status(): String {
