@@ -55,7 +55,9 @@ object SearchFiles {
                 if (dst.length() > 4096 && have != null && have.optString("built") == e.optString("built") && have.optLong("size") == e.optLong("size")) {
                     progress(L.t("Already have {0}", dst.name)); continue
                 }
-                fetchUnpacked("$base/$path", dst, e.optLong("size"), progress)
+                // (a rebuilt file keeps its name, and Cloudflare holds on to copies for a while: asked for by its date, so an old copy is
+                // never taken for the new one)
+                fetchUnpacked("$base/$path?v=${e.optString("built")}-${e.optLong("size")}", dst, e.optLong("size"), progress)
                 info.writeText(e.toString())
             }
             if (all) progress(L.t("Search index ready"))

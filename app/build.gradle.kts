@@ -89,7 +89,7 @@ android {
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
             // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
             // they aren't downloaded and areas keep their older search lists.
-            buildConfigField("String", "SEARCH_FILES", "\"https://pub-14d76447b13f4db7bb323b878bcb8e5f.r2.dev\"")
+            buildConfigField("String", "SEARCH_FILES", "\"https://files.hrznmaps.com\"")
         }
         // The Google Play edition: the same app as its own package (com.headunit.nav.play), so it installs beside the GitHub one.
         // Play only allows apps to update through Play, so it has no updater (and no permission to install apps), no PayPal
@@ -114,7 +114,7 @@ android {
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
             // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
             // they aren't downloaded and areas keep their older search lists.
-            buildConfigField("String", "SEARCH_FILES", "\"https://pub-14d76447b13f4db7bb323b878bcb8e5f.r2.dev\"")
+            buildConfigField("String", "SEARCH_FILES", "\"https://files.hrznmaps.com\"")
         }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }

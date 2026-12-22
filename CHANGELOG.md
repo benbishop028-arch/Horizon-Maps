@@ -51,6 +51,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Lane guidance on the map: before a turn, the route line now moves into the lane you need and turns into a softly glowing green lane that carries on round the turn, matching the turn card. It starts moving across sooner, and the grey boxes, the white arrow over them and the second row of small arrows are gone
 - Speed limit change sign: smaller, and beside the road instead of on it, so it no longer covers the traffic light at a junction
 - Lane arrows on the road: as big as real painted arrows, and the same size on every screen (they were tiny on a sharp phone)
+- Offline search and lane downloads: they now come from the app's own web address, so they should stay quick and reliable when many people download at once
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
