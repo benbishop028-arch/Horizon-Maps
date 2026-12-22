@@ -204,7 +204,7 @@ object MapLibreEngine {
     const val HILLS_CREDIT = "Terrain Tiles: © Mapzen and others (SRTM, GMTED2010, ETOPO1, NED and other open sources), on AWS Open Data"
 
     /** Footpaths shown or not, light traffic in green or not, and hill shading on or off, on the map [st] as it is. */
-    private fun applyLayerOpts(st: Style, o: Triple<Boolean, Boolean, Boolean>) {
+    private fun applyLayerOpts(st: Style, o: Triple<Boolean, Boolean, Boolean>, night: Boolean) {
         val (paths, green, hills) = o
         try { st.getLayer("road-path")?.setProperties(PropertyFactory.visibility(if (paths) "visible" else "none")) } catch (e: Throwable) { }
         try {
@@ -217,13 +217,15 @@ object MapLibreEngine {
             if (hills) hillsUsed = true
             if (hills && !has) {
                 if (st.getSource("hills-dem") == null) st.addSource(org.maplibre.android.style.sources.RasterDemSource("hills-dem",
-                    org.maplibre.android.style.sources.TileSet("2.2.0", HILLS_URL).also { it.encoding = "terrarium"; it.setMaxZoom(12f) }, 256))
-                // (soft, under the roads and buildings: just over the ground, parks and water)
+                    org.maplibre.android.style.sources.TileSet("2.2.0", HILLS_URL).also { it.encoding = "terrarium"; it.setMaxZoom(11f) }, 256))
+                // (soft, over the ground and parks but under the water, so lakes and the sea stay flat, in darker shades at night. Zoom 11 at
+                // most, about 49 m a pixel, is plenty for shading and far fewer pictures to fetch; not drawn right up close)
                 val l = org.maplibre.android.style.layers.HillshadeLayer("hills", "hills-dem").withProperties(
-                    PropertyFactory.hillshadeExaggeration(0.35f), PropertyFactory.hillshadeShadowColor(Expression.color(0xFF5A6070.toInt())),
-                    PropertyFactory.hillshadeHighlightColor(Expression.color(0xFFFFFFFF.toInt())), PropertyFactory.hillshadeAccentColor("#7A7F8C"))
+                    PropertyFactory.hillshadeExaggeration(if (night) 0.35f else 0.45f), PropertyFactory.hillshadeShadowColor(Expression.color(android.graphics.Color.parseColor(if (night) "#05070F" else "#3A4A5C"))),
+                    PropertyFactory.hillshadeHighlightColor(Expression.color(android.graphics.Color.parseColor(if (night) "#2A3354" else "#FFFFFF"))), PropertyFactory.hillshadeAccentColor(if (night) "#0B1020" else "#5A6B7A"))
+                l.maxZoom = 17f
                 // (satellite has no footpaths or buildings: its first roads instead, or the shading covered the route and the names)
-                val below = listOf("road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
+                val below = listOf("water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
                 if (below != null) st.addLayerBelow(l, below) else st.addLayer(l)
             } else if (!hills && has) st.removeLayer("hills")
         } catch (e: Throwable) { lastStatus += "; hills: ${e.javaClass.simpleName}" }
@@ -872,7 +874,7 @@ object MapLibreEngine {
             map.setStyle(Style.Builder().fromJson(json)) { st ->
                 if (styleShown[0] != json) return@setStyle
                 if (trafficHidden.value) try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility("none")) } catch (e: Throwable) { }
-                applyLayerOpts(st, layerOpts.value)
+                applyLayerOpts(st, layerOpts.value, dk || dusk)
                 applyPoi(st)
                 // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
                 lastStatus = "style loaded"
@@ -1143,7 +1145,7 @@ object MapLibreEngine {
         }
         LaunchedEffect(poiVersion.intValue) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st) } } }
         LaunchedEffect(paths, trafficGreen, hills) {
-            view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, Triple(paths, trafficGreen, hills)) } }
+            view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, Triple(paths, trafficGreen, hills), dark || dusk) } }
         }
         LaunchedEffect(hideTraffic) {
             view.getMapAsync { map -> map.getStyle { st -> try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility(if (hideTraffic) "none" else "visible")) } catch (e: Throwable) { } } }
