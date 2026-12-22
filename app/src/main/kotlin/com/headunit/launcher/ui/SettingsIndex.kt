@@ -75,7 +75,7 @@ private val allSettingsIndex = listOf(
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),
     SettingRef("Trees in parks", "Simple 3D trees from OpenStreetMap, close in", "3D", 1),
-    SettingRef("3D street lamps, traffic lights and cameras", "Real 3D models", "3D street furniture", 1),
+    SettingRef("3D traffic lights and cameras", "Real 3D models", "3D street furniture", 1),
     SettingRef("Street lamps", "3D lamp posts, lit at night", "3D street furniture", 1),
     SettingRef("Street lamp spacing", "", "3D street furniture", 1),
     SettingRef("Live weather", "Checks the weather where you are, for rain, snow and fog on the map", "Live weather", 2),

@@ -275,6 +275,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
     @Volatile private var ownKey = ""
     private var ownReading = ""
     @Volatile var car: Car? = null
+    /** The latitude your car or arrow is at (0 before the first position). */
+    val atLat: Double get() = meLat.let { if (it.isNaN()) 0.0 else it }
     @Volatile private var meLat = Double.NaN; @Volatile private var meLon = 0.0; @Volatile private var meH = 0.0
     fun me(p: LL?, heading: Double) { if (p == null) meLat = Double.NaN else { meLon = p.lon; meH = heading; meLat = p.lat } }
 

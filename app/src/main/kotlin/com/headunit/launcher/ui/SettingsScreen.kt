@@ -550,14 +550,15 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b("buildings3d", true)) SSlider(L.t("3D buildings see-through"), prefs.i(PreferenceKeys.BUILDING_SEE, 0).coerceIn(0, 85).toFloat(), 0f..85f, "%",
             sub = L.t("How solid the 3D buildings are, all the time. Solid is how they look now."), reset = 0f,
             ends = L.t("Solid") to L.t("Very see-through")) { prefs.put(PreferenceKeys.BUILDING_SEE, it) }
-        SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Detailed models of well-known buildings, bridges and stadiums") else L.t("Simple 3D models of well-known churches, castles and towers on the OpenStreetMap map"))
+        SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), L.t("Detailed models of well-known buildings, bridges and stadiums"))
         SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Mapbox's 3D trees in parks and along streets") else L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
-        if (prefs.mapSource() != "mapbox") SNote(L.t("Now: ") + engine.map.sceneryInfo())
         SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark") + ". " + L.t("You see the sky once the map is tilted about 62° or more"))
     }
     SGroup(L.t("3D street furniture")) {
-        SToggle(prefs, L.t("3D street lamps, traffic lights and cameras"), "furniture3d", com.headunit.launcher.DeviceClass.strong(), L.t("Real-size 3D models with lit lamps and lights (Full 3D). Off: the simpler badges and blocks"))
-        SToggle(prefs, L.t("Street lamps"), "lamps", com.headunit.launcher.DeviceClass.strong(), if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) L.t("Now: ") + engine.map.lampInfo() else null)
+        // (looked at again each second: read once, it still said "off" just after the lamps were switched on)
+        val lampNow by androidx.compose.runtime.produceState(engine.map.lampInfo()) { while (true) { kotlinx.coroutines.delay(1000); value = engine.map.lampInfo() } }
+        SToggle(prefs, L.t("3D traffic lights and cameras"), "furniture3d", com.headunit.launcher.DeviceClass.strong(), L.t("Real-size 3D models with lit lamps and lights (Full 3D). Off: the simpler badges and blocks"))
+        SToggle(prefs, L.t("Street lamps"), "lamps", com.headunit.launcher.DeviceClass.strong(), if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) L.t("Now: ") + lampNow else null)
         if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) SSlider(L.t("Street lamp spacing"), prefs.s(PreferenceKeys.LAMPGAP, "40").toFloatOrNull() ?: 40f, 15f..120f, " m", reset = 40f) { prefs.put(PreferenceKeys.LAMPGAP, it.toString()) }
     }
 }

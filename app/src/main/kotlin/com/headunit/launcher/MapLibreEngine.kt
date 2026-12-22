@@ -279,7 +279,7 @@ object MapLibreEngine {
             main.post(then)
         }
     }
-    private fun ready(@Suppress("UNUSED_PARAMETER") ctx: Context): List<LandmarkIndex.Entry> = readyList
+    private fun ready(@Suppress("UNUSED_PARAMETER") ctx: Context): List<LandmarkIndex.Entry> = if (showLandmarks) readyList else emptyList()
 
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false, keepBase: Boolean = false): String {
         if (force) { if (!keepBase) { baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
@@ -421,6 +421,7 @@ object MapLibreEngine {
             PropertyFactory.textOptional(true), PropertyFactory.textMaxWidth(7f),
             PropertyFactory.textColor(if (dark) "#CDD1DE" else "#B2478F"), PropertyFactory.textHaloColor(if (dark) "#212831" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.4f))
         layer.minZoom = 10f
+        layer.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none"))
         st.addLayer(layer)
         return "pins"
     }
@@ -606,6 +607,32 @@ object MapLibreEngine {
         try { for (l in st.layers) if (l.id.startsWith(LaneShapes.STANDARD)) l.setProperties(PropertyFactory.visibility(if (on) "visible" else "none")) } catch (e: Throwable) { }
     }
 
+    /** [a] with a share [k] of [b] mixed in (#RRGGBB). */
+    internal fun mix(a: String, b: String, k: Double): String {
+        fun c(s: String, i: Int) = s.substring(1 + 2 * i, 3 + 2 * i).toInt(16)
+        return "#" + (0..2).joinToString("") { i -> String.format(java.util.Locale.US, "%02X", Math.round(c(a, i) + (c(b, i) - c(a, i)) * k).toInt().coerceIn(0, 255)) }
+    }
+    private val HEX6 = Regex("#[0-9A-Fa-f]{6}")
+    /**
+     * At night, zoomed far out, the land and the sea were almost equally dark: there the land is lighter and the sea darker, both easing
+     * back to their usual colours by the time a town fills the screen. Done last, so it follows the theme or your own colours.
+     */
+    internal fun farOut(layers: JSONArray) {
+        for (i in 0 until layers.length()) {
+            val l = layers.optJSONObject(i) ?: continue
+            val id = l.optString("id")
+            val sea = id == "water"
+            val land = id == "background" || id == "park" || id.startsWith("landuse-") || id.startsWith("landcover-")
+            if (!sea && !land) continue
+            val pt = l.optJSONObject("paint") ?: continue
+            val key = if (id == "background") "background-color" else "fill-color"
+            val v = pt.opt(key) as? String ?: continue
+            if (!HEX6.matches(v)) continue
+            pt.put(key, JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom"))
+                .put(6.5).put(if (sea) mix(v, "#000000", 0.28) else mix(v, "#C8D0E4", 0.24)).put(10).put(v))
+        }
+    }
+
     internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
@@ -723,6 +750,7 @@ object MapLibreEngine {
             }
             out.put(l)
         }
+        if (dark && !satellite) farOut(out)
         // road number badges, just over the street names
         val withBadges = JSONArray()
         for (i in 0 until out.length()) { val l = out.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
@@ -810,7 +838,7 @@ object MapLibreEngine {
                 view.getMapAsync { map ->
                     val t = map.cameraPosition.target
                     if (t != null) refreshReady(ctx, main) { map.getStyle { st ->
-                        try { hideUnderLandmarks(ctx, st, t.latitude, t.longitude, true, true); setPins(ctx, st) } catch (e: Throwable) { }
+                        try { overlay.landmarksArrived(); hideUnderLandmarks(ctx, st, t.latitude, t.longitude, true, true); setPins(ctx, st) } catch (e: Throwable) { }
                     } }
                 }
             }
@@ -1158,13 +1186,17 @@ object MapLibreEngine {
             view.getMapAsync { map -> map.getStyle { st -> try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility(if (hideTraffic) "none" else "visible")) } catch (e: Throwable) { } } }
         }
         DisposableEffect(Unit) {
+            var marksWere = showLandmarks
             switchHook = {
                 main.post {
                     val sat = satShown
                     overlay.showTrees = showTrees && !sat; overlay.showLandmarks = showLandmarks && !sat; overlay.showBuildings = showBuildings && !sat; overlay.showShadows = showShadows && !sat
                     overlay.onBuildings?.invoke()
+                    // (landmarks switched on or off: their badges go too, and the ordinary buildings come back in their place)
+                    if (marksWere != showLandmarks) { marksWere = showLandmarks; hiddenAt = 0L; refreshHook?.invoke() }
                     view.getMapAsync { map ->
-                        map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !sat) "visible" else "none")) } catch (e: Throwable) { } }
+                        map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !sat) "visible" else "none"))
+                            st.getLayer("landmark-pins")?.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none")) } catch (e: Throwable) { } }
                         try { map.triggerRepaint() } catch (e: Throwable) { }
                     }
                 }

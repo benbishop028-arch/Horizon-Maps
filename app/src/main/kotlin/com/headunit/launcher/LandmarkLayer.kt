@@ -186,12 +186,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var noOwnWhy = ""; @Volatile private var nMin = Int.MAX_VALUE; @Volatile private var nMax = 0; @Volatile private var fMin = Int.MAX_VALUE; @Volatile private var fMax = 0
     @Volatile private var cSkip = 0; @Volatile private var cNoOwn = 0; @Volatile private var cStand = 0; @Volatile private var cFramesAll = 0; @Volatile private var skipWhy = ""
     private var ckStart = 0L; private var ckGlobal = ""
+    // (the check draws every landmark three more times a frame and keeps notes on each: only while the status box asks for it. It ran all
+    // the time before, which made the map stutter in cities full of landmarks)
+    @Volatile private var checkUntil = 0L
+    private var checking = false
     /**
      * The landmark check, for the status box: for the landmarks nearest the map's middle, what happened to each over the last five
      * seconds (frames drawn, frames it went missing and why, frames the graphics chip found all of it hidden behind something in front).
      */
     fun check(): String {
         val now = android.os.SystemClock.uptimeMillis()
+        checkUntil = now + 10_000L
         val c = cam ?: return "landmark check: no camera yet"
         if (ckStart == 0L) ckStart = now
         if (now - ckStart >= 5000L) {
@@ -494,6 +499,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** Reads the landmark list (not the models themselves) in the background. */
     fun load(assets: AssetManager) {
         this.assets = assets
+        // (an ordinary building makes way only for a landmark whose model is on the device, and only while landmarks are switched on)
+        val stands = { e: LandmarkIndex.Entry -> MapLibreEngine.showLandmarks && (!e.remote || LandmarkStore.isCached(context, e.id) || LandmarkStore.isCached(context, e.id + ".far")) }
+        buildings.stands = stands; farBuildings.stands = stands
         sync()
     }
 
@@ -514,6 +522,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * about 7 km when zoomed out, at most 220) as light distant copies. Ones the map has moved well away from are let go, so a big city
      * doesn't fill a slow head unit's memory. Called when the camera has moved a fair way; the reading happens in the background.
      */
+    /** Models arrived, or landmarks were switched on or off: the ordinary buildings are made again where one now stands (or no longer does). */
+    fun landmarksArrived() { buildings.landmarksChanged(); farBuildings.landmarksChanged() }
+    private val soonWaiting = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** After downloads: looks again once for a whole burst of them (once for each file was a lot of work in a big city). */
+    private fun ensureSoon() {
+        if (!soonWaiting.compareAndSet(false, true)) return
+        retry.postDelayed({ soonWaiting.set(false); cam?.let { c -> ensureNear(c.lat, c.lon, c.zoom, true) } }, 600L)
+    }
     private fun ensureNear(lat: Double, lon: Double, zoom: Double, force: Boolean = false) {
         if (zoom < 12.0 || models.isEmpty()) return
         // (tilted, the view reaches well ahead of the map's middle: landmarks are also gathered round a point up to 2.5 km ahead in the
@@ -546,7 +562,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             for (m in models) if (m.data != null && !m.evict && m !in fullSet) { m.evict = true; requestRender() }
             fun ready(m: Model): Boolean {
                 if (!m.remote || LandmarkStore.isCached(context, m.id)) return true
-                if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> m.asked = false; if (ok) { MapLibreEngine.libraryChanged(); cam?.let { c -> lastEnsureLat = 999.0; ensureNear(c.lat, c.lon, c.zoom, true) }; MapLibreEngine.libraryChanged() } } }
+                if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> m.asked = false; if (ok) { MapLibreEngine.libraryChanged(); ensureSoon() } } }
                 return false
             }
             for ((_, m) in inReach) if (m in fullSet && (m.data == null || m.evict) && ready(m)) readInto(m, am, true)
@@ -555,7 +571,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             fun farReady(m: Model): Boolean {
                 if (m.farFailed || LandmarkStore.isCached(context, m.id + ".far")) return true
                 if (!m.farAsked) { m.farAsked = true; LandmarkStore.fetchModel(context, m.id + ".far") { ok -> m.farAsked = false; if (!ok) m.farFailed = true else MapLibreEngine.libraryChanged()
-                    cam?.let { c -> lastEnsureLat = 999.0; ensureNear(c.lat, c.lon, c.zoom, true) } } }
+                    ensureSoon() } }
                 return false
             }
             for ((d, m) in inReach) {
@@ -2293,12 +2309,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // (straight away if the last set-up worked and the program was dropped since: the map may only be re-making its drawing state)
         if (prog == 0 && frames - lastTryFrame >= (if (initState == "ready") 3 else 60)) nativeInit()
         val t0 = System.nanoTime()
-        if (prog != 0) for (m in models) if (m.qPending && m.qid != 0) try {
+        checking = android.os.SystemClock.uptimeMillis() < checkUntil
+        if (checking && prog != 0) for (m in models) if (m.qPending && m.qid != 0) try {
             val r = IntArray(1)
             GLES30.glGetQueryObjectuiv(m.qid, GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0)
             if (r[0] != 0) { GLES30.glGetQueryObjectuiv(m.qid, GLES30.GL_QUERY_RESULT, r, 0); m.qPending = false; m.ckSeen = r[0]; m.cQ++; if (r[0] == 0) m.cHid++ }
         } catch (e: Throwable) { m.qPending = false }
-        if (prog != 0) for (m in models) for (k in 0 until 4) if (m.pPend[k] && m.pq[k] != 0) try {
+        if (checking && prog != 0) for (m in models) for (k in 0 until 4) if (m.pPend[k] && m.pq[k] != 0) try {
             val r = IntArray(1)
             GLES30.glGetQueryObjectuiv(m.pq[k], GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0)
             if (r[0] != 0) { GLES30.glGetQueryObjectuiv(m.pq[k], GLES30.GL_QUERY_RESULT, r, 0); m.pPend[k] = false; m.pRuns[k]++; if (r[0] == 0) m.pHid[k]++ }
@@ -2546,10 +2563,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val full = m.data
                 val data = full ?: m.far
                 if (data == null) {
-                    if (colour) record(m, false, "nothing loaded" + (if (m.loading) " (reading)" else "") + (if (m.asked || m.farAsked) " (downloading)" else ""))
+                    if (colour && checking) record(m, false, "nothing loaded" + (if (m.loading) " (reading)" else "") + (if (m.asked || m.farAsked) " (downloading)" else ""))
                     continue
                 }
-                if (!place(m)) { if (colour) record(m, false, m.ckWhy); continue }
+                if (!place(m)) { if (colour && checking) record(m, false, m.ckWhy); continue }
                 GLES20.glUniformMatrix4fv(uMvp, 1, false, mv, 0)
                 if (colour && shs > 0f) { shadowMatrix(m.mx, m.my); GLES20.glUniformMatrix4fv(uShm, 1, false, shM, 0) }
                 // (each fades in over half a second when it first appears)
@@ -2577,13 +2594,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val lines = if (full != null) m.lines else null
                 // (the check: ask the graphics chip whether any of it reached the screen, or all of it was hidden by something in front)
                 var asking = false
-                if (colour && !m.qPending) try {
+                if (colour && checking && !m.qPending) try {
                     if (m.qid == 0) { val ids = IntArray(1); GLES30.glGenQueries(1, ids, 0); m.qid = ids[0] }
                     GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED_CONSERVATIVE, m.qid); asking = true
                 } catch (e: Throwable) { }
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
                 if (asking) { GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED_CONSERVATIVE); m.qPending = true }
-                if (colour) record(m, true, if (full != null) "full" else "distant")
+                if (colour && checking) record(m, true, if (full != null) "full" else "distant")
                 if (lines != null) {
                     if (m.lineVbo == 0) {
                         val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.lineVbo = ids[0]
@@ -2606,7 +2623,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
         // the check's step test: is each landmark already wholly hidden by what has been drawn so far? (depth only, nothing visible)
         fun probe(k: Int) {
-            if (!showLandmarks || alpha <= 0.01f) return
+            if (!checking || !showLandmarks || alpha <= 0.01f) return
             GLES20.glUseProgram(prog)
             GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)
             GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LESS)
@@ -2636,7 +2653,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val amy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(alat) / 2)) / (2 * Math.PI)
             val ppm = worldSize / (40075016.686 * Math.cos(Math.toRadians(alat)))
             if (useMap) {
-                val X = amx * worldSize; val Y = amy * worldSize; val zs = if (zMetres) 1.0 else ppm
+                val X = amx * worldSize; val Y = amy * worldSize; // (its heights are in metres at the middle of the map: put right for this place, or zoomed far out with the middle near the
+                // Arctic, your arrow was stretched up into a tall beam)
+                val zs = if (zMetres) ppm / ppm0 else ppm
                 for (r in 0 until 4) {
                     M[r] = P[r] * ppm; M[4 + r] = P[4 + r] * ppm; M[8 + r] = P[8 + r] * zs
                     M[12 + r] = P[r] * X + P[4 + r] * Y + P[12 + r]
@@ -2990,7 +3009,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // your full 3D car or arrow: drawn later in this frame by the map's top layer ([CarOnTop]), so it is over everything, the route
         // and its turn arrows too (as Mapbox's own location marker is); drawn here only if that layer isn't in the map
         if (stAnchor != null && street.car != null) {
-            carAnchor = stAnchor; carZoom = zoom - mapZoomShift; carPpm = ppm0; carHaze = hz; carFrame = frames
+            carAnchor = stAnchor; carZoom = zoom - mapZoomShift; carPpm = worldSize / (40075016.686 * Math.cos(Math.toRadians(street.atLat))); carHaze = hz; carFrame = frames
             if (!carOnTopAdded) drawCar()
         }
         // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)

@@ -96,7 +96,10 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         work.execute { refresh() }
     }
 
-    /** New landmarks were listed: tiles holding one are made again without its own block. */
+    /** Whether a landmark's model stands there (set by the 3D layer): until it does, the ordinary building stays, or its plot stood empty. */
+    @Volatile var stands: (LandmarkIndex.Entry) -> Boolean = { true }
+
+    /** New landmarks were listed or arrived: tiles holding one are made again without its own block. */
     fun landmarksChanged() { work.execute { for (t in tiles.values) if (t.built && !t.dead && sigFor(t) != t.lmSig) make(t) } }
 
     /** The drawing context was made again (the shapes on the graphics chip went with the old one): make them all again. */
@@ -207,7 +210,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
 
     private fun sigFor(t: Tile): Int {
         var h = 1
-        for (e in LandmarkIndex.get(context)) if (inTile(t, e)) h = h * 31 + e.id.hashCode()
+        for (e in LandmarkIndex.get(context)) if (inTile(t, e) && stands(e)) h = h * 31 + e.id.hashCode()
         return h
     }
 
@@ -219,7 +222,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         class Lm(val px: Double, val py: Double, val rings: List<DoubleArray>, val box: DoubleArray)
         val lms = ArrayList<Lm>()
         for (e in LandmarkIndex.get(context)) {
-            if (!inTile(t, e)) continue
+            if (!inTile(t, e) || !stands(e)) continue
             val px = mx(e.lon); val py = my(e.lat)
             val rings = ArrayList<DoubleArray>()
             var bx0 = px - 20; var by0 = py - 20; var bx1 = px + 20; var by1 = py + 20

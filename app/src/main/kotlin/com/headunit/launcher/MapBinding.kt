@@ -442,6 +442,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val wasLightest = mapDetail == "lightest"
         mapDetail = v
         lite = v != "full"
+        main0.post { pushAllFurn() }
         try { glowLayer?.visibility(vis(!lite)) } catch (e: Exception) { }
         // to or from the classic map: a different style; between full and lite: just Standard's settings
         if (wasLightest || v == "lightest") { if (isMapboxStyle(wantedStyle)) setStyleUrl(baseStyle()) else if (ownLookMap() && style != null) reinstall() }
@@ -1352,6 +1353,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             setBase("show3dLandmarks", Value.valueOf(landmarksOn && buildings3d && MapStylePolicy.supportsFullDetailFeatures(mapDetail)))
             setBase("showPedestrianRoads", Value.valueOf(pathsOn))
             if (rebuild && style != null) reinstall()
+            if (rebuild) pushAllFurn()
         }
     }
 
@@ -1421,7 +1423,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val v = pct.coerceIn(40, 150) / 100.0
         if (v == lightScale) return
         lightScale = v
-        mirror?.let { m -> for ((kind, pts) in mirFurn) try { m.furniture(kind, pts, furnK(kind)) } catch (e: Throwable) { } }
+        mirror?.let { m -> for (kind in mirFurn.keys.toList()) pushFurn(m, kind) }
         furnZoom = -1.0
         sizeFurniture()
         refreshSigns()
@@ -2410,7 +2412,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun lampsEnabled(on: Boolean) {
         if (on == lampsOn) return
         lampsOn = on; lampsCentre = null
-        main0.post { if (style != null) reinstall() }
+        main0.post { if (style != null) reinstall(); pushAllFurn() }
     }
 
     fun applyLampGap(m: Double) {
@@ -7303,7 +7305,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             for ((id, fc) in mirFc) m.data(id, fc.toJson())
             mirLayersSent = null; mirrorOverlays()
             m.weather(if (noEffects) null else weatherCode)
-            for ((kind, pts) in mirFurn) m.furniture(kind, pts, furnK(kind))
+            for (kind in mirFurn.keys.toList()) pushFurn(m, kind)
             mirrorCar()
         } catch (e: Throwable) { }
     }
@@ -7354,6 +7356,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val mirFurn = HashMap<String, DoubleArray>()
     /** A kind's extra size factor: the traffic lights and cameras follow the size set in Settings (and are larger on the car screen). */
     private fun furnK(kind: String) = if (kind == "lamp" || kind == "beacon") 1.0 else lightScale * carBoost
+    /** Whether a kind of street model is switched on (Settings > 3D street furniture). */
+    private fun furnShown(kind: String) = when (kind) {
+        "lamp" -> lampsOn
+        "beacon" -> true   // (its own switch: see [mirrorBeacons])
+        else -> furnitureOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)
+    }
+    /** One kind passed on as it should show now: none while it's switched off (they stayed on the map before, whatever the switch said). */
+    private fun pushFurn(m: NavMirror, kind: String) {
+        val pts = mirFurn[kind] ?: return
+        try { m.furniture(kind, if (furnShown(kind)) pts else DoubleArray(0), furnK(kind)) } catch (e: Throwable) { }
+    }
+    private fun pushAllFurn() { val m = mirror ?: return; for (kind in mirFurn.keys.toList()) pushFurn(m, kind) }
     /** The 3D street models' points (latitude, longitude, bearing), kept and passed on. */
     private fun mirrorFurn(kind: String, fc: FeatureCollection) {
         val feats = fc.features() ?: emptyList()
@@ -7371,8 +7385,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             pts = DoubleArray(keep.size * 3).also { a -> for ((k, i) in keep.withIndex()) System.arraycopy(pts, i * 3, a, k * 3, 3) }
         }
         mirFurn[kind] = pts
-        val m = mirror ?: return
-        try { m.furniture(kind, pts, furnK(kind)) } catch (e: Throwable) { }
+        pushFurn(mirror ?: return, kind)
     }
     /** The 3D beacons for the second map: a pole on each kerb, as [beaconModels] (none while the 3D beacons are off). */
     private fun mirrorBeacons() {

@@ -152,6 +152,10 @@ object OsmStyle {
                 JSONObject().put("line-color", r.fill).put("line-width", scaled(r.k, 6 to 0.6, 10 to 1.2, 12 to 2.4, 14 to 4.6, 16 to 9.5, 18 to 19.0, 20 to 45.0)).apply { if (path) put("line-dasharray", arr(1.5, 1.2)) },
                 filt, if (path) null else round, r.z))
         }
+        // the borders between countries (not the ones out at sea), fading away close in
+        L.put(layer("border", "line", "boundary", JSONObject().put("line-color", p.sub).put("line-opacity", lin(8 to 0.75, 12 to 0.35))
+            .put("line-width", lin(1 to 0.6, 5 to 1.2, 10 to 2.0)).put("line-dasharray", arr(4, 2)),
+            arr("all", arr("==", get("admin_level"), 2), arr("!=", get("maritime"), 1)), round))
         // buildings: flat footprints (kept for when 3D buildings are turned off), solid 3D blocks from close in, day and night
         L.put(layer("building", "fill", "building", JSONObject().put("fill-color", p.bld).put("fill-opacity", lin(13 to 0.0, 14 to 1.0)), minz = 13))
         // (buildings with no mapped height come from the tiles as a flat 5 m, and 2-storey ones as 6 m: both drawn at 9 m, as most
@@ -207,6 +211,8 @@ object OsmStyle {
         place("place-town", arrayOf("town"), lin(7 to 12, 13 to 18), bold, 7, 15, p.text, false)
         place("place-village", arrayOf("village", "suburb"), lin(10 to 11, 15 to 16), reg, 10, 17, p.text, true)
         place("place-small", arrayOf("hamlet", "neighbourhood", "quarter"), lin(12 to 10, 17 to 14), reg, 12, 18, p.sub, true)
+        // (last, so a country's name wins over its cities' where there is only room for one)
+        place("place-country", arrayOf("country"), lin(1 to 10, 6 to 17), bold, 1, 7, p.text, true)
         val src = JSONObject().put("type", "vector").put("url", "https://$HOST/planet")
         return JSONObject().put("version", 8).put("name", if (!dark) "Horizon OSM day" else if (dusk) "Horizon OSM dusk" else "Horizon OSM dark")
             .put("sprite", "https://$HOST/sprites/ofm_f384/ofm")

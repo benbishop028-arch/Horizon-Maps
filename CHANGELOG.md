@@ -57,6 +57,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Saved places on an upright screen: slide the Home and Work row to the left to reach your other saved places and routes
 - Report button: a clearer warning triangle in place of the old sign
 - Settings: the map is ready straight away when you close the settings, instead of taking a second or two to load
+- Smoother in cities: the map does much less work around landmarks, on every frame and while they download
+- Zoomed far out: at night the land is lighter and the sea darker, and country names and borders now show
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -90,6 +92,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Road numbers on the route: badges such as A33, and road names, are no longer hidden under the green lane, the white turn arrow or the bend markings
 - Your location when you come back to the app: after a while in the background, the map finds where you are now instead of staying where you last had it open
 - Green lane before a turn: it's now the same width as the route line, and its glow stays much closer to its lane
+- 3D landmarks are back: hundreds of well-known buildings, such as the Palace of Westminster and the Shard, had gone missing from the map. An ordinary building now also stays in place until its landmark has downloaded, so there are no more empty plots
+- 3D landmarks switch: turning it off now removes the landmarks and their badges and brings the ordinary buildings back
+- Street lamps and 3D traffic lights switches: turning them off now takes them off the map straight away
+- Your arrow zoomed far out: it no longer stretches or shoots up into a tall beam
 
 ## 1.0.1202 — 7 Dec 2026
 
