@@ -65,6 +65,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - More map settings corrected: water and parks now follow the colour theme and your Custom colours, Hill shading no longer covers the route on satellite, Car parks is remembered when the app starts, petrol stations and chargers show from further out, and the switches for 3D landmarks, Trees in parks and 3D street lamps show correctly on less powerful devices.
 - Settings that did nothing: removed Fast map drawing, Soft rounded buildings and the Night brightness slider in the custom theme, and took old entries out of the settings search
 - Old answers coming back: clearing the search box, picking another destination, ending a route while it was rerouting or closing a nearby list no longer lets a slow, older answer pop up afterwards
+- Offline area downloads: a busy server is asked again instead of leaving part of a big area out, which could leave a broken map
 
 ## 1.0.1202 — 7 Dec 2026
 

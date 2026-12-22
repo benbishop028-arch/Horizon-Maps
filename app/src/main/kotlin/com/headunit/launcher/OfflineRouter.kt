@@ -152,8 +152,19 @@ object OfflineRouter {
 
     /** Fetches one file of the pack. Returns false if the server does not have it. A file already here with the same size is kept, so an interrupted download can be repeated cheaply. */
     private fun fetch(d: File, base: String, name: String, progress: (String) -> Unit): Boolean {
-        val c = URL("$base/$name").openConnection() as HttpURLConnection
+        var c = URL("$base/$name").openConnection() as HttpURLConnection
         c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
+        // (a busy server is not the same as a file it doesn't have: taken that way, a big area's last pieces were left out and it was
+        // joined short, a broken map. It's asked again twice, then the download stops with an error and can be repeated)
+        var tries = 0
+        while (c.responseCode == 429 || c.responseCode >= 500) {
+            val code = c.responseCode
+            c.disconnect()
+            if (++tries > 2) throw java.io.IOException("$name: server busy ($code)")
+            Thread.sleep(3000L * tries)
+            c = URL("$base/$name").openConnection() as HttpURLConnection
+            c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
+        }
         if (c.responseCode !in 200..299) { c.disconnect(); return false }
         val total = c.contentLengthLong
         val dst = File(d, name)
@@ -174,7 +185,8 @@ object OfflineRouter {
                 }
             }
         }
-        dst.delete(); tmp.renameTo(dst)
+        dst.delete()
+        if (!tmp.renameTo(dst)) throw java.io.IOException("$name: could not be saved")
         return true
     }
 
