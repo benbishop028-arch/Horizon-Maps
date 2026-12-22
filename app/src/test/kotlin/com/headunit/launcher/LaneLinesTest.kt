@@ -108,16 +108,43 @@ class LaneLinesTest {
         val a = LaneShapes.Way(1, "motorway", 3, true, all.copyOfRange(0, 22))
         val b = LaneShapes.Way(2, "motorway", 4, true, all.copyOfRange(20, 42))
         val p = LaneShapes.pieces(listOf(a, b), true).filter { it.alpha == 1.0 }
-        // the 3-lane road, 8 steps getting wider, then the rest of the 4-lane road (not counting the faded loose ends)
-        assertEquals(10, p.size)
+        // the 3-lane road, then the 4-lane road growing out of it in one piece (not counting the faded loose ends)
+        assertEquals(2, p.size)
         val w3 = lines(LaneShapes.linesFor("motorway", 3, true, true)).width
         val w4 = lines(LaneShapes.linesFor("motorway", 4, true, true)).width
-        val steps = p.filter { it.width > w3 + 1e-6 && it.width < w4 - 1e-6 }
-        assertEquals(8, steps.size)
-        assertTrue(steps.zipWithNext().all { (x, y) -> y.width > x.width })
-        assertEquals(80.0, steps.sumOf { LaneShapes.length(it.pts) }, 1.0)
-        // every step has the 4-lane road's count of lines
-        assertTrue(steps.all { it.lines.size == 5 })
+        val sh = LaneShapes.shape(p.single { it.atStart != null })
+        val w = sh.at.indices.map { sh.right[it] - sh.left[it] }
+        assertEquals(w3, w.first(), 1e-6); assertEquals(w4, w.last(), 1e-6)
+        // smoothly wider: never narrower again, and never by more than 35 cm from one point to the next
+        assertTrue(w.zipWithNext().all { (x, y) -> y >= x - 1e-9 && y - x < 0.35 })
+        assertEquals(w4, w[sh.at.indexOfFirst { it >= 79.9 }], 1e-6)
+        // every line starts just where the 3-lane road's stopped, and the 4-lane road's count of lines
+        assertEquals(5, sh.lines.size)
+        val l3 = lines(LaneShapes.linesFor("motorway", 3, true, true)).all()
+        assertTrue(sh.lines.all { l -> l3.any { Math.abs(it - l.first()) < 1e-6 } })
+    }
+
+    @Test
+    fun aNewLanesLineStartsClearOfTheEdge() {
+        val all = north(51.4, 21, 20.0)
+        val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "motorway", 2, true, all.copyOfRange(0, 22)), LaneShapes.Way(2, "motorway", 3, true, all.copyOfRange(20, 42))), true)
+        val f = org.json.JSONObject(LaneShapes.geoJson(p.filter { it.atStart != null }, 51.4)).getJSONArray("features")
+        fun of(k: String) = (0 until f.length()).map { f.getJSONObject(it) }.single { it.getJSONObject("properties").getString("k") == k }.getJSONObject("geometry").getJSONArray("coordinates")
+        val divs = of("d")
+        // the old line carries on from the very start; the new one begins part of the way along
+        val from = (0 until divs.length()).map { (divs.getJSONArray(it).getJSONArray(0).getDouble(1) - all[21]) * 110_540.0 }.sorted()
+        assertEquals(2, from.size); assertEquals(0.0, from[0], 0.1); assertTrue("starts at ${from[1]}", from[1] in 15.0..50.0)
+    }
+
+    @Test
+    fun aBendIsASmoothCurveThroughItsPoints() {
+        // a gentle bend mapped as straight pieces 40 m long, turning 8 degrees at each point
+        val p = DoubleArray(16); var x = 0.0; var y = 0.0; var h = 0.0
+        for (i in 0 until 8) { p[2 * i] = x / (111_320.0 * Math.cos(Math.toRadians(51.0))); p[2 * i + 1] = 51.0 + y / 110_540.0; x += 40 * Math.sin(h); y += 40 * Math.cos(h); h += Math.toRadians(8.0) }
+        val s = LaneShapes.smooth(p)
+        for (i in 0 until 8) assertTrue((0 until s.size / 2).any { s[2 * it] == p[2 * i] && s[2 * it + 1] == p[2 * i + 1] })
+        fun head(i: Int) = Math.toDegrees(Math.atan2((s[2 * i + 2] - s[2 * i]) * 111_320.0 * Math.cos(Math.toRadians(51.0)), (s[2 * i + 3] - s[2 * i + 1]) * 110_540.0))
+        for (i in 1 until s.size / 2 - 1) assertTrue("${head(i) - head(i - 1)}", Math.abs(head(i) - head(i - 1)) < 4.0)
     }
 
     @Test
@@ -128,8 +155,9 @@ class LaneLinesTest {
         val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "motorway", 3, true, main), LaneShapes.Way(2, "motorway_link", null, true, link)), true)
         val slip = p.filter { it.link }
         val full = lines(LaneShapes.linesFor("motorway_link", null, true, true)).width
-        assertTrue(slip.minOf { it.width } < full * 0.3)
-        assertEquals(full, slip.maxOf { it.width }, 1e-9)
+        val w = LaneShapes.shape(slip.single { it.alpha == 1.0 }).let { sh -> sh.at.indices.map { sh.right[it] - sh.left[it] } }
+        assertTrue(w.first() < full * 0.3)
+        assertEquals(full, w.max(), 1e-9)
     }
 
     @Test
@@ -266,12 +294,12 @@ class LaneLinesTest {
     }
 
     @Test fun roundaboutsGetLanesAndCrossingsAreSaved() {
-        val ring = east(-0.5, 5, 10.0)
+        val ring = east(-0.5, 12, 10.0)
         // (a roundabout on its own: no lanes; one a slip road comes off: its lanes)
-        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "residential", null, true, ring, round = true)), true).isEmpty())
+        assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "primary", 2, true, ring, round = true)), true).isEmpty())
         val slip = LaneShapes.Way(2, "motorway_link", null, true, doubleArrayOf(-0.5, 50.999, ring[0], ring[1]))
-        val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "residential", null, true, ring, round = true), slip), true)
-        assertTrue(p.size >= 2)
+        val p = LaneShapes.pieces(listOf(LaneShapes.Way(1, "primary", 2, true, ring, round = true), slip), true)
+        assertTrue(p.any { it.link }); assertTrue(p.any { !it.link && it.lines.size == 3 })
         val back = LaneShapes.load(LaneShapes.save(listOf(LaneShapes.Way(-4, "_giveway", null, false, doubleArrayOf(-0.5, 51.0), ref = "forward"))))[0]
         assertTrue(back.point); assertEquals("forward", back.ref)
     }
