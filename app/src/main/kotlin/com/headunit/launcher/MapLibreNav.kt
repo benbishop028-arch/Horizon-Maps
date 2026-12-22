@@ -76,6 +76,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             // (your arrow is moved every frame: drawn the same frame it's set, so it never trails the camera)
             style.addSource(GeoJsonSource("nav-me", GeoJsonOptions().withSynchronousUpdate(true)))
             val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
+            roadTop = under
             fun low(l: Layer) { if (under != null) style.addLayerBelow(l, under) else style.addLayer(l) }
             low(LineLayer("nav-alts-line", "nav-alts").withProperties(
                 PropertyFactory.lineColor(altCol), PropertyFactory.lineOpacity(0.85f),
@@ -199,6 +200,9 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         try { style.addImage(id, bmp); ovImgsIn += id } catch (e: Throwable) { }
     }
 
+    /** The layer everything painted on the road goes just under: our 3D buildings, or else the map's first label (set in [install]). */
+    private var roadTop: String? = null
+
     /** (Re)builds the copied layers on this style: the old ones out, the sources and pictures they need in, then each layer in order. */
     private fun installOverlays() {
         val style = st ?: return
@@ -211,6 +215,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             // (under the route: just under its lowest line; the rest over the route, under the destination, lane sign and your arrow)
             val lowAnchor = listOf("nav-alts-line", "nav-track-line", "nav-route-glow").firstOrNull { style.getLayer(it) != null }
             val highAnchor = if (style.getLayer("nav-dest-dot") != null) "nav-dest-dot" else null
+            // (painted on the road: just over the route line, but under the map's road numbers and names, which the green lane covered)
+            val roadAnchor = roadTop?.takeIf { style.getLayer(it) != null } ?: highAnchor
             var bad = 0
             for (i in 0 until arr.length()) {
                 val j = arr.getJSONObject(i)
@@ -226,7 +232,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 val l = MapLibreLayers.fromJson(j, ovK, ovShift)
                 if (l == null) { bad++; continue }
                 try {
-                    val anchor = if (j.optBoolean("_low")) lowAnchor else highAnchor
+                    val anchor = if (j.optBoolean("_low")) lowAnchor else if (paintedOnRoad(l.id)) roadAnchor else highAnchor
                     if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
                     ovAdded += l.id
                 } catch (e: Throwable) { bad++ }

@@ -15,4 +15,9 @@ class MirrorOrderTest {
         assertTrue(o.indexOf("dl-flow") < o.indexOf("dl-turn-line"))
         assertTrue(o.indexOf("dl-turn-line") < o.indexOf("dl-turn-head"))
     }
+
+    @Test fun `the green lane and turn arrow are under road numbers, signs are not`() {
+        for (id in listOf("dl-lane-glow", "dl-lane-green", "dl-turn-line", "dl-turn-head", "dl-flow-line")) assertTrue(id, paintedOnRoad(id))
+        for (id in listOf("dl-giveway", "dl-stop", "dl-signals", "dl-lim", "dl-lanes-on", "dl-lanesign-l", "dl-hazards")) assertTrue(id, !paintedOnRoad(id))
+    }
 }

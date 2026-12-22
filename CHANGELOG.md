@@ -80,6 +80,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Car parks on small car screens: near the end of a trip, short Android Auto screens now show as many car parks as fit, instead of hiding them all (thanks to Dotancom, #618)
 - Speed limit change sign: the round sign on the route where the limit changes is back, also on routes that come without speed limits, such as offline ones. The limits ahead come from your downloaded area or OpenStreetMap. Settings > Alerts > Upcoming speed limits turns it on and off (thanks to SonicBjork, #702)
 - Route line in the right lane: the blue line now moves into the lane you need before a turn on every trip. It stayed in the middle of the road if you had turned round or changed direction shortly before
+- Road numbers on the route: badges such as A33, and road names, are no longer hidden under the green lane, the white turn arrow or the bend markings
 
 ## 1.0.1202 — 7 Dec 2026
 

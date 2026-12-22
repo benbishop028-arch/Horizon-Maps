@@ -7578,3 +7578,7 @@ internal fun mirrorOrder(turn: List<Boolean>, symbol: List<Boolean>): List<Int> 
     val all = turn.indices
     return all.filter { !turn[it] && !symbol[it] } + all.filter { turn[it] } + all.filter { !turn[it] && symbol[it] }
 }
+
+/** Whether one of the map's own layers is painted on the road along the route (the green lane, the turn arrow, bends, tunnels, the moving light): these go under road numbers and names. */
+internal fun paintedOnRoad(id: String): Boolean =
+    id.startsWith("dl-turn") || id == "dl-lane-glow" || id == "dl-lane-green" || id == "dl-flow-line" || id == "dl-tunnel-dash" || id == "dl-bend-line"
