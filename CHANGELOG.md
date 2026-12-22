@@ -64,6 +64,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Map settings work again: map colour themes (including Car lighting and Custom colours), Moonlight and Moon strength, Shadows, Sun in its real place, Night sky, the weather haze and fog, 3D buildings, landmarks and trees, Footpaths, Live traffic, Light traffic in green, Only show traffic on your route, Alternative route line colour, Route ribbon, Rain radar, and Petrol stations and Chargers on the map all change the map again. Hill shading now works too.
 - More map settings corrected: water and parks now follow the colour theme and your Custom colours, Hill shading no longer covers the route on satellite, Car parks is remembered when the app starts, petrol stations and chargers show from further out, and the switches for 3D landmarks, Trees in parks and 3D street lamps show correctly on less powerful devices.
 - Settings that did nothing: removed Fast map drawing, Soft rounded buildings and the Night brightness slider in the custom theme, and took old entries out of the settings search
+- Old answers coming back: clearing the search box, picking another destination, ending a route while it was rerouting or closing a nearby list no longer lets a slow, older answer pop up afterwards
 
 ## 1.0.1202 — 7 Dec 2026
 

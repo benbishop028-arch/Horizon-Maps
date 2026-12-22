@@ -703,7 +703,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             } }
             // (Plus, where every search is paid for: TomTom first, and Mapbox only if TomTom found fewer than 4, so most searches cost one call, not two)
             val mbFirst = if (hasMapbox && !Plus.offered) askMapbox() else null
-            val tt = try { TomTomRest.geocode(apiKey, country, q, near) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) { mbFirst?.cancel(true); throw e }; null }
+            val tt = try { TomTomRest.geocode(apiKey, country, q, near, typed) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) { mbFirst?.cancel(true); throw e }; null }
             // TomTom refused the search (a key without the Search API, the daily limit): said once a session, as the results
             // otherwise just look thin
             TomTomRest.lastSearchError?.let { err -> if (!ttSearchWarned) { ttSearchWarned = true; scope.launch { toast(L.t("TomTom search didn't work: {0}", err.take(160)), 8000) } } }
@@ -1166,7 +1166,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Plays a sample alert (chime, banner and voice) so the sound can be checked. */
     fun testAlert() {
         chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
-        raiseAlert("camera", "Test alert: speed camera ahead")
+        raiseAlert("camera", L.t("Speed camera ahead"))
         speak(L.t("Speed camera ahead"), true)
     }
 
@@ -2914,9 +2914,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun search(q: String, typed: Boolean = false) {
         val gen = ++searchGen
+        // (stopped before anything else: with the box just cleared, a search still running put its results back up)
+        searchJob?.cancel()
         if (q.length < 2) { results = emptyList(); return }
         val near = fix?.pos ?: map.center()
-        searchJob?.cancel()
         searchJob = scope.launch {
             // with signal it always searches online (TomTom, Mapbox, or OpenStreetMap with neither); with none, the downloaded names
             if (!online()) {
@@ -2942,7 +2943,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // the online search and the saved / downloaded places run at the same time, and their results are merged
             val localJob = async { offlineMatches(q, near) }
             val pcJob = postcodeJob(q)
-            val first = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, gen = gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+            val first = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, typed, gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             // (the first answer is shown at once when the search is about to be asked again everywhere: that second round used to
             // hold the whole list back, on a voice search in Taiwan it took over five seconds, #584)
             if (first != null && first.isNotEmpty() && widenWanted(first, q, typed)) results = rankResults(q, near, first, emptyList())
@@ -3519,7 +3520,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val here = fix?.pos ?: map.center()
         val tracks = kind.startsWith("tracks")
         val folder = kind.substringAfter(':', "").takeIf { kind.contains(':') }
-        nearbyKind = kind; nearbyBusy = true; nearby = emptyList()
+        nearbyGen++; nearbyKind = kind; nearbyBusy = true; nearby = emptyList()
         scope.launch {
             val list = withContext(Dispatchers.IO) {
                 try {
@@ -3778,6 +3779,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** A voice assistant has just sent a destination: the route planned for it next is held for a tap. */
     fun voiceAsked() { voiceAskedAt = android.os.SystemClock.elapsedRealtime() }
 
+    /** Counts the routes planned: a slower, older plan (or reroute) that comes back after a newer one is dropped. */
+    @Volatile private var planGen = 0L
+
     fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false) {
         // (a re-plan of the same trip keeps what it was; a new destination is held only when it came from an assistant a moment ago)
         if (!keepVia) { voiceHold = voiceAskedAt > 0L && android.os.SystemClock.elapsedRealtime() - voiceAskedAt < 60_000L && !startNow; voiceAskedAt = 0L }
@@ -3798,6 +3802,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val from = fix?.pos ?: map.center() ?: return
         if (fix == null) toast(L.t("No GPS fix yet: routing from the map centre. Use the demo drive to simulate."), 5000)
         busy = true
+        // (a second destination picked while the first is still being planned: only the newest is shown, whichever answer comes last)
+        val plan = ++planGen
         scope.launch {
             try {
                 val departMs = if (departInMin > 0) System.currentTimeMillis() + departInMin * 60_000L else 0L
@@ -3822,6 +3828,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) { usedOffline = true; offlineRoutes(from, target, routeVia()) } else throw e
                     }
                 }
+                if (plan != planGen) return@launch
                 if (rs.isEmpty()) throw IllegalStateException("No route found")
                 val t2 = android.os.SystemClock.elapsedRealtime()
                 lastPlanTiming = String.format(java.util.Locale.US, "street %.1f s, routes %.1f s%s", (t1 - t0) / 1000.0, (t2 - t1) / 1000.0, if (to.onStreet) " (entrance given)" else "")
@@ -3829,6 +3836,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val myMode = prefs.s(PreferenceKeys.MY_ROUTES, "offer")
                 val mineRs = if (usedOffline || keepVia || fromTrack || via.isNotEmpty() || myMode == "off") emptyList()
                     else withContext(Dispatchers.IO) { myRoutesFor(from, target, departMs) }
+                if (plan != planGen) return@launch
                 val rsAll = if (mineRs.isEmpty()) rs else mineRs + rs.take(if (mineRs.size >= 2) 1 else 2)
                 rs = rsAll
                 shortRoute = usedOffline && OfflineRouter.endsShort
@@ -3866,6 +3874,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 previewing = true
                 val allPts = rs.take(3).flatMap { r -> r.pts.filterIndexed { i, _ -> i % 8 == 0 } + r.pts.last() }
                 delay(350)
+                if (plan != planGen) return@launch
                 // a short fly-through along the new route first (not when stops change mid-drive)
                 // (on long routes the fly-through has to load map tiles all along the way, which made the start of a trip stutter;
                 // those go straight to the overview)
@@ -3878,6 +3887,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // (and Settings › My routes › Start on it: straight onto your own route)
                 if (startNow || (mineRs.isNotEmpty() && myMode == "start")) beginNavigation()
             } catch (e: Exception) {
+                if (plan != planGen) return@launch
                 val m = e.message ?: ""
                 if (m.contains("signal")) {
                     // the phone says it's connected, but the route services couldn't be reached (a weak signal out in the country,
@@ -3887,7 +3897,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         else L.t("No signal: this route will start by itself as soon as there is a connection"), 6000)
                     if (waitingFor !== to) waitForSignal(to, departInMin, keepVia)
                 } else toast(L.t("Route failed: {0}", m), 6000)
-            } finally { busy = false }
+            } finally { if (plan == planGen) busy = false }
         }
     }
 
@@ -4154,6 +4164,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (System.currentTimeMillis() - lastReroute < 4000) return
         lastReroute = System.currentTimeMillis()
         rerouting = true
+        val plan = planGen
+        // (the trip ended, or was planned again, while the new route was being fetched: it must not bring the old trip back)
+        fun over() = plan != planGen || dest?.pos != d.pos
         syncRoutePrefs(fix?.pos, d.pos); faster = null
         // the new route's alternatives are looked for half a minute after it's found, not the usual couple of minutes
         lastFasterCheck = System.currentTimeMillis() - 90_000L
@@ -4166,6 +4179,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             var err: String? = null
             try {
                 for (attempt in 1..3) {
+                    if (over()) return@launch
                     val f = fix ?: break
                     try {
                         val hd = if (f.speed > 2.0) f.heading else -1.0
@@ -4186,6 +4200,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                                 res
                             }
                         } else fetchReroute(f.pos, d.pos, routeVia(), hd)
+                        if (over()) return@launch
                         if (rs.isNotEmpty()) shortRoute = offlineNow && OfflineRouter.endsShort
                         if (rs.isNotEmpty()) {
                             // #287: the new route starts at the car, so its local progress must be added to the trip already completed.
@@ -4198,7 +4213,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             } finally { rerouting = false; lastReroute = System.currentTimeMillis() }
             // it keeps trying on its own while you are still off the route, so this is only a heads-up
-            if (err != null) toast(if (err.contains("signal")) L.t("Rerouting: weak signal, still trying…") + NetHealth.clockHint() else L.t("Reroute failed ({0}), trying again…", err), 3500)
+            if (err != null && !over()) toast(if (err.contains("signal")) L.t("Rerouting: weak signal, still trying…") + NetHealth.clockHint() else L.t("Reroute failed ({0}), trying again…", err), 3500)
         }
     }
 
@@ -4816,7 +4831,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun clearNearby(back: Boolean = false) {
         val refollow = back && nearbyFitted && nearbyWasFollowing && route == null
         nearbyFitWanted = false; nearbyFitted = false; nearbySel = -1
-        nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false
+        nearbyGen++; nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false
         if (refollow) try { recenter() } catch (e: Exception) { }
     }
 
@@ -4905,6 +4920,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (Fuel Finder has no E85 prices, and its station list would show every station rather than ones selling it)
         val fuelLive = kind == "fuel" && FuelFinder.configured(prefs) && fuelType != "E85" && fuelType != "LPG"
         nearbyKind = kind; nearbyBusy = true; nearbySel = -1; nearbyFitWanted = false; nearby = emptyList()
+        // (closed, or another kind asked for, before the answer came: it is dropped)
+        val asked = ++nearbyGen
         // (the map zooms out to the places once they're found: not while picking the best stop on its own)
         nearbyFitWanted = !pickBest && !isCar
         scope.launch {
@@ -5028,6 +5045,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     } else Overpass.nearby(kind, centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                 }
                 val found = kotlinx.coroutines.withTimeoutOrNull(30_000L) { work.await() }
+                if (asked != nearbyGen) { work.cancel(); return@launch }
                 val list = if (kind == "charging") found?.let { filterChargers(it) }
                     else if (mwOnly) found?.filter { !notServices.containsMatchIn(it.place.name) && !notServices.containsMatchIn(it.extra) }
                     else found
@@ -5044,10 +5062,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 nearby = sortNearby(list).take(15)
                 if (kind == "charging") fillChargerAvailability()
                 if (nearby.isEmpty()) toast(L.t(if (alongRoute) "Nothing found along the route ahead" else "Nothing found nearby"), 3000)
-            } catch (e: Exception) { toast(searchFailText(e), 4500) }
-            finally { nearbyBusy = false }
+            } catch (e: Exception) { if (asked == nearbyGen) toast(searchFailText(e), 4500) }
+            finally { if (asked == nearbyGen || nearbyKind == null) nearbyBusy = false }
         }
     }
+    @Volatile private var nearbyGen = 0L
 
     /** Places along the route ahead from Mapbox: its category search round a point every 8 km or so (at most 5, asked together). */
     private suspend fun mapboxAlong(kind: String, line: List<LL>, offM: Double = 0.0): List<Nearby> {

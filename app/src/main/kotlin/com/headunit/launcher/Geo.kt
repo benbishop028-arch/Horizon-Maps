@@ -351,14 +351,15 @@ object TomTomRest {
         else -> com.headunit.launcher.L.locale.toLanguageTag()
     }
 
-    fun geocode(key: String, country: String, q: String, near: LL?): List<Place> {
+    /** [typed]: searched while typing, when OpenStreetMap's Nominatim isn't asked (its rules don't allow that). */
+    fun geocode(key: String, country: String, q: String, near: LL?, typed: Boolean = false): List<Place> {
         val lang = searchLang()
-        val first = geocodeIn(key, country, q, near, lang)
+        val first = geocodeIn(key, country, q, near, lang, typed)
         // (a language TomTom turned down, or nothing found: once more in English, as it always was)
-        return if (lang != "en-GB" && first.isEmpty()) geocodeIn(key, country, q, near, "en-GB") else first
+        return if (lang != "en-GB" && first.isEmpty()) geocodeIn(key, country, q, near, "en-GB", typed) else first
     }
 
-    private fun geocodeIn(key: String, country: String, q: String, near: LL?, lang: String): List<Place> {
+    private fun geocodeIn(key: String, country: String, q: String, near: LL?, lang: String, typed: Boolean): List<Place> {
         val k = URLEncoder.encode(key, "UTF-8")
         val enc = URLEncoder.encode(q, "UTF-8").replace("+", "%20")
         val cc = country.trim().uppercase()
@@ -393,7 +394,8 @@ object TomTomRest {
             parsePlaces(JSONObject(get(url)).optJSONArray("results") ?: JSONArray(), q, out)
         } catch (e: Exception) { }
         // 3. Nominatim
-        if (out.size < 8) try {
+        if (out.size < 8 && !typed) try {
+            OsmSearch.nominatimTurn()
             var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&q=$enc"
             if (near != null) url += "&viewbox=${near.lon - 0.5},${near.lat + 0.35},${near.lon + 0.5},${near.lat - 0.35}"
             if (cc.isNotEmpty()) url += "&countrycodes=${cc.lowercase()}"
@@ -1110,11 +1112,7 @@ object OsmSearch {
             }
         } catch (e: Exception) { refused(e) }
         if (out.size < 5 && !typed) try {
-            synchronized(this) {
-                val wait = lastNominatim + 1100L - System.currentTimeMillis()
-                if (wait > 0) Thread.sleep(wait)
-                lastNominatim = System.currentTimeMillis()
-            }
+            nominatimTurn()
             var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&q=$enc"
             if (near != null) url += "&viewbox=${near.lon - 0.5},${near.lat + 0.35},${near.lon + 0.5},${near.lat - 0.35}"
             if (cc.isNotEmpty()) url += "&countrycodes=${cc.lowercase()}"
@@ -1130,6 +1128,13 @@ object OsmSearch {
         // neither could be reached: say so (the caller shows the saved and downloaded places instead)
         if (!anyOk) throw IOException("no signal")
         return out
+    }
+
+    /** Waits for its turn: Nominatim allows one request a second. Background threads only. */
+    fun nominatimTurn() = synchronized(this) {
+        val wait = lastNominatim + 1100L - System.currentTimeMillis()
+        if (wait > 0) Thread.sleep(wait)
+        lastNominatim = System.currentTimeMillis()
     }
 
     private fun refused(e: Exception) {
