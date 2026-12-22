@@ -2797,16 +2797,18 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
 private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: FocusRequester, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {},
     typing: Boolean = false, onEnter: () -> Unit = {}, onExit: () -> Unit = {},
     foldOpen: Boolean? = null, onFold: (() -> Unit)? = null,
-    /** Horizon: 1 the search line of a card (nothing drawn behind it), 2 a bar of its own colour inside the bottom card. */
+    /** Horizon: a bar of its own colour inside a card: 1 the card at the top (with the weather in it), 2 the bottom one. */
     dock: Int = 0) { TextSides {
     val c = LocalVw.current
     // (Horizon: a rounded rectangle rather than a pill, with a square mic button)
-    val shape = if (dock == 2) RoundedCornerShape(22.dp) else if (c.rich) RoundedCornerShape(18.dp) else RoundedCornerShape(30.dp)
-    val back = when (dock) { 1 -> Color.Transparent; 2 -> c.tile; else -> c.surface }
+    val shape = if (dock != 0) RoundedCornerShape(22.dp) else if (c.rich) RoundedCornerShape(18.dp) else RoundedCornerShape(30.dp)
+    val back = if (dock != 0) c.tile else c.surface
     val taps = remember { MutableInteractionSource() }
     val entered by androidx.compose.runtime.rememberUpdatedState(onEnter)
     LaunchedEffect(taps) { taps.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Release) entered() } }
-    Box(Modifier.fillMaxWidth().height(60.dp).then(if (dock == 0) Modifier.panel(10.dp, shape, c.surface) else Modifier.clip(shape))) {
+    Box(Modifier.fillMaxWidth().height(60.dp).then(if (dock == 0) Modifier.panel(10.dp, shape, c.surface) else Modifier.clip(shape))
+        // (see-through cards: the bar's fill hardly shows on them, so it has a thin edge)
+        .then(if (dock != 0 && c.surface.alpha < 0.98f) Modifier.border(1.dp, c.line, shape) else Modifier)) {
         TextField(
             value = q, onValueChange = onQ, enabled = !locked, interactionSource = taps,
             placeholder = { Text(if (locked) L.t("Tap the mic to search while driving") else L.t("Where to?"), fontSize = if (locked) 15.sp else 18.sp) },
@@ -2832,7 +2834,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
                     }, contentAlignment = Alignment.Center) {
                         Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) L.t("Hide saved and recent") else L.t("Show saved and recent"), tint = c.sub, modifier = Modifier.size(26.dp))
                     }
-                    Box(Modifier.padding(end = 8.dp).size(if (dock != 0) 48.dp else 44.dp).clip(if (dock == 2) RoundedCornerShape(16.dp) else btnShape(c.rich, 44.dp)).background(c.accent).pressClick { voice() }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(end = 8.dp).size(if (dock != 0) 48.dp else 44.dp).clip(if (dock != 0) RoundedCornerShape(16.dp) else btnShape(c.rich, 44.dp)).background(c.accent).pressClick { voice() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Mic, L.t("Voice search"), tint = Color.White, modifier = Modifier.size(23.dp))
                     }
                 }

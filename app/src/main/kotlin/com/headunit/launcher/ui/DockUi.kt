@@ -495,7 +495,7 @@ internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () ->
             DockLine(Modifier.padding(horizontal = 12.dp))
             ImmResults(engine, q, flat = true, onPicked = onPicked)
         } else if (q.isEmpty() && engine.nearbyKind == null) {
-            if (find) Box(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) { FindRow(engine) }
+            if (find) Box(Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp)) { FindRow(engine) }
             if (engine.resume != null) Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)) { DockInside { ResumeCard(engine) } }
             AnimatedVisibility(open && !engine.cruising, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
                 Column {
