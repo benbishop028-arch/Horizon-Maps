@@ -193,7 +193,7 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     if (line) {
         val rest = c.tile
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.roundToPx() }
-        val me = remember(theme, px, c.dark) { shrinkSmooth(engine.map.locatorBitmap(), px).asImageBitmap() }
+        val me = remember(theme, px, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), px).asImageBitmap() }
         Canvas(modifier.height(28.dp)) {
             val th = 6.dp.toPx(); val y0 = (size.height - th) / 2f; val bw = size.width / bins
             val ends = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f))) }
@@ -217,7 +217,7 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
         return
     }
     val arrowPx = with(androidx.compose.ui.platform.LocalDensity.current) { (if (thin) 22.dp else 32.dp).roundToPx() }
-    val locator = remember(theme, arrowPx) { shrinkSmooth(engine.map.locatorBitmap(), arrowPx).asImageBitmap() }
+    val locator = remember(theme, arrowPx, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), arrowPx).asImageBitmap() }
     val dot = if (thin) 16.dp else 20.dp
     BoxWithConstraints(modifier.height(if (thin) 34.dp else 48.dp)) {
         val w = maxWidth

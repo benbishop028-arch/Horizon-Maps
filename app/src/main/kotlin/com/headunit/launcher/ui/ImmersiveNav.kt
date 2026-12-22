@@ -725,7 +725,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val dockUp = c.dock && !previewing && !(narrow && (altSheet || engine.arrival != null)) && !dockCovered
         if (dockUp) {
             val dflt = buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current) / 100f
-            val b = ((if (narrow) 62f else if (slimLand) 50f else 60f) / dflt * mainButtonScale).dp
+            val b = (dockButton(narrow, slimLand) / dflt * mainButtonScale).dp
             val hidden = engine.prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
             val reportOn = "report" !in hidden
             val doReport = { sheet = false; dockMore = false; quickReportOpen = !quickReportOpen }
@@ -757,9 +757,16 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val at = if (narrow && walking) (if (left) Alignment.CenterStart else Alignment.CenterEnd)
                 else if (narrow) (if (left) Alignment.BottomStart else Alignment.BottomEnd) else side(Alignment.TopEnd)
             val stackH = (b + 10.dp) * (items.size + demo.size) + 42.dp
+            // the compass, above all of them: on a wide screen at the top with the dock under it (beside the dock where there isn't the
+            // height), on an upright one over zoom
+            val compassOn = "compass" !in hidden
+            val compassH = if (compassOn) b + 10.dp else 0.dp
+            val downTo = if (hudOff || walking || speedTopPx <= 0) screenH else with(dens) { speedTopPx.toDp() }
+            val compassTop = !narrow && compassOn && 16.dp + compassH + (b + 8.dp) * items.size + 16.dp <= downTo
+            val dockTop = if (compassTop) 16.dp + compassH else 16.dp
             val stacked = demo.isNotEmpty() && if (narrow) walking || stackH <= with(dens) { (boxH - (turnBottomPx - boxTopPx).coerceAtLeast(0f) - tripPx).toDp() } - 20.dp
-                else stackH + 8.dp <= (if (hudOff || walking || speedTopPx <= 0) screenH else with(dens) { speedTopPx.toDp() })
-            val dockPlace = Modifier.align(at).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (narrow && !walking && tripPx > 0) tripH + 14.dp else 16.dp)
+                else stackH + (dockTop - 16.dp) + 8.dp <= downTo
+            val dockPlace = Modifier.align(at).padding(start = 16.dp, end = 16.dp, top = dockTop, bottom = if (narrow && !walking && tripPx > 0) tripH + 14.dp else 16.dp)
                 .onGloballyPositioned { report(2, it.boundsInParent()); buttonsWPx = it.size.width; railHPx = it.size.height }
             if (stacked) Column(dockPlace, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 DockBar(items = demo)
@@ -777,17 +784,24 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val zoomHalf = b * 0.86f
             val zoomH = zoomHalf * 2 + 1.dp
             val railH = with(dens) { railHPx.toDp() }
-            val speedTop = if (hudOff || walking || speedTopPx <= 0) screenH else with(dens) { speedTopPx.toDp() }
-            val under = !narrow && 16.dp + railH + 10.dp + zoomH + 8.dp <= speedTop
-            val fits = if (!narrow) under || !dockMore
-                else walking || railH + zoomH + 34.dp <= with(dens) { (boxH - (turnBottomPx - boxTopPx).coerceAtLeast(0f) - tripPx).toDp() }
+            val under = !narrow && dockTop + railH + 10.dp + zoomH + 8.dp <= downTo
+            val room = with(dens) { (boxH - (turnBottomPx - boxTopPx).coerceAtLeast(0f) - tripPx).toDp() }
+            val fits = if (!narrow) under || !dockMore else walking || railH + compassH + zoomH + 34.dp <= room
             // (nor over a list of places dropped down under the turn card)
-            if (railHPx > 0 && fits && !(narrow && engine.nearbyKind != null && !nearbySheet)) DockZoomAuto(engine, routing, zoomW, zoomHalf, when {
-                narrow && walking -> Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = railH + zoomH + 20.dp)
-                narrow -> Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = (if (tripPx > 0) tripH + 14.dp else 16.dp) + (if (items.isEmpty() || alone && !reportOn) 0.dp else railH + 10.dp))
-                under -> Modifier.align(at).padding(start = 16.dp, end = 16.dp, top = 26.dp + railH)
-                else -> Modifier.align(at).sides(end = with(dens) { buttonsWPx.toDp() } + 26.dp, top = 16.dp)
-            })
+            if (narrow) {
+                val listUp = engine.nearbyKind != null && !nearbySheet
+                if (railHPx > 0 && !listUp) DockCompassZoom(engine, routing, compassOn && (walking || railH + compassH + 24.dp <= room), fits, b, zoomW, zoomHalf,
+                    // (in the middle of the width the dock has, whichever side it's on)
+                    (if (walking) Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = railH + compassH + zoomH + 20.dp)
+                    else Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = (if (tripPx > 0) tripH + 14.dp else 16.dp) + (if (items.isEmpty() || alone && !reportOn) 0.dp else railH + 10.dp))).width(zoomW))
+            } else {
+                val beside = with(dens) { buttonsWPx.toDp() } + 26.dp
+                if (compassOn && railHPx > 0 && (compassTop || !dockMore)) Box(if (compassTop) Modifier.align(at).padding(start = 16.dp, end = 16.dp, top = 16.dp).width(b + 16.dp) else Modifier.align(at).sides(end = beside, top = 16.dp),
+                    contentAlignment = Alignment.Center) { DockCompass(engine, b) }
+                if (railHPx > 0 && fits) DockZoomAuto(engine, routing, zoomW, zoomHalf,
+                    if (under) Modifier.align(at).padding(start = 16.dp, end = 16.dp, top = dockTop + railH + 10.dp)
+                    else Modifier.align(at).sides(end = beside, top = if (compassOn && !compassTop) 16.dp + compassH else 16.dp))
+            }
         } else if (c.dock) androidx.compose.runtime.SideEffect { engine.setPanel(2, 0f, 0f, 0f, 0f); if (buttonsWPx != 0) buttonsWPx = 0; if (railHPx != 0) railHPx = 0 }
         // (tapping anywhere else closes More)
         if (dockUp && !narrow && dockMore) Box(Modifier.fillMaxSize().zIndex(6f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dockMore = false })
@@ -3823,7 +3837,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                                 .then(if (upright) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth() else Modifier.width(392.dp)).panel(10.dp, if (upright) Look.SheetShape else Look.CardShape, c.surface).padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
                                 Column {
                                     val mePx = with(LocalDensity.current) { 28.dp.roundToPx() }
-                                    val me = remember(mePx, engine.map.theme, c.dark) { shrinkSmooth(engine.map.locatorBitmap(), mePx).asImageBitmap() }
+                                    val me = remember(mePx, engine.map.theme, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), mePx).asImageBitmap() }
                                     Box(Modifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp).height(28.dp), contentAlignment = Alignment.CenterStart) {
                                         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.tile)) { Box(Modifier.fillMaxWidth(0.35f).fillMaxHeight().background(c.accent)) }
                                         Box(Modifier.fillMaxWidth(0.38f), contentAlignment = Alignment.CenterEnd) { androidx.compose.foundation.Image(me, null, Modifier.size(28.dp).graphicsLayer { rotationZ = 90f }) }
@@ -3887,12 +3901,13 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                         // the map buttons at Button size (phone and head unit; the car screen's buttons are Android Auto's own): the
                         // panel on the side away from the turn card, under the turn card on an upright screen, with Report under it
                         if (c.dock) {
-                            val b = ((if (upright) 62f else if (com.headunit.launcher.ScreenFit.landscapeShort(conf.screenHeightDp)) 50f else 60f) * railBtnPct / buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).dp
+                            val b = (dockButton(upright, com.headunit.launcher.ScreenFit.landscapeShort(conf.screenHeightDp)) * railBtnPct / buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).dp
                             val hid = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
                             Box(Modifier.align(if (upright) (if (speedAt == "left") Alignment.BottomEnd else Alignment.BottomStart) else if (mir) Alignment.TopStart else Alignment.TopEnd)
                                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (upright) tripTop else 0.dp)) {
                                 val z = @Composable { DockZoom(b + 16.dp, b * 0.86f) { } }
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if ("compass" !in hid) DockCompass(engine, b) { }
                                 if (upright) z()
                                 DockBar(items = buildList<@Composable () -> Unit> {
                                     if ("sound" !in hid) add { DockButton(soundIcon(engine.soundMode), "", b) { } }

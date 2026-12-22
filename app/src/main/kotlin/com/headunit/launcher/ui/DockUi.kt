@@ -71,6 +71,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -177,6 +180,41 @@ internal fun DockZoom(w: Dp, h: Dp, onZoom: (Double) -> Unit) {
         Box(Modifier.fillMaxWidth().height(h).pressClick { onZoom(1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, L.t("Zoom in"), tint = c.text, modifier = Modifier.size(28.dp)) }
         Box(Modifier.width(w * 0.5f).height(1.dp).background(c.line))
         Box(Modifier.fillMaxWidth().height(h).pressClick { onZoom(-1.0) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, L.t("Zoom out"), tint = c.text, modifier = Modifier.size(28.dp)) }
+    }
+}
+
+/** The size of the dock's buttons before Settings' own size: on an upright screen, a short wide one (a phone on its side), any other. */
+internal fun dockButton(upright: Boolean, short: Boolean): Float = if (upright) 57f else if (short) 47f else 55f
+
+/** The compass, above the other buttons: its red half points at real north; blue while north stays up. Tap for north up and back. */
+@Composable
+internal fun DockCompass(engine: NavEngine, size: Dp, onClick: () -> Unit = { engine.toggleNorthUp() }) {
+    val c = LocalVw.current
+    val on = engine.northUp
+    val say = L.t("Compass")
+    val tail = if (on) Color.White else c.sub
+    Box(Modifier.size(size).panel(10.dp, CircleShape, if (on) c.accent else c.surface).pressClick(onClick).semantics { contentDescription = say }, contentAlignment = Alignment.Center) {
+        // (its shape made once for the size; the bearing read only while drawing, so turning redraws just this)
+        Box(Modifier.size(size * 0.56f).drawWithCache {
+            val w = this.size.width; val h = this.size.height; val cx = w / 2f; val cy = h / 2f
+            val north = Path().apply { moveTo(cx, 0f); lineTo(cx + w * 0.24f, cy); lineTo(cx - w * 0.24f, cy); close() }
+            val south = Path().apply { moveTo(cx, h); lineTo(cx + w * 0.24f, cy); lineTo(cx - w * 0.24f, cy); close() }
+            onDrawBehind { rotate(-engine.compassDeg.toFloat()) { drawPath(south, tail); drawPath(north, DockRed) } }
+        })
+    }
+}
+
+/** On an upright screen: the compass with zoom under it. As zoom fades away the compass comes down to the dock. */
+@Composable
+internal fun DockCompassZoom(engine: NavEngine, routing: Boolean, compass: Boolean, zoom: Boolean, b: Dp, w: Dp, h: Dp, modifier: Modifier) {
+    val touches = engine.mapTouches
+    var up by remember { mutableStateOf(true) }
+    LaunchedEffect(routing, touches) { up = true; if (routing) { delay(5_000L); up = false } }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (compass) DockCompass(engine, b)
+        AnimatedVisibility(zoom && up, enter = fadeIn(tween(180)) + expandVertically(tween(220)), exit = fadeOut(tween(600)) + shrinkVertically(tween(700))) {
+            Box(Modifier.padding(top = if (compass) 10.dp else 0.dp)) { DockZoom(w, h) { engine.mapTouches++; engine.zoom(it) } }
+        }
     }
 }
 

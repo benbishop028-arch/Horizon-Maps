@@ -1,5 +1,7 @@
 package com.headunit.launcher
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -1275,6 +1277,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
 
 
+    /** [nightStyle] for the screens that draw [locatorBitmap] small: they redraw it when the map turns to its night or day look. */
+    var locatorNight by androidx.compose.runtime.mutableStateOf(true)
+        private set
+
     /**
      * Set by the engine: true when the night look is showing. Standard's light changes by itself (see setLightPreset); the app's
      * own layers have day and night colours (and lamps only at night), so they're put back with the new colours.
@@ -1282,7 +1288,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     var nightStyle = true
         set(v) {
             if (field == v) return
-            field = v
+            field = v; locatorNight = v
             main0.post { reinstall() }
         }
 

@@ -583,7 +583,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         val hidden = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",").filter { it.isNotBlank() }
         listOf("compass" to L.t("Compass"), "report" to L.t("Report"), "sound" to L.t("Sound (while navigating)"), "routes" to L.t("Other routes (while navigating)"),
             "clean" to L.t("Clean view (while navigating)"), "overview" to L.t("Overview (while navigating)"))// (Horizon theme: the others are always under its More button)
-            .filter { (id, _) -> !com.headunit.launcher.AppLook.dock || id == "report" || id == "sound" }.forEach { (id, name) ->
+            .filter { (id, _) -> !com.headunit.launcher.AppLook.dock || id == "compass" || id == "report" || id == "sound" }.forEach { (id, name) ->
             val on = id !in hidden
             val set = { v: Boolean -> prefs.put(PreferenceKeys.RAIL_HIDDEN, (if (v) hidden - id else (hidden + id).distinct()).joinToString(",").ifEmpty { "none" }) }
             SItem(name, onClick = { set(!on) }) { Switch(on, { set(it) }) }
