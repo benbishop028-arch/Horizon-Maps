@@ -9,7 +9,6 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 import java.util.zip.GZIPInputStream
 
 /**
@@ -33,7 +32,17 @@ object LandmarkStore {
     /** For the status line and the problem report. */
     @Volatile var status = ""
 
-    private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "landmark-net").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    // (what is close by first: the lists, then the full models near the map, then the light copies of the distant ones; of the same kind,
+    // the newest asked for first. In the order they were asked for, the landmark you were looking at waited behind a whole city's)
+    internal const val LIST = 0; internal const val NEAR = 1; internal const val DISTANT = 2
+    internal class Job(val rank: Int, val seq: Long, private val work: () -> Unit) : Runnable, Comparable<Job> {
+        override fun run() = work()
+        override fun compareTo(other: Job): Int = if (rank != other.rank) rank.compareTo(other.rank) else other.seq.compareTo(seq)
+    }
+    private val seq = java.util.concurrent.atomic.AtomicLong()
+    private val net = java.util.concurrent.ThreadPoolExecutor(3, 3, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.PriorityBlockingQueue<Runnable>()) { r ->
+        Thread(r, "landmark-net").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    private fun later(rank: Int, work: () -> Unit) = net.execute(Job(rank, seq.incrementAndGet(), work))
     private val tileDone = ConcurrentHashMap.newKeySet<String>()
     private val tileBusy = ConcurrentHashMap.newKeySet<String>()
     private val failedAt = ConcurrentHashMap<String, Long>()
@@ -113,9 +122,9 @@ object LandmarkStore {
     fun nearTiles(ctx: Context, lat: Double, lon: Double) {
         if (BASE_URL.isEmpty()) return
         val app = ctx.applicationContext
-        net.execute {
+        later(LIST) {
             try {
-                val have = loadManifest(app) ?: run { status = "landmark library: not reachable"; return@execute }
+                val have = loadManifest(app) ?: run { status = "landmark library: not reachable"; return@later }
                 val (cx, cy) = tileOf(lat, lon)
                 for (dx in -1..1) for (dy in -1..1) {
                     val key = "${cx + dx}/${cy + dy}"
@@ -153,7 +162,7 @@ object LandmarkStore {
         val app = ctx.applicationContext
         if (isCached(app, id)) { done(true); return }
         if (BASE_URL.isEmpty() || !mayTry("m$id") || !modelBusy.add(id)) { done(false); return }
-        net.execute {
+        later(if (id.endsWith(".far")) DISTANT else NEAR) {
             var ok = false
             try {
                 val b = fetch("${BASE_URL}models/$id.lm.gz")
