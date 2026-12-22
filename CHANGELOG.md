@@ -76,6 +76,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Closed lanes and exits: a closed lane, a closed slip road or a closure on the other side of a motorway no longer counts as your road being closed, so you are not sent off the motorway (thanks to andi73-t900, #704)
 - Nearest shop first: when a search only finds places far away, the app now looks again near you and puts those at the top (thanks to Jazz30-06, #709)
 - Car parks on small car screens: near the end of a trip, short Android Auto screens now show as many car parks as fit, instead of hiding them all (thanks to Dotancom, #618)
+- Speed limit change sign: the round sign on the route where the limit changes is back, also on routes that come without speed limits, such as offline ones. The limits ahead come from your downloaded area or OpenStreetMap. Settings > Alerts > Upcoming speed limits turns it on and off (thanks to SonicBjork, #702)
 
 ## 1.0.1202 — 7 Dec 2026
 
