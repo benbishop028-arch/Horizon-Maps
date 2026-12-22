@@ -65,6 +65,18 @@ object MapLibreEngine {
             n / 2, mapMs, mapWorstMs, overlay.timing(), synchronized(slowUi) { slowUi.size })
     }
 
+    /** Draws the map at [pct] percent of the view's own size each way (100: the view's size). */
+    private fun drawAt(view: MapView, pct: Int) {
+        try {
+            val sv = view.renderView as? android.view.SurfaceView ?: return
+            if (sv.width <= 0 || sv.height <= 0) return
+            if (pct >= 100) { if (sv.tag != null) { sv.tag = null; sv.holder.setSizeFromLayout() }; return }
+            val w = Math.round(sv.width * pct / 100f); val h = Math.round(sv.height * pct / 100f)
+            val want = "${w}x$h"
+            if (sv.tag != want) { sv.tag = want; sv.holder.setFixedSize(w, h) }
+        } catch (e: Throwable) { lastStatus = "sharpness: ${e.javaClass.simpleName}" }
+    }
+
     /** Test switches (Settings' MapLibre test screen): turn parts off to see which one makes the map slow. */
     @Volatile var showBuildings = true; private set
     @Volatile var showTrees = true; private set
@@ -710,7 +722,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(Triple(paths, trafficGreen, hills))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
@@ -729,6 +741,25 @@ object MapLibreEngine {
         }
         val listed = remember { intArrayOf(0) }
         lateinit var overlay: LandmarkLayer
+        // (Settings › Performance › Map sharpness: the map is drawn into a smaller picture, which the screen's own hardware scales up to
+        // fill the view. Fewer pixels to draw is the biggest saving on a slow graphics chip, and nothing changes size)
+        val sharpNow = androidx.compose.runtime.rememberUpdatedState(sharp)
+        DisposableEffect(view) {
+            val l = android.view.View.OnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post { drawAt(view, sharpNow.value) } }
+            view.addOnLayoutChangeListener(l)
+            onDispose { view.removeOnLayoutChangeListener(l) }
+        }
+        LaunchedEffect(sharp) { drawAt(view, sharp) }
+        // (Android running low on memory: the map lets go of the tiles it is only keeping in case)
+        DisposableEffect(view) {
+            val low = object : android.content.ComponentCallbacks2 {
+                override fun onConfigurationChanged(c: android.content.res.Configuration) {}
+                @Deprecated("Deprecated in Android") override fun onLowMemory() { try { view.onLowMemory() } catch (e: Throwable) { } }
+                override fun onTrimMemory(level: Int) { if (level == 10 || level == 15 || level >= 60) try { view.onLowMemory() } catch (e: Throwable) { } }
+            }
+            ctx.applicationContext.registerComponentCallbacks(low)
+            onDispose { try { ctx.applicationContext.unregisterComponentCallbacks(low) } catch (e: Throwable) { } }
+        }
         // the status box: the map's own messages, the landmark counts and the landmark layer's state (so a problem can be seen in a screenshot)
         val line = { overlay.check() + "\n" + speed(overlay) + "\nlandmarks: ${listed[0]} listed" + (if (LandmarkStore.status.isNotEmpty()) "; " + LandmarkStore.status else "") + "\n" + overlay.diag() + "\n" + lastStatus + (if (LaneLines.note.isNotEmpty()) "\n" + LaneLines.note + (if (LaneLines.drawn >= 0) "; ${LaneLines.drawn} in view" else "") else "") + (if (tiltNote.isNotEmpty()) "\n" + tiltNote else "") }
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows; it.pxRatio = pixelRatio } }
@@ -931,7 +962,13 @@ object MapLibreEngine {
                 // same camera) and again after every map frame (to catch anything else)
                 val follow = {
                     val cp = map.cameraPosition; val t = cp.target
-                    overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width
+                    // (the size the map is really drawn at, smaller than the view with Map sharpness lowered; the 3D drawing's scale goes with it)
+                    val drawn = (view.renderView as? android.view.SurfaceView)?.holder?.surfaceFrame
+                    val dw = drawn?.width() ?: 0; val dh = drawn?.height() ?: 0
+                    if (dw > 0 && dh > 0 && view.width > 0 && dw < view.width) {
+                        overlay.pxRatio = (if (pixelRatio > 0f) pixelRatio else ctx.resources.displayMetrics.density) * dw / view.width
+                        overlay.viewHeightPx = dh; overlay.viewWidthPx = dw
+                    } else { overlay.pxRatio = pixelRatio; overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width }
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt, cp.padding)
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                     // (house numbers and minor places only close in and not tilted far over: tilted, the distant tiles filled the screen

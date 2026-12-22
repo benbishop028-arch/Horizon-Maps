@@ -29,6 +29,7 @@ import com.headunit.launcher.L
 import com.headunit.launcher.MapLibreEngine
 import com.headunit.launcher.MapLight
 import com.headunit.launcher.NavEngine
+import com.headunit.launcher.mapSharpness
 import com.headunit.launcher.OsmStyle
 import com.headunit.launcher.mapWeather
 
@@ -152,7 +153,9 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
                 (prefs.b(com.headunit.launcher.PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing),
             buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), theme = theme,
             paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),
-            hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false)) { }
+            hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false),
+            // (not on the car screen, which sets its own scale)
+            sharp = if (pixelRatio > 0f) 100 else prefs.mapSharpness()) { }
         // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)
         if (satellite) Text(
             if (tomTomKey != null) MapLibreEngine.TOMTOM_SAT_CREDIT else MapLibreEngine.FREE_SAT_CREDIT,

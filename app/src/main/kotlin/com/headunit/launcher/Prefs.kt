@@ -298,7 +298,6 @@ internal object PreferenceKeys {
     /** Where the speed limit sign's figure comes from: "auto" (as before), "mapbox" or "tomtom" (#527, #562). */
     const val LIMIT_SOURCE = "limitsrc"
     const val LIVECARD = "livecard"
-    const val MAPFAST = "mapfast"
     const val MAPSPEED = "mapspeed"
     const val MBAUTOROUTE = "mbautoroute"
     const val MBHOMEKM = "mbhomekm"
@@ -803,6 +802,9 @@ fun Prefs.carArrowScale(): Float =
     carScreenFit * ((s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f).coerceIn(0.6f, 5f) * 0.9f * (i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180) / 100f)
 
 /** Settings > Map > Map detail: "full", "lite" or "lightest" (the old "Light map" switch counts as lite). */
+/** Settings › Performance › Map sharpness, in percent: how many of the screen's pixels the map is really drawn at (full on a strong device). */
+fun Prefs.mapSharpness(): Int = (s(PreferenceKeys.MAP_RESOLUTION, "").toIntOrNull() ?: if (DeviceClass.strong()) 100 else 80).coerceIn(50, 100)
+
 fun Prefs.mapDetail(): String = s(PreferenceKeys.MAP_DETAIL, if (b(PreferenceKeys.MAP_LITE, false) || !DeviceClass.strong()) "lite" else "full")
 
 /** Your arrow: the real 3D model on a strong device, the 3D arrow (a picture of a 3D shape) on a weaker one, until you choose. */

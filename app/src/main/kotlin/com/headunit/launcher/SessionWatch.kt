@@ -89,32 +89,28 @@ object SessionWatch {
     }
 
     /**
-     * The steps down, each on top of the one before:
-     *  1: the map is drawn into the app's own window instead of straight onto the screen ("Fast map drawing" off: the direct
-     *     way is quicker, but on some built-in units it's what locks the screen up), 30 frames a second, no heavy 3D extras.
-     *  2: the Lite map at "Light" sharpness.
-     *  3: the Lightest map at the lowest sharpness.
+     * The steps down, each on top of the one before (only things the map really draws):
+     *  1: 30 frames a second, no heavy 3D extras.
+     *  2: the map drawn at "Light" sharpness.
+     *  3: the lowest sharpness, and flat buildings.
      */
     private fun applyLevel(prefs: Prefs, level: Int) {
-        prefs.put(PreferenceKeys.MAPFAST, false)
+        gentler(prefs)
+        if (level >= 2) prefs.put(PreferenceKeys.MAP_RESOLUTION, "65")
+        if (level >= 3) { prefs.put(PreferenceKeys.MAP_RESOLUTION, "50"); prefs.put(PreferenceKeys.BUILDINGS_3D, false) }
+    }
+
+    /** The heaviest things on the map turned off, and 30 frames a second (also used when the app keeps failing to start). */
+    fun gentler(prefs: Prefs) {
         prefs.put(PreferenceKeys.MAP_FPS, "30")
-        for (k in listOf(PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.TERRAIN, PreferenceKeys.RAIN_EFFECTS,
-            PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D, PreferenceKeys.TREES, PreferenceKeys.SOFT_BUILDINGS, PreferenceKeys.MOONLIT, PreferenceKeys.SUN_REAL)) prefs.put(k, false)
+        for (k in listOf(PreferenceKeys.SHADOWS, PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.RAIN_EFFECTS, PreferenceKeys.LANDMARKS3D,
+            PreferenceKeys.TREES, PreferenceKeys.HILLSHADE, PreferenceKeys.ROUTEFLOW, PreferenceKeys.MOONLIT, PreferenceKeys.SUN_REAL)) prefs.put(k, false)
         if (prefs.locatorStyle() == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
-        if (level >= 2) {
-            if (prefs.s(PreferenceKeys.MAP_DETAIL, "full") == "full") prefs.put(PreferenceKeys.MAP_DETAIL, "lite")
-            prefs.put(PreferenceKeys.MAP_RESOLUTION, "65")
-        }
-        if (level >= 3) {
-            prefs.put(PreferenceKeys.MAP_DETAIL, "lightest")
-            prefs.put(PreferenceKeys.MAP_RESOLUTION, "50")
-        }
     }
 
     /** What to say once it has stepped down to [level]. */
     fun message(level: Int): String = when (level) {
         1 -> "Horizon Nav froze or closed unexpectedly. To be safe, the map now draws in a gentler way, at 30 frames a second, without the heaviest 3D extras. If it happens again, please send a feedback report from Settings > About & backup"
-        2 -> "Horizon Nav froze or closed again, so the map is now on Lite with a lower sharpness. Please send a feedback report from Settings > About & backup so this unit can be fixed"
         else -> "Horizon Nav keeps freezing or closing, so the map is now on its lightest setting. Please send a feedback report from Settings > About & backup so this unit can be fixed"
     }
 
@@ -250,7 +246,7 @@ object SessionWatch {
     fun report(ctx: Context): String {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         return buildString {
-            appendLine("Chip: ${Build.HARDWARE} / ${Build.BOARD}${if (Build.VERSION.SDK_INT >= 31) " / " + Build.SOC_MODEL else ""} · safer drawing step ${p.getInt(LEVEL, 0)} · ${if (DeviceClass.strong()) "strong" else "weaker"} device · fast map drawing: ${if (Prefs(ctx).b(PreferenceKeys.MAPFAST, true)) "on" else "off"}")
+            appendLine("Chip: ${Build.HARDWARE} / ${Build.BOARD}${if (Build.VERSION.SDK_INT >= 31) " / " + Build.SOC_MODEL else ""} · safer drawing step ${p.getInt(LEVEL, 0)} · ${if (DeviceClass.strong()) "strong" else "weaker"} device · map sharpness: ${Prefs(ctx).mapSharpness()}%")
             p.getString(REPORT, null)?.let { appendLine(it) }
         }
     }

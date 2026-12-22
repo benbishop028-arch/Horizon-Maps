@@ -47,6 +47,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Data and credits: Settings › About now has a Data and credits page listing where the map, satellite photos, postcodes and offline search come from, with their licences. Tap a source to read its licence.
 - Smoother map on slower head units: the map no longer stutters every few seconds while driving, and it moves more smoothly when the device can keep up. The light flowing along the route and the blinking lane arrows move properly again.
 - Tidier settings: 3D hills and valleys is gone (the map can't draw 3D terrain), and Tap to highlight now says what it does.
+- Map sharpness works again: Settings › Performance › Map sharpness now really lowers how much the screen has to draw, so a slow head unit runs smoother on Balanced or Light. It applies straight away, with no restart. If the app keeps freezing, it now turns down the things that slow the map most, and it frees memory when the device runs low
 
 - TomTom routes without tolls: with your TomTom key, a toll-free route is now offered next to the normal one when it's worth taking, as Mapbox's routes did (thanks to andretiagogr, #611)
 
@@ -62,6 +63,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Car parks on the map: they now show close in, also while the map is tilted for driving. With Settings › Car parks on, every car park shows, including ones without a name.
 - Map settings work again: map colour themes (including Car lighting and Custom colours), Moonlight and Moon strength, Shadows, Sun in its real place, Night sky, the weather haze and fog, 3D buildings, landmarks and trees, Footpaths, Live traffic, Light traffic in green, Only show traffic on your route, Alternative route line colour, Route ribbon, Rain radar, and Petrol stations and Chargers on the map all change the map again. Hill shading now works too.
 - More map settings corrected: water and parks now follow the colour theme and your Custom colours, Hill shading no longer covers the route on satellite, Car parks is remembered when the app starts, petrol stations and chargers show from further out, and the switches for 3D landmarks, Trees in parks and 3D street lamps show correctly on less powerful devices.
+- Settings that did nothing: removed Fast map drawing, Soft rounded buildings and the Night brightness slider in the custom theme, and took old entries out of the settings search
 
 ## 1.0.1202 — 7 Dec 2026
 

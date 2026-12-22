@@ -94,6 +94,7 @@ import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.carSpeedSpot
 import com.headunit.launcher.setCarSpeedSpot
 import com.headunit.launcher.locatorStyle
+import com.headunit.launcher.mapSharpness
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.setMapboxToken
 import com.headunit.launcher.mapDetail
@@ -491,7 +492,6 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Detailed models of well-known buildings, bridges and stadiums") else L.t("Simple 3D models of well-known churches, castles and towers on the OpenStreetMap map"))
         SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Mapbox's 3D trees in parks and along streets") else L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         if (prefs.mapSource() != "mapbox") SNote(L.t("Now: ") + engine.map.sceneryInfo())
-        if (prefs.mapSource() != "mapbox") SToggle(prefs, L.t("Soft rounded buildings"), PreferenceKeys.SOFT_BUILDINGS, com.headunit.launcher.DeviceClass.strong(), L.t("Rounded corners and a soft shade at the foot of 3D buildings on the OpenStreetMap map. Off is lighter for a slow head unit"))
         SToggle(prefs, L.t("Tap to highlight"), "tapselect", true, L.t("Tap a shop or place on the map to see what it is and go there"))
         SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark"))
     }
@@ -1742,11 +1742,10 @@ private fun PerformanceSection(prefs: Prefs) {
     }
     // (the test screen with the map's drawing speed: what to look at when the map feels slow)
     SGroup(L.t("Map test screen")) { MapLibreRow() }
-    SGroup(L.t("Smoothness"), footer = L.t("Lower these if the map feels slow or the head unit gets warm. Sharpness and fast drawing apply after restarting the app.")) {
-        SChoice(L.t("Map sharpness"), listOf("100" to L.t("Full"), "80" to L.t("Balanced"), "65" to L.t("Light"), "50" to L.t("Lowest")), prefs.s(PreferenceKeys.MAP_RESOLUTION, "80")) { prefs.put(PreferenceKeys.MAP_RESOLUTION, it) }
+    SGroup(L.t("Smoothness"), footer = L.t("Lower is lighter on the head unit")) {
+        SChoice(L.t("Map sharpness"), listOf("100" to L.t("Full"), "80" to L.t("Balanced"), "65" to L.t("Light"), "50" to L.t("Lowest")), prefs.mapSharpness().toString()) { prefs.put(PreferenceKeys.MAP_RESOLUTION, it) }
         SChoice(L.t("Frame rate"), listOf("auto" to L.t("Auto"), "20" to "20", "30" to "30", "45" to "45", "60" to "60"), prefs.s(PreferenceKeys.MAP_FPS, "auto"),
             if (prefs.s(PreferenceKeys.MAP_FPS, "auto") == "auto") L.t("Starts at 30 and steps down when the head unit can't keep up, so the map moves evenly") else L.t("Lower is lighter on the head unit")) { prefs.put(PreferenceKeys.MAP_FPS, it) }
-        SToggle(prefs, L.t("Fast map drawing"), "mapfast", true)
         // (the old "Light map" switch is now Settings > Map > Map detail)
         SToggle(prefs, L.t("Performance meter"), "perfmeter", false, L.t("A line at the top of the map: frames drawn, camera moves and pauses. Handy for finding what slows the map"))
     }

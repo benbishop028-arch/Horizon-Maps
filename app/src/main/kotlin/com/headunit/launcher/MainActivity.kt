@@ -102,7 +102,9 @@ class MainActivity : ComponentActivity() {
                 prefs.put(PreferenceKeys.MEDIA_BAR, prefs.b(PreferenceKeys.SETUP_DONE, false) || prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank())
         } catch (e: Throwable) { }
         if (tok.isNotEmpty()) try { com.mapbox.common.MapboxOptions.accessToken = tok } catch (e: Throwable) { }
-        map = MapBinding(this, prefs.b(PreferenceKeys.MAPFAST, true), (prefs.s(PreferenceKeys.MAP_RESOLUTION, "80").toIntOrNull() ?: 80) / 100f).also { it.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f) }
+        // (this one draws nothing itself: its scale is fixed, as the route's width is worked out from it. Settings' Map sharpness is the
+        // visible map's, in MapLibreEngine)
+        map = MapBinding(this, true, 0.8f).also { it.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f) }
         lifecycle.addObserver(map)
         // open where you were last time (the GPS takes over as soon as it answers)
         try {
@@ -116,7 +118,7 @@ class MainActivity : ComponentActivity() {
         SessionWatch.resumed(applicationContext)
         if (sessionStep > 0) window.decorView.postDelayed({ try { engine.toast(L.t(SessionWatch.message(sessionStep)), 12_000) } catch (e: Throwable) { } }, 5000L)
         if (safeLevel > 0) window.decorView.postDelayed({
-            try { engine.toast(L.t(if (safeLevel >= 2) "Horizon Nav had trouble starting, so the map is on Lightest. You can change it in Settings > Map style" else "Horizon Nav had trouble starting, so the heaviest 3D map features are off. You can turn them back on in Settings > Light & 3D and On the map"), 10_000) } catch (e: Throwable) { }
+            try { engine.toast(L.t("Horizon Nav had trouble starting, so the heaviest 3D map features are off. You can turn them back on in Settings > Light & 3D and On the map"), 10_000) } catch (e: Throwable) { }
         }, 4000L)
 
         setContent { App(prefs, engine, map) }
@@ -419,7 +421,7 @@ private fun NoGlesPage(gl: Int) {
 
 /**
  * Notes this start and, if the last start never got going (see onCreate), turns the map down. Returns 0 (normal), 1 (heavy
- * features off) or 2 (map on Lightest as well). Only ever turns things down, and only after repeated failures.
+ * features off) or 2 (flat buildings and the lowest sharpness as well). Only ever turns things down, and only after repeated failures.
  */
 private fun safeStart(boot: android.content.SharedPreferences, prefs: Prefs): Int {
     val bad = if (boot.getBoolean(CrashGuardPrefs.STARTING, false)) boot.getInt(CrashGuardPrefs.BAD_STARTS, 0) + 1 else 0
@@ -427,14 +429,9 @@ private fun safeStart(boot: android.content.SharedPreferences, prefs: Prefs): In
     // (three in a row before anything changes: a head unit losing power within 25 seconds of starting looks the same, and that
     // happening once or twice shouldn't turn anyone's map down)
     if (bad < 3) return 0
-    // the heaviest drawing: 3D street furniture and lamps, real terrain, rain and snow on the map, the 3D model locator, facades
-    // and landmarks, and an uncapped frame rate
-    for (k in listOf(PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.TERRAIN, PreferenceKeys.RAIN_EFFECTS,
-        PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D, PreferenceKeys.TREES, PreferenceKeys.SOFT_BUILDINGS)) prefs.put(k, false)
-    if (prefs.locatorStyle() == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
-    prefs.put(PreferenceKeys.MAP_FPS, "30")
-    if (bad >= 4) { prefs.put(PreferenceKeys.MAP_DETAIL, "lightest"); return 2 }
-    if (prefs.s(PreferenceKeys.MAP_DETAIL, "full") == "full") prefs.put(PreferenceKeys.MAP_DETAIL, "lite")
+    // (only things the map really draws: see SessionWatch)
+    SessionWatch.gentler(prefs)
+    if (bad >= 4) { prefs.put(PreferenceKeys.MAP_RESOLUTION, "50"); prefs.put(PreferenceKeys.BUILDINGS_3D, false); return 2 }
     return 1
 }
 
