@@ -376,7 +376,15 @@ object TomTomRest {
             if (near != null) url += "&lat=${near.lat}&lon=${near.lon}"
             // (a language this search turns down: the same search in English)
             val res = try { JSONObject(get(url)) } catch (e: Exception) { if (lang == "en-GB") throw e; JSONObject(get(url.replace("&language=$lang", "&language=en-GB"))) }
-            parsePlaces(res.optJSONArray("results") ?: JSONArray(), q, out)
+            val got = res.optJSONArray("results") ?: JSONArray()
+            parsePlaces(got, q, out)
+            // (a shop or place whose nearest match is a long way off: asked again for round here only, and those put first. The list holds
+            // 15, and well-known ones further away could fill it, leaving out the one down the road, Jazz30-06 #709)
+            if (NearSearch.wanted(near, out, got.optJSONObject(0)?.optString("type") == "POI")) try {
+                val by = ArrayList<Place>()
+                parsePlaces(JSONObject(get("$url&radius=${NearSearch.RADIUS_M}")).optJSONArray("results") ?: JSONArray(), q, by)
+                NearSearch.merge(by, out)
+            } catch (e: Exception) { }
         } catch (e: Exception) { classicErr = e }
         // 1b. the same fuzzy search on TomTom's newer Orbis service: some newer keys are only given the Orbis APIs, and with the
         // classic search refused, names and businesses were never found, only addresses and postcodes (Reddit)
@@ -1102,7 +1110,7 @@ object OsmSearch {
             if (near != null) url += String.format(java.util.Locale.US, "&lat=%.5f&lon=%.5f", near.lat, near.lon)
             val arr = JSONObject(get(url)).optJSONArray("features") ?: JSONArray()
             anyOk = true
-            for (i in 0 until arr.length()) {
+            fun add(arr: JSONArray, out: MutableList<Place>) { for (i in 0 until arr.length()) {
                 val f = arr.optJSONObject(i) ?: continue
                 val pr = f.optJSONObject("properties") ?: continue
                 if (cc.isNotEmpty() && !pr.optString("countrycode").equals(cc, true)) continue
@@ -1114,7 +1122,15 @@ object OsmSearch {
                     pr.optString("county").takeIf { pr.optString("city").isBlank() } ?: "").filter { it.isNotBlank() }.joinToString(", ")
                 val p = Place(name, sub, LL(co.getDouble(1), co.getDouble(0)))
                 if (out.none { it.name == p.name && Geo.dist(it.pos, p.pos) < 60 }) out += p
-            }
+            } }
+            add(arr, out)
+            // (the nearest one is a long way off: asked again for round here only, see TomTom's search. Not for a town or country)
+            val key = arr.optJSONObject(0)?.optJSONObject("properties")?.optString("osm_key").orEmpty()
+            if (NearSearch.wanted(near, out, key.isNotEmpty() && key != "place" && key != "boundary")) try {
+                val by = ArrayList<Place>()
+                add(JSONObject(get(url + "&bbox=" + NearSearch.box(near!!))).optJSONArray("features") ?: JSONArray(), by)
+                NearSearch.merge(by, out)
+            } catch (e: Exception) { }
         } catch (e: Exception) { refused(e) }
         if (out.size < 5 && !typed) try {
             nominatimTurn()

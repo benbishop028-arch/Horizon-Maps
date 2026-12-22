@@ -72,6 +72,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Motorway lanes missing in places you'd been before: an old "nothing here" answer could hide a road's lanes for up to 30 days, and lanes could go missing after the map was redrawn.
 - Traffic lights and cameras on the right side: the 3D ones now stand on the right of the road in countries that drive on the right, and face you (thanks to desko1973, #684)
 - Closed lanes and exits: a closed lane, a closed slip road or a closure on the other side of a motorway no longer counts as your road being closed, so you are not sent off the motorway (thanks to andi73-t900, #704)
+- Nearest shop first: when a search only finds places far away, the app now looks again near you and puts those at the top (thanks to Jazz30-06, #709)
 
 ## 1.0.1202 — 7 Dec 2026
 
