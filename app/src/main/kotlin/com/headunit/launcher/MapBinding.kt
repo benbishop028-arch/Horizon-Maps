@@ -2016,7 +2016,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var avgZoneLines: List<List<LL>> = emptyList()
     private var avgCams: List<Pair<LL, Double>> = emptyList()
 
-    private fun avgCamFeats(): List<Feature> = avgCams.map { (p, b) -> val at = Furniture.offset(p, b - 90.0, 5.0); Furniture.point(at.lat, at.lon, b) }
+    /** The spot [m] metres to the side of [p] where signs and lights stand for traffic heading [dir]: the left kerb, or the right one where you drive on the right (#684). */
+    private fun kerb(p: LL, dir: Double, m: Double): LL = Furniture.offset(p, dir + (if (LaneShapes.leftHand(p.lat, p.lon)) -90.0 else 90.0), m)
+
+    private fun avgCamFeats(): List<Feature> = avgCams.map { (p, b) -> val at = kerb(p, b, 5.0); Furniture.point(at.lat, at.lon, b) }
 
     /** The average speed zones on the route: each as the route's line between its cameras, and the cameras (spot and road direction). */
     fun setAvgZones(lines: List<List<LL>>, cams: List<Pair<LL, Double>>) {
@@ -2815,8 +2818,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val p = LL(q[0], q[1])
             if (onRoute.any { Geo.dist(it, p) < 30.0 }) continue
             // (the road isn't known when the map hasn't shown it close up yet: the light then stands where it's mapped, facing north)
-            val dir = roadDirAt(p)
-            val at = if (dir != null) Furniture.offset(p, dir - 90.0, 4.5) else p
+            // (turned to face you: the map's road may be drawn the other way, and you then saw the back of the light)
+            val dir = roadDirAt(p)?.let { d -> val from = me?.let { Geo.bearing(it, p) }; if (from != null && Math.abs(((from - d) % 360.0 + 540.0) % 360.0 - 180.0) > 90.0) (d + 180.0) % 360.0 else d }
+            val at = if (dir != null) kerb(p, dir, 4.5) else p
             out += Furniture.point(at.lat, at.lon, dir ?: 0.0)
             if (out.size >= 60) break
         }
@@ -3005,9 +3009,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             lastOff = off
             keep += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat))
             keepPts += p
-            // the 3D light: at the left kerb, facing you as you come up to it
+            // the 3D light: at your own side's kerb, facing you as you come up to it
             val hd = signalHeading[p]
-            if (hd != null && models.size < 400) { val at = Furniture.offset(p, hd - 90.0, 4.5); models += Furniture.point(at.lat, at.lon, hd) }
+            if (hd != null && models.size < 400) { val at = kerb(p, hd, 4.5); models += Furniture.point(at.lat, at.lon, hd) }
             if (keep.size >= 3000) break
         }
         signalModels = FeatureCollection.fromFeatures(models)
@@ -4624,13 +4628,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun pushCams() {
         val s = srcM("dl-cams") ?: return
         try { s.featureCollection(FeatureCollection.fromFeatures(cams.map { c -> Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).also { f -> if (Overpass.isRedLight(c)) f.addNumberProperty("rl", 1) } })) } catch (e: Exception) { }
-        // the 3D cameras face you (turned towards where you are now), standing at the left kerb
+        // the 3D cameras face you (turned towards where you are now), standing at your own side's kerb
         val m = srcM("dl-cams-m") ?: return
         try {
             val here = me
             m.featureCollection(FeatureCollection.fromFeatures(cams.take(200).map { c ->
                 val b = if (here != null) Geo.bearing(here, c) else 0.0
-                val at = Furniture.offset(c, b - 90.0, 4.0)
+                val at = kerb(c, b, 4.0)
                 Furniture.point(at.lat, at.lon, b)
             }))
         } catch (e: Exception) { }

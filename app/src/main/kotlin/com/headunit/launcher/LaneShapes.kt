@@ -108,7 +108,8 @@ object LaneShapes {
 
     /**
      * Whether traffic drives on the left round here (roughly: Britain and Ireland, Japan, Australia and New Zealand, southern Africa, the
-     * Indian subcontinent, Indonesia, Malaysia and Singapore). Only which side a motorway's hard shoulder is drawn on depends on it.
+     * Indian subcontinent, Indonesia, Malaysia, Singapore, Thailand and Hong Kong). It decides which side
+     * a motorway's hard shoulder is drawn on, and which kerb traffic lights and cameras stand at.
      */
     fun leftHand(lat: Double, lon: Double): Boolean = when {
         // (Britain and Ireland, not the French coast across the Channel)
@@ -119,6 +120,12 @@ object LaneShapes {
         lat in -35.0..-15.0 && lon in 16.0..41.0 -> true
         lat in 5.0..36.0 && lon in 67.0..92.0 -> true
         lat in -11.0..7.0 && lon in 95.0..120.0 -> true
+        // (Thailand, not Laos, Cambodia or most of Myanmar; Hong Kong and Macau; Cyprus; Malta; Jamaica)
+        lat in 7.0..14.0 && lon in 98.2..102.4 || lat in 14.0..18.0 && lon in 98.9..102.3 || lat in 18.0..20.4 && lon in 97.8..100.4 || lat in 14.4..17.6 && lon in 102.3..104.6 -> true
+        lat in 22.1..22.53 && lon in 113.52..114.5 -> true
+        lat in 34.5..35.75 && lon in 32.2..34.7 -> true
+        lat in 35.75..36.1 && lon in 14.1..14.6 -> true
+        lat in 17.6..18.6 && lon in -78.5..-76.1 -> true
         else -> false
     }
 
