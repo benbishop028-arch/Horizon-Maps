@@ -163,7 +163,7 @@ object LaneLines {
                 fetch(ctx, g, if (g === mid) 15 else 25)
                 failures = 0
                 show()
-                note = "lanes: ready, $counts"
+                note = "lanes: ready, $counts, from $from"
             } catch (e: Exception) {
                 failures++
                 val wait = 30_000L * Math.min(failures, 3)
@@ -176,8 +176,39 @@ object LaneLines {
         }
     }
 
+    /** Where the last lanes came from, for the status box. */
+    @Volatile private var from = ""
+
+    /** Roads from [LaneFiles]: every square of their [blocks] is saved on the device (so driving on needs no more asking), and those of [g] kept ready. */
+    private fun keepBlocks(ctx: Context, g: List<IntArray>, ways: List<LaneShapes.Way>, blocks: Set<Pair<Int, Int>>) {
+        val by = HashMap<String, ArrayList<LaneShapes.Way>>()
+        for ((a, b) in blocks) for (i in 0 until LaneFiles.N) for (j in 0 until LaneFiles.N) by[name(a * LaneFiles.N + i, b * LaneFiles.N + j)] = ArrayList()
+        val into = HashSet<String>()
+        for (w in ways) {
+            into.clear()
+            for (i in 0 until w.pts.size / 2) { val k = sq(w.pts[2 * i + 1], w.pts[2 * i]); into += name(k[0], k[1]) }
+            for (k in into) by[k]?.add(w)
+        }
+        val now = g.map { name(it[0], it[1]) }.toHashSet()
+        java.io.File(ctx.cacheDir, DIR).mkdirs()
+        for ((k, list) in by) {
+            if (k in now) synchronized(squares) { squares[k] = list }
+            try { file(ctx, k).writeText(LaneShapes.save(list)) } catch (e: Exception) { }
+        }
+    }
+
     /** Fetches the roads of the squares [g] in one go, splits them into their squares (by where each road starts) and saves them. */
-    private fun fetch(ctx: Context, g: List<IntArray>, secs: Int) {
+    private fun fetch(ctx: Context, all: List<IntArray>, secs: Int) {
+        var g = all
+        // the app's own storage first: quick, and it doesn't depend on the free servers
+        try {
+            val got = LaneFiles.fetch(ctx, g)
+            if (got.second.isNotEmpty()) { keepBlocks(ctx, g, got.first, got.second); from = "Horizon's files" }
+            // (only the squares it has nothing for are asked elsewhere)
+            g = g.filter { val b = LaneFiles.blockOf(it); (b[0] to b[1]) !in got.second }
+            if (g.isEmpty()) return
+        } catch (e: Exception) { }
+        from = "Overpass"
         val s = g.minOf { it[0] } * SQ_LAT; val w = g.minOf { it[1] } * SQ_LON
         val n = (g.maxOf { it[0] } + 1) * SQ_LAT; val e = (g.maxOf { it[1] } + 1) * SQ_LON
         val bb = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)

@@ -1,0 +1,147 @@
+# Builds the lane data for the map's painted lanes (how many lanes each big road has, their arrows, crossings and give-way lines) from
+# OpenStreetMap, and puts it on the app's own storage (Cloudflare R2), so the lanes don't depend on the free Overpass servers.
+#
+# Per area: lanes/<area>-<date>.bin (the roads, in blocks about 11 km across, which the app fetches one at a time) and .idx (where each
+# block is). lanes/index.json lists them all. It is OpenStreetMap data under the ODbL, and anyone can download it.
+#
+# Run it from the Actions tab: Build lane files > Run workflow. "all" is every country the app offers, in one run; or type areas as in
+# "Build search files" (e.g. europe/great-britain). It also runs by itself on the 8th of each month. It uses the same R2 secrets and
+# variable as "Build search files".
+name: Build lane files
+on:
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: "Areas, comma separated (e.g. europe/great-britain), or all"
+        required: true
+        default: "all"
+      upload:
+        description: "Put the files on R2 for the app (no = just build them, to see their sizes)"
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+  schedule:
+    - cron: "41 2 8 * *"
+permissions:
+  contents: read
+concurrency: build-lane-files
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      areas: ${{ steps.plan.outputs.areas }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts
+            app/src/main/kotlin/com/headunit/launcher/PackRegions.kt
+          sparse-checkout-cone-mode: false
+      - name: Work out the areas
+        id: plan
+        env:
+          REGIONS: ${{ inputs.regions || 'all' }}
+        run: |
+          python3 -I .github/scripts/search/all_areas.py app/src/main/kotlin/com/headunit/launcher/PackRegions.kt > all_areas.jsonl
+          python3 -I .github/scripts/lanes/plan.py all_areas.jsonl "$REGIONS" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      # (Geofabrik turns away a burst of downloads)
+      max-parallel: 8
+      matrix:
+        area: ${{ fromJson(needs.plan.outputs.areas) }}
+    name: ${{ matrix.area.tag }}
+    env:
+      TAG: ${{ matrix.area.tag }}
+      P: ${{ matrix.area.path }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - name: Download the OpenStreetMap extract
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/.ghcup || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          mkdir -p data
+          sleep $(( RANDOM % 60 ))
+          ok=""
+          for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
+            for try in 1 2 3 4 5 6; do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-lane-builder" -o data/region.osm.pbf "$U" \
+                 && [ "$(stat -c%s data/region.osm.pbf)" -gt 10000 ]; then ok=1; break; fi
+              rm -f data/region.osm.pbf; sleep $(( 60 * try ))
+            done
+            [ -n "$ok" ] && break
+          done
+          [ -n "$ok" ] || { echo "::error::Couldn't download $P. Use Re-run failed jobs on this run later"; exit 1; }
+      - name: Build the lane files
+        run: |
+          .github/scripts/lanes/build_lanes.sh data/region.osm.pbf "$TAG" out work | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Put the files on R2
+        if: github.event_name == 'schedule' || inputs.upload == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::R2 isn't set up"; exit 1; }
+          shopt -s nullglob
+          for f in out/*.bin out/*.idx; do
+            aws s3 cp "$f" "s3://$R2_BUCKET/lanes/$(basename "$f")" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" \
+              --content-type application/octet-stream --only-show-errors
+          done
+      # (last, so only areas whose files are on R2 get into the list)
+      - name: Keep the note for the list
+        uses: actions/upload-artifact@v6
+        with:
+          name: lanes-${{ matrix.area.tag }}
+          path: out/*.json
+          if-no-files-found: ignore
+          retention-days: 5
+          overwrite: true
+
+  index:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.upload == 'yes') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts
+            app/src/main/kotlin/com/headunit/launcher/PackRegions.kt
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: lanes-*
+          path: built
+      - name: Update the list on R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          find built -name '*.json' | grep -q . || { echo "No area was built: the list is left as it is"; exit 1; }
+          # (a list that is there but can't be read stops here, rather than being replaced by a shorter one)
+          if [ -n "$(aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix lanes/index.json --endpoint-url "$E" --query 'Contents[].Key' --output text | grep -v None)" ]; then
+            aws s3 cp "s3://$R2_BUCKET/lanes/index.json" old.json --endpoint-url "$E" --only-show-errors
+          fi
+          python3 -I .github/scripts/search/all_areas.py app/src/main/kotlin/com/headunit/launcher/PackRegions.kt > all_areas.jsonl
+          python3 -I .github/scripts/lanes/plan.py all_areas.jsonl all > plan.txt
+          find built -name '*.json' -print0 | xargs -0 python3 -I .github/scripts/lanes/index.py --old old.json --plan plan.txt --out index.json --gone gone.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          aws s3 cp index.json "s3://$R2_BUCKET/lanes/index.json" --endpoint-url "$E" --content-type application/json --cache-control "max-age=300" --only-show-errors
+          # the files just replaced (a phone still using the older list finds them gone and reads the list again)
+          while read -r g; do
+            [ -n "$g" ] || continue
+            for x in bin idx; do aws s3 rm "s3://$R2_BUCKET/lanes/$g.$x" --endpoint-url "$E" --only-show-errors || true; done
+          done < gone.txt

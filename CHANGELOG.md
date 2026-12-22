@@ -45,6 +45,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Fewer dead switches: Fewer buttons while driving is gone, as it no longer changed anything, and Speedometer ring only shows with the Classic theme, which has the ring
 - Lanes shown more often: when the route has no lanes for a turn, the arrows painted on the road (from OpenStreetMap) are used, and on motorways and dual carriageways you now see which lanes to be in at junctions you drive straight past too.
 - Route line by day: its edge is now light blue instead of white, so the line stands out and looks as wide as it does at night.
+- Exact lanes from Horizon's own storage: lane numbers, arrows and crossings now load from Horizon's own files, so they no longer depend on free servers that are often busy.
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
