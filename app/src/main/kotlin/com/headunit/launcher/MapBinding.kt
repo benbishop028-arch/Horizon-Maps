@@ -7389,7 +7389,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             val ids = st.styleLayers.map { it.id }
             val routeAt = ids.indexOfFirst { it.startsWith("dl-route") }
-            val out = org.json.JSONArray()
+            // (each layer is written out once: this runs every few seconds while driving, on the main thread)
+            val out = StringBuilder("["); val same = StringBuilder()
             ids.forEachIndexed { i, id ->
                 if (!id.startsWith("dl-")) return@forEachIndexed
                 val v = st.getStyleLayerProperties(id).value ?: return@forEachIndexed
@@ -7400,22 +7401,21 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 // box junction signs showed under the route line here. Zebra crossings are painted on the road, so they stay under it)
                 val sign = j.optString("type") == "symbol" && id != "dl-zebra"
                 j.put("_low", routeAt >= 0 && i < routeAt && !sign)
-                out.put(j)
+                val txt = j.toString()
+                if (out.length > 1) out.append(',')
+                out.append(txt)
+                if (id in mirrorAnimated) {
+                    for (p in listOf("line-gradient", "icon-opacity")) { j.remove(p); j.optJSONObject("paint")?.remove(p) }
+                    same.append(j.toString())
+                } else same.append(txt)
             }
             // (compared without the values that animate: the flowing light changes its layer on every frame and the lane arrows blink,
             // which made every copied layer be taken off and put back every 4 seconds while driving, a regular stutter on a head unit.
             // Those values go to the second map on their own, see flow() and pulse())
-            val txt = out.toString()
-            val cmp = org.json.JSONArray(txt).also { a ->
-                for (k in 0 until a.length()) {
-                    val l = a.getJSONObject(k)
-                    if (l.optString("id") !in mirrorAnimated) continue
-                    for (p in listOf("line-gradient", "icon-opacity")) { l.remove(p); l.optJSONObject("paint")?.remove(p) }
-                }
-            }.toString()
+            val cmp = same.toString()
             if (cmp == mirLayersSent) return
             mirLayersSent = cmp
-            m.overlays(txt, (pixelRatioUsed / mirrorRatioNow()).toDouble(), mirrorZoomShift)
+            m.overlays(out.append(']').toString(), (pixelRatioUsed / mirrorRatioNow()).toDouble(), mirrorZoomShift)
         } catch (e: Throwable) { }
     }
     private val mirrorTick = object : Runnable {

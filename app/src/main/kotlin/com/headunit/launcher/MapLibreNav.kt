@@ -351,9 +351,14 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         if (main === route && alts === this.alts) return
         route = main; this.alts = alts; pushRoute(); pushTraffic(); onRoute?.invoke(main); pushGlow()
     }
+    private var flowAt = 0L
     /** The flowing light (a copied layer): its band moved along the route, as on the Mapbox map. */
     override fun flow(phase: Float) {
         if (elsewhere { flow(phase) }) return
+        // (at most 16 times a second: it is a slow, soft light, and each step is work for a slow head unit)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - flowAt < 60) return
+        flowAt = now
         val l = st?.getLayer("dl-flow-line") as? LineLayer ?: return
         val c = phase.coerceIn(0.07f, 0.93f).toDouble()
         fun w(a: Double) = Expression.rgba(255, 255, 255, a)

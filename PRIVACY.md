@@ -27,6 +27,7 @@ To work, the app sends requests to these services. A request contains only what 
 - **DGT (Spain):** when you are in Spain, the app downloads the DGT's public file of live traffic incidents (nap.dgt.es). It is the same file for everyone: no position or other information about you is sent.
 - **OpenStreetMap services (Nominatim, Photon, Overpass):** place search, addresses, speed limits and road details near you.
 - **Open-Meteo and RainViewer:** the weather and rain radar for your area. With Live weather switched on, an electric car also asks Open-Meteo for the temperature where you are, and for the heights of about 100 points spread along your route (to work out how hills and cold change the battery use). Those points are the route's shape, so Open-Meteo can see where you are heading. Nothing else about you is sent.
+- **Terrain Tiles (Amazon Web Services open data):** ground heights for the hill shading, only with Hill shading switched on. It receives the area of the map you're looking at, plus your IP address.
 - **Postcodes.io:** looking up UK postcodes you search for.
 - **Fuel price services** (the UK government's Fuel Finder and similar official services in other countries): fuel prices near you or along your route, only when you use fuel features.
 - **GeoNames:** town names for offline use, downloaded only when you choose offline maps.

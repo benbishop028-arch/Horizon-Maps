@@ -66,7 +66,7 @@ object MapExtras {
         val named = a("any", a("has", "name"), if (allParks) park else false, if (allFuel) fuel else false, if (allEv) ev else false)
         val z = a("zoom")
         val when0 = a("case", park, a(">=", z, if (allParks) 15 else 16),
-            fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), true)
+            fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), a(">=", z, 15))
         val rule = a("all", named, when0)
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
     }

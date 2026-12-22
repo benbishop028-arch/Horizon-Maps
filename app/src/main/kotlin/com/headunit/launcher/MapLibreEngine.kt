@@ -88,16 +88,15 @@ object MapLibreEngine {
     fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean) {
         if (park == MapExtras.parkingAll && fuel == MapExtras.fuelAll && ev == MapExtras.evAll) return
         MapExtras.parkingAll = park; MapExtras.fuelAll = fuel; MapExtras.evAll = ev
-        val map = tiltMap ?: return
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            try {
-                map.style?.let { st ->
-                    for ((id, base) in MapExtras.poiBase) st.getLayer(id)?.let { l ->
-                        (l as? org.maplibre.android.style.layers.SymbolLayer)?.setFilter(org.maplibre.android.style.expressions.Expression.raw(MapExtras.poiFilter(base, park, fuel, ev).toString()))
-                    }
-                }
-            } catch (e: Throwable) { }
-        }
+        poiVersion.intValue++
+    }
+    /** Goes up when the places settings change: every open map (the phone's and the car's) then redoes its places. */
+    private val poiVersion = mutableIntStateOf(0)
+    private fun applyPoi(st: Style) {
+        try {
+            for ((id, base) in MapExtras.poiBase) (st.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)
+                ?.setFilter(Expression.raw(MapExtras.poiFilter(base, MapExtras.parkingAll).toString()))
+        } catch (e: Throwable) { }
     }
 
     /**
@@ -177,6 +176,9 @@ object MapLibreEngine {
         if (want.isEmpty() && id !in ThemeLut.classicIds) return null
         val roles = OsmStyle.roles(dark, dusk).toMutableMap()
         roles["buildings"] = (roles["buildings"] ?: emptyList()) + buildingSet(dark, dusk).toList()
+        // (the water and park colours withScenery puts in place of the palette's)
+        roles["water"] = (roles["water"] ?: emptyList()) + listOf("#1E3455", "#9CCCF0")
+        roles["green"] = (roles["green"] ?: emptyList()) + listOf("#3B4C46", "#3F524C", "#394A44", "#3C4F49", "#B2DDA8")
         val over = HashMap<String, String>()
         for ((role, hexes) in roles) { val to = want[role] ?: continue; for (h in hexes) over[h.uppercase()] = to }
         val key = listOf(id, tint, str, dark, dusk, want.toSortedMap().toString()).joinToString("|")
@@ -208,7 +210,8 @@ object MapLibreEngine {
                 val l = org.maplibre.android.style.layers.HillshadeLayer("hills", "hills-dem").withProperties(
                     PropertyFactory.hillshadeExaggeration(0.35f), PropertyFactory.hillshadeShadowColor(Expression.color(0xFF5A6070.toInt())),
                     PropertyFactory.hillshadeHighlightColor(Expression.color(0xFFFFFFFF.toInt())), PropertyFactory.hillshadeAccentColor("#7A7F8C"))
-                val below = listOf("road-path", "building", "building-3d").firstOrNull { st.getLayer(it) != null }
+                // (satellite has no footpaths or buildings: its first roads instead, or the shading covered the route and the names)
+                val below = listOf("road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
                 if (below != null) st.addLayerBelow(l, below) else st.addLayer(l)
             } else if (!hills && has) st.removeLayer("hills")
         } catch (e: Throwable) { lastStatus += "; hills: ${e.javaClass.simpleName}" }
@@ -568,6 +571,8 @@ object MapLibreEngine {
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
             .put("intensity", if (dark) 0.4 else 0.15).put("color", "#FFFFFF"))
         val z = { a: Number, b: Number, c: Number, d: Number, e: Number, f: Number -> JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(a).put(b).put(c).put(d).put(e).put(f) }
+        // (these colours are put in after the theme has been applied, so they go through it too)
+        fun tc(hex: String) = theme?.fn(hex) ?: hex
         val layers = j.getJSONArray("layers"); val out = JSONArray()
         // day colours measured from Mapbox's own map: light grey-white ground, white roads with blue-grey edges
         // (measured again from the Mapbox map in its Horizon look: a neutral light grey ground, blue-grey streets with slightly darker
@@ -590,19 +595,19 @@ object MapLibreEngine {
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) ev[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's water at night is a deep navy)
-            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", "#1E3455")
+            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", tc("#1E3455"))
             // (rivers' and streams' lines the same colour as the water, so no lighter line runs up the middle of a river)
-            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", "#1E3455")
+            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", tc("#1E3455"))
             // (Mapbox's night greens, measured: parks, grass and woods all one soft grey-green)
             if (dark) when (l.optString("id")) {
                 // (measured again: a little lighter and greener than they were)
-                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", if (dusk) "#3B4C46" else "#3F524C")
-                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", if (dusk) "#394A44" else "#3C4F49")
+                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#3B4C46" else "#3F524C"))
+                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#394A44" else "#3C4F49"))
             }
             if (!dark) when (l.optString("id")) {
-                "water" -> l.getJSONObject("paint").put("fill-color", "#9CCCF0")
-                "waterway" -> l.getJSONObject("paint").put("line-color", "#9CCCF0")
-                "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", "#B2DDA8")
+                "water" -> l.getJSONObject("paint").put("fill-color", tc("#9CCCF0"))
+                "waterway" -> l.getJSONObject("paint").put("line-color", tc("#9CCCF0"))
+                "park", "landuse-green" -> l.getJSONObject("paint").put("fill-color", tc("#B2DDA8"))
             }
             // roads a little wider close in, with softer edges, as Mapbox's are at street level; and much thinner further out, as Mapbox's
             // are (they stayed too wide as you zoomed out, and the streets ran together)
@@ -620,7 +625,8 @@ object MapLibreEngine {
                 // street names in spaced capitals, as on the Mapbox map
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
-                "poi-r1" -> { l.put("minzoom", 15.0); MapExtras.restylePoi(l, dark) }
+                // (petrol stations and chargers from zoom 13, the rest still from 15: see MapExtras.poiFilter)
+                "poi-r1" -> { l.put("minzoom", 13.0); MapExtras.restylePoi(l, dark) }
                 "poi-r7" -> { l.put("minzoom", 16.0); MapExtras.restylePoi(l, dark) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
@@ -801,6 +807,7 @@ object MapLibreEngine {
                 if (styleShown[0] != json) return@setStyle
                 if (trafficHidden.value) try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility("none")) } catch (e: Throwable) { }
                 applyLayerOpts(st, layerOpts.value)
+                applyPoi(st)
                 // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
                 lastStatus = "style loaded"
                 // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
@@ -1048,6 +1055,7 @@ object MapLibreEngine {
             cho.postFrameCallback(cb)
             try { while (true) { kotlinx.coroutines.delay(1000); if (nav == null) onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
         }
+        LaunchedEffect(poiVersion.intValue) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st) } } }
         LaunchedEffect(paths, trafficGreen, hills) {
             view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, Triple(paths, trafficGreen, hills)) } }
         }

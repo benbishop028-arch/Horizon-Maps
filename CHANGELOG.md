@@ -61,6 +61,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Give way, stop and box junction signs: drawn on top of the route line again, not hidden under it.
 - Car parks on the map: they now show close in, also while the map is tilted for driving. With Settings › Car parks on, every car park shows, including ones without a name.
 - Map settings work again: map colour themes (including Car lighting and Custom colours), Moonlight and Moon strength, Shadows, Sun in its real place, Night sky, the weather haze and fog, 3D buildings, landmarks and trees, Footpaths, Live traffic, Light traffic in green, Only show traffic on your route, Alternative route line colour, Route ribbon, Rain radar, and Petrol stations and Chargers on the map all change the map again. Hill shading now works too.
+- More map settings corrected: water and parks now follow the colour theme and your Custom colours, Hill shading no longer covers the route on satellite, Car parks is remembered when the app starts, petrol stations and chargers show from further out, and the switches for 3D landmarks, Trees in parks and 3D street lamps show correctly on less powerful devices.
 
 ## 1.0.1202 — 7 Dec 2026
 
