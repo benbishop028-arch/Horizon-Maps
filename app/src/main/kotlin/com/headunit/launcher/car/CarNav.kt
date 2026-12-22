@@ -70,7 +70,6 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.headunit.launcher.KEEP_LEFT
 import com.headunit.launcher.MapBinding
-import com.headunit.launcher.MapboxRest
 import com.headunit.launcher.arrowScale
 import com.headunit.launcher.carArrowScale
 import com.headunit.launcher.carScreenFit
@@ -426,7 +425,7 @@ class CarNavSession : Session() {
         map.treesEnabled(prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong()))
         map.lampsEnabled(prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong()))
         map.applyLampGap(prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0)
-        map.setLogoCorner(prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr"))
+        map.setLogoCorner(prefs.s(PreferenceKeys.MAP_LOGO, "tr"))
         map.setExtras(prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.PATHS, true), prefs.b(PreferenceKeys.TERRAIN, false),
             false, prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.CLEARVIEW, true))
         map.setHdRoads(com.headunit.launcher.hdRoadsWanted(prefs, prefs.s(PreferenceKeys.COUNTRYDETECTED, "")))
@@ -601,13 +600,6 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             val ratio = (dens * 1.3f).coerceIn(1.25f, 2.5f)
             displayDensity = dens
             fitScale()
-            // the Mapbox token has to be in place before the map is made. The phone app sets it when it opens, but when Android Auto
-            // starts the app by itself (after an update, or a restart, before the app has been opened on the phone) it wasn't set yet,
-            // so the map couldn't be made and the car screen stayed black
-            try {
-                val tok = if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) "" else MapboxRest.clean(Prefs(p.context.applicationContext).s(PreferenceKeys.MAPBOX_TOKEN, ""))
-                if (tok.isNotEmpty() && com.mapbox.common.MapboxOptions.accessToken != tok) com.mapbox.common.MapboxOptions.accessToken = tok
-            } catch (e: Throwable) { }
             // drawn straight to its own surface (no extra copy each frame, which a texture view would cost)
             val m = MapBinding(p.context, true, 1f, ratio)
             m.onCar = true; m.placeBranding(null)
@@ -617,7 +609,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             m.routeBoost = 1.2f
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            // (the MapLibre map in Mapbox's place, when its test switch is on: just above Mapbox's, under everything else)
+            // (the MapLibre map: just above the hidden one, under everything else)
             mlRoot = root; mlRatio = ratio
             mlOwner.start()
             mlView = androidx.compose.ui.platform.ComposeView(p.context).also { v ->

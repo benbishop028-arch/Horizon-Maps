@@ -127,7 +127,7 @@ No account, no ads and no tracking. The only Horizon Nav server is the one for r
 - **The APK download stops at 100% and never finishes:** this is the browser, not the app. Try another browser, or once it's installed, update from inside the app (Settings › About & backup).
 - **Blank map:** the free map needs internet. Check you have signal, or download an area for offline use. TomTom features need your key in Settings › Keys & accounts.
 - **"No signal" all the time, even though there is signal:** check the head unit's **date and time**. When they're wrong, every secure connection fails and looks like no signal.
-- **Laggy on a slower head unit:** in Settings, set Map detail to Lite or Lightest and lower the frame rate.
+- **Laggy on a slower head unit:** in Settings, turn off Shadows and Trees in parks, and lower the Map sharpness.
 - **Phone getting hot or the battery draining on Android Auto:** set the frame rate to Auto (60 uses a lot of battery). The app also draws fewer frames by itself when the phone gets warm.
 - **Driver's display shows only the app icon:** your car's Android Auto may not offer that screen to navigation apps. If it does but causes trouble, turn it off in Android Auto's Settings › Map on the driver's display.
 - **An area says it "hasn't been built yet":** that region's pack isn't ready. Pick the whole country for now, or try again later.

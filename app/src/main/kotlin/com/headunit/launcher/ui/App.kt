@@ -232,7 +232,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val carTint = prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0")
     val carTintStr = prefs.i(PreferenceKeys.CAR_TINT_STR, 40)
     LaunchedEffect(carTint, carTintStr) { map.setCarTint(carTint, carTintStr) }
-    val logoCorner = prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr")
+    val logoCorner = prefs.s(PreferenceKeys.MAP_LOGO, "tr")
     LaunchedEffect(logoCorner) { map.setLogoCorner(logoCorner) }
     // (off unless chosen: with it on, traffic on the roads round you vanished as soon as a route started, which looked like a bug)
     val hideTraffic = prefs.b(PreferenceKeys.ROUTETRAFFICONLY, false)
@@ -271,15 +271,12 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
     LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
-    val mbToken = prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")
-    val mbLook = prefs.s(PreferenceKeys.MBLOOK, "horizon")
-    // (Horizon Maps Plus: the key server's token arriving, or Plus starting or ending, loads the right map)
-    val ksToken = com.headunit.launcher.KeyServer.mapbox
+    // (Horizon Maps Plus: Plus starting or ending, loads the right map)
     val plusOn = com.headunit.launcher.Plus.active
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
-    LaunchedEffect(dark, themeNow, style, traffic, key, mbToken, mbLook, ksToken, plusOn, nightDusk) { engine.applyStyle(dark) }
+    LaunchedEffect(dark, themeNow, style, traffic, key, plusOn, nightDusk) { engine.applyStyle(dark) }
     // (satellite is Plus's: the free OpenStreetMap version has none)
     val sat = prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)
@@ -394,8 +391,6 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered)
                 }
                 if (!setupDone) {
-                    // (setup asks for the key itself)
-                    LaunchedEffect(Unit) { prefs.put(PreferenceKeys.MAPBOX_PROMPT, false) }
                     SetupScreen(prefs, engine) { settings = false }
                 } else if (!settings && carOn && !phoneMap) {
                     // Android Auto is connected: the car screen has the map, so the phone shows the trip in brief
@@ -472,16 +467,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(180)) }
                     if (back.value > 0.01f) Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).graphicsLayer { alpha = back.value }.background(c.bg))
                 }
-                // once, after updating from the old map: what the Mapbox key adds, and where to paste it
-                // ...and any time the map can't show for want of a working key (missing, half pasted, or turned down by Mapbox): the blank
-                // map with only stars on it looked broken, and the short message about it was easy to miss. "Later" puts it off until the
-                // app is next opened. (Not while the downloaded map is showing: that one needs no key.)
-                var mbLater by remember { mutableStateOf(false) }
-                val noMapKey = !com.headunit.launcher.MapLibreEngine.COMPILED_IN && !engine.hasMapbox && !mbLater && !engine.useOfflineMap() && !(carOn && !phoneMap)
-                // (the GitHub version: no Mapbox key now; a route asked for with no TomTom key and nothing downloaded offers the box for one)
-                if (com.headunit.launcher.MapLibreEngine.COMPILED_IN && engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
-                if (!com.headunit.launcher.MapLibreEngine.COMPILED_IN && setupDone && !settings && !PipUi.on && (prefs.b(PreferenceKeys.MAPBOX_PROMPT, false) || noMapKey))
-                    MapboxKeyDialog(prefs, refused = engine.mbKeyRefused, why = engine.mbRefusedWhy) { prefs.put(PreferenceKeys.MAPBOX_PROMPT, false); mbLater = true }
+                // a route asked for with no key and nothing downloaded: the box for one
+                if (engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
                 // short messages (saved, sent, no signal...) show over everything
                 val curMsg = engine.message
                 val lastMsg = remember { mutableStateOf(curMsg) }

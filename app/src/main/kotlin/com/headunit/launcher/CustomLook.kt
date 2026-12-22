@@ -9,7 +9,7 @@ import org.json.JSONObject
  * exactly like the theme you had. Themes can be saved under a name and picked again later.
  */
 object CustomLook {
-    /** A part of the map that can have its own colour: key, name, what it covers, and Mapbox's settings for it. */
+    /** A part of the map that can have its own colour: key, name, what it covers, and the map's settings for it. */
     class Part(val key: String, val name: String, val sub: String, val config: List<String>)
 
     val parts = listOf(
@@ -18,7 +18,7 @@ object CustomLook {
         Part("green", "Parks and grass", "Parks, woods, fields", listOf("colorGreenspace")),
         Part("roads", "Roads", "Ordinary roads", listOf("colorRoads")),
         Part("main", "Main roads and motorways", "A roads, dual carriageways, motorways", listOf("colorTrunks", "colorMotorways")),
-        Part("buildings", "Buildings", "Mapbox's buildings, detailed fronts and all", listOf("colorBuildings")),
+        Part("buildings", "Buildings", "Houses, shops and offices", listOf("colorBuildings")),
     )
 
     /** One of day or night: part key to "#RRGGBB" (a part not here keeps the theme's colour), and the route line's colour. */

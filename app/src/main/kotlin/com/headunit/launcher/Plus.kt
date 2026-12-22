@@ -64,9 +64,6 @@ object KeyServer {
     /** Stands in for a TomTom key in the app: requests carrying it go through the key server instead. */
     const val TT = "PLUS-VIA-KEY-SERVER"
 
-    /** The Mapbox token now (an hour's worth), as screen state so the map picks up a new one. */
-    var mapbox by mutableStateOf("")
-        private set
     /** TomTom through the server is available (Plus, and the server said yes). */
     @Volatile var tomtom = false
         private set
@@ -110,14 +107,12 @@ object KeyServer {
                 connectMs = 10_000, readMs = 15_000, what = "key server")
             val o = JSONObject(text)
             if (o.has("error")) throw java.io.IOException("key server: " + o.optString("error"))
-            val mb = o.optString("mapbox")
             session = o.optString("session")
             tomtom = o.optBoolean("plus", false) && session.isNotBlank()
             // the server's word on the subscription wins (a cancelled one stops here, even before Play tells the app)
             if (Plus.active && !o.optBoolean("plus", false) && o.optBoolean("checked", false)) handler.post { Plus.set(p, false, Plus.purchaseToken, Plus.productId) }
             val secs = o.optLong("expiresIn", 3600L).coerceIn(300L, 3600L)
             until = now + secs * 1000L
-            handler.post { mapbox = mb }
             later((secs - 600L).coerceAtLeast(240L) * 1000L)
         } catch (e: Exception) {
             failAt = now

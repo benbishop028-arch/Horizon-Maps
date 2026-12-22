@@ -61,14 +61,6 @@ object Vehicle {
         return sb.toString() + tomtomTop()
     }
 
-    /** Mapbox's limits (empty for a car): it can only take height, width (both up to 10 m) and weight (up to 100 t). */
-    fun mapbox(): String {
-        if (!lorry) return ""
-        return "&max_height=" + f((heightCm / 100.0).coerceAtMost(10.0)) +
-            "&max_width=" + f((widthCm / 100.0).coerceAtMost(10.0)) +
-            "&max_weight=" + f((weightT10 / 10.0).coerceAtMost(100.0))
-    }
-
     /** The offline router's way of travelling: "truck" with the lorry's measurements, or "auto" for a car. */
     fun valhalla(req: JSONObject) {
         val topKmh = if (topSpeedMs > 0.0) Math.round(topSpeedMs * 3.6).toInt().coerceIn(10, 252) else 0

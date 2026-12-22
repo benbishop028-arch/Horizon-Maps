@@ -358,16 +358,6 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     // ---- token and style ----
-    /** The Mapbox public token (pk.…) from Settings. A new one is used from the next style load. */
-    fun setToken(token: String) {
-        val t = token.trim()
-        val want = if (t.isEmpty()) NO_TOKEN else t
-        if (MapboxOptions.accessToken == want) return
-        MapboxOptions.accessToken = want
-        // the token changed: load the style again with it
-        if (t.isNotEmpty()) { loadedStyle = null; wantedStyle?.let { loadStyle(it) } }
-    }
-
     /** Applies the app's selected language to the loaded TomTom vector style's translated labels. */
     fun setTomTomLabelLanguage(locale: Locale) {
         if (wantedStyle?.contains("/assets/styles/") != true) return

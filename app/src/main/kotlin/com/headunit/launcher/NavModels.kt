@@ -23,7 +23,6 @@ class TurnInfo(
     /** Roundabout exit for the following manoeuvre shown in the "then" cue. */
     val thenExit: Int = 0,
     /** Mapbox's picture of this junction, when there is one (Settings > Turn card & lanes > Junction pictures). */
-    val junctionPic: String = "",
     /** "At the lights" / "At the stop sign" when the turn is at one (Settings > Sound & voice > Landmarks in directions); "" otherwise. */
     val landmark: String = "",
     /** The road the following manoeuvre goes onto (for the short "then" line, with a roundabout's exit number in its icon). */

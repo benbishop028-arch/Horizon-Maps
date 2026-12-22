@@ -91,17 +91,12 @@ class MainActivity : ComponentActivity() {
         val safeLevel = try { safeStart(boot, prefs) } catch (e: Throwable) { 0 }
         // the whole head unit restarting while the app was open (which nothing above can see): after two, safer drawing
         val sessionStep = try { SessionWatch.onStartup(applicationContext, prefs) } catch (e: Throwable) { 0 }
-        // the Mapbox token from Settings, before the map is made
-        // (the GitHub version uses no Mapbox token: its map is MapLibre's)
-        val tok = if (MapLibreEngine.COMPILED_IN) "" else MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
-        if (!MapLibreEngine.COMPILED_IN) try { prefs.migrateToMapbox() } catch (e: Throwable) { }
         // the media controls are off on a new install, but stay as they were for anyone who already had the app (it used to
         // be on unless switched off): set once, the first time this version starts
         try {
             if (prefs.s(PreferenceKeys.MEDIA_BAR, "").isBlank())
                 prefs.put(PreferenceKeys.MEDIA_BAR, prefs.b(PreferenceKeys.SETUP_DONE, false) || prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank())
         } catch (e: Throwable) { }
-        if (tok.isNotEmpty()) try { com.mapbox.common.MapboxOptions.accessToken = tok } catch (e: Throwable) { }
         // (this one draws nothing itself: its scale is fixed, as the route's width is worked out from it. Settings' Map sharpness is the
         // visible map's, in MapLibreEngine)
         map = MapBinding(this, true, 0.8f).also { it.setArrowScale(prefs.arrowScale()) }

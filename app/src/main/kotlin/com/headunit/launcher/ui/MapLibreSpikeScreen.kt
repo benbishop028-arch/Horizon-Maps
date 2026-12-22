@@ -284,6 +284,6 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
         Box(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(16.dp)).background(c.accent)
                 .clickable { MapLibreTest.open = false }.padding(horizontal = 24.dp, vertical = 15.dp),
-        ) { Text(L.t("Switch back to Mapbox"), color = if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(L.t("Close"), color = if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
     }
 }

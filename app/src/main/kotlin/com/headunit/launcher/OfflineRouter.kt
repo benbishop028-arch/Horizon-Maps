@@ -799,6 +799,8 @@ object OfflineRouter {
     }
 
     /** Areas the offline route must keep out of, as closed rings (clean air zones, a road you asked to avoid). */
+    /** Settings › Routes › Arrive on your side of the road. */
+    @Volatile var curbSide = true
     @Volatile var exclude: List<List<LL>> = emptyList()
 
     /**
@@ -1049,7 +1051,7 @@ object OfflineRouter {
         locs.put(JSONObject().put("lat", from.lat).put("lon", from.lon).apply { if (headingDeg >= 0) { put("heading", headingDeg.toInt()); put("heading_tolerance", 60) } })
         for (v in via) locs.put(JSONObject().put("lat", v.lat).put("lon", v.lon).put("type", "through"))
         // arrive on your side of the road (Settings > Routes)
-        locs.put(JSONObject().put("lat", to.lat).put("lon", to.lon).apply { if (MapboxRest.curbSide) put("preferred_side", "same") })
+        locs.put(JSONObject().put("lat", to.lat).put("lon", to.lon).apply { if (curbSide) put("preferred_side", "same") })
         val req = JSONObject().put("locations", locs)
             .put("directions_options", JSONObject().put("units", "kilometers").put("language", "en-GB"))
         // a car, or a lorry with its size and weight (Valhalla's truck mode)

@@ -11,7 +11,6 @@ import kotlin.math.*
 data class LL(val lat: Double, val lon: Double)
 data class Step(val off: Double, val maneuver: String, val street: String, val msg: String, val roundExit: Int = 0, val exitNo: String = "", val sign: String = "",
     /** Mapbox's picture of this junction (a motorway junction with the lanes marked), when there is one; "" otherwise. */
-    val junctionPic: String = "",
     /** At a roundabout: the way you're heading as you come onto it, the way you leave it, and the other roads off it (degrees; -1 unknown). */
     val rbIn: Double = -1.0, val rbOut: Double = -1.0, val rbExits: List<Double> = emptyList(),
     /** Mapbox marks traffic lights / a stop sign at this junction ([lights], [stopSign]), and how many lights it marks on the way to it
@@ -84,6 +83,8 @@ class Route(
     @Volatile var minorM: Double = -1.0
     /** The route uses toll roads (Mapbox's junction data, TomTom's toll sections); false when it doesn't or isn't known (offline routes). */
     @Volatile var toll: Boolean = false
+    /** The countries (two letters) it pays a toll in, when that was asked for (Avoid tolls only in). */
+    @Volatile var tollIn: Set<String> = emptySet()
     /** The toll-free route offered next to a quicker one that has tolls (Settings › Routes › Offer a route without tolls): labelled "No tolls". */
     @Volatile var noToll: Boolean = false
     /** Picked first for keeping to main roads (Prefer main roads): labelled "Main roads" on the route choice. */
@@ -95,7 +96,7 @@ class Route(
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
         n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
-        n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.noToll = noToll
+        n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
         return n
     }
@@ -435,6 +436,8 @@ object TomTomRest {
     @Volatile var avoidDropped = false
     /** Also ask for a toll-free route when the best one has tolls, as a further choice (Settings › Routes › Offer a route without tolls). */
     @Volatile var offerNoToll = false
+    /** Settings › Routes › Avoid tolls only in: a route that would pay one in these countries (two letters) is planned without toll roads. */
+    @Volatile var tollCountries: Set<String> = emptySet()
 
     private fun post(url0: String, body: String, connectMs: Int, readMs: Int): String =
         Http.text(url0, "POST", body, "application/json", connectMs = connectMs, readMs = readMs, what = "TomTom", tomtomPlus = true, errors = { code, text -> httpError(code, text) })
@@ -511,12 +514,18 @@ object TomTomRest {
 
     /**
      * The best route has tolls: a toll-free one is asked for too and offered second (Settings › Routes › Offer a route without
-     * tolls), as Mapbox's routes do. Not when rerouting ([offer] false). Its answer is checked for tolls too, as TomTom's avoid is
+     * tolls). Not when rerouting ([offer] false). Its answer is checked for tolls too, as TomTom's avoid is
      * only a preference, and has to be timed the same way (both for the departure time, or both for now). Any failure of the extra
      * request leaves the routes as they were.
      */
     private fun withNoToll(got: List<Route>, offer: Boolean, ask: () -> List<Route>): List<Route> {
         val top = got.firstOrNull() ?: return got
+        // (a toll in a country picked to avoid them in: the toll-free route in its place, on a reroute too)
+        val cc = tollCountries
+        if (top.tollIn.any { it in cc }) {
+            val free = try { ask().firstOrNull() } catch (e: Exception) { null }
+            return if (free != null && free.tollIn.none { it in cc }) listOf(free) else got
+        }
         if (!offer || !offerNoToll || !top.toll) return got
         val free = try { ask().firstOrNull() } catch (e: Exception) { null } ?: return got
         if (!TollPolicy.worthOffering(top.len, top.time, free.len, free.time, free.toll)) return got
@@ -582,8 +591,8 @@ object TomTomRest {
         // the toll sections (usage-based tolls and vignettes), so a route with tolls is known and a toll-free one can be offered:
         // only when that's on and not rerouting, each request with lanes tried first with them. Refused, and then
         // taken without them, they're not asked again (a refusal can also mean no route at all, which says nothing about them)
-        val tollQ = "&sectionType=toll&sectionType=tollVignette"
-        if (tollSecOk && offerNoToll && !quick) {
+        val tollQ = "&sectionType=toll&sectionType=tollVignette" + (if (tollCountries.isEmpty()) "" else "&sectionType=country")
+        if (tollSecOk && ((offerNoToll && !quick) || tollCountries.isNotEmpty())) {
             val withTolls = ArrayList<String>()
             for (u in attempts) { if (u.contains("sectionType=lanes")) withTolls += u + tollQ; withTolls += u }
             attempts.clear(); attempts.addAll(withTolls)
@@ -595,7 +604,7 @@ object TomTomRest {
             if (withTolls.isEmpty()) return emptyList<Route>() to false
             attempts.clear(); attempts.addAll(withTolls)
         }
-        // (the toll-free route, asked for after the routes are already found, waits no longer than Mapbox's does)
+        // (the toll-free route, asked for after the routes are already found, waits less)
         val connectMs = if (quick || noToll) 8000 else 15000
         val readMs = if (quick) 12000 else if (noToll) 15000 else 25000
         var body: String? = null
@@ -979,8 +988,13 @@ object TomTomRest {
             val secs = r.optJSONArray("sections") ?: JSONArray()
             (0 until secs.length()).any { TollPolicy.isTollSection(secs.optJSONObject(it)?.optString("sectionType").orEmpty()) }
         } catch (e: Exception) { false }
+        val tollIn = if (!toll || tollCountries.isEmpty()) emptySet() else try {
+            val secs = r.optJSONArray("sections") ?: JSONArray()
+            TollPolicy.countries((0 until secs.length()).mapNotNull { secs.optJSONObject(it) }.map {
+                TollPolicy.Sec(it.optString("sectionType"), it.optInt("startPointIndex", -1), it.optInt("endPointIndex", -1), it.optString("countryCode")) })
+        } catch (e: Exception) { emptySet() }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.limits = limits; it.toll = toll }
+        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.limits = limits; it.toll = toll; it.tollIn = tollIn }
     }
 }
 

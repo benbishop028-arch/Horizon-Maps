@@ -68,6 +68,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Landmarks load sooner: nearest first, about three times faster to download, and the ones around you start as soon as the app opens
 - Shop, fuel and landmark icons show sooner in cities: the map no longer starts its drawing again each time new 3D buildings come in
 - Simpler settings: the speed limit source always picks the best one by itself, so its setting is gone, and the key in Settings is now just called API key
+- No more Mapbox leftovers: the last mentions of Mapbox are gone from the settings and the problem report, and an old Mapbox key or saved Mapbox map still on your device is cleared away after the update
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -110,6 +111,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Phones that once got warm no longer count as a weaker device for ever: they go back to full quality after two cool weeks
 - Moonlit roofs no longer glare: a high moon made roofs up to half as bright again as they should be; the moonlight still moves across the sky with the real moon
 - Sharp left and right turn arrows are clear again: the arrowhead no longer runs into its own stem, on the turn card, in notifications, on Android Auto and in the lane arrows; U-turn lanes now show a proper U-turn
+- Avoid tolls only in: choosing countries to avoid tolls in now works with online routes
 
 ## 1.0.1202 — 7 Dec 2026
 

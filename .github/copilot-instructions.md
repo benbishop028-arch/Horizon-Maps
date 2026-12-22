@@ -1,13 +1,13 @@
 # Working on Horizon Nav
 
-Horizon Nav is a hobby Android navigation app (Kotlin, Jetpack Compose, Mapbox Maps SDK v11) for phones, Android head units and
+Horizon Nav is a hobby Android navigation app (Kotlin, Jetpack Compose, MapLibre maps) for phones, Android head units and
 Android Auto. Licence: GPL-3.0. The owner is not a developer: explain changes in plain words (what changed, what they need to do).
 
 ## Where things are
 - Source: `app/src/main/kotlin/com/headunit/launcher/`
   - `NavEngine.kt`: routing, guidance, alerts, voice, search
   - `MapBinding.kt`: the map view and its layers
-  - `Mapbox.kt` (Mapbox REST), `Overpass.kt` (OpenStreetMap speed limits and road data), `OfflineRouter.kt` (offline routing)
+  - `Geo.kt` (TomTom requests), `Overpass.kt` (OpenStreetMap speed limits and road data), `OfflineRouter.kt` (offline routing)
   - `Prefs.kt`: settings (`PreferenceKeys`)
   - `ui/ImmersiveNav.kt` (phone and head unit nav screen), `ui/CarOverlay.kt` (Android Auto screen), `ui/SettingsScreen.kt`
     and `ui/SettingsIndex.kt` (settings and settings search)
@@ -26,7 +26,7 @@ Android Auto. Licence: GPL-3.0. The owner is not a developer: explain changes in
    Write for users, not developers. Only user-facing changes go there.
 5. **All on-screen text goes through `L.t("...")`**, and new text is translated into all the app's languages (`I18n*.kt`).
 6. **Show the owner a mockup before changing how any screen looks.** Under-the-hood work needs none.
-7. **Never put a TomTom or Mapbox key in the code, the APK or the build.** Users enter their own keys in Settings.
+7. **Never put a TomTom key, or any other key, in the code, the APK or the build.** Users enter their own keys in Settings.
 8. **The APK signing key lives only in GitHub Secrets.** Never regenerate, replace, print or commit it. Never ask for the Play
    service account JSON (secret `PLAY_SERVICE_ACCOUNT_JSON`).
 9. **Never post, comment, close or merge on GitHub yourself.** Give the owner suggested reply text; they post it. Keep the owner's

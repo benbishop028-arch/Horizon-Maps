@@ -901,10 +901,7 @@ internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false) {
 
 /** The lane picture of the "close-up" lane style is wanted now (Settings > Turn card & lanes): the turn card then leaves its own lanes out on a wide screen, so there aren't two lane pictures one after the other (GitHub #597). */
 internal fun laneCloseupUp(engine: NavEngine): Boolean {
-    if (!laneCloseupWanted(engine)) return false
-    val t = engine.turn ?: return false
-    // (Mapbox's own junction picture, when it shows, is drawn instead of the lane picture)
-    return !(t.junctionPic.isNotEmpty() && t.dist in 5.0..1000.0 && engine.prefs.b(PreferenceKeys.JUNCTION_PICS, false))
+    return laneCloseupWanted(engine)
 }
 
 /** The close-up lane picture's own conditions: the style chosen, on a route, 5 to 400 m before a junction with two or more lanes. */
@@ -926,25 +923,6 @@ internal fun JunctionCloseup(engine: NavEngine, modifier: Modifier = Modifier, m
     // [maxH]: the room there is for it (on the car screen, the gap between the turn card and the trip card): the picture is made
     // smaller to fit, and left out when even a small one wouldn't (the turn card's own lane strip still shows the lanes)
     val limited = maxH != androidx.compose.ui.unit.Dp.Unspecified
-    // Mapbox's own picture of a motorway junction, when it has one (Settings > Turn card & lanes > Junction pictures)
-    run {
-        val t = engine.turn
-        if (t != null && t.junctionPic.isNotEmpty() && engine.route != null && !engine.previewing && t.dist in 5.0..1000.0 && engine.prefs.b(PreferenceKeys.JUNCTION_PICS, false)) {
-            var bmp by remember(t.junctionPic) { mutableStateOf(JunctionPics.cached(t.junctionPic)) }
-            if (bmp == null) LaunchedEffect(t.junctionPic) { bmp = JunctionPics.load(t.junctionPic, engine.mbToken) }
-            val b = bmp
-            if (b != null && (!limited || maxH >= 90.dp)) {
-                val shape = RoundedCornerShape(18.dp)
-                Box(modifier.widthIn(max = 420.dp).fillMaxWidth().shadow(8.dp, shape).clip(shape).background(Color.Black)) {
-                    androidx.compose.foundation.Image(b.asImageBitmap(), L.t("Junction"), if (limited) Modifier.fillMaxWidth().heightIn(max = maxH) else Modifier.fillMaxWidth(),
-                        contentScale = if (limited) androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.FillWidth)
-                    Text(Geo.fmtDist(t.dist, engine.imperial), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(10.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 4.dp))
-                }
-                return
-            }
-        }
-    }
     if (!laneCloseupWanted(engine)) return
     val t = engine.turn ?: return
     val sec = t.lanes ?: return
@@ -1202,31 +1180,6 @@ internal fun LaneGlow(sec: LaneSec, maneuver: String, advice: String?, card: Col
 
 /** The glow round your lane's arrow: line widths in dp and how strong each is. */
 private val LANE_HALO = listOf(13f to 0.10f, 8f to 0.16f, 4f to 0.28f)
-
-/** Mapbox's junction pictures, fetched once each and kept (a few) for the drive. */
-internal object JunctionPics {
-    private val cache = object : LinkedHashMap<String, android.graphics.Bitmap>(8, 0.75f, true) {
-        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.graphics.Bitmap>?) = size > 6
-    }
-    private val failed = HashSet<String>()
-
-    fun cached(url: String): android.graphics.Bitmap? = synchronized(cache) { cache[url] }
-
-    suspend fun load(url: String, token: String): android.graphics.Bitmap? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        synchronized(cache) { cache[url] }?.let { return@withContext it }
-        if (url in failed || token.isBlank()) return@withContext null
-        try {
-            val full = url + (if ('?' in url) "&" else "?") + "access_token=" + java.net.URLEncoder.encode(token, "UTF-8")
-            val c = java.net.URL(full).also { com.headunit.launcher.Net.check() }.openConnection() as java.net.HttpURLConnection
-            c.connectTimeout = 8000; c.readTimeout = 10000
-            if (c.responseCode !in 200..299) { failed += url; return@withContext null }
-            val b = c.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) } ?: run { failed += url; return@withContext null }
-            synchronized(cache) { cache[url] = b }
-            b
-        } catch (e: Exception) { null }
-    }
-}
-
 
 /**
  * "Demo" on the route choice (with Settings > Performance > Demo drive button on): lit, the countdown or Start begins this trip as

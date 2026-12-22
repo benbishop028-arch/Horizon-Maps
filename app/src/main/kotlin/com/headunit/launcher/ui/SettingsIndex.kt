@@ -6,8 +6,6 @@ internal class SettingRef(val title: String, val sub: String, val group: String,
 internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex.filter { it.title !in githubHidden })
     // (other drivers' reports only in a build with the report server)
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
-    // (the Mapbox-only settings are gone with Mapbox: searching for them found nothing to open)
-    .filter { it.group != "Mapbox map with no signal" && it.title != "Mapbox access token" }
 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */
 private val githubHidden = setOf("Song and artwork")
@@ -40,10 +38,8 @@ private val allSettingsIndex = listOf(
     SettingRef("Colours", "Standard, Horizon, Twilight, Faded, Grey, Ember, Mono Night, Forest, Arctic, High Contrast, Sepia, Neon, Pastel, Match my car, Custom", "Colours and lettering", 0),
     SettingRef("Car's lighting colour", "The map, mostly at night, takes a hint of it", "Colours and lettering", 0),
     SettingRef("How strong", "How much of the car's lighting colour the map takes", "Colours and lettering", 0),
-    SettingRef("Font", "", "Colours and lettering", 0),
     SettingRef("Footpaths and trails", "Turn off for a cleaner driving map", "The map", 0),
     SettingRef("Satellite", "Satellite pictures instead of the drawn map", "The map", 0),
-    SettingRef("Map detail", "", "The map", 0),
     SettingRef("Custom colours", "Your own map colours, day and night, route line colour and width, save as a theme", "Custom colours", 0),
     SettingRef("Route line width", "", "Custom colours", 0),
     SettingRef("Your themes", "Themes you saved from Custom", "Your themes", 0),
@@ -67,7 +63,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Moonlight at night", "A low blue moonlight with long shadows at night", "Light", 1),
     SettingRef("Shadows", "Building and tree shadows on or off", "Light", 1),
     SettingRef("Sun in its real place", "Light and shadows from where the sun really is", "Light", 1),
-    SettingRef("Night brightness", "How bright the whole night map is", "Light", 1),
     SettingRef("Moon strength", "How strongly the moon lights walls and casts shadows", "Light", 1),
     SettingRef("3D buildings", "", "3D", 1),
     SettingRef("3D buildings see-through", "How solid the 3D buildings are, all the time. Solid is how they look now.", "3D", 1),
@@ -84,7 +79,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Fog and mist on the map", "Pale wash and thick haze in fog or mist", "Live weather", 2),
     SettingRef("Haze towards the horizon", "Horizon haze to match the weather", "Live weather", 2),
     SettingRef("Weather advice", "A note in bad weather near the limit", "Live weather", 2),
-    SettingRef("Overcast light", "", "Light", 2),
     SettingRef("Weather on the route", "The forecast along your route", "Forecasts and radar", 2),
     SettingRef("Rain radar layer", "Live radar from RainViewer, under the route", "Forecasts and radar", 2),
     SettingRef("Live traffic", "", "Traffic", 3),
@@ -311,9 +305,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Fuel use (litres per 100 km)", "", "Fuel cost on the route options", 11),
     SettingRef("Live fuel cost", "What the trip has cost so far, and the total when you arrive", "Live fuel cost", 11),
     SettingRef("Forget what it learned", "", "What your car has learned", 11),
-    SettingRef("Around home", "The Mapbox map within 15, 30 or 50 km of Home, for no signal", "Mapbox map with no signal", 12),
-    SettingRef("Save the map for this route", "The Mapbox map along the route, for no signal", "Mapbox map with no signal", 12),
-    SettingRef("Save every route's map", "When a route starts, its strip is saved in the background", "Mapbox map with no signal", 12),
     SettingRef("Update automatically", "Offline map data and town names update by themselves, on Wi-Fi or mobile data", "Downloaded areas", 12),
     SettingRef("Area", "", "Add an area", 12),
     SettingRef("Which map to draw", "", "Without signal", 12),
@@ -360,8 +351,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Search as I type", "Shows results while you type.", "Search", 16),
     SettingRef("Met Office API key", "UK weather from the Met Office", "Weather", 16),
     SettingRef("API key", "Needed for online routes, accurate address search, live traffic and sharp satellite", "Map accounts", 16),
-    SettingRef("Mapbox access token", "", "Map accounts", 16),
-    SettingRef("Use", "", "Routes, search and traffic", 16),
     SettingRef("Feedback or a problem", "Send a bug report or an idea, with the app version and your unit", "Feedback", 17),
     SettingRef("Donate", "Support Horizon Nav: donate with PayPal", "Support Horizon Nav", 17),
     SettingRef("Version", "", "Horizon Nav", 17),

@@ -110,7 +110,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.headunit.launcher.Geo
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Place
-import com.headunit.launcher.setMapboxToken
 import com.headunit.launcher.setApiKey
 import kotlinx.coroutines.delay
 import kotlin.math.max
@@ -1013,37 +1012,6 @@ fun TomTomKeyDialog(prefs: com.headunit.launcher.Prefs, onClose: () -> Unit) {
             Text(L.t("1. Go to developer.tomtom.com and sign up or log in\n2. Open your Dashboard (Keys) and copy your API key\n3. Paste it here"), color = c.sub, fontSize = 13.sp)
             SField(k, { k = it }, placeholder = L.t("TomTom API key"), width = 500.dp, fill = true)
             LookDialogButtons(L.t("Save"), { prefs.setApiKey(k.trim()); onClose() }, enabled = k.isNotBlank(), others = listOf(L.t("Later") to onClose))
-        }
-    }
-}
-
-/**
- * Shown once after updating from a Horizon Nav from before the Mapbox map: what the Mapbox key adds, and a box to paste it in
- * (filled in already if one was saved before). Skipping it is fine: it can be added later in Settings › Keys & accounts.
- */
-@Composable
-fun MapboxKeyDialog(prefs: com.headunit.launcher.Prefs, refused: Boolean = false, why: String = "", onClose: () -> Unit) {
-    val c = LocalVw.current
-    var k by remember { mutableStateOf(prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")) }
-    Dialog(onDismissRequest = {}) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp)
-            .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            LookDialogTitle(if (refused) L.t("Mapbox turned down your key") else L.t("Add your Mapbox key"), Icons.Rounded.Map, tint = if (refused) Warn else c.accent)
-            if (refused) Text(why.ifBlank { L.t("Mapbox answered \"401\" for the key you saved, so the map can't load. Make a fresh one at account.mapbox.com › Tokens › ") +
-                L.t("Create a token: name it Horizon Nav, leave the public scopes ticked and the secret ones unticked, then paste it below.") }, color = Warn, fontSize = 14.sp)
-            Text(L.t("Horizon Nav now draws its map with Mapbox. Your free Mapbox key adds the 3D map with buildings, trees and lane markings, ") +
-                L.t("live traffic on your route, and better search and speed limits."), color = c.text, fontSize = 15.sp)
-            Text(L.t("Get it at account.mapbox.com › Tokens: copy the Default public token (it starts pk.)."), color = c.sub, fontSize = 13.sp)
-            SField(k, { k = it }, placeholder = L.t("Mapbox access token (pk.…)"), width = 500.dp, fill = true)
-            val t = com.headunit.launcher.MapboxRest.clean(k)
-            when {
-                t.startsWith("sk.") -> Text(L.t("That's a secret token: use the public one (pk.) here."), color = Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                t.isNotEmpty() && !com.headunit.launcher.MapboxRest.looksValid(t) -> Text(L.t("That doesn't look like a whole token yet: it's a long code starting pk."), color = Warn, fontSize = 13.sp)
-                t.isNotEmpty() && !com.headunit.launcher.MapboxRest.looksWhole(t) -> Text(L.t("Part of that token looks missing or mistyped. Copy it again with the copy button at account.mapbox.com › Tokens."), color = Warn, fontSize = 13.sp)
-                t.isEmpty() -> Text(L.t("Without it the map stays blank, but routes and search still work from your offline pack."), color = c.sub, fontSize = 13.sp)
-            }
-            LookDialogButtons(L.t("Save"), { if (t.isNotEmpty() && !t.startsWith("sk.")) { prefs.setMapboxToken(t); onClose() } },
-                enabled = t.isNotEmpty() && !t.startsWith("sk."), others = listOf(L.t("Later") to onClose))
         }
     }
 }

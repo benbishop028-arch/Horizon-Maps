@@ -22,35 +22,8 @@ object WalkRoutes {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    fun mapbox(token: String, from: LL, to: LL, bike: Boolean = false): WalkRoute {
-        // (the same languages as the driving directions: anything Mapbox's directions don't have is asked for in English)
-        val lang = if (L.lang in setOf("th", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "zhhk", "mk", "sq")) "en"
-            else if (L.lang == "esar" || L.lang == "esmx") "es" else if (L.lang == "ptbr") "pt-BR" else L.lang
-        val coords = String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f", from.lon, from.lat, to.lon, to.lat)
-        val body = get("https://api.mapbox.com/directions/v5/mapbox/${if (bike) "cycling" else "walking"}/$coords?geometries=geojson&overview=full&steps=true&language=$lang&access_token=${enc(token)}")
-        val r = JSONObject(body).getJSONArray("routes").getJSONObject(0)
-        val c = r.getJSONObject("geometry").getJSONArray("coordinates")
-        val pts = (0 until c.length()).map { val p = c.getJSONArray(it); LL(p.getDouble(1), p.getDouble(0)) }
-        val steps = ArrayList<WalkStep>()
-        var acc = 0.0
-        val legs = r.optJSONArray("legs")
-        for (li in 0 until (legs?.length() ?: 0)) {
-            val ss = legs!!.getJSONObject(li).optJSONArray("steps") ?: continue
-            for (si in 0 until ss.length()) {
-                val s = ss.getJSONObject(si)
-                val m = s.optJSONObject("maneuver")
-                val type = m?.optString("type").orEmpty()
-                val turn = when (type) { "arrive" -> "arrive"; "depart" -> "depart"; else -> m?.optString("modifier").orEmpty().ifBlank { "straight" } }
-                steps += WalkStep(acc, m?.optString("instruction").orEmpty(), turn)
-                acc += s.optDouble("distance", 0.0)
-            }
-        }
-        return WalkRoute(pts, steps, r.optDouble("distance", acc), r.optDouble("duration", acc / 1.3))
-    }
-
     /**
-     * OpenStreetMap's free walking service (an OSRM server run by the OpenStreetMap community, no key). It answers like Mapbox's
-     * directions, but gives the street's name rather than a sentence, so a step's text is just the street it goes onto: the card
+     * OpenStreetMap's free walking service (an OSRM server run by the OpenStreetMap community, no key). It gives the street's name rather than a sentence, so a step's text is just the street it goes onto: the card
      * already shows the arrow and the distance. A fair-use service, so it is only asked when the keyed services aren't there.
      */
     fun osm(from: LL, to: LL, bike: Boolean = false): WalkRoute {

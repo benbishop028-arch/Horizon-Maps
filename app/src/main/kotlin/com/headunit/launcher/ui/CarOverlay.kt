@@ -240,7 +240,7 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     OnChange(carTint, carTintStr) { map.setCarTint(carTint, carTintStr) }
     val light = lightOptsFrom(prefs)
     OnChange(light.nightBright, light.dayBright, light.moon, light.moonStr, light.shadows, light.sunReal, light.overcast, light.weatherLight) { map.setLightOpts(light) }
-    val logoCorner = prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr")
+    val logoCorner = prefs.s(PreferenceKeys.MAP_LOGO, "tr")
     OnChange(logoCorner) { map.setLogoCorner(logoCorner) }
     val xFacades = prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()); val xLand = prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()); val xPaths = prefs.b(PreferenceKeys.PATHS, true)
     val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
@@ -260,15 +260,12 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     // (petrol stations, chargers and car parks as their own icons, set from the start as well as on a change, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
     androidx.compose.runtime.LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
-    // the map source, traffic, keys and Mapbox look are read when the style is applied: apply it again in the car's current day / night
+    // the map source, traffic and key are read when the style is applied: apply it again in the car's current day / night
     val style = prefs.mapSource()
     val traffic = prefs.b(PreferenceKeys.TRAFFIC, true)
     val key = prefs.s(PreferenceKeys.API_KEY, "")
-    val mbToken = prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")
-    val mbLook = prefs.s(PreferenceKeys.MBLOOK, "horizon")
-    val ksToken = com.headunit.launcher.KeyServer.mapbox
     val plusOn = com.headunit.launcher.Plus.active
-    OnChange(style, traffic, key, mbToken, mbLook, ksToken, plusOn) { engine.applyStyle(dark.value) }
+    OnChange(style, traffic, key, plusOn) { engine.applyStyle(dark.value) }
 }
 
 /** What taps on the app's cards do that needs Android Auto's own screens (search, the places list). */

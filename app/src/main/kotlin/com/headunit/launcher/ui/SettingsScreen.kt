@@ -104,7 +104,6 @@ import com.headunit.launcher.setCarSpeedSpot
 import com.headunit.launcher.locatorStyle
 import com.headunit.launcher.mapSharpness
 import com.headunit.launcher.mapSource
-import com.headunit.launcher.setMapboxToken
 import com.headunit.launcher.mapDetail
 import com.headunit.launcher.setApiKey
 import com.headunit.launcher.Zones
@@ -442,12 +441,10 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         }
         SToggle(prefs, L.t("Dim the map in tunnels"), "tunneldim", true)
     }
-    val mapboxMap = prefs.mapSource() == "mapbox"
     SGroup(L.t("Colours and lettering")) {
-        // TomTom and OpenStreetMap: every set but Mapbox's own colours (which are Mapbox's map as it comes)
         val otherMaps = setOf("horizon", "twilight", "faded", "grey", "ember", "mono", "forest", "arctic", "contrast", "sepia", "neon", "pastel", "car", "custom")
-        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (!mapboxMap && it !in otherMaps) "horizon" else it }
-        MapColoursPicker(shown, only = if (mapboxMap) null else otherMaps) { picked ->
+        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (it !in otherMaps) "horizon" else it }
+        MapColoursPicker(shown, only = otherMaps) { picked ->
             val now = shown
             // Custom starts as exactly the theme you had (nothing changes until you change something)
             if (picked == "custom" && now != "custom") {
@@ -469,17 +466,10 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
             }
             SPercent(L.t("How strong"), L.t("How much of the colour the map takes"), prefs, PreferenceKeys.CAR_TINT_STR, 10, 100, 40)
         }
-        // (karthikeyansr: Mapbox's own lettering is narrow, and hard to read at a glance; these are wider and heavier)
-        if (mapboxMap) SChoice(L.t("Font"), listOf("" to L.t("Standard")) + com.headunit.launcher.MAP_FONTS.map { it to it }, prefs.s(PreferenceKeys.MAP_FONT, ""),
-            L.t("The lettering for road and place names on the map"), wrap = true) { prefs.put(PreferenceKeys.MAP_FONT, it) }
     }
     if (prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom") CustomThemeGroup(prefs, engine)
     SavedThemesGroup(prefs)
     SGroup(L.t("The map")) {
-        if (prefs.mapSource() == "mapbox") {
-            SChoice(L.t("Map detail"), listOf("full" to L.t("Full 3D"), "lite" to L.t("Lite"), "lightest" to L.t("Lightest")), prefs.mapDetail(),
-                L.t("Full 3D: buildings, landmarks, trees and shadows. Lite: flat buildings, no landmarks or shadows. Lightest: Mapbox's simpler 2D map, for slow head units")) { prefs.put(PreferenceKeys.MAP_DETAIL, it) }
-        }
         if (!com.headunit.launcher.Plus.free) SToggle(prefs, L.t("Satellite"), "satellite", false)
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
     }
@@ -531,12 +521,7 @@ private fun MapLibreRow() {
 /** 3D & light: light and shadows, buildings, trees, hills, the 3D things along the streets. */
 @Composable
 private fun LightSection(prefs: Prefs, engine: NavEngine) {
-    // (on the TomTom and OpenStreetMap maps the shadows, the sun's place and Moonlight apply: they have the app's own soft light)
-    val src = prefs.mapSource()
     SGroup(L.t("Light")) {
-        if (src == "mapbox")
-            SPercent(L.t("Night brightness"), null, prefs, PreferenceKeys.NIGHT_BRIGHT, 30, 200, 80, scale = 80)
-        // (Moonlight on every map: the TomTom and OpenStreetMap maps add the moon to their own soft light)
         SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong(), L.t("Like dusk, but from the moon: a low blue light with long soft shadows. The night sky and your colours stay"))
         if (prefs.b(PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()))
             SPercent(L.t("Moon strength"), L.t("How strongly the moon lights walls and casts shadows"), prefs, PreferenceKeys.MOON_STR, 0, 200, 100)
@@ -551,7 +536,7 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
             sub = L.t("How solid the 3D buildings are, all the time. Solid is how they look now."), reset = 0f,
             ends = L.t("Solid") to L.t("Very see-through")) { prefs.put(PreferenceKeys.BUILDING_SEE, it) }
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), L.t("Detailed models of well-known buildings, bridges and stadiums"))
-        SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Mapbox's 3D trees in parks and along streets") else L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
+        SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark") + ". " + L.t("You see the sky once the map is tilted about 62° or more"))
     }
     SGroup(L.t("3D street furniture")) {
@@ -582,20 +567,6 @@ private fun WeatherSection(prefs: Prefs) {
             SToggle(prefs, L.t("Weather advice"), PreferenceKeys.WXADVICE, true, L.t("A quiet note in heavy rain, snow, fog or ice when you're near the limit"))
             val st = com.headunit.launcher.MetOffice.status
             if (metKey && st.isNotBlank()) SNote(st)
-        }
-    }
-    // (only Mapbox's map has its own light)
-    if (prefs.mapSource() == "mapbox") SGroup(L.t("Light")) {
-        // (one choice for the two old switches: "Always" already covered "In rain or snow", so both on was the same as Always)
-        val overcast = if (prefs.b(PreferenceKeys.OVERCAST, false)) "always" else if (prefs.b(PreferenceKeys.WEATHER_LIGHT, false)) "wet" else "off"
-        SChoice(L.t("Overcast light"), listOf("off" to L.t("Off"), "wet" to L.t("In rain or snow"), "always" to L.t("Always")), overcast,
-            when (overcast) {
-                "always" -> L.t("Soft daylight with no hard shadows, calmer in glare")
-                "wet" -> if (live) L.t("A greyer, softer daylight when it's raining or snowing where you are") else L.t("Needs Live weather switched on above")
-                else -> null
-            }) {
-            prefs.put(PreferenceKeys.OVERCAST, it == "always")
-            prefs.put(PreferenceKeys.WEATHER_LIGHT, it == "wet")
         }
     }
     SGroup(L.t("Forecasts and radar")) {
@@ -1893,12 +1864,6 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         SFieldItem(L.t("API key"), prefs.s(PreferenceKeys.API_KEY, ""), if (BuildConfig.TOMTOM_API_KEY.isNotBlank() && prefs.s(PreferenceKeys.API_KEY, "").isBlank()) L.t("Using the key built into this app unless you paste another")
             else L.t("Needed for online routes, accurate address search, live traffic and sharp satellite"),
             placeholder = L.t("Paste a key")) { prefs.setApiKey(it) }
-        // (the GitHub version has no Mapbox map or services now)
-        if (!com.headunit.launcher.MapLibreEngine.COMPILED_IN) SFieldItem(L.t("Mapbox access token"), prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""), L.t("Use an active public token starting pk. (never sk.). If the map reports 401, open account.mapbox.com > Tokens, copy an active token, and check it has styles:read and fonts:read permissions."),
-            placeholder = L.t("Paste a token")) { prefs.setMapboxToken(it) }
-    }
-    if (engine.hasKey && engine.hasMapbox) SGroup(L.t("Routes, search and traffic"), footer = L.t("Auto uses Mapbox while the Mapbox map is showing, and TomTom otherwise. If the one in use stops working (its daily limit, a refused key, an outage), the other takes over by itself for a while.")) {
-        SChoice(L.t("Use"), listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"), "mapbox" to L.t("Mapbox")), prefs.s(PreferenceKeys.DATAPROV, "auto")) { prefs.put(PreferenceKeys.DATAPROV, it) }
     }
 }
 
