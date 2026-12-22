@@ -3755,15 +3755,20 @@ private fun SheetMoreRow(icon: ImageVector, text: String, onClick: () -> Unit) {
  * stays the same height whatever Text and button size is).
  */
 @Composable
-internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
-    CardsPreview(engine, car, maxHeightDp)
+internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, side: Boolean = false, closeUp: Boolean = false, folds: Boolean = false, open: Boolean = true, onOpen: (Boolean) -> Unit = {}) {
+    var night by remember { mutableStateOf(true) }
+    val dark = LocalVw.current.dark
+    LaunchedEffect(dark) { night = dark }
+    PreviewFrame(side, folds, open, onOpen, L.t("Example turn"), listOf("day" to L.t("Day"), "night" to L.t("Night")), if (night) "night" else "day", { night = it == "night" }, low = !closeUp) {
+        CardsPreview(engine, car, maxHeightDp, night, side, closeUp)
+    }
 }
 
+/** [closeUp]: only as much of the screen as its cards need, so they are easier to see (the turn, trip and speed pages). [fill]: all the height there is. */
 @Composable
-private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
+private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, night: Boolean, fill: Boolean, closeUp: Boolean) {
     val c = LocalVw.current
     val prefs = engine.prefs
-    var night by remember { mutableStateOf(c.dark) }
     // the example turn: right in 500 m onto the A38 (lanes, with the right-hand one to use), then left onto the B4123
     val t = remember(L.locale) {
         com.headunit.launcher.TurnInfo(
@@ -3792,11 +3797,11 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
     // (the phone or head unit: in the app's own units, which Text and button size makes bigger or smaller than the screen's dp)
     val appDens = LocalDensity.current
     val uiK = appDens.density / (conf.densityDpi / 160f).coerceAtLeast(0.1f)
-    val (scrW, scrH) = if (car) (car100.first / carEff) to (car100.second / carEff)
+    val (realW, realH) = if (car) (car100.first / carEff) to (car100.second / carEff)
         else (conf.screenWidthDp / uiK).coerceAtLeast(200f) to (conf.screenHeightDp / uiK).coerceAtLeast(200f)
-    val carLay = com.headunit.launcher.ScreenFit.carLayout(scrW * carEff.coerceAtLeast(1f), scrH * carEff.coerceAtLeast(1f), scrW, scrH)
+    val carLay = com.headunit.launcher.ScreenFit.carLayout(realW * carEff.coerceAtLeast(1f), realH * carEff.coerceAtLeast(1f), realW, realH)
     // (upright or not as the driving screen decides it, from the screen's own size)
-    val upright = if (car) carLay.portrait else com.headunit.launcher.ScreenFit.phoneNarrow(scrW, scrH)
+    val upright = if (car) carLay.portrait else com.headunit.launcher.ScreenFit.phoneNarrow(realW, realH)
     // the places (the same rules as the screens: Card positions)
     val engineMir = prefs.s(PreferenceKeys.DRIVE, "") == "lhd" ||
         (prefs.s(PreferenceKeys.DRIVE, "") == "" && prefs.s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in com.headunit.launcher.KEEP_LEFT })
@@ -3819,7 +3824,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
     val speedOnCardSide = (speedAt == "left") != mir
     val railBtnPct = prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, if (car) 100 else buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 150)
     val railW = 52f * railBtnPct / 100f + 26f
-    val landK = if (upright || car) 1f else (0.30f * scrW / 380f).coerceIn(if (engine.onPhone()) 0.9f else 1f, 1.25f)
+    val landK = if (upright || car) 1f else (0.30f * realW / 380f).coerceIn(if (engine.onPhone()) 0.9f else 1f, 1.25f)
     val cardScale = (if (car) prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100) else prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100)).coerceIn(70, 150) / 100f * landK * (if (routeSheet) 0.92f else 1f)
     val speedScale = (if (car) prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100).coerceIn(40, 180) else prefs.i(PreferenceKeys.SPEED_SIZE, 100).coerceIn(50, 200)) / 100f
     val turnW: Float = if (car) {
@@ -3828,30 +3833,25 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
         val wk = prefs.i(PreferenceKeys.CAR_TURN_WIDTH, 100).coerceIn(60, 130) / 100f * turnK
         val small = carLay.small
         val ovr = (((if (car) carEff * 100f else carPct.toFloat()) - 100f) / 150f).coerceIn(0f, 1f)
-        val base = if (upright) minOf(600f, scrW - 32f) else if (small) minOf(340f, scrW * (0.42f + 0.08f * ovr)) else minOf(420f, scrW * (0.36f + 0.14f * ovr))
-        (base * wk).coerceAtMost(scrW * (if (upright) 1f else 0.55f))
+        val base = if (upright) minOf(600f, realW - 32f) else if (small) minOf(340f, realW * (0.42f + 0.08f * ovr)) else minOf(420f, realW * (0.36f + 0.14f * ovr))
+        (base * wk).coerceAtMost(realW * (if (upright) 1f else 0.55f))
     } else {
         val wk = prefs.i(PreferenceKeys.TURN_WIDTH, 100).coerceIn(60, 130) / 100f
-        if (upright) minOf(com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W, scrW - 32f) * (if (routeSheet) 1f else wk.coerceAtMost(1f)) else 380f * landK * wk
+        if (upright) minOf(com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W, realW - 32f) * (if (routeSheet) 1f else wk.coerceAtMost(1f)) else 380f * landK * wk
     }
     // how much smaller it's drawn: the whole screen fits the width here and stays short enough to leave room for the settings
     val maxH = maxHeightDp / uiK
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().widthIn(max = 820.dp).padding(bottom = 10.dp)) {
-        val k = minOf(maxWidth.value / scrW, maxH / scrH)
+    androidx.compose.foundation.layout.BoxWithConstraints(if (fill && closeUp) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+        // (close up: as wide as the cards beside the speedometer need, and as tall as the room here; else the real screen's shape)
+        val wantW = if (!closeUp) realW else if (upright) realW.coerceAtMost(com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W + 32f)
+            else minOf(realW, maxOf(turnW, 392f * cardScale) + 32f + 110f * speedScale.coerceAtLeast(0.8f))
+        val room = if (fill) maxHeight.value else maxH
+        val k0 = if (closeUp) minOf(maxWidth.value / wantW, room / 520f, 1f) else minOf(maxWidth.value / realW, room / realH)
+        val scrW = if (closeUp) maxWidth.value / k0 else realW
+        val scrH = if (closeUp) room / k0 else realH
+        val k = k0
         Column(Modifier.align(Alignment.TopCenter).width((scrW * k).dp)) {
-            // what it is, and the day and night looks (Day / Night: the drawn map only, the cards keep their own colours)
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(L.t("Example turn"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile)) {
-                    for ((n, label) in listOf(false to L.t("Day"), true to L.t("Night"))) {
-                        val sel = n == night
-                        Box(Modifier.background(if (sel) c.accent else Color.Transparent).clickable { night = n }.padding(horizontal = 12.dp, vertical = 5.dp)) {
-                            Text(label, color = if (sel) Color.White else c.text, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
-                        }
-                    }
-                }
-            }
-            val shape = RoundedCornerShape(14.dp)
+            val shape = RoundedCornerShape(if (closeUp) 22.dp else 14.dp)
             Box(Modifier.size((scrW * k).dp, (scrH * k).dp).clip(shape).border(1.dp, c.line, shape)) {
                 val dens = LocalDensity.current
                 // everything inside is laid out in the real screen's units, drawn [k] times smaller
@@ -3948,7 +3948,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                         }
                         // the map buttons at Button size (phone and head unit; the car screen's buttons are Android Auto's own): the
                         // panel on the side away from the turn card, under the turn card on an upright screen, with Report under it
-                        if (c.dock && !car) {
+                        if (closeUp) { } else if (c.dock && !car) {
                             val b = (dockButton(upright, com.headunit.launcher.ScreenFit.landscapeShort(conf.screenHeightDp)) * railBtnPct / buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).dp
                             val hid = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
                             Box(Modifier.align(if (upright) (if (speedAt == "left") Alignment.BottomEnd else Alignment.BottomStart) else if (mir) Alignment.TopStart else Alignment.TopEnd)

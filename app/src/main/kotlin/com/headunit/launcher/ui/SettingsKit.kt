@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -51,16 +53,46 @@ import kotlin.math.roundToInt
 
 // Building blocks for the settings screen: rounded groups of rows, in the same soft style as the map screen.
 
+/** Writing on the accent colour: white, or dark on a pale one (Classic's at night). */
+@Composable
+internal fun onAccent(): Color = if (LocalVw.current.accent.luminance() > 0.35f) Color(0xFF10131C) else Color.White
+
+/** Inside a group: its rows are parted by hairlines (each row draws one along its top; the first one's is cut off by the group). */
+internal val LocalRowLines = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** The hairline along the top of a setting's row, when it's directly in a group. */
+@Composable
+internal fun Modifier.rowLine(): Modifier {
+    if (!LocalRowLines.current) return this
+    val col = LocalVw.current.line
+    return drawBehind { drawRect(col, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+}
+
+/** The parts of one setting that stand on several lines (a title, then its slider): one hairline above them all, none between. */
+@Composable
+internal fun SRow(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.rowLine().fillMaxWidth().then(modifier)) {
+        val me = this
+        androidx.compose.runtime.CompositionLocalProvider(LocalRowLines provides false) { me.content() }
+    }
+}
+
 /** A titled card holding a few related settings. */
 @Composable
 internal fun SGroup(title: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalVw.current
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        if (title != null) Text(title.uppercase(), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 6.dp))
+        if (title != null) Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 8.dp))
         // the same card look as the map screen: soft surface with a hairline edge
         // (the Horizon theme: a soft shadow, as the cards on the map have)
-        Column(Modifier.fillMaxWidth().then(if (c.rich) Modifier.shadow(5.dp, Look.CardShape) else Modifier).clip(Look.CardShape).background(c.panel)
-            .padding(horizontal = 18.dp, vertical = 6.dp).animateContentSize(), content = content)
+        Box(Modifier.fillMaxWidth().then(if (c.rich || !c.dark) Modifier.shadow(if (c.rich) 5.dp else 2.dp, Look.CardShape) else Modifier).clip(Look.CardShape).background(c.panel)
+            .padding(horizontal = 18.dp, vertical = 4.dp).clipToBounds()) {
+            // (moved up by a line's height: the first row's hairline is cut off)
+            Column(Modifier.fillMaxWidth().offset(y = (-1).dp).animateContentSize()) {
+                val me = this
+                androidx.compose.runtime.CompositionLocalProvider(LocalRowLines provides true) { me.content() }
+            }
+        }
         if (footer != null) Text(footer, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp))
     }
 }
@@ -101,7 +133,7 @@ internal fun SItem(title: String, sub: String? = null, onClick: (() -> Unit)? = 
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) { trailing() }
         },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).then(hlMod).then(if (onClick != null) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
+        modifier = Modifier.rowLine().fillMaxWidth().heightIn(min = 60.dp).then(hlMod).then(if (onClick != null) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
     ) { ms, cons ->
         val w = cons.maxWidth
         val gap = 14.dp.roundToPx()
@@ -132,7 +164,7 @@ internal fun SItem(title: String, sub: String? = null, onClick: (() -> Unit)? = 
 @Composable
 internal fun SItemStacked(title: String, sub: String? = null, controls: @Composable () -> Unit) {
     val c = LocalVw.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    SRow(Modifier.padding(vertical = 8.dp)) {
         Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
         androidx.compose.foundation.layout.FlowRow(
@@ -148,25 +180,25 @@ internal fun SToggle(prefs: Prefs, title: String, key: String, def: Boolean, sub
     val on = prefs.b(key, def)
     if (sign == null) { SItem(title, sub, onClick = { prefs.put(key, !on) }) { Switch(on, { prefs.put(key, it) }) }; return }
     // the road sign the warning shows on screen, beside its switch (#621)
-    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+    SRow { androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
         AlertSign(com.headunit.launcher.AlertInfo(sign, ""), 34.dp)
         androidx.compose.foundation.layout.Box(Modifier.weight(1f).padding(start = 12.dp)) {
             SItem(title, sub, onClick = { prefs.put(key, !on) }) { Switch(on, { prefs.put(key, it) }) }
         }
-    }
+    } }
 }
 
 /** A row of choices in a rounded track, with the chosen one filled. */
 @Composable
 internal fun Segmented(options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
     val c = LocalVw.current
-    Row(Modifier.clip(pillShape(c.rich, 40.dp)).background(c.tile).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
         for ((k, label) in options) {
             val sel = k == value
             val bg by androidx.compose.animation.animateColorAsState(if (sel) c.accent else c.accent.copy(alpha = 0f), androidx.compose.animation.core.tween(180), label = "seg")
-            val fg by androidx.compose.animation.animateColorAsState(if (sel) (if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White) else c.text, androidx.compose.animation.core.tween(180), label = "segT")
+            val fg by androidx.compose.animation.animateColorAsState(if (sel) onAccent() else c.text, androidx.compose.animation.core.tween(180), label = "segT")
             Box(
-                Modifier.clip(pillShape(c.rich, 34.dp)).background(bg).clickable { onPick(k) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.clip(RoundedCornerShape(13.dp)).background(bg).clickable { onPick(k) }.padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, color = fg, fontSize = 14.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
@@ -177,11 +209,11 @@ internal fun Segmented(options: List<Pair<String, String>>, value: String, onPic
 
 /** A choice between a few options. Short lists sit on the right; longer ones go under the title. */
 @Composable
-internal fun SChoice(title: String, options: List<Pair<String, String>>, value: String, sub: String? = null, wrap: Boolean = false, onPick: (String) -> Unit) {
+internal fun SChoice(title: String, options: List<Pair<String, String>>, value: String, sub: String? = null, wrap: Boolean = true, onPick: (String) -> Unit) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 720
     val long = options.size > 3 || options.sumOf { it.second.length } > (if (narrow) 12 else 26)
     if (!long) SItem(title, sub) { Segmented(options, value, onPick) }
-    else Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    else SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(title, sub)
         if (wrap) WrappedChoices(options, value, onPick) else Segmented(options, value, onPick)
     }
@@ -198,8 +230,8 @@ private fun WrappedChoices(options: List<Pair<String, String>>, value: String, o
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((k, label) in options) {
             val sel = k == value
-            Box(Modifier.clip(RoundedCornerShape(50)).background(if (sel) c.accent else c.tile).clickable { onPick(k) }.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                Text(label, color = if (sel) (if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White) else c.text, fontSize = 14.sp,
+            Box(Modifier.clip(RoundedCornerShape(15.dp)).background(if (sel) c.accent else c.tile).clickable { onPick(k) }.padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Text(label, color = if (sel) onAccent() else c.text, fontSize = 14.sp,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
             }
         }
@@ -211,9 +243,9 @@ private fun WrappedChoices(options: List<Pair<String, String>>, value: String, o
 internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sub: String? = null, steps: Int = 0, reset: Float? = null, live: Boolean = false, ends: Pair<String, String>? = null, onDone: (Int) -> Unit) {
     val c = LocalVw.current
     var v by remember(title, value) { mutableStateOf(value) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    SRow(Modifier.padding(bottom = 6.dp)) {
         SItem(title, sub) {
-            Text("${v.roundToInt()}$unit", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("${v.roundToInt()}$unit", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             if (reset != null && v.roundToInt() != reset.roundToInt()) SButton(L.t("Reset")) { v = reset; onDone(reset.roundToInt()) }
         }
         Slider(
@@ -234,8 +266,8 @@ internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRang
 internal fun SButton(text: String, primary: Boolean = false, danger: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val c = LocalVw.current
     val bg = if (danger) Bad.copy(alpha = 0.16f) else if (primary) c.accent else c.tile
-    val fg = if (danger) Bad else if (primary) (if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White) else c.text
-    Box(Modifier.clip(pillShape(c.rich, 38.dp)).background(bg)
+    val fg = if (danger) Bad else if (primary) onAccent() else c.text
+    Box(Modifier.clip(RoundedCornerShape(15.dp)).background(bg)
         .pressClick(onClick).padding(horizontal = 16.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
         if (icon == null) Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         else androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,7 +301,7 @@ internal fun SField(value: String, onChange: (String) -> Unit, placeholder: Stri
 @Composable
 internal fun SFieldItem(title: String, value: String, sub: String? = null, placeholder: String = "", password: Boolean = false, number: Boolean = false, onChange: (String) -> Unit) {
     var v by remember(title, value) { mutableStateOf(value) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(title, sub)
         SField(v, { v = it; onChange(it) }, placeholder, password, number, width = 460.dp, fill = true)
     }
@@ -282,20 +314,21 @@ internal fun SNote(text: String) {
 }
 
 
-/** A row of colour dots to pick from; the chosen one has a ring and a tick. */
+/** Colours to pick from, on as many lines as they need; the chosen one has a ring and a tick. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SColours(title: String, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
     val c = LocalVw.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(title, options.firstOrNull { it.first.equals(value, true) }?.second)
-        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((hex, name) in options) {
                 val col = try { Color(android.graphics.Color.parseColor(hex)) } catch (e: Exception) { Color.Gray }
                 val sel = hex.equals(value, true)
                 Box(
-                    Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                        .border(if (sel) 3.dp else 1.dp, if (sel) c.accent else c.line, androidx.compose.foundation.shape.CircleShape)
-                        .padding(if (sel) 5.dp else 3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(col)
+                    Modifier.size(46.dp).clip(RoundedCornerShape(16.dp))
+                        .border(if (sel) 3.dp else 1.dp, if (sel) c.accent else c.line, RoundedCornerShape(16.dp))
+                        .padding(if (sel) 5.dp else 1.dp).clip(RoundedCornerShape(if (sel) 11.dp else 15.dp)).background(col)
                         .clickable { onPick(hex) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -311,15 +344,16 @@ internal fun SColours(title: String, options: List<Pair<String, String>>, value:
  * A choice shown as small pictures, for options that are hard to picture from words (lane styles, where the speed sits, the arrow).
  * [draw] paints option [id]'s picture.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SPictureChoice(
     title: String, sub: String?, options: List<Pair<String, String>>, value: String,
     draw: androidx.compose.ui.graphics.drawscope.DrawScope.(id: String, c: Vw) -> Unit, onPick: (String) -> Unit,
 ) {
     val c = LocalVw.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(title, sub)
-        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((id, label) in options) {
                 val sel = id == value
                 Column(

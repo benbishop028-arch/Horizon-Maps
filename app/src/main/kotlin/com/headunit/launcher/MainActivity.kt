@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         SessionWatch.resumed(applicationContext)
         if (sessionStep > 0) window.decorView.postDelayed({ try { engine.toast(L.t(SessionWatch.message(sessionStep)), 12_000) } catch (e: Throwable) { } }, 5000L)
         if (safeLevel > 0) window.decorView.postDelayed({
-            try { engine.toast(L.t("Horizon Nav had trouble starting, so the heaviest 3D map features are off. You can turn them back on in Settings > Light & 3D and On the map"), 10_000) } catch (e: Throwable) { }
+            try { engine.toast(L.t("Horizon Nav had trouble starting, so the heaviest 3D map features are off. You can turn them back on in Settings > Light & 3D and On the map").replace(L.t("Light & 3D"), L.t("3D & light")).replace(L.t("On the map"), L.t("Shown on the map")), 10_000) } catch (e: Throwable) { }
         }, 4000L)
 
         setContent { App(prefs, engine, map) }

@@ -108,9 +108,9 @@ internal fun ShortcutsGroup(engine: NavEngine) {
                     val at = order.indexOf(s.id)
                     val on = at >= 0
                     Row(
-                        Modifier.clip(RoundedCornerShape(22.dp))
+                        Modifier.clip(RoundedCornerShape(15.dp))
                             .background(if (on) s.color.copy(alpha = 0.2f) else c.tile)
-                            .border(2.dp, if (on) s.color else Color.Transparent, RoundedCornerShape(22.dp))
+                            .border(2.dp, if (on) s.color else Color.Transparent, RoundedCornerShape(15.dp))
                             .pressClick {
                                 if (on) save(order - s.id)
                                 else if (order.size < 5) save(order + s.id)
@@ -211,9 +211,9 @@ internal fun CarTripButtonsGroup(prefs: com.headunit.launcher.Prefs) {
                         val sel = id in on
                         val col = look.second
                         Row(
-                            Modifier.clip(RoundedCornerShape(22.dp))
+                            Modifier.clip(RoundedCornerShape(15.dp))
                                 .background(if (sel) col.copy(alpha = 0.2f) else c.tile)
-                                .border(2.dp, if (sel) col else Color.Transparent, RoundedCornerShape(22.dp))
+                                .border(2.dp, if (sel) col else Color.Transparent, RoundedCornerShape(15.dp))
                                 .pressClick {
                                     val next = if (sel) on - id else on + id
                                     prefs.put(PreferenceKeys.CAR_TRIP_BTNS, carTripButtons.map { it.first }.filter { it in next }.joinToString(","))

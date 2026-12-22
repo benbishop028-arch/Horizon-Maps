@@ -5120,7 +5120,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         zoomOffset = 0.0
         rememberFreeZoom()
         fix?.let { onPosition(it, true) }
-        toast(L.t("This is now your default zoom. Change or reset it in Settings > Map style"), 4500)
+        toast(L.t("This is now your default zoom. Change or reset it in Settings > Map style").replace(L.t("Map style"), L.t("Zoom & tilt")), 4500)
     }
 
     /** Phone: sends [p] to the paired head unit, which offers to start it (next time it's on, within 12 hours). */
