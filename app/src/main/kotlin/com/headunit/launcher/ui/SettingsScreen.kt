@@ -1814,7 +1814,7 @@ private fun PerformanceSection(prefs: Prefs) {
     SGroup(L.t("Smoothness"), footer = L.t("Lower is lighter on the head unit")) {
         SChoice(L.t("Map sharpness"), listOf("100" to L.t("Full"), "80" to L.t("Balanced"), "65" to L.t("Light"), "50" to L.t("Lowest")), prefs.mapSharpness().toString()) { prefs.put(PreferenceKeys.MAP_RESOLUTION, it) }
         SChoice(L.t("Frame rate"), listOf("auto" to L.t("Auto"), "20" to "20", "30" to "30", "45" to "45", "60" to "60"), prefs.s(PreferenceKeys.MAP_FPS, "auto"),
-            if (prefs.s(PreferenceKeys.MAP_FPS, "auto") == "auto") L.t("Starts at 30 and steps down when the head unit can't keep up, so the map moves evenly") else L.t("Lower is lighter on the head unit")) { prefs.put(PreferenceKeys.MAP_FPS, it) }
+            if (prefs.s(PreferenceKeys.MAP_FPS, "auto") == "auto") if (com.headunit.launcher.DeviceClass.quick()) L.t("As many as this device can draw evenly, up to 60") else L.t("Starts at 30 and steps down when the head unit can't keep up, so the map moves evenly") else L.t("Lower is lighter on the head unit")) { prefs.put(PreferenceKeys.MAP_FPS, it) }
         // (the old "Light map" switch is now Settings > Map > Map detail)
         SToggle(prefs, L.t("Performance meter"), "perfmeter", false, L.t("A line at the top of the map: frames drawn, camera moves and pauses. Handy for finding what slows the map"))
     }

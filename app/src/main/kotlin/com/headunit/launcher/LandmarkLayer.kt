@@ -2051,7 +2051,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDepthRangef(0f, 1f)
             GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
             GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glPolygonOffset(2f, 4f)
-            drawCasters(shL, shMx, shMy, R, K, tzS, true)
+            PerfStats.timed("shadows") { drawCasters(shL, shMx, shMy, R, K, tzS, true) }
             // and the height picture for the soft shading in gaps and corners: the same buildings and landmarks seen from straight above
             // (full height, no trees), over the same area
             // (over a wider area than the shadows, and drawn again only when the map has moved a fair way, not when the light moves:
@@ -2837,7 +2837,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     if (t.dead) continue
                     val mesh = t.mesh
                     // onto the graphics chip (at most two a frame, so a burst of tiles doesn't stall the map)
-                    if (mesh != null && uploads < 2) {
+                    if (mesh != null && uploads < 2) PerfStats.timed("buildings to the chip") {
                         freeTile(t)
                         for (c in mesh.chunks) {
                             val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
@@ -3025,7 +3025,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glColorMask(false, false, false, false)
         if (lmOn) {
             val anyFade = models.any { (it.data != null || it.far != null) && now - it.shownAt < 500L }
-            sendModels()
+            PerfStats.timed("landmarks to the chip") { sendModels() }
             val pre = alpha < 0.98f
             GLES20.glUniform1f(uShs, 0f)
             if (pre) {

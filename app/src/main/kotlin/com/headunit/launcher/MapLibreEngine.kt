@@ -54,6 +54,7 @@ object MapLibreEngine {
         // which draws nothing now, so it always thought the map was falling behind and held the camera at 20 moves a second)
         PerfStats.renders++
         mapMs = mapMs * 0.9 + ms * 0.1
+        PerfStats.frame(ms)
         if (ms > mapWorstMs || now - mapWorstAt > 3000L) { mapWorstMs = ms; mapWorstAt = now }
     }
     private fun speed(overlay: LandmarkLayer): String {
@@ -321,7 +322,8 @@ object MapLibreEngine {
             outside = if (outside == null) notIn else Expression.all(outside, notIn)
         }
         lmOutside = outside
-        applyFilters(st)
+        // (with our own buildings drawn the map's are off: its tiles would all be made again for nothing)
+        if (ownArea.isEmpty()) PerfStats.timed("hiding blocks") { applyFilters(st) }
         return "${polys.length() + grown.size} footprints near"
     }
 
@@ -473,7 +475,7 @@ object MapLibreEngine {
         overlay.setAreaOccluders(tg.latitude, tg.longitude, cp.zoom, feats)
     }
 
-    private var greensAt = doubleArrayOf(999.0, 999.0)
+    @Volatile private var greensAt = doubleArrayOf(999.0, 999.0)
     private var greensWhen = 0L
 
     /**
@@ -488,23 +490,35 @@ object MapLibreEngine {
         val far = LandmarkIndex.metres(tg.latitude, tg.longitude, greensAt[0], greensAt[1]) >= 300.0
         if (moving) { if (!far || now - greensWhen < 3000L) return }
         else if (!far && now - greensWhen < 5000L) return
-        val st = map.style ?: return
-        val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
-        val woods = src.querySourceFeatures(arrayOf("landcover"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"wood\",\"forest\",\"scrub\"],true,false]"))
-        val parks = src.querySourceFeatures(arrayOf("landuse"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"park\",\"garden\",\"village_green\",\"recreation_ground\",\"cemetery\",\"allotments\"],true,false]"))
-        val roads = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
-            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\",\"tertiary\",\"minor\",\"service\",\"rail\"],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
-        greensAt = doubleArrayOf(tg.latitude, tg.longitude); greensWhen = now
-        overlay.setGreens(woods + parks, roads)
+        // (read in the background from the map's own tiles: asking the open map for them stopped it drawing, see [TileRoads])
+        if (!roadBusy.compareAndSet(false, true)) return
+        greensWhen = now
+        val lat = tg.latitude; val lon = tg.longitude
+        roadWork.execute {
+            try {
+                val parts = PerfStats.timed("parks and roads (background)") { TileRoads.around(overlay.buildings, lat, lon, 1800.0) } ?: return@execute
+                fun pts(a: DoubleArray) = List(a.size / 2) { org.maplibre.geojson.Point.fromLngLat(a[2 * it], a[2 * it + 1]) }
+                val greens = ArrayList<org.maplibre.geojson.Feature>(); val roads = ArrayList<org.maplibre.geojson.Feature>()
+                for (p in parts) {
+                    for (g in p.areas) greens += org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(g.rings.map { pts(it) })).also { it.addStringProperty("class", g.cls) }
+                    for (l in p.lines) if (!l.tunnel) roads += org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.LineString.fromLngLats(pts(l.pts))).also { it.addStringProperty("class", l.cls) }
+                }
+                greensAt = doubleArrayOf(lat, lon)
+                overlay.setGreens(greens, roads)
+            } catch (e: Throwable) { lastStatus = "greens: ${e.javaClass.simpleName}" } finally { roadBusy.set(false) }
+        }
     }
 
-    private var roadsSentAt = doubleArrayOf(0.0, 0.0); private var roadsSentWhen = 0L
+    private val roadWork = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "tile-roads").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    private val roadBusy = java.util.concurrent.atomic.AtomicBoolean(false); private val sendBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Volatile private var roadsSentAt = doubleArrayOf(0.0, 0.0); private var roadsSentWhen = 0L
     /**
      * While driving on this map, the Mapbox map underneath is hidden and can't read its roads: this map's roads near the middle are
      * given to it instead (the lamp posts stand along them, and their arms and the traffic lights turn by them, round this map's
      * middle). Only after the map has moved on 100 m, at most about once a second.
      */
-    private fun sendRoads(map: MapLibreMap, nav: MapBinding) {
+    private fun sendRoads(map: MapLibreMap, nav: MapBinding, overlay: LandmarkLayer) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
         // (further out only the big roads, for the kind of road you're on: on a motorway the map is often zoomed out past the lamps)
         if (cp.zoom < 12.8) return
@@ -512,35 +526,32 @@ object MapLibreEngine {
         val now = android.os.SystemClock.elapsedRealtime()
         if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 20000L) return
         if (now - roadsSentWhen < 1200L) return
-        val st = map.style ?: return
-        val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
-        val feats = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
-            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\"" + (if (close) ",\"tertiary\",\"minor\",\"service\"" else "") + "],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
-        roadsSentAt = doubleArrayOf(tg.latitude, tg.longitude); roadsSentWhen = now
-        val lat0 = tg.latitude; val lon0 = tg.longitude
-        val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
-        val out = ArrayList<MapBinding.MirrorRoad>()
-        fun add(cls: String, oneway: Int, pts: List<org.maplibre.geojson.Point>) {
-            if (pts.size < 2) return
-            if (pts.none { Math.abs(it.latitude() - lat0) < dLat && Math.abs(it.longitude() - lon0) < dLon }) return
-            val a = DoubleArray(pts.size * 2)
-            for ((i, q) in pts.withIndex()) { a[i * 2] = q.latitude(); a[i * 2 + 1] = q.longitude() }
-            out += MapBinding.MirrorRoad(cls, oneway, a)
+        if (!sendBusy.compareAndSet(false, true)) return
+        roadsSentWhen = now
+        val lat0 = tg.latitude; val lon0 = tg.longitude; val zoom = cp.zoom
+        roadWork.execute {
+            try {
+                val parts = PerfStats.timed("roads (background)") { TileRoads.around(overlay.buildings, lat0, lon0, 1300.0) } ?: return@execute
+                val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
+                val out = ArrayList<MapBinding.MirrorRoad>()
+                for (p in parts) for (l in p.lines) {
+                    if (out.size > 3000) break
+                    if (l.tunnel || l.cls == "rail" || (!close && l.cls != "motorway" && l.cls != "trunk" && l.cls != "primary" && l.cls != "secondary")) continue
+                    val a = DoubleArray(l.pts.size); var near = false; var i = 0
+                    while (i + 1 < a.size) {
+                        a[i] = l.pts[i + 1]; a[i + 1] = l.pts[i]
+                        if (Math.abs(a[i] - lat0) < dLat && Math.abs(a[i + 1] - lon0) < dLon) near = true
+                        i += 2
+                    }
+                    if (!near) continue
+                    // (named as the Mapbox map names its roads)
+                    val cls = when (l.cls) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (l.ramp) l.cls + "_link" else l.cls; else -> l.cls }
+                    out += MapBinding.MirrorRoad(cls, l.oneway, a)
+                }
+                roadsSentAt = doubleArrayOf(lat0, lon0)
+                nav.roadsFromMirror(out, LL(lat0, lon0), zoom)
+            } catch (e: Throwable) { lastStatus = "roads: ${e.javaClass.simpleName}" } finally { sendBusy.set(false) }
         }
-        for (f in feats) {
-            val c0 = try { f.getStringProperty("class") } catch (e: Throwable) { null } ?: continue
-            val ramp = try { f.getNumberProperty("ramp")?.toInt() == 1 } catch (e: Throwable) { false }
-            val one = try { f.getNumberProperty("oneway")?.toInt() ?: 0 } catch (e: Throwable) { 0 }
-            // (named as the Mapbox map names its roads)
-            val cls = when (c0) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (ramp) c0 + "_link" else c0; else -> c0 }
-            when (val g = f.geometry()) {
-                is org.maplibre.geojson.LineString -> add(cls, one, g.coordinates())
-                is org.maplibre.geojson.MultiLineString -> for (part in g.coordinates()) add(cls, one, part)
-                else -> { }
-            }
-            if (out.size > 3000) break
-        }
-        nav.roadsFromMirror(out, LL(lat0, lon0), cp.zoom)
     }
 
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
@@ -590,7 +601,7 @@ object MapLibreEngine {
     private val lanesIn = java.util.WeakHashMap<Style, String>()
     private fun giveLanes(st: Style, data: String) {
         val src = st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE) ?: return
-        src.setGeoJson(data); lanesIn[st] = data
+        PerfStats.timed("lanes to the map") { src.setGeoJson(data) }; lanesIn[st] = data
     }
 
     /** The standard lanes shown only where the real ones aren't here (yet). The map is only touched when that changes. Main thread. */
@@ -1078,7 +1089,7 @@ object MapLibreEngine {
                 } }; Unit }
                 map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
                     // (while driving the map never stops: the roads go across as it moves on, every 100 m at most)
-                    try { nav?.let { sendRoads(map, it) } } catch (e: Throwable) { } }
+                    try { nav?.let { sendRoads(map, it, overlay) } } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
                 // you could see), and dropped if it moves again first
                 var idleToken = 0
@@ -1091,7 +1102,9 @@ object MapLibreEngine {
                     later(200L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
                     later(450L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
                     later(300L) { updateGreens(map, overlay) }
-                    later(700L) { nav?.let { sendRoads(map, it) } }
+                    // (again a little later, for tiles that were still being fetched)
+                    later(5600L) { updateGreens(map, overlay); nav?.let { sendRoads(map, it, overlay) } }
+                    later(700L) { nav?.let { sendRoads(map, it, overlay) } }
                     later(950L) {
                         val t = map.cameraPosition.target
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
@@ -1171,6 +1184,7 @@ object MapLibreEngine {
             var last = 0L
             val cb = object : android.view.Choreographer.FrameCallback {
                 override fun doFrame(t: Long) {
+                    if (last != 0L && t - last > 50_000_000L) PerfStats.stall((t - last) / 1_000_000L)
                     if (last != 0L && t - last > 50_000_000L) synchronized(slowUi) { slowUi.addLast(android.os.SystemClock.uptimeMillis()) }
                     last = t; cho.postFrameCallback(this)
                 }

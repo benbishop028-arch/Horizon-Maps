@@ -62,7 +62,7 @@ object BuildingMesh {
 
     // ---------- reading a vector tile (Mapbox Vector Tile, protocol buffers) ----------
 
-    private class Pb(val b: ByteArray, var p: Int, val end: Int) {
+    internal class Pb(val b: ByteArray, var p: Int, val end: Int) {
         fun more() = p < end
         fun varint(): Long {
             var r = 0L; var s = 0
@@ -147,6 +147,66 @@ object BuildingMesh {
         return Pair(out, extent)
     }
 
+    /**
+     * Each feature of the layers named in [want]: the layer, its extent, the feature's kind (2 a line, 3 an area), a look-up for its tags
+     * and its geometry (only worked out when asked for).
+     */
+    internal fun features(tile: ByteArray, want: Set<String>, each: (String, Int, Int, (String) -> Any?, () -> Pb) -> Unit) {
+        val t = Pb(tile, 0, tile.size)
+        while (t.more()) {
+            val key0 = t.varint().toInt()
+            if (key0 ushr 3 != 3 || key0 and 7 != 2) { t.skip(key0 and 7); continue }
+            val l0 = t.sub()
+            // (the name first, so the layers not wanted are passed over)
+            var name = ""
+            val n = Pb(l0.b, l0.p, l0.end)
+            while (n.more() && name.isEmpty()) { val k = n.varint().toInt(); if (k ushr 3 == 1 && k and 7 == 2) { val s = n.sub(); name = String(s.b, s.p, s.end - s.p, Charsets.UTF_8) } else n.skip(k and 7) }
+            if (name !in want) continue
+            var extent = 4096
+            val keys = ArrayList<String>(); val values = ArrayList<Any?>(); val feats = ArrayList<Pb>()
+            while (l0.more()) {
+                val k = l0.varint().toInt(); val f = k ushr 3; val w = k and 7
+                when {
+                    f == 2 && w == 2 -> feats.add(l0.sub())
+                    f == 3 && w == 2 -> { val s = l0.sub(); keys.add(String(s.b, s.p, s.end - s.p, Charsets.UTF_8)) }
+                    f == 4 && w == 2 -> values.add(readValue(l0.sub()))
+                    f == 5 && w == 0 -> extent = l0.varint().toInt()
+                    else -> l0.skip(w)
+                }
+            }
+            for (fp in feats) {
+                var type = 0; var tags: Pb? = null; var geom: Pb? = null
+                while (fp.more()) {
+                    val k = fp.varint().toInt(); val f = k ushr 3; val w = k and 7
+                    when { f == 2 && w == 2 -> tags = fp.sub(); f == 3 && w == 0 -> type = fp.varint().toInt(); f == 4 && w == 2 -> geom = fp.sub(); else -> fp.skip(w) }
+                }
+                val g = geom ?: continue; val tg = tags
+                each(name, extent, type, { want1 ->
+                    var v: Any? = null
+                    if (tg != null) { val q = Pb(tg.b, tg.p, tg.end); while (q.more()) { val a = q.varint().toInt(); if (!q.more()) break; val b = q.varint().toInt(); if (keys.getOrNull(a) == want1) { v = values.getOrNull(b); break } } }
+                    v
+                }, { Pb(g.b, g.p, g.end) })
+            }
+        }
+    }
+
+    /** The geometry's lines, each as x, y pairs. */
+    internal fun lines(g: Pb): List<IntArray> {
+        val out = ArrayList<IntArray>(); var x = 0; var y = 0; var cur = IntArrayList()
+        while (g.more()) {
+            val c = g.varint().toInt(); val id = c and 7
+            if (id != 1 && id != 2) return out
+            for (i in 0 until (c ushr 3)) {
+                if (id == 1) { if (cur.size >= 4) out.add(cur.toArray()); cur = IntArrayList() }
+                val dx = g.varint().toInt(); val dy = g.varint().toInt()
+                x += (dx ushr 1) xor -(dx and 1); y += (dy ushr 1) xor -(dy and 1)
+                cur.add(x); cur.add(y)
+            }
+        }
+        if (cur.size >= 4) out.add(cur.toArray())
+        return out
+    }
+
     private fun readValue(v: Pb): Any? {
         var r: Any? = null
         while (v.more()) {
@@ -166,7 +226,7 @@ object BuildingMesh {
     }
 
     /** The geometry's polygons: each a list of rings (x, y pairs; outer ring first, then its holes). */
-    private fun polygons(g: Pb): List<List<IntArray>> {
+    internal fun polygons(g: Pb): List<List<IntArray>> {
         val rings = ArrayList<IntArray>()
         var x = 0; var y = 0
         var cur = IntArrayList()

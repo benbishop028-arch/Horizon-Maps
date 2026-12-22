@@ -2363,6 +2363,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Reads the roads on screen (every few seconds at most, in the background), for snapping your position to the road. */
     private fun refreshRoads() {
+        // (the map on screen has none of this one's layers to ask: its roads come through [roadsFromMirror], and an empty answer here wiped them)
+        if (mirror != null) return
         val st = style ?: return
         if (roadsQuerying || !canQuery() || !st.styleLayerExists("dl-roadq")) return
         val now = android.os.SystemClock.uptimeMillis()

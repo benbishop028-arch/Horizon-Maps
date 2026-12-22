@@ -290,6 +290,27 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     private fun root() = File(context.cacheDir, "osm-buildings")
     private fun file(t: Tile) = File(root(), "${Z}_${t.x}_${t.y}.pbf")
 
+    /**
+     * One tile's data for another use of it ([TileRoads]): from the device if it is there, otherwise fetched (or taken from the downloaded
+     * area) and kept. Null if it can't be had now, or the buildings are fetching it already. Background threads only.
+     */
+    fun bytes(x: Int, y: Int): ByteArray? {
+        val f = File(root(), "${Z}_${x}_$y.pbf")
+        fun plain(b: ByteArray) = if (b.size > 2 && b[0] == 0x1f.toByte() && b[1] == 0x8b.toByte()) GZIPInputStream(b.inputStream()).use { it.readBytes() } else b
+        try {
+            if (f.length() > 0) return plain(f.readBytes())
+            val key = "$Z/$x/$y"
+            if (tiles[key]?.busy == true || (failedAt[key] ?: 0L) + waitAfter(key) > System.currentTimeMillis()) return null
+            val url = if (Net.offline) null else url()
+            var b = try { url?.let { fetch(it.replace("{z}", "$Z").replace("{x}", "$x").replace("{y}", "$y")) } } catch (e: Throwable) { null }
+            if (b == null) b = try { OfflineServer.packTile(context, Z, x, y)?.takeIf { it.isNotEmpty() } } catch (e: Throwable) { null }
+            if (b == null) { failures[key] = (failures[key] ?: 0) + 1; failedAt[key] = System.currentTimeMillis(); return null }
+            f.parentFile?.mkdirs()
+            val tmp = File(f.path + ".roads"); tmp.writeBytes(b); if (!tmp.renameTo(f)) tmp.delete()
+            return plain(b)
+        } catch (e: Throwable) { return null }
+    }
+
     /** The tiles' web address (from the map server's description; it changes when the server publishes new data). */
     private fun url(): String? {
         tileUrl?.let { return it }

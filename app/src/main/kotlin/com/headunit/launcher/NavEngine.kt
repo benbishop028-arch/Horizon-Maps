@@ -2172,6 +2172,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             appendLine("Arrow: " + map.arrowNote)
             appendLine("Frame rate: ${prefs.s(PreferenceKeys.MAP_FPS, "auto")} · map sharpness: ${prefs.mapSharpness()}% · map detail: ${prefs.mapDetail()} · steering wheel: ${if (mirrored) "left (traffic on the right)" else "right (traffic on the left)"}")
             if (perfLine.isNotBlank()) appendLine("Performance: $perfLine")
+            appendLine(PerfStats.report())
             try { appendLine(com.headunit.launcher.ui.NightWatch.line() + " · theme " + prefs.s(PreferenceKeys.THEME, "auto")) } catch (e: Exception) { }
             if (heatLevel >= 0) appendLine("Heat: ${listOf("cool", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(heatLevel) { "$heatLevel" }}" + " · cool running: " + prefs.s(PreferenceKeys.CAR_COOL, "off") + (if (coolOn) " (on now)" else ""))
             try { append(SessionWatch.report(ctx)) } catch (e: Exception) { }
@@ -5600,6 +5601,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // ---- automatic frame rate ----
     /** Camera updates a second in the automatic mode: starts at 30 and steps down when the head unit can't draw that many. */
     private var autoFps = 30
+    private val topFps get() = if (DeviceClass.quick() && !isCar) 60 else 30
+    private var auto60Not = 0L   // (60 was too many: not tried again until then)
     private var paceAtNs = 0L
     private var paceRenders = 0
     private var paceTicks = 0
@@ -5622,10 +5625,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val ratio = renders.toDouble() / ticks
         if (ratio < 0.8) {
             paceHigh = 0
-            if (++paceLow >= 2 && autoFps > 20) { autoFps = if (autoFps > 25) 25 else 20; paceLow = 0 }
+            if (++paceLow >= 2 && autoFps > 20) {
+                if (autoFps > 30) auto60Not = frameNs + 300_000_000_000L
+                autoFps = if (autoFps > 30) 30 else if (autoFps > 25) 25 else 20; paceLow = 0
+            }
         } else if (ratio > 0.97) {
             paceLow = 0
-            if (++paceHigh >= 10 && autoFps < 30) { autoFps = if (autoFps < 25) 25 else 30; paceHigh = 0 }
+            if (++paceHigh >= (if (autoFps == 30 && auto60Not == 0L) 1 else 10) && autoFps < topFps && (autoFps < 30 || frameNs > auto60Not)) { autoFps = if (autoFps < 25) 25 else if (autoFps < 30) 30 else 60; paceHigh = 0 }
         }
     }
 
