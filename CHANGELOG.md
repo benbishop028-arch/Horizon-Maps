@@ -68,6 +68,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Settings that did nothing: removed Fast map drawing, Soft rounded buildings and the Night brightness slider in the custom theme, and took old entries out of the settings search
 - Old answers coming back: clearing the search box, picking another destination, ending a route while it was rerouting or closing a nearby list no longer lets a slow, older answer pop up afterwards
 - Offline area downloads: a busy server is asked again instead of leaving part of a big area out, which could leave a broken map
+- Getting out of the search bar: closing the keyboard without typing anything now takes you back to the main screen instead of leaving just the search bar. The search bar also has a back arrow while you're in it, and the Back button or a touch on the map works too
 
 ## 1.0.1202 — 7 Dec 2026
 

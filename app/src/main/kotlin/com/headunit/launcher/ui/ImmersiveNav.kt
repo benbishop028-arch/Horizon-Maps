@@ -1,5 +1,7 @@
 package com.headunit.launcher.ui
 
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import com.headunit.launcher.L
 
 import androidx.activity.compose.BackHandler
@@ -327,8 +329,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     // the search field has the keyboard: if it loses it just as results arrive while you're still typing, it's given back (#442)
     var searchFocused by remember { mutableStateOf(false) }
     var focusLostAt by remember { mutableStateOf(0L) }
+    // (you closed the search yourself: results still on their way don't bring the keyboard back)
+    var searchLeft by remember { mutableStateOf(false) }
+    // you're really in the search: tapped, or the keyboard is up. Android can give the bar the focus by itself (when the app opens, or
+    // with a knob or keys, where it can't be taken away either), and that alone must not hide the main screen or hold on to Back
+    var searchIn by remember { mutableStateOf(false) }
     LaunchedEffect(engine.results) {
-        if (engine.results.isNotEmpty() && q.isNotEmpty() && !searchFocused && !typingLocked && android.os.SystemClock.uptimeMillis() - focusLostAt < 1200L)
+        if (engine.results.isNotEmpty() && q.isNotEmpty() && !searchFocused && !searchLeft && !typingLocked && android.os.SystemClock.uptimeMillis() - focusLostAt < 1200L)
             try { focus.requestFocus() } catch (_: Exception) { }
     }
     LaunchedEffect(q) {
@@ -495,17 +502,39 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             if (narrow) engine.homeSheetOpen = true else landOpen = true
         }
         LaunchedEffect(engine.resume != null, engine.phoneDest) { if ((engine.resume != null || engine.phoneDest != null) && !engine.cruising) landOpen = true }
+        // out of the search bar, back to the main screen: the back arrow in the bar, the Back button, a touch on the map with nothing
+        // typed, or the keyboard closed (anything typed and its results stay then, so a long list can be read; Back clears them)
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        val leaveSearch = { searchLeft = true; searchIn = false; focusManager.clearFocus(); if (q.isEmpty()) searchOpen = false }
+        val exitSearch: () -> Unit = { q = ""; engine.results = emptyList(); leaveSearch() }
+        BackHandler(enabled = searchIn || q.isNotEmpty() && engine.results.isNotEmpty()) { exitSearch() }
+        val imeNow = WindowInsets.ime; val imeDens = LocalDensity.current
+        if (searchFocused) {
+            LaunchedEffect(imeNow, imeDens) {
+                var seen = false
+                androidx.compose.runtime.snapshotFlow { imeNow.getBottom(imeDens) > 0 }.collectLatest { up ->
+                    // (a moment's grace: swapping one keyboard for another takes it away and brings it back)
+                    if (up) { seen = true; searchIn = true; searchLeft = false } else if (seen) { delay(120); seen = false; leaveSearch() }
+                }
+            }
+        }
+        if (searchIn) {
+            LaunchedEffect(Unit) {
+                val was = engine.mapTouches
+                androidx.compose.runtime.snapshotFlow { engine.mapTouches }.collect { if (it != was && q.isEmpty()) leaveSearch() }
+            }
+        }
         val searchBar: @Composable () -> Unit = {
             if (c.dock) {
                 val open = (if (narrow) engine.homeSheetOpen else landOpen) && !engine.homeTucked && engine.arrival == null && engine.here == null && engine.nearbyKind == null
                 ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, dock = if (searchAtBottom) 2 else 1,
                     // (in the card along the bottom its handle, and a swipe, open and fold the recent places)
                     showFold = !searchAtBottom,
-                    onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
+                    typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
                     foldOpen = open, onFold = { engine.homeTucked = false; if (narrow) engine.homeSheetOpen = !open else landOpen = !open })
             } else
             ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
-                onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
+                typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
                 foldOpen = if (narrow) null else landOpen && !engine.homeTucked,
                 onFold = if (narrow) null else ({ if (landOpen && !engine.homeTucked) landOpen = false else { landOpen = true; engine.homeTucked = false } }))
         }
@@ -1124,7 +1153,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     .onGloballyPositioned { if (engine.results.isEmpty()) report(1, it.boundsInParent()) }) {
                     DockHome(engine, q, bar = if (searchAtBottom) searchBar else null,
                         // (with the search bar at the top: until the keyboard is up, so this card, with Settings in it, is never lost to a mere focus)
-                        below = homeSheetUp && !(searchFocused && (searchAtBottom || imeDp > 0.dp)), media = mediaIn, screenH = screenH,
+                        below = homeSheetUp && !(searchIn && (searchAtBottom || imeDp > 0.dp)) && !(searchAtBottom && q.isNotEmpty() && engine.results.isNotEmpty()), media = mediaIn, screenH = screenH,
                         resultsMax = (screenH - imeDp - 150.dp).coerceAtLeast(140.dp), onPicked = { q = "" }, onOffline = offline, focusSearch = toSearch,
                         onMap = { quickReportOpen = false; sheet = true }, onSettings = { sheet = false; onSettings() })
                 }
@@ -1140,7 +1169,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     .imePadding().padding(start = 16.dp, end = 16.dp, bottom = tripH + 8.dp)
                     .heightIn(max = (screenH - imeDp - tripH - 56.dp).coerceAtLeast(140.dp))) { ImmResults(engine, q) { q = "" } }
                 val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-                val sheetBelow = homeSheetUp && !searchFocused
+                val sheetBelow = homeSheetUp && !searchIn
                 Column(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().imePadding()
                     .onSizeChanged { tripPx = it.height; tripWPx = it.width }.onGloballyPositioned { report(1, it.boundsInParent()) }) {
                     // (the sheet has the navigation bar's room itself; without it, and with no keyboard, the bar keeps clear of it)
@@ -2762,6 +2791,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
 
 @Composable
 private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: FocusRequester, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {},
+    typing: Boolean = false, onEnter: () -> Unit = {}, onExit: () -> Unit = {},
     foldOpen: Boolean? = null, onFold: (() -> Unit)? = null,
     /** Horizon: 1 the search line of a card (nothing drawn behind it), 2 a bar of its own colour inside the bottom card. */
     dock: Int = 0) { TextSides {
@@ -2769,11 +2799,18 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
     // (Horizon: a rounded rectangle rather than a pill, with a square mic button)
     val shape = if (dock == 2) RoundedCornerShape(22.dp) else if (c.rich) RoundedCornerShape(18.dp) else RoundedCornerShape(30.dp)
     val back = when (dock) { 1 -> Color.Transparent; 2 -> c.tile; else -> c.surface }
+    val taps = remember { MutableInteractionSource() }
+    val entered by androidx.compose.runtime.rememberUpdatedState(onEnter)
+    LaunchedEffect(taps) { taps.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Release) entered() } }
     Box(Modifier.fillMaxWidth().height(60.dp).then(if (dock == 0) Modifier.panel(10.dp, shape, c.surface) else Modifier.clip(shape))) {
         TextField(
-            value = q, onValueChange = onQ, enabled = !locked,
+            value = q, onValueChange = onQ, enabled = !locked, interactionSource = taps,
             placeholder = { Text(if (locked) L.t("Tap the mic to search while driving") else L.t("Where to?"), fontSize = if (locked) 15.sp else 18.sp) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = c.sub) },
+            // (while you're in it: the way out, back to the main screen)
+            leadingIcon = {
+                if (typing) Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onExit), contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text) }
+                else Icon(Icons.Rounded.Search, null, tint = c.sub)
+            },
             trailingIcon = {
                 if (q.isNotEmpty()) Icon(Icons.Rounded.Close, L.t("Clear"), tint = c.sub, modifier = Modifier.padding(end = 8.dp).clickable { onQ(""); engine.results = emptyList() })
                 else Row(verticalAlignment = Alignment.CenterVertically) {
