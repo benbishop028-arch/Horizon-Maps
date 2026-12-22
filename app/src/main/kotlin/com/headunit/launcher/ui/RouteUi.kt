@@ -834,7 +834,7 @@ fun AppUpdateCard(engine: NavEngine) {
         if (UpdateNotesCache.notes.containsKey(u.version)) return@LaunchedEffect
         val n = try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.headunit.launcher.Updater.installedReleaseNotes(u.version, com.headunit.launcher.BuildConfig.VERSION_NAME, null)
+                com.headunit.launcher.Updater.notesUpTo(u.version)
             }
         } catch (e: Exception) { "" }
         if (n.isNotBlank()) { UpdateNotesCache.notes[u.version] = n; notes = n }

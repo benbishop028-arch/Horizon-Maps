@@ -4,6 +4,10 @@
       After a release is published: the notes it published go under "## VERSION — date", and anything under "## Unreleased" that
       has now been published (in NOTES or in an earlier release, PUBLISHED) is taken out of Unreleased.
 
+  changelog.py bundle CHANGELOG VERSION NOTES OUT
+      While building: writes what the app's What's new card reads (assets/whatsnew.md): this build's notes under its version, then the
+      last published versions as they are in the changelog, so a jump of several versions needs no connection.
+
 A changelog entry is matched to a published one the same way the build does when it leaves out notes an earlier release already
 published: by its words, ignoring case and punctuation.
 """
@@ -79,8 +83,27 @@ def file_release(path, version, notes_path, published_path):
     open(path, "w", encoding="utf-8").write("\n".join(out).rstrip("\n") + "\n")
 
 
+BUNDLED = 40  # versions kept in the app, besides this one
+
+
+def bundle(path, version, notes_path, out_path):
+    _, _, rest = split(open(path, encoding="utf-8").read())
+    mine = render(grouped(open(notes_path, encoding="utf-8").read().split("\n")))
+    out = (["## " + version, ""] + mine) if mine else []
+    n = 0
+    for line in rest:
+        if line.startswith("## "):
+            n += 1
+            if n > BUNDLED:
+                break
+        out.append(line)
+    open(out_path, "w", encoding="utf-8").write("\n".join(out).strip("\n") + "\n")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) == 6 and sys.argv[1] == "file":
+    if len(sys.argv) == 6 and sys.argv[1] == "bundle":
+        bundle(*sys.argv[2:])
+    elif len(sys.argv) == 6 and sys.argv[1] == "file":
         file_release(*sys.argv[2:])
     else:
         sys.exit(__doc__)

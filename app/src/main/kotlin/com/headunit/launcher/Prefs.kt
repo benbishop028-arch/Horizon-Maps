@@ -194,8 +194,6 @@ internal object PreferenceKeys {
     const val PERFORMANCE_METER = "perfmeter"
     const val UPDATE_LAST_CHECK = "updlast"
     const val WHATS_NEW_SEEN_VERSION = "whatsnew_seen_version"
-    /** The notes the What's new card last showed, so Settings › Version › What's new can bring them back (GitHub #149). */
-    const val WHATS_NEW_LAST_NOTES = "whatsnew_last_notes"
     /** Every change the What's new card has already shown on this unit (one tidied line each), so it never shows one twice. */
     const val WHATS_NEW_SHOWN = "whatsnew_shown"
     const val AUTO_START_ROUTE = "autostartroute"
@@ -604,7 +602,7 @@ internal object AppLook {
     @Volatile var prefs: Prefs? = null
     /** The former Horizon theme's square buttons: no longer offered. */
     val rich: Boolean get() = false
-    /** Horizon: the phone and head unit screens only (Android Auto keeps its Classic look with it). */
+    /** Horizon, the standard look (on the phone, the head unit and Android Auto); Classic is the other one. */
     val dock: Boolean get() = prefs?.s(PreferenceKeys.APP_STYLE, "dock") != "classic"
 }
 
