@@ -50,6 +50,10 @@ internal object MapRouteGeometry {
             val dot = (q.lon - p0.lon) * longitudeScale * (p1.lon - p0.lon) * longitudeScale +
                 (q.lat - p0.lat) * latitudeScale * (p1.lat - p0.lat) * latitudeScale
             if (dot >= 0.0) break
+            // (behind the line's start only if the start is also the nearest part of the line. The line begins up to 900 m behind you: where
+            // the road went another way there, every lane point looked "behind", and the route line stayed out of the lane)
+            val on = projectOn(points, q)
+            if (on != null && (on.first > 0 || on.second != p0)) break
             k++
         }
         val part = shift.subList(k, shift.size)

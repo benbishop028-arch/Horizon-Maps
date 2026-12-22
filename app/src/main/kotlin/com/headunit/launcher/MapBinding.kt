@@ -7288,7 +7288,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             m.flags(if (flagsOn) dest else null, if (flagsOn && dest != null) stopPts.take(10) else emptyList())
             mirrorFlat?.let { m.arrowShown(it) }
             altColourNow?.let { m.altColour(it) }; m.radar(radarUrl)
-            m.route(main, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
+            // (with the stretch moved into your lane: a map shown again, or changing between day and night, drew it back on the road's middle)
+            m.route(withShift(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam(first = true)
             for ((id, b) in mirImgs) m.image(id, b)
