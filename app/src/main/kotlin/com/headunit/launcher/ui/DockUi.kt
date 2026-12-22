@@ -461,7 +461,7 @@ internal fun DockInside(content: @Composable () -> Unit) {
 internal fun DockRecents(engine: NavEngine, maxH: Dp, onOffline: (() -> Unit)? = null) {
     DockInside {
         Column(Modifier.fillMaxWidth().heightIn(max = maxH).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
+            // (a place sent from your phone has its own card at the top of the screen)
             NoticeStack(Int.MAX_VALUE, { n -> L.t("{0} more", n) }, onMore = {}, notices = buildList<@Composable () -> Unit> {
                 add { PlannedCard(engine) }
                 add { ParkedCard(engine) }

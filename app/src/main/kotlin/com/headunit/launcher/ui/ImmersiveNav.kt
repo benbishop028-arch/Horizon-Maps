@@ -489,7 +489,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         var landOpen by rememberSaveable { mutableStateOf(false) }
         val cruisingNow by remember { derivedStateOf { engine.cruising } }
         LaunchedEffect(engine.homeTucked, cruisingNow) { if (engine.homeTucked || cruisingNow) landOpen = false }
-        // Horizon: the recent places are open to start with, fold away as you set off (or move the map), and open again about
+        // Horizon, on a wide screen (on an upright one they stay folded until you swipe up): the recent places are open to start with, fold away as you set off (or move the map), and open again about
         // five seconds after you've stopped. (Stopped is under 1 m/s and moving over 4, so a crawl doesn't open and shut it.)
         val atRest by remember { var rest = true; derivedStateOf { val v = engine.fix?.speed ?: 0.0; rest = if (v > 4.0) false else if (v < 1.0) true else rest; rest } }
         var dockFirst by rememberSaveable { mutableStateOf(true) }
@@ -499,9 +499,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             if (!dockFirst) delay(5_000)
             dockFirst = false
             engine.homeTucked = false
-            if (narrow) engine.homeSheetOpen = true else landOpen = true
+            if (!narrow) landOpen = true
         }
-        LaunchedEffect(engine.resume != null, engine.phoneDest) { if ((engine.resume != null || engine.phoneDest != null) && !engine.cruising) landOpen = true }
+        LaunchedEffect(engine.resume != null, engine.phoneDest) { if ((engine.resume != null || engine.phoneDest != null) && !engine.cruising) { if (!narrow || !c.dock) landOpen = true else if (engine.resume != null) engine.homeSheetOpen = true } }
         // out of the search bar, back to the main screen: the back arrow in the bar, the Back button, a touch on the map with nothing
         // typed, or the keyboard closed (anything typed and its results stay then, so a long list can be read; Back clears them)
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
