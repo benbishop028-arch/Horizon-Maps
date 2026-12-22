@@ -484,8 +484,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val searchAtBottom = sheetMode && !walking && engine.prefs.b(PreferenceKeys.SEARCH_BOTTOM, c.dock) && !hudOff && engine.here == null && engine.nearbyKind == null && engine.chain == null && !engine.chainBusy && engine.arrival == null
         // a wide screen with no route: the search bar on its own at the top with the weather under it, and your saved places along the
         // bottom (see PlaceChips). Tapping the bar, or its arrow, slides a panel out under it with the find buttons, the notices and
-        // your recent places; moving the map, driving off or the arrow again puts it away. (A place sent from your phone, or a trip
-        // to carry on with, opens it so it's seen.)
+        // your recent places; moving the map, driving off or the arrow again puts it away. (In Classic a place sent from your
+        // phone, or a trip to carry on with, opens it so it's seen; Horizon shows those whether it's open or not.)
         var landOpen by rememberSaveable { mutableStateOf(false) }
         val cruisingNow by remember { derivedStateOf { engine.cruising } }
         LaunchedEffect(engine.homeTucked, cruisingNow) { if (engine.homeTucked || cruisingNow) landOpen = false }
@@ -501,7 +501,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             engine.homeTucked = false
             if (!narrow) landOpen = true
         }
-        LaunchedEffect(engine.resume != null, engine.phoneDest) { if ((engine.resume != null || engine.phoneDest != null) && !engine.cruising) { if (!narrow || !c.dock) landOpen = true else if (engine.resume != null) engine.homeSheetOpen = true } }
+        LaunchedEffect(engine.resume != null, engine.phoneDest) { if ((engine.resume != null || engine.phoneDest != null) && !engine.cruising) { if (!c.dock) landOpen = true } }
         // out of the search bar, back to the main screen: the back arrow in the bar, the Back button, a touch on the map with nothing
         // typed, or the keyboard closed (anything typed and its results stay then, so a long list can be read; Back clears them)
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -570,8 +570,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // Horizon: one card with the search bar, the find buttons (a wide screen) and the recent places; on an upright
                 // screen that's all in the card along the bottom, unless the search bar is kept at the top
                 if (!searchAtBottom) DockSearchCard(engine, q, searchBar, find = !narrow, open = (if (narrow) engine.homeSheetOpen else landOpen) && !engine.homeTucked && engine.arrival == null && engine.here == null && engine.nearbyKind == null,
-                    maxH = (if (narrow) screenH * 0.34f else screenH - 310.dp).coerceAtLeast(120.dp)) { q = "" }
+                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null) 120.dp else 56.dp)) { q = "" }
                 else if (q.isEmpty() && engine.results.isEmpty()) WeatherChip(engine)
+                // (on its own, so it's seen whether the recent places are open or not)
                 engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
                 if (!engine.homeTucked) engine.shownTrack?.let { t -> TrackCard(engine, t) }
               } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3185,6 +3186,24 @@ private fun FindTile(icon: ImageVector, tint: Color, label: String, desc: String
     }
 }
 
+/** A trip you hadn't finished when the app closed: carry on with it, or dismiss it. */
+@Composable
+internal fun ResumeCard(engine: NavEngine) {
+    engine.resume?.let { rp ->
+        Row(
+            Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, TealDeep).clickable { engine.startRoute(rp) }.padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Route, null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(L.t("Resume trip to {0}", rp.name), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t("You hadn't arrived when the app closed"), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+            }
+            Icon(Icons.Rounded.Close, L.t("Dismiss"), tint = Color.White, modifier = Modifier.padding(start = 8.dp).size(24.dp).clickable { engine.resume = null; engine.prefs.put(PreferenceKeys.RESUME, "{}") })
+        }
+    }
+}
+
 /** A place sent from your phone: starts by itself after 8 seconds unless you tap "Not now". */
 @Composable
 internal fun PhoneDestCard(engine: NavEngine, p: com.headunit.launcher.Place) {
@@ -3258,7 +3277,7 @@ internal fun ParkedCard(engine: NavEngine) {
 
 /** Resume a trip, a suggested trip, and saved & recent places. */
 @Composable
-internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: Boolean = false, parked: Boolean = true) {
+internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: Boolean = false, parked: Boolean = true, resume: Boolean = true) {
     val c = LocalVw.current
     val rawCustom = engine.prefs.s(PreferenceKeys.PLACES_CUSTOM, "")
     val rawFav = engine.prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
@@ -3289,19 +3308,7 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
     val here = engine.fix?.pos
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (parked) ParkedCard(engine)
-        engine.resume?.let { rp ->
-            Row(
-                Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, TealDeep).clickable { engine.startRoute(rp) }.padding(horizontal = 16.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Route, null, tint = Color.White, modifier = Modifier.size(26.dp))
-                Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(L.t("Resume trip to {0}", rp.name), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(L.t("You hadn't arrived when the app closed"), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                }
-                Icon(Icons.Rounded.Close, L.t("Dismiss"), tint = Color.White, modifier = Modifier.padding(start = 8.dp).size(24.dp).clickable { engine.resume = null; engine.prefs.put(PreferenceKeys.RESUME, "{}") })
-            }
-        }
+        if (resume) ResumeCard(engine)
         // predictive destination with the live journey time (checked again every few minutes while the map is idle)
         LaunchedEffect(engine.fix != null) { while (true) { engine.refreshPrediction(); delay(60_000) } }
         val pr = engine.prediction?.takeIf { engine.prefs.b(PreferenceKeys.PREDICT, true) && it.title != "Home" && it.title != "Work" }

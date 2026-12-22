@@ -461,7 +461,7 @@ internal fun DockInside(content: @Composable () -> Unit) {
 internal fun DockRecents(engine: NavEngine, maxH: Dp, onOffline: (() -> Unit)? = null) {
     DockInside {
         Column(Modifier.fillMaxWidth().heightIn(max = maxH).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // (a place sent from your phone has its own card at the top of the screen)
+            // (a place sent from your phone has its own card at the top of the screen, and a trip to carry on with is just under the search bar)
             NoticeStack(Int.MAX_VALUE, { n -> L.t("{0} more", n) }, onMore = {}, notices = buildList<@Composable () -> Unit> {
                 add { PlannedCard(engine) }
                 add { ParkedCard(engine) }
@@ -471,7 +471,7 @@ internal fun DockRecents(engine: NavEngine, maxH: Dp, onOffline: (() -> Unit)? =
                 add { AppUpdateCard(engine) }
                 add { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }
             })
-            ImmQuick(engine, showSaved = true, listAlways = true, parked = false)
+            ImmQuick(engine, showSaved = true, listAlways = true, parked = false, resume = false)
         }
     }
 }
@@ -490,6 +490,7 @@ internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () ->
             ImmResults(engine, q, flat = true, onPicked = onPicked)
         } else if (q.isEmpty() && engine.nearbyKind == null) {
             if (find) Box(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) { FindRow(engine) }
+            if (engine.resume != null) Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)) { DockInside { ResumeCard(engine) } }
             AnimatedVisibility(open && !engine.cruising, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
                 Column {
                     DockLine(Modifier.padding(horizontal = 12.dp))
@@ -604,6 +605,8 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
             bar()
         }
         if (!below) return@Column
+        // (a trip to carry on with: always there, just under the search bar, whether the recent places are open or not)
+        if (bar != null && engine.resume != null) Box(Modifier.padding(top = 9.dp)) { DockInside { ResumeCard(engine) } }
         val gap = Modifier.padding(top = if (bar != null) 9.dp else 0.dp)
         if (engine.cruisePillWanted) Box(gap.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }
         if (media) Box(gap) { DockInside { MediaBar() } }
