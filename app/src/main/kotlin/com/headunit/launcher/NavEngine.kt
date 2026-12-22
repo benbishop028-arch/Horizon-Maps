@@ -940,8 +940,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             else toast(L.t(if (route != null) "{0}: hold on it to add it as a stop" else "{0}: hold on it to go there", name), 3000)
             }
         }
+        map.onTouched = { mapTouches++ }
         // (with "all locations" open the map stays where it's moved, and "Search this area" shows)
         map.onUserGesture = {
+            mapTouches++
             // (moved by hand: a place card settling no longer moves the map back)
             focusUntil = 0L
             gestureAt = android.os.SystemClock.elapsedRealtime()
@@ -4915,7 +4917,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val evDetour = if (kind == "charging" && alongRoute) prefs.i(PreferenceKeys.EV_DETOUR_MIN, 0) else 0
         val evOffM = if (evDetour > 0) (evDetour - 1) * 330.0 else 0.0
         // (services are miles apart: a 6 km circle found none, or only an apartment block, #446)
-        val radius = if (nearDest) 900 else if (kind == "parking") 2000 else if (kind == "toilets" || kind == "coffee") 3000 else if (kind == "services") 30_000 else 6000
+        val radius = if (nearDest) 900 else if (kind == "parking") 2000 else if (kind == "toilets" || kind == "coffee") 3000 else if (kind == "groceries") 5000 else if (kind == "services") 30_000 else 6000
         val fuelType = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
         // (Fuel Finder has no E85 prices, and its station list would show every station rather than ones selling it)
         val fuelLive = kind == "fuel" && FuelFinder.configured(prefs) && fuelType != "E85" && fuelType != "LPG"
@@ -6159,7 +6161,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // instead of rising clear of it)
         if (popupCover <= 0.0) coverBeforePopup = bottomCover
         val combinedCover = ((if (popupCover > 0.0) max(bottomCover, coverBeforePopup) else bottomCover) + popupCover).coerceIn(0.0, 0.85)
-        if (combinedCover > 0.0) pad = minOf(pad, 2.0 * (1.0 - combinedCover - 0.09) - 1.0).coerceAtLeast(0.0)
+        // (an upright screen with the search card's recent places open, which reach half way up: above the middle, or the card's top edge
+        // covered your arrow)
+        pad = ScreenFit.arrowPad(pad, combinedCover, if (!isCar && portraitLayout) -0.4 else 0.0)
         // (not on a route, on a wide screen: your arrow and the road name under it kept above your saved places along the bottom)
         if (!navigating && !isCar && idleBottomCover > 0.0) pad = minOf(pad, 2.0 * (1.0 - idleBottomCover.coerceAtMost(0.5) - 0.09) - 1.0).coerceAtLeast(0.0)
         // (on a walk or ride, slow or standing, the map turns with the compass as well: it stood still while only the arrow turned)
@@ -6233,11 +6237,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // the buttons, whatever height they reach to, so it's always in the middle of what's left of the map.
         // (Android Auto too: there the outlines are measured within the part of the screen its own buttons leave clear)
         idleSoft = false
-        tLeft = if (!navigating && !previewing) idleShift(portraitLayout || bottomCover > 0.0, (1.0 + pad) / 2.0)
+        // (the Horizon theme: always the middle of the map between the cards and the buttons, on a route or not)
+        val between = AppLook.dock && !isCar && !portraitLayout && bottomCover <= 0.0 && !previewing && pipPad < 0.0
+        tLeft = if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored)
+                else if (!navigating && !previewing) idleShift(portraitLayout || bottomCover > 0.0, (1.0 + pad) / 2.0)
                 else if (bottomCover <= 0.0) arrowShift((1.0 + pad) / 2.0) else 0.0
         // "Keep the arrow to the side" (GitHub): on a wide screen the arrow stays where the cards put it when they fold away, rather
         // than gliding back to the middle (the side the cards were last on; at first the usual side for this screen)
-        if (bottomCover <= 0.0 && !stoppedOverview && !portraitLayout) {
+        if (!between && bottomCover <= 0.0 && !stoppedOverview && !portraitLayout) {
             if (abs(tLeft) > 0.06 && !idleSoft) sideShiftSeen = tLeft
             else if (prefs.b(PreferenceKeys.ARROW_SIDE, false))
                 // No remembered side yet: start centred instead of guessing a 30% offset before
@@ -6291,6 +6298,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // (0: the search panel / turn card, 1: the trip card, 2: the map buttons down the other side)
     private val panels = Array(3) { FloatArray(4) }
 
+
+    /** Counts touches on the map (a finger down or up, a drag, a pinch): the zoom buttons come back on a route when it changes. */
+    var mapTouches by mutableStateOf(0)
 
     /** Panel [i]'s outline as parts of the screen (left, top, right, bottom), all 0 when not known. */
     fun panelAt(i: Int): FloatArray = if (i in panels.indices) panels[i].copyOf() else FloatArray(4)

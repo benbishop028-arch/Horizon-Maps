@@ -666,6 +666,7 @@ object Overpass {
         "charging" -> "[\"amenity\"=\"charging_station\"]"
         "food" -> "[\"amenity\"~\"^(restaurant|fast_food)$\"]"
         "coffee" -> "[\"amenity\"=\"cafe\"]"
+        "groceries" -> "[\"shop\"~\"^(supermarket|convenience|grocery)$\"]"
         "toilets" -> "[\"amenity\"=\"toilets\"]"
         "services" -> "[\"highway\"~\"^(services|rest_area)$\"]"
         // motorway service areas only, without rest areas and lay-bys (the Motorway services filter, #446)
@@ -674,7 +675,7 @@ object Overpass {
     }
 
     fun kindLabel(kind: String): String = when (kind) {
-        "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"
+        "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"; "groceries" -> "Supermarket"
         "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"; else -> "Car park"
     }
 

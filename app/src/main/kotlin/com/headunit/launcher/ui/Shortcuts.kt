@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Wc
+import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +62,7 @@ internal fun allShortcuts(engine: NavEngine): List<Shortcut> {
         Shortcut("charging", "charging", Icons.Rounded.EvStation, Color(0xFF34A853), "Charging", "Charging nearby"),
         Shortcut("food", "food", Icons.Rounded.Restaurant, Color(0xFFF29900), "Food", "Food nearby"),
         Shortcut("coffee", "coffee", Icons.Rounded.LocalCafe, Color(0xFFA56BFF), "Coffee", "Coffee nearby"),
+        Shortcut("groceries", "groceries", Icons.Rounded.ShoppingCart, Color(0xFF7CB342), "Groceries", "Groceries nearby"),
         if (lorry) Shortcut("parking", "lorrypark", Icons.Rounded.LocalShipping, Color(0xFF4C8DFF), "Lorry parks", "Lorry parks nearby")
         else Shortcut("parking", "parking", Icons.Rounded.LocalParking, Color(0xFF4C8DFF), "Parking", "Parking nearby"),
         Shortcut("toilets", "toilets", Icons.Rounded.Wc, Color(0xFF4C8DFF), "Toilets", "Toilets nearby"),
@@ -83,7 +85,9 @@ internal fun chosenShortcuts(engine: NavEngine): List<Shortcut> {
     if (raw.trim() == SHORTCUTS_NONE) return emptyList()
     val picked = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     val ids = picked.ifEmpty {
-        if (engine.hideFuel) listOf("charging", "food", "coffee", "parking", "toilets") else listOf("fuel", "charging", "food", "coffee", "parking")
+        // (Horizon's own five)
+        if (com.headunit.launcher.AppLook.dock) (if (engine.hideFuel) listOf("charging", "groceries", "food", "parking", "toilets") else listOf("fuel", "charging", "groceries", "food", "parking"))
+        else if (engine.hideFuel) listOf("charging", "food", "coffee", "parking", "toilets") else listOf("fuel", "charging", "food", "coffee", "parking")
     }
     return ids.mapNotNull { id -> all.firstOrNull { it.id == id } }.take(5)
 }

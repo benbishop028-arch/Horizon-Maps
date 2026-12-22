@@ -582,7 +582,8 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Map buttons"), footer = L.t("Map options is always there. Overview shows the whole route for a few seconds, then goes back to following you")) {
         val hidden = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",").filter { it.isNotBlank() }
         listOf("compass" to L.t("Compass"), "report" to L.t("Report"), "sound" to L.t("Sound (while navigating)"), "routes" to L.t("Other routes (while navigating)"),
-            "clean" to L.t("Clean view (while navigating)"), "overview" to L.t("Overview (while navigating)")).forEach { (id, name) ->
+            "clean" to L.t("Clean view (while navigating)"), "overview" to L.t("Overview (while navigating)"))// (Horizon theme: the others are always under its More button)
+            .filter { (id, _) -> !com.headunit.launcher.AppLook.dock || id == "report" || id == "sound" }.forEach { (id, name) ->
             val on = id !in hidden
             val set = { v: Boolean -> prefs.put(PreferenceKeys.RAIL_HIDDEN, (if (v) hidden - id else (hidden + id).distinct()).joinToString(",").ifEmpty { "none" }) }
             SItem(name, onClick = { set(!on) }) { Switch(on, { set(it) }) }
@@ -673,7 +674,8 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Where your arrow sits")) {
         SToggle(prefs, L.t("Keep the arrow on the road with no route"), "snaproad", true)
-        SToggle(prefs, L.t("Keep the arrow to the side"), PreferenceKeys.ARROW_SIDE, false, L.t("When the cards fold away, instead of moving to the middle"))
+        // (Horizon: it always sits between the cards and the buttons; Android Auto has the switch in its own settings)
+        if (!com.headunit.launcher.AppLook.dock) SToggle(prefs, L.t("Keep the arrow to the side"), PreferenceKeys.ARROW_SIDE, false, L.t("When the cards fold away, instead of moving to the middle"))
     }
     SGroup(L.t("Route line")) {
         SToggle(prefs, L.t("3D flags"), PreferenceKeys.FLAGS_3D, true, L.t("A tall flag at where you're going, and smaller amber ones at your stops, standing above the buildings so you can see them from a distance"))
@@ -900,9 +902,9 @@ private fun GuidanceSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Always show the next stop"), PreferenceKeys.SHEET_NEXT_STOP, false)
         SToggle(prefs, L.t("Always show services and weather"), PreferenceKeys.SHEET_CHIPS, false)
         SToggle(prefs, L.t("Always show fuel cost"), PreferenceKeys.SHEET_FUEL, false)
-        SToggle(prefs, L.t("Map buttons within reach"), PreferenceKeys.RAIL_REACH, false, L.t("At the bottom right, above the speed. Off keeps them at the top. Short screens fold the less used ones under a More button"))
-        SToggle(prefs, L.t("Show every notice"), PreferenceKeys.SHEET_ALL_NOTICES, false, L.t("On the folded home sheet: the planned trip, parked car, when to leave, weather and fuel, offline map and updates, instead of the two most important and a line saying how many more"))
-        SToggle(prefs, L.t("Search bar at the bottom"), PreferenceKeys.SEARCH_BOTTOM, false, L.t("Just above the home sheet, within reach, with the results above it and the keyboard under it. Off keeps it at the top"))
+        if (!com.headunit.launcher.AppLook.dock) SToggle(prefs, L.t("Map buttons within reach"), PreferenceKeys.RAIL_REACH, false, L.t("At the bottom right, above the speed. Off keeps them at the top. Short screens fold the less used ones under a More button"))
+        if (!com.headunit.launcher.AppLook.dock) SToggle(prefs, L.t("Show every notice"), PreferenceKeys.SHEET_ALL_NOTICES, false, L.t("On the folded home sheet: the planned trip, parked car, when to leave, weather and fuel, offline map and updates, instead of the two most important and a line saying how many more"))
+        SToggle(prefs, L.t("Search bar at the bottom"), PreferenceKeys.SEARCH_BOTTOM, com.headunit.launcher.AppLook.dock, L.t("Just above the home sheet, within reach, with the results above it and the keyboard under it. Off keeps it at the top"))
     }
     SGroup(L.t("Arriving")) {
         SToggle(prefs, L.t("Arrival moment"), "arrivalfx", true, L.t("The camera swoops to your destination and shows the nearest parking"))
@@ -1497,10 +1499,10 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Dim the screen in tunnels"), PreferenceKeys.DIMTUNNEL, false, L.t("While your route goes through a tunnel, day or night, so the screen doesn't dazzle"))
         SToggle(prefs, L.t("Keep the screen on"), "keepon", true)
         SToggle(prefs, L.t("Keep the screen on without a route"), PreferenceKeys.KEEPON_NOROUTE, false, L.t("On a phone the screen stays on only while you navigate. Turn this on to keep it on while you just watch the map and traffic. Uses more battery"))
-        SChoice(L.t("App theme"), listOf("classic" to L.t("Classic"), "horizon" to L.t("Horizon")), prefs.s(PreferenceKeys.APP_STYLE, "classic"),
-            L.t("Horizon: square buttons and flat panels, by day and by night")) { prefs.put(PreferenceKeys.APP_STYLE, it) }
+        SChoice(L.t("App theme"), listOf("dock" to L.t("Horizon"), "classic" to L.t("Classic")), if (com.headunit.launcher.AppLook.dock) "dock" else "classic",
+            L.t("Horizon: rounded cards and one small dock of buttons. Android Auto keeps its own look")) { prefs.put(PreferenceKeys.APP_STYLE, it) }
         SToggle(prefs, L.t("Glass panels"), "glass", false, L.t("See-through cards tinted by the map. Off gives solid cards"))
-        SToggle(prefs, L.t("New portrait layout"), PreferenceKeys.PORTRAIT_SHEET, true, L.t("On an upright screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom"))
+        if (!com.headunit.launcher.AppLook.dock) SToggle(prefs, L.t("New portrait layout"), PreferenceKeys.PORTRAIT_SHEET, true, L.t("On an upright screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom"))
     }
     SGroup(L.t("Sizes")) {
         val screenConfig = androidx.compose.ui.platform.LocalConfiguration.current

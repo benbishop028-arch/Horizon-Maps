@@ -14,6 +14,34 @@ import kotlin.math.min
  */
 internal object ScreenFit {
 
+    // ---- your arrow's place across a wide screen (Horizon theme) ----
+
+    /**
+     * How far your arrow sits from the middle, as the camera's side padding (it moves by half of it; positive is to the right): the
+     * middle of the map left clear between the cards on one side and the buttons on the other, whatever height they reach, so it
+     * doesn't wander as they grow and fold. Never dead centre: with nothing beside it, still a little to the driver's side, away from
+     * the cards. [panels]: outlines as parts of the screen (left, top, right, bottom); [cardsRight]: the cards are on the right (left-hand drive).
+     */
+    fun arrowShift(panels: List<FloatArray>, cardsRight: Boolean): Double {
+        var left = 0.0; var right = 1.0
+        for (p in panels) {
+            if (p[2] - p[0] < 0.02f || p[3] - p[1] < 0.02f || p[2] - p[0] > 0.7f) continue
+            if (p[0] + p[2] < 1f) left = max(left, p[2].toDouble()) else right = min(right, p[0].toDouble())
+        }
+        val shift = if (right - left < 0.2) 0.0 else 2.0 * ((left + right) / 2.0 - 0.5)
+        return if (cardsRight) shift.coerceIn(-MAX_SHIFT, -MIN_SHIFT) else shift.coerceIn(MIN_SHIFT, MAX_SHIFT)
+    }
+    /**
+     * Your arrow's height as the camera's top padding ([pad]; the arrow sits at (1 + pad) / 2 of the height, so 0.6 is 80% of the way
+     * down), kept clear of what covers the bottom [cover] of the screen. [low]: the least it may be; under 0 the arrow goes above the
+     * middle, for a card that reaches half way up an upright screen.
+     */
+    fun arrowPad(pad: Double, cover: Double, low: Double = 0.0): Double =
+        if (cover <= 0.0) pad else min(pad, 2.0 * (1.0 - cover - 0.09) - 1.0).coerceAtLeast(low)
+
+    private const val MIN_SHIFT = 0.10
+    private const val MAX_SHIFT = 0.42
+
     // ---- Android Auto: the size of a unit ----
 
     /**

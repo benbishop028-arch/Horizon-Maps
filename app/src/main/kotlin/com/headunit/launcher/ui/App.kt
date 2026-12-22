@@ -266,7 +266,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(trafficGreen) { map.setTrafficGreen(trafficGreen) }
     val blendTraffic = prefs.b(PreferenceKeys.BLEND_TRAFFIC, true)
     LaunchedEffect(blendTraffic) { map.setBlendTraffic(blendTraffic) }
-    val richLook = prefs.s(PreferenceKeys.APP_STYLE, "classic") == "horizon"
+    val richLook = com.headunit.launcher.AppLook.rich
     LaunchedEffect(richLook) { map.setRichRoute(richLook) }
     val roadNamePct = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200)
     LaunchedEffect(roadNamePct) { map.setRoadNameScale(roadNamePct / 100f) }
@@ -587,7 +587,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         }
         androidx.compose.ui.window.Dialog(onDismissRequest = dismissWhatsNew,
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = !wideCard)) {
-            val shape = RoundedCornerShape(28.dp)
+            val shape = Look.card(28.dp)
             val maxH = (conf.screenHeightDp.dp - 32.dp).coerceAtLeast(240.dp)
             val header: @Composable () -> Unit = {
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(updateHeader).padding(18.dp)) {

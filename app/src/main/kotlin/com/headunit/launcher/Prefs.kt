@@ -273,7 +273,7 @@ internal object PreferenceKeys {
     const val LIVE_FUEL = "livefuel"
     const val FURNITURE3D = "furniture3d"
     const val GLASS = "glass"
-    /** Settings › Screen › App theme: "classic" (flat cards) or "horizon" (after Mapbox's navigation demo: flat panels, rounded-square buttons). */
+    /** Settings › Screen › App theme: "dock" (shown as Horizon, the default) or "classic" (flat cards). An earlier "horizon" counts as "dock". */
     const val APP_STYLE = "appstyle"
     const val HABITS = "habits"
     const val HAZARDRADAR = "hazardradar"
@@ -600,7 +600,10 @@ internal object PreferenceKeys {
  */
 internal object AppLook {
     @Volatile var prefs: Prefs? = null
-    val rich: Boolean get() = prefs?.s(PreferenceKeys.APP_STYLE, "classic") == "horizon"
+    /** The former Horizon theme's square buttons: no longer offered. */
+    val rich: Boolean get() = false
+    /** Horizon: the phone and head unit screens only (Android Auto keeps its Classic look with it). */
+    val dock: Boolean get() = prefs?.s(PreferenceKeys.APP_STYLE, "dock") != "classic"
 }
 
 class Prefs(ctx: Context) {

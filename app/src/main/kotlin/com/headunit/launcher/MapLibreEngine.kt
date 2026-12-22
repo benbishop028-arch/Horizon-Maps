@@ -894,6 +894,7 @@ object MapLibreEngine {
             val box = object : FrameLayout(c) {
                 var lastY = 0f; var lastDist = 0f; var tilting = false; var tiltNow = 0.0
                 override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN || e.actionMasked == android.view.MotionEvent.ACTION_UP) nav?.onTouched?.invoke()
                     try {
                         val map = tiltMap
                         if (map != null) when (e.actionMasked) {

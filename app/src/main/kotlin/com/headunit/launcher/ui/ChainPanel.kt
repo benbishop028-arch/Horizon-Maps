@@ -57,7 +57,7 @@ import com.headunit.launcher.Place
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal val ChainBlue = Color(0xFF4C8DFF)
+internal val ChainBlue: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = if (LocalVw.current.dock) LocalVw.current.accent else Color(0xFF4C8DFF)
 
 /**
  * A place's logo in a white circle (the shop's own, from its website), or [fallback] when there isn't one. Looked up once per

@@ -121,6 +121,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The map's turn from north, in degrees, whenever the camera moves. */
     var onBearing: ((Double) -> Unit)? = null
     var onUserGesture: (() -> Unit)? = null
+    /** A finger went down on the map, or left it. */
+    var onTouched: (() -> Unit)? = null
     var onStyleLoaded: (() -> Unit)? = null
 
     /** True once a map style is showing (so a failed switch can keep it on screen). */
@@ -5211,6 +5213,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The part of the map's width the route panel covers down the left (a phone held sideways), so the route fits beside it. */
     @Volatile var previewSide = 0.0
+    /** The same panel on the right instead (the Horizon theme with the cards on the right). */
+    @Volatile var previewRight = false
 
     // ---- flowing light along the route ----
     private var flowOn = false
@@ -6591,11 +6595,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return coverNow
     }
 
-    /** Camera padding (left, top, right, bottom) for a locator place given as fractions, within [viewInset]. */
+    /** Camera padding (left, top, right, bottom) for a locator place given as fractions, within [viewInset]; negative: from the other side. */
     private fun pads(topF: Double, leftF: Double): DoubleArray {
         val w = mapView.width.toDouble(); val h = mapView.height.toDouble()
         val tf = min(topF, maxTopFrac)
-        val i = viewInset ?: return doubleArrayOf(w * max(0.0, leftF), h * tf, w * max(0.0, -leftF), 0.0)
+        val i = viewInset ?: return doubleArrayOf(w * max(0.0, leftF), h * max(0.0, tf), w * max(0.0, -leftF), h * max(0.0, -tf))
         val bot = i.bottom + min(cover(), (h - i.top - i.bottom) * 0.55)
         val vw = max(1.0, w - i.left - i.right); val vh = max(1.0, h - i.top - bot)
         return doubleArrayOf(i.left + vw * max(0.0, leftF), i.top + vh * tf, i.right + vw * max(0.0, -leftF), bot)
@@ -7493,7 +7497,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Smoothly zooms out (flat, north-up) so every point sits in the area above the route-preview panel. */
     /** [panel]: the bottom of the screen is covered by the route preview panel (false: only the turn card and trip card are in the way). */
     fun fit(points: List<LL>, panel: Boolean = true) =
-        if (panel && previewSide > 0.0) fitFrac(points, previewSide + 0.05, 0.12, 0.10, 0.12)
+        if (panel && previewSide > 0.0) (if (previewRight) fitFrac(points, 0.10, 0.12, previewSide + 0.05, 0.12) else fitFrac(points, previewSide + 0.05, 0.12, 0.10, 0.12))
         else fitFrac(points, 0.07, if (panel) 0.10 else 0.16, 0.07, if (panel) 0.60 else 0.20)
 
     /** Fits [points] into the map with these parts of it (fractions of its width and height) kept clear on each side. */

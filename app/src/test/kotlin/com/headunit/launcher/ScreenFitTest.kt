@@ -238,4 +238,27 @@ class ScreenFitTest {
         assertTrue(!ScreenFit.needsRoom(0.2f, false))
         assertTrue(!ScreenFit.needsRoom(0.6f, true))
     }
+
+    @Test fun arrowStaysAboveTheCardsAlongTheBottom() {
+        fun y(cover: Double, low: Double = -0.4) = (1 + ScreenFit.arrowPad(0.6, cover, low)) / 2
+        assertEquals(0.8, y(0.0), 0.001)                     // nothing there: low on the screen
+        assertEquals(0.76, y(0.15), 0.001)                   // the trip card
+        for (c in listOf(0.15, 0.3, 0.5, 0.6)) assertTrue(y(c) <= 1 - c - 0.08)   // always clear of the card, even one half way up
+        assertEquals(0.5, y(0.5, 0.0), 0.001)                // Android Auto: never above the middle, as before
+    }
+
+    @Test fun arrowSitsBetweenTheCardsAndTheButtons() {
+        fun p(l: Float, t: Float, r: Float, b: Float) = floatArrayOf(l, t, r, b)
+        val none = p(0f, 0f, 0f, 0f)
+        val turn = p(0f, 0f, 0.35f, 0.3f); val trip = p(0f, 0.8f, 0.35f, 1f); val dock = p(0.92f, 0f, 1f, 0.35f)
+        // the middle of the clear map (0.35 to 0.92), whether or not a card is level with the arrow
+        assertEquals(0.635, 0.5 + ScreenFit.arrowShift(listOf(turn, trip, dock), false) / 2, 0.001)
+        assertEquals(0.635, 0.5 + ScreenFit.arrowShift(listOf(turn, none, dock), false) / 2, 0.001)
+        // cards on the right: the mirror image
+        assertEquals(0.365, 0.5 + ScreenFit.arrowShift(listOf(p(0.65f, 0f, 1f, 0.3f), none, p(0f, 0f, 0.08f, 0.35f)), true) / 2, 0.001)
+        // nothing on the screen, or only the buttons: never dead centre, still to the driver's side
+        assertTrue(ScreenFit.arrowShift(listOf(none, none, none), false) > 0.05)
+        assertTrue(ScreenFit.arrowShift(listOf(none, none, dock), false) > 0.05)
+        assertTrue(ScreenFit.arrowShift(listOf(none, none, none), true) < -0.05)
+    }
 }

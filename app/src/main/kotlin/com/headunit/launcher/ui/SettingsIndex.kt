@@ -27,7 +27,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Auto zoom", "Zooms out at speed and in at junctions. Off keeps one steady zoom, which + and − still change", "The map", 0),
     SettingRef("Keep my zoom while driving", "Off: the map zooms by itself and goes back after a few seconds. On: the zoom you choose with pinch, + or − stays until you change it. Re-centre only centres the car", "The map", 0),
     SettingRef("Footpaths and trails", "Turn off for a cleaner driving map", "The map", 0),
-    SettingRef("App theme", "Horizon: square buttons and flat panels, by day and by night", "Screen", 13),
+    SettingRef("App theme", "Horizon: rounded cards and one small dock of buttons. Android Auto keeps its own look", "Screen", 13),
     SettingRef("Glass panels", "See-through cards tinted by the map. Off gives solid cards", "Screen", 13),
     SettingRef("New portrait layout", "Search bar at the top, places in a sheet along the bottom", "Screen", 13),
     SettingRef("Satellite", "Satellite pictures instead of the drawn map", "The map", 0),

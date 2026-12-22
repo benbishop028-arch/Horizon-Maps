@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.headunit.launcher.AlertInfo
 import com.headunit.launcher.NavEngine
 
-private fun alertColor(kind: String): Color = when (kind) {
+internal fun alertColor(kind: String): Color = when (kind) {
     "camera", "limit", "avg", "wrongway" -> Bad
     "plan" -> NavBlue
     "rain" -> NavBlue
@@ -253,10 +253,11 @@ fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = 
     val col = alertColor(a.kind)
     val prog = remember(a) { Animatable(1f) }
     LaunchedEffect(a) { prog.animateTo(0f, tween(a.ms.toInt().coerceAtLeast(500), easing = LinearEasing)) }
-    val shape = RoundedCornerShape(if (compact) 18.dp else 24.dp)
+    val dock = LocalVw.current.dock && !car
+    val shape = RoundedCornerShape(if (compact) 18.dp else if (dock) 30.dp else 24.dp)
     Column(
         modifier.widthIn(max = if (compact) 330.dp else 420.dp).width(IntrinsicSize.Max).shadow(if (compact) 8.dp else 14.dp, shape).clip(shape)
-            .background(Color(0xF2121922)).border(if (compact) 1.dp else 1.5.dp, col.copy(alpha = 0.7f), shape),
+            .background(if (dock) Color(0xFF14161D) else Color(0xF2121922)).then(if (dock) Modifier else Modifier.border(if (compact) 1.dp else 1.5.dp, col.copy(alpha = 0.7f), shape)),
     ) {
         Row(Modifier.padding(start = if (compact) 8.dp else 12.dp, end = if (compact) 12.dp else 18.dp,
             top = if (compact) 6.dp else 10.dp, bottom = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -406,7 +407,7 @@ private fun LimitBoard(n: Int, canada: Boolean, over: Boolean, estimated: Boolea
 
 /** The two buttons on another driver's report: Still there (green) and Gone. */
 @Composable
-private fun VoteButtons(id: String, car: Boolean, onVote: (String, Boolean) -> Unit) {
+internal fun VoteButtons(id: String, car: Boolean, onVote: (String, Boolean) -> Unit) {
     val h = if (car) 56.dp else 64.dp
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (still in listOf(true, false)) {

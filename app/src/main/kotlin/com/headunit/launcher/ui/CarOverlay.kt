@@ -141,7 +141,7 @@ fun CarOverlay(engine: NavEngine, area: State<android.graphics.Rect?>, dark: Sta
             // like a different app
             val plain = LocalVw.current
             val glass = engine.prefs.b(PreferenceKeys.GLASS, false)
-            val v = remember(plain, glass) { navVw(plain).let { if (glass) glassVw(it) else it } }
+            val v = remember(plain, glass) { navVw(plain.copy(dock = false)).let { if (glass) glassVw(it) else it } }
             CompositionLocalProvider(LocalVw provides v) { CarScreen(engine, area.value, actions, onCover, reqPct, auto) }
         }
     }
@@ -196,7 +196,7 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     val customNight = prefs.s(PreferenceKeys.CUSTOM_NIGHT, "")
     val customW = prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100)
     OnChange(customOn, customDay, customNight, customW) { map.setCustom(customOn, customDay, customNight, customW) }
-    val richLook = prefs.s(PreferenceKeys.APP_STYLE, "classic") == "horizon"
+    val richLook = com.headunit.launcher.AppLook.rich
     OnChange(richLook) { map.setRichRoute(richLook) }
     val camSize = prefs.i(PreferenceKeys.CAM_SIZE, 100)
     OnChange(camSize) { map.setCameraSize(camSize) }

@@ -27,7 +27,7 @@ val NavEngine.immersive: Boolean get() = prefs.s(PreferenceKeys.MAP_THEME, "imme
 
 /** Surface of floating pills and chips: near-black at night, white by day. */
 @Composable
-fun immSurface(): Color = LocalVw.current.let { if (it.dark) (if (it.rich) Color(0xFF1D1E23) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
+fun immSurface(): Color = LocalVw.current.let { if (it.dark) (if (it.dock) Color(0xFF14161D) else if (it.rich) Color(0xFF1D1E23) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
 
 /**
  * The palette shared by the map screen and the settings: soft charcoal-blue at night, clean white by day,
@@ -35,6 +35,7 @@ fun immSurface(): Color = LocalVw.current.let { if (it.dark) (if (it.rich) Color
  */
 fun navVw(c: Vw): Vw =
     if (c.rich) richVw(c)
+    else if (c.dock) dockVw(c)
     else if (c.dark) c.copy(
         bg = Color(0xFF10131C), panel = Color(0xFF181C29),
         surface = Color(0xFF1C2030), surface2 = Color(0xFF262B3F), tile = Color(0xFF272C42),
@@ -55,6 +56,10 @@ fun glassVw(c: Vw): Vw =
     if (c.rich) {
         if (c.dark) c.copy(surface = Color(0xC71D1E23), tile = Color(0x992A2C33), line = Color(0x33FFFFFF))
         else c.copy(surface = Color(0xD9FFFFFF), tile = Color(0xB3F0F1F4), line = Color(0x1F141A26))
+    }
+    else if (c.dock) {
+        if (c.dark) c.copy(surface = Color(0xC714161D), tile = Color(0x99252933), line = Color(0x33FFFFFF))
+        else c.copy(surface = Color(0xD9FFFFFF), tile = Color(0xB3EEF1F6), line = Color(0x26000000))
     }
     else if (c.dark) c.copy(surface = Color(0xB8161B2B), tile = Color(0x99262C44), line = Color(0x33FFFFFF))
     else c.copy(surface = Color(0xC7FFFFFF), tile = Color(0xB3EEF1F8), line = Color(0x26000000))
@@ -81,6 +86,20 @@ fun richVw(c: Vw): Vw =
         surface = Color(0xFFFFFFFF), surface2 = Color(0xFFF0F1F4), tile = Color(0xFFF0F1F4),
         text = Color(0xFF14171F), sub = Color(0xFF5D6371), accent = Color(0xFF2F6BF6), line = Color(0x14141A26),
         onBg = Color(0xFF14171F), onBgSub = Color(0xFF5D6371),
+    )
+
+/** The Horizon theme's palette: near-black (or white) capsules with a clear blue, and buttons a shade lighter than the card they sit on. */
+fun dockVw(c: Vw): Vw =
+    if (c.dark) c.copy(
+        bg = Color(0xFF0D0F14), panel = Color(0xFF14161D),
+        surface = Color(0xFF14161D), surface2 = Color(0xFF252933), tile = Color(0xFF252933),
+        text = Color(0xFFFFFFFF), sub = Color(0xFFAAB1C0), accent = Color(0xFF3D77F8), line = Color(0x1CFFFFFF),
+        onBg = Color(0xFFFFFFFF), onBgSub = Color(0xFFAAB1C0),
+    ) else c.copy(
+        bg = Color(0xFFF3F5F9), panel = Color(0xFFFFFFFF),
+        surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEEF1F6), tile = Color(0xFFEEF1F6),
+        text = Color(0xFF12151C), sub = Color(0xFF5A6273), accent = Color(0xFF2F6BF6), line = Color(0x1A000000),
+        onBg = Color(0xFF12151C), onBgSub = Color(0xFF5A6273),
     )
 
 /**

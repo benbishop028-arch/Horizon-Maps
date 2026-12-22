@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,10 +45,25 @@ object Look {
     val GAP = 14.dp
     /** The round ✕ (and any round header button). */
     val HEAD_BTN = 44.dp
-    val PanelShape = RoundedCornerShape(PANEL)
-    val SheetShape = RoundedCornerShape(topStart = PANEL, topEnd = PANEL)
-    val CardShape = RoundedCornerShape(CARD)
-    val TileShape = RoundedCornerShape(TILE)
+    private val panel0 = RoundedCornerShape(PANEL)
+    private val sheet0 = RoundedCornerShape(topStart = PANEL, topEnd = PANEL)
+    private val card0 = RoundedCornerShape(CARD)
+    private val tile0 = RoundedCornerShape(TILE)
+    // (Horizon: rounder, and the sheets float clear of the screen's edges, so they're round all the way)
+    private val dockCard = RoundedCornerShape(30.dp)
+    private val dockTile = RoundedCornerShape(18.dp)
+    val PanelShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else panel0
+    val SheetShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else sheet0
+    val CardShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else card0
+    val TileShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockTile else tile0
+    /** A card with corners of its own size: [r] as before, or the Horizon theme's. */
+    @Composable @ReadOnlyComposable
+    fun card(r: androidx.compose.ui.unit.Dp): RoundedCornerShape = if (LocalVw.current.dock) dockCard else RoundedCornerShape(r)
+    /** The gap round a sheet along the bottom: none as before, or the Horizon theme's (it floats). */
+    val SheetGap: androidx.compose.foundation.layout.PaddingValues @Composable @ReadOnlyComposable get() =
+        if (LocalVw.current.dock) dockGap else noGap
+    private val dockGap = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
+    private val noGap = androidx.compose.foundation.layout.PaddingValues(0.dp)
 
     /** Text sizes: only these (big number, title, panel title, body, small line, the smallest anything may be). */
     val T_HUGE = 40.sp

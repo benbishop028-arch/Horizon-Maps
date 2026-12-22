@@ -94,7 +94,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
     Column(
         // (docked where Add a stop's list goes: the full width given, solid like that list, and full height down the side)
         (if (docked) Modifier.fillMaxWidth() else Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp))
-            .then(if (tall) Modifier.fillMaxHeight() else Modifier)
+            .then(if (tall && !c.dock) Modifier.fillMaxHeight() else Modifier)
             .then(if (maxH != androidx.compose.ui.unit.Dp.Unspecified) Modifier.heightIn(max = maxH) else Modifier)
             .panel(12.dp, Look.PanelShape, if (docked) c.surface.copy(alpha = 1f) else c.surface),
     ) {

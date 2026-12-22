@@ -631,7 +631,7 @@ object TomTomRest {
     /** What to ask TomTom's search for each kind of place. */
     private fun poiQuery(kind: String) = when (kind) {
         "fuel" -> "petrol station"; "charging" -> "electric vehicle station"; "parking" -> "parking"
-        "food" -> "restaurant"; "coffee" -> "cafe"; "toilets" -> "toilet"; "services" -> "rest area"; else -> kind
+        "food" -> "restaurant"; "coffee" -> "cafe"; "groceries" -> "supermarket"; "toilets" -> "toilet"; "services" -> "rest area"; else -> kind
     }
 
     private fun poiResult(x: JSONObject, kind: String, from: LL): Nearby? {

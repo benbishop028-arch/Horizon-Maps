@@ -150,7 +150,7 @@ private fun barColor(kind: String): Color = when (kind) {
  * average speed checks, stops and zones, and an arrow that moves along it as you drive (start on the left, destination on the right).
  */
 @Composable
-fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = false) {
+fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = false, line: Boolean = false) {
     val r = engine.route ?: return
     val c = LocalVw.current
     val len = max(1.0, r.len)
@@ -189,6 +189,33 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     // [thin]: the slimmer bar on the car screen (smaller markers, a thinner track and a smaller arrow)
     // (the locator is drawn large for the map; shrunk to the arrow's size in halves here, once, so its edges stay smooth: shrunk in
     // one go while drawing, from 384 px to about 60, it came out jagged)
+    // [line]: the Horizon theme's, just a thin line with the map's own arrow where you are, and no markers
+    if (line) {
+        val rest = c.tile
+        val px = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.roundToPx() }
+        val me = remember(theme, px, c.dark) { shrinkSmooth(engine.map.locatorBitmap(), px).asImageBitmap() }
+        Canvas(modifier.height(28.dp)) {
+            val th = 6.dp.toPx(); val y0 = (size.height - th) / 2f; val bw = size.width / bins
+            val ends = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f))) }
+            clipPath(ends) {
+                drawRect(rest, Offset(0f, y0), Size(size.width, th))
+                drawRect(accent, Offset(0f, y0), Size(size.width * frac, th))
+                for (b in 0 until bins) {
+                    val at = (b + 0.5f) / bins
+                    if (at <= frac || at < base) continue
+                    val v = smooth[(((at - base) / (1f - base)) * bins).toInt().coerceIn(0, bins - 1)]
+                    // (clear road stays the plain colour of the line, so slow traffic stands out)
+                    if (v > 0.35f) drawRect(if (v <= 1f) Warn else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f)), Offset(b * bw, y0), Size(bw + 0.6f, th))
+                }
+            }
+            val x = (frac * size.width).coerceIn(px / 2f, size.width - px / 2f)
+            rotate(90f, Offset(x, size.height / 2f)) {
+                drawImage(me, dstOffset = androidx.compose.ui.unit.IntOffset((x - px / 2f).toInt(), ((size.height - px) / 2f).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(px, px), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+            }
+        }
+        return
+    }
     val arrowPx = with(androidx.compose.ui.platform.LocalDensity.current) { (if (thin) 22.dp else 32.dp).roundToPx() }
     val locator = remember(theme, arrowPx) { shrinkSmooth(engine.map.locatorBitmap(), arrowPx).asImageBitmap() }
     val dot = if (thin) 16.dp else 20.dp
@@ -315,7 +342,7 @@ fun ServicesCard(engine: NavEngine, modifier: Modifier = Modifier) {
     val list = engine.servicesAhead
     if (list.isEmpty() || engine.avgInfo != null || !engine.prefs.b(PreferenceKeys.SERVICESCARD, true)) return
     val c = LocalVw.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.card(20.dp)
     Column(modifier.fillMaxWidth().panel(6.dp, shape, c.surface).padding(horizontal = 14.dp, vertical = 8.dp)) {
         // only the next services (the one after it is shown once you've passed this one)
         list.take(1).forEachIndexed { i, s ->
@@ -341,7 +368,7 @@ fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier) {
     val list = engine.parkingNear
     if (list.isEmpty()) return
     val c = LocalVw.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.card(20.dp)
     Column(modifier.fillMaxWidth().panel(6.dp, shape, c.surface).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.t("Parking near {0}", engine.dest?.name ?: "your destination"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
@@ -1034,7 +1061,7 @@ fun RoundaboutView(engine: NavEngine, t: com.headunit.launcher.TurnInfo, modifie
     fun rel(b: Double) = ((b - t.rbIn) % 360.0 + 360.0) % 360.0
     val exitA = rel(t.rbOut)
     val others = t.rbExits.map { rel(it) }.filter { a -> Math.abs(((a - exitA + 540.0) % 360.0) - 180.0) > 20.0 && Math.abs(((a - 180.0 + 540.0) % 360.0) - 180.0) > 20.0 }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.card(20.dp)
     Box(modifier.size(132.dp).panel(6.dp, shape, c.surface).border(1.dp, c.line, shape).padding(8.dp)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
