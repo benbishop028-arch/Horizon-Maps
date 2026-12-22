@@ -71,6 +71,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Lanes on motorways and dual carriageways: they now show straight away, with the usual number of lanes, and change to the exact lanes once those have loaded. Before, the road stayed plain yellow whenever the free lane servers were busy or down. Close in, these roads are grey by day instead of yellow.
 - Motorway lanes missing in places you'd been before: an old "nothing here" answer could hide a road's lanes for up to 30 days, and lanes could go missing after the map was redrawn.
 - Traffic lights and cameras on the right side: the 3D ones now stand on the right of the road in countries that drive on the right, and face you (thanks to desko1973, #684)
+- Closed lanes and exits: a closed lane, a closed slip road or a closure on the other side of a motorway no longer counts as your road being closed, so you are not sent off the motorway (thanks to andi73-t900, #704)
 
 ## 1.0.1202 — 7 Dec 2026
 

@@ -811,7 +811,8 @@ object TomTomRest {
                     2, 3, 4, 5, 10, 11, 14 -> "danger"
                     else -> pr.optString("iconCategory").let { if (it.isNotEmpty() && !it[0].isDigit()) it else "other" }
                 }
-                out += Incident(pr.optString("id"), cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts, pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3))
+                // (a closure whose description says it's only a lane)
+                out += Incident(pr.optString("id"), if (cat == "roadClosed" && ev.contains("lane", true)) "laneClosed" else cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts, pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3))
             } catch (e: Exception) { /* skip bad entry */ }
         }
         return out

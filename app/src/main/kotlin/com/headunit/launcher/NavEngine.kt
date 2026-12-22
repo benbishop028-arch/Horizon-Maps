@@ -7269,7 +7269,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val out = ArrayList<List<LL>>()
         val seen = HashSet<String>()
         for ((id, pts) in closuresAvoided) if (pts.isNotEmpty() && seen.add(id)) out += pts
-        for ((inc, _, _) in incMatches) if (inc.cat.equals("roadclosed", true) && inc.pts.isNotEmpty() && seen.add(inc.id)) out += inc.pts
+        val r = route
+        for ((inc, off, _) in incMatches) if (inc.cat.equals("roadclosed", true) && inc.pts.isNotEmpty() && (r == null || Closures.onRoute(r.pts, r.cum, inc.pts, off)) && seen.add(inc.id)) out += inc.pts
         return out.take(20)
     }
 
@@ -7300,8 +7301,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         for ((inc, off, _) in found) {
             if (!inc.cat.equals("roadclosed", true) || inc.id in closuresAvoided) continue
             if (off < progress + 30 || off > progress + 30_000) continue
-            val near = inc.pts.count { distToRoute(r, it, off) < 25.0 }
-            if (near < min(2, inc.pts.size)) continue
+            if (!Closures.onRoute(r.pts, r.cum, inc.pts, off)) continue
             closuresAvoided[inc.id] = inc.pts
             if (hit == null) hit = inc
         }
