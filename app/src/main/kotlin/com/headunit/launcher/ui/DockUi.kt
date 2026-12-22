@@ -276,30 +276,35 @@ internal fun DockSpeed(engine: NavEngine) {
 
 // ------------------------------------------------------------------ the trip card
 
+/** The figures alone (Android Auto's trip card has them too, with its own buttons). */
+@Composable
+internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int) {
+    val c = LocalVw.current
+    Column {
+        // (the numbers big and their units small, "1 h 25 min", so a long trip fits too)
+        val big = if (time.length > 7) 27.sp else 36.sp
+        val left = remember(time) { androidx.compose.ui.text.buildAnnotatedString {
+            for (m in Regex("\\d+|\\D+").findAll(time)) if (m.value[0].isDigit()) append(m.value)
+                else { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = big * 0.56f, fontWeight = FontWeight.Bold)); append(m.value); pop() }
+        } }
+        Text(left, color = delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp)
+        Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp,
+            fontWeight = if (delayMin >= 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false)
+    }
+    Column {
+        // (a 12-hour clock, "2:12 PM", is a little smaller so it fits)
+        Text(arrive, color = c.text, fontSize = if (arrive.length > 5) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(dist, color = c.sub, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
 /** The time left big, when you arrive and the distance beside it, then Add stop and End. (Plain figures, so Settings' preview shows it too.) */
 @Composable
 internal fun DockTripFigures(arrive: String, time: String, dist: String, delayMin: Int, stops: Boolean, onAdd: () -> Unit, onEnd: () -> Unit) {
     val c = LocalVw.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         // (the figures take what room is left and are clipped if it isn't enough, so the buttons are never pushed off)
-        Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column {
-                // (the numbers big and their units small, "1 h 25 min", so a long trip fits too)
-                val big = if (time.length > 7) 27.sp else 36.sp
-                val left = remember(time) { androidx.compose.ui.text.buildAnnotatedString {
-                    for (m in Regex("\\d+|\\D+").findAll(time)) if (m.value[0].isDigit()) append(m.value)
-                        else { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = big * 0.56f, fontWeight = FontWeight.Bold)); append(m.value); pop() }
-                } }
-                Text(left, color = delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp)
-                Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp,
-                    fontWeight = if (delayMin >= 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false)
-            }
-            Column {
-                // (a 12-hour clock, "2:12 PM", is a little smaller so it fits)
-                Text(arrive, color = c.text, fontSize = if (arrive.length > 5) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                Text(dist, color = c.sub, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
+        Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) { DockFigures(arrive, time, dist, delayMin) }
         val shape = RoundedCornerShape(19.dp)
         Box(Modifier.size(56.dp).clip(shape).background(c.tile).pressClick(onAdd), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.AddLocationAlt, L.t(if (stops) "Stops" else "Add stop"), tint = c.accent, modifier = Modifier.size(28.dp))
@@ -316,8 +321,8 @@ internal fun DockTripFigures(arrive: String, time: String, dist: String, delayMi
 
 /** A warning (camera, limit, hazard...) as a coloured strip across the top of the trip card. Reads the alert itself, so only this redraws. */
 @Composable
-private fun DockAlertStrip(engine: NavEngine) {
-    val now = engine.alert
+internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boolean = false) {
+    val now = engine.alert.takeUnless { hide }
     val last = remember { mutableStateOf(now) }
     if (now != null) last.value = now
     AnimatedVisibility(now != null, enter = fadeIn(tween(160)) + expandVertically(tween(200)), exit = fadeOut(tween(140)) + shrinkVertically(tween(180))) {
@@ -326,13 +331,14 @@ private fun DockAlertStrip(engine: NavEngine) {
         val ink = if (col.luminance() > 0.4f) Color(0xFF14161D) else Color.White
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().background(col).padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AlertSign(a, 38.dp)
+                // (Android Auto: the speed limit sign follows Speed-limit sign size, like the one beside your speed)
+                AlertSign(a, 38.dp * (if (car && a.kind == "limit") engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f), onStrip = true)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(a.text, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
                     if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (a.voteId.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF121922))) { VoteButtons(a.voteId, false) { id, still -> engine.voteShared(id, still) } }
+            if (a.voteId.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF121922))) { VoteButtons(a.voteId, car) { id, still -> engine.voteShared(id, still) } }
         }
     }
 }

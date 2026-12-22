@@ -121,7 +121,7 @@ private fun alertIcon(a: AlertInfo): ImageVector {
 
 /** A road-sign style badge for an alert: speed-limit roundel, warning triangle, or a coloured disc. */
 @Composable
-fun AlertSign(a: AlertInfo, size: Dp) {
+fun AlertSign(a: AlertInfo, size: Dp, onStrip: Boolean = false) {
     val col = alertColor(a.kind)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         when (a.kind) {
@@ -239,7 +239,8 @@ fun AlertSign(a: AlertInfo, size: Dp) {
                 Icon(alertIcon(a), null, tint = Color.Black, modifier = Modifier.size(size * 0.40f).offset(y = size * 0.10f))
             }
             else -> {
-                Box(Modifier.fillMaxSize().clip(CircleShape).background(col.copy(alpha = 0.18f)).border(2.dp, col, CircleShape), contentAlignment = Alignment.Center) {
+                // ([onStrip]: on a strip of the warning's own colour, where a picture in that colour couldn't be seen)
+                Box(Modifier.fillMaxSize().clip(CircleShape).background(if (onStrip) Color(0xFF14161D) else col.copy(alpha = 0.18f)).border(2.dp, if (onStrip) Color(0xFF14161D) else col, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(alertIcon(a), null, tint = col, modifier = Modifier.size(size * 0.54f))
                 }
             }
@@ -253,7 +254,7 @@ fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = 
     val col = alertColor(a.kind)
     val prog = remember(a) { Animatable(1f) }
     LaunchedEffect(a) { prog.animateTo(0f, tween(a.ms.toInt().coerceAtLeast(500), easing = LinearEasing)) }
-    val dock = LocalVw.current.dock && !car
+    val dock = LocalVw.current.dock
     val shape = RoundedCornerShape(if (compact) 18.dp else if (dock) 30.dp else 24.dp)
     Column(
         modifier.widthIn(max = if (compact) 330.dp else 420.dp).width(IntrinsicSize.Max).shadow(if (compact) 8.dp else 14.dp, shape).clip(shape)

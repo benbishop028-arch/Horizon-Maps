@@ -2041,7 +2041,7 @@ private fun SpeedBlockFixedText(engine: NavEngine) {
     if (lim == null && !show) return
     val k = if (engine.imperial) 2.23694 else 3.6
     if (carCompactSpeed(engine)) { SpeedPill(engine, show, k); return }
-    if (c.dock && !shownCar(engine)) { DockSpeed(engine); return }
+    if (c.dock) { DockSpeed(engine); return }
     // swapped round (Settings > Speed display > Big speed limit sign): only with a limit known, else the speedometer as usual
     if (show && lim != null && engine.prefs.b(PreferenceKeys.SPEED_SWAP, false)) { SwappedSpeed(engine, k); return }
     // the Horizon theme: the limit sign on top of a dark block with your speed in it, as in Mapbox's navigation demo
@@ -2208,7 +2208,7 @@ internal fun ImmTurnCard(
     // distance's unit smaller than its number
     val rich = LocalVw.current.rich
     // Horizon: the arrow in its own darker tile, the lanes in a panel inside the card, and the turn after on a mini card tucked under its corner
-    val dock = LocalVw.current.dock && !car && !compact
+    val dock = LocalVw.current.dock && (!compact || car)
     val frac = ((450.0 - t.dist) / 450.0).coerceIn(0.0, 1.0).toFloat()
     // living card: it grows a touch and starts to glow as the turn comes up, and pulses in the last 80 m
     val alive = engine.prefs.b(PreferenceKeys.LIVECARD, true)
@@ -2282,8 +2282,8 @@ internal fun ImmTurnCard(
         val botB = (if (compact) 8.dp else if (dock) 6.dp else 12.dp) * padK
         val shift = if (hasBelow) 0.dp else ((botB + barSpace - topB) / 2).coerceIn(0.dp, botB)
         Row(Modifier.padding(start = if (compact || dock) 12.dp else 18.dp, end = if (compact) 12.dp else 16.dp, top = topB + shift, bottom = botB - shift), verticalAlignment = Alignment.CenterVertically) {
-            Box(if (dock) Modifier.size(90.dp * arrowK).clip(RoundedCornerShape(22.dp)).background(TealDeep) else Modifier, contentAlignment = Alignment.Center) {
-                ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size((if (compact) 42.dp else if (dock) 68.dp else 60.dp) * arrowK).then(if (dock) Modifier.centredArrow(t.maneuver, t.sides) else Modifier), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), exitNumber = t.exit, sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
+            Box(if (dock) Modifier.size((if (compact) 60.dp else if (car) 72.dp else 90.dp) * arrowK).clip(RoundedCornerShape(if (car) 19.dp else 22.dp)).background(TealDeep) else Modifier, contentAlignment = Alignment.Center) {
+                ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size((if (compact) 42.dp else if (dock && car) 55.dp else if (dock) 68.dp else 60.dp) * arrowK).then(if (dock) Modifier.centredArrow(t.maneuver, t.sides) else Modifier), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), exitNumber = t.exit, sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
             }
             Column(Modifier.padding(start = if (compact) 9.dp else 16.dp).weight(1f)) {
                 // at traffic lights or a stop sign: that in big ("At the lights"), and the distance moves down beside the road name
@@ -2310,7 +2310,7 @@ internal fun ImmTurnCard(
                     val distText = Geo.fmtDist(t.dist, engine.imperial)
                     val unitAt = if (rich || dock) distText.lastIndexOf(' ') else -1
                     if (unitAt > 0) Row(verticalAlignment = Alignment.Bottom) {
-                        RollText(distText.substring(0, unitAt), Color.White, if (compact) 30.sp else if (dock) 46.sp else 42.sp, fontWeight = if (dock) FontWeight.ExtraBold else FontWeight.Bold)
+                        RollText(distText.substring(0, unitAt), Color.White, if (compact) 30.sp else if (dock && !car) 46.sp else 42.sp, fontWeight = if (dock) FontWeight.ExtraBold else FontWeight.Bold)
                         Text(distText.substring(unitAt + 1), color = Color.White, fontSize = if (compact) 18.sp else 25.sp, fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(start = 5.dp, bottom = if (compact) 3.dp else 4.dp))
                     }
@@ -2356,6 +2356,8 @@ internal fun ImmTurnCard(
             // (the Road picture follows Settings > Sizes > Turn card height, and sits lower on a short screen)
             val laneK = engine.prefs.i(PreferenceKeys.TURN_HEIGHT, 100).coerceIn(70, 130) / 100f
             if (hero && dock) FixedSides { LaneGlow(ls, t.maneuver, t.laneAdvice, Teal, TealDeep, k = if (shortScreen) laneK * 0.8f else laneK) }
+            // (Android Auto: the same panel, lower, so the card doesn't grow over the map)
+            else if (dock && car) FixedSides { LaneGlow(ls, t.maneuver, null, Teal, TealDeep, k = 0.62f) }
             else if (hero) FixedSides { LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, k = if (shortScreen) laneK * 0.75f else laneK) }
             else Box(Modifier.fillMaxWidth().background(rowBg).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
         }
@@ -2396,7 +2398,7 @@ internal fun ImmTurnCard(
             }.panel(6.dp, RoundedCornerShape(24.dp), TealDeep).padding(start = 16.dp, end = 20.dp, top = under + 7.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (rb) 36.dp else 27.dp) * arrowK).centredArrow(t.thenManeuver, null), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise,
                 exitNumber = if (rb) t.thenExit else 0, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-            BadgedLine(if (rb) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 16.sp, Color.White, Modifier.padding(start = 9.dp), maxLines = 1)
+            BadgedLine(if (rb) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 16.sp, Color.White, Modifier.padding(start = 9.dp), maxLines = if (car) 2 else 1)
         }
     }
     }
@@ -3752,10 +3754,7 @@ private fun SheetMoreRow(icon: ImageVector, text: String, onClick: () -> Unit) {
  */
 @Composable
 internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
-    val c0 = LocalVw.current
-    // (Horizon is for the phone and head unit only: the car screen's preview keeps the car's own look)
-    val c = remember(c0, car) { if (car && c0.dock) c0.copy(dock = false) else c0 }
-    CompositionLocalProvider(LocalVw provides c) { CardsPreview(engine, car, maxHeightDp) }
+    CardsPreview(engine, car, maxHeightDp)
 }
 
 @Composable
@@ -3805,7 +3804,9 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
     val sheetLike = upright && (car || c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
     val tripAt = if (sheetLike) "centre" else if (upright) (if (mir) "right" else "left") else if (trip == "auto") (if (mir) "right" else "left") else trip
     val sp = if (car) prefs.s(PreferenceKeys.CAR_SPEED_SIDE, "auto") else prefs.s(PreferenceKeys.SPEED_SIDE, "auto")
-    val speedAt = if (c.dock && upright && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (car && trip == "right") "left" else if (mir) "left" else "right") else sp
+    val speedAt = if (c.dock && upright && !car && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (car && trip == "right") "left" else if (mir) "left" else "right") else sp
+    // (Horizon's panel along the bottom, joined to the screen's edges: on an upright phone or head unit; the car's card floats)
+    val joined = upright && !car
     // the sizes, as the driving screens work them out
     val routeSheet = upright && !car && (c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
     // (the speed sign's height on the screen, top, middle or bottom: on the phone and head unit only, and not with the upright sheet,
@@ -3877,9 +3878,9 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                         val inner = LocalDensity.current
                         var tripH by remember { mutableStateOf(0) }
                         // the trip card (example figures, in the trip card's own style)
-                        CompositionLocalProvider(LocalDensity provides Density(inner.density * (if (c.dock && upright) 1f else cardScale), inner.fontScale)) {
-                            if (c.dock) Box(Modifier.align(when (tripAt) { "centre" -> Alignment.BottomCenter; "right" -> Alignment.BottomEnd; else -> Alignment.BottomStart }).padding(if (upright) 0.dp else 16.dp).onSizeChanged { tripH = it.height }
-                                .then(if (upright) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth() else Modifier.width(392.dp)).panel(10.dp, if (upright) Look.SheetShape else Look.CardShape, c.surface).padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
+                        CompositionLocalProvider(LocalDensity provides Density(inner.density * (if (c.dock && joined) 1f else cardScale), inner.fontScale)) {
+                            if (c.dock) Box(Modifier.align(when (tripAt) { "centre" -> Alignment.BottomCenter; "right" -> Alignment.BottomEnd; else -> Alignment.BottomStart }).padding(if (joined) 0.dp else 16.dp).onSizeChanged { tripH = it.height }
+                                .then(if (joined) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth() else if (car) Modifier.width((turnW / cardScale).dp) else Modifier.width(392.dp)).panel(10.dp, if (joined) Look.SheetShape else Look.CardShape, c.surface).padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
                                 Column {
                                     val mePx = with(LocalDensity.current) { 28.dp.roundToPx() }
                                     val me = remember(mePx, engine.map.theme, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), mePx).asImageBitmap() }
@@ -3904,7 +3905,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                         }
                         // the speedometer: the app's own, with example figures (just under the limit), so every speed setting shows
                         // as on the road: its size, the ring, the big sign, the clock (above the trip card when they share a corner)
-                        val tripTop = (if (c.dock) (if (upright) 14.dp else 26.dp) else if (sheetLike) 8.dp else 24.dp) + with(inner) { tripH.toDp() }
+                        val tripTop = (if (c.dock) (if (joined) 14.dp else 26.dp) else if (sheetLike) 8.dp else 24.dp) + with(inner) { tripH.toDp() }
                         val awayStart = mir   // (the side away from the turn card)
                         val speedLeft = if (car || routeSheet || speedOnCardSide) speedAt == "left" else awayStart
                         // (no limit sign with Show speed limits off, as on the road)
@@ -3915,7 +3916,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                         }
                         Box(when {
                                 car || routeSheet || speedOnCardSide -> Modifier.align(if (speedAt == "left") Alignment.BottomStart else Alignment.BottomEnd)
-                                    .padding(start = 16.dp, end = 16.dp, bottom = if (routeSheet || speedAt == tripAt) tripTop else 16.dp)
+                                    .padding(start = 16.dp, end = 16.dp, bottom = if (routeSheet || (car && upright) || speedAt == tripAt) tripTop else 16.dp)
                                 speedPos == "top" -> Modifier.align(if (awayStart) Alignment.TopStart else Alignment.TopEnd)
                                     .padding(start = if (awayStart) railW.dp else 0.dp, end = if (awayStart) 0.dp else railW.dp, top = 16.dp)
                                 speedPos == "middle" -> Modifier.align(if (awayStart) Alignment.CenterStart else Alignment.CenterEnd)
@@ -3924,7 +3925,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                                     .padding(start = 16.dp, end = 16.dp, bottom = if (upright || tripAt == (if (awayStart) "left" else "right")) tripTop else 16.dp)
                             }) {
                             // (the car screen sizes it from outside, as the car screen does; the phone's size is applied inside)
-                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalDockSpeed provides (if (!c.dock || !upright) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
+                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalDockSpeed provides (if (!c.dock || !joined) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
                         }
                         // the road you're on, under your arrow, at Road name size. The map draws it in the screen's own pixels (40 high
                         // at 100%), so it's turned into this preview's units the same way
@@ -3945,7 +3946,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float) {
                         }
                         // the map buttons at Button size (phone and head unit; the car screen's buttons are Android Auto's own): the
                         // panel on the side away from the turn card, under the turn card on an upright screen, with Report under it
-                        if (c.dock) {
+                        if (c.dock && !car) {
                             val b = (dockButton(upright, com.headunit.launcher.ScreenFit.landscapeShort(conf.screenHeightDp)) * railBtnPct / buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).dp
                             val hid = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
                             Box(Modifier.align(if (upright) (if (speedAt == "left") Alignment.BottomEnd else Alignment.BottomStart) else if (mir) Alignment.TopStart else Alignment.TopEnd)
