@@ -975,17 +975,6 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Speed limits")) {
         SToggle(prefs, L.t("Show speed limits"), PreferenceKeys.SHOW_LIMITS, true, L.t("Off hides the speed limit sign, the warnings for going over it and the limit signs on the map"))
-        if (prefs.b(PreferenceKeys.SHOW_LIMITS, true)) {
-            // (Mapbox is gone: a saved Mapbox choice shows, and works, as Auto)
-            val limSrc = prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto").let { if (it == "mapbox") "auto" else it }
-            val noKey = limSrc == "tomtom" && !engine.hasKey
-            val limOpts = listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"))
-            SChoice(L.t("Speed limit source"), limOpts, limSrc,
-                sub = if (noKey) L.t("Needs a key in Settings › Keys & accounts. Until then, {0} is used", L.t("Auto"))
-                    else L.t("{0} uses your route's limits, otherwise TomTom when you have a key, then OpenStreetMap. Pick one to use it with or without a route; where it has no limit for the road, OpenStreetMap fills in", L.t("Auto"))) {
-                prefs.put(PreferenceKeys.LIMIT_SOURCE, it)
-            }
-        }
         SToggle(prefs, L.t("Upcoming speed limits"), PreferenceKeys.NEXT_LIMIT, true, L.t("The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away"))
         SToggle(prefs, L.t("Show estimated limits"), "limitest", false, L.t("Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess"))
     }
@@ -1879,7 +1868,6 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Search")) {
         SChoice(L.t("Search results"), searchCountryOptions(engine), searchCountryValue(prefs)) { prefs.put(PreferenceKeys.COUNTRY, it) }
         SToggle(prefs, L.t("Search as I type"), PreferenceKeys.SEARCH_AS_TYPE, true, L.t("Shows results while you type. Off waits until you press the search key on the keyboard, so you can type the whole address first"))
-        if (!engine.hasKey) SNote(L.t("For the most accurate address search, add a free TomTom key below."))
     }
     // Weather (shown in every edition, Plus included: the Met Office key is always your own)
     SGroup(L.t("Weather"), footer = L.t("Live weather (Settings > Weather) comes from Open-Meteo. In the UK, a free Met Office key is usually more accurate: datahub.metoffice.gov.uk, subscribe to Site-Specific Forecast (Global spot), then paste the API key. If the Met Office fails, Open-Meteo is used.")) {
@@ -1902,9 +1890,8 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         return
     }
     SGroup(L.t("Map accounts"), footer = L.t("Search also finds places you saved or went to before. With no signal, routes, the map and search come from the offline pack.")) {
-        SFieldItem(L.t("TomTom API key"), prefs.s(PreferenceKeys.API_KEY, ""), if (BuildConfig.TOMTOM_API_KEY.isNotBlank() && prefs.s(PreferenceKeys.API_KEY, "").isBlank()) L.t("Using the key built into this app unless you paste another")
-            else if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) L.t("Needed for online routes, accurate address search, live traffic and sharp satellite. Free from developer.tomtom.com")
-            else L.t("Optional: gives the most accurate address search, and a backup for routes and traffic. Free from developer.tomtom.com"),
+        SFieldItem(L.t("API key"), prefs.s(PreferenceKeys.API_KEY, ""), if (BuildConfig.TOMTOM_API_KEY.isNotBlank() && prefs.s(PreferenceKeys.API_KEY, "").isBlank()) L.t("Using the key built into this app unless you paste another")
+            else L.t("Needed for online routes, accurate address search, live traffic and sharp satellite"),
             placeholder = L.t("Paste a key")) { prefs.setApiKey(it) }
         // (the GitHub version has no Mapbox map or services now)
         if (!com.headunit.launcher.MapLibreEngine.COMPILED_IN) SFieldItem(L.t("Mapbox access token"), prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""), L.t("Use an active public token starting pk. (never sk.). If the map reports 401, open account.mapbox.com > Tokens, copy an active token, and check it has styles:read and fonts:read permissions."),
@@ -1990,7 +1977,7 @@ private fun AboutSection(prefs: Prefs, engine: NavEngine) {
         }
     }
     SGroup(L.t("Backup"), footer = L.t("Includes settings, saved places and GPX tracks, not the offline pack. Your API keys are only included with the switch on. A backup from Horizon Launcher can be restored here too.")) {
-        SToggle(prefs, L.t("Include API keys"), PreferenceKeys.BACKUP_KEYS, false, L.t("Puts your TomTom and Met Office keys in the backup file, so Restore brings them back. The file is plain text: keep it somewhere safe"))
+        SToggle(prefs, L.t("Include API keys"), PreferenceKeys.BACKUP_KEYS, false, L.t("Puts your API keys in the backup file, so Restore brings them back. The file is plain text: keep it somewhere safe"))
         SItem(L.t("Settings, places and tracks")) {
             SButton(L.t("Back up")) {
                 try { exporter.launch("horizon-nav-backup.json") }

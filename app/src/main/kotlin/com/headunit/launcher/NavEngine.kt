@@ -2163,7 +2163,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             appendLine("---")
             appendLine("Horizon Nav ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
             appendLine("Unit: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), screen ${dm.widthPixels}x${dm.heightPixels}")
-            appendLine("Country: ${detectedCountry.ifBlank { "unknown" }} · map: ${prefs.mapSource()} · TomTom key: ${if (hasKey) "yes" else "no"} · Mapbox token: ${if (hasMapbox) "yes" else "no"} · routes from: ${provider.ifBlank { "offline" }} · speed limits from: ${prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto")} · online: ${if (online()) "yes" else "no"}")
+            appendLine("Country: ${detectedCountry.ifBlank { "unknown" }} · map: ${prefs.mapSource()} · TomTom key: ${if (hasKey) "yes" else "no"} · Mapbox token: ${if (hasMapbox) "yes" else "no"} · routes from: ${provider.ifBlank { "offline" }} · online: ${if (online()) "yes" else "no"}")
             appendLine("Offline area: ${installedPackId() ?: "none"}")
             appendLine(SharedReportSync.status() + " · showing: ${if (sharedShowOn()) "yes" else "no"} · sharing: ${prefs.s(PreferenceKeys.SHARED_SEND, "not asked")}")
             TomTomRest.lastIncidentError?.let { appendLine("Traffic incidents turned down by TomTom: $it") }
@@ -4473,60 +4473,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * The limit of the road at [p]: with a TomTom key (built in or your own), TomTom's road data supplies it; OpenStreetMap supplies
      * the road name, and the limit when TomTom has none or can't be reached.
      */
-    private val mbTrail = ArrayList<LL>()
-    @Volatile private var mbAt = 0L
-    @Volatile private var mbPos: LL? = null
-    @Volatile private var mbWay = 0L
-    @Volatile private var mbLim: Double? = null
-
-    /**
-     * Settings › Speed display › Speed limit source: "mapbox" or "tomtom" when picked and its key is there, otherwise "auto"
-     * (the route's own limits, then TomTom, Mapbox, OpenStreetMap, as before). Picked, it's used with and without a route (#527, #562).
-     */
-    private fun limitPick(): String = when (prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto")) {
-        // (never in the Play edition, where Mapbox is the app's shared token)
-        "mapbox" -> if (hasMapbox && !Plus.offered) "mapbox" else "auto"
-        "tomtom" -> if (hasKey) "tomtom" else "auto"
-        else -> "auto"
-    }
-
-    /** The limits that came with route [r] are used: on Auto, or when they're from the source picked (an offline route has no other). */
-    private fun routeLimitsWanted(r: Route): Boolean { val pick = limitPick(); return pick == "auto" || r.from.isBlank() || r.from == pick }
-
     private fun lookUpLimit(p: LL, hd: Double, routeHere: Boolean): Overpass.Limit? {
         // the country you're in (from where you are), not the head unit's language setting, which is often US English anywhere
         val osm = Overpass.speedLimit(p, hd, if (Overpass.countryAt(p) == "GB") "GB" else detectedCountry.ifBlank { Overpass.countryAt(p) })
         // where the limit shown comes from, for the problem report (#447)
         limSrc = if (Overpass.lastLocal) "the downloaded area" else "OpenStreetMap"
-        // your last few positions, for Mapbox to match to its roads
-        synchronized(mbTrail) {
-            if (mbTrail.isEmpty() || Geo.dist(mbTrail.last(), p) > 15.0) { mbTrail.add(p); while (mbTrail.size > 5) mbTrail.removeAt(0) }
-            if (Geo.dist(mbTrail.first(), p) > 600.0) { mbTrail.clear(); mbTrail.add(p) }
-        }
         // Plus (the developer pays for every call): no paid lookup per stretch of road while the downloaded area or OpenStreetMap
-        // already has a limit; TomTom or Mapbox are asked only where it has none
+        // already has a limit; TomTom is asked only where it has none
         if (routeHere || !online() || (Plus.offered && osm != null)) return osm
-        val pick = limitPick()
-        if (pick == "mapbox" || !hasKey || ttDown()) {
-            // Mapbox picked as the source, or no TomTom key (or TomTom not working right now) but a Mapbox token: Mapbox matches your
-            // last few positions to its roads and gives that road's limit
-            if (pick != "mapbox" && provider != "mapbox") return osm
-            val now = System.currentTimeMillis()
-            val way = osm?.wayId ?: 0L
-            val stale = now - mbAt > 20_000L || (mbPos?.let { Geo.dist(it, p) > 250.0 } ?: true)
-            // a new stretch of road or an old answer, at most once every 4 seconds
-            if ((way != mbWay || stale) && now - mbAt > 4000L) {
-                val trail = synchronized(mbTrail) { mbTrail.toList() }
-                if (trail.size >= 2) {
-                    mbAt = now; mbPos = p; mbWay = way
-                    mbLim = try { MapboxRest.speedLimit(mbToken, trail) } catch (e: Exception) { null }
-                }
-            }
-            val v = (if (osm == null || mbWay == way) mbLim else null) ?: return osm
-            if (v <= 0.0) return osm
-            limSrc = "Mapbox"
-            return Overpass.Limit(v, false, osm?.road ?: "", osm?.wayId ?: 0L, osm?.names ?: emptyList(), true)
-        }
+        if (!hasKey) return osm
         val tNow = System.currentTimeMillis()
         val way = osm?.wayId ?: 0L
         val stale = tNow - ttAt > 15_000L || (ttPos?.let { Geo.dist(it, p) > 200.0 } ?: true)
@@ -4576,13 +4531,6 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** While navigating a TomTom route: the posted limit for exactly where you are on it, updated with every GPS fix. */
     private fun applyRouteLimit(r: Route, prog: Double, p: Fix) {
         if (!limitsOn()) return
-        // another source picked in Settings than the route's: the road lookup shows the limit, and the route's next-limit sign is
-        // left off so the two never disagree
-        if (!routeLimitsWanted(r)) {
-            clearRouteLimitIfNeeded()
-            if (nextLimit != null) { nextLimit = null; map.setSpeedChange(null, null) }
-            return
-        }
         val secs = r.limits
         // a few metres ahead, to make up for the GPS being about a second behind. On the car screen more: the car's position comes
         // every second or two and the picture is a moment late reaching the screen, so the new limit showed well after the sign (timblr1989, #494)

@@ -67,6 +67,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Frame rate on Auto: fast phones now draw up to 60 frames a second, stepping down if they get warm or can't keep up
 - Landmarks load sooner: nearest first, about three times faster to download, and the ones around you start as soon as the app opens
 - Shop, fuel and landmark icons show sooner in cities: the map no longer starts its drawing again each time new 3D buildings come in
+- Simpler settings: the speed limit source always picks the best one by itself, so its setting is gone, and the key in Settings is now just called API key
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

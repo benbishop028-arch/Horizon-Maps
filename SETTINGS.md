@@ -394,7 +394,7 @@ The things most people look for first.
 
 - **Search results**, and **Search as I type** (off waits until you press the search key).
 - **Met Office API key**: optional, UK weather (free plan: 360 requests a day). **Test Met Office** checks it.
-- **TomTom API key**: optional. The most accurate address search, and a backup for routes and traffic. Free from developer.tomtom.com.
+- **API key**: needed for online routes, accurate address search, live traffic and sharp satellite. It is a free TomTom key: developer.tomtom.com.
 - **Routes, search and traffic** › **Use**: which service, or *Auto*.
 
 ## About & backup
