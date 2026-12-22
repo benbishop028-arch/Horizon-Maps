@@ -973,7 +973,10 @@ object MapLibreEngine {
                         overlay.pxRatio = (if (pixelRatio > 0f) pixelRatio else ctx.resources.displayMetrics.density) * dw / view.width
                         overlay.viewHeightPx = dh; overlay.viewWidthPx = dw
                     } else { overlay.pxRatio = pixelRatio; overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width }
-                    if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt, cp.padding)
+                    // (the camera's padding is in the view's pixels, not the smaller picture's: measured against the picture, the buildings sat
+                    // too low and slid over the roads whenever Map sharpness was below Full)
+                    if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt,
+                        LandmarkLayer.padShare(cp.padding, view.width, view.height))
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                     // (house numbers and minor places only close in and not tilted far over: tilted, the distant tiles filled the screen
                     // with them; only switched when the state changes)

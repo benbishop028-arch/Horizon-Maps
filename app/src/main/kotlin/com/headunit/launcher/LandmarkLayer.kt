@@ -274,6 +274,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     private val models = CopyOnWriteArrayList<Model>()
     companion object {
+        /**
+         * How far the camera's padding [pad] (left, top, right, bottom, in the view's pixels) moves the middle of a view of [w] by [h]
+         * pixels, as a share of its size. Always the view's own size, never the smaller picture Map sharpness draws it into.
+         */
+        fun padShare(pad: DoubleArray?, w: Int, h: Int): DoubleArray? =
+            if (pad == null || pad.size < 4 || w <= 0 || h <= 0) null else doubleArrayOf((pad[0] - pad[2]) / w, (pad[1] - pad[3]) / h)
         // the height picture's size, and its eye's height and far plane (metres)
         private const val AO_SIZE = 1024; private const val AO_EYE = 330f; private const val AO_FAR = 345f
         private const val MAX_NEAR = 30; private const val NEAR_M = 1500.0; private const val MAX_FAR = 150; private const val OCC_Q = 0.02f; private const val OCC_RANGE = 400.0; private const val OCC_MAX = 100; private const val OCC_KEEP = 10
@@ -468,11 +474,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         haze[0] = lk[MapLight.HAZE]; haze[1] = lk[MapLight.HAZE + 1]; haze[2] = lk[MapLight.HAZE + 2]
     }
 
-    /** [pad]: the camera's padding (left, top, right, bottom) in pixels, which moves the middle of the view (the map on the main screen keeps your arrow low). */
+    /** [pad]: how far the camera's padding moves the middle of the view (see [padShare]; the map on the main screen keeps your arrow low). */
     fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double, pad: DoubleArray? = null) {
-        val w = viewWidthPx.toDouble(); val h = viewHeightPx.toDouble()
-        val px = if (pad != null && pad.size >= 4 && w > 0) (pad[0] - pad[2]) / w else 0.0
-        val py = if (pad != null && pad.size >= 4 && h > 0) (pad[1] - pad[3]) / h else 0.0
+        val px = pad?.getOrNull(0) ?: 0.0; val py = pad?.getOrNull(1) ?: 0.0
         cam = Cam(lat, lon, zoom, bearing, tilt, px, py)
         if (showBuildings) { buildings.update(lat, lon, zoom); farBuildings.update(lat, lon, zoom, bearing, tilt) }
         ensureNear(lat, lon, zoom)
