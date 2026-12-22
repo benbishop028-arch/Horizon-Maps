@@ -581,6 +581,50 @@ object LaneShapes {
         return out
     }
 
+    /** The lanes' road surface colour (also the big roads' own colour close in, so they are never yellow with the lanes missing). */
+    fun surface(dark: Boolean) = if (dark) "#6B7184" else "#B4B9C6"
+
+    /**
+     * Standard lanes for motorways and dual carriageways, drawn from the map's own roads, until the real lane counts have arrived from
+     * OpenStreetMap's servers (which are often busy or down, and the roads then had no lanes at all): three lanes and a hard shoulder on a
+     * motorway, two lanes on a trunk road's carriageway, one on their slip roads. Widths are in metres, for round latitude [lat].
+     */
+    fun standardLayers(dark: Boolean, lat: Double, lon: Double, bridge: Boolean = false): List<JSONObject> {
+        fun a(vararg v: Any): JSONArray = JSONArray().apply { v.forEach { put(it) } }
+        val pxPerM = 512.0 / (40_075_016.7 * Math.max(0.2, Math.cos(Math.toRadians(lat))))
+        fun metres(m: Double) = a("interpolate", a("exponential", 2), a("zoom"), 14, m * pxPerM * (1 shl 14), 22, m * pxPerM * (1 shl 22))
+        fun paint(w15: Double) = a("interpolate", a("exponential", 2), a("zoom"), 15, w15, 17, w15 * 1.6, 19, w15 * 4.0, 22, w15 * 32.0)
+        val fade = a("interpolate", a("linear"), a("zoom"), 15.3, 0, 15.8, 1)
+        val line = if (dark) "rgba(232,236,244,0.85)" else "#ffffff"
+        val left = leftHand(lat, lon)
+        val sfx = if (bridge) "-bridge" else ""
+        val out = ArrayList<JSONObject>()
+        fun layer(id: String, cls: List<String>, ramp: Boolean, paint: JSONObject): JSONObject {
+            val isRamp = a("==", a("to-number", a("get", "ramp"), 0), 1)
+            val b = a("==", a("get", "brunnel"), "bridge")
+            val f = a("all", a("match", a("get", "class"), JSONArray(cls), true, false), a("==", a("to-number", a("get", "oneway"), 0), 1), a("!=", a("get", "brunnel"), "tunnel"),
+                if (ramp) isRamp else a("!", isRamp))
+            if (bridge) f.put(b)
+            return JSONObject().put("id", "$STANDARD$id$sfx").put("type", "line").put("source", "omt").put("source-layer", "transportation").put("minzoom", 15.3)
+                .put("layout", JSONObject().put("line-join", "round").put("line-cap", "butt")).put("paint", paint.put("line-opacity", fade)).put("filter", f)
+        }
+        // (as few layers as will do, for slow head units: slip roads of both kinds together, and both edge lines in one where they sit evenly)
+        for ((id, cls) in listOf("slip" to listOf("motorway", "trunk"), "trunk" to listOf("trunk"), "motorway" to listOf("motorway"))) {
+            val ramp = id == "slip"
+            val l = linesFor(if (ramp) "motorway_link" else id, if (ramp) 1 else if (id == "motorway") 3 else 2, true, left) ?: continue
+            fun white(w: Double) = JSONObject().put("line-color", line).put("line-width", paint(w))
+            out += layer("$id-road", cls, ramp, JSONObject().put("line-color", surface(dark)).put("line-width", metres(l.width)))
+            if (Math.abs(l.edges[0] + l.edges[1]) < 0.01) out += layer("$id-edge", cls, ramp, white(0.75).put("line-gap-width", metres(l.edges[1] - l.edges[0])))
+            else l.edges.forEachIndexed { i, o -> out += layer("$id-edge$i", cls, ramp, white(0.75).put("line-offset", metres(o))) }
+            l.dividers.forEachIndexed { i, o ->
+                out += layer("$id-div$i", cls, ramp, white(0.6).put("line-dasharray", a(9, 18)).apply { if (Math.abs(o) > 0.01) put("line-offset", metres(o)) })
+            }
+        }
+        return out
+    }
+    /** What the standard lanes' layer names start with. */
+    const val STANDARD = "std-lanes-"
+
     /** A point [d] metres along [pts] (clamped to it): lon, lat, and its direction east and north (a unit length, in metres). */
     fun pointAt(pts: DoubleArray, d: Double): DoubleArray? {
         val n = pts.size / 2

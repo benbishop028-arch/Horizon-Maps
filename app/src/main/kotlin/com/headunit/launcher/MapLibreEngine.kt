@@ -580,7 +580,20 @@ object MapLibreEngine {
         j.put("layers", out)
     }
 
-    private fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null): String {
+    /** For each map style in use (the phone's and the car's), whether its standard lanes are showing. */
+    private val stdLanes = java.util.WeakHashMap<Style, Boolean>()
+
+    /** The standard lanes shown only where the real ones aren't here (yet). The map is only touched when that changes. Main thread. */
+    private fun standardLanes(map: MapLibreMap, lat: Double, lon: Double, zoom: Double) {
+        if (zoom < 14.5) return
+        val st = map.style ?: return
+        val on = !LaneLines.covers(lat, lon)
+        if ((stdLanes[st] ?: true) == on) return
+        stdLanes[st] = on
+        try { for (l in st.layers) if (l.id.startsWith(LaneShapes.STANDARD)) l.setProperties(PropertyFactory.visibility(if (on) "visible" else "none")) } catch (e: Throwable) { }
+    }
+
+    internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
@@ -635,6 +648,12 @@ object MapLibreEngine {
                 }
                 if (rid.endsWith("-casing")) l.getJSONObject("paint").put("line-blur", z(14, 0, 16, 0.8, 19, 1.6))
             }
+            // motorways and trunk roads turn from yellow to the lanes' own grey as you get close, whether or not their lanes have loaded
+            if (rid.startsWith("road-motorway") || rid.startsWith("road-trunk")) l.optJSONObject("paint")?.let { pt ->
+                val far = pt.opt("line-color")
+                if (far is String) pt.put("line-color", JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom"))
+                    .put(14.8).put(far).put(15.6).put(LaneShapes.surface(dark)))
+            }
             // fewer labels, as Mapbox's 3D view has: street names only close in, spaced out; district names only from further out
             when (l.optString("id")) {
                 // street names in spaced capitals, as on the Mapbox map
@@ -648,6 +667,7 @@ object MapLibreEngine {
             // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads; then the roads on
             // bridges again, so one that crosses over a motorway is drawn over its lanes, and the lanes on bridges over those
             if (l.optString("id") == "building") {
+                for (x in LaneShapes.standardLayers(dark, lat, lon)) out.put(x)
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark)) out.put(x)
                 val bridges = ArrayList<JSONObject>()
                 for (k in 0 until out.length()) {
@@ -661,6 +681,7 @@ object MapLibreEngine {
                     bridges += copy
                 }
                 for (x in bridges) out.put(x)
+                for (x in LaneShapes.standardLayers(dark, lat, lon, bridge = true)) out.put(x)
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark, bridge = true)) out.put(x)
                 // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
                 if (trafficKey != null) out.put(MapExtras.trafficLayer())
@@ -813,7 +834,7 @@ object MapLibreEngine {
             onDispose { nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
-        val styleJson = remember(style, trafficKey, dusk, satellite, satKey, theme?.key) { withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme) }
+        val styleJson = remember(style, trafficKey, dusk, satellite, satKey, theme?.key) { withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme, lat, lon) }
         // (read by the 3D drawing's switches, which the new style sets again once it has loaded)
         satShown = satellite
         // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing
@@ -999,7 +1020,10 @@ object MapLibreEngine {
                     main.post { map.getStyle { st -> try { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(data) } catch (e: Throwable) { lastStatus = "lanes: ${e.javaClass.simpleName}" } } }
                     Unit
                 }
-                val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t -> LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt) } }; Unit }
+                val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t ->
+                    LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt)
+                    standardLanes(map, t.latitude, t.longitude, cp.zoom)
+                } }; Unit }
                 map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
                     // (while driving the map never stops: the roads go across as it moves on, every 100 m at most)
                     try { nav?.let { sendRoads(map, it) } } catch (e: Throwable) { } }

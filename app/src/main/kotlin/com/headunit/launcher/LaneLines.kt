@@ -77,6 +77,13 @@ object LaneLines {
         }
     }
 
+    /** Whether the real lanes round a place are here (the map's standard ones are then hidden, see [LaneShapes.standardLayers]). */
+    fun covers(lat: Double, lon: Double): Boolean {
+        if (data == null) return false
+        val s = sq(lat, lon)
+        return synchronized(squares) { squares.containsKey(name(s[0], s[1])) }
+    }
+
     /** The lanes' painted arrows at a place, from the roads already fetched (see [LaneShapes.turnsAt]); null when not known (yet). Not for the main thread. */
     fun turnsAt(lat: Double, lon: Double, heading: Double): List<List<String>>? {
         val s = sq(lat, lon)
@@ -146,18 +153,20 @@ object LaneLines {
         // (the nine round the middle in one go: a stretch of motorway with no lane count mapped takes it from the stretches either side,
         // which are often in the next square; then the ones further ahead)
         val far = missing.filter { m -> ahead.any { it[0] == m[0] && it[1] == m[1] } }
-        val groups = listOf(missing.filter { m -> far.none { it === m } }, far)
+        // (the square you're in on its own first: a small, quick question that a busy server still answers)
+        val mid = missing.filter { it[0] == s[0] && it[1] == s[1] }
+        val groups = listOf(mid, missing.filter { m -> far.none { it === m } && mid.none { it === m } }, far)
         for (g in groups) {
             if (g.isEmpty()) continue
             note = "lanes: getting ${g.size} squares" + (if (counts.isNotEmpty() && shown.isNotEmpty()) " (showing $counts)" else "")
             try {
-                fetch(ctx, g)
+                fetch(ctx, g, if (g === mid) 15 else 25)
                 failures = 0
                 show()
                 note = "lanes: ready, $counts"
             } catch (e: Exception) {
                 failures++
-                val wait = 30_000L * Math.min(failures, 6)
+                val wait = 30_000L * Math.min(failures, 3)
                 nextTry = android.os.SystemClock.elapsedRealtime() + wait
                 note = "lanes: not loaded (${(e.message ?: e.javaClass.simpleName).take(200)}); trying again in ${wait / 1000} s"
                 // (tried again by itself, even if the map doesn't move)
@@ -168,7 +177,7 @@ object LaneLines {
     }
 
     /** Fetches the roads of the squares [g] in one go, splits them into their squares (by where each road starts) and saves them. */
-    private fun fetch(ctx: Context, g: List<IntArray>) {
+    private fun fetch(ctx: Context, g: List<IntArray>, secs: Int) {
         val s = g.minOf { it[0] } * SQ_LAT; val w = g.minOf { it[1] } * SQ_LON
         val n = (g.maxOf { it[0] } + 1) * SQ_LAT; val e = (g.maxOf { it[1] } + 1) * SQ_LON
         val bb = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
@@ -179,14 +188,14 @@ object LaneLines {
         // with none to take, it isn't drawn)
         // (smaller roads and their slip roads only with a lane count; roundabouts always. Then the painted crossings and the give-way and stop
         // lines, with the roads they are on, for the road's direction there)
-        val q = "[out:json][timeout:25];(way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary)$\"]($bb);" +
+        val q = "[out:json][timeout:$secs];(way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary)$\"]($bb);" +
             "way[\"highway\"~\"^(primary_link|secondary|secondary_link|tertiary|tertiary_link)$\"][\"lanes\"]($bb);" +
             "way[\"junction\"~\"^(roundabout|circular)$\"][\"highway\"~\"^(secondary|tertiary|unclassified|residential)$\"]($bb);)->.r;" +
             "(node[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|uncontrolled|marked)$\"]($bb);node[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"]($bb);" +
             "node[\"highway\"~\"^(give_way|stop)$\"]($bb);)->.n;" +
             "way(bn.n)[\"highway\"~\"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)$\"]->.w;" +
             "(.r;.w;);out geom qt;.n out qt;"
-        val ways = LaneShapes.waysFrom(Overpass.heavyQuery(q, readMs = 30000, tries = 4, urgent = true))
+        val ways = LaneShapes.waysFrom(Overpass.heavyQuery(q, connectMs = 6000, readMs = (secs + 5) * 1000, tries = 4, urgent = true))
         val by = HashMap<String, MutableList<LaneShapes.Way>>()
         for (x in g) by[name(x[0], x[1])] = ArrayList()
         // (each road in every square it passes through, so a long one starting outside the area still shows; shown once, by its number)

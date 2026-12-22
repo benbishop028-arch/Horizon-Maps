@@ -291,4 +291,12 @@ class LaneLinesTest {
         // a short piece on its own (round a traffic island): none
         assertTrue(LaneShapes.pieces(listOf(LaneShapes.Way(1, "trunk", 2, true, north(51.0, 4, 10.0))), true).isEmpty())
     }
+
+    @Test fun standardLanesStandInUntilTheRealOnesCome() {
+        val l = LaneShapes.standardLayers(false, 50.9, -1.47)
+        assertEquals(10, l.size)
+        assertEquals(l.size, l.map { it.getString("id") }.distinct().size)
+        assertTrue(l.all { it.getString("id").startsWith(LaneShapes.STANDARD) && it.getDouble("minzoom") == 15.3 })
+        assertTrue(LaneShapes.standardLayers(true, 50.9, -1.47, bridge = true).all { it.getString("id").endsWith("-bridge") })
+    }
 }

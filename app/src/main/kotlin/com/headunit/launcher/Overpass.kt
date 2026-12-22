@@ -51,7 +51,9 @@ object Overpass {
     fun heavyQuery(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size, urgent: Boolean = false): JSONArray {
         if (urgent) {
             urgentLock.acquire()
-            try { return heavyRun(q, connectMs, readMs, tries) } finally { urgentLock.release() }
+            // (not held back by the pause after the others failed: a busy spell for the trees kept the lanes away for up to ten minutes.
+            // The lanes wait longer between tries by themselves)
+            try { return run(q, connectMs, readMs, tries) } finally { urgentLock.release() }
         }
         heavyLock.acquire()
         try {
