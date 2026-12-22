@@ -3387,7 +3387,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .lineOpacity(if (im) 0.62 else 0.4).visibility(vis(!lite))
         addL(st, glow, labelBelow); glowLayer = glow
         // by day a light blue edge, but deep enough to show against the light map
-        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (richRoute && customRouteCol() == null) routeCaseRich(dayLook) else if (dayLook) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff")
+        addL(st, ln("dl-route-casing", "dl-route").lineColor(if (richRoute && customRouteCol() == null) routeCaseRich(dayLook) else if (dayLook) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff")
             .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (dayLook) 1.0 else if (im) 0.95 else 0.92), labelBelow)
         addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)), labelBelow)
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
@@ -4365,7 +4365,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * blue arrow for you, fuel / charger / car park markers as squares on a dot, flat route-time cards and warm brown buildings at night.
      */
     @Volatile private var richRoute = false
-    private fun routeCaseRich(day: Boolean) = if (day) "#FFFFFF" else "#1C56C4"
+    private fun routeCaseRich(day: Boolean) = if (day) ROUTE_EDGE_DAY else "#1C56C4"
+    /** The route line's edge by day: a light blue (white disappeared into the light map and made the line look thinner than at night). */
+    private val ROUTE_EDGE_DAY get() = "#8AB6F0"
     fun setRichRoute(on: Boolean) {
         // the map itself looks the same in both app themes (owner's choice): only the panels and buttons change, so this stays off
         val want = false
@@ -4379,7 +4381,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 for (id in listOf("dl-route-line", "dl-route-glow", "dl-route-xray")) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-color", sevColor(im, day))
                 if (st.styleLayerExists("dl-route-casing")) st.setStyleLayerProperty("dl-route-casing", "line-color", Value.valueOf(
                     if (want && customRouteCol() == null) routeCaseRich(day)
-                    else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
+                    else if (day) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff"))
                 // your arrow, the fuel / charger / car park markers and the buildings' colour at night
                 locatorCache = null
                 if (st.styleLayerExists("dl-me-arrow")) { flatArrow = flatArrowBitmap(im); addImg(st, "dl-arrow", flatArrow!!) }
@@ -4659,9 +4661,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun withShift(pts: List<LL>): Pair<List<LL>, IntArray?> = MapRouteGeometry.spliceShift(pts, routeShift)
 
     private fun setLine(pts0: List<LL>) {
-        mirror?.route(pts0, alts)
-        val s = srcM("dl-route") ?: return
+        // (the map you see gets the line moved into your lane too: it was sent the road's own line, so the lit lane and the turn arrow
+        // were in one place and the route line in another)
         val (pts, origIdx) = withShift(pts0)
+        mirror?.route(pts, alts)
+        val s = srcM("dl-route") ?: return
         try { srcM("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
         if (pts.size < 2) { s.featureCollection(empty()); return }
         val sev = mainSev
@@ -6295,7 +6299,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 for (id in listOf("dl-route-line", "dl-route-glow", "dl-route-xray")) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-color", sevColor(im, day))
                 if (st.styleLayerExists("dl-route-casing")) st.setStyleLayerProperty("dl-route-casing", "line-color", Value.valueOf(
                     if (richRoute && customRouteCol() == null) routeCaseRich(day)
-                    else if (day) (if (ownLookMap() && hzFamily() && customRouteCol() == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"))
+                    else if (day) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff"))
             } catch (e: Throwable) { }
         }
     }
@@ -6323,7 +6327,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var doneEmpty = true
 
     /** The driven stretch of the route (a short trail behind the car), drawn in grey. */
-    fun setDone(pts: List<LL>) {
+    fun setDone(pts0: List<LL>) {
+        // (in the lane stretch before a junction the driven part runs in the lane too, right up to your arrow)
+        val pts = MapRouteGeometry.doneOnShift(pts0, routeShift)
         mirrorDone = pts; mirror?.done(pts)
         val s = srcM("dl-done") ?: return
         if (pts.size < 2) { if (!doneEmpty) { s.featureCollection(empty()); doneEmpty = true }; return }
@@ -7234,7 +7240,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val route = own ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
                 else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF"
             val case = if (richRoute && own == null) routeCaseRich(day)
-                else if (day) (if (ownLookMap() && hzFamily() && own == null) "#FFFFFF" else "#8AB6F0") else if (im) "#D4F4FF" else "#eaf2ff"
+                else if (day) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff"
             val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
             // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
             val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density

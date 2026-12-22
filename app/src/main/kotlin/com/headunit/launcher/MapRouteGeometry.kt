@@ -64,6 +64,18 @@ internal object MapRouteGeometry {
         return out to originalIndices.toIntArray()
     }
 
+    /** The driven part of the route [done] (ending at the car) with the lane stretch [shift] in it, as far as the car. */
+    fun doneOnShift(done: List<LL>, shift: List<LL>): List<LL> {
+        if (shift.size < 3 || done.size < 2) return done
+        val end = projectOn(shift, done.last()) ?: return done
+        if (Geo.dist(end.second, done.last()) > 12.0) return done
+        val part = shift.subList(0, end.first + 1) + end.second
+        if (part.size < 3) return done
+        val (out, idx) = spliceShift(done, part)
+        // (the last point is the car's place on the road's own line: left out, or the line would end with a step sideways)
+        return if (idx == null || out.size < 3) done else if (idx.last() == done.size - 1) out.subList(0, out.size - 1) else out
+    }
+
     /** Nearest route segment and projected point, provided it is within the existing 40 m tolerance. */
     fun projectOn(points: List<LL>, query: LL): Pair<Int, LL>? {
         if (points.size < 2) return null
