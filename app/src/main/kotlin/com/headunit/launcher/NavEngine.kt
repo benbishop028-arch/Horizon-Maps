@@ -1826,6 +1826,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         syncCompass()
         val realFix = Fix(cur, h, speed, if (l.hasAltitude()) l.altitude else 0.0, if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0)
         demoGpsFix.update(realFix)
+        // how long ago this position was measured (a chip hands it over a moment late, a car's feed later still), so the arrow is drawn
+        // where you are now, not where you were then. A clock that makes no sense (over 5 s) is left out
+        val lateMs = (android.os.SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000L
+        fixLate = if (lateMs in 0L..5000L) min(lateMs / 1000.0, 1.5) else 0.0
         // (the map's weak-GPS ring: not while the demo drive is showing a made-up position)
         map.pulseAllowed = simMode == 0; map.gpsFix(if (l.hasAccuracy()) l.accuracy else 0f)
         // (when the last real fix came in, so arrival is never decided on an old position: #419)
@@ -4545,7 +4549,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (secs.isEmpty()) { clearRouteLimitIfNeeded(); return }
         // a few metres ahead, to make up for the GPS being about a second behind. On the car screen more: the car's position comes
         // every second or two and the picture is a moment late reaching the screen, so the new limit showed well after the sign (timblr1989, #494)
-        val lead = if (isCar) 1.5 + min(carGapMs / 2000.0, 1.5) else 0.8
+        val lead = if (isCar) 1.5 + min(carGapMs / 2000.0, 1.5) - 0.4 else 0.4
         val at = prog + min(max(p.speed, 0.0) * lead, if (isCar) 45.0 else 20.0)
         var lo = 0; var hi = secs.size - 1; var hit: LimitSec? = null
         while (lo <= hi) {
@@ -4721,6 +4725,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (now - camsMergedAt > 4000L) { camsMergedAt = now; mergeCams() }
         var best: LL? = null
         var bestD = 1e9
+        var bestOff = -1.0
         // warned in good time: at least 500 m, or about 18 seconds ahead at speed
         val warnAt = max(500.0, p.speed * 18.0)
         val rc = routeCams
@@ -4733,11 +4738,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // camera: both used the same banner, so "Speed camera" came up first and hid "Average speed check" (GitHub #107)
             val zones = if (prefs.b(PreferenceKeys.AVGZONES, true)) placed?.takeIf { it.route === route }?.avg.orEmpty() else emptyList()
             for ((c, off) in rc) {
-                val ahead = off - curProg
+                val ahead = off - max(curProg, if (glideOnRoute && glideRoute === route) gProg else 0.0)
                 if (ahead < -15.0 || ahead > warnAt || ahead >= bestD) continue
                 if (!camFacesUs(c, p.heading)) continue
                 if (zones.any { off >= it.start - 150.0 && off <= it.end + 150.0 }) continue
-                best = c; bestD = max(0.0, ahead)
+                best = c; bestD = max(0.0, ahead); bestOff = off
             }
             }
         } else if (p.speed > 3.0) {
@@ -4752,6 +4757,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (diff < 80.0 && side < (if (d < 150.0) 40.0 else 30.0) && camFacesUs(c, p.heading)) { best = c; bestD = d }
             }
         }
+        // (with no route: less what you've driven since the position was measured)
+        if (best != null && bestOff < 0.0) bestD = max(0.0, bestD - p.speed * (fixLate + 0.5))
+        camOnRoute = bestOff
         cameraDist = if (best != null) bestD.toInt() else null
         val red = best != null && Overpass.isRedLight(best)
         if (cameraRed != red) cameraRed = red
@@ -5627,16 +5635,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (dr) camTargetAt = now
         // slowing down is followed faster than speeding up: the slow ease kept the arrow rolling on after you'd braked, so stopping at
         // a junction left it out in the middle of the road you were turning into (GitHub #167)
-        gSpeed += (spdEst - gSpeed) * (1.0 - Math.exp(-dt / (if (spdEst < gSpeed) 0.45 else 1.2)))
+        gSpeed += (spdEst - gSpeed) * (1.0 - Math.exp(-dt / (if (spdEst < gSpeed) 0.45 else 0.8)))
         if (mSpeed < 0.2 && gSpeed < 0.15) gSpeed = 0.0
         val r = glideRoute
         var lookB = gHead
         if (glideOnRoute && r != null) {
             // distance along the route: run on at the current speed, nudge towards where the latest fix says we are, and never go backwards
-            val target = minOf(mProg + gSpeed * age, tunCap)
+            val target = minOf(mProg + gSpeed * (age + mLate), tunCap)
             var np = minOf(gProg + gSpeed * dt, maxOf(tunCap, gProg))
             val err = target - np
-            np = if (abs(err) > 60.0) target else np + (err * (1.0 - Math.exp(-dt / 2.5))).coerceIn(-(0.3 * gSpeed + 0.4) * dt, (0.3 * gSpeed + 0.4) * dt)
+            np = if (abs(err) > 60.0) target else np + (err * (1.0 - Math.exp(-dt / 1.5))).coerceIn(-(0.3 * gSpeed + 0.4) * dt, (0.3 * gSpeed + 0.4) * dt)
             // stopped or crawling with the arrow ahead of where the GPS puts you (it ran on past the stop line): it eases back to
             // you, at most 4 m a second. While driving it still never goes backwards (GitHub #167)
             val back = target - gProg
@@ -5659,8 +5667,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val mp = mPos ?: f.pos
             val rad = Math.toRadians(mHead)
             val kLon = 111320.0 * cos(Geo.rad(gp.lat))
-            val predLat = (mp.lat) + cos(rad) * gSpeed * age / 110574.0
-            val predLon = (mp.lon) + Math.sin(rad) * gSpeed * age / kLon
+            val predLat = (mp.lat) + cos(rad) * gSpeed * (age + mLate) / 110574.0
+            val predLon = (mp.lon) + Math.sin(rad) * gSpeed * (age + mLate) / kLon
             var nLat = gp.lat + cos(rad) * gSpeed * dt / 110574.0
             var nLon = gp.lon + Math.sin(rad) * gSpeed * dt / kLon
             val eN = (predLat - nLat) * 110574.0; val eE = (predLon - nLon) * kLon
@@ -5739,6 +5747,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.cameraSet(glCamPos, camB, camT, camZ, camPad, camLeft)
     }
     private var lastCamSet: DoubleArray? = null
+    /** How late the last position was when it arrived (seconds), and that with the screen's own delay, for the arrow to make up. */
+    private var fixLate = 0.0
+    private var mLate = 0.0
 
     private var movingNow = false
     /** In portrait: the share of the screen height covered by the trip card at the bottom (the locator is kept above it). */
@@ -5938,6 +5949,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (onR && s != null && newFix && s.dist <= offLim) { trustProg = s.progress; trustAt = nowT }
         if (newFix) {
             mAt = tNow; mSpeed = sp
+            // (and about a quarter of a second for the GPS's own smoothing and the picture reaching the screen)
+            mLate = if (simMode == 0 && sp > 1.0) fixLate + 0.25 else 0.0
             if (onR && r != null && s != null) {
                 if (glideRoute !== r || gPos == null) { glideRoute = r; gProg = s.progress; gPos = s.point; gHead = p.heading }
                 // standing still: the arrow stays where it stopped instead of creeping along with the GPS wander
@@ -6505,6 +6518,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var camsMergedAt = 0L
     /** How far along the route you are (updated with every GPS fix while on it). */
     @Volatile private var curProg = 0.0
+    /** Where along the route the camera being counted down to is (−1 for none), so its distance runs down with the arrow. */
+    private var camOnRoute = -1.0
     private var onRouteNow = false
     private fun navigatingNow() = route != null && !previewing
 
@@ -7988,6 +8003,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val r = route ?: return
         val rem = max(0.0, r.len - progress)
         val frac = if (r.len > 0) rem / r.len else 0.0
+        // the camera's distance runs down between GPS positions too (it only moved once a second, so it was always behind)
+        val cd = cameraDist
+        if (cd != null && camOnRoute >= 0.0) { val n = max(0.0, camOnRoute - progress).toInt(); if (abs(n - cd) >= 3) cameraDist = n }
         if (!light) {
             try { checkIncidents(r, progress) } catch (e: Exception) { }
             // a stop is reached within 80 m of it, or once you're past the point on the route nearest to it: a stop set back from
@@ -8105,7 +8123,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val realSec = if (d < (if (fastRoad) 1900 else 1000) && !arriving) r.lanes.filter {
                 // a section has to run up to this junction: one ending well before it belongs to a junction on the way (an
                 // earlier slip road), and lit its exit lane as if that were the turn to take
-                progress < it.end + 5 && it.end > cur.off - 60 && it.end < cur.off + 200 &&
+                progress < it.end + 5 && it.end > cur.off - (if (fastRoad) 150 else 60) && it.end < cur.off + 200 &&
                     // nor one that belongs to the turn after this (two roundabouts close together: the second one's lanes were shown
                     // on the way into the first, Reddit)
                     (nxt == null || nxt.off - cur.off < 15.0 || it.end < nxt.off - 10.0 || abs(it.end - cur.off) < abs(it.end - nxt.off))
@@ -8122,15 +8140,21 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 .also { rbNote = "Last roundabout ahead (${provider.ifBlank { "offline" }}): ${cur.maneuver}, exit ${cur.roundExit}, " +
                 "way in ${Math.round(cur.rbIn)}, way out ${Math.round(cur.rbOut)}, other roads ${cur.rbExits.joinToString(" ") { Math.round(it).toString() }.ifBlank { "none" }}, " +
                 "traffic goes ${if (roundaboutClockwise) "clockwise" else "anticlockwise"} (${detectedCountry.ifBlank { "country unknown" }})" }
-            val laneSec = realSec
-            val laneAdv = laneSec?.let { Geo.laneAdvice(it, cur.maneuver) }
-            val laneMove = laneSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
+            // the route has no lanes for this turn: the arrows painted on the road, from OpenStreetMap, instead
+            val turnSec = realSec ?: if (arriving) null else paintedLanes(r, cur, d)
+            val laneAdv = turnSec?.let { Geo.laneAdvice(it, cur.maneuver) }
+            val laneMove = turnSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
             if (fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
                 earlyLaneFor = cur.off
                 speak(L.t(if (imperial) "In about a mile, {0}" else "In about one and a half kilometres, {0}", laneMove ?: laneAdv))
             }
-            updateLaneMarks(r, cur, laneSec, d)
+            // no turn close enough to have its lanes up: a junction on the way that you drive straight on through, where some of the lanes leave
+            val thruSec = if (turnSec == null) LaneChoice.through(r.lanes, progress, cur.off, if (fastRoad) 1200.0 else 450.0) else null
+            val laneSec = turnSec ?: thruSec
+            val laneDist = if (thruSec != null) max(0.0, thruSec.end - progress) else d
+            if (thruSec != null) updateLaneMarks(r, cur.copy(off = thruSec.end, maneuver = "STRAIGHT"), thruSec, laneDist)
+            else updateLaneMarks(r, cur, laneSec, d)
             updateTurnArrow(r, if (onApproach) k + 100_000 else k, cur, d, arriving)
             // (after an unnamed slip road the step's "street" is the exit sign's text, not a road: the map's own name is used then)
             onRoad = ins.getOrNull(k - 1)?.let { st -> if (st.exitNo.isNotBlank() || st.maneuver.uppercase().contains("RAMP")) "" else st.street } ?: ""
@@ -8153,13 +8177,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val newTurn = TurnInfo(
                 d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) nxt?.maneuver else null,
                 if (thenOn && nxt != null) L.t("Then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + (if (nxt.street.isNotBlank()) L.t(" onto {0}", nxt.street) else "")) else "",
-                laneSec, Geo.stepTag(inRb ?: cur), laneAdv, (inRb ?: cur).roundExit, cur.sign,
+                laneSec, Geo.stepTag(inRb ?: cur), if (thruSec != null) Geo.laneAdvice(thruSec, "STRAIGHT") else laneAdv, (inRb ?: cur).roundExit, cur.sign,
                 exitNo = cur.exitNo, rbIn = (inRb ?: cur).rbIn, rbOut = (inRb ?: cur).rbOut, rbExits = (inRb ?: cur).rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
                 junctionPic = cur.junctionPic, sides = cur.sides,
                 thenStreet = if (thenOn) nxt?.street.orEmpty() else "",
                 ref = cur.ref, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
                 thenRbIn = if (thenOn) (nxt?.rbIn ?: -1.0) else -1.0, thenRbOut = if (thenOn) (nxt?.rbOut ?: -1.0) else -1.0,
                 landmark = if (d <= 500) when (lm) { 1 -> L.t("At the lights"); 2 -> L.t("At the second set of lights"); 3 -> L.t("At the stop sign"); else -> "" } else "",
+                laneDist = laneDist,
             )
             // only publish a new turn card when something a driver can see changed (about 3 m of distance), so the screen is not redrawn four times a second for nothing
             val ot = turn
@@ -10001,6 +10026,33 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             m.contains("RIGHT") -> dir.contains("RIGHT")
             else -> dir == "STRAIGHT"
         }
+    }
+
+    /** The turn [paintSec] was looked up for (its route and place), when it was last asked, and whether a lookup is running. */
+    private var paintFor: Pair<Route, Double>? = null
+    private var paintSec: LaneSec? = null
+    private var paintAskAt = 0L
+    private var paintTries = 0
+
+    /**
+     * The lanes for the turn [cur] from the arrows painted on the road just before it (OpenStreetMap, the same data as the lanes drawn on
+     * the map), for a route that has none there. Looked up in the background, every 3 s until found (the roads ahead may still be loading).
+     */
+    private fun paintedLanes(r: Route, cur: Step, d: Double): LaneSec? {
+        if (paintFor?.first !== r || paintFor?.second != cur.off) { paintFor = r to cur.off; paintSec = null; paintAskAt = 0L; paintTries = 0 }
+        paintSec?.let { return it }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (d > (if (laneFast) 1500.0 else 800.0) || d < 30.0 || paintTries >= 15 || now - paintAskAt < 3000L) return null
+        paintAskAt = now; paintTries++
+        val at = listOf(20.0, 40.0).filter { cur.off - it > 0.0 }.map { pointAt(r, cur.off - it) }
+        val off = cur.off; val man = cur.maneuver
+        scope.launch {
+            val found = withContext(Dispatchers.Default) {
+                try { at.firstNotNullOfOrNull { (p, b) -> LaneLines.turnsAt(p.lat, p.lon, b) }?.let { LaneChoice.fromPainted(it, man, off) } } catch (e: Exception) { null }
+            }
+            if (found != null && paintFor?.first === r && paintFor?.second == off) paintSec = found
+        }
+        return null
     }
 
     /** Paints the lane arrows on the road ahead of the junction (approximate: placed across the route line). */

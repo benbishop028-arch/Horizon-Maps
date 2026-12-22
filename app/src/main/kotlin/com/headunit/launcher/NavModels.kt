@@ -35,6 +35,8 @@ class TurnInfo(
     /** The roundabout after this turn ("Then at the roundabout, take the 4th exit"): the way you come in and the way the exit leaves it
      *  (bearings; -1 when unknown), so its small picture points where that exit really goes. */
     val thenRbIn: Double = -1.0, val thenRbOut: Double = -1.0,
+    /** How far it is to the end of the lanes shown: the turn, or a junction before it that you go straight on through. */
+    val laneDist: Double = dist,
 )
 /** Countries that use miles for road distances and speeds. */
 val MILES_COUNTRIES = setOf("GB", "US", "PR", "LR", "MM", "IM", "GG", "JE", "VG", "VI", "AG", "DM", "GD", "KN", "LC", "VC", "BS", "KY", "FK", "SH", "WS", "GU", "AS", "MP")

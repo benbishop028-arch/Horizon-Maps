@@ -77,6 +77,13 @@ object LaneLines {
         }
     }
 
+    /** The lanes' painted arrows at a place, from the roads already fetched (see [LaneShapes.turnsAt]); null when not known (yet). Not for the main thread. */
+    fun turnsAt(lat: Double, lon: Double, heading: Double): List<List<String>>? {
+        val s = sq(lat, lon)
+        val ways = synchronized(squares) { squares[name(s[0], s[1])] } ?: return null
+        return LaneShapes.turnsAt(ways, lat, lon, heading)
+    }
+
     private fun round(ctx: Context, lat: Double, lon: Double, dir: Int, onReady: (String) -> Unit) {
         val s = sq(lat, lon)
         // the middle square first, then the eight round it, then (tilted) two rows of three further on the way the map faces

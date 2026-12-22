@@ -136,6 +136,9 @@ object Geo {
         return (deg(atan2(y, x)) + 360.0) % 360.0
     }
 
+    /** The distance to a turn or a camera on the screen: "Now" once you're on top of it (within about 50 ft), not "20 ft". */
+    fun fmtNear(m: Double, imperial: Boolean): String = if (m < 15.0) L.t("Now") else fmtDist(m, imperial)
+
     fun fmtDist(m: Double, imperial: Boolean): String {
         if (imperial) {
             val ft = m * 3.28084

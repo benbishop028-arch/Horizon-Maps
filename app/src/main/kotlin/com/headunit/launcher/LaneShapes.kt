@@ -24,6 +24,46 @@ object LaneShapes {
         val point get() = highway.startsWith("_")
     }
 
+    /**
+     * The painted arrows of the lanes you are in at [lat], [lon] going the way [heading] points (degrees), left to right in the words of the
+     * route's own lane lists ("STRAIGHT", "SLIGHT_LEFT"...); null when the road there isn't in [ways], has none mapped or has only one lane.
+     */
+    fun turnsAt(ways: List<Way>, lat: Double, lon: Double, heading: Double): List<List<String>>? {
+        val kx = 111_320.0 * Math.cos(Math.toRadians(lat)); val ky = 110_540.0
+        var best: String? = null; var bestD = 12.0
+        for (w in ways) {
+            if (w.point) continue
+            val p = w.pts
+            var i = 0
+            while (i + 3 < p.size) {
+                val ax = (p[i] - lon) * kx; val ay = (p[i + 1] - lat) * ky
+                val bx = (p[i + 2] - lon) * kx; val by = (p[i + 3] - lat) * ky
+                i += 2
+                if (Math.min(ax, bx) > bestD || Math.max(ax, bx) < -bestD || Math.min(ay, by) > bestD || Math.max(ay, by) < -bestD) continue
+                val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
+                if (l2 < 0.01) continue
+                val t = (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
+                val d = Math.hypot(ax + dx * t, ay + dy * t)
+                if (d >= bestD) continue
+                val off = Math.abs((Math.toDegrees(Math.atan2(dx, dy)) - heading + 900.0) % 360.0 - 180.0)
+                if (off < 30.0) { bestD = d; best = w.turn }
+                else if (off > 150.0 && !w.oneway) { bestD = d; best = w.turnB }
+            }
+        }
+        val t = best?.takeIf { it.isNotEmpty() } ?: return null
+        val out = t.split('|').mapIndexed { n, lane ->
+            lane.split(';').map { a ->
+                when (a.trim()) {
+                    "left" -> "LEFT"; "slight_left" -> "SLIGHT_LEFT"; "sharp_left" -> "SHARP_LEFT"
+                    "right" -> "RIGHT"; "slight_right" -> "SLIGHT_RIGHT"; "sharp_right" -> "SHARP_RIGHT"
+                    "reverse" -> if (n == 0) "LEFT_U_TURN" else "RIGHT_U_TURN"
+                    else -> "STRAIGHT"
+                }
+            }.distinct()
+        }
+        return out.takeIf { it.size >= 2 }
+    }
+
     /** The kinds of road that get lanes (with a lane count; the first three also take one from the same road, see [guessLanes]), and roundabouts. */
     private val LANE_ROADS = setOf("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link")
 

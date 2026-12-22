@@ -1720,7 +1720,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
         if (radarOn) HazardRadar(engine, if (!narrow && eta != null && tripCardWPx > 0) Modifier.width(with(radarDens) { tripCardWPx.toDp() }) else Modifier)
         else if ((inc != null && engine.alert?.kind != "incident" && engine.alert?.kind != "jam") || (cam != null && engine.alert?.kind != "camera")) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (inc != null && engine.alert?.kind != "incident" && engine.alert?.kind != "jam") HazardBadge("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
-            if (cam != null && engine.alert?.kind != "camera") HazardBadge("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtDist(cam.toDouble(), engine.imperial))
+            if (cam != null && engine.alert?.kind != "camera") HazardBadge("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
         }
         eta?.let { e ->
             val dc = delayTint(e.delayMin, c.surface)
@@ -2268,14 +2268,14 @@ internal fun ImmTurnCard(
         if (slim) Row(Modifier.padding(start = 14.dp, end = 14.dp,
             top = 9.dp * padK + (if (footer == null) barSpace / 2 else 0.dp), bottom = (9.dp * padK - (if (footer == null) barSpace / 2 else 0.dp)).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(34.dp * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
-            RollText(Geo.fmtDist(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+            RollText(Geo.fmtNear(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
             RoadLine(if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 12.dp), ref = if (t.landmark.isBlank()) t.ref else "")
         } else {
         // anything under the writing (the Then line, lanes, lane advice, hazards): if not, the room above and below is balanced
         val laneOn = engine.prefs.b(PreferenceKeys.LANE_STRIP, true)
         // (the road picture under the card, or the small strip: "hero" and "modern", earlier pictures, show as the road picture now, #575)
         val bigLanes = engine.prefs.s(PreferenceKeys.LANE_STYLE, "hero") != "classic"
-        val heroOn = !car && laneOn && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
+        val heroOn = !car && laneOn && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.laneDist < 900.0
         val hasBelow = ((!compact || car) && t.thenManeuver != null && !thenIcon && !dock) || ((!compact || car) && laneOn && t.lanes != null) ||
             (!compact && !heroOn && !(car && t.lanes != null && laneOn) && t.laneAdvice != null) || footer != null
         val topB = (if (compact) 9.dp else if (dock) 12.dp else 16.dp) * padK
@@ -2307,8 +2307,8 @@ internal fun ImmTurnCard(
                 // the distance and the exit (roundabout exit, motorway junction, sign) on the top line; the road number and street underneath (#511)
                 else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // (Horizon: the number big and the unit smaller beside it, "0.2 mi")
-                    val distText = Geo.fmtDist(t.dist, engine.imperial)
-                    val unitAt = if (rich || dock) distText.lastIndexOf(' ') else -1
+                    val distText = Geo.fmtNear(t.dist, engine.imperial)
+                    val unitAt = if ((rich || dock) && distText.first().isDigit()) distText.lastIndexOf(' ') else -1
                     if (unitAt > 0) Row(verticalAlignment = Alignment.Bottom) {
                         RollText(distText.substring(0, unitAt), Color.White, if (compact) 30.sp else if (dock && !car) 46.sp else 42.sp, fontWeight = if (dock) FontWeight.ExtraBold else FontWeight.Bold)
                         Text(distText.substring(unitAt + 1), color = Color.White, fontSize = if (compact) 18.sp else 25.sp, fontWeight = FontWeight.Medium,
@@ -2319,7 +2319,7 @@ internal fun ImmTurnCard(
                 }
                 Row(Modifier.heightIn(min = if (compact) 20.dp else 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (lmk) chipsRow()
-                    RoadLine(if (lmk) Geo.fmtDist(t.dist, engine.imperial) + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, if (compact) 16.sp else 19.sp, ref = if (!lmk) t.ref else "")
+                    RoadLine(if (lmk) Geo.fmtNear(t.dist, engine.imperial) + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, if (compact) 16.sp else 19.sp, ref = if (!lmk) t.ref else "")
                     // the places on the junction's sign (Southampton, Portsmouth) beside the small road sign, on the same line while they
                     // fit; on a narrow card they move to one short line underneath instead of being cut off
                     if (signPlaces.isNotEmpty() && !placesBelow) Text(signPlaces, color = Color.White, fontSize = if (compact) 14.sp else 16.sp,
@@ -2349,7 +2349,7 @@ internal fun ImmTurnCard(
         if ((!compact || car) && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true)) t.lanes?.let { ls ->
             // lane hero view: before a complex junction the lanes grow into a big picture with yours lit; simple ones keep the strip
             // (not in Android Auto: the big lane picture made the card grow to fill much of a car screen as soon as a junction came up)
-            val hero = !car && bigLanes && ls.lanes.size >= 2 && t.dist < 900.0
+            val hero = !car && bigLanes && ls.lanes.size >= 2 && t.laneDist < 900.0
             // (a short, wide screen, like a phone held sideways: a lower lane picture, so the turn card no longer reaches down behind
             // the trip card and hides the "Then" line, fahadfadi)
             val shortScreen = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 450 && it.screenWidthDp > it.screenHeightDp }
@@ -2361,7 +2361,7 @@ internal fun ImmTurnCard(
             else if (hero) FixedSides { LaneRoad(ls, t.maneuver, if (car) null else t.laneAdvice, k = if (shortScreen) laneK * 0.75f else laneK) }
             else Box(Modifier.fillMaxWidth().background(rowBg).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { FixedSides { LaneRow(ls, t.maneuver, t.dist < 400.0) } }
         }
-        val heroShown = !car && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.dist < 900.0
+        val heroShown = !car && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true) && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.laneDist < 900.0
         if (!compact && !heroShown && !(car && t.lanes != null && engine.prefs.b(PreferenceKeys.LANE_STRIP, true))) t.laneAdvice?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(rowBg).padding(horizontal = 18.dp, vertical = 6.dp)) }
         // (the "then" line stays on a small car screen too)
         if ((!compact || car) && t.thenManeuver != null && !thenIcon && !dock) {

@@ -43,6 +43,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Rain on the map: it looks like real rain again, with soft drops near and far, heavier in a downpour, and slightly darker screen corners
 - Android Auto follows more of your settings: chevrons, the route glow, the flowing light, the other routes' colour, street lamps and traffic light size now match your phone. The GitHub edition also shows your saved places and the rain radar
 - Fewer dead switches: Fewer buttons while driving is gone, as it no longer changed anything, and Speedometer ring only shows with the Classic theme, which has the ring
+- Lanes shown more often: when the route has no lanes for a turn, the arrows painted on the road (from OpenStreetMap) are used, and on motorways and dual carriageways you now see which lanes to be in at junctions you drive straight past too.
 - Route line by day: its edge is now light blue instead of white, so the line stands out and looks as wide as it does at night.
 
 ### Fixed
@@ -65,6 +66,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Turn card colour: with Match road signs, the card turns the motorway colour on motorways again. The map also zooms by the kind of road you're on again, and your arrow keeps to the road better with no route set
 - Settings search: about 60 settings that it couldn't find now show up, and each result opens the right page
 - Route line in the right lane: before a junction the route line now runs through the lit-up lane, instead of beside it in another lane.
+- Distances and the arrow keep up: the arrow makes up for the moment it takes your position to arrive, so it's where you are rather than just behind, and turns and cameras count down with it and say Now when you reach them.
 
 ## 1.0.1202 — 7 Dec 2026
 
