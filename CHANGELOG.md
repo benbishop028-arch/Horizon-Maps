@@ -62,6 +62,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - 3D landmarks appear sooner: the ones nearest you now download first, instead of waiting behind distant ones
 - 3D landmarks download from the app's own storage, with a second copy to fall back on, so they keep working as more people use the app
 - 3D landmarks switched off: they no longer download in the background, which saves data and work on slower devices
+- Cities with lots of 3D landmarks run smoother: small, far-off landmarks are drawn more lightly, and new ones arriving no longer hold up the map
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -100,6 +101,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Street lamps and 3D traffic lights switches: turning them off now takes them off the map straight away
 - Your arrow zoomed far out: it no longer stretches or shoots up into a tall beam
 - Crash while moving round the map: the app could close by itself while tidying its saved 3D buildings
+- Zoomed right out: your arrow no longer stretches into a tall beam or comes apart, and the world map no longer slides off the screen
 
 ## 1.0.1202 — 7 Dec 2026
 

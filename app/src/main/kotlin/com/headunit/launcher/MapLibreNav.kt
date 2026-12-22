@@ -265,7 +265,15 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     fun keepTiltInBounds() {
         try {
             val cp = map.cameraPosition; val cap = tiltCap(cp.zoom)
-            if (cp.tilt > cap + 0.5) { byCode = true; try { map.moveCamera(CameraUpdateFactory.tiltTo(cap)) } finally { byCode = false } }
+            // (and, zoomed far out, the middle kept short of the poles, or the whole world slid off the screen)
+            val at = cp.target; val latCap = LandmarkMath.latCap(cp.zoom)
+            val tilted = cp.tilt > cap + 0.5; val lost = at != null && Math.abs(at.latitude) > latCap + 0.1
+            if (tilted || lost) {
+                val b = CameraPosition.Builder(cp)
+                if (tilted) b.tilt(cap)
+                if (lost && at != null) b.target(LatLng(at.latitude.coerceIn(-latCap, latCap), at.longitude))
+                byCode = true; try { map.moveCamera(CameraUpdateFactory.newCameraPosition(b.build())) } finally { byCode = false }
+            }
         } catch (e: Throwable) { }
     }
 

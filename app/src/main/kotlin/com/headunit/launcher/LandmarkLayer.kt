@@ -245,6 +245,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         @Volatile var farCount = 0
         @Volatile var evictFar = false
         var farVbo = 0
+        // a tiny copy for when it is only a few millimetres tall on the screen (see [LandmarkMath.tiny])
+        @Volatile var tiny: ByteBuffer? = null
+        @Volatile var tinyCount = 0
+        var tinyVbo = 0
+        var px = 0.0; var w = 0.0   // (how big it is on the screen, and how far away, as last placed)
+        val across: Float get() = Math.max(top, 2f * Math.max(rx, ry))
         @Volatile var farAsked = false; @Volatile var farFailed = false
         // the model's footprint on the ground (centre and half-size, metres), for its soft shadow
         @Volatile var bx = 0f; @Volatile var by = 0f; @Volatile var rx = 0f; @Volatile var ry = 0f
@@ -494,6 +500,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private var assets: AssetManager? = null
     private var lastEnsureLat = 999.0; private var lastEnsureLon = 999.0; private var lastAheadLat = 999.0; private var lastAheadLon = 999.0
 
+    /** The landmarks in reach, nearest first (drawn in that order, so what they hide costs the graphics chip nothing). */
+    @Volatile private var nearFirst = emptyArray<Model>()
+
     private val known = HashSet<String>()   // (only touched on the loader thread)
 
     /** Reads the landmark list (not the models themselves) in the background. */
@@ -557,6 +566,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 if (d <= reachM + 2500.0) inReach.add(Pair(d, m))
             }
             inReach.sortBy { it.first }
+            nearFirst = Array(inReach.size) { inReach[it].second }
             // the nearest ones get their full model (only they: a full model further out is let go, so the near ones always have room)
             val fullSet = HashSet<Model>()
             for ((d, m) in inReach.map { Pair(LandmarkIndex.metres(lat, lon, it.second.lat, it.second.lon), it.second) }.sortedBy { it.first }) { if (d > NEAR_M || fullSet.size >= MAX_NEAR) break; fullSet.add(m) }
@@ -603,6 +613,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 m.bx = (x0 + x1) * 0.5f * m.q; m.by = (y0 + y1) * 0.5f * m.q; m.rx = (x1 - x0) * 0.5f * m.q; m.ry = (y1 - y0) * 0.5f * m.q
             }
             if (m.data == null && m.far == null) m.shownAt = android.os.SystemClock.uptimeMillis()
+            if (m.tiny == null) try { val (tb, tc) = LandmarkMath.tiny(raw, n); if (tc > 0) { m.tinyCount = tc; m.tiny = tb } } catch (e: Throwable) { }
             if (full) {
                 val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
                 buf.put(raw, 12, n * 12); buf.position(0)
@@ -1310,11 +1321,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     // darkening towards the foot of tall walls), with a soft shade along the foot of every wall, as Mapbox's buildings have
     @Volatile private var bNote = ""
     @Volatile private var bDrawnLast = 0
+    private fun freeTiny(m: Model) {
+        if (m.tinyVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.tinyVbo), 0); m.tinyVbo = 0 }
+        m.tiny = null; m.tinyCount = 0
+    }
     private fun freeTile(t: BuildingTiles.Tile) {
-        shDirty = true
+        shNewTiles = true
         for (g in t.gl) GLES20.glDeleteBuffers(2, intArrayOf(g[0], g[1]), 0)
         t.gl.clear(); t.bytes = 0
     }
+    private var rCorners = 0   // (the landmarks' corners drawn in the last frame, for the status box)
     private var bRs = -1; private var bRsn = -1; private var bSee = -1; private var bRsee = -1
     private var bProg = 0; private var bPos = 0; private var bNrm = 0; private var bExt = 0; private var bMvp = 0; private var bQ = 0; private var bLight = 0; private var bNight = 0; private var bCol = 0; private var bPass = 0; private var bCut = 0; private var bNcut = 0; private var bHaze = 0; private var bFog = 0
     private val bvs = """
@@ -2117,9 +2133,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (Math.abs(dx) > R + m.top + 200 || Math.abs(dy) > R + m.top + 200) continue
             System.arraycopy(base, 0, shM, 0, 16); Matrix.translateM(shM, 0, dx.toFloat(), dy.toFloat(), 0f)
             GLES20.glUniformMatrix4fv(dMvp, 1, false, shM, 0); GLES20.glUniform1f(dQ, m.q)
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+            // (the tiny copy where the shadow picture is too coarse to show the difference)
+            val tiny = m.tinyVbo != 0 && m.across / LandmarkMath.STEPS < 2.0 * 2.0 * R / Math.max(1, shSize)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, if (tiny) m.tinyVbo else vbo)
             GLES20.glVertexAttribPointer(dPos, 3, GLES20.GL_SHORT, false, 12, 0)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, if (full) m.count else m.farCount)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, if (tiny) m.tinyCount else if (full) m.count else m.farCount)
         }
         GLES20.glDisableVertexAttribArray(dPos)
         // and the trees (once their shapes are on the graphics chip, which drawing them does the first time)
@@ -2156,7 +2174,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         try {
             prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false; rainLook.forget(); street.forget()
             dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shDirty = true; shR = 0.0
-            for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
+            for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.tinyVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
             if (v == 0 || f == 0) { if (v != 0) GLES20.glDeleteShader(v); if (f != 0) GLES20.glDeleteShader(f); initState = "shader failed"; return }
             val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, v); GLES20.glAttachShader(p, f); GLES20.glLinkProgram(p)
@@ -2276,6 +2294,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             for (m in models) {
                 if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
                 if (m.lineVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.lineVbo), 0); m.lineVbo = 0 }
+                if (m.tinyVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.tinyVbo), 0); m.tinyVbo = 0 }
                 if (m.farVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.farVbo), 0); m.farVbo = 0 }
                 if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0; m.occVboVer = -1 }
             }
@@ -2380,17 +2399,19 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val nowE = android.os.SystemClock.uptimeMillis()
         for (m in models) if (m.evict) {   // models the map has moved away from: let go of their buffers
             // (but not before its distant copy is ready, for up to eight seconds, so it doesn't vanish in between)
-            if (m.far == null && !m.farFailed) { if (m.evictAt == 0L) m.evictAt = nowE; if (nowE - m.evictAt < 8000L) continue }
+            if ((m.far == null || m.farVbo == 0) && !(m.farFailed && m.far == null)) { if (m.evictAt == 0L) m.evictAt = nowE; if (nowE - m.evictAt < 8000L) continue }
             m.evictAt = 0L
             if (m.vbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.vbo), 0); m.vbo = 0 }
             if (m.lineVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.lineVbo), 0); m.lineVbo = 0 }
             if (m.occVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.occVbo), 0); m.occVbo = 0 }
             m.occ = null; m.occN = 0
-            m.data = null; m.count = 0; m.lines = null; m.lineCount = 0; m.evict = false; shDirty = true
+            m.data = null; m.count = 0; m.lines = null; m.lineCount = 0; m.evict = false; shNewTiles = true
+            if (m.far == null) freeTiny(m)
         }
         for (m in models) if (m.evictFar) {
             if (m.farVbo != 0) { GLES20.glDeleteBuffers(1, intArrayOf(m.farVbo), 0); m.farVbo = 0 }
             m.far = null; m.farCount = 0; m.evictFar = false
+            if (m.data == null) freeTiny(m)
         }
         // our own buildings let go (the map moved away from them): free their buffers
         for (mgr in arrayOf(buildings, farBuildings)) while (true) { val t = mgr.gone.poll() ?: break; freeTile(t) }
@@ -2440,6 +2461,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             } else agreed = 0
             drawMode = if (useMap) "in the map" else "in the map (own camera)"
         } else drawMode = "in the map"
+
+        // (heights are in metres at the map's middle: read from the map itself when zoomed far out, where the middle can be past the pole)
+        val zPpm = if (useMap && zMetres && zoom < 8.0) LandmarkMath.heightScale(P, 1.0 / Math.tan(fov / 2) / (wp / hp), ppm0) else ppm0
 
         // the state MapLibre leaves can be anything: set everything we rely on
         if (frames % 120 == 2) {
@@ -2518,6 +2542,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (Math.abs(ccx / cw) > 1.0 + r || Math.abs(ccy / cw) > 1.0 + r) { rOff++; m.ckWhy = "off screen"; return false }
             if (m.top < 150f && m.top * ppm * fy / cw < 0.004) { rSmall++; m.ckWhy = "too small"; return false }
             rOk++
+            m.w = cw; m.px = m.across * ppm * fy / cw * 0.5 * (if (viewHeightPx > 0) viewHeightPx.toDouble() else hp * pxDens)
             return true
         }
         fun point() {
@@ -2559,10 +2584,36 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             if (drawn) m.ckWhy = why
         }
-        fun drawAll(colour: Boolean, overDepth: Boolean = false) {
-            for (m in models) {
-                val full = m.data
-                val data = full ?: m.far
+        val near = nearFirst
+        // models just read go to the graphics chip a couple a frame, nearest first (all at once, a city full of them held the map up)
+        fun sendModels() {
+            var left = 2
+            fun send(data: ByteBuffer): Int {
+                val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0)
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0])
+                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.capacity(), data, GLES20.GL_STATIC_DRAW)
+                left--; shNewTiles = true
+                return ids[0]
+            }
+            for (m in near) {
+                val d = m.data; val f = m.far; val t = m.tiny
+                val first = m.vbo == 0 && m.farVbo == 0
+                if (d != null && m.vbo == 0) m.vbo = send(d)
+                if (f != null && m.farVbo == 0 && (d == null || m.evict)) m.farVbo = send(f)
+                if (t != null && m.tinyVbo == 0 && (m.vbo != 0 || m.farVbo != 0)) { m.tinyVbo = send(t); left++ }
+                if (first && (m.vbo != 0 || m.farVbo != 0)) m.shownAt = now
+                if (left <= 0) { requestRender(); return }
+            }
+        }
+        val gk = 1.0 / (ppm0 * pxDens) / Math.max(wc, 1e-6)
+        // [which]: 0 all of them, 1 only those fully in, 2 only those still fading in
+        fun drawAll(colour: Boolean, overDepth: Boolean = false, which: Int = 0) {
+            val list: List<Model> = if (checking) models else near.asList()
+            for (k in list.indices) {
+                val m = list[k]
+                if (which != 0 && (now - m.shownAt < 500L) != (which == 2)) continue
+                val full = if (m.vbo != 0) m.data else null
+                val data = full ?: if (m.farVbo != 0) m.far else null
                 if (data == null) {
                     if (colour && checking) record(m, false, "nothing loaded" + (if (m.loading) " (reading)" else "") + (if (m.asked || m.farAsked) " (downloading)" else ""))
                     continue
@@ -2574,25 +2625,14 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val fade = Math.min(1f, (now - m.shownAt) / 500f)
                 if (fade < 1f) fading = true
                 GLES20.glUniform1f(uAlpha, alphaNow * fade)
-                val count = if (full != null) m.count else m.farCount
-                if (full != null) {
-                    if (m.vbo == 0) {
-                        val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.vbo = ids[0]; shDirty = true
-                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
-                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.capacity(), data, GLES20.GL_STATIC_DRAW)
-                    }
-                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.vbo)
-                } else {
-                    if (m.farVbo == 0) {
-                        val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); m.farVbo = ids[0]; shDirty = true
-                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.farVbo)
-                        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.capacity(), data, GLES20.GL_STATIC_DRAW)
-                    }
-                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, m.farVbo)
-                }
+                val small = m.px < LandmarkMath.TINY_PX && m.tinyVbo != 0 && m.tiny != null
+                val count = if (small) m.tinyCount else if (full != null) m.count else m.farCount
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, if (small) m.tinyVbo else if (full != null) m.vbo else m.farVbo)
+                rCorners += count
                 GLES20.glUniform1f(uQ, m.q); GLES20.glUniform1f(uTop, m.top)
                 point()
-                val lines = if (full != null) m.lines else null
+                // (its crease lines have faded out altogether by then: not worth drawing)
+                val lines = if (full != null && !small && gk * (m.w - m.across * ppm0) < 0.3) m.lines else null
                 // (the check: ask the graphics chip whether any of it reached the screen, or all of it was hidden by something in front)
                 var asking = false
                 if (colour && checking && !m.qPending) try {
@@ -2654,9 +2694,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val amy = 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(alat) / 2)) / (2 * Math.PI)
             val ppm = worldSize / (40075016.686 * Math.cos(Math.toRadians(alat)))
             if (useMap) {
-                val X = amx * worldSize; val Y = amy * worldSize; // (its heights are in metres at the middle of the map: put right for this place, or zoomed far out with the middle near the
-                // Arctic, your arrow was stretched up into a tall beam)
-                val zs = if (zMetres) ppm / ppm0 else ppm
+                val X = amx * worldSize; val Y = amy * worldSize
+                val zs = if (zMetres) ppm / zPpm else ppm
                 for (r in 0 until 4) {
                     M[r] = P[r] * ppm; M[4 + r] = P[4 + r] * ppm; M[8 + r] = P[8 + r] * zs
                     M[12 + r] = P[r] * X + P[4 + r] * Y + P[12 + r]
@@ -2986,15 +3025,24 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glColorMask(false, false, false, false)
         if (lmOn) {
             val anyFade = models.any { (it.data != null || it.far != null) && now - it.shownAt < 500L }
-            val pre = alpha < 0.98f || anyFade
+            sendModels()
+            val pre = alpha < 0.98f
+            GLES20.glUniform1f(uShs, 0f)
             if (pre) {
                 // while fading, first fill in the depth alone, so only each model's nearest surface is blended (not the insides showing through)
                 drawAll(false)
                 GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
             } else GLES20.glColorMask(true, true, true, true)
-            rFar = 0; rBehind = 0; rOff = 0; rSmall = 0; rOk = 0
+            rFar = 0; rBehind = 0; rOff = 0; rSmall = 0; rOk = 0; rCorners = 0
             GLES20.glUniform1f(uShs, shs)
-            drawAll(true, pre)
+            drawAll(true, pre, if (pre || !anyFade) 0 else 1)
+            if (!pre && anyFade) {
+                // (the few still fading in, the same way as above; the rest aren't drawn twice for them)
+                GLES20.glColorMask(false, false, false, false)
+                drawAll(false, false, 2)
+                GLES20.glColorMask(true, true, true, true); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glDepthMask(false)
+                drawAll(true, true, 2)
+            }
             GLES20.glUniform1f(uShs, 0f)
             GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glDepthMask(true)
         } else { cSkip++; skipWhy = if (!showLandmarks) "switched off" else if (alpha <= 0.01f) "zoomed out" else "none listed" }
@@ -3005,7 +3053,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (fading) requestRender()
         if (frames % 30 == 0) why = buildings.status() + ", $bDrawnLast drawn; far: " + farBuildings.status() + (if (bNote.isNotEmpty()) "; $bNote" else "") + (if (skyNote.isNotEmpty()) "; $skyNote" else "") + (if (shNote.isNotEmpty()) "; $shNote" else "") + (if (street.note.isNotEmpty()) "; ${street.note}" else "") + "\n" + (if (treeNote.isNotEmpty()) "$treeNote" + (if (areaOccN > 0) ", buildings in front hide them" else ", nothing hides them yet") +
             (if (OsmScenery.lastError.isNotEmpty()) "; tree data failed: ${OsmScenery.lastError}" else "") + "\n" else "") +
-            "landmarks: ${models.count { it.data != null }} full, ${models.count { it.data == null && it.far != null }} distant; " + "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
+            "landmarks: ${rCorners / 1000}k corners drawn, ${models.count { it.data != null }} full, ${models.count { it.data == null && it.far != null }} distant; " + "models: ${models.count { it.data != null }} loaded of ${models.size}; this frame: far $rFar, behind $rBehind, off-screen $rOff, tiny $rSmall, drawn $rOk, alpha ${"%.2f".format(java.util.Locale.US, alpha)}"
         drawnLast = if (alpha < 0.98f) drawn / 2 else drawn
         // your full 3D car or arrow: drawn later in this frame by the map's top layer ([CarOnTop]), so it is over everything, the route
         // and its turn arrows too (as Mapbox's own location marker is); drawn here only if that layer isn't in the map
