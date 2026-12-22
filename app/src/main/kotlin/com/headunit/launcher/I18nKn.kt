@@ -644,7 +644,6 @@ object I18nKn {
         "Mapbox's 3D trees in parks and along streets" to "ಉದ್ಯಾನಗಳಲ್ಲಿ ಮತ್ತು ಬೀದಿಗಳ ಬದಿಯಲ್ಲಿ Mapbox ನ 3D ಮರಗಳು",
         "Keep the road ahead clear" to "ಮುಂದಿನ ರಸ್ತೆಯನ್ನು ಸ್ಪಷ್ಟವಾಗಿರಿಸಿ",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "ನಿಮ್ಮ ಬಾಣದ ಸುತ್ತ ಮತ್ತು, ಮಾರ್ಗದಲ್ಲಿರುವಾಗ, ಸ್ವಲ್ಪ ಮುಂದಿನ ರಸ್ತೆಯ ಮಧ್ಯದಲ್ಲಿ Mapbox ನ 3D ಮರಗಳು ಮತ್ತು ಹೆಗ್ಗುರುತುಗಳನ್ನು ಬಿಡಲಾಗುತ್ತದೆ, ಆದ್ದರಿಂದ ಅವು ಎಂದಿಗೂ ಅದನ್ನು ಮರೆಮಾಡುವುದಿಲ್ಲ",
-        "Tap to highlight" to "ಹೈಲೈಟ್ ಮಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "ಕಟ್ಟಡವನ್ನು ಬೆಳಗಿಸಲು ಅದನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ; ಅಂಗಡಿ ಅಥವಾ ಸ್ಥಳವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ, ನಂತರ ಅಲ್ಲಿಗೆ ಹೋಗಲು ಒತ್ತಿ ಹಿಡಿಯಿರಿ",
         "Sky and satellite" to "ಆಕಾಶ ಮತ್ತು ಉಪಗ್ರಹ",
         "Fog and sky" to "ಮಂಜು ಮತ್ತು ಆಕಾಶ",

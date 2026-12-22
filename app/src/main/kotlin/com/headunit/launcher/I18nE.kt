@@ -644,7 +644,6 @@ object I18nE {
         "Mapbox's 3D trees in parks and along streets" to listOf("Mapboxova 3D-drevesa v parkih in ob ulicah"),
         "Keep the road ahead clear" to listOf("Cesta pred vami naj bo prosta"),
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to listOf("Mapboxova 3D-drevesa in znamenitosti so izpuščeni okoli vaše puščice in na poti vzdolž sredine ceste tik pred vami, da je nikoli ne zakrijejo"),
-        "Tap to highlight" to listOf("Tapnite za poudarek"),
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to listOf("Tapnite stavbo, da zasveti; tapnite trgovino ali kraj in ga nato pridržite, da greste tja"),
         "Sky and satellite" to listOf("Nebo in satelit"),
         "Fog and sky" to listOf("Megla in nebo"),

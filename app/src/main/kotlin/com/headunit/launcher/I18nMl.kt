@@ -651,7 +651,6 @@ object I18nMl {
         "Mapbox's 3D trees in parks and along streets" to "പാർക്കുകളിലും തെരുവുകളിലും Mapbox-ന്റെ 3D മരങ്ങൾ",
         "Keep the road ahead clear" to "മുന്നിലെ റോഡ് വ്യക്തമായി സൂക്ഷിക്കുക",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapbox-ന്റെ 3D മരങ്ങളും അടയാള സ്ഥലങ്ങളും നിങ്ങളുടെ ആരോയ്ക്ക് ചുറ്റും, റൂട്ടിലായിരിക്കുമ്പോൾ തൊട്ടുമുന്നിലെ റോഡിന്റെ നടുവിലും ഒഴിവാക്കുന്നു, അതിനാൽ അവ ഒരിക്കലും അതിനെ മറയ്ക്കില്ല",
-        "Tap to highlight" to "ഹൈലൈറ്റ് ചെയ്യാൻ ടാപ്പ് ചെയ്യുക",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "ഒരു കെട്ടിടം പ്രകാശിപ്പിക്കാൻ അതിൽ ടാപ്പ് ചെയ്യുക; ഒരു കടയിലോ സ്ഥലത്തോ ടാപ്പ് ചെയ്ത്, അവിടേക്ക് പോകാൻ അതിൽ അമർത്തിപ്പിടിക്കുക",
         "Sky and satellite" to "ആകാശവും സാറ്റലൈറ്റും",
         "Fog and sky" to "മൂടൽമഞ്ഞും ആകാശവും",

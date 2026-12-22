@@ -644,7 +644,6 @@ object I18nFi {
         "Mapbox's 3D trees in parks and along streets" to "Mapboxin 3D-puut puistoissa ja katujen varsilla",
         "Keep the road ahead clear" to "Pidä tie edessä näkyvissä",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapboxin 3D-puut ja maamerkit jätetään pois nuolesi ympäriltä ja reitillä tien keskeltä aivan edestä, jotta ne eivät koskaan peitä sitä",
-        "Tap to highlight" to "Korosta napauttamalla",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Napauta rakennusta valaistaksesi sen; napauta kauppaa tai paikkaa ja mene sinne painamalla pitkään",
         "Sky and satellite" to "Taivas ja satelliitti",
         "Fog and sky" to "Sumu ja taivas",

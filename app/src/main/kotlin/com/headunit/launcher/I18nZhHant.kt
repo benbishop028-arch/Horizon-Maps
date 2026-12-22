@@ -644,7 +644,6 @@ object I18nZhHant {
         "Mapbox's 3D trees in parks and along streets" to "Mapbox的3D樹木，位於公園與街道旁",
         "Keep the road ahead clear" to "保持前方道路淨空",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "您的箭頭周圍，以及路線上前方道路中央，不顯示Mapbox的3D樹木與地標，避免遮擋",
-        "Tap to highlight" to "點選以醒目顯示",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "點選建築使其亮起；點選商店或地點，再長按即可前往",
         "Sky and satellite" to "天空與衛星",
         "Fog and sky" to "霧與天空",

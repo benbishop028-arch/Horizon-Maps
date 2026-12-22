@@ -647,7 +647,6 @@ object I18nMk {
         "Mapbox's 3D trees in parks and along streets" to "3D дрвјата на Mapbox во парковите и покрај улиците",
         "Keep the road ahead clear" to "Патот напред да е чист",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "3D дрвјата и знаменитостите на Mapbox се изоставени околу вашата стрелка и, на рута, по средината на патот веднаш напред, за никогаш да не го покријат",
-        "Tap to highlight" to "Допрете за истакнување",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Допрете зграда за да ја осветлите; допрете продавница или место, па задржете за да одите таму",
         "Sky and satellite" to "Небо и сателит",
         "Fog and sky" to "Магла и небо",

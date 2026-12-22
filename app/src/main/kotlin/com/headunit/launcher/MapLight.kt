@@ -50,15 +50,16 @@ object MapLight {
     // (stronger, so the moonlit buildings stand out from the dark ground: they were too close to it in colour; less than at first, when
     // zoomed out they ran together)
     // (and bluer: a pale blue moonlight, not a purple one)
-    // (measured against Mapbox's night map: its buildings are a dark slate grey, hardly blue, so the moonlight is only faintly blue now;
-    // the stronger blue one made them a bright periwinkle)
-    private val moonSun = floatArrayOf(1.0f, 1.04f, 1.10f)
+    // (then so faint, to match Mapbox's night, that turning it on or off couldn't be seen: 5% brighter walls and the same shadows. Now the
+    // sides facing the moon are clearly lit and the others darker, buildings cast shadows you can see, and the ground and sky take a
+    // little of its blue)
+    private val moonLook = look(1f, floatArrayOf(1.30f, 1.40f, 1.58f), floatArrayOf(0.62f, 0.67f, 0.79f), 58f, 215f, c(0x4A5068), c(0x121B38), 1f, c(0x7C96D8), 0.075f, 0f, 0.42f)
 
     /** The look for [mode] (one of DAY, DAWN, DUSK, NIGHT); [moon]: Moonlight at night is on. A new list each time. */
     fun look(mode: String, moon: Boolean): FloatArray = when (mode) {
         DAWN -> dawnLook.copyOf()
         DUSK -> duskLook.copyOf()
-        NIGHT -> nightLook.copyOf().also { if (moon) System.arraycopy(moonSun, 0, it, SUN, 3) }
+        NIGHT -> (if (moon) moonLook else nightLook).copyOf()
         else -> dayLook.copyOf()
     }
 
@@ -97,15 +98,16 @@ object MapLight {
     }
 
     /**
-     * Settings › Light and Weather applied to [look]: Moon strength ([moonK], 1 as it was) at night with Moonlight on, no stars with
+     * Settings › Light and Weather applied to [look]: Moon strength ([moonK], 1 the usual) at night with Moonlight on, no stars with
      * Night sky off, and the weather ([code], Open-Meteo's, already filtered by the weather switches): a pale wash and thick grey haze in
-     * fog, and with [skyWx] (Haze towards the horizon) a greyer sky when overcast, greyer still in rain or snow. Changes [look] and gives it back.
+     * fog, and with [skyWx] (Haze towards the horizon) a greyer sky and ground and softer shadows when overcast, more so in rain or snow. Changes [look] and gives it back.
      */
     fun withSettings(look: FloatArray, mode: String, moon: Boolean, moonK: Float, stars: Boolean, code: Int?, skyWx: Boolean): FloatArray {
         if (mode == NIGHT && moon) {
-            // (the lit sides move away from the shaded ones by the moon's strength; its shadows likewise)
-            for (i in 0..2) look[SUN + i] = look[SHADE + i] + (look[SUN + i] - look[SHADE + i]) * moonK
-            look[SHADOW] = look[SHADOW] * moonK
+            // (from the plain night at 0, through the usual moonlight at 1, to twice as strong at 2: its direction and the wash's
+            // colour stay)
+            for (i in 0 until SIZE) if (i != POLAR && i != AZIMUTH && i !in TINT..TINT + 2) look[i] = (nightLook[i] + (look[i] - nightLook[i]) * moonK).coerceAtLeast(0f)
+            look[SHADOW] = look[SHADOW].coerceAtMost(0.7f)
         }
         if (!stars) look[STARS] = 0f
         val c = code ?: -1
@@ -121,6 +123,15 @@ object MapLight {
             }
             // (fewer stars through cloud)
             look[STARS] = look[STARS] * (1f - grey)
+        }
+        if (grey > 0f && !fog) {
+            // (the sky and the far haze are out of sight at the usual tilt, so on their own they changed nothing you could see: the ground
+            // takes a little of the grey too, and the shadows soften, as on a real dull day)
+            val n = look[NIGHTNESS]; val w = if (wet) 0.10f else 0.055f; val g = 0.50f + (0.24f - 0.50f) * n
+            val a = look[TINT + 3]
+            for (i in 0..2) look[TINT + i] = (look[TINT + i] * a + (g + i * 0.02f) * w) / (a + w)
+            look[TINT + 3] = a + w
+            look[SHADOW] = look[SHADOW] * (if (wet) 0.25f else 0.5f)
         }
         if (fog) {
             // (a pale wash over the ground, softer at night)

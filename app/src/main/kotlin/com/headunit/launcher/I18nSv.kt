@@ -644,7 +644,6 @@ object I18nSv {
         "Mapbox's 3D trees in parks and along streets" to "Mapbox 3D-träd i parker och längs gator",
         "Keep the road ahead clear" to "Håll vägen framför fri",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapbox 3D-träd och landmärken utelämnas runt din pil och, på en rutt, längs mitten av vägen strax framför, så att de aldrig döljer den",
-        "Tap to highlight" to "Tryck för att markera",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Tryck på en byggnad för att lysa upp den; tryck på en butik eller plats och håll sedan kvar för att åka dit",
         "Sky and satellite" to "Himmel och satellit",
         "Fog and sky" to "Dimma och himmel",

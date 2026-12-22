@@ -913,7 +913,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nOnArrival.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNoMapboxLeft.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCredits.rows(code))
-        for (code in m.keys) addOwn(m, code, I18nTapPlaces.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nSkyNote.rows(code))
         for (code in m.keys) addOwn(m, code, I18nDock.rows(code))
         // Brazilian Portuguese: everything Portuguese has, in Brazil's words, then the whole-phrase fixes. A phrase written by
         // hand for Brazil is kept: the converted Portuguese used to replace it (CroniX-Business, #570)
@@ -1588,7 +1588,6 @@ object L {
         "Mapbox's 3D trees in parks and along streets" to listOf("De 3D-bomen van Mapbox in parken en langs straten", "Die 3D-Bäume von Mapbox in Parks und an Straßen", "Les arbres 3D de Mapbox dans les parcs et le long des rues", "Los árboles 3D de Mapbox en parques y calles"),
         "Keep the road ahead clear" to listOf("Houd de weg vooruit vrij", "Straße voraus frei halten", "Garder la route devant dégagée", "Mantener despejada la carretera"),
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to listOf("De 3D-bomen en -bezienswaardigheden van Mapbox worden rond uw pijl en, op een route, midden op de weg vlak voor u weggelaten, zodat ze die nooit verbergen", "Die 3D-Bäume und Wahrzeichen von Mapbox werden um Ihren Pfeil und auf einer Route entlang der Straßenmitte direkt voraus weggelassen, damit sie sie nie verdecken", "Les arbres et monuments 3D de Mapbox sont retirés autour de votre flèche et, sur un itinéraire, au milieu de la route juste devant, pour ne jamais la masquer", "Los árboles y monumentos 3D de Mapbox se quitan alrededor de su flecha y, en una ruta, en el centro de la carretera justo delante, para que nunca la tapen"),
-        "Tap to highlight" to listOf("Tik om te markeren", "Zum Hervorheben tippen", "Toucher pour mettre en évidence", "Tocar para resaltar"),
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to listOf("Tik op een gebouw om het te verlichten; tik op een winkel of plaats en houd hem vast om erheen te gaan", "Tippen Sie auf ein Gebäude, um es hervorzuheben; tippen Sie auf ein Geschäft oder einen Ort und halten Sie ihn, um hinzufahren", "Touchez un bâtiment pour l'éclairer ; touchez un commerce ou un lieu, puis maintenez pour y aller", "Toque un edificio para iluminarlo; toque una tienda o lugar y manténgalo para ir allí"),
         "Sky and satellite" to listOf("Lucht en satelliet", "Himmel und Satellit", "Ciel et satellite", "Cielo y satélite"),
         "Fog and sky" to listOf("Mist en lucht", "Nebel und Himmel", "Brume et ciel", "Niebla y cielo"),
@@ -3373,7 +3372,6 @@ object L {
         "Mapbox's 3D trees in parks and along streets" to listOf("Gli alberi 3D di Mapbox nei parchi e lungo le strade", "As árvores 3D do Mapbox nos parques e ruas", "Drzewa 3D Mapbox w parkach i przy ulicach"),
         "Keep the road ahead clear" to listOf("Strada davanti libera", "Manter a estrada à frente livre", "Droga przed tobą bez przeszkód"),
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to listOf("Alberi e monumenti 3D di Mapbox vengono tolti intorno alla freccia e, su un percorso, al centro della strada subito davanti, così non la nascondono mai", "As árvores e monumentos 3D do Mapbox são retirados à volta da seta e, num percurso, no meio da estrada logo à frente, para nunca a esconderem", "Drzewa i zabytki 3D Mapbox są pomijane wokół strzałki i na trasie pośrodku drogi tuż przed tobą, by jej nie zasłaniały"),
-        "Tap to highlight" to listOf("Tocca per evidenziare", "Toque para destacar", "Dotknij, aby podświetlić"),
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to listOf("Tocca un edificio per illuminarlo; tocca un negozio o luogo e tienilo premuto per andarci", "Toque num edifício para o iluminar; toque numa loja ou local e mantenha para ir lá", "Dotknij budynku, aby go podświetlić; dotknij sklepu lub miejsca i przytrzymaj, aby tam pojechać"),
         "Sky and satellite" to listOf("Cielo e satellite", "Céu e satélite", "Niebo i satelita"),
         "Fog and sky" to listOf("Nebbia e cielo", "Nevoeiro e céu", "Mgła i niebo"),

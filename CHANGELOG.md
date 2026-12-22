@@ -38,6 +38,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - New report icons: clearer pictures with a cleaner finish, on the map and in the report menu
 - Compass button: with no route, one tap turns the map the way you're facing, even standing still, and another puts north at the top
 - Bigger arrow: your arrow starts out larger, and that size is now 100% in Settings. A size you chose yourself stays as it was
+- Tidier settings: Tap to highlight is gone, and tapping a shop or place always shows what it is
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -52,6 +53,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Offline area downloads: a busy server is asked again instead of leaving part of a big area out, which could leave a broken map
 - Getting out of the search bar: closing the keyboard without typing anything now takes you back to the main screen instead of leaving just the search bar. The search bar also has a back arrow while you're in it, and the Back button or a touch on the map works too
 - Reports from other drivers: they now show up within about a minute or two instead of up to six or seven, they're on from the start on every device, a report made with no signal is sent once it's back, and removing your report takes it off other drivers' maps too
+- Moonlight, cloud and rain on the map: these settings now make a difference you can see. Moonlight lights up buildings and casts shadows, and dull weather softens the light
+- 3D settings on weaker devices: Shadows, Trees in parks, 3D landmarks and 3D street lamps now work when you turn them on
 
 ## 1.0.1202 — 7 Dec 2026
 

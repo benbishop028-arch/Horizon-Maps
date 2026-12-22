@@ -644,7 +644,6 @@ object I18nMr {
         "Mapbox's 3D trees in parks and along streets" to "उद्यानांमध्ये आणि रस्त्यांच्या कडेला Mapbox ची 3D झाडे",
         "Keep the road ahead clear" to "पुढचा रस्ता मोकळा ठेवा",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "तुमच्या बाणाभोवती आणि, मार्गावर असताना, थोड्या पुढच्या रस्त्याच्या मध्यावर Mapbox ची 3D झाडे आणि वास्तू वगळल्या जातात, त्यामुळे त्या कधीच तो लपवत नाहीत",
-        "Tap to highlight" to "हायलाइट करण्यासाठी टॅप करा",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "इमारत उजळवण्यासाठी तिच्यावर टॅप करा; दुकान किंवा ठिकाणावर टॅप करा, मग तिथे जाण्यासाठी दाबून ठेवा",
         "Sky and satellite" to "आकाश आणि उपग्रह",
         "Fog and sky" to "धुके आणि आकाश",

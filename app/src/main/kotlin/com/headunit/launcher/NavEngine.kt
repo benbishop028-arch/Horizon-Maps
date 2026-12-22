@@ -6144,7 +6144,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         var pad = if (tilt3d) (if (moving) 0.6 else 0.5) else flatPad
         var tilt = if (tilt3d) (if (im) 64.0 else 60.0) else 0.0
         // a lower view shows far fewer distant tiles and labels, which is a large saving on a slow GPU
-        val lite = prefs.mapDetail() != "full"
+        val lite = !DeviceClass.strong() || prefs.mapDetail() != "full"
         // the full map stays a touch lower than it used to (fewer distant tiles to draw), the light map lower still
         tilt = minOf(tilt, if (lite) 52.0 else 54.0)
         // your own tilt (Settings > Map look > 3D view): for a wide screen, a tall one and Android Auto separately

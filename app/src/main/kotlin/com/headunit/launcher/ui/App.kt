@@ -337,8 +337,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     }
     // the extra 3D features (Settings > On the map)
     val xFacades = prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()); val xLand = prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()); val xPaths = prefs.b(PreferenceKeys.PATHS, true)
-    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xTap = prefs.b(PreferenceKeys.TAPSELECT, true); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
-    LaunchedEffect(xFacades, xLand, xPaths, xTerrain, xTap, xFurn, xClear) { map.setExtras(xFacades, xLand, xPaths, xTerrain, xTap, xFurn, xClear) }
+    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
+    LaunchedEffect(xFacades, xLand, xPaths, xTerrain, xFurn, xClear) { map.setExtras(xFacades, xLand, xPaths, xTerrain, true, xFurn, xClear) }
     // Mapbox's HD roads (on by itself in the UK only: elsewhere they could leave the streets missing)
     val xHd = com.headunit.launcher.hdRoadsWanted(prefs, engine.detectedCountry)
     LaunchedEffect(xHd) { map.setHdRoads(xHd) }
@@ -350,7 +350,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // the haze towards the horizon follows the weather, and the route's ribbon look
     val skyOn = prefs.b(PreferenceKeys.SKYWEATHER, true)
     LaunchedEffect(skyOn, wxNow) { map.setSky(if (skyOn) wxNow else null) }
-    val ribbon = prefs.b(PreferenceKeys.RIBBON, true)
+    val ribbon = prefs.b(PreferenceKeys.RIBBON, com.headunit.launcher.DeviceClass.strong())
     LaunchedEffect(ribbon) { map.setRibbon(ribbon) }
     val signalsOn = prefs.b(PreferenceKeys.SIGNALS, true)
     LaunchedEffect(signalsOn) { map.signalsEnabled(signalsOn) }

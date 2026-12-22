@@ -644,7 +644,6 @@ object I18nRo {
         "Mapbox's 3D trees in parks and along streets" to "Copacii 3D ai Mapbox în parcuri și de-a lungul străzilor",
         "Keep the road ahead clear" to "Păstrează liber drumul din față",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Copacii și reperele 3D ale Mapbox sunt omise în jurul săgeții și, pe traseu, de-a lungul mijlocului drumului din față, ca să nu-l ascundă niciodată",
-        "Tap to highlight" to "Atingeți pentru evidențiere",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Atingeți o clădire pentru a o lumina; atingeți un magazin sau un loc, apoi țineți apăsat pentru a merge acolo",
         "Sky and satellite" to "Cer și satelit",
         "Fog and sky" to "Ceață și cer",

@@ -644,7 +644,6 @@ object I18nTr {
         "Mapbox's 3D trees in parks and along streets" to "Parklarda ve sokaklar boyunca Mapbox'ın 3B ağaçları",
         "Keep the road ahead clear" to "Önünüzdeki yolu açık tut",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapbox'ın 3B ağaçları ve simge yapıları okunuzun çevresinde ve rotadayken hemen önünüzdeki yolun ortası boyunca gösterilmez, böylece onu asla gizlemezler",
-        "Tap to highlight" to "Vurgulamak için dokunun",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Bir binaya dokunarak aydınlatın; bir mağaza veya yere dokunun, sonra oraya gitmek için basılı tutun",
         "Sky and satellite" to "Gökyüzü ve uydu",
         "Fog and sky" to "Sis ve gökyüzü",

@@ -644,7 +644,6 @@ object I18nDa {
         "Mapbox's 3D trees in parks and along streets" to "Mapbox' 3D-træer i parker og langs gader",
         "Keep the road ahead clear" to "Hold vejen forude fri",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapbox' 3D-træer og vartegn udelades omkring din pil og, på en rute, midt på vejen lige forude, så de aldrig skjuler den",
-        "Tap to highlight" to "Tryk for at fremhæve",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Tryk på en bygning for at lyse den op; tryk på en butik eller et sted, og hold så på det for at køre dertil",
         "Sky and satellite" to "Himmel og satellit",
         "Fog and sky" to "Tåge og himmel",

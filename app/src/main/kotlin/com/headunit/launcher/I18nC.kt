@@ -650,7 +650,6 @@ object I18nC {
         "Mapbox's 3D trees in parks and along streets" to listOf("ต้นไม้ 3D ของ Mapbox ในสวนสาธารณะและตามถนน", "公園や街路のMapboxの3Dの木", "Pohon 3D Mapbox di taman dan sepanjang jalan"),
         "Keep the road ahead clear" to listOf("ให้ถนนข้างหน้าโล่ง", "前方の道路を見やすく", "Jaga jalan di depan tetap terlihat"),
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to listOf("ต้นไม้และสถานที่สำคัญ 3D ของ Mapbox จะไม่แสดงรอบลูกศรของคุณ และเมื่อนำทางจะไม่แสดงกลางถนนข้างหน้า จึงไม่บังถนน", "Mapboxの3Dの木やランドマークは、矢印の周りと、ルート案内中は少し先の道路の中央付近には表示されないため、道路を隠しません", "Pohon dan landmark 3D Mapbox tidak ditampilkan di sekitar panah Anda dan, saat ada rute, di tengah jalan tepat di depan, sehingga tidak pernah menutupinya"),
-        "Tap to highlight" to listOf("แตะเพื่อไฮไลต์", "タップでハイライト", "Ketuk untuk menyorot"),
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to listOf("แตะอาคารเพื่อให้สว่างขึ้น แตะร้านหรือสถานที่ แล้วกดค้างเพื่อไปที่นั่น", "建物をタップすると光ります。店や場所をタップしてから長押しするとそこへ行きます", "Ketuk bangunan untuk menyorotnya; ketuk toko atau tempat, lalu tahan untuk pergi ke sana"),
         "Sky and satellite" to listOf("ท้องฟ้าและดาวเทียม", "空と航空写真", "Langit dan satelit"),
         "Fog and sky" to listOf("หมอกและท้องฟ้า", "霧と空", "Kabut dan langit"),

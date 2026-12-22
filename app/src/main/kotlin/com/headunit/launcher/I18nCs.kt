@@ -644,7 +644,6 @@ object I18nCs {
         "Mapbox's 3D trees in parks and along streets" to "3D stromy Mapbox v parcích a podél ulic",
         "Keep the road ahead clear" to "Volná silnice před vámi",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "3D stromy a památky Mapbox se vynechají kolem vaší šipky a na trase uprostřed silnice těsně před vámi, aby ji nikdy nezakryly",
-        "Tap to highlight" to "Klepnutím zvýraznit",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Klepnutím rozsvítíte budovu; klepněte na obchod nebo místo a podržením tam pojedete",
         "Sky and satellite" to "Obloha a satelit",
         "Fog and sky" to "Mlha a obloha",

@@ -644,7 +644,6 @@ object I18nEu {
         "Mapbox's 3D trees in parks and along streets" to "Mapboxen 3D zuhaitzak parkeetan eta kaleetan zehar",
         "Keep the road ahead clear" to "Mantendu aurreko errepidea garbi",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapboxen 3D zuhaitzak eta monumentuak kanpoan uzten dira zure geziaren inguruan eta, ibilbide batean, aurreko errepidearen erdialdean, inoiz ez ezkutatzeko",
-        "Tap to highlight" to "Ukitu nabarmentzeko",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Ukitu eraikin bat argiztatzeko; ukitu denda edo toki bat, eta eutsi sakatuta hara joateko",
         "Sky and satellite" to "Zerua eta satelitea",
         "Fog and sky" to "Lainoa eta zerua",

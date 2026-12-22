@@ -532,7 +532,6 @@ internal object PreferenceKeys {
     const val SPEEDWARN = "speedwarn"
     const val STARTPOS = "startpos"
     const val SYSDARKSEEN = "sysdarkseen"
-    const val TAPSELECT = "tapselect"
     const val TERRAIN = "terrain"
     const val TUNNELDIM = "tunneldim"
     const val TURN2D = "turn2d"
@@ -797,6 +796,7 @@ fun Prefs.locatorSpec(): Pair<String, String> {
 
 /** Android Auto: how much smaller the arrow goes on a small screen, 1 on a big one (#367). Set by CarNav when the screen size is known. */
 @Volatile var carScreenFit: Float = 1f
+
 /** How big the map draws the arrow at 100% ([MapBinding.setArrowScale]). */
 const val ARROW_FULL = 2.5f
 
@@ -809,7 +809,6 @@ internal fun arrowPercentOf(old: Int?, now: Int): Int = (old?.let { Math.round(i
 /** The arrow's size as the map takes it. */
 fun Prefs.arrowScale(): Float = arrowPercent() / 100f * ARROW_FULL
 
-
 /**
  * The arrow's size on the Android Auto map: the app's arrow size, normalised for the smaller car surface (so the main app's
  * default doesn't make an enormous arrow there), times the car screen's own "Navigation arrow size".
@@ -820,7 +819,10 @@ fun Prefs.carArrowScale(): Float =
 /** Settings › Performance › Map sharpness, in percent: how many of the screen's pixels the map is really drawn at (full on a strong device). */
 fun Prefs.mapSharpness(): Int = (s(PreferenceKeys.MAP_RESOLUTION, "").toIntOrNull() ?: if (DeviceClass.strong()) 100 else 80).coerceIn(50, 100)
 
-fun Prefs.mapDetail(): String = s(PreferenceKeys.MAP_DETAIL, if (b(PreferenceKeys.MAP_LITE, false) || !DeviceClass.strong()) "lite" else "full")
+/** Settings > Map > Map detail: "full", "lite" or "lightest" (the old "Light map" switch counts as lite). */
+// (a choice the Mapbox map had. On the app's own map it's always the full map: Settings no longer shows it, and left on "lite", as it was by
+// itself on a weaker device, it kept Shadows, Trees, 3D landmarks and the 3D street lamps off whatever their own switches said)
+fun Prefs.mapDetail(): String = if (mapSource() != "mapbox") "full" else s(PreferenceKeys.MAP_DETAIL, if (b(PreferenceKeys.MAP_LITE, false) || !DeviceClass.strong()) "lite" else "full")
 
 /** Your arrow: the real 3D model on a strong device, the 3D arrow (a picture of a 3D shape) on a weaker one, until you choose. */
 // (the Horizon theme starts with the flat arrow, drawn as the big blue one in Mapbox's demo; a locator you've picked is kept)

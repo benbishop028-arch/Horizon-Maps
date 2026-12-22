@@ -644,7 +644,6 @@ object I18nHe {
         "Mapbox's 3D trees in parks and along streets" to "עצי התלת-ממד של Mapbox בפארקים ולאורך רחובות",
         "Keep the road ahead clear" to "שמור על הכביש לפניך פנוי",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "עצים וציוני דרך בתלת-ממד של Mapbox מושמטים סביב החץ שלך, ובמסלול, לאורך מרכז הכביש שממש לפניך, כך שלעולם לא יסתירו אותו",
-        "Tap to highlight" to "הקש להדגשה",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "הקש על מבנה כדי להאיר אותו; הקש על חנות או מקום, ואז לחץ עליו לחיצה ארוכה כדי לנסוע לשם",
         "Sky and satellite" to "שמיים ולוויין",
         "Fog and sky" to "ערפל ושמיים",

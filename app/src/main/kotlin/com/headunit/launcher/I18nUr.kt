@@ -644,7 +644,6 @@ object I18nUr {
         "Mapbox's 3D trees in parks and along streets" to "پارکوں اور سڑکوں کے ساتھ Mapbox کے 3D درخت",
         "Keep the road ahead clear" to "آگے کی سڑک صاف رکھیں",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapbox کے 3D درخت اور مشہور مقامات آپ کے تیر کے گرد، اور راستے پر بالکل آگے سڑک کے بیچ سے ہٹا دیے جاتے ہیں، تاکہ وہ اسے کبھی نہ چھپائیں",
-        "Tap to highlight" to "نمایاں کرنے کے لیے ٹیپ کریں",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "کسی عمارت کو روشن کرنے کے لیے ٹیپ کریں؛ کسی دکان یا جگہ کو ٹیپ کریں، پھر وہاں جانے کے لیے دبائے رکھیں",
         "Sky and satellite" to "آسمان اور سیٹلائٹ",
         "Fog and sky" to "دھند اور آسمان",

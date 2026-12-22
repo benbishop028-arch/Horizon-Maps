@@ -644,7 +644,6 @@ object I18nAr {
         "Mapbox's 3D trees in parks and along streets" to "أشجار Mapbox ثلاثية الأبعاد في الحدائق وعلى طول الشوارع",
         "Keep the road ahead clear" to "أبقِ الطريق أمامك واضحًا",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "تُستبعد أشجار ومعالم Mapbox ثلاثية الأبعاد حول سهمك، وعلى مسار ما، على طول منتصف الطريق أمامك مباشرة، فلا تخفيه أبدًا",
-        "Tap to highlight" to "اضغط للتمييز",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "اضغط على مبنى لإضاءته؛ اضغط على متجر أو مكان، ثم اضغط مطولًا عليه للذهاب إليه",
         "Sky and satellite" to "السماء والقمر الصناعي",
         "Fog and sky" to "الضباب والسماء",

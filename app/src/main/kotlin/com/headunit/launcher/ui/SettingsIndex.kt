@@ -45,7 +45,6 @@ private val allSettingsIndex = listOf(
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),
     SettingRef("Trees in parks", "Simple 3D trees from OpenStreetMap, close in", "3D", 1),
-    SettingRef("Tap to highlight", "Tap buildings and places", "3D", 1),
     SettingRef("Live traffic", "", "Traffic", 3),
     SettingRef("What's here", "Holding on the map shows the road, limit and area", "Holding on the map", 3),
     SettingRef("Saved places on the map", "Home, Work, favourites and starred places. Tap one to go there", "Saved places", 3),

@@ -493,8 +493,7 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Detailed models of well-known buildings, bridges and stadiums") else L.t("Simple 3D models of well-known churches, castles and towers on the OpenStreetMap map"))
         SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Mapbox's 3D trees in parks and along streets") else L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         if (prefs.mapSource() != "mapbox") SNote(L.t("Now: ") + engine.map.sceneryInfo())
-        SToggle(prefs, L.t("Tap to highlight"), "tapselect", true, L.t("Tap a shop or place on the map to see what it is and go there"))
-        SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark"))
+        SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark") + ". " + L.t("You see the sky once the map is tilted about 62° or more"))
     }
 }
 

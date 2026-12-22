@@ -645,7 +645,6 @@ object I18nEsMx {
         "Mapbox's 3D trees in parks and along streets" to "Los árboles 3D de Mapbox en parques y calles",
         "Keep the road ahead clear" to "Mantener despejada la carretera",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Los árboles y monumentos 3D de Mapbox se quitan alrededor de tu flecha y, en una ruta, en el centro de la carretera justo delante, para que nunca la tapen",
-        "Tap to highlight" to "Tocar para resaltar",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Toca un edificio para iluminarlo; toca una tienda o lugar y mantenlo presionado para ir ahí",
         "Sky and satellite" to "Cielo y satélite",
         "Fog and sky" to "Niebla y cielo",

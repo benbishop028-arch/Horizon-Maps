@@ -644,7 +644,6 @@ object I18nRu {
         "Mapbox's 3D trees in parks and along streets" to "3D-деревья Mapbox в парках и вдоль улиц",
         "Keep the road ahead clear" to "Не заслонять дорогу впереди",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "3D-деревья и достопримечательности Mapbox не показываются вокруг вашей стрелки и на маршруте посередине дороги прямо впереди, чтобы никогда её не заслонять",
-        "Tap to highlight" to "Подсветка по нажатию",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Нажмите на здание, чтобы подсветить его; нажмите на магазин или место, затем удерживайте, чтобы поехать туда",
         "Sky and satellite" to "Небо и спутник",
         "Fog and sky" to "Туман и небо",

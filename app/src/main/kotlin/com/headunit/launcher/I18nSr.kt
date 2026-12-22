@@ -645,7 +645,6 @@ object I18nSr {
         "Mapbox's 3D trees in parks and along streets" to "Mapbox-ovo 3D drveće u parkovima i duž ulica",
         "Keep the road ahead clear" to "Drži put ispred čistim",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Mapbox-ovo 3D drveće i znamenitosti izostavljaju se oko vaše strelice i, na ruti, duž sredine puta odmah ispred, tako da ga nikad ne skrivaju",
-        "Tap to highlight" to "Dodirnite za isticanje",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Dodirnite zgradu da je osvetlite; dodirnite prodavnicu ili mesto, pa ga zadržite da odete tamo",
         "Sky and satellite" to "Nebo i satelit",
         "Fog and sky" to "Magla i nebo",

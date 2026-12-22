@@ -644,7 +644,6 @@ object I18nHu {
         "Mapbox's 3D trees in parks and along streets" to "A Mapbox 3D fái a parkokban és az utcák mentén",
         "Keep the road ahead clear" to "Szabad út előre",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "A Mapbox 3D fái és nevezetességei elmaradnak a nyíl körül, útvonalon pedig az út közepén közvetlenül előttünk, hogy soha ne takarják el",
-        "Tap to highlight" to "Koppintás kiemeléshez",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Koppintson egy épületre a kivilágításhoz; koppintson egy üzletre vagy helyre, majd tartsa lenyomva az odamenetelhez",
         "Sky and satellite" to "Égbolt és műhold",
         "Fog and sky" to "Köd és égbolt",

@@ -644,7 +644,6 @@ object I18nVi {
         "Mapbox's 3D trees in parks and along streets" to "Cây 3D của Mapbox trong công viên và dọc phố",
         "Keep the road ahead clear" to "Giữ đường phía trước thông thoáng",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Cây và địa danh 3D của Mapbox được bỏ đi quanh mũi tên của bạn và, khi có tuyến đường, dọc giữa đường ngay phía trước, để chúng không bao giờ che khuất",
-        "Tap to highlight" to "Chạm để làm nổi bật",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Chạm vào tòa nhà để làm sáng nó; chạm vào cửa hàng hoặc địa điểm, rồi giữ để đi đến đó",
         "Sky and satellite" to "Bầu trời và vệ tinh",
         "Fog and sky" to "Sương mù và bầu trời",

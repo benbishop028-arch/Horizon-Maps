@@ -65,4 +65,12 @@ class MapLightTest {
         assertEquals(MapLight.look(MapLight.DAY, false).toList(), MapLight.look(MapLight.DAY, true).toList())
         assertTrue(MapLight.look(MapLight.NIGHT, true)[MapLight.SUN + 2] > 1f)
     }
+
+    @Test
+    fun moonlightCanBeSeen() {
+        val plain = MapLight.look(MapLight.NIGHT, false); val moon = MapLight.look(MapLight.NIGHT, true)
+        for (i in 0..2) assertTrue(moon[MapLight.SUN + i] > plain[MapLight.SUN + i] * 1.25f)
+        assertTrue(moon[MapLight.SHADOW] > plain[MapLight.SHADOW] * 2f)
+        assertTrue(moon[MapLight.TINT + 3] > 0.05f)
+    }
 }

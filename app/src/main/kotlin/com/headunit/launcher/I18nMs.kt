@@ -644,7 +644,6 @@ object I18nMs {
         "Mapbox's 3D trees in parks and along streets" to "Pokok 3D Mapbox di taman dan di sepanjang jalan",
         "Keep the road ahead clear" to "Pastikan jalan di hadapan jelas",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Pokok dan mercu tanda 3D Mapbox ditinggalkan di sekeliling anak panah anda dan, semasa laluan, di tengah jalan di hadapan, supaya ia tidak pernah melindunginya",
-        "Tap to highlight" to "Ketik untuk serlahkan",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Ketik bangunan untuk menerangkannya; ketik kedai atau tempat, kemudian tahan untuk pergi ke sana",
         "Sky and satellite" to "Langit dan satelit",
         "Fog and sky" to "Kabus dan langit",

@@ -644,7 +644,6 @@ object I18nEl {
         "Mapbox's 3D trees in parks and along streets" to "Τα δέντρα 3D του Mapbox σε πάρκα και κατά μήκος δρόμων",
         "Keep the road ahead clear" to "Καθαρός δρόμος μπροστά",
         "Mapbox's 3D trees and landmarks are left out round your arrow and, on a route, along the middle of the road just ahead, so they never hide it" to "Τα δέντρα και τα ορόσημα 3D του Mapbox παραλείπονται γύρω από το βέλος σας και, σε διαδρομή, στη μέση του δρόμου ακριβώς μπροστά, ώστε να μην τον κρύβουν ποτέ",
-        "Tap to highlight" to "Πατήστε για επισήμανση",
         "Tap a building to light it up; tap a shop or place, then hold on it to go there" to "Πατήστε ένα κτίριο για να φωτιστεί· πατήστε ένα κατάστημα ή μέρος και μετά κρατήστε πατημένο για να πάτε εκεί",
         "Sky and satellite" to "Ουρανός και δορυφόρος",
         "Fog and sky" to "Ομίχλη και ουρανός",
