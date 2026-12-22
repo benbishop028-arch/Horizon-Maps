@@ -2294,12 +2294,15 @@ private fun SettingsMapPreview(engine: NavEngine, heightDp: Int, side: Boolean, 
         onDispose { }
     }
     PreviewFrame(side, folds, open, onOpen, L.t("Live preview"), listOf("day" to L.t("Day"), "night" to L.t("Night"), "now" to L.t("Now")), mode, { mode = it }) {
-        androidx.compose.runtime.DisposableEffect(Unit) { engine.previewInSettings(true); onDispose { engine.map.forceLight(null); PreviewLight.mode = "now"; engine.previewInSettings(false) } }
+        // (the main screen's map, resting under the settings, closes first: only one can run at a time)
+        androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.previews++; onDispose { MapLibreTest.previews-- } }
+        val free = MapLibreTest.mainMaps == 0
+        if (free) androidx.compose.runtime.DisposableEffect(Unit) { engine.previewInSettings(true); onDispose { engine.map.forceLight(null); PreviewLight.mode = "now"; engine.previewInSettings(false) } }
         Box((if (side) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(heightDp.dp)).clip(RoundedCornerShape(22.dp))) {
             // (the MapLibre map, as on the main screen: the main screen's map is closed while the settings are open. Not while Android
             // Auto shows the map: only one MapLibre map can run at a time)
-            MapHost(engine.map, Modifier.fillMaxSize(), cornerDp = 22, hidden = true)
-            if (!(MapLibreTest.carWants || MapLibreTest.carShowing)) MapLibreNavMap(engine, Modifier.fillMaxSize())
+            if (free) MapHost(engine.map, Modifier.fillMaxSize(), cornerDp = 22, hidden = true)
+            if (free && !(MapLibreTest.carWants || MapLibreTest.carShowing)) MapLibreNavMap(engine, Modifier.fillMaxSize())
             // (touches stop here: the preview only shows)
             Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
         }

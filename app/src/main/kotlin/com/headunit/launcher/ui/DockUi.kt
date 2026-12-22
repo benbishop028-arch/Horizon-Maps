@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -126,13 +127,25 @@ internal fun DockBar(modifier: Modifier = Modifier, items: List<@Composable () -
     }
 }
 
+/** The report button's picture: a warning triangle with well-rounded corners, its exclamation mark cut out so the button shows through. */
+private val ReportTriangle: ImageVector by lazy {
+    ImageVector.Builder("ReportTriangle", 24.dp, 24.dp, 24f, 24f).addPath(
+        pathData = androidx.compose.ui.graphics.vector.addPathNodes(
+            "M9.55 4.45 Q12 0.2 14.45 4.45 L21.95 17.45 Q24.4 21.7 19.5 21.7 L4.5 21.7 Q-0.4 21.7 2.05 17.45 Z " +
+            "M12 7.4 Q10.6 7.4 10.7 8.8 L11.05 13.4 Q11.12 14.3 12 14.3 Q12.88 14.3 12.95 13.4 L13.3 8.8 Q13.4 7.4 12 7.4 Z " +
+            "M12 15.7 A1.4 1.4 0 1 0 12 18.5 A1.4 1.4 0 1 0 12 15.7 Z"),
+        pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = androidx.compose.ui.graphics.SolidColor(Color.White)).build()
+}
+
 /** The report button; [alone]: not in the dock but on its own over the map (the upright home screen). */
 @Composable
 internal fun DockReport(open: Boolean, size: Dp, alone: Boolean = false, onClick: () -> Unit) {
     val col = if (open) Color(0xFFD9770F) else DockOrange
     if (alone) Box(Modifier.size(size).panel(10.dp, CircleShape, col).pressClick(onClick), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Report, L.t("Report"), tint = Color.White, modifier = Modifier.size(size * 0.48f))
-    } else DockButton(Icons.Rounded.Report, L.t("Report"), size, fill = col, onClick = onClick)
+        Icon(ReportTriangle, L.t("Report"), tint = Color.White, modifier = Modifier.padding(bottom = size * 0.05f).size(size * 0.56f))
+    } else Box(Modifier.size(size).clip(CircleShape).background(col).pressClick(onClick), contentAlignment = Alignment.Center) {
+        Icon(ReportTriangle, L.t("Report"), tint = Color.White, modifier = Modifier.padding(bottom = size * 0.05f).size(size * 0.58f))
+    }
 }
 
 // ------------------------------------------------------------------ tiles
@@ -204,16 +217,21 @@ internal fun DockCompass(engine: NavEngine, size: Dp, onClick: () -> Unit = { en
     }
 }
 
-/** On an upright screen: the compass with zoom under it. As zoom fades away the compass comes down to the dock. */
+/** On an upright screen: the compass with zoom under it, and re-centre between them when [recentre] (the map moved or zoomed, with no route). As zoom fades away the compass comes down to the dock. */
 @Composable
-internal fun DockCompassZoom(engine: NavEngine, routing: Boolean, compass: Boolean, zoom: Boolean, b: Dp, w: Dp, h: Dp, modifier: Modifier) {
+internal fun DockCompassZoom(engine: NavEngine, routing: Boolean, compass: Boolean, zoom: Boolean, recentre: Boolean, b: Dp, w: Dp, h: Dp, modifier: Modifier) {
     val touches = engine.mapTouches
     var up by remember { mutableStateOf(true) }
     LaunchedEffect(routing, touches) { up = true; if (routing) { delay(5_000L); up = false } }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (compass) DockCompass(engine, b)
+        AnimatedVisibility(recentre, enter = fadeIn(tween(180)) + expandVertically(tween(220)), exit = fadeOut(tween(150)) + shrinkVertically(tween(200))) {
+            Box(Modifier.padding(top = if (compass) 10.dp else 0.dp).size(b).panel(10.dp, CircleShape, LocalVw.current.accent).pressClick { engine.recenter(byUser = true) }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.MyLocation, L.t("Re-centre"), tint = Color.White, modifier = Modifier.size(b * 0.48f))
+            }
+        }
         AnimatedVisibility(zoom && up, enter = fadeIn(tween(180)) + expandVertically(tween(220)), exit = fadeOut(tween(600)) + shrinkVertically(tween(700))) {
-            Box(Modifier.padding(top = if (compass) 10.dp else 0.dp)) { DockZoom(w, h) { engine.mapTouches++; engine.zoom(it) } }
+            Box(Modifier.padding(top = if (compass || recentre) 10.dp else 0.dp)) { DockZoom(w, h) { engine.mapTouches++; engine.zoom(it) } }
         }
     }
 }
@@ -535,6 +553,43 @@ private fun DockPlace(engine: NavEngine, id: String, modifier: Modifier, focusSe
     }
 }
 
+/** One of your other places beside Home and Work on the upright home card. */
+@Composable
+private fun DockPlaceTile(icon: ImageVector, tint: Color, name: String, end: String, endCol: Color, modifier: Modifier, go: () -> Unit) {
+    val c = LocalVw.current
+    Row(modifier.height(58.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).pressClick(go).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
+        Text(name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp).weight(1f))
+        if (end.isNotEmpty()) Text(end, color = endCol, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** Home and Work on the upright home card, then your other places and saved routes: slide the row to the left for those (the next one peeks in). */
+@Composable
+private fun DockPlacesRow(engine: NavEngine, modifier: Modifier, home: Boolean, work: Boolean, focusSearch: () -> Unit) {
+    val c = LocalVw.current
+    val extra = rowPlaces(engine)
+    val rawRoutes = engine.prefs.s(PreferenceKeys.PLACES_ROUTES, "[]")
+    val routes = remember(rawRoutes) { engine.savedRoutes() }
+    val slots = (if (home) 1 else 0) + (if (work) 1 else 0)
+    val n = slots + extra.size + routes.size
+    if (n == 0) return
+    if (extra.isNotEmpty()) LaunchedEffect(extra) { val pts = extra.map { it.second.pos }; while (true) { engine.refreshPlaceTimes(pts); delay(if (engine.fix == null) 5_000 else 60_000) } }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val w = if (n == 1) maxWidth else if (n == 2) (maxWidth - 9.dp) / 2 else (maxWidth - 18.dp - 24.dp) / 2
+        Row(Modifier.clip(RoundedCornerShape(20.dp)).horizontalScroll(rememberScrollState(), enabled = n > 2), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (home) DockPlace(engine, "home", Modifier.width(w), focusSearch)
+            if (work) DockPlace(engine, "work", Modifier.width(w), focusSearch)
+            for ((name, p) in extra) {
+                val k = engine.placeTimeKey(p.pos); val mins = engine.placeMins[k]; val late = engine.placeDelay[k]
+                val end = when { mins == 0 -> L.t("You're here"); mins != null && mins > 0 -> Geo.fmtDur(mins * 60.0); else -> engine.fix?.pos?.let { Geo.fmtDist(Geo.dist(it, p.pos), engine.imperial) } ?: "" }
+                DockPlaceTile(Icons.Rounded.Star, Color(0xFF12A4B4), name, end, if (mins == null || mins <= 0) c.sub else if (late == null) c.accent else delayTint(late, c.surface), Modifier.width(w)) { engine.startRoute(p) }
+            }
+            for (sr in routes) DockPlaceTile(Icons.Rounded.Route, c.accent, sr.name, "", c.sub, Modifier.width(w)) { engine.startSavedRoute(sr) }
+        }
+    }
+}
+
 /** Every place you've saved, as rows: starred places and favourites, saved routes, then Add a place. */
 @Composable
 private fun DockSaved(engine: NavEngine, maxH: Dp) {
@@ -626,10 +681,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
             Box(Modifier.padding(top = 6.dp).nestedScroll(folds)) { DockRecents(engine, screenH * 0.36f, onOffline) }
         }
         val home = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val work = engine.prefs.b(PreferenceKeys.WORK_BTN, true)
-        if (home || work) Row(gap.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (home) DockPlace(engine, "home", Modifier.weight(1f), focusSearch)
-            if (work) DockPlace(engine, "work", Modifier.weight(1f), focusSearch)
-        }
+        DockPlacesRow(engine, gap, home, work, focusSearch)
         AnimatedVisibility(part.isNotEmpty(), enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
             Box(Modifier.padding(top = 9.dp)) {
                 if (part == "saved") DockSaved(engine, screenH * 0.36f)

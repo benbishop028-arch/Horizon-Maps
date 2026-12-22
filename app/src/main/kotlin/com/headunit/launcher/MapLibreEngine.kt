@@ -759,7 +759,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(Triple(paths, trafficGreen, hills))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
@@ -816,6 +816,9 @@ object MapLibreEngine {
             }
         }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
+        // (resting: covered by the settings. The map stays open but stops drawing and loading, exactly as when the app is put away)
+        val rest = androidx.compose.runtime.rememberUpdatedState(resting)
+        val restHook = remember { arrayOfNulls<() -> Unit>(1) }
         DisposableEffect(lifecycle, view, overlay) {
             // landmarks newly listed or downloaded by the library: the overlay picks them up, and the hidden blocks and badges are redone (after a short wait, once, for a burst)
             LandmarkStore.onChanged = { overlay.sync() }
@@ -832,20 +835,24 @@ object MapLibreEngine {
                     when (stage) { 2 -> view.onPause(); 1 -> view.onStop(); 0 -> view.onDestroy() }
                 }
             }
+            var app = 0
+            fun go(s: Int) { app = s; upTo(if (rest.value) minOf(s, 1) else s) }
+            restHook[0] = { go(app) }
             val obs = LifecycleEventObserver { _, e ->
                 when (e) {
-                    Lifecycle.Event.ON_CREATE -> upTo(1)
-                    Lifecycle.Event.ON_START -> upTo(2)
-                    Lifecycle.Event.ON_RESUME -> upTo(3)
-                    Lifecycle.Event.ON_PAUSE -> upTo(2)
-                    Lifecycle.Event.ON_STOP -> upTo(1)
-                    Lifecycle.Event.ON_DESTROY -> upTo(0)
+                    Lifecycle.Event.ON_CREATE -> go(1)
+                    Lifecycle.Event.ON_START -> go(2)
+                    Lifecycle.Event.ON_RESUME -> go(3)
+                    Lifecycle.Event.ON_PAUSE -> go(2)
+                    Lifecycle.Event.ON_STOP -> go(1)
+                    Lifecycle.Event.ON_DESTROY -> go(0)
                     else -> {}
                 }
             }
             lifecycle.addObserver(obs)
-            onDispose { nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
+            onDispose { restHook[0] = null; nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
+        LaunchedEffect(resting) { restHook[0]?.invoke() }
         val tiltDeg = remember { mutableIntStateOf(60) }
         val styleJson = remember(style, trafficKey, dusk, satellite, satKey, theme?.key) { withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme, lat, lon) }
         // (read by the 3D drawing's switches, which the new style sets again once it has loaded)

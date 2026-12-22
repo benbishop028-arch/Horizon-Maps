@@ -53,6 +53,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Lane arrows on the road: as big as real painted arrows, and the same size on every screen (they were tiny on a sharp phone)
 - Offline search and lane downloads: they now come from the app's own web address, so they should stay quick and reliable when many people download at once
 - Smoother lanes on the map: where two lanes become three, and where slip roads narrow, the road now widens in one smooth sweep instead of a staircase, and bends are proper curves
+- Re-centre and zoom on an upright screen: with no route, Re-centre is now a button between the compass and the zoom buttons, and "Make this my default" sits between the speed limit and Report
+- Saved places on an upright screen: slide the Home and Work row to the left to reach your other saved places and routes
+- Report button: a clearer warning triangle in place of the old sign
+- Settings: the map is ready straight away when you close the settings, instead of taking a second or two to load
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -84,6 +88,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Speed limit change sign: the round sign on the route where the limit changes is back, also on routes that come without speed limits, such as offline ones. The limits ahead come from your downloaded area or OpenStreetMap. Settings > Alerts > Upcoming speed limits turns it on and off (thanks to SonicBjork, #702)
 - Route line in the right lane: the blue line now moves into the lane you need before a turn on every trip. It stayed in the middle of the road if you had turned round or changed direction shortly before
 - Road numbers on the route: badges such as A33, and road names, are no longer hidden under the green lane, the white turn arrow or the bend markings
+- Your location when you come back to the app: after a while in the background, the map finds where you are now instead of staying where you last had it open
+- Green lane before a turn: it's now the same width as the route line, and its glow stays much closer to its lane
 
 ## 1.0.1202 — 7 Dec 2026
 

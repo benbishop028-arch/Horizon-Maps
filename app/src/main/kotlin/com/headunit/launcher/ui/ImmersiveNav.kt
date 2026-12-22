@@ -734,6 +734,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // when zoom is folded away under More, so there's always a way back)
         val away = !altFocus && (!engine.following || engine.zoomedAway()) && engine.arrival == null
         var recentreWithZoom = false
+        var recentreInRail = false
         // ---- right side: the map buttons grouped in one panel at the top, zoom under it, and Settings beside it
         // (the home sheet pulled up: the buttons make way, as the sheet covers most of the map then)
         val sheetOpenUp = homeSheetUp && engine.homeSheetOpen && !c.dock
@@ -821,7 +822,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // (nor over a list of places dropped down under the turn card)
             if (narrow) {
                 val listUp = engine.nearbyKind != null && !nearbySheet
-                if (railHPx > 0 && !listUp) DockCompassZoom(engine, routing, compassOn && (walking || railH + compassH + 24.dp <= room), fits, b, zoomW, zoomHalf,
+                // (no route: re-centre sits between the compass and zoom, when there's the height for it)
+                recentreInRail = !routing && !walking && railHPx > 0 && !listUp && railH + compassH + zoomH + b + 44.dp <= room
+                if (railHPx > 0 && !listUp) DockCompassZoom(engine, routing, compassOn && (walking || railH + compassH + 24.dp <= room), fits, away && recentreInRail, b, zoomW, zoomHalf,
                     // (in the middle of the width the dock has, whichever side it's on)
                     (if (walking) Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = railH + compassH + zoomH + 20.dp)
                     else Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = (if (tripPx > 0) tripH + 14.dp else 16.dp) + (if (items.isEmpty() || alone && !reportOn) 0.dp else railH + 10.dp))).width(zoomW))
@@ -1296,7 +1299,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
         AnimatedVisibility(
-            !previewing && away && (!recentreWithZoom || (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift + dockUpSpeed)
+            !previewing && away && !recentreInRail && (!recentreWithZoom || (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift + dockUpSpeed)
                 // (on a walk: above the walk's bottom card, which is measured by the card itself; read at layout time, so the screen isn't redrawn)
                 .offset { androidx.compose.ui.unit.IntOffset(0, -engine.walkBarPx) },
             enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.85f), exit = fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(150), targetScale = 0.9f),
@@ -1305,6 +1308,21 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 if (!recentreWithZoom) ImmPill(L.t("Re-centre"), { engine.recenter(byUser = true) }, Icons.Rounded.MyLocation, filled = true)
                 // zoomed with + and - while following you, with no route: keep this as your normal zoom
                 if (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01) ImmPill(L.t("Make this my default"), { engine.saveZoomAsDefault() }, Icons.Rounded.ZoomIn)
+            }
+        }
+
+        // (an upright screen with no route: re-centre is over zoom, and this sits between the speed and Report, level with them. A long
+        // translation goes onto two lines there)
+        val keepZoom = recentreInRail && !previewing && away && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01
+        AnimatedVisibility(keepZoom, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = tripH + 14.dp + mediaLift)
+            .padding(horizontal = 16.dp + maxOf(with(dens) { buttonsWPx.toDp() }, if (speedWPx > 0) with(dens) { speedWPx.toDp() } else 0.dp) + 10.dp)
+            .heightIn(min = with(dens) { railHPx.toDp() }), enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+            Box(Modifier.heightIn(min = with(dens) { railHPx.toDp() }), contentAlignment = Alignment.Center) {
+                Row(Modifier.heightIn(min = 46.dp).panel(6.dp, RoundedCornerShape(23.dp), c.surface).pressClick { engine.saveZoomAsDefault() }.padding(horizontal = 14.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Rounded.ZoomIn, null, tint = c.text, modifier = Modifier.size(20.dp))
+                    Text(L.t("Make this my default"), color = c.text, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
             }
         }
 
@@ -2986,6 +3004,21 @@ internal fun FindRow(engine: NavEngine) {
 
 /** A wide screen: your saved places as slim chips along the bottom (Home, Work, starred places and favourites, saved routes, then
  *  Add). Each place shows its drive time in the traffic's colour; the row slides sideways when there are more than fit. */
+/** The places after Home and Work in the row of places: your own ones kept in the row, then favourites that aren't one of those already. */
+@Composable
+internal fun rowPlaces(engine: NavEngine): List<Pair<String, com.headunit.launcher.Place>> {
+    val home = engine.places.slot("home"); val work = engine.places.slot("work")
+    val rawCustom = engine.prefs.s(PreferenceKeys.PLACES_CUSTOM, ""); val rawFav = engine.prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
+    val on = engine.prefs.b(PreferenceKeys.ROW_PLACES, true)
+    return remember(rawCustom, rawFav, on, home?.pos, work?.pos) {
+        val all = engine.places.customs()
+        val mine = if (on) all.filter { it.pinned } else emptyList()
+        val favs = engine.places.favourites().filter { f -> all.none { Geo.dist(it.place.pos, f.pos) < 60 } &&
+            listOfNotNull(home, work).none { Geo.dist(it.pos, f.pos) < 60 } }
+        (mine.map { it.label to it.place } + favs.map { it.name to it }).take(40)
+    }
+}
+
 @Composable
 private fun PlaceChips(engine: NavEngine, lineW: Dp, focusSearch: () -> Unit) {
     val home = engine.places.slot("home")
@@ -2993,17 +3026,9 @@ private fun PlaceChips(engine: NavEngine, lineW: Dp, focusSearch: () -> Unit) {
     // (every few seconds until your position is known, so the times don't wait a whole minute when the map opens before it)
     LaunchedEffect(Unit) { while (true) { engine.refreshSlotTimes(); delay(if (engine.fix == null) 5_000 else 60_000) } }
     val showHome = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val showWork = engine.prefs.b(PreferenceKeys.WORK_BTN, true)
-    val rawCustom = engine.prefs.s(PreferenceKeys.PLACES_CUSTOM, ""); val rawFav = engine.prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
     val rawRoutes = engine.prefs.s(PreferenceKeys.PLACES_ROUTES, "[]")
     val routes = remember(rawRoutes) { engine.savedRoutes() }
-    val rowPlaces = engine.prefs.b(PreferenceKeys.ROW_PLACES, true)
-    val extra: List<Pair<String, com.headunit.launcher.Place>> = remember(rawCustom, rawFav, rowPlaces) {
-        val all = engine.places.customs()
-        val mine = if (rowPlaces) all.filter { it.pinned } else emptyList()
-        val favs = engine.places.favourites().filter { f -> all.none { Geo.dist(it.place.pos, f.pos) < 60 } &&
-            listOfNotNull(home, work).none { Geo.dist(it.pos, f.pos) < 60 } }
-        (mine.map { it.label to it.place } + favs.map { it.name to it }).take(40)
-    }
+    val extra = rowPlaces(engine)
     LaunchedEffect(extra) { val pts = extra.map { it.second.pos }; while (true) { engine.refreshPlaceTimes(pts); delay(if (engine.fix == null) 5_000 else 60_000) } }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }

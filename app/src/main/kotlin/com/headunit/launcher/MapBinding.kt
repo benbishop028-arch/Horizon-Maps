@@ -3429,8 +3429,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the lane you need: the route line turns green in it, with a soft glow, from before the junction to just round the turn (see
         // [GreenLane]). It fades in from the blue at its start and back out at its end
         greenLat = me?.lat ?: greenLat
-        addL(st, ln("dl-lane-glow", "dl-lane-go").lineWidth(greenW(1.9)).lineBlur(greenW(0.8)).lineGradient(greenFade(0.5)).minZoom(14.0), labelBelow)
-        addL(st, ln("dl-lane-green", "dl-lane-go").lineWidth(greenW(1.0)).lineGradient(greenFade(1.0)).minZoom(14.0), labelBelow)
+        addL(st, ln("dl-lane-glow", "dl-lane-go").lineWidth(greenGlowW()).lineBlur(greenGlowBlur()).lineGradient(greenFade(0.6)).minZoom(14.0), labelBelow)
+        addL(st, ln("dl-lane-green", "dl-lane-go").lineWidth(greenW()).lineGradient(greenFade(1.0)).minZoom(14.0), labelBelow)
         for ((id, on) in listOf("dl-lanes-off" to 0, "dl-lanes-on" to 1)) {
             val l = SymbolLayer(id, "dl-lanes").inSlot(MID).filter(Expression.eq(Expression.get("on"), lit(on)))
                 .iconImage(Expression.get("img")).iconRotate(Expression.get("rot"))
@@ -4863,8 +4863,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The latitude the green lane's width was worked out for (a metre is more of the screen further from the equator). */
     private var greenLat = 51.0
-    private fun greenW(k: Double): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z ->
-        z to GreenLane.width(z.toDouble(), greenLat, routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)) * k }.toTypedArray())
+    private fun greenRoute(z: Int) = routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)
+    private fun greenW(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z -> z to GreenLane.width(greenRoute(z)) }.toTypedArray())
+    private fun greenGlowW(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z -> z to GreenLane.glow(z.toDouble(), greenLat, greenRoute(z)) }.toTypedArray())
+    /** The glow fades out over the part of it that shows beside the green. */
+    private fun greenGlowBlur(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z ->
+        z to (GreenLane.glow(z.toDouble(), greenLat, greenRoute(z)) - GreenLane.width(greenRoute(z))) * 0.5 }.toTypedArray())
     /** The lane arrows' size: as long as a painted one on the road. Their picture is as tall in screen units as [addImg] says for this screen. */
     private fun laneArrowW(): Expression {
         val high = 80.0 * LANE_ARROW_K / (ctx.resources.displayMetrics.densityDpi / 160.0).coerceAtLeast(0.1)
@@ -4885,8 +4889,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (pts.size < 2) { srcM("dl-lane-go")?.featureCollection(empty()); return@post }
                 if (Math.abs(pts[0].lat - greenLat) > 1.0) {
                     greenLat = pts[0].lat
-                    if (st.styleLayerExists("dl-lane-green")) (layer("dl-lane-green") as? LineLayer)?.lineWidth(greenW(1.0))
-                    if (st.styleLayerExists("dl-lane-glow")) (layer("dl-lane-glow") as? LineLayer)?.lineWidth(greenW(1.9))?.lineBlur(greenW(0.8))
+                    if (st.styleLayerExists("dl-lane-green")) (layer("dl-lane-green") as? LineLayer)?.lineWidth(greenW())
+                    if (st.styleLayerExists("dl-lane-glow")) (layer("dl-lane-glow") as? LineLayer)?.lineWidth(greenGlowW())?.lineBlur(greenGlowBlur())
                     for (id in listOf("dl-lanes-off", "dl-lanes-on")) if (st.styleLayerExists(id)) (layer(id) as? SymbolLayer)?.iconSize(laneArrowW())
                 }
                 srcM("dl-lane-go")?.feature(line(pts))

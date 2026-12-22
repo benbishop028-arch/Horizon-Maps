@@ -4,11 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GreenLaneTest {
-    @Test fun asWideAsTheLaneCloseInAndNeverNarrowerThanTheRoute() {
+    @Test fun asWideAsTheRouteLineWithItsGlowInsideTheLane() {
         // (at zoom 20 in Southampton a metre is about 21 units)
         assertEquals(21.2, GreenLane.perMetre(20.0, 50.9), 0.4)
-        assertEquals(66.0, GreenLane.width(20.0, 50.9, 42.0), 3.0)
-        for (z in GreenLane.ZOOMS) assertTrue(GreenLane.width(z.toDouble(), 50.9, 25.0) > 25.0)
+        assertEquals(41.2, GreenLane.width(40.0), 0.01)
+        for (z in GreenLane.ZOOMS) for (r in listOf(5.0, 25.0, 60.0)) {
+            val g = GreenLane.glow(z.toDouble(), 50.9, r)
+            assertTrue(g > GreenLane.width(r))
+            assertTrue(g <= maxOf(3.3 * GreenLane.perMetre(z.toDouble(), 50.9), r * 1.15) + 0.01)
+        }
     }
 
     @Test fun keepsClearOfTheJunctionBefore() {

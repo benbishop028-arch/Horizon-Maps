@@ -1673,6 +1673,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // somewhere else: it always won, even over a network position from a minute ago)
             listOfNotNull(m.getLastKnownLocation(LocationManager.GPS_PROVIDER), m.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))
                 .maxByOrNull { it.elapsedRealtimeNanos }?.let { handleLocation(it, true) }
+            if (!isCar) askWhereNow(m)
         } catch (e: SecurityException) {
             lm = null
             toast(L.t("Location permission is needed for navigation"))
@@ -1680,6 +1681,35 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             lm = null
             android.util.Log.w("NavEngine", "startLocation failed", e)
         }
+    }
+
+    /**
+     * Asks the phone once for where it is right now, beside the usual updates: indoors or just after opening, the GPS can take a minute or
+     * more, and until then the map stayed where you last had the app open. Android's own mix of GPS, Wi-Fi and mobile answers in a second or two.
+     */
+    @SuppressLint("MissingPermission")
+    private fun askWhereNow(m: LocationManager) {
+        val from = listOf("fused", LocationManager.NETWORK_PROVIDER).firstOrNull { p -> try { m.allProviders.contains(p) && m.isProviderEnabled(p) } catch (e: Exception) { false } } ?: return
+        try {
+            androidx.core.location.LocationManagerCompat.getCurrentLocation(m, from, null as android.os.CancellationSignal?, androidx.core.content.ContextCompat.getMainExecutor(ctx)) { l: Location? ->
+                // (an old one, or one that comes after the GPS has been switched off again, isn't used)
+                if (l != null && lm != null && android.os.SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos < 60_000_000_000L) onLocationChanged(l)
+            }
+        } catch (e: Exception) { android.util.Log.w("NavEngine", "current location failed", e) }
+    }
+
+    private var awayAt = 0L
+    private var awayFrom: LL? = null
+    /** Left for another app, or the screen went off. */
+    fun wentAway() { awayAt = android.os.SystemClock.elapsedRealtime(); awayFrom = fix?.pos }
+    /** Back on screen: after more than half a minute with no trip running, the location is started afresh rather than trusted to carry on. */
+    fun cameBack() {
+        if (awayAt == 0L) { startLocation(); return }
+        val gone = android.os.SystemClock.elapsedRealtime() - awayAt
+        awayAt = 0L
+        if (gone < 30_000L) awayFrom = null
+        else if (route == null && walk == null && simMode == 0) { stopLocation(); lastGpsTime = 0L; stillAnchor = null }
+        startLocation()
     }
 
     fun stopLocation() {
@@ -1811,7 +1841,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         else lastRaw?.let { if (Geo.dist(it, cur) > 6) h = Geo.bearing(it, cur) }
         val prev = lastRaw
         if (prev == null || Geo.dist(prev, cur) > 6) lastRaw = cur
-        val speed = if (l.hasSpeed()) l.speed.toDouble() else 0.0
+        // (a remembered position from a while ago: the speed you were doing then would send the arrow gliding on from it)
+        val speed = if (l.hasSpeed() && !stale) l.speed.toDouble() else 0.0
         speedKnown = l.hasSpeed()
         // on a walk or a ride, going slowly or standing: the GPS can't tell which way you face, the phone's compass can. It turns
         // the arrow and the map only; the GPS's own direction is still the one you're moving in
@@ -1845,6 +1876,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { evLearnTick(l, cur, speed, now) } catch (e: Exception) { }
         val firstFix = fix == null
         onPosition(realFix, firstFix || first)
+        // opened again somewhere else, with the map left where you'd moved it to: it comes to where you are now
+        if (!stale) awayFrom?.let { a ->
+            awayFrom = null
+            if (Geo.dist(a, cur) > 200.0 && !following && route == null && !previewing && hereState == null && chain == null) recenter()
+        }
         if (firstFix) {
             map.cameraTo(cur, null, if (tilt3d) 55.0 else 0.0, 15.5, 0, 0.0)
         }
@@ -5529,6 +5565,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The app is on screen (set by the activity): in the background the per-frame work drops right down. */
     @Volatile var appVisible = true
         set(v) { field = v; if (!isCar) BgLog.foreground = v; syncCompass() }
+    /** The settings are over the map, which is resting: the arrow and camera aren't sent to it (the first frame back catches up). */
+    @Volatile var mapCovered = false
     private var gLastNs = 0L
     private var gGuideAt = 0L
     private var gFullAt = 0L
@@ -5767,7 +5805,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val gp = gPos ?: return
         // (with the app behind another one nobody sees the map: it isn't asked to draw, which kept the GPU busy for nothing in the
         // background, stingone #463. The first frame back in front catches up)
-        if (appVisible) map.setMe(gp, gHead, 0)
+        if (appVisible && !mapCovered) map.setMe(gp, gHead, 0)
         if (glideOnRoute && r != null && !previewing) {
             if (appVisible && now - gDoneAt >= (if (following) 350L else 1500L)) { gDoneAt = now; updateDone(r, gProg) }
         } else if (doneShown) { map.setDone(emptyList()); doneShown = false }
@@ -5820,7 +5858,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val maxStep = (if (camCatchUp || byCompass) 140.0 else 32.0 * max(1, simMode)) * dt
         camB = ((camB + step.coerceIn(-maxStep, maxStep)) % 360.0 + 360.0) % 360.0
         }
-        if (!appVisible) { lastCamSet = null; return }
+        if (!appVisible || mapCovered) { lastCamSet = null; return }
         // nothing has moved (parked, or waiting at lights): don't ask the map to draw the same picture again,
         // which lets it sit idle instead of redrawing every frame (a big saving in heat and battery)
         val lc = lastCamSet

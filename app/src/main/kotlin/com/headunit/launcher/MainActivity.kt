@@ -336,7 +336,7 @@ class MainActivity : ComponentActivity() {
         // back in front: look for a new version and new map data
         engine.onOpened()
         // after the permission dialog closes, wait a beat so the UI is settled before starting GPS
-        if (hasLocation()) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) engine.startLocation() }, 400)
+        if (hasLocation()) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed && engine.appVisible) engine.cameBack() }, 400)
         if (idleStopped) {
             idleStopped = false
             if (hasLocation()) {
@@ -386,6 +386,7 @@ class MainActivity : ComponentActivity() {
         try { getSharedPreferences(CrashGuardPrefs.FILE, android.content.Context.MODE_PRIVATE).edit().putBoolean(CrashGuardPrefs.STARTING, false).apply() } catch (e: Throwable) { }
         if (!::engine.isInitialized) return
         engine.appVisible = false
+        engine.wentAway()
         // with no route there is nothing to guide, so GPS is switched off while the app is in the background
         if (!guiding() && !engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) engine.stopLocation()
     }
