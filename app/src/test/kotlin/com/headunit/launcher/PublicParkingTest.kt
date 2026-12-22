@@ -22,6 +22,7 @@ class PublicParkingTest {
         assertFalse(ok("name" to "Supermarket", "access" to "customers"))
         assertFalse(ok("name" to "Hospital Staff Car Park"))
         assertFalse(ok("name" to "Residents' Parking"))
+        assertFalse(ok("name" to "Vehicle Holding Compound"))
         assertFalse(ok("parking" to "garage_boxes", "access" to "yes"))
     }
 }

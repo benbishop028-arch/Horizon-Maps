@@ -17,6 +17,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -307,7 +310,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
     val prefs = engine.prefs
     // (folds again by itself after a while, so the map isn't left covered while you drive)
     LaunchedEffect(open) { if (open) { delay(15_000L); setOpen(false) } }
-    TextSides { Column(Modifier.fillMaxWidth().panel(12.dp, Look.CardShape, c.surface)
+    TextSides { Column(Modifier.fillMaxWidth().panel(12.dp, if (portrait) Look.SheetShape else Look.CardShape, c.surface)
         .then(if (portrait) Modifier.pointerInput(Unit) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = { if (dragged < -40f) setOpen(true) else if (dragged > 40f) setOpen(false) }) { ch, dy: Float -> ch.consume(); dragged += dy }
@@ -375,7 +378,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
                 if (media) CompositionLocalProvider(LocalVw provides c.copy(surface = c.tile.copy(alpha = 0.985f), tile = c.surface)) { MediaBar() }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(if (portrait) Modifier.footRoom(16.dp) else Modifier.height(16.dp))
     } }
 }
 
@@ -542,7 +545,9 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         override suspend fun onPreFling(available: Velocity): Velocity { pulled = 0f; return Velocity.Zero }
     } }
     LaunchedEffect(Unit) { while (true) { engine.refreshSlotTimes(); delay(if (engine.fix == null) 5_000 else 60_000) } }
-    Column(Modifier.fillMaxWidth().panel(12.dp, Look.CardShape, c.surface)
+    val dens = LocalDensity.current; val ime = WindowInsets.ime
+    val imeUp by remember(ime, dens) { derivedStateOf { ime.getBottom(dens) > 0 } }
+    Column(Modifier.fillMaxWidth().panel(12.dp, Look.SheetShape, c.surface)
         .pointerInput(cruising) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
@@ -551,7 +556,8 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
         // (no animateContentSize: the list slides open by itself, and with both the button row was cut off along the bottom meanwhile)
-        .padding(start = 12.dp, end = 12.dp, top = if (bar != null) 0.dp else 12.dp, bottom = 12.dp)) {
+        .then(if (imeUp) Modifier.padding(bottom = 12.dp) else Modifier.footRoom(12.dp))
+        .padding(start = 16.dp, end = 16.dp, top = if (bar != null) 0.dp else 12.dp)) {
         if (bar != null) {
             Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (part.isNotEmpty()) part = "" else if (!cruising) { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.sub.copy(alpha = 0.5f)))

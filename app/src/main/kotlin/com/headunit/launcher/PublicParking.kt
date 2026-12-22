@@ -6,7 +6,7 @@ package com.headunit.launcher
  */
 object PublicParking {
     /** Words in a car park's name that mean it isn't for everyone. (In small letters: also used in the map's own filter.) */
-    val PRIVATE_WORDS = listOf("staff", "permit", "resident", "private", "employee", "tenant", "customers only", "privé", "privat", "personeel", "mitarbeiter", "anwohner", "bewoner")
+    val PRIVATE_WORDS = listOf("staff", "permit", "resident", "private", "employee", "tenant", "customers only", "compound", "privé", "privat", "personeel", "mitarbeiter", "anwohner", "bewoner")
 
     /** OpenStreetMap's access values that shut the public out (asked of the server, so they don't fill up its answer). */
     const val SHUT = "^(private|no|customers|permit|residents|employees|staff|delivery|destination|military)$"

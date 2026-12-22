@@ -745,14 +745,14 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
     val sel = engine.nearbySel
     LaunchedEffect(sel) { if (sel >= 0) try { listState.animateScrollToItem(sel) } catch (_: Exception) { } }
     val box = if (sheet) Modifier.fillMaxWidth()
-        .padding(Look.SheetGap).panel(12.dp, Look.SheetShape, c.surface)
+        .panel(12.dp, Look.SheetShape, c.surface)
         .pointerInput(Unit) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
                 if (dragged < -40f) tall = true else if (dragged > 40f) tall = false
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
-        .then(if (c.dock) Modifier else Modifier.navigationBarsPadding()).padding(start = Look.PAD, end = Look.PAD, bottom = 14.dp)
+        .then(if (c.dock) Modifier.footRoom(14.dp) else Modifier.navigationBarsPadding().padding(bottom = 14.dp)).padding(start = Look.PAD, end = Look.PAD)
         else Modifier.floating(Look.PANEL).padding(Look.PAD)
     Column(box) {
         if (sheet) Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = !tall }, contentAlignment = Alignment.Center) {

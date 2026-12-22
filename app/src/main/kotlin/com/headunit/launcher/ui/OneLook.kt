@@ -2,6 +2,12 @@ package com.headunit.launcher.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,21 +55,17 @@ object Look {
     private val sheet0 = RoundedCornerShape(topStart = PANEL, topEnd = PANEL)
     private val card0 = RoundedCornerShape(CARD)
     private val tile0 = RoundedCornerShape(TILE)
-    // (Horizon: rounder, and the sheets float clear of the screen's edges, so they're round all the way)
+    // (Horizon: rounder)
+    private val dockSheet = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     private val dockCard = RoundedCornerShape(30.dp)
     private val dockTile = RoundedCornerShape(18.dp)
     val PanelShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else panel0
-    val SheetShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else sheet0
+    val SheetShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockSheet else sheet0
     val CardShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else card0
     val TileShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockTile else tile0
     /** A card with corners of its own size: [r] as before, or the Horizon theme's. */
     @Composable @ReadOnlyComposable
     fun card(r: androidx.compose.ui.unit.Dp): RoundedCornerShape = if (LocalVw.current.dock) dockCard else RoundedCornerShape(r)
-    /** The gap round a sheet along the bottom: none as before, or the Horizon theme's (it floats). */
-    val SheetGap: androidx.compose.foundation.layout.PaddingValues @Composable @ReadOnlyComposable get() =
-        if (LocalVw.current.dock) dockGap else noGap
-    private val dockGap = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
-    private val noGap = androidx.compose.foundation.layout.PaddingValues(0.dp)
 
     /** Text sizes: only these (big number, title, panel title, body, small line, the smallest anything may be). */
     val T_HUGE = 40.sp
@@ -177,3 +179,11 @@ internal fun LookDialogButtons(primary: String, onPrimary: () -> Unit, enabled: 
         for ((t, go) in others) LookTextButton(t, go)
     }
 }
+
+/**
+ * The room under what's in a panel along the bottom edge of the screen: [min], or the phone's own navigation strip where that is
+ * taller. (Not both, which made the panel taller than it needs to be.)
+ */
+@Composable
+internal fun Modifier.footRoom(min: androidx.compose.ui.unit.Dp): Modifier =
+    windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).union(WindowInsets(bottom = min)))
