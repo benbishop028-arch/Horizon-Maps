@@ -1597,7 +1597,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
     """
 
-    // ---- rain or snow falling over the map (as Mapbox draws them): thin streaks or soft flakes across the screen, moved by the time each
+    // ---- rain or snow falling over the map (as Mapbox draws them; rain: see [RainLook]): soft flakes across the screen, moved by the time each
     // frame (the map is asked to redraw about 25 times a second while it falls); one small fixed set of points, no work per frame ----
     @Volatile private var wxKind = 0          // 0 none, 1 rain, 2 snow
     @Volatile private var wxHeavy = false
@@ -1608,6 +1608,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         wxKind = if (c in 71..77 || c == 85 || c == 86) 2 else if (c in 51..67 || c in 80..82 || c in 95..99) 1 else 0
         wxHeavy = c == 63 || c == 65 || c == 81 || c == 82 || c >= 95 || c == 75 || c == 86
     }
+    private val rainLook = RainLook()
     private var wxProg = 0; private var wxTried = false
     private var wA = 0; private var wT = 0; private var wLen = 0; private var wCol = 0; private var wSnow = 0; private var wPs = 0; private var wSpeed = 0
     private val WX_N = 500
@@ -1645,6 +1646,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val kind = wxKind; if (kind == 0) return
         val H = viewHeightPx; val W = viewWidthPx
         if (H <= 0 || W <= 0) return
+        if (kind == 1) { rainLook.draw(W, H, pxDens, cam?.tilt ?: 50.0, wxHeavy, lk[MapLight.NIGHTNESS], DeviceClass.strong()); if (rainLook.note.isNotEmpty()) skyNote = rainLook.note; return }
         if (wxProg == 0) {
             if (wxTried) return
             wxTried = true
@@ -1662,7 +1664,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (v != 0) GLES20.glDeleteShader(v); if (fr != 0) GLES20.glDeleteShader(fr)
             if (wxProg == 0) return
         }
-        val heavy = wxHeavy; val snow = kind == 2
+        val heavy = wxHeavy
         val dens = pxDens
         // (fewer on a slower device)
         val n = ((if (heavy) WX_N else WX_N * 11 / 20) * (if (DeviceClass.strong()) 1.0 else 0.6)).toInt()
@@ -1673,28 +1675,19 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(wxProg)
         GLES20.glUniform1f(wT, ((android.os.SystemClock.uptimeMillis() % 600_000L) / 1000.0).toFloat())
-        GLES20.glUniform1f(wSnow, if (snow) 1f else 0f)
-        // (rain: fast, slanting a little; snow: slow)
-        GLES20.glUniform1f(wSpeed, if (snow) 0.09f else (if (heavy) 1.5f else 1.2f))
-        val streak = (26f * dens) / H * 2f
-        GLES20.glUniform2f(wLen, streak * 0.18f * H / W, streak)
+        GLES20.glUniform1f(wSnow, 1f)
+        GLES20.glUniform1f(wSpeed, 0.09f)
+        GLES20.glUniform2f(wLen, 0f, 0f)
         GLES20.glUniform1f(wPs, (if (heavy) 4.5f else 3.5f) * dens)
         // (premultiplied: a pale grey-blue, more see-through when light; a little dimmer at night)
-        val a = if (snow) (if (heavy) 0.75f else 0.6f) else (if (heavy) 0.42f else 0.3f)
+        val a = if (heavy) 0.75f else 0.6f
         val k = a * (1f - 0.25f * lk[MapLight.NIGHTNESS])
-        if (snow) GLES20.glUniform4f(wCol, 0.97f * k, 0.98f * k, 1f * k, k) else GLES20.glUniform4f(wCol, 0.80f * k, 0.85f * k, 0.95f * k, k)
+        GLES20.glUniform4f(wCol, 0.97f * k, 0.98f * k, 1f * k, k)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         GLES20.glEnableVertexAttribArray(wA)
-        if (snow) {
-            // (one flake per streak: every other point)
-            GLES20.glVertexAttribPointer(wA, 3, GLES20.GL_FLOAT, false, 24, wxPts)
-            GLES20.glDrawArrays(GLES20.GL_POINTS, 0, n)
-        } else {
-            GLES20.glLineWidth(Math.max(1f, 1.2f * dens))
-            GLES20.glVertexAttribPointer(wA, 3, GLES20.GL_FLOAT, false, 12, wxPts)
-            GLES20.glDrawArrays(GLES20.GL_LINES, 0, n * 2)
-            GLES20.glLineWidth(1f)
-        }
+        // (one flake per pair: every other point)
+        GLES20.glVertexAttribPointer(wA, 3, GLES20.GL_FLOAT, false, 24, wxPts)
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 0, n)
         GLES20.glDisableVertexAttribArray(wA)
         GLES20.glDepthMask(true)
     }
@@ -2144,7 +2137,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     fun nativeInit() {
         initTries++; nInit++; lastTryFrame = frames
         try {
-            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false; street.forget()
+            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false; rainLook.forget(); street.forget()
             dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shDirty = true; shR = 0.0
             for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
@@ -2279,6 +2272,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (skyProg != 0) GLES20.glDeleteProgram(skyProg)
             if (capProg != 0) GLES20.glDeleteProgram(capProg)
             if (wxProg != 0) GLES20.glDeleteProgram(wxProg)
+            rainLook.free()
             freeShadows()
             for (mgr in arrayOf(buildings, farBuildings)) {
                 for (t in mgr.tiles.values) freeTile(t)

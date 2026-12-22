@@ -39,6 +39,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Compass button: with no route, one tap turns the map the way you're facing, even standing still, and another puts north at the top
 - Bigger arrow: your arrow starts out larger, and that size is now 100% in Settings. A size you chose yourself stays as it was
 - Tidier settings: Tap to highlight is gone, and tapping a shop or place always shows what it is
+- Rain on the map: it looks like real rain again, with soft drops near and far, heavier in a downpour, and slightly darker screen corners
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
