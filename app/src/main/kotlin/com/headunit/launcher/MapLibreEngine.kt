@@ -283,7 +283,7 @@ object MapLibreEngine {
     private fun ready(@Suppress("UNUSED_PARAMETER") ctx: Context): List<LandmarkIndex.Entry> = if (showLandmarks) readyList else emptyList()
 
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false, keepBase: Boolean = false): String {
-        if (force) { if (!keepBase) { baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
+        if (force) { if (!keepBase) { if (filterSet[st] == null) baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = if (l is FillExtrusionLayer) l.filter else (l as? org.maplibre.android.style.layers.LineLayer)?.filter }
         if (!force && !hiddenPending && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 800.0) return ""
         // (not more than once every 10 seconds: in a big city the downloads keep arriving, and every change made the map rebuild all its buildings)
@@ -323,26 +323,52 @@ object MapLibreEngine {
         }
         lmOutside = outside
         // (with our own buildings drawn the map's are off: its tiles would all be made again for nothing)
-        if (ownArea.isEmpty()) PerfStats.timed("hiding blocks") { applyFilters(st) }
+        PerfStats.timed("hiding blocks") { applyFilters(st) }
         return "${polys.length() + grown.size} footprints near"
     }
 
     @Volatile private var lmOutside: Expression? = null
     /** Where our own 3D buildings are made (west, south, east, north): the map's own are switched off there, so each is drawn once. */
-    @Volatile private var ownArea: List<DoubleArray> = emptyList()
-    private var ownSet: List<DoubleArray> = emptyList()
+    // (off from the start: ours are on their way, and every change of this makes the map do all its tiles again, with the shops' and
+    // places' icons last of all)
+    @Volatile private var mapsOwnOff = true
+    private val filterSet = java.util.WeakHashMap<Style, String>()
+    private var lapse: Runnable? = null
+    /** The place icons each open style asked for before they had been made ahead. */
+    private val iconsIn = java.util.WeakHashMap<Style, HashSet<String>>()
+
+    /**
+     * Whether the map's own 3D buildings are needed: only with ours on and none of them ready 4 seconds after they were wanted (no signal,
+     * say). It used to change each time ours covered a new area, so while the map moved through a city it was for ever starting again.
+     */
+    private fun settleOwn(overlay: LandmarkLayer, main: android.os.Handler, map: MapLibreMap) {
+        fun ready() = overlay.buildings.covered != null || overlay.farBuildings.covered != null
+        fun set(off: Boolean) {
+            lapse?.let { main.removeCallbacks(it) }; lapse = null
+            mapsOwnOff = off
+            map.getStyle { st -> try { applyFilters(st) } catch (e: Throwable) { lastStatus = "own buildings: ${e.javaClass.simpleName}" } }
+        }
+        when {
+            !overlay.showBuildings || !LandmarkLayer.available -> set(false)
+            ready() -> set(true)
+            overlay.buildings.idle -> { }
+            lapse == null -> lapse = Runnable { lapse = null; if (overlay.showBuildings && !ready() && !overlay.buildings.idle) set(false) }.also { main.postDelayed(it, 4000L) }
+        }
+    }
 
     /** The map's building filter: its own, less the blocks under landmarks, less our own buildings' area. */
     private fun applyFilters(st: Style) {
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = (l as? FillExtrusionLayer)?.filter }
-        val areas = ownArea
-        ownSet = areas
+        val off = mapsOwnOff
         // (MapLibre's "within" test only works on points and lines, never on building outlines, so the map's own buildings can't be
         // switched off area by area: once ours are drawn, theirs are off altogether; ours reach to the distance the map shows)
-        val own = if (areas.isEmpty()) null else Expression.literal(false)
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
-        for (id in groups) {
-            val f = both(both(baseFilters[id], lmOutside), own) ?: Expression.literal(true)
+        val fs = groups.map { id -> if (off) Expression.literal(false) else both(baseFilters[id], lmOutside) ?: Expression.literal(true) }
+        val sig = fs.joinToString("|")
+        if (filterSet[st] == sig) return
+        filterSet[st] = sig
+        for ((k, id) in groups.withIndex()) {
+            val f = fs[k]
             when (val l = st.getLayer(id)) { is FillExtrusionLayer -> l.setFilter(f); is org.maplibre.android.style.layers.LineLayer -> l.setFilter(f) }
         }
     }
@@ -860,8 +886,11 @@ object MapLibreEngine {
         val restHook = remember { arrayOfNulls<() -> Unit>(1) }
         DisposableEffect(lifecycle, view, overlay) {
             // landmarks newly listed or downloaded by the library: the overlay picks them up, and the hidden blocks and badges are redone (after a short wait, once, for a burst)
-            LandmarkStore.onChanged = { overlay.sync() }
-            refreshHook = { main.removeCallbacks(refresh); main.postDelayed(refresh, 2500L) }
+            // (once for a burst, but not put off by each new one: in a big city the badges waited until everything had been downloaded)
+            val waiting = java.util.concurrent.atomic.AtomicBoolean(false)
+            fun soon(ms: Long) { if (waiting.compareAndSet(false, true)) main.postDelayed({ waiting.set(false); refresh.run() }, ms) }
+            LandmarkStore.onChanged = { overlay.sync(); soon(300L) }
+            refreshHook = { soon(1500L) }
             // (each step only once, in order, however the screen and the app end up closing)
             var stage = 0
             fun upTo(s: Int) {
@@ -922,6 +951,13 @@ object MapLibreEngine {
                 if (trafficHidden.value) try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility("none")) } catch (e: Throwable) { }
                 applyLayerOpts(st, layerOpts.value, dk || dusk)
                 applyPoi(st)
+                // (the shops' and places' circle icons made ahead, in the background: made one at a time as the map met each kind, a street's
+                // names and icons waited for them)
+                bg.execute {
+                    val all = HashMap<String, android.graphics.Bitmap>()
+                    for (n in MapExtras.poiIconNames(dk)) try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, n)?.let { all[n] = it } } catch (e: Throwable) { }
+                    main.post { if (styleShown[0] == json) try { val had = iconsIn[st]; if (had != null) all.keys.removeAll(had); st.addImagesAsync(all) } catch (e: Throwable) { } }
+                }
                 // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
                 lastStatus = "style loaded"
                 // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
@@ -1036,12 +1072,7 @@ object MapLibreEngine {
                 // our own buildings' area changed: the map's own are switched off there (only once all its tiles are made)
                 overlay.onBuildings = {
                     main.post {
-                        val a = if (overlay.showBuildings) listOfNotNull(overlay.buildings.covered, overlay.farBuildings.covered) else emptyList()
-                        val old = ownSet
-                        if (a.size != old.size || a.indices.any { !a[it].contentEquals(old[it]) }) {
-                            ownArea = a
-                            map.getStyle { st -> try { applyFilters(st) } catch (e: Throwable) { lastStatus = "own buildings: ${e.javaClass.simpleName}" } }
-                        }
+                        settleOwn(overlay, main, map)
                     }
                 }
                 try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(1.5); map.setTileLodScale(1.6) } catch (e: Throwable) { }
@@ -1087,7 +1118,9 @@ object MapLibreEngine {
                     LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt)
                     standardLanes(map, t.latitude, t.longitude, cp.zoom)
                 } }; Unit }
-                map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
+                map.addOnCameraMoveListener { follow(); lanes(true)
+                    if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
+                    try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
                     // (while driving the map never stops: the roads go across as it moves on, every 100 m at most)
                     try { nav?.let { sendRoads(map, it, overlay) } } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
@@ -1106,6 +1139,7 @@ object MapLibreEngine {
                     later(5600L) { updateGreens(map, overlay); nav?.let { sendRoads(map, it, overlay) } }
                     later(700L) { nav?.let { sendRoads(map, it, overlay) } }
                     later(950L) {
+                        settleOwn(overlay, main, map)
                         val t = map.cameraPosition.target
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                     }
@@ -1117,7 +1151,7 @@ object MapLibreEngine {
                 // (the shops' and places' circle icons: each made the first time the map asks for it, from the map's own icon)
                 view.addOnStyleImageMissingListener { id ->
                     if (id.startsWith("hzp|")) map.style?.let { st ->
-                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it) } } catch (e: Throwable) { }
+                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it); iconsIn.getOrPut(st) { HashSet() } += id } } catch (e: Throwable) { }
                     }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {

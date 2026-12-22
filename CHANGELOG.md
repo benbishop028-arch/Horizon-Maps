@@ -65,6 +65,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Cities with lots of 3D landmarks run smoother: small, far-off landmarks are drawn more lightly, and new ones arriving no longer hold up the map
 - Smoother moving round cities: roads and parks are read in the background, instead of stopping the map every second or two to ask for them
 - Frame rate on Auto: fast phones now draw up to 60 frames a second, stepping down if they get warm or can't keep up
+- Landmarks load sooner: nearest first, about three times faster to download, and the ones around you start as soon as the app opens
+- Shop, fuel and landmark icons show sooner in cities: the map no longer starts its drawing again each time new 3D buildings come in
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

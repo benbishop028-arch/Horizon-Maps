@@ -75,21 +75,26 @@ object MapExtras {
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
     }
 
+    /** What each kind of place covers (OpenMapTiles' classes); anything else is "other". */
+    internal val POI_KINDS = listOf(
+        "food" to listOf("restaurant", "fast_food", "cafe", "bar", "beer", "ice_cream", "bakery", "alcohol_shop", "food_court", "pub"),
+        "shop" to listOf("shop", "grocery", "clothing_store", "convenience", "supermarket", "hairdresser", "laundry", "jewelry", "florist", "furniture", "gift", "books", "shoes", "mobile_phone", "hardware", "electronics", "bag", "pet", "toys", "doityourself", "garden_centre", "optician", "stationery", "butcher", "bank", "atm", "post"),
+        "park" to listOf("park", "garden", "playground", "pitch", "golf", "zoo", "campsite", "dog_park", "nature_reserve", "picnic_site"),
+        "health" to listOf("hospital", "doctors", "dentist", "pharmacy", "veterinary", "clinic"),
+        "edu" to listOf("school", "college", "university", "kindergarten", "library"),
+        "travel" to listOf("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi"),
+        "fun" to listOf("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports"),
+    )
+    private val POI_OTHER = listOf("place_of_worship", "police", "fire_station", "toilets", "town_hall", "information", "office", "cemetery", "x")
+    /** The names of all of [poiIcon]'s pictures for one look, to make before the map asks. */
+    fun poiIconNames(dark: Boolean): List<String> { val d = if (dark) "d" else "l"
+        return POI_KINDS.flatMap { (k, l) -> l.map { "hzp|$d|$k|$it" } } + POI_OTHER.map { "hzp|$d|other|$it" } }
+
     fun restylePoi(l: JSONObject, dark: Boolean) {
         val lay = l.optJSONObject("layout") ?: return
         if (lay.opt("icon-image") == null) return
         val cls = a("get", "class")
-        val cat = a("match", cls,
-            a("restaurant", "fast_food", "cafe", "bar", "beer", "ice_cream", "bakery", "alcohol_shop", "food_court", "pub"), "food",
-            a("shop", "grocery", "clothing_store", "convenience", "supermarket", "hairdresser", "laundry", "jewelry", "florist", "furniture", "gift",
-                "books", "shoes", "mobile_phone", "hardware", "electronics", "bag", "pet", "toys", "doityourself", "garden_centre", "optician", "stationery",
-                "butcher", "bank", "atm", "post"), "shop",
-            a("park", "garden", "playground", "pitch", "golf", "zoo", "campsite", "dog_park", "nature_reserve", "picnic_site"), "park",
-            a("hospital", "doctors", "dentist", "pharmacy", "veterinary", "clinic"), "health",
-            a("school", "college", "university", "kindergarten", "library"), "edu",
-            a("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi"), "travel",
-            a("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports"), "fun",
-            "other")
+        val cat = JSONArray().put("match").put(cls).also { m -> for ((k, l) in POI_KINDS) m.put(JSONArray(l)).put(k) }.put("other")
         lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", a("coalesce", a("get", "class"), "x")))
         lay.put("text-anchor", "top").put("text-offset", a(0, 0.95)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
         val col = if (dark) a("match", cat, "food", "#E2B04A", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")

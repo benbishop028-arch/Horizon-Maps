@@ -495,6 +495,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     }
 
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmark-loader").apply { priority = Thread.NORM_PRIORITY - 1 } }
+    private val lineWork = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmark-lines").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     // (the trees have their own: queued behind landmark downloads they took a long time to appear)
     private val treeWork = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "trees").apply { priority = Thread.NORM_PRIORITY - 1 } }
     private var assets: AssetManager? = null
@@ -537,8 +538,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** After downloads: looks again once for a whole burst of them (once for each file was a lot of work in a big city). */
     private fun ensureSoon() {
         if (!soonWaiting.compareAndSet(false, true)) return
-        retry.postDelayed({ soonWaiting.set(false); cam?.let { c -> ensureNear(c.lat, c.lon, c.zoom, true) } }, 600L)
+        retry.postDelayed({ soonWaiting.set(false); cam?.let { c -> ensureNear(c.lat, c.lon, c.zoom, true) } }, 200L)
     }
+    private val loadRun = java.util.concurrent.atomic.AtomicInteger()
     private fun ensureNear(lat: Double, lon: Double, zoom: Double, force: Boolean = false) {
         // (nothing is downloaded or read while landmarks are switched off)
         if (zoom < 12.0 || models.isEmpty() || !MapLibreEngine.showLandmarks) return
@@ -554,8 +556,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (!force && LandmarkIndex.metres(lat, lon, lastEnsureLat, lastEnsureLon) < 300.0 && LandmarkIndex.metres(aLat, aLon, lastAheadLat, lastAheadLon) < 300.0) return
         lastEnsureLat = lat; lastEnsureLon = lon; lastAheadLat = aLat; lastAheadLon = aLon
         LandmarkStore.nearTiles(context, lat, lon)   // (asks the library about this area; returns at once)
+        val run = loadRun.incrementAndGet()
         loader.execute {
             val am = assets ?: return@execute
+            // (the map has moved on since: the newer look does it all, for where it is now)
+            fun stale() = run != loadRun.get()
+            if (stale()) return@execute
+            val batch = LandmarkStore.batch()
             val inReach = ArrayList<Pair<Double, Model>>()
             for (m in models) {
                 val d0 = LandmarkIndex.metres(lat, lon, m.lat, m.lon)
@@ -573,20 +580,21 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             for (m in models) if (m.data != null && !m.evict && m !in fullSet) { m.evict = true; requestRender() }
             fun ready(m: Model): Boolean {
                 if (!m.remote || LandmarkStore.isCached(context, m.id)) return true
-                if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id) { ok -> m.asked = false; if (ok) { MapLibreEngine.libraryChanged(); ensureSoon() } } }
+                if (!m.asked) { m.asked = true; LandmarkStore.fetchModel(context, m.id, batch) { ok -> m.asked = false; if (ok) { MapLibreEngine.libraryChanged(); ensureSoon() } } }
                 return false
             }
-            for ((_, m) in inReach) if (m in fullSet && (m.data == null || m.evict) && ready(m)) readInto(m, am, true)
+            for ((_, m) in inReach) { if (stale()) return@execute; if (m in fullSet && (m.data == null || m.evict) && ready(m)) readInto(m, am, true) }
             // then light copies of the rest in reach, nearest first
             var nFar = models.count { it.far != null && !it.evictFar }
             fun farReady(m: Model): Boolean {
                 if (m.farFailed || LandmarkStore.isCached(context, m.id + ".far")) return true
-                if (!m.farAsked) { m.farAsked = true; LandmarkStore.fetchModel(context, m.id + ".far") { ok -> m.farAsked = false; if (!ok) m.farFailed = true else MapLibreEngine.libraryChanged()
+                if (!m.farAsked) { m.farAsked = true; LandmarkStore.fetchModel(context, m.id + ".far", batch) { ok -> m.farAsked = false; if (!ok) m.farFailed = true else MapLibreEngine.libraryChanged()
                     ensureSoon() } }
                 return false
             }
             for ((d, m) in inReach) {
                 if (nFar >= MAX_FAR || d > reachM) break
+                if (stale()) return@execute
                 if (m in fullSet || m.far != null || (m.data != null && !m.evict)) continue
                 if (!farReady(m)) continue
                 if ((m.farFailed && !ready(m))) continue
@@ -621,8 +629,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 m.count = n; m.evictAt = 0L; m.evict = false; m.data = buf
                 requestRender()
                 // (its crease lines after it shows: working them out takes a moment on a slow unit)
-                val (lb, lc) = try { creases(bb, n, m.q) } catch (e: Throwable) { Pair(null, 0) }
-                if (m.data === buf && !m.evict) { m.lineCount = lc; m.lines = lb }
+                // (and on a thread of their own: the next landmark waited for them)
+                val mq = m.q
+                lineWork.execute { if (m.data === buf && !m.evict) {
+                    val (lb, lc) = try { creases(bb, n, mq) } catch (e: Throwable) { Pair(null, 0) }
+                    if (m.data === buf && !m.evict) { m.lineCount = lc; m.lines = lb; requestRender() }
+                } }
             } else if (ready != null) {
                 val buf = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder())
                 buf.put(raw, 12, n * 12); buf.position(0)

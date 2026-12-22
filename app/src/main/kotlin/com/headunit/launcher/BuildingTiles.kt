@@ -106,6 +106,9 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     /** Whether a landmark's model stands there (set by the 3D layer): until it does, the ordinary building stays, or its plot stood empty. */
     @Volatile var stands: (LandmarkIndex.Entry) -> Boolean = { true }
 
+    /** No buildings are wanted where the map is now (too far out). */
+    val idle: Boolean get() = wanted?.isEmpty() != false
+
     /** New landmarks were listed or arrived: tiles holding one are made again without its own block. */
     fun landmarksChanged() { work.execute { for (t in tiles.values) if (t.built && !t.dead && sigFor(t) != t.lmSig) make(t) } }
 
@@ -336,8 +339,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             val out = ByteArrayOutputStream(maxOf(c.contentLength, 16384))
             val buf = ByteArray(16384); var total = 0
             c.inputStream.use { i -> while (true) { val n = i.read(buf); if (n < 0) break; total += n; if (total > 6 * 1024 * 1024) throw java.io.IOException("too big"); out.write(buf, 0, n) } }
-            return out.toByteArray()
-        } finally { c.disconnect() }
+            return out.toByteArray()   // (the connection is left open for the next tile)
+        } catch (e: Throwable) { c.disconnect(); throw e }
     }
 
     /** At most [MAX_FILES] tiles kept on the unit (about 100 MB at most; the oldest-used go first). */
