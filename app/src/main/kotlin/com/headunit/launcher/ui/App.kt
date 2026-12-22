@@ -49,6 +49,7 @@ import com.headunit.launcher.MapBinding
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
+import com.headunit.launcher.arrowPercent
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.mapWeather
 import com.headunit.launcher.locatorSpec
@@ -239,18 +240,23 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(altColour) { map.setAltColour(altColour) }
     val routeColour = prefs.s(PreferenceKeys.ROUTE_COLOUR, "")
     LaunchedEffect(routeColour) { map.setRouteColour() }
-    val arrowPct = prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT
-    // the old second slider (Screen & sizes > Navigation arrow size) multiplied this one: it's folded into Arrow size once (also
-    // after restoring an older backup), so the arrow stays the same size, and the car screen's arrow is evened back out
+    // the old second slider (Screen & sizes > Navigation arrow size) multiplied Arrow size: it's folded into it once (also after
+    // restoring an older backup), so the arrow stays the same size, and the car screen's arrow is evened back out. A size from before
+    // 100% meant the bigger arrow is carried over the same way
     val oldMainArrow = prefs.i(PreferenceKeys.MAIN_ARROW_SIZE, 100).coerceIn(60, 180)
-    LaunchedEffect(oldMainArrow) {
+    val oldArrow = prefs.s(PreferenceKeys.ARROW_PERCENT, "")
+    val arrowPct = prefs.arrowPercent() * oldMainArrow / 100
+    LaunchedEffect(oldMainArrow, oldArrow) {
         if (oldMainArrow != 100) {
-            prefs.put(PreferenceKeys.ARROW_PERCENT, (arrowPct * oldMainArrow / 100).coerceIn(60, 500).toString())
             prefs.put(PreferenceKeys.CAR_ARROW_SIZE, (prefs.i(PreferenceKeys.CAR_ARROW_SIZE, 100) * 100 / oldMainArrow).coerceIn(30, 180))
-            prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
-        }
+            // (with no size of its own chosen, it was a share of the usual size then, 180 of today's 250)
+            val base = if (oldArrow.isNotBlank() || prefs.s(PreferenceKeys.ARROW_SIZE, "").isNotBlank()) prefs.arrowPercent() else 72
+            prefs.put(PreferenceKeys.ARROW_SIZE, (base * oldMainArrow / 100).coerceIn(25, 200))
+        } else if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_SIZE, prefs.arrowPercent())
+        if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_PERCENT, "")
+        if (oldMainArrow != 100) prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
     }
-    LaunchedEffect(arrowPct, oldMainArrow) { map.setArrowScale(arrowPct / 100f * oldMainArrow / 100f) }
+    LaunchedEffect(arrowPct) { map.setArrowScale(arrowPct / 100f * com.headunit.launcher.ARROW_FULL) }
     val carModel = prefs.s(PreferenceKeys.CAR_MODEL, "saloon")
     LaunchedEffect(carModel) { map.setCarModel(carModel) }
     val trafficGreen = prefs.b(PreferenceKeys.TRAFFIC_GREEN, false)

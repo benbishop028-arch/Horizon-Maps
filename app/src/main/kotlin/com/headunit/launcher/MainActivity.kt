@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
         if (tok.isNotEmpty()) try { com.mapbox.common.MapboxOptions.accessToken = tok } catch (e: Throwable) { }
         // (this one draws nothing itself: its scale is fixed, as the route's width is worked out from it. Settings' Map sharpness is the
         // visible map's, in MapLibreEngine)
-        map = MapBinding(this, true, 0.8f).also { it.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f) }
+        map = MapBinding(this, true, 0.8f).also { it.setArrowScale(prefs.arrowScale()) }
         lifecycle.addObserver(map)
         // open where you were last time (the GPS takes over as soon as it answers)
         try {

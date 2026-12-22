@@ -37,6 +37,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Data and credits: Settings › About now has a Data and credits page listing where the map, satellite photos, postcodes and offline search come from, with their licences. Tap a source to read its licence.
 - New report icons: clearer pictures with a cleaner finish, on the map and in the report menu
 - Compass button: with no route, one tap turns the map the way you're facing, even standing still, and another puts north at the top
+- Bigger arrow: your arrow starts out larger, and that size is now 100% in Settings. A size you chose yourself stays as it was
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

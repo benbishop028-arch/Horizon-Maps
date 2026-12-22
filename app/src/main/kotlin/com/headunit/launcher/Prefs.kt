@@ -98,10 +98,11 @@ internal object PreferenceKeys {
     const val METOFFICE_KEY = "metofficekey"
     const val MAPBOX_AUTO_NETWORK = "mbautonet"
     const val MAPBOX_LOGO = "mblogo"
+    /** The arrow's size as it used to be kept (its usual size was 180, then the owner's choice of 250 became the new 100%): only read to
+     *  carry an older choice over to [ARROW_SIZE], see [arrowPercent]. */
     const val ARROW_PERCENT = "arrowpct"
-    /** The arrow's size when it hasn't been changed, in percent: 180 (it was 240, which looked too big on a fresh install, on head
-     *  units and phones, and on Android Auto, whose arrow is worked out from it). */
-    const val ARROW_PERCENT_DEFAULT = 180
+    /** Settings › Your arrow › Arrow size, in percent of its usual size. */
+    const val ARROW_SIZE = "arrowsize2"
     const val SPEED_SIZE = "speedsize"
     const val THEME = "theme"
     const val NIGHT_FROM = "nightfrom"
@@ -796,15 +797,26 @@ fun Prefs.locatorSpec(): Pair<String, String> {
 
 /** Android Auto: how much smaller the arrow goes on a small screen, 1 on a big one (#367). Set by CarNav when the screen size is known. */
 @Volatile var carScreenFit: Float = 1f
+/** How big the map draws the arrow at 100% ([MapBinding.setArrowScale]). */
+const val ARROW_FULL = 2.5f
+
+/** The arrow's size in percent (100 the usual one). A size chosen before 100% meant the bigger arrow stays as big as it was. */
+fun Prefs.arrowPercent(): Int =
+    arrowPercentOf(s(PreferenceKeys.ARROW_PERCENT, "").toIntOrNull(), i(PreferenceKeys.ARROW_SIZE, 100))
+
+internal fun arrowPercentOf(old: Int?, now: Int): Int = (old?.let { Math.round(it / ARROW_FULL) } ?: now).coerceIn(25, 200)
+
+/** The arrow's size as the map takes it. */
+fun Prefs.arrowScale(): Float = arrowPercent() / 100f * ARROW_FULL
+
 
 /**
  * The arrow's size on the Android Auto map: the app's arrow size, normalised for the smaller car surface (so the main app's
  * default doesn't make an enormous arrow there), times the car screen's own "Navigation arrow size".
  */
 fun Prefs.carArrowScale(): Float =
-    carScreenFit * ((s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f).coerceIn(0.6f, 5f) * 0.9f * (i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180) / 100f)
+    carScreenFit * arrowScale() * 0.9f * (i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180) / 100f)
 
-/** Settings > Map > Map detail: "full", "lite" or "lightest" (the old "Light map" switch counts as lite). */
 /** Settings › Performance › Map sharpness, in percent: how many of the screen's pixels the map is really drawn at (full on a strong device). */
 fun Prefs.mapSharpness(): Int = (s(PreferenceKeys.MAP_RESOLUTION, "").toIntOrNull() ?: if (DeviceClass.strong()) 100 else 80).coerceIn(50, 100)
 

@@ -71,6 +71,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.headunit.launcher.KEEP_LEFT
 import com.headunit.launcher.MapBinding
 import com.headunit.launcher.MapboxRest
+import com.headunit.launcher.arrowScale
 import com.headunit.launcher.carArrowScale
 import com.headunit.launcher.carScreenFit
 import com.headunit.launcher.locatorSpec
@@ -393,7 +394,7 @@ class CarNavSession : Session() {
         val app = carContext.applicationContext
         val prefs = Prefs(app)
         map.setTheme("immersive")
-        map.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f)
+        map.setArrowScale(prefs.arrowScale())
         // the same map look and locator as on the phone, your own picture included (it's read from the same app's files; with
         // none saved the map falls back to the 3D arrow by itself)
         val (loc, locCol) = prefs.locatorSpec()
