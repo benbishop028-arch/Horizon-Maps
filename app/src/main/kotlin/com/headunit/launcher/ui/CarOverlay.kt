@@ -640,11 +640,14 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         }) }
                 }
                 // the next services: a card of its own under the turn card again, not joined to it (not on a tile: no room)
-                // ...and car parks near the end, a card of their own too, as they were before they joined the turn card
-                if (!tile && !tripCol && !tight) CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ServicesCard(engine); ParkingCard(engine) }
-                }
+                if (!tile && !tripCol && !tight) CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { ServicesCard(engine) }
               }
+                // car parks near the end: as many as there is room for down to the trip card (they ran under it, or all went, on a short car
+                // screen, Dotancom #618). Outside the part measured above, so showing them can't make the cards change size
+                if (!tile && !tripCol && engine.parkingNear.isNotEmpty()) {
+                    val rows = ((optionalRoom.value / cardScale - 50f) / 48f).toInt()
+                    if (rows >= 1) CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { ParkingCard(engine, rows = rows) }
+                }
                 // Speed position "Under the turn card": in the left-hand column the app's own cards already keep clear
                 if (speedUnderTurn) Box(Modifier.onSizeChanged { speedUnderH = it.height }) {
                     CompositionLocalProvider(LocalDensity provides Density(dens.density * speedScale, dens.fontScale)) { ImmSpeed(engine) }

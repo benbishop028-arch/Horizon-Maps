@@ -363,9 +363,10 @@ fun ServicesCard(engine: NavEngine, modifier: Modifier = Modifier) {
 }
 
 /** About a mile from the end: car parks close to your destination, with how far each is to walk. Tap one to drive there instead. */
+/** [rows]: at most this many of the car parks (the nearest first), where the screen has no room for them all. */
 @Composable
-fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier) {
-    val list = engine.parkingNear
+fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier, rows: Int = 9) {
+    val list = engine.parkingNear.let { if (it.size > rows) it.take(rows) else it }
     if (list.isEmpty()) return
     val c = LocalVw.current
     val shape = Look.card(20.dp)
