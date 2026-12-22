@@ -583,11 +583,22 @@ object MapLibreEngine {
     /** For each map style in use (the phone's and the car's), whether its standard lanes are showing. */
     private val stdLanes = java.util.WeakHashMap<Style, Boolean>()
 
+    /** The lane data each map style in use was last given. Main thread. */
+    private val lanesIn = java.util.WeakHashMap<Style, String>()
+    private fun giveLanes(st: Style, data: String) {
+        val src = st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE) ?: return
+        src.setGeoJson(data); lanesIn[st] = data
+    }
+
     /** The standard lanes shown only where the real ones aren't here (yet). The map is only touched when that changes. Main thread. */
     private fun standardLanes(map: MapLibreMap, lat: Double, lon: Double, zoom: Double) {
         if (zoom < 14.5) return
         val st = map.style ?: return
-        val on = !LaneLines.covers(lat, lon)
+        // (the newest lanes given to this map if it hasn't got them: they go to the map that asked, and one set up while they were on
+        // their way, or the car's beside the phone's, was left with none)
+        val d = LaneLines.data
+        if (d != null && lanesIn[st] !== d) giveLanes(st, d)
+        val on = lanesIn[st] == null || !LaneLines.covers(lat, lon)
         if ((stdLanes[st] ?: true) == on) return
         stdLanes[st] = on
         try { for (l in st.layers) if (l.id.startsWith(LaneShapes.STANDARD)) l.setProperties(PropertyFactory.visibility(if (on) "visible" else "none")) } catch (e: Throwable) { }
@@ -891,7 +902,7 @@ object MapLibreEngine {
                 } catch (e: Throwable) { lastStatus += "; traffic failed: ${e.javaClass.simpleName}" }
                 // (the lanes already fetched, on a new style: handed over here rather than written into the style, as the map reads them
                 // in the background and a big city's lanes would have been read on the main thread)
-                try { LaneLines.data?.let { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
+                try { LaneLines.data?.let { giveLanes(st, it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
                 // (whether the map took all the lane layers: one it can't read is left out without a word)
                 try { lastStatus += "; lane layers ${st.layers.count { it.id.startsWith("lanes-") }} of 12" } catch (e: Throwable) { }
                 // your 3D car or arrow: a layer of its own at the very top, so it's over the route, its turn arrows and the labels
@@ -1017,7 +1028,11 @@ object MapLibreEngine {
                 // the lane markings: got ready round the map from zoom 13 as it moves (often from the device's own copy), handed to the map
                 // as each part is ready
                 val lanesReady = { data: String ->
-                    main.post { map.getStyle { st -> try { st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE)?.setGeoJson(data) } catch (e: Throwable) { lastStatus = "lanes: ${e.javaClass.simpleName}" } } }
+                    main.post { map.getStyle { st -> try {
+                        if (lanesIn[st] !== data) giveLanes(st, data)
+                        // (and the standard ones hidden at once, not at the next movement)
+                        map.cameraPosition.let { cp -> cp.target?.let { standardLanes(map, it.latitude, it.longitude, cp.zoom) } }
+                    } catch (e: Throwable) { lastStatus = "lanes: ${e.javaClass.simpleName}" } } }
                     Unit
                 }
                 val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t ->

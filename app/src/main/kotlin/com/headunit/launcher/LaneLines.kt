@@ -44,7 +44,7 @@ object LaneLines {
     private fun sq(lat: Double, lon: Double) = intArrayOf(Math.floor(lat / SQ_LAT).toInt(), Math.floor(lon / SQ_LON).toInt())
     private fun name(a: Int, b: Int) = "${a}_$b"
     // (a new folder name whenever saved lanes from an older version can't be trusted: the first lane version saved empty squares)
-    private const val DIR = "lanes6"
+    private const val DIR = "lanes7"
     private fun file(ctx: Context, n: String) = java.io.File(java.io.File(ctx.cacheDir, DIR), "$n.txt")
     @Volatile private var oldGone = false
 
@@ -77,12 +77,18 @@ object LaneLines {
         }
     }
 
-    /** Whether the real lanes round a place are here (the map's standard ones are then hidden, see [LaneShapes.standardLayers]). */
+    /**
+     * Whether the real lanes of the big roads round a place are here (the map's standard ones are then hidden, see
+     * [LaneShapes.standardLayers]). A square with no motorway or dual carriageway in it doesn't count: if the map does have one there,
+     * its standard lanes are better than none.
+     */
     fun covers(lat: Double, lon: Double): Boolean {
         if (data == null) return false
-        val s = sq(lat, lon)
-        return synchronized(squares) { squares.containsKey(name(s[0], s[1])) }
+        val s = sq(lat, lon); val n = name(s[0], s[1])
+        synchronized(squares) { return bigRoads[n] ?: (squares[n] ?: return false).any { it.highway.startsWith("motorway") || it.highway.startsWith("trunk") }.also { if (bigRoads.size > 200) bigRoads.clear(); bigRoads[n] = it } }
     }
+    /** What [covers] worked out for each square (asked on every map movement). Cleared for a square when its roads change. */
+    private val bigRoads = HashMap<String, Boolean>()
 
     /** The lanes' painted arrows at a place, from the roads already fetched (see [LaneShapes.turnsAt]); null when not known (yet). Not for the main thread. */
     fun turnsAt(lat: Double, lon: Double, heading: Double): List<List<String>>? {
@@ -107,13 +113,13 @@ object LaneLines {
         val names = need.map { name(it[0], it[1]) }
         fun has(n: String) = synchronized(squares) { squares.containsKey(n) }
         // (the older version's saved lanes, once)
-        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2", "lanes3", "lanes4", "lanes5")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
+        if (!oldGone) { oldGone = true; try { for (old in arrayOf("lanes", "lanes2", "lanes3", "lanes4", "lanes5", "lanes6")) java.io.File(ctx.cacheDir, old).deleteRecursively() } catch (e: Exception) { } }
         // from the device's own copy first
         var fromDisk = 0
         for (n in names) if (!has(n)) {
             val f = file(ctx, n)
             if (f.exists() && System.currentTimeMillis() - f.lastModified() < KEEP_MS) {
-                try { val w = LaneShapes.load(f.readText()); synchronized(squares) { squares[n] = w }; fromDisk++ } catch (e: Exception) { }
+                try { val w = LaneShapes.load(f.readText()); synchronized(squares) { squares[n] = w; bigRoads.remove(n) }; fromDisk++ } catch (e: Exception) { }
             }
         }
         // the area the map is given lanes for: about 1.3 km round the middle, and (tilted) as much again about 2.4 km ahead. (All the
@@ -168,7 +174,7 @@ object LaneLines {
                 failures++
                 val wait = 30_000L * Math.min(failures, 3)
                 nextTry = android.os.SystemClock.elapsedRealtime() + wait
-                note = "lanes: not loaded (${(e.message ?: e.javaClass.simpleName).take(200)}); trying again in ${wait / 1000} s"
+                note = "lanes: not loaded from $from (${(e.message ?: e.javaClass.simpleName).take(200)}); trying again in ${wait / 1000} s"
                 // (tried again by itself, even if the map doesn't move)
                 retry.postDelayed({ lastSquare = ""; want(ctx, lat, lon, 15.0, false, onReady, Math.max(dir, 0) * 45.0, if (dir >= 0) 60.0 else 0.0) }, wait + 500L)
                 return
@@ -192,7 +198,7 @@ object LaneLines {
         val now = g.map { name(it[0], it[1]) }.toHashSet()
         java.io.File(ctx.cacheDir, DIR).mkdirs()
         for ((k, list) in by) {
-            if (k in now) synchronized(squares) { squares[k] = list }
+            if (k in now) synchronized(squares) { squares[k] = list; bigRoads.remove(k) }
             try { file(ctx, k).writeText(LaneShapes.save(list)) } catch (e: Exception) { }
         }
     }
@@ -207,8 +213,8 @@ object LaneLines {
             // (only the squares it has nothing for are asked elsewhere)
             g = g.filter { val b = LaneFiles.blockOf(it); (b[0] to b[1]) !in got.second }
             if (g.isEmpty()) return
-        } catch (e: Exception) { }
-        from = "Overpass"
+            from = "Overpass (not in Horizon's files)"
+        } catch (e: Exception) { from = "Overpass (Horizon's files: ${Overpass.brief(e)})" }
         val s = g.minOf { it[0] } * SQ_LAT; val w = g.minOf { it[1] } * SQ_LON
         val n = (g.maxOf { it[0] } + 1) * SQ_LAT; val e = (g.maxOf { it[1] } + 1) * SQ_LON
         val bb = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
@@ -237,8 +243,10 @@ object LaneLines {
         }
         java.io.File(ctx.cacheDir, DIR).mkdirs()
         for ((k, list) in by) {
-            synchronized(squares) { squares[k] = list }
-            try { file(ctx, k).writeText(LaneShapes.save(list)) } catch (e: Exception) { }
+            synchronized(squares) { squares[k] = list; bigRoads.remove(k) }
+            // (an empty square isn't saved: some free servers answer "nothing here" for places they simply don't have, and that then hid
+            // the lanes there for 30 days)
+            if (list.isNotEmpty()) try { file(ctx, k).writeText(LaneShapes.save(list)) } catch (e: Exception) { }
         }
     }
 }
