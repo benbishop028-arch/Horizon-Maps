@@ -1007,10 +1007,10 @@ fun TomTomKeyDialog(prefs: com.headunit.launcher.Prefs, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp)
             .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            LookDialogTitle(L.t("Add your TomTom key"), Icons.Rounded.Map, tint = c.accent)
-            Text(L.t("Online routes need your free TomTom key. Until then, routes come from your downloaded pack."), color = c.text, fontSize = 15.sp)
+            LookDialogTitle(L.t("Add your API key"), Icons.Rounded.Map, tint = c.accent)
+            Text(L.t("Online routes need your API key. Until then, routes come from your downloaded pack."), color = c.text, fontSize = 15.sp)
             Text(L.t("1. Go to developer.tomtom.com and sign up or log in\n2. Open your Dashboard (Keys) and copy your API key\n3. Paste it here"), color = c.sub, fontSize = 13.sp)
-            SField(k, { k = it }, placeholder = L.t("TomTom API key"), width = 500.dp, fill = true)
+            SField(k, { k = it }, placeholder = L.t("API key"), width = 500.dp, fill = true)
             LookDialogButtons(L.t("Save"), { prefs.setApiKey(k.trim()); onClose() }, enabled = k.isNotBlank(), others = listOf(L.t("Later") to onClose))
         }
     }

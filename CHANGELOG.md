@@ -67,7 +67,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Frame rate on Auto: fast phones now draw up to 60 frames a second, stepping down if they get warm or can't keep up
 - Landmarks load sooner: nearest first, about three times faster to download, and the ones around you start as soon as the app opens
 - Shop, fuel and landmark icons show sooner in cities: the map no longer starts its drawing again each time new 3D buildings come in
-- Simpler settings: the speed limit source always picks the best one by itself, so its setting is gone, and the key in Settings is now just called API key
+- Simpler settings: the speed limit source always picks the best one by itself, so its setting is gone, and the key in Settings and in the first-time setup and pop-up is now just called API key
 - No more Mapbox leftovers: the last mentions of Mapbox are gone from the settings and the problem report, and an old Mapbox key or saved Mapbox map still on your device is cleared away after the update
 
 ### Fixed

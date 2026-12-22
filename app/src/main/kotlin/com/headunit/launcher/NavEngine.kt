@@ -3526,7 +3526,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // the free version on Play plans routes from the downloaded country pack (no route service): say what's needed
                     if (Plus.free && !haveOffline) throw IllegalStateException(L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus"))
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
-                    if (!hasOnline && !haveOffline && !Plus.offered) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your free TomTom key")) }
+                    if (!hasOnline && !haveOffline && !Plus.offered) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your API key")) }
                     if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia()) }
                     else try { netRoutes(from, target, true, departMs, routeVia(), simple = true) }
                     catch (e: Exception) {

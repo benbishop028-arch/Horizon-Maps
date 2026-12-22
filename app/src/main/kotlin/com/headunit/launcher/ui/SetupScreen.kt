@@ -70,7 +70,7 @@ private class SetupStep(val title: String, val sub: String, val icon: ImageVecto
 
 private val setupSteps = listOf(
     SetupStep(L.t("Welcome to Horizon Nav"), L.t("A few quick steps and you're ready to drive"), Icons.Rounded.Navigation),
-    SetupStep(L.t("Your TomTom key"), L.t("For routes, search, live traffic and satellite"), Icons.Rounded.VpnKey),
+    SetupStep(L.t("Your API key"), L.t("For routes, search, live traffic and satellite"), Icons.Rounded.VpnKey),
     SetupStep(L.t("Home and work"), L.t("One tap to either from the map"), Icons.Rounded.Home),
     SetupStep(L.t("Offline pack"), L.t("Routes and search with no signal"), Icons.Rounded.CloudDownload),
     SetupStep(L.t("Permissions"), L.t("Your position and the guidance notification"), Icons.Rounded.Shield),
@@ -168,12 +168,12 @@ private fun WelcomeStep() {
 private fun KeyStep(prefs: Prefs, engine: NavEngine) {
     val c = LocalVw.current
     // (the GitHub version: the map is free, so only the TomTom key)
-    Text(L.t("Horizon Nav's map is free and needs no key. For online routes, the most accurate address search, live traffic and sharp satellite photos, add your own free TomTom key."), color = c.text, fontSize = 15.sp)
+    Text(L.t("Horizon Nav's map is free and needs no key. For online routes, the most accurate address search, live traffic and sharp satellite photos, add your own API key."), color = c.text, fontSize = 15.sp)
     Text(L.t("1. Go to developer.tomtom.com and sign up or log in\n2. Open your Dashboard (Keys) and copy your API key\n3. Paste it here"), color = c.sub, fontSize = 14.sp)
     var tk by remember { mutableStateOf(prefs.s(PreferenceKeys.API_KEY, "")) }
-    SField(tk, { tk = it; prefs.setApiKey(it) }, placeholder = L.t("TomTom API key"), width = 560.dp, fill = true)
+    SField(tk, { tk = it; prefs.setApiKey(it) }, placeholder = L.t("API key"), width = 560.dp, fill = true)
     if (tk.isBlank()) Text(L.t("Without it, routes come only from your downloaded offline pack, and search uses OpenStreetMap. You can add it later in Settings › Keys & accounts."), color = c.sub, fontSize = 13.sp)
-    else SetupPoint(L.t("TomTom key added: search uses TomTom"))
+    else SetupPoint(L.t("API key added"))
 }
 
 /** Horizon Maps on Play: Plus (opens the subscribe screen) or the free OpenStreetMap version (a country pack, next steps). */
