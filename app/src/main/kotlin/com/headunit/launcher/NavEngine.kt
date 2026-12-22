@@ -6100,7 +6100,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return smoothZ
     }
 
+    private var followedFix: Fix? = null
+    private var followedNav = false
+    /** The card along the bottom opened or folded: your arrow moves clear of it now, not at the next GPS fix. */
+    fun coverChanged() { val p = followedFix ?: return; if (following && !previewing) followCamera(p, followedNav) }
+
     private fun followCamera(p: Fix, navigating: Boolean) {
+        followedFix = p; followedNav = navigating
         val sp = p.speed
         val im = prefs.s(PreferenceKeys.MAP_THEME, "immersive") == "immersive"
         // Immersive shows more of the road ahead: the car sits lower on a steeper view

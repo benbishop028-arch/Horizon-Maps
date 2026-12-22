@@ -10,6 +10,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -207,6 +213,8 @@ internal fun DockSpeed(engine: NavEngine) {
     val col = speedTint(engine) ?: c.text
     // (Settings › Speed display › Big speed limit sign: the sign bigger and your speed smaller)
     val swap = lim != null && show && engine.prefs.b(PreferenceKeys.SPEED_SWAP, false)
+    // (your speed turned off: the sign on its own, with nothing behind it)
+    if (!show) { SpeedLimitSign(engine, 66.dp); return }
     if (LocalDockSpeed.current != 0) Row(Modifier.heightIn(min = 72.dp).dockCapsule().padding(start = 7.dp, end = if (show) 20.dp else 7.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (lim != null) SpeedLimitSign(engine, if (swap) 76.dp else 58.dp)
@@ -519,7 +527,20 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
     val cruising = engine.cruising
     // "saved" or "more": what's folded out over the button row
     var part by remember { mutableStateOf("") }
-    LaunchedEffect(cruising, engine.homeTucked) { if (cruising || engine.homeTucked) part = "" }
+    // (driving off, or moving the map, folds it)
+    LaunchedEffect(cruising, engine.homeTucked) { if (cruising || engine.homeTucked) { part = ""; open = false } }
+    // pulling the list of recent places down when it's already at its top folds the card, like a swipe down anywhere else on it
+    val pull = with(LocalDensity.current) { 36.dp.toPx() }
+    val folds = remember(pull) { object : NestedScrollConnection {
+        var pulled = 0f
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput) return Offset.Zero
+            pulled = if (consumed.y != 0f || available.y < 0f) 0f else pulled + available.y
+            if (pulled > pull) { pulled = 0f; engine.homeSheetOpen = false }
+            return Offset.Zero
+        }
+        override suspend fun onPreFling(available: Velocity): Velocity { pulled = 0f; return Velocity.Zero }
+    } }
     LaunchedEffect(Unit) { while (true) { engine.refreshSlotTimes(); delay(if (engine.fix == null) 5_000 else 60_000) } }
     Column(Modifier.fillMaxWidth().panel(12.dp, Look.CardShape, c.surface)
         .pointerInput(cruising) {
@@ -529,8 +550,12 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-        .padding(12.dp).animateContentSize()) {
+        // (no animateContentSize: the list slides open by itself, and with both the button row was cut off along the bottom meanwhile)
+        .padding(start = 12.dp, end = 12.dp, top = if (bar != null) 0.dp else 12.dp, bottom = 12.dp)) {
         if (bar != null) {
+            Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (part.isNotEmpty()) part = "" else if (!cruising) { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
+                Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.sub.copy(alpha = 0.5f)))
+            }
             if (engine.results.isNotEmpty()) Box(Modifier.heightIn(max = resultsMax).padding(bottom = 8.dp)) { ImmResults(engine, q, flat = true, onPicked = onPicked) }
             bar()
         }
@@ -540,7 +565,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         if (media) Box(gap) { DockInside { MediaBar() } }
         // (with the search bar at the top, the recent places drop down from it instead)
         if (bar != null) AnimatedVisibility(open && !cruising && part.isEmpty(), enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
-            Box(Modifier.padding(top = 6.dp)) { DockRecents(engine, screenH * 0.36f, onOffline) }
+            Box(Modifier.padding(top = 6.dp).nestedScroll(folds)) { DockRecents(engine, screenH * 0.36f, onOffline) }
         }
         val home = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val work = engine.prefs.b(PreferenceKeys.WORK_BTN, true)
         if (home || work) Row(gap.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {

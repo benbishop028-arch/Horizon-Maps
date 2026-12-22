@@ -63,7 +63,11 @@ object MapExtras {
         val park = a("==", cls, "parking")
         val fuel = a("==", a("get", "subclass"), "fuel")
         val ev = a("==", a("get", "subclass"), "charging_station")
-        val named = a("any", a("has", "name"), if (allParks) park else false, if (allFuel) fuel else false, if (allEv) ev else false)
+        // (car parks only with a name, and not one that says it's private: the map's data doesn't say who may use one, and the ones with
+        // no name are nearly all residents' courts and works yards, dozens to a housing estate)
+        val nm = a("downcase", a("coalesce", a("get", "name"), ""))
+        val shut = JSONArray().put("any").also { o -> for (w in PublicParking.PRIVATE_WORDS) o.put(a("in", w, nm)) }
+        val named = a("any", a("all", a("has", "name"), a("!", a("all", park, shut))), if (allFuel) fuel else false, if (allEv) ev else false)
         val z = a("zoom")
         val when0 = a("case", park, a(">=", z, if (allParks) 15 else 16),
             fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), a(">=", z, 15))

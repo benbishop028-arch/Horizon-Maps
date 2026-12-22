@@ -407,6 +407,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         LaunchedEffect(narrow, tripPx, screenH, altSheet, altSheetPx) {
             val coverPx = if (altSheet) altSheetPx else tripPx
             engine.bottomCover = if (narrow && coverPx > 0) (with(dens) { coverPx.toDp() } / screenH).coerceIn(0f, 0.6f).toDouble() else 0.0
+            if (c.dock) engine.coverChanged()
         }
         // the routes are fitted into the map above the panel (again once the panel has its full height, as the routes fill it)
         LaunchedEffect(altSheet, altSheetPx, engine.liveAlts.size) {
@@ -497,6 +498,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             if (c.dock) {
                 val open = (if (narrow) engine.homeSheetOpen else landOpen) && !engine.homeTucked && engine.arrival == null && engine.here == null && engine.nearbyKind == null
                 ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, dock = if (searchAtBottom) 2 else 1,
+                    // (in the card along the bottom its handle, and a swipe, open and fold the recent places)
+                    showFold = !searchAtBottom,
                     onFocus = { f -> searchFocused = f; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
                     foldOpen = open, onFold = { engine.homeTucked = false; if (narrow) engine.homeSheetOpen = !open else landOpen = !open })
             } else
@@ -742,7 +745,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 items.add { DockButton(Icons.Rounded.Settings, L.t("Settings"), b) { sheet = false; onSettings() } }
             }
             if (reportOn) items.add { DockReport(quickReportOpen, b, onClick = doReport) }
-            // the demo drive's own buttons, in a second capsule beside the dock
+            // the demo drive's own buttons, in a second capsule above the dock (beside it only where there isn't the height)
             val demo = ArrayList<@Composable () -> Unit>()
             if (engine.simMode != 0) {
                 demo.add { Box(Modifier.size(b).clip(CircleShape).background(c.accent).pressClick { engine.cycleSimSpeed() }, contentAlignment = Alignment.Center) { Text("${engine.simMode}×", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) } }
@@ -752,8 +755,15 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val left = if (narrow && !walking) !dockSpeedLeft else mir
             val at = if (narrow && walking) (if (left) Alignment.CenterStart else Alignment.CenterEnd)
                 else if (narrow) (if (left) Alignment.BottomStart else Alignment.BottomEnd) else side(Alignment.TopEnd)
-            Row(Modifier.align(at).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (narrow && !walking && tripPx > 0) tripH + 10.dp else 16.dp)
-                .onGloballyPositioned { report(2, it.boundsInParent()); buttonsWPx = it.size.width; railHPx = it.size.height },
+            val stackH = (b + 10.dp) * (items.size + demo.size) + 42.dp
+            val stacked = demo.isNotEmpty() && if (narrow) walking || stackH <= with(dens) { (boxH - (turnBottomPx - boxTopPx).coerceAtLeast(0f) - tripPx).toDp() } - 20.dp
+                else stackH + 8.dp <= (if (hudOff || walking || speedTopPx <= 0) screenH else with(dens) { speedTopPx.toDp() })
+            val dockPlace = Modifier.align(at).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (narrow && !walking && tripPx > 0) tripH + 10.dp else 16.dp)
+                .onGloballyPositioned { report(2, it.boundsInParent()); buttonsWPx = it.size.width; railHPx = it.size.height }
+            if (stacked) Column(dockPlace, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                DockBar(items = demo)
+                DockBar(items = items)
+            } else Row(dockPlace,
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = if (narrow) Alignment.Bottom else Alignment.Top) {
                 val main: @Composable () -> Unit = { if (alone) { if (reportOn) DockReport(quickReportOpen, b + 10.dp, alone = true, onClick = doReport) } else DockBar(items = items) }
                 if (left) main()

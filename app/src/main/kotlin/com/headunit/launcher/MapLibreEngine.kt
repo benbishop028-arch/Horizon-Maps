@@ -94,8 +94,8 @@ object MapLibreEngine {
     @Volatile private var tiltMap: MapLibreMap? = null
 
     /**
-     * Settings › Places on the map: petrol stations and chargers (named or not) from zoom 13, and with Car parks every car park from
-     * zoom 15; off, only named ones close in. Applied to the map as it is.
+     * Settings › Places on the map: petrol stations and chargers (named or not) from zoom 13, and with Car parks the public car
+     * parks (see PublicParking) from zoom 15; off, only close in. Applied to the map as it is.
      */
     fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean) {
         if (park == MapExtras.parkingAll && fuel == MapExtras.fuelAll && ev == MapExtras.evAll) return

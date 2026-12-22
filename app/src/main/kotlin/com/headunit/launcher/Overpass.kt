@@ -671,7 +671,8 @@ object Overpass {
         "services" -> "[\"highway\"~\"^(services|rest_area)$\"]"
         // motorway service areas only, without rest areas and lay-bys (the Motorway services filter, #446)
         "services_mw" -> "[\"highway\"=\"services\"]"
-        else -> "[\"amenity\"=\"parking\"]"
+        // (only the ones anyone can use: see PublicParking)
+        else -> "[\"amenity\"=\"parking\"][\"access\"!~\"${PublicParking.SHUT}\"][\"parking\"!~\"${PublicParking.OWN}\"]"
     }
 
     fun kindLabel(kind: String): String = when (kind) {
@@ -682,7 +683,7 @@ object Overpass {
     /** kind: "fuel", "charging", "parking", "food", "coffee", "toilets" or "services". */
     fun nearby(kind: String, c: LL, radius: Int): List<Nearby> {
         val parts = filtersOf(kind).joinToString("") { f -> "node(around:$radius,${c.lat},${c.lon})$f;way(around:$radius,${c.lat},${c.lon})$f;" }
-        val q = "[out:json][timeout:20];($parts);out center tags 80;"
+        val q = "[out:json][timeout:20];($parts);out center tags ${if (kind == "parking") 300 else 80};"
         return parseNearby(run(q, 6000, 12000, 2), kind, c).sortedBy { it.dist }.take(40)
     }
 
@@ -721,6 +722,7 @@ object Overpass {
             val tags = e.optJSONObject("tags") ?: JSONObject()
             val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon"))
             else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
+            if (kind == "parking" && !PublicParking.isPublic { tags.optString(it) }) continue
             val label = kindLabel(kind)
             val name = tags.optString("name").ifBlank { tags.optString("brand") }.ifBlank { tags.optString("operator") }.ifBlank { label }
             val extra = ArrayList<String>()
