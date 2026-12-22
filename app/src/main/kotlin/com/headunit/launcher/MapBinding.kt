@@ -6647,6 +6647,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** A road line from Mapbox's road data: its points, its kind ("motorway", "primary", "street"...) and whether it's one-way. */
     class RoadPiece(val pts: List<Point>, val cls: String, val oneway: Boolean?, val name: String = "")
     @Volatile private var roadInfo: List<RoadPiece> = emptyList()
+    /** A road as the second map gives it: its kind, one-way along its line (1), against it (-1) or not (0), and its points (latitude, longitude). */
+    class MirrorRoad(val cls: String, val oneway: Int, val pts: DoubleArray)
 
     /**
      * The road at [p] running about the way [heading] goes (within 15 m), from the roads last read off the map: its kind and whether
@@ -6686,7 +6688,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * (as this map names them: "street", "primary", "primary_link"...) and its points (latitude, longitude pairs). The lamp posts
      * stand along them and turn their arms over them; the traffic lights turn to face along them. Main thread.
      */
-    fun roadsFromMirror(roads: List<Pair<String, DoubleArray>>, centre: LL, zoom: Double) {
+    fun roadsFromMirror(roads: List<MirrorRoad>, centre: LL, zoom: Double) {
+        // (zoomed out, only the big roads come: enough to know which kind of road you're on, but not to stand lamps along)
+        val close = zoom >= 13.8
         // (the roads turned into this map's points in the background, then the lamps placed: none of it on the main thread)
         try {
             lampExec.execute {
@@ -6694,12 +6698,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val lampClasses = setOf("primary", "secondary", "tertiary", "street", "street_limited", "primary_link", "secondary_link", "tertiary_link")
                 val cos = Math.max(0.2, Math.cos(Math.toRadians(centre.lat)))
                 val perCell = HashMap<Long, Int>()
-                for ((cls, g) in roads) {
+                val info = ArrayList<RoadPiece>(roads.size)
+                for (r in roads) {
+                    val cls = r.cls; val g = r.pts
                     if (g.size < 4) continue
                     val pts = ArrayList<Point>(g.size / 2)
                     var i = 0
                     while (i + 1 < g.size) { pts += Point.fromLngLat(g[i + 1], g[i]); i += 2 }
                     all += pts
+                    // (a road that is one-way against its line is turned round, so a one-way road always runs the way it is driven)
+                    info += RoadPiece(if (r.oneway < 0) pts.asReversed() else pts, cls, r.oneway != 0)
                     if (cls in lampClasses) streets += pts
                     // each side street counted once in every square it passes through
                     if (cls == "street" || cls == "street_limited") {
@@ -6709,6 +6717,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         for (k in seen) perCell[k] = (perCell[k] ?: 0) + 1
                     }
                 }
+                if (!close) { main0.post { if (!destroyed) { roadInfo = info; roadSegs = all; roadSegsAt = android.os.SystemClock.uptimeMillis() } }; return@execute }
                 val town = HashSet<Long>()
                 // (a neighbouring square's key is this one's plus or minus a row (1000003) and a column (1), west of Greenwich too)
                 for (k in perCell.keys) {
@@ -6720,6 +6729,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 main0.post {
                     if (destroyed) return@post
                     mirLampAt = centre; mirLampZoom = zoom
+                    // (the kind of each road too: without it the turn card never took the motorway colour, the zoom didn't follow the kind of
+                    // road, and the arrow wasn't kept on the road off a route)
+                    roadInfo = info
                     roadSegs = all; roadSegsAt = android.os.SystemClock.uptimeMillis()
                     lampRoadsNew = true
                     lampRoads = streets
@@ -7401,12 +7413,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val routeAt = ids.indexOfFirst { it.startsWith("dl-route") }
             // (each layer is written out once: this runs every few seconds while driving, on the main thread)
             val out = StringBuilder("["); val same = StringBuilder()
-            ids.forEachIndexed { i, id ->
-                if (!id.startsWith("dl-")) return@forEachIndexed
-                val v = st.getStyleLayerProperties(id).value ?: return@forEachIndexed
+            // (the white turn arrow is painted on the road: over the route line, but under every sign and picture. It came after them here,
+            // so a give way or stop sign at the junction was hidden under it)
+            for (i in mirrorOrder(ids.map { it.startsWith("dl-turn") }, st.styleLayers.map { it.type == "symbol" })) {
+                val id = ids[i]
+                if (!id.startsWith("dl-")) continue
+                val v = st.getStyleLayerProperties(id).value ?: continue
                 val j = org.json.JSONObject(v.toJson())
-                if (j.optString("source") in mirrorSkip || !j.has("source")) return@forEachIndexed
-                if (j.optString("type") !in setOf("symbol", "line", "fill", "circle", "fill-extrusion")) return@forEachIndexed
+                if (j.optString("source") in mirrorSkip || !j.has("source")) continue
+                if (j.optString("type") !in setOf("symbol", "line", "fill", "circle", "fill-extrusion")) continue
                 // (signs and icons go over the route, as they did on the Mapbox map, where they sat in its top slot: give way, stop and
                 // box junction signs showed under the route line here. Zebra crossings are painted on the road, so they stay under it)
                 val sign = j.optString("type") == "symbol" && id != "dl-zebra"
@@ -7552,3 +7567,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
 /** The fonts offered for the map's lettering: wider and heavier than Mapbox's narrow DIN Pro, all with the weights the map uses. */
 internal val MAP_FONTS = listOf("Roboto", "Open Sans", "Inter", "Lato", "Montserrat")
+
+/**
+ * The order the map's own layers go onto the visible map, as places in the list: as they are, but the turn arrow's ([turn]) moved to just
+ * before the first picture ([symbol]) that isn't the arrow's own, and lines and shapes before that picture too, so nothing painted on the
+ * road covers a sign.
+ */
+internal fun mirrorOrder(turn: List<Boolean>, symbol: List<Boolean>): List<Int> {
+    val all = turn.indices
+    return all.filter { !turn[it] && !symbol[it] } + all.filter { turn[it] } + all.filter { !turn[it] && symbol[it] }
+}

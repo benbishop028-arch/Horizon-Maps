@@ -503,33 +503,36 @@ object MapLibreEngine {
      */
     private fun sendRoads(map: MapLibreMap, nav: MapBinding) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
-        if (cp.zoom < 13.8) return
+        // (further out only the big roads, for the kind of road you're on: on a motorway the map is often zoomed out past the lamps)
+        if (cp.zoom < 12.8) return
+        val close = cp.zoom >= 13.8
         val now = android.os.SystemClock.elapsedRealtime()
         if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 20000L) return
         if (now - roadsSentWhen < 1200L) return
         val st = map.style ?: return
         val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
         val feats = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
-            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\",\"tertiary\",\"minor\",\"service\"],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
+            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\"" + (if (close) ",\"tertiary\",\"minor\",\"service\"" else "") + "],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
         roadsSentAt = doubleArrayOf(tg.latitude, tg.longitude); roadsSentWhen = now
         val lat0 = tg.latitude; val lon0 = tg.longitude
         val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
-        val out = ArrayList<Pair<String, DoubleArray>>()
-        fun add(cls: String, pts: List<org.maplibre.geojson.Point>) {
+        val out = ArrayList<MapBinding.MirrorRoad>()
+        fun add(cls: String, oneway: Int, pts: List<org.maplibre.geojson.Point>) {
             if (pts.size < 2) return
             if (pts.none { Math.abs(it.latitude() - lat0) < dLat && Math.abs(it.longitude() - lon0) < dLon }) return
             val a = DoubleArray(pts.size * 2)
             for ((i, q) in pts.withIndex()) { a[i * 2] = q.latitude(); a[i * 2 + 1] = q.longitude() }
-            out += cls to a
+            out += MapBinding.MirrorRoad(cls, oneway, a)
         }
         for (f in feats) {
             val c0 = try { f.getStringProperty("class") } catch (e: Throwable) { null } ?: continue
             val ramp = try { f.getNumberProperty("ramp")?.toInt() == 1 } catch (e: Throwable) { false }
+            val one = try { f.getNumberProperty("oneway")?.toInt() ?: 0 } catch (e: Throwable) { 0 }
             // (named as the Mapbox map names its roads)
-            val cls = when (c0) { "minor" -> "street"; "primary", "secondary", "tertiary" -> if (ramp) c0 + "_link" else c0; else -> c0 }
+            val cls = when (c0) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (ramp) c0 + "_link" else c0; else -> c0 }
             when (val g = f.geometry()) {
-                is org.maplibre.geojson.LineString -> add(cls, g.coordinates())
-                is org.maplibre.geojson.MultiLineString -> for (part in g.coordinates()) add(cls, part)
+                is org.maplibre.geojson.LineString -> add(cls, one, g.coordinates())
+                is org.maplibre.geojson.MultiLineString -> for (part in g.coordinates()) add(cls, one, part)
                 else -> { }
             }
             if (out.size > 3000) break

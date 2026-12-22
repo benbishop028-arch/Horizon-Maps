@@ -252,6 +252,16 @@ object PackRegions {
         return whole to null
     }
 
+    /** The country's two letters from OpenStreetMap's place lookup, asked with the position rounded to about a kilometre; null: not known. */
+    fun countryAt(lat: Double, lon: Double): String? {
+        val at = java.lang.String.format(java.util.Locale.ROOT, "lat=%.2f&lon=%.2f", lat, lon)
+        val c = URL("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&addressdetails=1&$at").openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 15000
+        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
+        val body = try { if (c.responseCode in 200..299) c.inputStream.bufferedReader().use { it.readText() } else return null } finally { c.disconnect() }
+        return org.json.JSONObject(body).optJSONObject("address")?.optString("country_code")?.uppercase()?.takeIf { it.length == 2 }
+    }
+
     private fun title(s: String) = s.split('-').joinToString(" ") { w -> if (w == "of" || w == "and") w else w.replaceFirstChar { it.uppercase() } }
 
     /** The area with this id; one that isn't in the list (built by hand) gets its id as its name. */

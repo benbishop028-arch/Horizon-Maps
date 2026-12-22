@@ -59,6 +59,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Moonlight, cloud and rain on the map: these settings now make a difference you can see. Moonlight lights up buildings and casts shadows, and dull weather softens the light
 - 3D settings on weaker devices: Shadows, Trees in parks, 3D landmarks and 3D street lamps now work when you turn them on
 - Settings that did nothing: Speed-limit sign size and the classic lane strip work on Android Auto again, and Route glow (it was called Route ribbon) shows whether it is really on
+- Give way and stop signs: they now show on top of the white turn arrow on your route instead of under it
+- Turn card colour: with Match road signs, the card turns the motorway colour on motorways again. The map also zooms by the kind of road you're on again, and your arrow keeps to the road better with no route set
 
 ## 1.0.1202 — 7 Dec 2026
 

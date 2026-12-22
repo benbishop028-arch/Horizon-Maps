@@ -1261,6 +1261,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // (then Mapbox, if there's a token: head units mostly have no geocoder, so the country stayed unknown outside Britain
                     // and roundabouts were drawn the British way round in the Netherlands, GitHub #285)
                     ?: (if (mbToken.isNotBlank() && online()) MapboxRest.countryAt(mbToken, LL(lat, lon)) else null)
+                    // (then OpenStreetMap, given only roughly where you are: once, and again after a long drive)
+                    ?: (if (online()) try { PackRegions.countryAt(lat, lon) } catch (e: Exception) { null } else null)
             }
             if (cc == null) { countryTryAt = now - 90_000L; return@launch }
             val up = cc.uppercase()
