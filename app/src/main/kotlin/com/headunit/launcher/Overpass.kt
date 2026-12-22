@@ -420,12 +420,13 @@ object Overpass {
 
     /**
      * The roads along [line] (a stretch of route ahead), in one small request, so the limits on the way can be read before you get
-     * there (for the sign on the map where the limit changes, when the route itself came without limits).
+     * there (for the sign on the map where the limit changes, when the route itself came without limits). Only roads cars use are asked
+     * for: footpaths and cycleways took up most of the answer in a town.
      */
     fun waysAlong(line: List<LL>): List<Way> {
         if (line.size < 2) return emptyList()
         val coords = line.joinToString(",") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) }
-        val els = run("[out:json][timeout:15];way(around:25,$coords)[\"highway\"];out tags geom 400;", 10000, 20000, 2)
+        val els = run("[out:json][timeout:15];way(around:25,$coords)[\"highway\"~\"^(${driveable.joinToString("|")})$\"];out tags geom 1200;", 10000, 20000, 2)
         val out = ArrayList<Way>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)

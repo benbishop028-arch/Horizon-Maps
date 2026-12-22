@@ -4603,6 +4603,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var osmLimTo = -1.0
     private var osmLimBusy = false
     private var osmLimFailAt = 0L
+    // (metres read at a time: 3 km meant asking OpenStreetMap's free, shared server about every minute on a motorway)
+    private val OSM_LIM_AHEAD = 9000.0
 
     /**
      * The posted limits known for [r] ahead (empty when none, when the route's own limits cover the road ahead, or when Settings ›
@@ -4621,7 +4623,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val behind = osmLimFrom >= 0.0 && at < osmLimFrom
         if (!osmLimBusy && (behind || (osmLimTo < at + 1200.0 && osmLimTo < r.len)) && now - osmLimFailAt > 30_000L) {
             osmLimBusy = true
-            val from = max(0.0, at - 30.0); val to = min(r.len, at + 3000.0)
+            val from = max(0.0, at - 30.0); val to = min(r.len, at + OSM_LIM_AHEAD)
             scope.launch {
                 val got = try {
                     withContext(Dispatchers.IO) {
