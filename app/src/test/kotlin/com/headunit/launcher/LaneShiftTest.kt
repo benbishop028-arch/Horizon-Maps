@@ -31,4 +31,16 @@ class LaneShiftTest {
         assertTrue(movedOver(out))
         assertTrue(out.all { it.lat > at(0.0, 559.0).lat })
     }
+
+    @Test fun noStubPastTheCorner() {
+        // up the left lane to a left turn, then the same 3.3 m to the left of the road turned into: the line steps past the corner and back
+        val raw = (0..10).map { at(-3.3, 557.0 + it * 4.0) } + (0..7).map { at(-1.0 - it * 4.0, 596.7) }
+        val out = MapRouteGeometry.tidyTurn(raw)
+        assertTrue(out.all { east(it) < -3.2 })
+        assertEquals(raw.first(), out.first()); assertEquals(raw.last(), out.last())
+        for (i in 1 until out.size - 1) {
+            val t = Math.abs((Geo.bearing(out[i], out[i + 1]) - Geo.bearing(out[i - 1], out[i]) + 540.0) % 360.0 - 180.0)
+            assertTrue("turns $t", t < 60.0)
+        }
+    }
 }

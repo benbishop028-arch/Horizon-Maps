@@ -89,6 +89,7 @@ import com.headunit.launcher.BuildConfig
 import com.headunit.launcher.EvModel
 import com.headunit.launcher.FuelFinder
 import com.headunit.launcher.Geo
+import com.headunit.launcher.GreenLane
 import com.headunit.launcher.L
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.OfflinePlaces
@@ -933,7 +934,7 @@ private fun GuidanceSection(prefs: Prefs, engine: NavEngine) {
             when (prefs.s(PreferenceKeys.LANE_MAP_STYLE, "lit")) {
                 "closeup" -> L.t("A drawn picture of the junction's lanes under the turn card for the last 400 m. Nothing drawn on the map")
                 "sign" -> L.t("A sign over the road at the junction, with the lanes to use lit up")
-                else -> L.t("The lane to use lit up on the road. On motorways, where the real lanes are known, the route line moves into it")
+                else -> L.t("The route line moves into the lane you need and turns green there")
             },
             listOf("lit" to L.t("Lit lane"), "closeup" to L.t("Close-up picture"), "sign" to L.t("Sign")), prefs.s(PreferenceKeys.LANE_MAP_STYLE, "lit"), { id, c -> lanePicture(id, c) },
         ) { prefs.put(PreferenceKeys.LANE_MAP_STYLE, it) }
@@ -2218,7 +2219,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.lanePicture(id: Str
             val road = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.2f, h); lineTo(w * 0.8f, h); lineTo(w * 0.62f, 0f); lineTo(w * 0.38f, 0f); close() }
             drawPath(road, Color(0xFF596274))
             val lit = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.4f, h); lineTo(w * 0.6f, h); lineTo(w * 0.54f, 0f); lineTo(w * 0.46f, 0f); close() }
-            drawPath(lit, Color(0xFF34C759).copy(alpha = 0.75f))
+            drawPath(lit, Color(GreenLane.colour(true)))
             for (f in listOf(0.4f, 0.6f)) drawLine(Color.White, androidx.compose.ui.geometry.Offset(w * f, h), androidx.compose.ui.geometry.Offset(w * (0.5f + (f - 0.5f) * 0.4f), 0f), 2f)
         }
         "closeup" -> {

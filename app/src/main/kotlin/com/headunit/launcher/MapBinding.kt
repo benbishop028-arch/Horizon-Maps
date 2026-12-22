@@ -3304,8 +3304,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 for (on in listOf(true, false)) { val n = "ln-$d-${if (on) 1 else 0}"; addImg(st, n, laneBitmap(d, on)); laneImgs.add(n) }
         } catch (e: Throwable) { laneImgs.clear() }
         // lane bands: each lane drawn as a strip along the road before a junction, the lane(s) you need lit, the others dimmed, with dashed dividers
-        addS(st, GeoJsonSource.Builder("dl-lane-bands").featureCollection(empty()).build())
-        addS(st, GeoJsonSource.Builder("dl-lane-divs").featureCollection(empty()).build())
+        addS(st, GeoJsonSource.Builder("dl-lane-go").featureCollection(empty()).lineMetrics(true).tolerance(0.1).build())
         fun ln(id: String, src: String, slot: String = MID) = LineLayer(id, src).inSlot(slot).lineEmissiveStrength(1.0).lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND)
         // average speed zones on the route: the stretch between the cameras shaded yellow, with dashed yellow edges (under the route)
         addS(st, GeoJsonSource.Builder("dl-avg").featureCollection(keep("dl-avg", FeatureCollection.fromFeatures(avgZoneLines.filter { it.size >= 2 }.map { line(it) }))).build())
@@ -3427,30 +3426,17 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the part of the route you have already driven turns grey, drawn over the blue
         addL(st, ln("dl-done-casing", "dl-done").lineColor(if (im) "#B4B9CE" else "#C3C8D8").lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(0.9).lineCap(LineCap.BUTT), labelBelow)
         addL(st, ln("dl-done-line", "dl-done").lineColor(if (im) "#7E849F" else "#8C92AC").lineWidth(routeW(if (im) 1.0f else 0.85f)).lineCap(LineCap.BUTT), labelBelow)
-        // lane ribbons: the lane you need is a solid teal ribbon that fades away into the distance, the others are quiet road-coloured strips
-        val night = nightStyle
-        val onCol = if (night) "#2FC9B8" else "#1FB5A8"
-        // the lanes not to use: a darker road-surface strip with clear white lines, so they stand out from the map's road under them
-        // (they used to be close to the road's own colour and faded into it)
-        val offCol = if (night) "#262C38" else "#AEB6C4"
-        val isOn = Expression.eq(Expression.get("on"), lit(1))
-        addL(st, FillLayer("dl-lane-fill", "dl-lane-bands").inSlot(MID)
-            .fillColor(Expression.switchCase(isOn, col(onCol), col(offCol)))
-            .fillOpacity(Expression.product(Expression.toNumber(Expression.get("a")), Expression.switchCase(isOn, lit(0.95), lit(0.9))))
-            .fillEmissiveStrength(1.0).minZoom(15.5), labelBelow)
-        val lineCol = "#FFFFFF"
-        addL(st, LineLayer("dl-lane-edge", "dl-lane-divs").inSlot(MID).filter(Expression.eq(Expression.get("s"), lit(1)))
-            .lineColor(lineCol).lineOpacity(0.95).lineEmissiveStrength(1.0)
-            .lineWidth(zoomed(2.0, 15 to 0.25, 20 to 3.5)).minZoom(15.5), labelBelow)
-        addL(st, LineLayer("dl-lane-div", "dl-lane-divs").inSlot(MID).filter(Expression.eq(Expression.get("s"), lit(0)))
-            .lineColor(lineCol).lineOpacity(0.9).lineEmissiveStrength(1.0).lineDasharray(listOf(3.0, 4.0))
-            .lineWidth(zoomed(2.0, 15 to 0.2, 20 to 2.8)).minZoom(15.5), labelBelow)
+        // the lane you need: the route line turns green in it, with a soft glow, from before the junction to just round the turn (see
+        // [GreenLane]). It fades in from the blue at its start and back out at its end
+        greenLat = me?.lat ?: greenLat
+        addL(st, ln("dl-lane-glow", "dl-lane-go").lineWidth(greenW(1.9)).lineBlur(greenW(0.8)).lineGradient(greenFade(0.5)).minZoom(14.0), labelBelow)
+        addL(st, ln("dl-lane-green", "dl-lane-go").lineWidth(greenW(1.0)).lineGradient(greenFade(1.0)).minZoom(14.0), labelBelow)
         for ((id, on) in listOf("dl-lanes-off" to 0, "dl-lanes-on" to 1)) {
             val l = SymbolLayer(id, "dl-lanes").inSlot(MID).filter(Expression.eq(Expression.get("on"), lit(on)))
                 .iconImage(Expression.get("img")).iconRotate(Expression.get("rot"))
                 .iconRotationAlignment(IconRotationAlignment.MAP).iconPitchAlignment(IconPitchAlignment.MAP)
                 .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
-                .iconSize(zoomed(2.0, 15 to 0.1, 20 to 2.6))
+                .iconSize(zoomed(2.0, 15 to 0.14, 20 to 3.6))
             addL(st, l)
             if (on == 1) lanesOnLayer = l
         }
@@ -4182,7 +4168,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (onCar) refreshSigns()
     }
     // the signs' widths at full size, in the app's own screen units (a button's icon is about 24): before their size settings
-    private val SIGN_LIMIT = 56.0
+    // (56 before: it stands beside the road now, and that size covered the traffic light at the junction)
+    private val SIGN_LIMIT = 44.0
     private val SIGN_LORRY = 42.0
     private val SIGN_CAM = 40.0
     // (the report and incident pins: 34 was too small to notice while driving, so half as big again)
@@ -4470,8 +4457,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** The next posted speed-limit change, pinned to its position along the route. */
-    fun setSpeedChange(pos: LL?, text: String?, board: String = "round") {
-        val next = if (pos != null && !text.isNullOrBlank()) pos to text else null
+    fun setSpeedChange(pos: LL?, text: String?, board: String = "round", bearing: Double? = null) {
+        // (beside the road, across from the traffic lights' kerb: on the road itself it covered the light and the lane to take)
+        val at = if (pos != null && bearing != null) Furniture.offset(pos, bearing + (if (LaneShapes.leftHand(pos.lat, pos.lon)) 90.0 else -90.0), 9.0) else pos
+        val next = if (at != null && !text.isNullOrBlank()) at to text else null
         main0.post { if (next != speedChange || board != limitBoard) { speedChange = next; limitBoard = board; pushLimits() } }
     }
     /** How speed limit signs look here: "round" (the red ring), "us" or "ca" (the white board), like the main sign. */
@@ -4859,39 +4848,40 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         draw(out)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 8f
-            color = if (on) 0xFFFFFFFF.toInt() else 0xDDFFFFFF.toInt()
+            color = if (on) 0xFFFFFFFF.toInt() else 0xB8FFFFFF.toInt()
         }
         draw(fill)
         return bmp
     }
 
-    class LaneBand(val ring: List<LL>, val on: Boolean, val a: Double = 1.0)
-    class LaneEdge(val pts: List<LL>, val solid: Boolean)
+    /** The latitude the green lane's width was worked out for (a metre is more of the screen further from the equator). */
+    private var greenLat = 51.0
+    private fun greenW(k: Double): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z ->
+        z to GreenLane.width(z.toDouble(), greenLat, routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)) * k }.toTypedArray())
+    private fun greenFade(a: Double): Expression {
+        val c = GreenLane.colour(nightStyle)
+        fun w(x: Double) = Expression.rgba((c shr 16 and 255).toDouble(), (c shr 8 and 255).toDouble(), (c and 255).toDouble(), x)
+        return Expression.interpolate(Expression.linear(), Expression.lineProgress(),
+            lit(0.0), w(0.0), lit(0.2), w(a), lit(0.86), w(a), lit(1.0), w(0.0))
+    }
 
-    /** Draws the lane strips and dividers (empty lists clear them). */
-    fun setLaneBands(bands: List<LaneBand>, divs: List<LaneEdge>) {
+    /** The route's stretch in the lane you need, drawn green (empty: none). */
+    fun setGreenLane(pts: List<LL>) {
         main0.post {
             val st = style ?: return@post
             try {
-                val bf = ArrayList<Feature>()
-                for (b in bands) {
-                    if (b.ring.size < 4) continue
-                    val pts = (b.ring + b.ring[0]).map { Point.fromLngLat(it.lon, it.lat) }
-                    val f = Feature.fromGeometry(Polygon.fromLngLats(listOf(pts)))
-                    f.addNumberProperty("on", if (b.on) 1 else 0)
-                    f.addNumberProperty("a", b.a)
-                    bf.add(f)
+                if (pts.size < 2) { srcM("dl-lane-go")?.featureCollection(empty()); return@post }
+                if (Math.abs(pts[0].lat - greenLat) > 1.0) {
+                    greenLat = pts[0].lat
+                    if (st.styleLayerExists("dl-lane-green")) (layer("dl-lane-green") as? LineLayer)?.lineWidth(greenW(1.0))
+                    if (st.styleLayerExists("dl-lane-glow")) (layer("dl-lane-glow") as? LineLayer)?.lineWidth(greenW(1.9))?.lineBlur(greenW(0.8))
                 }
-                srcM("dl-lane-bands")?.featureCollection(FeatureCollection.fromFeatures(bf))
-                val df = ArrayList<Feature>()
-                for (d in divs) if (d.pts.size >= 2) df.add(Feature.fromGeometry(LineString.fromLngLats(d.pts.map { Point.fromLngLat(it.lon, it.lat) })).also { it.addNumberProperty("s", if (d.solid) 1 else 0) })
-                srcM("dl-lane-divs")?.featureCollection(FeatureCollection.fromFeatures(df))
+                srcM("dl-lane-go")?.feature(line(pts))
             } catch (e: Throwable) { }
         }
     }
 
     fun setLanes(marks: List<LaneMark>) {
-        if (marks.isEmpty()) setLaneBands(emptyList(), emptyList())
         main0.post {
             val st = style ?: return@post
             val feats = ArrayList<Feature>()

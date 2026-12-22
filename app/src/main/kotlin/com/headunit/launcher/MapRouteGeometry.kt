@@ -68,6 +68,33 @@ internal object MapRouteGeometry {
         return out to originalIndices.toIntArray()
     }
 
+    /**
+     * [points], a line moved sideways into a lane, tidied where it goes round a turn: on the inside of the corner the moved line steps past
+     * it and back again, which showed as a stub sticking out. Those points go, and what's left of the corner is rounded.
+     */
+    fun tidyTurn(points: List<LL>): List<LL> {
+        if (points.size < 4) return points
+        val kx = cos(Math.toRadians(points[0].lat)) * 111320.0; val ky = 110574.0
+        fun turn(a: LL, b: LL, c: LL): Double {
+            val ux = (b.lon - a.lon) * kx; val uy = (b.lat - a.lat) * ky; val vx = (c.lon - b.lon) * kx; val vy = (c.lat - b.lat) * ky
+            return Math.toDegrees(Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)))
+        }
+        val p = ArrayList(points)
+        var i = 1
+        while (i < p.size - 1) if (turn(p[i - 1], p[i], p[i + 1]) > 110.0) { p.removeAt(i); if (i > 1) i-- } else i++
+        var out: List<LL> = p
+        repeat(3) {
+            val r = ArrayList<LL>(out.size + 4); r += out[0]
+            for (k in 1 until out.size - 1) {
+                val a = out[k - 1]; val b = out[k]; val c = out[k + 1]
+                if (turn(a, b, c) < 15.0) r += b
+                else { r += LL(b.lat + (a.lat - b.lat) * 0.3, b.lon + (a.lon - b.lon) * 0.3); r += LL(b.lat + (c.lat - b.lat) * 0.3, b.lon + (c.lon - b.lon) * 0.3) }
+            }
+            r += out.last(); out = r
+        }
+        return out
+    }
+
     /** The driven part of the route [done] (ending at the car) with the lane stretch [shift] in it, as far as the car. */
     fun doneOnShift(done: List<LL>, shift: List<LL>): List<LL> {
         if (shift.size < 3 || done.size < 2) return done

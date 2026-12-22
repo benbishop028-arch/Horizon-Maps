@@ -1,0 +1,38 @@
+package com.headunit.launcher
+
+/**
+ * The lane to be in before a turn: the route line moves into it and turns into a green, softly glowing lane that carries on round the turn
+ * (Settings › Turn card & lanes › Lit lane). These are its measurements.
+ */
+internal object GreenLane {
+    /** How wide the lane is drawn (metres): just inside its white lines. */
+    private const val LANE_M = 3.1
+    /** The zoom levels the widths are given at. */
+    val ZOOMS = listOf(13, 15, 16, 17, 18, 19, 20)
+    /** The green by day and by night. */
+    fun colour(night: Boolean): Int = if (night) 0xFF27BF89.toInt() else 0xFF12A56F.toInt()
+
+    /** Screen units a metre takes up at zoom [z] and latitude [lat]. */
+    fun perMetre(z: Double, lat: Double): Double = 512.0 * Math.pow(2.0, z) / (40_075_016.7 * Math.cos(Math.toRadians(lat.coerceIn(-80.0, 80.0))))
+
+    /** Its width at zoom [z]: the lane's own, but never less than [route], the route line with its edge (which would show either side). */
+    fun width(z: Double, lat: Double, route: Double): Double = maxOf(LANE_M * perMetre(z, lat), route * 1.04)
+
+    /**
+     * Where the green starts and ends, as metres along the route, for a junction at [off]: [clear] metres before it, but not before the
+     * junction before that one ([prev]), to [on] metres after it. Null when there's no room for it.
+     */
+    fun span(off: Double, prev: Double, clear: Double, on: Double, len: Double): Pair<Double, Double>? {
+        val a = maxOf(0.0, off - clear, if (prev >= 0) prev + 20.0 else 0.0); val b = minOf(len, off + on)
+        return if (off - a < 20.0) null else a to b
+    }
+
+    /** Places from [a] to [b] metres along the route, every 4 m counted from the junction at [off], so every line drawn through them bends alike there. */
+    fun steps(a: Double, b: Double, off: Double): List<Double> {
+        val out = arrayListOf(a)
+        var o = off + (Math.floor((a - off) / 4.0) + 1) * 4.0
+        while (o < b - 0.01) { if (o > a + 0.01) out += o; o += 4.0 }
+        out += b
+        return out
+    }
+}

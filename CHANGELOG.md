@@ -48,6 +48,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Exact lanes from Horizon's own storage: lane numbers, arrows and crossings now load from Horizon's own files, so they no longer depend on free servers that are often busy.
 - Deleting saved routes: every route in your Saved list now has an X to remove it (thanks to fjunakovic, #642)
 - Hill shading: lakes and the sea stay flat, the shades are softer at night, and it downloads less (thanks to notz, #701)
+- Lane guidance on the map: before a turn, the route line now moves into the lane you need and turns into a softly glowing green lane that carries on round the turn, matching the turn card. It starts moving across sooner, and the grey boxes, the white arrow over them and the second row of small arrows are gone
+- Speed limit change sign: smaller, and beside the road instead of on it, so it no longer covers the traffic light at a junction
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

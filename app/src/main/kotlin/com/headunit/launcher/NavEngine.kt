@@ -4273,7 +4273,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         placed = null; placedSig = 0; avgAlerted.clear(); hzAlerted.clear(); zoneAlerted.clear(); stopsEditor = false
         jamSig = 0; map.showJams(emptyList())
         sharpFor = null; sharpBends = emptyList(); map.setBends(emptyList())
-        map.setRoute(emptyList(), emptyList()); map.setRouteNames(emptySet()); map.setDest(null); map.setTurnPulse(false); laneKey = null; map.setLanes(emptyList()); map.setLaneSign(null, emptyList()); laneSignFor = -1.0; map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0
+        map.setRoute(emptyList(), emptyList()); map.setRouteNames(emptySet()); map.setDest(null); map.setTurnPulse(false); laneKey = null; map.setLanes(emptyList()); map.setLaneSign(null, emptyList()); laneSignFor = -1.0; map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0; clearGreen()
         map.highlightDestination(null)
         stopSim()
         tts?.stop(); try { clearVia() } catch (e: Exception) { }
@@ -4681,7 +4681,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val point = routePointAt(r, targetOff)
             val value = kotlin.math.round(nx.first * (if (imperial) 2.23694 else 3.6)).toInt().toString()
             // (Settings › Alerts › Upcoming speed limits switches the sign on the map off along with the one by the speedometer)
-            if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) map.setSpeedChange(point, value, limitSignStyle) else map.setSpeedChange(null, null)
+            if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) map.setSpeedChange(point, value, limitSignStyle, pointAt(r, targetOff).second) else map.setSpeedChange(null, null)
         }
     }
 
@@ -8595,7 +8595,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun updateTurnArrow(r: Route, k: Int, cur: Step, d: Double, arriving: Boolean) {
         val m = cur.maneuver.uppercase()
-        val wanted = prefs.b(PreferenceKeys.TURNARROWS, true) && !previewing && !arriving && d < 700.0 &&
+        // (not where the lane is drawn green round this turn: that shows the way, and the white arrow covered most of it)
+        val wanted = prefs.b(PreferenceKeys.TURNARROWS, true) && !previewing && !arriving && d < 700.0 && greenFor != cur.off &&
             !(m == "STRAIGHT" || m == "FOLLOW" || m.startsWith("DEPART") || m == "ROUNDABOUT_STRAIGHT" || m == "ROUNDABOUT_CROSS")
         // (redrawn when the lane offset changes, so the arrow always carries on from the route line in your lane)
         val key = if (wanted) (System.identityHashCode(r) * 31 + k) * 31 + System.identityHashCode(laneLatAt) else -1
@@ -10153,6 +10154,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val key = if (sec != null && d < (if (laneFast) 1300.0 else 400.0) && prefs.b(PreferenceKeys.LANEMAP, true) && style != "closeup") Pair(cur.off, sec) else null
         // the route line stays in its lane until you're past the end of its ease back after the junction (clearing it as soon as
         // the lane guidance ended made the line just ahead of you jump sideways)
+        // (and a new route starts clean: the old one's lane stayed drawn until you had driven as far along the new one)
+        if (greenRoute != null && greenRoute !== r) { clearGreen(); map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0; laneKey = null }
+        if (greenEnd > 0.0 && key == null && curProgress >= greenEnd) clearGreen()
         if (laneShiftEnd > 0.0 && key == null && curProgress >= laneShiftEnd) { map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0; turnArrowKey = -2 }
         // where Mapbox has HD roads (the lanes it paints on motorways), the real lanes are read off the map just before the junction,
         // so the lanes drawn and the route line sit exactly on the painted ones (asked every 3 s until found, up to 8 times)
@@ -10195,6 +10199,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         laneKey = key
         if (key == null || sec == null) {
+            // (switched off, or the lanes turned out to be another junction's, while it's still well ahead)
+            if (greenFor >= 0.0 && curProgress < greenFor - 30.0) clearGreen()
             map.setLaneSign(null, emptyList()); laneSignFor = -1.0
             map.setLanes(emptyList())
             if (laneShiftEnd <= 0.0 || curProgress >= laneShiftEnd) { map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0 }
@@ -10226,10 +10232,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // is then taken as a one-way carriageway too, so its lanes are still laid out on the road)
         val aligned = (road != null && road.oneway == true && big) || (road == null && laneFast)
         // Lit lane on a road the map has: the lanes are laid out on the road itself (centred on a one-way road's line; on a two-way
-        // road all on your side of its middle line) at a slimmer 3 m, rather than around the route line, which is what pushed
+        // road all on your side of its middle line) as wide as the map draws them, rather than around the route line, which is what pushed
         // them over the verge before. Only where the map has no road there is just your lane drawn, under the route line.
         val roadLaid = style == "lit" && road != null && !aligned
-        val laneW = if (!aligned) (if (roadLaid) 3.0 else 3.6) else if (big) 3.65 else 3.5
+        val laneW = if (!aligned) (if (roadLaid) 3.3 else 3.6) else if (big) 3.6 else 3.5
         // Lined up: before a junction the mapped line runs down the middle of the main carriageway, which is the lanes that carry
         // straight on. The lanes peeling off to an exit are extra lanes beside it (at the junction Mapbox lists them all together),
         // so the straight-on lanes are centred on the line and the exit lanes sit off to their side. Centring all of them on the
@@ -10264,28 +10270,26 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val t = if (ob > oa) (o - oa) / (ob - oa) else 0.0
             return DoubleArray(n) { i -> a[i] + (b[i] - a[i]) * t }
         }
-        fun leftE(m: DoubleArray, i: Int) = if (prof.isEmpty()) m[i] - laneW / 2 else if (i > 0) (m[i - 1] + m[i]) / 2 else m[0] - (m[1] - m[0]) / 2
-        fun rightE(m: DoubleArray, i: Int) = if (prof.isEmpty()) m[i] + laneW / 2 else if (i < n - 1) (m[i] + m[i + 1]) / 2 else m[n - 1] + (m[n - 1] - m[n - 2]) / 2
         fun shifted(p: LL, brg: Double, lateral: Double): LL {
             val rad = Math.toRadians(brg + 90.0)
             return LL(p.lat + lateral * Math.cos(rad) / 111320.0, p.lon + lateral * Math.sin(rad) / (111320.0 * Math.cos(Math.toRadians(p.lat))))
         }
         val marks = ArrayList<MapBinding.LaneMark>()
-        // Lit lane, where the real lanes aren't known: only the lane to use is drawn, as a lit strip under the route line itself
-        // (which is on the road), with its arrows. No other lanes, so nothing can end up over the verge.
-        // every lane painted: where the real lanes are known (any style but the sign), or laid out on the road (lit lane)
+        // Lit lane, where the real lanes aren't known: only the lane to use is drawn, the route line itself turned green where it is
+        // (on the road), with its arrows. No other lanes, so nothing can end up over the verge.
+        // every lane's arrows painted: where the real lanes are known (any style but the sign), or laid out on the road (lit lane)
         val paint = lined || (style == "lit" && (road != null || aligned) && activeIdx.isNotEmpty())
         val litOnly = style == "lit" && !paint && activeIdx.isNotEmpty()
         if (litOnly) {
             val lane = sec.lanes[activeIdx.first()]
-            for (back in listOf(28.0, 65.0)) {
+            for (back in listOf(26.0)) {
                 val off = cur.off - back
                 if (off < 0) continue
                 val (p, brg) = pointAt(r, off)
                 lane.dirs.forEach { dir -> marks += MapBinding.LaneMark(p, brg, dir, if (anyFollow) dir == lane.follow else laneHit(dir, cur.maneuver)) }
             }
         }
-        for (back in if (paint) listOf(28.0, 65.0) else emptyList()) {
+        for (back in if (paint) listOf(26.0) else emptyList()) {
             val off = cur.off - back
             if (off < 0) continue
             val (p, brg) = pointAt(r, off)
@@ -10299,47 +10303,6 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             }
         }
-        // lane strips from up to 130 m before the junction to just short of it
-        // TomTom's lane section can be short, but the lanes carry on back along the approach, so the strips do not stop where the section starts
-        // (only the last stretch before the junction, where the lanes really are: about 110 m on motorways, 60 m elsewhere,
-        // so lanes aren't painted far back along a road that only widens at the junction)
-        val from = max(0.0, cur.off - (if (lined || aligned) 110.0 else 60.0))
-        val to = cur.off - 6.0
-        val bands = ArrayList<MapBinding.LaneBand>()
-        val divs = ArrayList<MapBinding.LaneEdge>()
-        if (paint && to - from > 20.0) {
-            val samples = ArrayList<Pair<LL, Double>>()
-            val sampleMids = ArrayList<DoubleArray>()
-            var o = from
-            while (o < to) { samples += pointAt(r, o); sampleMids += mids(o); o += 10.0 }
-            samples += pointAt(r, to); sampleMids += mids(to)
-            val last = samples.size - 1
-            for (i in 0 until n) {
-                // cut into short pieces so the ribbon can fade in softly at its start
-                for (k in 0 until last) {
-                    val l = ArrayList<LL>(); val rt = ArrayList<LL>()
-                    for (m in k..k + 1) { val (p, brg) = samples[m]; l += shifted(p, brg, leftE(sampleMids[m], i)); rt += shifted(p, brg, rightE(sampleMids[m], i)) }
-                    val a = 0.5 + 0.5 * min(1.0, k / 3.0)
-                    bands += MapBinding.LaneBand(l + rt.asReversed(), i in activeIdx, a)
-                }
-                val edge = ArrayList<LL>(); for ((j, sp) in samples.withIndex()) edge += shifted(sp.first, sp.second, rightE(sampleMids[j], i))
-                divs += MapBinding.LaneEdge(edge, i == n - 1)
-            }
-            val outer = ArrayList<LL>(); for ((j, sp) in samples.withIndex()) outer += shifted(sp.first, sp.second, leftE(sampleMids[j], 0))
-            divs += MapBinding.LaneEdge(outer, true)
-        } else if (litOnly && to - from > 20.0) {
-            // the lit strip: one lane wide (3.2 m), centred on the route line, over the last 60 m (fading in at its start)
-            val samples = ArrayList<Pair<LL, Double>>()
-            var o = from
-            while (o < to) { samples += pointAt(r, o); o += 10.0 }
-            samples += pointAt(r, to)
-            for (k in 0 until samples.size - 1) {
-                val l = ArrayList<LL>(); val rt = ArrayList<LL>()
-                for (m in k..k + 1) { val (p, brg) = samples[m]; l += shifted(p, brg, -1.6); rt += shifted(p, brg, 1.6) }
-                bands += MapBinding.LaneBand(l + rt.asReversed(), true, 0.5 + 0.5 * min(1.0, k / 3.0))
-            }
-        }
-        map.setLaneBands(bands, divs)
         // the route line moved into the lane you need (when the lanes are lined up with the road). One sideways offset along the
         // route, used for both the route line and the turn arrow so they always meet with no step: it eases across (over up to
         // 60 m), stays in the middle of the lit-up lanes right up to the junction, then eases back onto the road's line over the first
@@ -10347,19 +10310,23 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // last 8 m while the turn arrow, drawn on the road's own line from 38 m out, left a gap and a step where they met.
         val shift = ArrayList<LL>()
         laneLatAt = null; laneShiftEnd = 0.0
+        val oneWay = aligned || road?.oneway == true
+        // (the green starts further back where the lanes run side by side for longer)
+        val greenBack = if (lined || aligned) 130.0 else if (oneWay) 95.0 else 70.0
+        val prevOff = r.steps.lastOrNull { it.off < cur.off - 1.0 && !it.maneuver.uppercase().startsWith("DEPART") }?.off ?: -1.0
         // (wherever the lanes are painted, so the lit lane and the route line always line up: on ordinary roads the lanes sit on
         // your side of the road's middle line, and the route line, which follows that middle line, used to stay beside them)
         if (paint && activeIdx.isNotEmpty()) {
             // the middle of the lit-up lanes, wherever they are along the approach
             fun midAt(o: Double): Double { val m = mids(o); return activeIdx.map { m[it] }.average() }
             val mid = midAt(cur.off - 40.0)
-            // (on ordinary roads the move across starts only 100 m out, just before the lanes appear)
+            // (on ordinary roads the move across starts 110 to 150 m out, but not before the junction before this one)
             // (from where the lanes are known when they've been read off the map; otherwise from just before the lanes appear: the
             // lane list often only starts at the junction itself, which left too little room and the line didn't move over at all)
-            val s0 = max(0.0, if (lined) max(sec.off, cur.off - 250.0) else cur.off - (if (aligned) 250.0 else 100.0))
+            val s0 = maxOf(0.0, if (lined) max(sec.off, cur.off - 250.0) else cur.off - (if (aligned) 250.0 else if (oneWay) 150.0 else 110.0), if (prevOff >= 0.0) prevOff + 15.0 else 0.0)
             val s1 = min(r.len, cur.off + 25.0)
-            // (fully in the lane by the time the lane strips start, 110 m out, when there's room; else over the first half)
-            val stripStart = from
+            // (fully in the lane by the time it turns green, when there's room; else over the first half)
+            val stripStart = cur.off - greenBack
             val ramp = if (stripStart - s0 >= 20.0) min(60.0, stripStart - s0) else max(10.0, (cur.off - s0) * 0.5)
             if (maxOf(Math.abs(mid), Math.abs(midAt(cur.off - 100.0)), Math.abs(midAt(cur.off - 10.0))) > 0.3 && cur.off - s0 > 30.0) {
                 val fn: (Double) -> Double = { o ->
@@ -10369,16 +10336,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     midAt(min(o, cur.off)) * f * f * (3 - 2 * f)
                 }
                 laneLatAt = fn; laneShiftEnd = s1
-                var o = s0
-                while (true) {
-                    val (p, brg) = pointAt(r, o)
-                    shift += shifted(p, brg, fn(o))
-                    if (o >= s1) break
-                    o = minOf(s1, o + 5.0)
-                }
+                for (o in GreenLane.steps(s0, s1, cur.off)) { val (p, brg) = pointAt(r, o); shift += shifted(p, brg, fn(o)) }
             }
         }
-        map.setRouteShift(shift)
+        // (a U-turn really does go back on itself)
+        val uTurn = cur.maneuver.uppercase().contains("U_TURN")
+        map.setRouteShift(if (uTurn) shift else MapRouteGeometry.tidyTurn(shift))
+        // the green lane: the route line as it now runs, from before the junction to just round the turn (further round a roundabout)
+        val span = if (paint || litOnly) GreenLane.span(cur.off, prevOff, greenBack, if (cur.maneuver.uppercase().startsWith("ROUNDABOUT")) 70.0 else 32.0, r.len) else null
+        if (span != null) {
+            val lat = laneLatAt
+            val pts = GreenLane.steps(span.first, span.second, cur.off).map { o -> val (p, brg) = pointAt(r, o); lat?.let { shifted(p, brg, it(o)) } ?: p }
+            // (rounded at the corner exactly as the route line under it is)
+            map.setGreenLane(if (uTurn || lat == null) pts else MapRouteGeometry.tidyTurn(pts)); greenFor = cur.off; greenEnd = span.second; greenRoute = r
+        } else clearGreen()
         map.setLanes(marks)
         // The map's roads are only known close in (they're read off the screen), so 400 m out the junction's road often isn't there
         // yet, and the lanes fell back to just your lane, with the route line left where it was, for that whole junction ("sometimes
@@ -10386,6 +10357,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // update, until 80 m out.
         laneRoadFor = if (road == null && !lined && !aligned && style == "lit" && d > 80.0) cur.off else -1.0
     }
+
+    /** The green lane on the map: the junction it's for and where it ends (metres along [greenRoute]); -1 and 0 for none. */
+    private var greenFor = -1.0
+    private var greenEnd = 0.0
+    private var greenRoute: Route? = null
+    private fun clearGreen() { if (greenRoute == null) return; map.setGreenLane(emptyList()); greenFor = -1.0; greenEnd = 0.0; greenRoute = null }
 
     /** The sideways offset (metres, + to the right) of the route line in the lane you need, by distance along the route; null when none. */
     private var laneLatAt: ((Double) -> Double)? = null
