@@ -66,14 +66,16 @@ object MapLight {
     /**
      * [look] with its light coming from where the sun really is now (the moon at night: where it is when it's up, otherwise low in the
      * south-west, as on the Mapbox map), so the lit sides and the shadows match the real time of day. For Automatic [real] the height is
-     * the real one too (kept between 30 (12 at dawn and dusk) and 62 degrees up, so walls are never lit flat on or shadows endlessly long); a light chosen by hand
+     * the real one too (kept between 30 (12 at dawn and dusk) and 62 degrees up, the moon between 25 and 34, so walls are never lit flat on or shadows endlessly long); a light chosen by hand
      * keeps its own height (a low dusk light even at noon). Changes [look] and gives it back.
      */
     fun withRealLight(look: FloatArray, mode: String, real: Boolean, lat: Double, lon: Double, nowMs: Long): FloatArray {
         try {
             if (mode == NIGHT) {
                 val (az, elev, _) = Sun.moon(lat, lon, nowMs)
-                if (elev > 5.0) { look[AZIMUTH] = az.toFloat(); look[POLAR] = (90.0 - elev.coerceIn(25.0, 62.0)).toFloat() }
+                // (its real direction, but never lit from higher than 34 degrees: the night look was made for a moon 32 up, and a high winter
+                // moon shining straight down made the roofs more than half as bright again, while the walls went dark)
+                if (elev > 5.0) { look[AZIMUTH] = az.toFloat(); look[POLAR] = (90.0 - elev.coerceIn(25.0, 34.0)).toFloat() }
             } else {
                 val (az, elev) = Sun.position(lat, lon, nowMs)
                 // (dawn picked by hand keeps its morning light from the east, whatever the time)

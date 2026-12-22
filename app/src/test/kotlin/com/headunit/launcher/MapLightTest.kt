@@ -73,4 +73,13 @@ class MapLightTest {
         assertTrue(moon[MapLight.SHADOW] > plain[MapLight.SHADOW] * 2f)
         assertTrue(moon[MapLight.TINT + 3] > 0.05f)
     }
+
+    @Test
+    fun aHighMoonMovesButDoesNotBlazeOnTheRoofs() {
+        // 22 December 2026, Southampton: the moon crosses from the east to the west, 66 degrees up in the south at 23:00 UTC
+        val night = java.time.Instant.parse("2026-12-22T19:00:00Z").toEpochMilli()
+        val seen = (0..8).map { MapLight.withRealLight(MapLight.look(MapLight.NIGHT, true), MapLight.NIGHT, true, 50.9, -1.4, night + it * 3_600_000L) }
+        assertEquals(97f, seen.first()[MapLight.AZIMUTH], 3f); assertEquals(181f, seen[4][MapLight.AZIMUTH], 3f); assertEquals(264f, seen.last()[MapLight.AZIMUTH], 3f)
+        for (l in seen) assertTrue(l[MapLight.POLAR] in 56f..65f)
+    }
 }

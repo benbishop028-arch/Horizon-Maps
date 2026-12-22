@@ -105,6 +105,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Crash while moving round the map: the app could close by itself while tidying its saved 3D buildings
 - Zoomed right out: your arrow no longer stretches into a tall beam or comes apart, and the world map no longer slides off the screen
 - Phones that once got warm no longer count as a weaker device for ever: they go back to full quality after two cool weeks
+- Moonlit roofs no longer glare: a high moon made roofs up to half as bright again as they should be; the moonlight still moves across the sky with the real moon
 
 ## 1.0.1202 — 7 Dec 2026
 
