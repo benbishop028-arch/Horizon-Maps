@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1449,9 +1450,9 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
         // (the road is read here: the menu is only open for a moment, so its changes redrawing it cost nothing)
         val road = engine.roadNow
         LookHeader(L.t("What do you see?"), if (road.isNotBlank()) L.t("Here on {0}", road) else L.t("Here, where you are"), close)
-        for (row in com.headunit.launcher.ReportArt.MENU.indices.chunked(4)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (row in com.headunit.launcher.ReportArt.MENU.indices.chunked(4)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (i in row) Column(
-                Modifier.weight(1f).clip(Look.TileShape).background(c.tile).border(1.dp, c.line, Look.TileShape)
+                Modifier.weight(1f).fillMaxHeight().clip(Look.TileShape).background(c.tile)
                     .pressClick { engine.report(com.headunit.launcher.ReportArt.MENU[i].second); close() }
                     .padding(top = 14.dp, bottom = 12.dp, start = 4.dp, end = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),

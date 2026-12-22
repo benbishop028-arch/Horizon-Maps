@@ -50,6 +50,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Smoother map on slower head units: the map no longer stutters every few seconds while driving, and it moves more smoothly when the device can keep up. The light flowing along the route and the blinking lane arrows move properly again.
 - Tidier settings: 3D hills and valleys is gone (the map can't draw 3D terrain), and Tap to highlight now says what it does.
 - Map sharpness works again: Settings › Performance › Map sharpness now really lowers how much the screen has to draw, so a slow head unit runs smoother on Balanced or Light. It applies straight away, with no restart. If the app keeps freezing, it now turns down the things that slow the map most, and it frees memory when the device runs low
+- New report icons: clearer pictures with a cleaner finish, on the map and in the report menu
 
 - TomTom routes without tolls: with your TomTom key, a toll-free route is now offered next to the normal one when it's worth taking, as Mapbox's routes did (thanks to andretiagogr, #611)
 
