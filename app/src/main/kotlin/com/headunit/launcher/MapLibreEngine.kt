@@ -203,7 +203,7 @@ object MapLibreEngine {
             if (hills) hillsUsed = true
             if (hills && !has) {
                 if (st.getSource("hills-dem") == null) st.addSource(org.maplibre.android.style.sources.RasterDemSource("hills-dem",
-                    org.maplibre.android.style.sources.TileSet("2.2.0", HILLS_URL).also { it.setEncoding("terrarium"); it.setMaxZoom(12f) }, 256))
+                    org.maplibre.android.style.sources.TileSet("2.2.0", HILLS_URL).also { it.encoding = "terrarium"; it.setMaxZoom(12f) }, 256))
                 // (soft, under the roads and buildings: just over the ground, parks and water)
                 val l = org.maplibre.android.style.layers.HillshadeLayer("hills", "hills-dem").withProperties(
                     PropertyFactory.hillshadeExaggeration(0.35f), PropertyFactory.hillshadeShadowColor(Expression.color(0xFF5A6070.toInt())),
