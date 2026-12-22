@@ -39,6 +39,18 @@ jobs:
           print("manifest", m["version"], m["count"], "models on disk", n)
           assert n >= 2500 and m["count"] == n, "too few models, not publishing"
           PY
+      - name: Keep the published models this build doesn't make
+        run: |
+          # the models once built into the app and the distant copies exist only in what is already published; a branch that has lost
+          # them (as on 16 December 2026) is filled in from the last complete copy
+          URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          COMPLETE=82d7d6bdfdcb0d180b808825df6cdf2c312d1e15
+          OLD="$RUNNER_TEMP/published"; mkdir -p "$OLD"; cd "$OLD"
+          git init -q
+          git fetch -q --depth 1 "$URL" landmark-data
+          if ! git cat-file -e FETCH_HEAD:models/palace-of-westminster.lm.gz; then git fetch -q --depth 1 "$URL" "$COMPLETE"; fi
+          git checkout -q FETCH_HEAD
+          python "$GITHUB_WORKSPACE/tools/landmarks/keep_published.py" "$RUNNER_TEMP/out" "$OLD" "$GITHUB_WORKSPACE/app/src/main/assets/landmarks/index.json"
       - name: Publish to the landmark-data branch
         run: |
           cd "$RUNNER_TEMP/out"
