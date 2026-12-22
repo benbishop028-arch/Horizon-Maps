@@ -25,4 +25,12 @@ class GreenLaneTest {
         assertEquals(850.0, a.first(), 0.0); assertEquals(1025.0, a.last(), 0.0)
         for (i in 1 until a.size) assertTrue(a[i] > a[i - 1])
     }
+
+    @Test fun laneArrowsAreTheSameLengthOnEveryScreen() {
+        // the picture is 240 dots tall: that many screen units on a 1x head unit, a third of it on a 3x phone
+        for (high in listOf(240.0, 160.0, 80.0)) for (z in listOf(16.0, 18.0, 20.0)) {
+            val drawn = GreenLane.arrowSize(z, 50.9, high) * high * GreenLane.ARROW_PART
+            assertEquals(4.6, drawn / GreenLane.perMetre(z, 50.9), 0.01)
+        }
+    }
 }

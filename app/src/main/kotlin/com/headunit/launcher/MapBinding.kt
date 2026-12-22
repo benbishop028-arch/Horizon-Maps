@@ -3301,7 +3301,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // every lane arrow added now in one go (they're small), so nothing new is added to the map as you come up to a junction
         try {
             for (d in listOf("STRAIGHT", "SLIGHT_LEFT", "LEFT", "SHARP_LEFT", "LEFT_U_TURN", "SLIGHT_RIGHT", "RIGHT", "SHARP_RIGHT", "RIGHT_U_TURN"))
-                for (on in listOf(true, false)) { val n = "ln-$d-${if (on) 1 else 0}"; addImg(st, n, laneBitmap(d, on)); laneImgs.add(n) }
+                for (on in listOf(true, false)) { val n = "ln-$d-${if (on) 1 else 0}"; addImg(st, n, laneBitmap(d, on, LANE_ARROW_K)); laneImgs.add(n) }
         } catch (e: Throwable) { laneImgs.clear() }
         // lane bands: each lane drawn as a strip along the road before a junction, the lane(s) you need lit, the others dimmed, with dashed dividers
         addS(st, GeoJsonSource.Builder("dl-lane-go").featureCollection(empty()).lineMetrics(true).tolerance(0.1).build())
@@ -3436,7 +3436,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 .iconImage(Expression.get("img")).iconRotate(Expression.get("rot"))
                 .iconRotationAlignment(IconRotationAlignment.MAP).iconPitchAlignment(IconPitchAlignment.MAP)
                 .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
-                .iconSize(zoomed(2.0, 15 to 0.14, 20 to 3.6))
+                .iconSize(laneArrowW())
             addL(st, l)
             if (on == 1) lanesOnLayer = l
         }
@@ -4828,9 +4828,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val laneImgs = HashSet<String>()
     private var lanePulse: android.animation.ValueAnimator? = null
 
-    private fun laneBitmap(dir: String, on: Boolean): Bitmap {
-        val bmp = Bitmap.createBitmap(64, 80, Bitmap.Config.ARGB_8888)
+    /** The lane arrows on the road are drawn this much finer than those on the lane sign, as they're shown much bigger. */
+    private val LANE_ARROW_K = 3
+    private fun laneBitmap(dir: String, on: Boolean, k: Int = 1): Bitmap {
+        val bmp = Bitmap.createBitmap(64 * k, 80 * k, Bitmap.Config.ARGB_8888)
+        // (the same screen the size above is worked out for)
+        bmp.density = ctx.resources.displayMetrics.densityDpi
         val c = Canvas(bmp)
+        c.scale(k.toFloat(), k.toFloat())
         val ang = when (dir) {
             "SLIGHT_LEFT" -> -45f; "LEFT" -> -90f; "SHARP_LEFT" -> -135f; "LEFT_U_TURN" -> -180f
             "SLIGHT_RIGHT" -> 45f; "RIGHT" -> 90f; "SHARP_RIGHT" -> 135f; "RIGHT_U_TURN" -> 180f
@@ -4839,9 +4844,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         fun draw(p: Paint) {
             c.drawLine(32f, 74f, 32f, 44f, p)
             c.save(); c.rotate(ang, 32f, 44f)
-            c.drawLine(32f, 44f, 32f, 18f, p)
-            c.drawLine(32f, 18f, 22f, 28f, p)
-            c.drawLine(32f, 18f, 42f, 28f, p)
+            // (on the road, an arrow pointing sideways is a little shorter, so its tip stays inside the lane)
+            val tip = if (k > 1 && Math.abs(ang) in 80f..100f) 26f else 18f
+            c.drawLine(32f, 44f, 32f, tip, p)
+            c.drawLine(32f, tip, 22f, tip + 10f, p)
+            c.drawLine(32f, tip, 42f, tip + 10f, p)
             c.restore()
         }
         val out = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 12f; color = if (on) 0x66000000 else 0x99000000.toInt() }
@@ -4858,6 +4865,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var greenLat = 51.0
     private fun greenW(k: Double): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z ->
         z to GreenLane.width(z.toDouble(), greenLat, routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)) * k }.toTypedArray())
+    /** The lane arrows' size: as long as a painted one on the road. Their picture is as tall in screen units as [addImg] says for this screen. */
+    private fun laneArrowW(): Expression {
+        val high = 80.0 * LANE_ARROW_K / (ctx.resources.displayMetrics.densityDpi / 160.0).coerceAtLeast(0.1)
+        return zoomed(2.0, 15 to GreenLane.arrowSize(15.0, greenLat, high), 20 to GreenLane.arrowSize(20.0, greenLat, high))
+    }
     private fun greenFade(a: Double): Expression {
         val c = GreenLane.colour(nightStyle)
         fun w(x: Double) = Expression.rgba((c shr 16 and 255).toDouble(), (c shr 8 and 255).toDouble(), (c and 255).toDouble(), x)
@@ -4875,6 +4887,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     greenLat = pts[0].lat
                     if (st.styleLayerExists("dl-lane-green")) (layer("dl-lane-green") as? LineLayer)?.lineWidth(greenW(1.0))
                     if (st.styleLayerExists("dl-lane-glow")) (layer("dl-lane-glow") as? LineLayer)?.lineWidth(greenW(1.9))?.lineBlur(greenW(0.8))
+                    for (id in listOf("dl-lanes-off", "dl-lanes-on")) if (st.styleLayerExists(id)) (layer(id) as? SymbolLayer)?.iconSize(laneArrowW())
                 }
                 srcM("dl-lane-go")?.feature(line(pts))
             } catch (e: Throwable) { }
@@ -4887,7 +4900,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val feats = ArrayList<Feature>()
             for (m in marks) {
                 val name = "ln-${m.dir}-${if (m.on) 1 else 0}"
-                if (laneImgs.add(name)) addImg(st, name, laneBitmap(m.dir, m.on))
+                if (laneImgs.add(name)) addImg(st, name, laneBitmap(m.dir, m.on, LANE_ARROW_K))
                 val f = Feature.fromGeometry(Point.fromLngLat(m.pt.lon, m.pt.lat))
                 f.addStringProperty("img", name)
                 f.addNumberProperty("rot", m.bearing)

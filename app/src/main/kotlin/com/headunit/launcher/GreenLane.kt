@@ -18,6 +18,16 @@ internal object GreenLane {
     /** Its width at zoom [z]: the lane's own, but never less than [route], the route line with its edge (which would show either side). */
     fun width(z: Double, lat: Double, route: Double): Double = maxOf(LANE_M * perMetre(z, lat), route * 1.04)
 
+    /** How long the lane arrows are on the road (metres), as painted ones are; and how much of their picture that is (56 of its 80 high). */
+    private const val ARROW_M = 4.6
+    const val ARROW_PART = 56.0 / 80.0
+
+    /**
+     * The size to draw a lane arrow's picture at, at zoom [z], when the picture is [high] screen units tall: the same length on the road on
+     * every screen (it went by the screen's own dots, so the arrows were tiny on a sharp phone and far bigger on a head unit).
+     */
+    fun arrowSize(z: Double, lat: Double, high: Double): Double = ARROW_M * perMetre(z, lat) / (high * ARROW_PART).coerceAtLeast(1.0)
+
     /**
      * Where the green starts and ends, as metres along the route, for a junction at [off]: [clear] metres before it, but not before the
      * junction before that one ([prev]), to [on] metres after it. Null when there's no room for it.
