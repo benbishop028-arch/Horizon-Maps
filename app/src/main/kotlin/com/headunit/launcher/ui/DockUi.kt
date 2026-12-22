@@ -548,17 +548,20 @@ private fun DockSaved(engine: NavEngine, maxH: Dp) {
     }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }
-    @Composable fun row(icon: ImageVector, tint: Color, name: String, end: String, go: () -> Unit) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = go).padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    @Composable fun row(icon: ImageVector, tint: Color, name: String, end: String, onRemove: (() -> Unit)? = null, go: () -> Unit) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = go).padding(start = 8.dp, end = if (onRemove != null) 0.dp else 8.dp, top = if (onRemove != null) 2.dp else 10.dp, bottom = if (onRemove != null) 2.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
             Text(name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 13.dp).weight(1f))
             Text(end, color = c.sub, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+            if (onRemove != null) Box(Modifier.padding(start = 4.dp).size(44.dp).clip(CircleShape).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, L.t("Remove"), tint = c.sub, modifier = Modifier.size(20.dp))
+            }
         }
     }
     val here = engine.fix?.pos
     Column(Modifier.fillMaxWidth().heightIn(max = maxH).verticalScroll(rememberScrollState())) {
         for ((name, p) in places) row(Icons.Rounded.Star, Color(0xFF12A4B4), name, here?.let { Geo.fmtDist(Geo.dist(it, p.pos), engine.imperial) } ?: "") { engine.startRoute(p) }
-        for (sr in routes) row(Icons.Rounded.Route, c.accent, sr.name, L.t("Saved route")) { engine.startSavedRoute(sr) }
+        for (sr in routes) row(Icons.Rounded.Route, c.accent, sr.name, L.t("Saved route"), onRemove = { engine.deleteSavedRoute(sr); engine.toast(L.t("Removed from saved routes"), 2000) }) { engine.startSavedRoute(sr) }
         row(Icons.Rounded.Add, c.accent, L.t("Add a place"), "") { adding = true }
     }
 }
