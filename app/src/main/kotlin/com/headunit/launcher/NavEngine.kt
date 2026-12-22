@@ -1816,7 +1816,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // also with no route on a phone, once you've not driven for 10 minutes: in a car the compass is thrown off by the metal round
         // it, and the map would swing about at every long queue (the same 10 minutes the stopped-in-traffic view uses)
         val sinceDriving = android.os.SystemClock.elapsedRealtime() - lastDrivingAt
-        val freeSlow = route == null && !previewing && onPhone() && (lastDrivingAt == 0L || sinceDriving > 10 * 60_000L)
+        val freeSlow = route == null && !previewing && onPhone() && (faceAsked || lastDrivingAt == 0L || sinceDriving > 10 * 60_000L)
+        // (asked for with the compass button: until you drive off again, or start a route)
+        if (faceAsked && (route != null || speed > 4.0)) faceAsked = false
         faceWanted = !isCar && speed < 1.8 && (walk != null || freeSlow)
         if (faceWanted) compass.place(cur, if (l.hasAltitude()) l.altitude else 0.0)
         syncCompass()
@@ -4333,8 +4335,32 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scheduleRecentre(10_000)
     }
 
+    /**
+     * The compass button off a route: the first tap turns the map the way you're facing (by the phone's compass, or in a car the way
+     * your arrow points) and brings it back to you, the next puts north at the top. After a route ended the map used to keep facing
+     * wherever the route left it, and the button only switched north up on and off, so it couldn't be brought round.
+     */
+    fun compassTap() {
+        // (standing still on a phone the map may only happen to point the way you last drove: that isn't following the way you face yet)
+        val facingYou = following && (faceAsked || (fix?.speed ?: 0.0) > 2.0 || faceHead != null ||
+            (isCar || !onPhone()) && abs(angDiff(compassDeg, gHead)) < 15.0)
+        if (route != null || facingYou && !northUp) { toggleNorthUp(); return }
+        if (northUp) toggleNorthUp()
+        if (following && faceAsked) return
+        faceYou(); recenter(true)
+    }
+
+    /** The map turns the way you face while you stand still too, not only once you drive off; until north up or a new route. */
+    private var faceAsked = false
+    private fun faceYou() {
+        faceAsked = true
+        // (the phone's compass comes on now, not with the next GPS position)
+        if (!isCar && onPhone() && (fix?.speed ?: 0.0) < 1.8) { faceWanted = true; fix?.let { compass.place(it.pos, it.alt) }; syncCompass() }
+    }
+
     fun toggleNorthUp() {
         northUp = !northUp
+        if (northUp || route != null) faceAsked = false else faceYou()
         // remembered for next time, on the phone / head unit and Android Auto separately (GitHub #27)
         try { prefs.put(if (isCar) PreferenceKeys.NORTH_UP_CAR else PreferenceKeys.NORTH_UP, northUp) } catch (e: Exception) { }
         if (northUp) { compassDeg = 0.0; map.resetNorth() } else fix?.let { onPosition(it, true) }
@@ -6173,7 +6199,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (not on a route, on a wide screen: your arrow and the road name under it kept above your saved places along the bottom)
         if (!navigating && !isCar && idleBottomCover > 0.0) pad = minOf(pad, 2.0 * (1.0 - idleBottomCover.coerceAtMost(0.5) - 0.09) - 1.0).coerceAtLeast(0.0)
         // (on a walk or ride, slow or standing, the map turns with the compass as well: it stood still while only the arrow turned)
-        tBMode = if (northUp) 0 else if (navigating || sp > 2.0 || faceHead != null) 1 else 2
+        tBMode = if (northUp) 0 else if (navigating || sp > 2.0 || faceHead != null || faceAsked) 1 else 2
         // stopped for 30 s (lights, a queue): a flat top-down view of the traffic round you, back to normal as soon as you move.
         // Not when you've moved the map yourself, nor in the last 400 m of a route
         run {

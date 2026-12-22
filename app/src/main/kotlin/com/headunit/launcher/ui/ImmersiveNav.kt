@@ -1833,7 +1833,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
 private fun ImmCompass(engine: NavEngine) {
     val c = LocalVw.current
     Box(
-        (if (LocalInRail.current) Modifier.size(52.dp) else Modifier.size(52.dp).panel(6.dp, btnShape(c.rich, 52.dp), c.surface)).pressClick { engine.toggleNorthUp() },
+        (if (LocalInRail.current) Modifier.size(52.dp) else Modifier.size(52.dp).panel(6.dp, btnShape(c.rich, 52.dp), c.surface)).pressClick { engine.compassTap() },
         contentAlignment = Alignment.Center,
     ) {
         if (c.rich) {

@@ -186,9 +186,9 @@ internal fun DockZoom(w: Dp, h: Dp, onZoom: (Double) -> Unit) {
 /** The size of the dock's buttons before Settings' own size: on an upright screen, a short wide one (a phone on its side), any other. */
 internal fun dockButton(upright: Boolean, short: Boolean): Float = if (upright) 57f else if (short) 47f else 55f
 
-/** The compass, above the other buttons: its red half points at real north; blue while north stays up. Tap for north up and back. */
+/** The compass, above the other buttons: its red half points at real north; blue while north stays up. Tap for the way you face, again for north up. */
 @Composable
-internal fun DockCompass(engine: NavEngine, size: Dp, onClick: () -> Unit = { engine.toggleNorthUp() }) {
+internal fun DockCompass(engine: NavEngine, size: Dp, onClick: () -> Unit = { engine.compassTap() }) {
     val c = LocalVw.current
     val on = engine.northUp
     val say = L.t("Compass")
