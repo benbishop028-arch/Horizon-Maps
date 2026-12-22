@@ -2802,13 +2802,13 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
     val c = LocalVw.current
     // (Horizon: a rounded rectangle rather than a pill, with a square mic button)
     val shape = if (dock != 0) RoundedCornerShape(22.dp) else if (c.rich) RoundedCornerShape(18.dp) else RoundedCornerShape(30.dp)
-    val back = if (dock != 0) c.tile else c.surface
+    val back = if (dock == 0) c.surface else if (c.surface.alpha < 0.98f) c.text.copy(alpha = 0.08f) else c.tile
     val taps = remember { MutableInteractionSource() }
     val entered by androidx.compose.runtime.rememberUpdatedState(onEnter)
     LaunchedEffect(taps) { taps.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Release) entered() } }
     Box(Modifier.fillMaxWidth().height(60.dp).then(if (dock == 0) Modifier.panel(10.dp, shape, c.surface) else Modifier.clip(shape))
-        // (see-through cards: the bar's fill hardly shows on them, so it has a thin edge)
-        .then(if (dock != 0 && c.surface.alpha < 0.98f) Modifier.border(1.dp, c.line, shape) else Modifier)) {
+        // (see-through cards: a light wash shows the bar, with only a hint of an edge)
+        .then(if (dock != 0 && c.surface.alpha < 0.98f) Modifier.border(0.75.dp, c.line.copy(alpha = c.line.alpha * 0.35f), shape) else Modifier)) {
         TextField(
             value = q, onValueChange = onQ, enabled = !locked, interactionSource = taps,
             placeholder = { Text(if (locked) L.t("Tap the mic to search while driving") else L.t("Where to?"), fontSize = if (locked) 15.sp else 18.sp) },
