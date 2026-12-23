@@ -1,0 +1,61 @@
+# The traffic test from the Traffic data plan in ROADMAP.md: collects live bus and coach positions, motorway signs, lowered limits and
+# closures around Southampton, the M27 and the M3, and reports what is really there. It has nothing to do with the app or its builds.
+#
+# Actions > Traffic test > Run workflow. "quick check" takes about 15 minutes and shows whether the keys work; "full day" collects for
+# about 23 hours, in four parts one after another. The report is on the run's page. It needs the secrets BODS_API_KEY and
+# NATIONAL_HIGHWAYS_KEY.
+#
+# Bus positions: Bus Open Data Service. Signs, limits and closures: National Highways. Both Open Government Licence v3.0.
+name: Traffic test
+on:
+  workflow_dispatch:
+    inputs:
+      length:
+        description: "How long to collect for"
+        type: choice
+        options: ["quick check", "full day"]
+        default: "quick check"
+permissions:
+  contents: read
+concurrency:
+  group: traffic-test
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: ${{ fromJSON(inputs.length == 'full day' && '[1,2,3,4]' || '[1]') }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Collect
+        env:
+          BODS_API_KEY: ${{ secrets.BODS_API_KEY }}
+          NATIONAL_HIGHWAYS_KEY: ${{ secrets.NATIONAL_HIGHWAYS_KEY }}
+          MINUTES: ${{ inputs.length == 'full day' && '345' || '12' }}
+        run: python3 .github/scripts/traffic-test/collect.py data "$MINUTES"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: traffic-part-${{ matrix.part }}
+          path: data
+          retention-days: 14
+  report:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: traffic-part-*
+          path: data
+      - name: Report
+        run: python3 .github/scripts/traffic-test/report.py data
