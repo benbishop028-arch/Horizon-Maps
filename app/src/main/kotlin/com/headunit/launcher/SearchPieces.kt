@@ -24,9 +24,9 @@ object SearchPieces {
         val name get() = "${a}_${b}_$s"
         fun has(kind: String) = if (kind == "osm") osm else open
     }
-    class Index(val built: String, val step: Double, val pieces: List<Piece>)
+    class Index(val built: String, val step: Double, val pieces: List<Piece>, val near: Set<Pair<Int, Int>> = emptySet())
     /** A town (or postcode district) found at the end of what was typed, and the words before it. */
-    class Town(val rest: String, val pos: LL, val kind: Int)
+    class Town(val rest: String, val pos: LL, val kind: Int, val people: Int = 0)
 
     private const val REGION = "pack-great-britain"
     private const val COUNTRY = "GB"
@@ -56,7 +56,7 @@ object SearchPieces {
         val l = j.getJSONArray("pieces")
         return Index(built, j.getDouble("step"), (0 until l.length()).map { i ->
             val p = l.getJSONArray(i); Piece(p.getInt(0), p.getInt(1), p.getInt(2), p.getInt(3) > 0, p.getInt(4) > 0)
-        })
+        }, j.optJSONArray("near")?.let { n -> (0 until n.length()).map { i -> n.getJSONArray(i).let { it.getInt(0) to it.getInt(1) } }.toSet() } ?: emptySet())
     }
 
     /** How far a point is from a square, in km (0 inside it). */
@@ -69,8 +69,11 @@ object SearchPieces {
     fun near(ix: Index, at: LL, km: Double, max: Int): List<Piece> =
         ix.pieces.map { it to away(ix, it, at) }.filter { it.second <= km }.sortedBy { it.second }.take(max).map { it.first }
 
-    // how far from a town's middle its squares are searched, by its size (1 city, 2 town, 3 village, 4 suburb, 5 a postcode district)
-    private fun reach(kind: Int) = when (kind) { 1 -> 6.0; 2 -> 3.0; 5 -> 2.0; else -> 1.0 }
+    // how far from a town's middle its squares are searched, by its size (1 city, 2 town, 3 village, 4 suburb, 5 a postcode district, 6 the
+    // district of a whole postcode: they can be wide in the country)
+    private fun reach(kind: Int) = when (kind) { 1 -> 6.0; 2 -> 3.0; 5 -> 2.0; 6 -> 8.0; else -> 1.0 }
+    /** You're in the town that was typed: about how far a city that size goes. */
+    internal fun inside(t: Town, near: LL) = t.kind <= 2 && t.people > 0 && SearchQuery.km(near.lat, near.lon, t.pos.lat, t.pos.lon) < 2.4 * kotlin.math.sqrt(t.people / 100_000.0)
 
     /**
      * What's on the device already. A town at the end of what was typed comes first ("tesco leeds" looks for Tesco in Leeds), then round
@@ -82,24 +85,33 @@ object SearchPieces {
             if (!alive()) return emptyList()
             val ix = current(ctx) ?: return emptyList()
             val d = File(dir(ctx), ix.built)
-            val out = ArrayList<Place>()
-            fun look(files: List<File>, text: String, q: SearchQuery.Parsed, at: LL, within: Double = 0.0) {
-                val got = ArrayList<Place>()
+            val out = ArrayList<OfflineSearchDb.Hit>()
+            fun look(files: List<File>, text: String, q: SearchQuery.Parsed, at: LL, within: Double = 0.0, loose: Boolean = false) {
+                val got = ArrayList<OfflineSearchDb.Hit>()
                 for (f in files) {
                     if (!alive()) break
                     val db = db(f) ?: continue
-                    val found = try { OfflineSearchDb.searchOne(db, q, at, alive, "") } catch (e: Exception) { emptyList() }
-                    for (x in found) if ((within == 0.0 || Geo.dist(at, x.pos) < within) && (out + got).none { it.name.equals(x.name, true) && Geo.dist(it.pos, x.pos) < 150 }) got += x
+                    val found = try { OfflineSearchDb.searchOne(db, q, at, alive, "", f.name.endsWith("-open.sqlite"), loose) } catch (e: Exception) { emptyList() }
+                    got += if (within == 0.0) found else found.filter { Geo.dist(at, it.place.pos) < within }
                 }
-                // (each file is in its own order: a name that's just what was typed comes before one that only has it in it)
-                val w = SearchQuery.words(text)
-                out += got.sortedBy { if (SearchQuery.words(it.name) == w) 0 else 1 }
+                OfflineSearchDb.add(out, got, text)
             }
             val t = townIn(d, q, near)
-            if (t != null) SearchQuery.parse(t.rest)?.let { r -> look(files(d, near(ix, t.pos, reach(t.kind), PER_SEARCH)), t.rest, r, t.pos, (reach(t.kind) + 4.0) * 1000) }
-            if (!skipNear) look(files(d, near(ix, near, 3.0, PER_SEARCH)), q, p, near)
-            look(OfflineSearchDb.KINDS.map { File(d, "main-$it.sqlite") }, q, p, near)
-            return out
+            val here = files(d, near(ix, near, 3.0, PER_SEARCH))
+            val main = OfflineSearchDb.KINDS.map { File(d, "main-$it.sqlite") }
+            for (loose in listOf(false, true)) {
+                // (a slip in the spelling: only looked for when nothing is spelt that way)
+                if (loose && out.isNotEmpty()) break
+                if (t != null) SearchQuery.parse(t.rest)?.let { r ->
+                    val there = files(d, near(ix, t.pos, reach(t.kind), PER_SEARCH))
+                    // (in a big city yourself: the street near you before one of the same name in its middle)
+                    if (inside(t, near)) look((there + here).distinct(), t.rest, r, near, loose = loose)
+                    else look(there, t.rest, r, t.pos, (reach(t.kind) * (if (t.kind == 6) 4 else 1) + 4.0) * 1000, loose)
+                }
+                if (!skipNear) look(here, q, p, near, loose = loose)
+                look(main, q, p, near, loose = loose)
+            }
+            return OfflineSearchDb.tidy(out)
         }
     }
 
@@ -125,6 +137,11 @@ object SearchPieces {
                     if (!alive()) return new
                     get("$REGION/${ix.built}/${x.name}-$k.gz", f); new = true
                 }
+                // (the fuel, parking and food round you too, so they're there at once when asked for, or with no signal)
+                if (!skipNear && q.isBlank()) for ((a, b) in nearSquares(ix, listOf(NearFiles.box(near, 3000.0)))) {
+                    val f = File(d, "near-${a}_$b.sqlite")
+                    if (!f.exists() && alive()) { get("$REGION/${ix.built}/near-${a}_$b.gz", f); new = true }
+                }
                 if (new) trim(d)
                 new
             } catch (e: Exception) {
@@ -134,6 +151,42 @@ object SearchPieces {
                 false
             }
         }
+    }
+
+    // ---- fuel, parking, food... (see NearFiles)
+
+    /** The side of a "near" square, in steps (pieces.py, NEAR). */
+    private const val NEAR = 10
+    private const val NEAR_MAX = 14
+
+    /** The "near" squares that [boxes] touch, as the list names them. */
+    internal fun nearSquares(ix: Index, boxes: List<NearFiles.Box>): List<Pair<Int, Int>> {
+        fun sq(x: Double) = Math.floorDiv(kotlin.math.floor(x / ix.step + 1e-9).toInt(), NEAR) * NEAR
+        val out = LinkedHashSet<Pair<Int, Int>>()
+        for (b in boxes) for (a in sq(b.s)..sq(b.n) step NEAR) for (o in sq(b.w)..sq(b.e) step NEAR) if (a to o in ix.near) out += a to o
+        return out.toList()
+    }
+
+    /** Reads the squares [boxes] are in, fetching those not on the device. Null when there are none for there, or one couldn't be fetched. */
+    fun <T> near(ctx: Context, boxes: List<NearFiles.Box>, read: (List<SQLiteDatabase>) -> T): T? {
+        if (base.isEmpty() || boxes.isEmpty() || boxes.any { it.s < 49.0 || it.n > 61.5 || it.w < -9.5 || it.e > 2.5 }) return null
+        val files: List<File>
+        synchronized(fetching) {
+            val free = !Net.offline && now() >= retryAt
+            val ix = (try { if (free) refresh(ctx) else null } catch (e: Exception) { retryAt = now() + 60_000L; null }) ?: current(ctx) ?: return null
+            val sq = nearSquares(ix, boxes)
+            if (sq.isEmpty() || sq.size > NEAR_MAX) return null
+            val d = File(dir(ctx), ix.built)
+            files = sq.map { (a, b) -> File(d, "near-${a}_$b.sqlite").also { f ->
+                if (!f.exists()) {
+                    if (!free || now() < retryAt) return null
+                    try { get("$REGION/${ix.built}/near-${a}_$b.gz", f) }
+                    catch (e: Exception) { if (e is Gone) File(dir(ctx), "index.json").setLastModified(0L); retryAt = now() + 60_000L; return null }
+                }
+            } }
+            trim(d)
+        }
+        return synchronized(reading) { read(files.map { db(it) ?: return null }) }
     }
 
     private fun now() = android.os.SystemClock.elapsedRealtime()
@@ -176,7 +229,7 @@ object SearchPieces {
         open[f.path]?.let { return it }
         val d = OfflineSearchDb.openFile(f) ?: run { f.delete(); return null }
         open[f.path] = d
-        while (open.size > 12) { val k = open.keys.first(); open.remove(k)?.close() }
+        while (open.size > 16) { val k = open.keys.first(); open.remove(k)?.close() }
         return d
     }
 
@@ -198,6 +251,8 @@ object SearchPieces {
     fun splits(words: List<String>): List<Pair<List<String>, List<String>>> =
         (minOf(3, words.size - 1) downTo 1).map { words.dropLast(it) to words.takeLast(it) }.filter { (_, t) -> t.joinToString("").length >= 3 && !(t.size == 1 && t[0] in NOT_TOWNS) }
 
+    private val WHOLE_POSTCODE = Regex("[a-z]{1,2}[0-9][a-z0-9]?[0-9][a-z]{2}")
+
     /** A postcode at the end ("10 downing street sw1a 2aa"): its district ("sw1a") and the words before it. */
     fun district(words: List<String>): Pair<List<String>, String>? {
         val out = Regex("[a-z]{1,2}[0-9][a-z0-9]?"); val inn = Regex("[0-9][a-z]{2}")
@@ -209,23 +264,29 @@ object SearchPieces {
 
     private fun townIn(d: File, q: String, near: LL): Town? = synchronized(reading) {
         val w = SearchQuery.words(q)
-        if (w.size < 2) return null
-        district(w)?.let { (rest, key) ->
+        fun at(key: String, rest: String, kind: Int): Town? {
             for (k in OfflineSearchDb.KINDS) db(File(d, "main-$k.sqlite"))?.rawQuery("SELECT lat, lon FROM postcode WHERE key = ?", arrayOf(key))?.use { c ->
-                if (c.moveToFirst()) return Town(rest.joinToString(" "), LL(c.getInt(0) / 1e5, c.getInt(1) / 1e5), 5)
+                if (c.moveToFirst()) return Town(rest, LL(c.getInt(0) / 1e5, c.getInt(1) / 1e5), kind)
             }
+            return null
         }
+        // a whole postcode, anywhere in the country: it's in its district's squares
+        if (w.size <= 2) w.joinToString("").let { if (WHOLE_POSTCODE.matches(it)) return at(it.dropLast(3), q, 6) }
+        if (w.size < 2) return null
+        district(w)?.let { (rest, key) -> at(key, rest.joinToString(" "), 5)?.let { return it } }
         for ((rest, t) in splits(w)) {
             var best: Town? = null; var bestScore = Double.MAX_VALUE
             val p = SearchQuery.Parsed(t, null, null, null)
-            for (k in OfflineSearchDb.KINDS) db(File(d, "main-$k.sqlite"))?.rawQuery("SELECT p.name, p.kind, p.lat, p.lon, p.weight FROM place_fts f JOIN place p ON p.id = f.docid " +
-                "WHERE place_fts MATCH ? AND p.kind <= 4 LIMIT 400", arrayOf(t.joinToString(" ") { "name:$it" }))?.use { c ->
+            // ("kings lynn" is "King's Lynn" in the names)
+            val texts = listOf(t.joinToString(" ") { "name:$it" }) + SearchQuery.matches(p).drop(1)
+            for (k in OfflineSearchDb.KINDS) for (m in texts) db(File(d, "main-$k.sqlite"))?.rawQuery("SELECT p.name, p.kind, p.lat, p.lon, p.weight FROM place_fts f JOIN place p ON p.id = f.docid " +
+                "WHERE place_fts MATCH ? AND p.kind <= 4 LIMIT 400", arrayOf(m))?.use { c ->
                 while (c.moveToNext()) {
                     val name = c.getString(0) ?: continue
                     if (SearchQuery.words(name) != t) continue
                     val pos = LL(c.getInt(2) / 1e5, c.getInt(3) / 1e5)
                     val s = SearchQuery.score(p, name, c.getInt(1), c.getInt(4), SearchQuery.km(near.lat, near.lon, pos.lat, pos.lon))
-                    if (s < bestScore) { bestScore = s; best = Town(rest.joinToString(" "), pos, c.getInt(1)) }
+                    if (s < bestScore) { bestScore = s; best = Town(rest.joinToString(" "), pos, c.getInt(1), c.getInt(4)) }
                 }
             }
             if (best != null) return best

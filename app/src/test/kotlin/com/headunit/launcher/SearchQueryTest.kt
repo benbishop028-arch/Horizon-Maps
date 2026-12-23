@@ -66,4 +66,42 @@ class SearchQueryTest {
         val lane = SearchQuery.score(SearchQuery.parse("south")!!, "South Lane", 5, 2, 30.0)
         assertTrue(city < lane)
     }
+
+    @Test fun anApostropheCanBeLeftOut() {
+        assertEquals(listOf("sainsburys", "local"), SearchQuery.words("Sainsbury\u2019s Local")); assertEquals(SearchQuery.words("St Marys"), SearchQuery.words("St Mary's"))
+        assertEquals(listOf("st marys*", "st \"mary s\""), SearchQuery.matches(SearchQuery.parse("st marys")!!))
+        assertEquals(listOf("st \"mary s\" stadium* cell:c1"), SearchQuery.matches(SearchQuery.parse("st mary's stadium")!!, "c1").drop(1))
+        // (nothing to try twice)
+        assertEquals(1, SearchQuery.matches(SearchQuery.parse("high street")!!).size); assertEquals(1, SearchQuery.matches(SearchQuery.parse("the pass")!!).size)
+    }
+
+    @Test fun aSlipInTheSpellingIsStillFound() {
+        fun close(q: String, name: String) = SearchQuery.close(SearchQuery.parse(q)!!, SearchQuery.words(name))
+        assertTrue(close("southampton airprt", "Southampton Airport")); assertTrue(close("bournmouth pier", "Bournemouth Pier"))
+        assertTrue(close("southamtpon gener", "Southampton General Hospital"))
+        assertTrue(!close("southampton airport", "Southampton Central")); assertTrue(!close("oxford road", "Oxfam Road"))
+        assertEquals("sout* airp* cell:c1", SearchQuery.loose(SearchQuery.parse("southampton airprt")!!, "c1")!!)
+        assertNull(SearchQuery.loose(SearchQuery.parse("high st")!!))
+        assertEquals(1, SearchQuery.slipsBetween("abdc", "abcd", 2)); assertTrue(SearchQuery.slipsBetween("abc", "xyzabc", 2) > 2)
+    }
+
+    @Test fun aHouseBetweenTwoMappedOnes() {
+        val l = listOf(Triple(2, 50.0, -1.0), Triple(10, 50.0008, -1.0), Triple(1, 50.0, -1.001), Triple(11, 50.001, -1.001))
+        // its own side of the road, a quarter of the way along
+        SearchQuery.estimate(4, l)!!.let { assertEquals(50.0002, it.first, 1e-7); assertEquals(-1.0, it.second, 1e-7) }
+        assertEquals(-1.001, SearchQuery.estimate(5, l)!!.second, 1e-7)
+        // just past the last one, but not far past it
+        assertEquals(50.0008, SearchQuery.estimate(14, l)!!.first, 1e-7); assertNull(SearchQuery.estimate(60, l)); assertNull(SearchQuery.estimate(5, emptyList()))
+        // "2a" is asked for as 2
+        assertEquals(50.0, SearchQuery.estimate(2, l)!!.first, 1e-7)
+        // two roads of the same name: not somewhere between them
+        val two = listOf(Triple(20, 50.0, -1.0), Triple(40, 50.05, -1.0))
+        assertNull(SearchQuery.estimate(30, two))
+    }
+
+    @Test fun theStreetItselfComesBeforeOneInATownOfThatName() {
+        val p = SearchQuery.parse("wymondley road")!!
+        assertTrue(SearchQuery.score(p, "Wymondley Road", 5, 0, 3.0) < SearchQuery.score(p, "Grimstone Road", 5, 9, 0.5))
+        assertEquals(1, SearchQuery.missing(p, SearchQuery.words("Grimstone Road")))
+    }
 }

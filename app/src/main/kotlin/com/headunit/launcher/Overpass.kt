@@ -754,7 +754,8 @@ object Overpass {
         return if (v.length <= 22) v else null
     }
 
-    private fun parseNearby(els: JSONArray, kind: String, c: LL): List<Nearby> {
+    /** The server's list (or [NearFiles]') as places, with the details worth showing for each kind. */
+    internal fun parseNearby(els: JSONArray, kind: String, c: LL): List<Nearby> {
         val out = ArrayList<Nearby>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)

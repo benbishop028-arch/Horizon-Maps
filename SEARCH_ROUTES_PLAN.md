@@ -70,12 +70,15 @@ Tried on 23 December with all of Great Britain: 614 pieces, 326 MB in all, half 
 Built on 23 December, for people with no TomTom key. Not tried on a real device yet.
 
 ### Step A3. Make the answers better
-- [ ] House number not known: work out its place from the numbers either side, else show the street, and say it's approximate
-- [ ] Never offer the same street in another city above the right town
-- [ ] Fuel, parking, chargers, food and groceries near you and along the route, from the same files
-- [ ] Run the same 290 searches used on Mapricot, and keep them as a test for every future change
+- [x] House number not known: work out its place from the numbers either side, else show the street, and say it's approximate
+- [x] Never offer the same street in another city above the right town
+- [x] Fuel, parking, chargers, food and groceries near you and along the route, from the same files
+- [x] Run the same searches used on Mapricot (287), and keep them as a test for every future change (`.github/scripts/search/check`)
 
 **Check:** at least as good as Mapricot on postcodes and places, and nearly every street found.
+
+Built on 24 December. Fuel, parking and the rest, and well known places from anywhere, need the search files built again first
+(Build search files, area `gb`, upload yes). Not tried on a real device yet.
 
 ---
 

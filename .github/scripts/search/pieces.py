@@ -8,18 +8,27 @@ same code. OpenStreetMap's data and the other open data stay in separate files h
   DIR/main-osm.gz, main-open.gz          towns, suburbs, airports and stations, and postcode districts of the whole area: where to look next
   DIR/<lat>_<lon>_<size>-osm.gz, -open.gz  everything in one square. lat and lon are its south-west corner and size its side, in
                                          steps of 0.05 degrees. Busy squares are cut into four until each is small
-  DIR/index.json                         the squares, with each file's size: [lat, lon, size, osm bytes, open bytes]
+  DIR/near-<lat>_<lon>.gz                fuel, chargers, car parks, food...: only the "near" table, in squares of 0.5 degrees
+  DIR/index.json                         the squares, with each file's size: [lat, lon, size, osm bytes, open bytes], and in
+                                         "near" those of the near files: [lat, lon, bytes]
 
 A street's house numbers go with the street, even where the road crosses into the next square.
 """
 import argparse, collections, gzip, json, multiprocessing, os, sqlite3, sys, tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import searchdb
+
+NEAR = 10          # a "near" square's side, in steps
 STEP = 5000        # 0.05 degrees, in the files' own units (degrees x 100 000)
 TOP = 32           # the largest square, in steps (1.6 degrees)
 KINDS = ("osm", "open")
 # rough packed bytes for a row: only for deciding where to cut
 COST = {"place": 75, "addr": 13, "postcode": 11}
 FAR = ("Airport", "Aerodrome", "Station", "Train station", "Railway Station")   # found from anywhere, like towns
+# ...and from the OpenStreetMap file, the well known ones of these (see build_search.py)
+KNOWN = ("Attraction", "Zoo", "Theme park", "Water park", "Aquarium", "Museum", "Gallery", "Castle", "Stadium", "Mall", "Hospital", "University",
+         "Theatre", "Arts centre", "Events venue", "Conference centre", "Exhibition centre", "Ferry terminal", "Outlet mall", "Archaeological site", "Pier")
 SMALL = ("Locality", "Isolated dwelling", "Other Settlement")   # named fields and lone farms: only in their own square
 
 SCHEMA = """
@@ -83,6 +92,26 @@ def piece(job):
     return row
 
 
+def near_files(out, src, meta):
+    """The near table in squares: small files of their own, as a trip can cross many of the big ones. Returns [lat, lon, bytes] for each."""
+    db = sqlite3.connect("file:%s?mode=ro" % src, uri=True)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'near'").fetchone(): return []
+    sq = collections.defaultdict(list)
+    for r in db.execute("SELECT kind, lat, lon, tags FROM near ORDER BY kind, lat, lon, tags"): sq[r[1] // STEP // NEAR * NEAR, r[2] // STEP // NEAR * NEAR].append(r)
+    db.close(); rows = []
+    for (a, b), l in sorted(sq.items()):
+        path = os.path.join(out, "near-%d_%d.gz" % (a, b)); tmp = path + ".tmp"
+        if os.path.exists(tmp): os.remove(tmp)
+        n = sqlite3.connect(tmp)
+        n.executescript("PRAGMA page_size=4096; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT); " + searchdb.NEAR_SQL)
+        n.executemany("INSERT INTO near VALUES (?,?,?,?)", l); n.executemany("INSERT INTO meta VALUES (?,?)", list(meta.items()))
+        n.execute("CREATE INDEX near_at ON near(kind, lat)"); n.commit(); n.close()
+        with open(tmp, "rb") as f, open(path, "wb") as o:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=o, compresslevel=9, mtime=0) as z: z.write(f.read())
+        os.remove(tmp); rows.append([a, b, os.path.getsize(path)])
+    return rows
+
+
 def sort_by_place(src, dst):
     """A copy of src with its rows findable by position, so hundreds of squares can be picked out of it quickly."""
     if os.path.exists(dst): os.remove(dst)
@@ -108,6 +137,7 @@ def main():
     o = ap.parse_args()
     os.makedirs(o.out, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=o.out) as tmp:
+        nears = []
         srcs, metas, cells = {}, {}, collections.Counter()
         for f in o.files:
             db = sqlite3.connect("file:%s?mode=ro" % f, uri=True); kind = db.execute("SELECT v FROM meta WHERE k='kind'").fetchone()[0]; db.close()
@@ -115,18 +145,21 @@ def main():
             srcs[kind] = os.path.join(tmp, kind + ".db")
             c, m = sort_by_place(f, srcs[kind]); cells.update(c)
             metas[kind] = {k: m[k] for k in ("format", "kind", "built", "sources")} | {"region": o.region}
+            if kind == "osm": nears = near_files(o.out, f, metas[kind])
         sq = squares(cells, o.limit)
         # the whole area's towns, airports and stations, and the first halves of its postcodes
         names = lambda l: ",".join("'%s'" % x for x in l)
         far = "(kind <= 4 AND cat NOT IN (%s)) OR (kind = 6 AND cat IN (%s))" % (names(SMALL), names(FAR))
-        mains = [write(os.path.join(o.out, "main-%s.gz" % k), srcs[k], metas[k], {"place": far, "postcode": "instr(label, ' ') = 0"}, SORT) if k in srcs else 0 for k in KINDS]
+        known = " OR (kind = 6 AND weight > 0 AND (cat IN (%s) OR (cat = 'Place of worship' AND (name LIKE '%%cathedral%%' OR name LIKE '%%minster%%'))))" % names(KNOWN)
+        mains = [write(os.path.join(o.out, "main-%s.gz" % k), srcs[k], metas[k], {"place": far + (known if k == "osm" else ""), "postcode": "instr(label, ' ') = 0"}, SORT) if k in srcs else 0 for k in KINDS]
         with multiprocessing.Pool(o.jobs) as p: rows = p.map(piece, [(o.out, srcs, metas, s) for s in sq], chunksize=1)
     rows = [r for r in rows if r[3] or r[4]]
-    json.dump({"format": 1, "region": o.region, "built": o.built, "step": 0.05, "main": mains, "pieces": rows},
+    json.dump({"format": 1, "region": o.region, "built": o.built, "step": 0.05, "main": mains, "pieces": rows, "near": nears},
               open(os.path.join(o.out, "index.json"), "w"), separators=(",", ":"))
     z = sorted(r[3] + r[4] for r in rows)
     print("%s: %d pieces, %.0f MB in all; half are under %.2f MB, the biggest is %.1f MB; the whole area's list is %.1f MB" % (
         o.region, len(z), sum(z) / 1e6, z[len(z) // 2] / 1e6, z[-1] / 1e6, sum(mains) / 1e6))
+    if nears: print("Fuel, parking, food and so on: %d files, %.1f MB in all, the biggest is %.2f MB" % (len(nears), sum(r[2] for r in nears) / 1e6, max(r[2] for r in nears) / 1e6))
 
 
 if __name__ == "__main__": main()

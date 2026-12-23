@@ -12,15 +12,20 @@ on the phone. FTS4, not FTS5: FTS4 is built into every Android version the app r
                                    is in, as one word ("c50758", see cell()), so a search can ask for nearby squares first:
                                    "high st* cell:c50758". prefix="2" keeps two-letter beginnings ("st*") quick to look up.
   addr(street, num, pc, lat, lon)  house numbers: street is the place id of the street (kind 5)
+  near(kind, lat, lon, tags)       (OpenStreetMap file only) fuel, chargers, car parks, food and so on, with or without a name, for
+                                   "what's near me". kind is NEAR below; tags the few tags the app shows, as JSON.
   postcode(key, label, lat, lon)   key = lower case, no spaces ("so171bj"); label as written ("SO17 1BJ"). Districts too ("so17").
 
 Two files are never mixed: search-osm.sqlite holds OpenStreetMap data only (ODbL), search-open.sqlite the other open data
 (Ordnance Survey, Overture places and addresses), each with its own sources in meta.
 """
-import math, os, re, sqlite3, unicodedata
+import json, math, os, re, sqlite3, unicodedata
 
 FORMAT = 1
 KIND = {"city": 1, "town": 2, "village": 3, "suburb": 4, "hamlet": 4, "street": 5, "place": 6}
+# (the app has the same numbers: NearFiles.kt)
+NEAR = {"fuel": 1, "charging": 2, "parking": 3, "food": 4, "coffee": 5, "groceries": 6, "toilets": 7, "services": 8, "lorrypark": 9}
+NEAR_SQL = "CREATE TABLE near(kind INTEGER, lat INTEGER, lon INTEGER, tags TEXT);"
 # how far a town reaches, in km, when a street or shop is given the nearest one as its "area"
 REACH = {1: 15.0, 2: 7.0, 3: 2.5, 4: 1.5}
 
@@ -77,13 +82,14 @@ class Writer:
             CREATE TABLE place(id INTEGER PRIMARY KEY, kind INTEGER, cat TEXT, name TEXT, area TEXT, cell TEXT, lat INTEGER, lon INTEGER, weight INTEGER);
             CREATE TABLE addr(street INTEGER, num TEXT, pc TEXT, lat INTEGER, lon INTEGER);
             CREATE TABLE postcode(key TEXT PRIMARY KEY, label TEXT, lat INTEGER, lon INTEGER) WITHOUT ROWID;
-        """)
+        """ + (NEAR_SQL if kind == "osm" else ""))
         self.meta = {"format": str(FORMAT), "region": region, "kind": kind, "built": built, "sources": ",".join(sources)}
         self.streets = {}   # (norm name, norm area or grid cell) -> [id, weight]
         self.seen = set()
         self.next_id = 1
         self.places = []
         self.addrs = []
+        self.nears = []
         self.counts = {"places": 0, "streets": 0, "addresses": 0, "postcodes": 0}
 
     def _flush(self):
@@ -91,6 +97,8 @@ class Writer:
             self.db.executemany("INSERT INTO place VALUES (?,?,?,?,?,?,?,?,?)", self.places); self.places = []
         if self.addrs:
             self.db.executemany("INSERT INTO addr VALUES (?,?,?,?,?)", self.addrs); self.addrs = []
+        if self.nears:
+            self.db.executemany("INSERT INTO near VALUES (?,?,?,?)", self.nears); self.nears = []
 
     def place(self, kind, cat, name, area, lat, lon, weight=0):
         name = (name or "").strip()
@@ -103,6 +111,11 @@ class Writer:
         self.counts["places"] += 1
         if len(self.places) >= 50000: self._flush()
         return pid
+
+    def near(self, kind, tags, lat, lon):
+        self.nears.append((NEAR[kind], e5(lat), e5(lon), json.dumps(tags, ensure_ascii=False, separators=(",", ":"))))
+        self.counts["nearby"] = self.counts.get("nearby", 0) + 1
+        if len(self.nears) >= 50000: self._flush()
 
     def street(self, name, area, lat, lon):
         """The street's place id, made the first time it's seen in that town (or, with no town, that 2 km square)."""
@@ -139,6 +152,7 @@ class Writer:
         # a street's weight is how many house numbers it has (so the busy High Street comes before a lane of the same name)
         self.db.executemany("UPDATE place SET weight=? WHERE id=?", [(w, i) for (i, w) in self.streets.values() if w > 1])
         self.db.execute("CREATE INDEX addr_street ON addr(street, num)")
+        if self.meta["kind"] == "osm": self.db.execute("CREATE INDEX near_at ON near(kind, lat)")
         self.db.execute('CREATE VIRTUAL TABLE place_fts USING fts4(content="place", name, area, cell, prefix="2", tokenize=unicode61)')
         self.db.execute("INSERT INTO place_fts(place_fts) VALUES('rebuild')")
         self.db.execute("INSERT INTO place_fts(place_fts) VALUES('optimize')")

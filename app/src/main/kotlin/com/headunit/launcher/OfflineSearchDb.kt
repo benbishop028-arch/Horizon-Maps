@@ -51,59 +51,133 @@ object OfflineSearchDb {
         open.clear()
     }
 
+    private val withNear = HashMap<String, Boolean>()
+
+    /** Reads the fuel, parking and food list ([NearFiles]) of the downloaded area that covers all of [at]. Null when there's none (or it's from before the files had one). */
+    fun <T> near(ctx: Context, at: List<LL>, read: (SQLiteDatabase) -> T): T? {
+        val id = OfflineRouter.areaWith(ctx, "search-osm.sqlite", *at.toTypedArray()) ?: return null
+        val f = file(OfflineRouter.packDir(ctx, id), "osm")
+        val db = db(f) ?: return null
+        val has = synchronized(withNear) { withNear.getOrPut(f.path + f.lastModified()) { hasNear(db) } }
+        return if (has) read(db) else null
+    }
+    internal fun hasNear(db: SQLiteDatabase): Boolean = db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'near'", null).use { it.moveToFirst() }
+
+    /** One match: [approx] for a house number worked out from the ones either side, [open] when it's from the other open data. Lower scores are better. */
+    internal class Hit(val place: Place, val score: Double, val approx: Boolean = false, val open: Boolean = false, val cat: String = "", val exact: Boolean = false)
+
+    // kinds of place there's one of: the other open data puts some of these in the wrong town, so OpenStreetMap's own wins (see [tidy])
+    private val ONE_OF_A_KIND = setOf("hospital", "zoo", "attraction", "theme park", "amusement park", "aquarium", "museum", "stadium", "stadium arena", "mall", "shopping mall",
+        "university", "college university", "airport", "aerodrome", "castle", "water park", "cathedral")
+
     /** Matches from every downloaded area's search files, the area in use first. Empty when none has any. */
     fun search(ctx: Context, q: String, near: LL?, alive: () -> Boolean): List<Place> {
         val p = SearchQuery.parse(q) ?: return emptyList()
         val act = OfflineRouter.activeId(ctx)
         val ids = OfflineRouter.installedIds(ctx).sortedBy { if (it == act) 0 else 1 }
-        val out = ArrayList<Place>()
-        for (id in ids) {
-            // (the other areas only when the one in use found little: fewer look-ups on a slow head unit)
-            if (id != act && out.size >= PER_FILE) break
-            val d = OfflineRouter.packDir(ctx, id)
-            for (k in KINDS) {
-                if (!alive()) return out
-                val f = file(d, k)
-                if (f.length() <= 4096) continue
-                val db = db(f) ?: continue
-                val found = try { searchOne(db, p, near, alive) } catch (e: Exception) { emptyList() }
-                for (x in found) if (out.none { it.name.equals(x.name, true) && Geo.dist(it.pos, x.pos) < 150 }) out += x
+        val out = ArrayList<Hit>()
+        for (loose in listOf(false, true)) {
+            // (a slip in the spelling: only looked for when nothing is spelt that way)
+            if (loose && out.isNotEmpty()) break
+            for (id in ids) {
+                // (the other areas only when the one in use found little: fewer look-ups on a slow head unit)
+                if (id != act && out.size >= PER_FILE) break
+                val d = OfflineRouter.packDir(ctx, id)
+                val got = ArrayList<Hit>()
+                for (k in KINDS) {
+                    if (!alive()) return emptyList()
+                    val f = file(d, k)
+                    if (f.length() <= 4096) continue
+                    val db = db(f) ?: continue
+                    got += try { searchOne(db, p, near, alive, open = k == "open", loose = loose) } catch (e: Exception) { emptyList() }
+                }
+                add(out, got, q)
             }
         }
-        return out
+        return tidy(out)
+    }
+
+    /** Adds what one place's files found, best first, without the ones already there. */
+    internal fun add(out: MutableList<Hit>, got: List<Hit>, typed: String) {
+        // (a name that's just what was typed comes before one that only has it in it)
+        val w = SearchQuery.words(typed)
+        for (x in got.sortedWith(compareBy({ if (it.exact || SearchQuery.words(it.place.name) == w) 0 else 1 }, { it.score }))) {
+            fun same(o: Hit, m: Double) = o.place.name.equals(x.place.name, true) && Geo.dist(o.place.pos, x.place.pos) < m
+            if (out.any { !it.approx && same(it, 150.0) }) continue
+            // a house whose place is known takes over from one worked out
+            val guess = if (x.approx) -1 else out.indexOfFirst { it.approx && same(it, 1500.0) }
+            if (guess >= 0) { out[guess] = x; continue }
+            if (x.approx && out.any { same(it, 1500.0) }) continue
+            out += x
+        }
+    }
+
+    /** The places, without the other open data's copy of a hospital or zoo that OpenStreetMap has somewhere else. */
+    internal fun tidy(l: List<Hit>): List<Place> {
+        val sure = l.filter { !it.open && it.cat.lowercase() in ONE_OF_A_KIND }.map { SearchQuery.words(it.place.name) to it.place.pos }
+        return (if (sure.isEmpty()) l else l.filter { h ->
+            !h.open || h.exact || SearchQuery.words(h.place.name).let { w -> sure.none { (n, at) -> n == w && Geo.dist(at, h.place.pos) in 150.0..40_000.0 } }
+        }).map { it.place }
     }
 
     private class Row(val id: Long, val kind: Int, val cat: String, val name: String, val area: String, val pos: LL, val weight: Int)
 
-    /** The best matches in one file. [mark] is added to each one's second line: the app's " · offline" for a downloaded area. */
-    internal fun searchOne(db: SQLiteDatabase, p: SearchQuery.Parsed, near: LL?, alive: () -> Boolean, mark: String = L.t(" · offline")): List<Place> {
-        val out = ArrayList<Place>()
+    /**
+     * The best matches in one file. [mark] is added to each one's second line: the app's " · offline" for a downloaded area. [loose]: only
+     * names a slip or two away from what was typed.
+     */
+    internal fun searchOne(db: SQLiteDatabase, p: SearchQuery.Parsed, near: LL?, alive: () -> Boolean, mark: String = L.t(" · offline"), open: Boolean = false, loose: Boolean = false): List<Hit> {
+        val out = ArrayList<Hit>()
         // a postcode, or the start of one
-        if (p.postcodeKey != null) out += postcodes(db, p.postcodeKey, mark)
+        if (p.postcodeKey != null && !loose) postcodes(db, p.postcodeKey, mark).forEachIndexed { i, x -> out += Hit(x, -100.0 + i, open = open, exact = true) }
         if (p.words.isEmpty() || !alive()) return out
+        fun texts(cell: String?) = if (loose) listOfNotNull(SearchQuery.loose(p, cell)) else SearchQuery.matches(p, cell)
         // the nearby squares first, so a common name ("High Street") finds yours, then anywhere in the file if that found little
         val ids = LinkedHashSet<Long>()
-        if (near != null) for (c in SearchQuery.nearCells(near.lat, near.lon)) {
+        if (near != null) for (c in SearchQuery.nearCells(near.lat, near.lon)) for (m in texts(c)) {
             if (!alive()) return out
-            docids(db, SearchQuery.match(p, c), PER_CELL, ids)
+            docids(db, m, PER_CELL, ids)
         }
-        if (ids.size < 20 && alive()) docids(db, SearchQuery.match(p), EVERYWHERE, ids)
+        if (ids.size < 20) for (m in texts(null)) { if (!alive()) return out; docids(db, m, EVERYWHERE, ids) }
         if (ids.isEmpty() || !alive()) return out
         var rows = rows(db, ids)
+        if (loose) rows = rows.filter { r -> SearchQuery.close(p, SearchQuery.words(r.name + " " + r.area)) }
         p.letter?.let { l -> rows = rows.filter { r -> SearchQuery.words(r.name + " " + r.area).any { it.startsWith(l) } } }
-        val ranked = rows.sortedBy { r -> SearchQuery.score(p, r.name, r.kind, r.weight, near?.let { SearchQuery.km(it.lat, it.lon, r.pos.lat, r.pos.lon) }) }
-        // a house number: the street's own number, where the file has it
-        if (p.house != null) {
-            for (r in ranked.filter { it.kind == 5 }.take(8)) {
-                if (!alive()) break
-                house(db, r, p.house, mark)?.let { out += it }
-            }
-        }
-        for (r in ranked) {
-            if (out.size >= PER_FILE) break
-            out += Place(r.name, sub(r, mark), r.pos)
+        val ranked = rows.map { r -> r to SearchQuery.score(p, r.name, r.kind, r.weight, near?.let { SearchQuery.km(it.lat, it.lon, r.pos.lat, r.pos.lon) }) }.sortedBy { it.second }
+        if (p.house != null) out += houses(db, p, ranked, mark, open, alive)
+        for ((r, s) in ranked.take(PER_FILE)) out += Hit(Place(r.name, sub(r, mark), r.pos), s, open = open, cat = r.cat)
+        return out
+    }
+
+    /**
+     * A house number: the street's own, where the file has it, else worked out from its neighbours. Only in the streets that match what was
+     * typed best; one in another town never comes before the right street's.
+     */
+    private fun houses(db: SQLiteDatabase, p: SearchQuery.Parsed, ranked: List<Pair<Row, Double>>, mark: String, open: Boolean, alive: () -> Boolean): List<Hit> {
+        val all = ranked.filter { it.first.kind == 5 }
+        val least = all.minOfOrNull { SearchQuery.missing(p, SearchQuery.words(it.first.name)) } ?: return emptyList()
+        val l = all.filter { SearchQuery.missing(p, SearchQuery.words(it.first.name)) == least }.take(8)
+        val top = l.first().first
+        val out = ArrayList<Hit>()
+        for ((r, s) in l) {
+            if (!alive()) break
+            val there = r.area == top.area || Geo.dist(r.pos, top.pos) < 3000
+            val known = house(db, r, p.house!!, mark)
+            if (known != null) out += Hit(known, s - (if (there) 60.0 else 20.0), open = open, exact = there)
+            else if (there) guess(db, r, p.house, mark)?.let { out += Hit(it, s - 40.0, approx = true, open = open, exact = true) }
         }
         return out
+    }
+
+    /** About where a house is that isn't in the file, from the numbers that are; null when none is near enough to tell. */
+    private fun guess(db: SQLiteDatabase, street: Row, num: String, mark: String): Place? {
+        val n = num.takeWhile { it.isDigit() }.toIntOrNull() ?: return null
+        val known = ArrayList<Triple<Int, Double, Double>>()
+        db.rawQuery("SELECT num, lat, lon FROM addr WHERE street = ? LIMIT 2000", arrayOf(street.id.toString())).use { c ->
+            while (c.moveToNext()) c.getString(0)?.takeWhile { it.isDigit() }?.toIntOrNull()?.let { known += Triple(it, c.getInt(1) / 1e5, c.getInt(2) / 1e5) }
+        }
+        val at = SearchQuery.estimate(n, known) ?: return null
+        return Place(num.uppercase() + " " + street.name, listOf(L.t("Approximate"), street.area).filter { it.isNotBlank() }.joinToString(", ") + mark, LL(at.first, at.second))
     }
 
     private fun sub(r: Row, mark: String): String {

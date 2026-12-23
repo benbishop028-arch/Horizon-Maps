@@ -523,6 +523,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var ttSearchWarned = false
 
     /** Places of a kind nearby from whichever service is set up. */
+    /** OpenStreetMap's places of [kind] near [c]: from the search files where they cover it, else its public server. */
+    private fun osmNearby(kind: String, c: LL, radius: Int): List<Nearby> = NearFiles.around(ctx, kind, c, radius) ?: Overpass.nearby(kind, c, radius)
+    private fun osmAlong(kind: String, line: List<LL>, radius: Int): List<Nearby> = NearFiles.along(ctx, kind, line, radius) ?: Overpass.nearbyAlong(kind, line, radius)
+
     private fun netPoiNearby(kind: String, c: LL, radius: Int): List<Nearby> =
         TomTomRest.poiNearby(apiKey, kind, c, radius)
 
@@ -1993,7 +1997,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch {
             val list = withContext(Dispatchers.IO) {
                 // OpenStreetMap first: it has the prices, opening hours and spaces where they're mapped; TomTom or Mapbox if it finds none
-                val osm = try { if (online()) Overpass.nearby("parking", d.pos, 700) else emptyList() } catch (e: Exception) { emptyList() }
+                val osm = try { NearFiles.around(ctx, "parking", d.pos, 700) ?: if (online()) Overpass.nearby("parking", d.pos, 700) else emptyList() } catch (e: Exception) { emptyList() }
                 // (car parks with no name in OpenStreetMap showed as just "Car park", three times over, Dotancom #490: when some have no
                 // name, TomTom's or Mapbox's list is asked too and its named ones are used first)
                 val bare = L.t("Car park")
@@ -4877,13 +4881,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     if (mwOnly) {
                         if (alongRoute && rt != null) {
                             val line = RouteExtras.line(rt, progress, progress + 120_000.0, 1500.0, 60)
-                            val raw = Overpass.nearbyAlong("services_mw", line, 1200)
+                            val raw = osmAlong("services_mw", line, 1200)
                             return@async raw.mapNotNull { n ->
                                 val pr = RouteExtras.project(rt, n.place.pos, 1500.0, progress) ?: return@mapNotNull null
                                 if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                             }
                         }
-                        return@async Overpass.nearby("services_mw", centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                        return@async osmNearby("services_mw", centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
                     if (fuelLive) {
                         try { FuelFinder.refresh(ctx, prefs) } catch (e: Exception) { /* use what is stored */ }
@@ -4934,11 +4938,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // lorry parks and services that take lorries: OpenStreetMap only (TomTom's and Mapbox's place searches don't tell them apart)
                     if (kind == "lorrypark") {
                         return@async if (alongRoute && rt != null) {
-                            Overpass.nearbyAlong("lorrypark", RouteExtras.line(rt, progress, progress + 120_000.0, 1500.0, 60), 1500).mapNotNull { n ->
+                            osmAlong("lorrypark", RouteExtras.line(rt, progress, progress + 120_000.0, 1500.0, 60), 1500).mapNotNull { n ->
                                 val pr = RouteExtras.project(rt, n.place.pos, 2000.0, progress) ?: return@mapNotNull null
                                 if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                             }
-                        } else Overpass.nearby("lorrypark", centre, 25_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                        } else osmNearby("lorrypark", centre, 25_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
                     // bioethanol: only stations mapped as selling E85 (TomTom's search can't tell which do)
                     val e85 = kind == "fuel" && (fuelType == "E85" || fuelType == "LPG")
@@ -4946,11 +4950,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     val osmKind = if (fuelType == "LPG") "fuel_lpg" else "fuel_e85"
                     if (e85) {
                         return@async if (alongRoute && rt != null) {
-                            Overpass.nearbyAlong(osmKind, RouteExtras.line(rt, progress, progress + 60_000.0, 1500.0, 45), 1500).mapNotNull { n ->
+                            osmAlong(osmKind, RouteExtras.line(rt, progress, progress + 60_000.0, 1500.0, 45), 1500).mapNotNull { n ->
                                 val pr = RouteExtras.project(rt, n.place.pos, 2000.0, progress) ?: return@mapNotNull null
                                 if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                             }
-                        } else Overpass.nearby(osmKind, centre, 15_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                        } else osmNearby(osmKind, centre, 15_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
                     // TomTom's place search first (quick, and it knows the detour time along a route); OpenStreetMap if that fails
                     if (hasOnline && online()) {
@@ -4969,12 +4973,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     }
                     if (alongRoute && rt != null) {
                         val line = RouteExtras.line(rt, progress, progress + 60_000.0, 1500.0, 45)
-                        val raw = Overpass.nearbyAlong(kind, line, if (evOffM > 900.0) evOffM.toInt() else if (kind == "services") 400 else 900)
+                        val raw = osmAlong(kind, line, if (evOffM > 900.0) evOffM.toInt() else if (kind == "services") 400 else 900)
                         raw.mapNotNull { n ->
                             val pr = RouteExtras.project(rt, n.place.pos, maxOf(1200.0, evOffM), progress) ?: return@mapNotNull null
                             if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                         }
-                    } else Overpass.nearby(kind, centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                    } else osmNearby(kind, centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                 }
                 val found = kotlinx.coroutines.withTimeoutOrNull(30_000L) { work.await() }
                 if (asked != nearbyGen) { work.cancel(); return@launch }
@@ -8559,8 +8563,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch {
             val list = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
                 withContext(Dispatchers.IO) {
-                    try { if (hasOnline && online()) netPoiNearby("parking", d, 700) else Overpass.nearby("parking", d, 700) }
-                    catch (e: Exception) { try { Overpass.nearby("parking", d, 700) } catch (e2: Exception) { emptyList() } }
+                    try { if (hasOnline && online()) netPoiNearby("parking", d, 700) else osmNearby("parking", d, 700) }
+                    catch (e: Exception) { try { osmNearby("parking", d, 700) } catch (e2: Exception) { emptyList() } }
                 }
             }
             if (arrival === a) arrivalParking = list?.minByOrNull { Geo.dist(d, it.place.pos) }?.let { it.copy(dist = Geo.dist(d, it.place.pos)) }
@@ -8849,9 +8853,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                                 }
                             } catch (e: Exception) { }
                         }
-                        if (out.isEmpty() && online()) {
+                        if (out.isEmpty()) {
                             val line = RouteExtras.line(r, a, b, 1500.0, 45)
-                            for (n in Overpass.nearbyAlong("charging", line, 900)) {
+                            for (n in osmAlong("charging", line, 900)) {
                                 val pr = RouteExtras.project(r, n.place.pos, 1200.0) ?: continue
                                 if (pr.first in a..b) out += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
                             }

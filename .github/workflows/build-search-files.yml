@@ -153,7 +153,7 @@ jobs:
       # ---------------- File A: OpenStreetMap only ----------------
       - name: Build the OpenStreetMap search file
         run: |
-          osmium tags-filter data/region.osm.pbf w/highway nwr/amenity nwr/shop nwr/tourism nwr/leisure nwr/office nwr/railway=station nwr/aeroway=aerodrome,terminal nwr/healthcare nwr/historic nwr/place -o data/named.osm.pbf --overwrite
+          osmium tags-filter data/region.osm.pbf w/highway nwr/highway=services,rest_area nwr/amenity nwr/shop nwr/tourism nwr/leisure nwr/office nwr/railway=station nwr/aeroway=aerodrome,terminal nwr/healthcare nwr/historic nwr/place -o data/named.osm.pbf --overwrite
           osmium export data/named.osm.pbf -f geojsonseq --geometry-types=point,linestring,polygon -o data/named.geojsonseq --overwrite
           rm -f data/named.osm.pbf
           osmium tags-filter data/region.osm.pbf nwr/addr:housenumber -o data/addr.osm.pbf --overwrite

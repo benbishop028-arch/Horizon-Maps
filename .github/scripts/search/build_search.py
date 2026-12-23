@@ -74,6 +74,40 @@ def label(v):
     return v.replace("_", " ").replace(";", ", ").strip().capitalize()
 
 
+# ---- fuel, chargers, car parks, food... for "what's near me", named or not (searchdb.py, near)
+
+NEAR_TAGS = ("name", "brand", "operator", "opening_hours", "addr:street", "access", "parking", "fee", "charge", "park_ride", "capacity", "capacity:hgv",
+             "hgv", "cuisine", "wheelchair", "shower", "amenity:shower", "highway", "fuel:e85", "fuel:lpg")
+# (car parks the public can't use, as in the app's PublicParking.kt, which looks at the names too)
+SHUT = {"private", "no", "customers", "permit", "residents", "employees", "staff", "delivery", "destination", "military"}
+OWN = {"garage_boxes", "garage_box", "carports", "carport", "sheds"}
+
+
+def public(t):
+    if t.get("access") in SHUT or t.get("parking") in OWN: return False
+    return bool(t.get("name") or t.get("access") in ("yes", "public", "permissive") or t.get("fee") == "yes" or t.get("charge") or
+                t.get("park_ride", "no") != "no" or t.get("parking") == "multi-storey" or t.get("operator") or t.get("brand"))
+
+
+def near_kinds(t):
+    am, shop, hw = t.get("amenity"), t.get("shop"), t.get("highway")
+    lorry = t.get("hgv") in ("designated", "yes")
+    if am == "fuel": yield "fuel"
+    if am == "charging_station" and t.get("access") not in ("private", "no"): yield "charging"
+    if am == "parking" and public(t): yield "parking"
+    if am in ("restaurant", "fast_food"): yield "food"
+    if am == "cafe": yield "coffee"
+    if shop in ("supermarket", "convenience", "grocery"): yield "groceries"
+    if am == "toilets" and t.get("access") not in ("private", "no", "customers"): yield "toilets"
+    if hw in ("services", "rest_area"): yield "services"
+    if (am == "parking" and (lorry or t.get("parking") == "truck")) or (hw == "services" and lorry): yield "lorrypark"
+
+
+def add_near(w, t, m):
+    for k in near_kinds(t):
+        w.near(k, {x: str(v)[:80] for x, v in t.items() if x in NEAR_TAGS or x.startswith("socket:")}, m[0], m[1])
+
+
 def build_osm(a):
     w = Writer(a.out, a.region, "osm", a.built, ["osm"])
     towns = Towns()
@@ -92,9 +126,10 @@ def build_osm(a):
     # 2. streets and places
     for pr, g in features(a.named):
         name = (pr.get("name") or "").strip()
-        if not name or pr.get("place"): continue
         m = mid(g)
         if not m: continue
+        add_near(w, pr, m)
+        if not name or pr.get("place"): continue
         hw = pr.get("highway")
         if hw:
             if hw in ROADS: w.street(name, towns.near(*m), m[0], m[1])
@@ -102,7 +137,8 @@ def build_osm(a):
         cat = None
         for k in POI_KEYS:
             if pr.get(k) and pr[k] not in ("yes", "no"): cat = label(pr[k]); break
-        if cat: w.place(KIND["place"], cat, name, towns.near(*m), m[0], m[1])
+        # (well known enough to have a Wikipedia or Wikidata entry: a little ahead of others, and in the list for the whole country)
+        if cat: w.place(KIND["place"], cat, name, towns.near(*m), m[0], m[1], 1000 if pr.get("wikidata") or pr.get("wikipedia") else 0)
     # 3. house numbers, and postcodes as the middle of their addresses
     pcs = {}
     if a.addr:
