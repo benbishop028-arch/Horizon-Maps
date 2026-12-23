@@ -38,7 +38,7 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
   - Later idea: **official speed limits on motorways and main A roads.** National Highways' Road Limits & Features data could check or correct the limits the app already has. Same free account; check the licence and what is in it first.
   - Later, maybe: anonymous speeds from Horizon drivers who agree to it (needs privacy policy and Play form changes), and an "Open in Waze" button. Also check TomTom's terms on the key server sharing one saved incident answer between several users.
 
-- **What Horizon Plus gives.** For now, Plus on Google Play mostly gives the TomTom features (routes, traffic, satellite and so on) through the app's key server, so subscribers don't need their own key. Revisit whether that's the right offer.
+- **What Horizon Plus gives.** **The plan, and which weather and satellite services a paid app may use, are in [PLUS_PLAN.md](PLUS_PLAN.md).** For now, Plus on Google Play mostly gives the TomTom features (routes, traffic, satellite and so on) through the app's key server, so subscribers don't need their own key. Revisit whether that's the right offer.
   Still to do for Plus: let people use their own TomTom key alongside Plus; reword the Plus screen, which still lists "3D map" as a Plus feature although everyone has it now (mockup first); and check TomTom's terms before sending traffic map tiles or sharp satellite photos through the key server.
 - **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
   - Update the privacy policy: the app now fetches map data from OpenFreeMap and satellite photos from EOX, and no longer contacts Mapbox.
