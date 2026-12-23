@@ -20,7 +20,7 @@ def med(v): return statistics.median(v) if v else 0
 class Roads:
     """The main roads in pieces of up to 250 m, each way counted by itself."""
     def __init__(self):
-        self.len, self.ref, self.kind, self.grid = [], [], [], collections.defaultdict(list)
+        self.len, self.ref, self.kind, self.line, self.grid = [], [], [], [], collections.defaultdict(list)
         for l in open(os.path.join(HERE, "roads.txt"), encoding="utf-8"):
             if l.startswith("#") or not l.strip(): continue
             ref, kind, one, pts = l.strip().split("|"); p = [xy(*map(float, q.split(","))) for q in pts.split()]
@@ -33,9 +33,9 @@ class Roads:
             if d < 0.5: continue
             n = max(1, math.ceil(d / 250)); brg = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
             for i in range(n):
-                if room < d / n: self.len.append(0.0); self.ref.append(ref); self.kind.append(kind); room = 250.0
-                room -= d / n; self.len[-1] += d / n
                 q = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for t in (i / n, (i + 1) / n)]
+                if room < d / n: self.line.append([q[0]]); self.len.append(0.0); self.ref.append(ref); self.kind.append(kind); room = 250.0
+                room -= d / n; self.len[-1] += d / n; self.line[-1].append(q[1])
                 seg = (len(self.len) - 1, q[0], q[1], brg)
                 for gx in range(int((min(q[0][0], q[1][0]) - 30) // 250), int((max(q[0][0], q[1][0]) + 30) // 250) + 1):
                     for gy in range(int((min(q[0][1], q[1][1]) - 30) // 250), int((max(q[0][1], q[1][1]) + 30) // 250) + 1): self.grid[gx, gy].append(seg)
@@ -64,6 +64,15 @@ def with_key(o, key):
         for v in o.values(): yield from with_key(v, key)
     elif isinstance(o, list):
         for v in o: yield from with_key(v, key)
+def texts_of_sign(pages):
+    """(sign, where it is, road, lat, lon, words) for each sign in an answer; the words are empty when it's blank."""
+    for group in find(pages, "vmsStatus"):
+        if not isinstance(group, list): continue
+        for s in group:
+            one = lambda k, kind: next((x for x in find(s, k) if isinstance(x, kind)), None)
+            words = " / ".join(" ".join(w.split()) for tl in find(s, "textLine") for w in (tl if isinstance(tl, list) else [tl]) if isinstance(w, str) and w.strip())
+            words = re.sub(r"\[\w+\]", "", words).strip(" /")   # ([hca1] and the like are the sign's pictures)
+            yield one("externalIdentifier", str) or "?", one("locationDescription", str) or "", one("roadName", str) or "", one("latitude", (int, float)) or 0.0, one("longitude", (int, float)) or 0.0, words
 def shape(o, depth=0):
     """What the data looks like: the names in it, with one example of each."""
     if isinstance(o, dict): return {k: shape(v, depth + 1) for k, v in list(o.items())[:14]} if depth < 24 else "..."
@@ -142,15 +151,11 @@ def main():
     for r in rows(root, "highways"): hw[r["what"]].append(r)
     msgs, signs, blank, times = collections.Counter(), set(), 0, {}
     for r in hw["signs"]:
-        for group in find(r["pages"], "vmsStatus"):
-            if not isinstance(group, list): continue
-            for s in group:
-                sid = next((x for x in find(s, "externalIdentifier") if isinstance(x, str)), json.dumps(s, sort_keys=True)[:60]); signs.add(sid)
-                words = " / ".join(" ".join(w.split()) for tl in find(s, "textLine") for w in (tl if isinstance(tl, list) else [tl]) if isinstance(w, str) and w.strip())
-                words = re.sub(r"\[\w+\]", "", words).strip(" /")   # ([hca1] and the like are the sign's pictures)
-                if words: msgs[words] += 1
-                if re.search(r"\d ?MIN", words.upper()): times[next((x for x in find(s, "locationDescription") if isinstance(x, str)), sid)] = words
-                else: blank += 1
+        for sid, where, _, _, _, words in texts_of_sign(r["pages"]):
+            signs.add(sid)
+            if words: msgs[words] += 1
+            else: blank += 1
+            if re.search(r"\d ?MIN", words.upper()): times[where or sid] = words
     say(f"\n## Motorway signs\n\n{len(signs)} signs, {len(msgs)} different messages, changed {max(0, len(hw['signs']) - 1)} times. Readings with no words: {blank}.\n")
     for m, n in msgs.most_common(40): say(f"- {m} ({n})")
     q = sum(1 for m in msgs if "QUEUE" in m.upper() or "CONGEST" in m.upper()); mins = sum(1 for m in msgs if " MIN" in m.upper())

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Traffic test map</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1b2130;color:#eef1f7;font:15px/1.4 system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.card{position:fixed;background:#141824;border-radius:18px;box-shadow:0 4px 18px #0007}
+#bar{left:12px;right:12px;bottom:12px;padding:12px 16px;max-width:760px;margin:auto}
+#top{display:flex;align-items:center;gap:12px}
+#time{font-size:22px;font-weight:700;white-space:nowrap;min-width:108px;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:0;height:32px;accent-color:#3f7cf4}
+button{background:#262d3f;color:inherit;border:0;border-radius:12px;font:600 15px system-ui;padding:9px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #8fb4ff;outline-offset:2px}
+#key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#b8c0d2;margin-top:6px}
+#key i{display:inline-block;width:20px;height:5px;border-radius:3px;margin-right:6px;vertical-align:middle}
+#src{font-size:11px;color:#8c95aa;margin-top:6px}
+#list{top:12px;right:12px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 190px);overflow:auto;display:none;padding:8px}
+#list.on{display:block}#list button{display:block;width:100%;text-align:left;margin:4px 0;font-weight:400}
+#list b{display:block}#list small{color:#b8c0d2}
+#open{position:fixed;top:12px;left:12px;background:#141824}
+#tip{display:none;padding:8px 12px;max-width:270px;pointer-events:none;font-size:14px;border-radius:12px;white-space:pre-line}
+</style></head><body>
+<canvas id="c" aria-label="Map of traffic on the main roads around Southampton"></canvas>
+<button id="open" aria-expanded="false">Slowest places</button>
+<div id="list" class="card"></div><div id="tip" class="card" role="status"></div>
+<div id="bar" class="card"><div id="top"><span id="time"></span><input id="t" type="range" min="0" value="0" aria-label="Time"><button id="play">Play</button></div>
+<div id="key"><span><i style="background:#35b56a"></i>Moving</span><span><i style="background:#f2a11f"></i>Slow</span><span><i style="background:#e5383b"></i>Very slow</span><span><i style="background:#35b56a77;height:3px"></i>Thin: one bus only</span><span><i style="background:#46506a"></i>Not known</span></div>
+<div id="src">Buses: Bus Open Data Service. Signs: National Highways. Both Open Government Licence v3.0. Roads © OpenStreetMap contributors. A test, not for driving by.</div></div>
+<script>
+const D=/*DATA*/null;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),$=i=>document.getElementById(i),R=51*Math.PI/180;
+const X=o=>o*Math.cos(R)*1000,Y=a=>-a*1000,COL=['#46506a','#35b56a','#f2a11f','#e5383b','#35b56a','#f2a11f','#e5383b'];
+const L=D.lines.map(l=>{const o=new Float32Array(l.length);for(let i=0;i<l.length;i+=2){o[i]=X(l[i+1]);o[i+1]=Y(l[i])}return o});
+let w=0,h=0,dpr=1,k=5,cx=X(-1.40),cy=Y(50.925),now=0,playing=0,queued=false,pick=null;
+const sx=x=>(x-cx)*k+w/2,sy=y=>(y-cy)*k+h/2,draw=()=>{if(!queued){queued=true;requestAnimationFrame(paint)}};
+const said=s=>{let t='';for(const c of s[3]){if(c[0]<=now)t=c[1];else break}return t};
+function paint(){queued=false;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#232a3b';g.fillRect(0,0,w,h);g.lineCap='round';g.lineJoin='round';
+ const wd=Math.min(9,Math.max(1.6,k*.33)),off=k>4?wd*.55:0;
+ for(const c of [0,4,1,5,2,6,3]){g.strokeStyle=COL[c];g.globalAlpha=c>3?.75:1;
+  for(const big of [0,1]){g.lineWidth=(c?wd:wd*.6)*(big?1.25:1)*(c>3?.5:1);g.beginPath();
+   for(let i=0;i<L.length;i++){if(+D.codes[i][now]!==c||D.big[i]!==big)continue;const l=L[i],n=l.length;
+    const dx=l[n-2]-l[0],dy=l[n-1]-l[1],m=Math.hypot(dx,dy)||1,ox=-dy/m*off,oy=dx/m*off;let vis=false;
+    for(let j=0;j<n;j+=2){const a=sx(l[j]),b=sy(l[j+1]);if(a>-60&&a<w+60&&b>-60&&b<h+60){vis=true;break}}if(!vis)continue;
+    g.moveTo(sx(l[0])-ox,sy(l[1])-oy);for(let j=2;j<n;j+=2)g.lineTo(sx(l[j])-ox,sy(l[j+1])-oy)}g.stroke()}}
+ g.globalAlpha=1;
+ for(const s of D.signs){const t=said(s);if(!t)continue;const a=sx(X(s[1])),b=sy(Y(s[0]));g.fillStyle='#ffd23f';g.strokeStyle='#141824';g.lineWidth=2;g.beginPath();g.rect(a-5,b-5,10,10);g.fill();g.stroke()}
+ const used=[];g.textAlign='center';
+ for(const kind of ['city','town','suburb','village']){if((kind==='suburb'||kind==='village')&&k<11)continue;g.font=(kind==='city'?'700 17px':kind==='town'?'600 14px':'12px')+' system-ui';
+  for(const p of D.places){if(p[3]!==kind)continue;const a=sx(X(p[1])),b=sy(Y(p[0]));if(a<0||a>w||b<0||b>h)continue;const q=g.measureText(p[2]).width/2+6;
+   if(used.some(u=>Math.abs(u[0]-a)<u[2]+q&&Math.abs(u[1]-b)<20))continue;used.push([a,b,q]);g.strokeStyle='#1b2130';g.lineWidth=4;g.strokeText(p[2],a,b);g.fillStyle='#dfe5f2';g.fillText(p[2],a,b)}}
+ if(pick){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(sx(pick[0]),sy(pick[1]),16,0,7);g.stroke()}}
+function size(){dpr=Math.min(2,devicePixelRatio||1);w=innerWidth;h=innerHeight;cv.width=w*dpr;cv.height=h*dpr;draw()}
+function at(i){now=Math.max(0,Math.min(D.times.length-1,i));$('t').value=now;$('time').textContent=D.times[now];$('tip').style.display='none';draw()}
+$('t').max=D.times.length-1;$('t').oninput=e=>{stop();at(+e.target.value)};
+function stop(){clearInterval(playing);playing=0;$('play').textContent='Play'}
+$('play').onclick=()=>{if(playing)return stop();$('play').textContent='Pause';playing=setInterval(()=>at((now+1)%D.times.length),700)};
+$('open').onclick=()=>{const on=$('list').classList.toggle('on');$('open').setAttribute('aria-expanded',on)};
+for(const j of D.jams){const b=document.createElement('button'),t=document.createElement('b'),s=document.createElement('small');t.textContent=`${j.road} ${j.way}, ${j.near}`;
+ s.textContent=`${D.times[j.a]} to ${j.b>=D.times.length?'the end':D.times[j.b].slice(0,3)===D.times[j.a].slice(0,3)?D.times[j.b].slice(4):D.times[j.b]} · ${j.mph} mph, usually ${j.usual} · ${j.miles} mi`;b.append(t,s);
+ b.onclick=()=>{stop();pick=[X(j.at[1]),Y(j.at[0])];cx=pick[0];cy=pick[1];k=Math.max(k,22);at(Math.floor((j.a+j.b-1)/2));if(w<700)$('open').click()};$('list').append(b)}
+if(!D.jams.length)$('list').textContent='No slow places found.';
+function tip(x,y){let best=null,bd=14;for(const s of D.signs){const t=said(s);if(!t)continue;const d=Math.hypot(sx(X(s[1]))-x,sy(Y(s[0]))-y);if(d<bd){bd=d;best=(s[2]||'Sign')+'\n'+t}}
+ if(!best){const wd=Math.min(9,Math.max(1.6,k*.33)),off=k>4?wd*.55:0;for(let i=0;i<L.length;i++){const l=L[i],n=l.length,m=Math.hypot(l[n-2]-l[0],l[n-1]-l[1])||1,ox=-(l[n-1]-l[1])/m*off,oy=(l[n-2]-l[0])/m*off;
+  for(let j=2;j<n;j+=2){const ax=sx(l[j-2])-ox,ay=sy(l[j-1])-oy,bx=sx(l[j])-ox,by=sy(l[j+1])-oy,q=(bx-ax)**2+(by-ay)**2||1,t=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(y-ay)*(by-ay))/q)),d=Math.hypot(x-ax-t*(bx-ax),y-ay-t*(by-ay));
+   if(d<bd){bd=d;const v=D.speeds[i][now];best=D.refs[i]+'\n'+(v===undefined?'Not known at this time':v+' mph'+(D.usual[i]?', usually '+D.usual[i]:''))}}}}
+ const e=$('tip');if(!best){e.style.display='none';return}e.textContent=best;e.style.display='block';e.style.left=Math.min(w-e.offsetWidth-8,Math.max(8,x+10))+'px';e.style.top=Math.max(8,y-e.offsetHeight-12)+'px'}
+const P=new Map();let moved=0,gap=0;
+const zoom=(f,x,y)=>{const n=Math.max(1.2,Math.min(160,k*f));cx+=(x-w/2)*(1/k-1/n);cy+=(y-h/2)*(1/k-1/n);k=n;$('tip').style.display='none';draw()};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size===1)moved=0;else{const[a,b]=[...P.values()];gap=Math.hypot(a[0]-b[0],a[1]-b[1]);moved=99}};
+cv.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];P.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ cx-=dx/k/P.size;cy-=dy/k/P.size;if(P.size===2){const[a,b]=[...P.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(n/gap,(a[0]+b[0])/2,(a[1]+b[1])/2);gap=n}if(moved>6)$('tip').style.display='none';draw()};
+cv.onpointerup=e=>{P.delete(e.pointerId);gap=0;if(moved<7)tip(e.clientX,e.clientY)};cv.onpointercancel=e=>{P.delete(e.pointerId);gap=0};
+cv.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)};
+addEventListener('resize',size);size();at(0);
+</script></body></html>

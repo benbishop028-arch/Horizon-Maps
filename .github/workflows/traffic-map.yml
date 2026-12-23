@@ -1,0 +1,37 @@
+# Draws what a finished "Traffic test" run collected as a traffic map with a time slider, and lists the slowest places. Nothing to do with
+# the app or its builds. Actions > Traffic map > Run workflow; leave the box empty for the newest finished test. The list is on the
+# run's page; the map is there too, under Artifacts: download it, open the zip, and open map.html in a browser.
+name: Traffic map
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "The number at the end of the test run's address (empty = the newest finished one)"
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fetch what was collected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          [ -n "$RUN" ] || RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/traffic-test.yml/runs?status=completed&per_page=1" --jq '.workflow_runs[0].id')
+          case "$RUN" in ''|*[!0-9]*) echo "No finished traffic test found"; exit 1;; esac
+          echo "Traffic test run $RUN"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'traffic-part-*' --dir data
+      - name: Draw the map
+        run: python3 .github/scripts/traffic-test/map.py data map.html
+      - uses: actions/upload-artifact@v6
+        with:
+          name: traffic-map
+          path: map.html
+          retention-days: 30
