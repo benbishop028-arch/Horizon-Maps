@@ -103,6 +103,8 @@ object MapLibreEngine {
         MapExtras.parkingAll = park; MapExtras.fuelAll = fuel; MapExtras.evAll = ev
         poiVersion.intValue++
     }
+    /** On a route: fewer places on the map (see MapExtras.quiet). */
+    fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
     /** Goes up when the places settings change: every open map (the phone's and the car's) then redoes its places. */
     private val poiVersion = mutableIntStateOf(0)
     private fun applyPoi(st: Style) {

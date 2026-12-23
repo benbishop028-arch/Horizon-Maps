@@ -55,10 +55,15 @@ object MapExtras {
     @Volatile var parkingAll = false
     @Volatile var fuelAll = true
     @Volatile var evAll = true
+    /** On a route: only the places that help a driver (see [QUIET_KEEP]), so bus stops, offices and small shops don't crowd the road ahead. */
+    @Volatile var quiet = false
+    /** The classes of place still shown on a route: somewhere to fill up, park, eat or sleep, and the well-known landmarks of a town. */
+    private val QUIET_KEEP = listOf("fuel", "charging_station", "parking", "fast_food", "supermarket", "hospital", "railway", "airport", "ferry_terminal",
+        "stadium", "museum", "castle", "attraction", "zoo", "theatre", "university", "lodging")
     /** Each places layer's own filter (before [poiFilter] adds to it), for redoing it when the setting changes. */
     val poiBase = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
-    fun poiFilter(base: Any?, allParks: Boolean, allFuel: Boolean = fuelAll, allEv: Boolean = evAll): JSONArray {
+    fun poiFilter(base: Any?, allParks: Boolean, allFuel: Boolean = fuelAll, allEv: Boolean = evAll, few: Boolean = quiet): JSONArray {
         val cls = a("get", "class")
         val park = a("==", cls, "parking")
         val fuel = a("==", a("get", "subclass"), "fuel")
@@ -72,6 +77,7 @@ object MapExtras {
         val when0 = a("case", park, a(">=", z, if (allParks) 15 else 16),
             fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), a(">=", z, 15))
         val rule = a("all", named, when0)
+        if (few) rule.put(a("any", a("in", cls, a("literal", JSONArray(QUIET_KEEP))), fuel, ev, a("==", a("get", "subclass"), "supermarket")))
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
     }
 
@@ -85,6 +91,8 @@ object MapExtras {
         "travel" to listOf("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi"),
         "fun" to listOf("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports"),
     )
+    /** Places with a find button of their own are in that button's colour: petrol stations red, chargers green, car parks blue, food orange, groceries light green. */
+    private val POI_OWN = listOf("fuel", "charging_station", "parking", "grocery", "supermarket")
     private val POI_OTHER = listOf("place_of_worship", "police", "fire_station", "toilets", "town_hall", "information", "office", "cemetery", "x")
     /** The names of all of [poiIcon]'s pictures for one look, to make before the map asks. */
     fun poiIconNames(dark: Boolean): List<String> { val d = if (dark) "d" else "l"
@@ -95,10 +103,14 @@ object MapExtras {
         if (lay.opt("icon-image") == null) return
         val cls = a("get", "class")
         val cat = JSONArray().put("match").put(cls).also { m -> for ((k, l) in POI_KINDS) m.put(JSONArray(l)).put(k) }.put("other")
-        lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", a("coalesce", a("get", "class"), "x")))
+        // (a charger's class is "fuel" too in the map's data: only its subclass tells it from a petrol station)
+        val kind = a("case", a("==", a("get", "subclass"), "charging_station"), "charging_station", a("coalesce", a("get", "class"), "x"))
+        lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", kind))
         lay.put("text-anchor", "top").put("text-offset", a(0, 0.95)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
-        val col = if (dark) a("match", cat, "food", "#E2B04A", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
-            else a("match", cat, "food", "#B5770E", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
+        val byCat = if (dark) a("match", cat, "food", "#F2B04E", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
+            else a("match", cat, "food", "#B26A00", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
+        val col = if (dark) a("match", kind, "fuel", "#FF8A7E", "charging_station", "#6BD48A", "parking", "#86B3FF", "grocery", "#A5D06C", "supermarket", "#A5D06C", byCat)
+            else a("match", kind, "fuel", "#C62F22", "charging_station", "#1E7F3C", "parking", "#2563D0", "grocery", "#4C7A1C", "supermarket", "#4C7A1C", byCat)
         // (only places with a name, as Mapbox's, so unnamed spots don't crowd the map; car parks from zoom 16, and with Settings ›
         // Car parks on, every car park, named or not, from zoom 15)
         val f = l.opt("filter")
@@ -112,8 +124,9 @@ object MapExtras {
     fun poiIcon(density: Float, id: String): android.graphics.Bitmap? {
         val p = id.split('|'); if (p.size != 4 || p[0] != "hzp") return null
         val dark = p[1] == "d"
-        val fill = when (p[2]) {
-            "food" -> if (dark) 0xFFE2B04A else 0xFFE59A1C; "shop" -> if (dark) 0xFF7FA9E6 else 0xFF3B7DD8; "park" -> if (dark) 0xFF6DBA7D else 0xFF3E9E58
+        val own = p[3] in POI_OWN
+        val fill = if (own) when (p[3]) { "fuel" -> 0xFFEA4335; "charging_station" -> 0xFF34A853; "grocery", "supermarket" -> 0xFF7CB342; else -> if (dark) 0xFF4C8DFF else 0xFF2F74F0 }.toInt() else when (p[2]) {
+            "food" -> 0xFFF29900; "shop" -> if (dark) 0xFF7FA9E6 else 0xFF3B7DD8; "park" -> if (dark) 0xFF6DBA7D else 0xFF3E9E58
             "health" -> if (dark) 0xFFE47A7A else 0xFFD94848; "edu" -> if (dark) 0xFFC79A70 else 0xFFA06A3A; "travel" -> if (dark) 0xFF9C9BEA else 0xFF6A64D6
             "fun" -> if (dark) 0xFFD98BCD else 0xFFB8559F; else -> if (dark) 0xFFA3A9B6 else 0xFF6F7682
         }.toInt()
@@ -125,7 +138,7 @@ object MapExtras {
         paint.color = if (dark) 0xFF1C2130.toInt() else 0xFFFFFFFF.toInt(); c.drawCircle(r, r, r, paint)
         paint.color = fill; c.drawCircle(r, r, r - Math.max(1f, 1.2f * density), paint)
         // the icon: dark on the night map's circles, white on the day map's (as Mapbox's)
-        paint.color = if (dark) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt()
+        paint.color = if (dark && !own) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt()
         drawVector(c, glyphFor(p[3], p[2]), r, r, 13 * density, paint)
         return bmp
     }

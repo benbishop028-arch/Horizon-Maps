@@ -69,6 +69,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Shop, fuel and landmark icons show sooner in cities: the map no longer starts its drawing again each time new 3D buildings come in
 - Simpler settings: the speed limit source always picks the best one by itself, so its setting is gone, and the key in Settings and in the first-time setup and pop-up is now just called API key
 - No more Mapbox leftovers: the last mentions of Mapbox are gone from the settings and the problem report, and an old Mapbox key or saved Mapbox map still on your device is cleared away after the update
+- Calmer map on a route: bus stops, offices and small shops are hidden while you follow a route; petrol stations, chargers, car parks, fast food, supermarkets, hotels and well-known places stay
+- Place icons in the buttons' colours: petrol stations red, chargers green (with their own charger icon), food orange, groceries light green and car parks blue, so they're easy to tell apart, day and night
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

@@ -4930,6 +4930,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
+        try { MapLibreEngine.setPoiQuiet(on) } catch (e: Throwable) { }
         if (on != routing) { routing = on; applyTraffic(); applyNearLook() }
         syncFlow()
     }
