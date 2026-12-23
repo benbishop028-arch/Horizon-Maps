@@ -436,6 +436,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** A route was asked for with no TomTom key and nothing downloaded: the app offers the box for the key. (Screen state.) */
     var askTomTomKey by mutableStateOf(false)
 
+    /** A route was asked for with nothing to plan it: the box for the key (a message on the car screen, and on Play, where the country is downloaded). */
+    private fun cantPlan() {
+        when {
+            Plus.offered -> toast(L.t("Route failed: {0}", L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus")), 7000)
+            isCar -> toast(L.t("To plan routes, add an API key in Settings, or download the offline pack"), 7000)
+            else -> askTomTomKey = true
+        }
+    }
+
     /** Routes from TomTom. */
     private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
         TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
@@ -3597,7 +3606,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!keepVia) via = emptyList()
         // (whatever an earlier trip was asking or fetching ends with it)
         roadAsk?.answer?.complete(false); roadGet?.stop = true
-        if (!hasOnline && !OfflineRouter.installed(ctx) && !roadsFor(listOfNotNull(fix?.pos ?: map.center(), to.pos))) { toast(L.t("To plan routes, add a free TomTom key in Settings, or download the offline pack"), 7000); return }
+        if (!hasOnline && !OfflineRouter.installed(ctx) && !roadsFor(listOfNotNull(fix?.pos ?: map.center(), to.pos))) { cantPlan(); return }
         val from = fix?.pos ?: map.center() ?: return
         if (fix == null) toast(L.t("No GPS fix yet: routing from the map centre. Use the demo drive to simulate."), 5000)
         busy = true
