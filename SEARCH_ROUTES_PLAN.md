@@ -58,14 +58,16 @@ Tried on 23 December with all of Great Britain: 614 pieces, 326 MB in all, half 
 4.2 MB list for the whole country. No streets, places, house numbers or postcodes were lost.
 
 ### Step A2. The app uses them
-- [ ] When the map opens, fetch the piece for where you are, in the background
-- [ ] When you type a town or postcode somewhere else, fetch that place's piece ("Oxford Street, London" fetches central London)
-- [ ] Reuse the offline search code, so results look the same with or without a download
-- [ ] Keep pieces on the device up to a limit (say 100 MB, oldest removed first), so places you've been still work with no signal
-- [ ] A downloaded area is always used first
-- [ ] Photon, today's free search, is still asked when our files find nothing
+- [x] When the map opens, fetch the piece for where you are, in the background
+- [x] When you type a town or postcode somewhere else, fetch that place's piece ("Oxford Street, London" fetches central London)
+- [x] Reuse the offline search code, so results look the same with or without a download
+- [x] Keep pieces on the device up to a limit (say 150 MB, oldest removed first), so places you've been still work with no signal
+- [x] A downloaded area is always used first
+- [x] Photon, today's free search, is still asked when our files find nothing
 
 **Check:** typing feels instant on the owner's head unit, and the map doesn't stutter while a piece arrives.
+
+Built on 23 December, for people with no TomTom key. Not tried on a real device yet.
 
 ### Step A3. Make the answers better
 - [ ] House number not known: work out its place from the numbers either side, else show the street, and say it's approximate

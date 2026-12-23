@@ -30,15 +30,19 @@ object OfflineSearchDb {
     private fun db(f: File): SQLiteDatabase? {
         val key = f.path
         if (open.containsKey(key)) return open[key]
-        val d = try {
+        val d = openFile(f)
+        open[key] = d
+        return d
+    }
+
+    /** A search file, read-only, or null when it can't be opened. The caller closes it. */
+    internal fun openFile(f: File): SQLiteDatabase? =
+        try {
             SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).also {
                 // (a small cache: the index is read from storage as needed, not held in memory)
                 try { it.rawQuery("PRAGMA cache_size=-1024", null).close() } catch (e: Exception) { }
             }
         } catch (e: Exception) { null }
-        open[key] = d
-        return d
-    }
 
     /** Closes every search file (before an area is updated or removed). */
     @Synchronized
@@ -71,10 +75,11 @@ object OfflineSearchDb {
 
     private class Row(val id: Long, val kind: Int, val cat: String, val name: String, val area: String, val pos: LL, val weight: Int)
 
-    private fun searchOne(db: SQLiteDatabase, p: SearchQuery.Parsed, near: LL?, alive: () -> Boolean): List<Place> {
+    /** The best matches in one file. [mark] is added to each one's second line: the app's " · offline" for a downloaded area. */
+    internal fun searchOne(db: SQLiteDatabase, p: SearchQuery.Parsed, near: LL?, alive: () -> Boolean, mark: String = L.t(" · offline")): List<Place> {
         val out = ArrayList<Place>()
         // a postcode, or the start of one
-        if (p.postcodeKey != null) out += postcodes(db, p.postcodeKey)
+        if (p.postcodeKey != null) out += postcodes(db, p.postcodeKey, mark)
         if (p.words.isEmpty() || !alive()) return out
         // the nearby squares first, so a common name ("High Street") finds yours, then anywhere in the file if that found little
         val ids = LinkedHashSet<Long>()
@@ -91,20 +96,20 @@ object OfflineSearchDb {
         if (p.house != null) {
             for (r in ranked.filter { it.kind == 5 }.take(8)) {
                 if (!alive()) break
-                house(db, r, p.house)?.let { out += it }
+                house(db, r, p.house, mark)?.let { out += it }
             }
         }
         for (r in ranked) {
             if (out.size >= PER_FILE) break
-            out += Place(r.name, sub(r), r.pos)
+            out += Place(r.name, sub(r, mark), r.pos)
         }
         return out
     }
 
-    private fun sub(r: Row): String {
+    private fun sub(r: Row, mark: String): String {
         val what = if (r.kind == 5) "" else r.cat
         val s = listOf(what, r.area).filter { it.isNotBlank() }.joinToString(", ")
-        return (s.ifBlank { L.t("Address") }) + L.t(" · offline")
+        return s.ifBlank { L.t("Address") } + mark
     }
 
     private fun docids(db: SQLiteDatabase, match: String, limit: Int, into: MutableSet<Long>) {
@@ -123,19 +128,19 @@ object OfflineSearchDb {
         return out
     }
 
-    private fun house(db: SQLiteDatabase, street: Row, num: String): Place? =
+    private fun house(db: SQLiteDatabase, street: Row, num: String, mark: String): Place? =
         db.rawQuery("SELECT pc, lat, lon FROM addr WHERE street = ? AND num = ? LIMIT 1", arrayOf(street.id.toString(), num)).use { c ->
             if (!c.moveToNext()) null else {
                 val pc = c.getString(0) ?: ""
                 val sub = listOf(pc, street.area).filter { it.isNotBlank() }.joinToString(", ").ifBlank { L.t("Address") }
-                Place(num.uppercase() + " " + street.name, sub + L.t(" · offline"), LL(c.getInt(1) / 1e5, c.getInt(2) / 1e5))
+                Place(num.uppercase() + " " + street.name, sub + mark, LL(c.getInt(1) / 1e5, c.getInt(2) / 1e5))
             }
         }
 
-    private fun postcodes(db: SQLiteDatabase, key: String): List<Place> {
+    private fun postcodes(db: SQLiteDatabase, key: String, mark: String): List<Place> {
         val out = ArrayList<Place>()
         db.rawQuery("SELECT label, lat, lon FROM postcode WHERE key >= ? AND key < ? ORDER BY key LIMIT 4", arrayOf(key, "$key~")).use { c ->
-            while (c.moveToNext()) out += Place(c.getString(0), L.t("Postcode") + L.t(" · offline"), LL(c.getInt(1) / 1e5, c.getInt(2) / 1e5))
+            while (c.moveToNext()) out += Place(c.getString(0), L.t("Postcode") + mark, LL(c.getInt(1) / 1e5, c.getInt(2) / 1e5))
         }
         return out
     }

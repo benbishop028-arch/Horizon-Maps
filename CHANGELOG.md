@@ -90,6 +90,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Road data: speed limits and other OpenStreetMap look-ups no longer use a server run by Mail.ru in Russia. The other three servers do the job
 - Clearer Horizon Maps Plus screen: it now shows what Plus adds and what's always free, including the full 3D map, and the prices fit on screen in landscape.
 - Clearer Horizon traffic by day: motorways and big A-roads are grey instead of yellow while Horizon traffic is on, so a road without traffic information no longer looks like a slow one.
+- Better search without a key (Great Britain): streets, house numbers, postcodes and businesses are now found from small search files the app fetches for the area you're in and the towns you type, such as "Oxford Street, London". Places you've searched before can be found again with no signal
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

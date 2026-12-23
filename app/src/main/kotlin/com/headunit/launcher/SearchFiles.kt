@@ -35,6 +35,11 @@ object SearchFiles {
         } finally { c.disconnect() }
     }
 
+    /** Keeps the credit lines of [region]'s search files in [d], as [download] does, for an area searched in pieces ([SearchPieces]). */
+    fun saveCredits(d: File, region: String) {
+        for (e in entries(region)) { val k = e.optString("kind"); if (k in OfflineSearchDb.KINDS) infoFile(d, k).writeText(e.toString()) }
+    }
+
     /**
      * Fetches the area's search files into [d] (the area's folder). True when the storage lists files for this area and every one of
      * them is now on the device (then the area's older search lists aren't needed). Never throws: false leaves the older lists.

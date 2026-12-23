@@ -48,12 +48,13 @@ private class CreditFile(val area: String, val kind: String, val built: String, 
 
 /** Reads the manifest entries kept beside each area's search files (search-<kind>.json). Off the main thread. */
 private fun readCreditFiles(ctx: android.content.Context): List<CreditFile> = try {
-    OfflineRouter.installedIds(ctx).flatMap { id ->
-        val d = OfflineRouter.packDir(ctx, id)
-        val name = try { PackRegions.byId(id).name } catch (e: Exception) { id }
+    // the downloaded areas, and the area searched in small pieces with nothing downloaded
+    val areas = OfflineRouter.installedIds(ctx).map { id -> OfflineRouter.packDir(ctx, id) to (try { PackRegions.byId(id).name } catch (e: Exception) { id }) }
+    val pieces = com.headunit.launcher.SearchPieces.creditsDir(ctx)
+    (areas.map { Triple(it.first, it.second, false) } + listOfNotNull(pieces?.let { Triple(it, "Great Britain", true) })).flatMap { (d, name, small) ->
         OfflineSearchDb.KINDS.mapNotNull { kind ->
             val f = SearchFiles.infoFile(d, kind)
-            if (!f.exists() || !OfflineSearchDb.file(d, kind).exists()) return@mapNotNull null
+            if (!f.exists() || !small && !OfflineSearchDb.file(d, kind).exists()) return@mapNotNull null
             try {
                 val j = JSONObject(f.readText())
                 val src = j.optJSONArray("sources")

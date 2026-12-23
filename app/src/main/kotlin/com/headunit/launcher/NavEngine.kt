@@ -1629,6 +1629,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         if (firstFix) {
             map.cameraTo(cur, null, if (tilt3d) 55.0 else 0.0, 15.5, 0, 0.0)
+            // the small search files round here, once the map has settled, so the first search is quick (no key only)
+            scope.launch(Dispatchers.IO) {
+                delay(20_000)
+                try { if (piecesFor(cur) && online()) SearchPieces.fetchFor(ctx, "", cur, nearIsDownloaded(cur)) { true } } catch (e: Exception) { }
+            }
         }
         // current weather is only used for the rain effect on the map, so it is only fetched when that is switched on
         // (every 10 minutes: showers come and go quicker than the 20 it used to be)
@@ -2647,7 +2652,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val withFiles = OfflineSearchDb.areasWithFiles(ctx)
             val act = OfflineRouter.activeId(ctx)
             val oldLists = OfflineRouter.installedIds(ctx).filter { it !in withFiles }
-            val files = (if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, q, near, alive)).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
+            val whole = if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, q, near, alive)
+            // with no key, the small search files fetched as they're needed too, when the downloaded areas had little
+            val small = if (whole.size < 8 && piecesFor(near)) SearchPieces.search(ctx, q, near!!, nearIsDownloaded(near), alive) else emptyList()
+            val files = (whole + small.filter { s -> whole.none { it.name.equals(s.name, true) && Geo.dist(it.pos, s.pos) < 150 } }).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
             // (a postcode the area in use hasn't got may be in another downloaded area: a London postcode with Hampshire in use)
             val addr0 = (if (act != null && act in withFiles) emptyList() else OfflineRouter.searchAddresses(ctx, q, near, alive)).let { a ->
                 if (a.isNotEmpty() || OfflinePostcodes.parse(q) == null && OfflinePostcodes.houseAndPostcode(q) == null && !OfflinePostcodes.looksLikeAny(q)) a else {
@@ -2686,7 +2694,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         extra.forEachIndexed { i, p -> if (p.web.startsWith("gpx:") || all.none { it.first.name.equals(p.name, true) && Geo.dist(it.first.pos, p.pos) < 300 || Geo.dist(it.first.pos, p.pos) < 40 || it.first.sameAddress(p) }) all += p to (1000 + i) }
         fun strong(p: Place) = p.name.lowercase().let { it == full || it.startsWith(full) }
         fun d(p: Place) = if (near != null) Geo.dist(near, p.pos) else 0.0
-        val top = all.filter { strong(it.first) }.sortedBy { d(it.first) }
+        var top = all.filter { strong(it.first) }.sortedBy { d(it.first) }
+        // the search files' own results are already in order: the city of Leeds before a nearer "Leeds Close"
+        if (net.isEmpty()) top = all.filter { it.first.name.trim().lowercase() == full } + top.filter { it.first.name.trim().lowercase() != full }
         // the others in the search service's order, but a far-away one gives way to a few nearer ones: a city 700 km off used to
         // come before the street or shop down the road (TheDMAl #327). Gently, so a place asked for by its town still comes first
         fun farBy(p: Place): Int { val km = d(p) / 1000.0; return when { near == null || km < 30 -> 0; km < 150 -> 3; km < 500 -> 6; else -> 10 } }
@@ -2701,6 +2711,25 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * car) when they have fewer than 5.
      */
     private val osmOnly: Boolean get() = !hasKey
+
+    /** Whether searches round [near] can use the small search files ([SearchPieces]). */
+    private fun piecesFor(near: LL?): Boolean = osmOnly && SearchPieces.offered(countryCode(), near)
+
+    /** A downloaded area with search files covers this place, so its pieces aren't needed. */
+    private fun nearIsDownloaded(near: LL): Boolean = OfflineSearchDb.KINDS.any { OfflineRouter.areaWith(ctx, "search-$it.sqlite", near) != null }
+
+    /**
+     * [offlineMatches], then again with the small search files this search needs, if any had to be fetched. What's found first is shown
+     * meanwhile ([show]). Waits at most 5 seconds; the fetch itself carries on, so the next letter typed has it.
+     */
+    private suspend fun matchesFetching(q: String, near: LL?, show: (List<Place>) -> Unit = {}): List<Place> {
+        val first = offlineMatches(q, near)
+        if (near == null || q.trim().length < 3 || !piecesFor(near)) return first
+        if (first.isNotEmpty()) show(first)
+        val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, nearIsDownloaded(near)) { job?.isActive != false } }
+        return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
+    }
 
     fun search(q: String, typed: Boolean = false) {
         val gen = ++searchGen
@@ -2719,7 +2748,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 return@launch
             }
             if (osmOnly) {
-                val local = offlineMatches(q, near)
+                val local = matchesFetching(q, near) { results = rankResults(q, near, emptyList(), it) }
                 if (local.size >= (if (typed) 3 else 5)) { results = postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local)); return@launch }
                 if (local.isNotEmpty()) results = rankResults(q, near, emptyList(), local)
                 val pcJob = postcodeJob(q)
@@ -2797,7 +2826,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!online()) return offlineMatches(q, near)
         // (free search: the downloaded lists first, as in the main search)
         if (osmOnly) {
-            val local = offlineMatches(q, near)
+            val local = matchesFetching(q, near)
             if (local.size >= 5) return rankResults(q, near, emptyList(), local)
             val net = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             return rankResults(q, near, net ?: emptyList(), local)
