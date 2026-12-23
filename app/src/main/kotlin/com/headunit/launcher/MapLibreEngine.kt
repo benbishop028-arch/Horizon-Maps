@@ -228,7 +228,7 @@ object MapLibreEngine {
                     PropertyFactory.hillshadeHighlightColor(Expression.color(android.graphics.Color.parseColor(if (night) "#2A3354" else "#FFFFFF"))), PropertyFactory.hillshadeAccentColor(if (night) "#0B1020" else "#5A6B7A"))
                 l.maxZoom = 17f
                 // (satellite has no footpaths or buildings: its first roads instead, or the shading covered the route and the names)
-                val below = listOf("water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
+                val below = listOf("water-edge-soft", "water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
                 if (below != null) st.addLayerBelow(l, below) else st.addLayer(l)
             } else if (!hills && has) st.removeLayer("hills")
         } catch (e: Throwable) { lastStatus += "; hills: ${e.javaClass.simpleName}" }
@@ -672,6 +672,30 @@ object MapLibreEngine {
         }
     }
 
+    /**
+     * A soft lighter edge round lakes, rivers and the sea, in the water's own colour (the theme's or yours) made paler: fainter at night, so
+     * it's never taken for a route. Drawn under the water, so only the part outside it shows: a river the map data cuts into several areas
+     * gets no lines across it. From zoom 11 (further out it would only thicken the coast).
+     */
+    internal fun shoreline(layers: JSONArray, dark: Boolean): JSONArray {
+        val out = JSONArray()
+        for (i in 0 until layers.length()) {
+            val l = layers.getJSONObject(i)
+            val v = if (l.optString("id") == "water") l.optJSONObject("paint")?.opt("fill-color") as? String else null
+            if (v != null && HEX6.matches(v)) for ((id, white, wide) in listOf(Triple("water-edge-soft", if (dark) 0.09 else 0.55, 3.2), Triple("water-edge", if (dark) 0.16 else 0.30, 1.5))) {
+                val soft = id == "water-edge-soft"
+                fun by(a: Double, b: Double, c: Double) = JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(11).put(a * wide).put(15).put(b * wide).put(18).put(c * wide)
+                val e = JSONObject().put("id", id).put("type", "line").put("source", l.opt("source")).put("source-layer", l.opt("source-layer")).put("minzoom", 11)
+                    .put("layout", JSONObject().put("line-join", "round"))
+                    .put("paint", JSONObject().put("line-color", mix(v, "#FFFFFF", white)).put("line-width", by(1.2, 4.0, 7.0)).put("line-blur", if (soft) by(0.4, 1.2, 2.0) else 0.5))
+                l.opt("filter")?.let { e.put("filter", it) }
+                out.put(e)
+            }
+            out.put(l)
+        }
+        return out
+    }
+
     internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
@@ -789,10 +813,11 @@ object MapLibreEngine {
             }
             out.put(l)
         }
-        if (dark && !satellite) farOut(out)
+        val edged = if (satellite) out else shoreline(out, dark)
+        if (dark && !satellite) farOut(edged)
         // road number badges, just over the street names
         val withBadges = JSONArray()
-        for (i in 0 until out.length()) { val l = out.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
+        for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
         j.put("layers", withBadges)
         if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, MapExtras.trafficSource(trafficKey))
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
