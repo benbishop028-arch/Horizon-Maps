@@ -246,9 +246,14 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private val ver = IntArray(KINDS)
     @Volatile private var verNow = IntArray(KINDS)
 
+    /** The lamp posts now shown, as lat, lon, the way the arm points; and who to tell when they change (the trees keep clear of them). */
+    @Volatile var lamps = DoubleArray(0); private set
+    @Volatile var onLamps: (() -> Unit)? = null
+
     /** New points for a kind, as lat, lon, bearing (degrees) triples, [k] an extra size factor (Settings' traffic light size). Main thread. */
     fun set(kind: Int, p: DoubleArray, k: Double) {
         val n = p.size / 3
+        if (kind == LAMP && !p.contentEquals(lamps)) { lamps = p; onLamps?.invoke() }
         if (n == 0) { pts.set(kind, null); bump(kind); return }
         val lat0 = p[0]; val lon0 = p[1]
         val mx = 111320.0 * Math.cos(Math.toRadians(lat0))

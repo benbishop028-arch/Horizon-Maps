@@ -89,7 +89,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** Set by the map: asks it to draw a new frame (after a model loaded). Called from any thread. */
     @Volatile var repaint: (() -> Unit)? = null
     private fun requestRender() { repaint?.invoke() }
-    init { street.repaint = { requestRender() } }
+    init {
+        street.repaint = { requestRender() }
+        street.onLamps = { if (!treeAsk) { treeAsk = true; treeWork.execute { treeAsk = false; cam?.let { c -> if (c.zoom >= 14.2) treeCentre(c).let { a -> gatherTrees(a[0], a[1]) } } } } }
+    }
 
     /** The map view's height in pixels (to tell whether MapLibre's sizes are in pixels or points). */
     @Volatile var viewHeightPx = 0
@@ -984,11 +987,12 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             // nearest first, and never more than MAX_TREES (a slow head unit)
             near.sortBy { it[0] }
-            val n = Math.min(near.size, MAX_TREES)
+            var n = Math.min(near.size, MAX_TREES)
             // each tree's shape, the same for the same spot every time: in woods and parks mostly round clumps and forked trees, with some
             // conifers and young trees; trees people have mapped (mostly along streets) mostly the tall street tree. Then grouped by
             // shape, so each shape is drawn in one go
             val kinds = IntArray(n)
+            val sizes = DoubleArray(n); val shades = FloatArray(n); val rank = LongArray(n)
             val order = ArrayList<Int>(n)
             for (k in 0 until n) {
                 val e = near[k]
@@ -997,19 +1001,25 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val u = ((h ushr 20) and 0xFFFF).toDouble() / 0xFFFF
                 kinds[k] = if (e[5] < 0.0) (if (u < 0.6) 2 else if (u < 0.85) 1 else 0)
                     else if (u < 0.45) 0 else if (u < 0.72) 1 else if (u < 0.86) 3 else if (u < 0.94) 4 else 2
-                order += k
+                // the same tree always gets the same size and shade
+                var g = java.lang.Double.doubleToLongBits(e[3] * 1000.0 + e[4]) * -7046029254386353131L
+                g = g xor (g ushr 29)
+                sizes[k] = 0.78 + 0.5 * (((g ushr 11) and 0xFFFFF).toDouble() / 0xFFFFF); shades[k] = ((g ushr 33) and 0xFFFFF).toFloat() / 0xFFFFF
+                rank[k] = g
             }
+            // no tree in a lamp post or in another tree
+            val ls = street.lamps
+            val lamps = DoubleArray(ls.size) { i -> when (i % 3) { 0 -> (ls[i + 1] - lon) * kx; 1 -> -(ls[i - 1] - lat) * ky; else -> ls[i] } }
+            TreeSpots.settle(DoubleArray(n) { near[it][1] }, DoubleArray(n) { near[it][2] }, kinds, sizes, rank, lamps)
+            for (k in 0 until n) if (kinds[k] >= 0) order += k
+            n = order.size
             order.sortBy { kinds[it] }
             val counts = IntArray(TREE_KINDS)
             val buf = ByteBuffer.allocateDirect(n * 16).order(ByteOrder.nativeOrder()).asFloatBuffer()
             for (k in order) {
                 val e = near[k]
                 counts[kinds[k]]++
-                // the same tree always gets the same size and shade
-                var h = java.lang.Double.doubleToLongBits(e[3] * 1000.0 + e[4]) * -7046029254386353131L
-                h = h xor (h ushr 29)
-                val u1 = ((h ushr 11) and 0xFFFFF).toFloat() / 0xFFFFF; val u2 = ((h ushr 33) and 0xFFFFF).toFloat() / 0xFFFFF
-                buf.put(e[1].toFloat()).put(e[2].toFloat()).put(0.78f + 0.5f * u1).put(u2)
+                buf.put(e[1].toFloat()).put(e[2].toFloat()).put(sizes[k].toFloat()).put(shades[k])
             }
             buf.position(0)
             synchronized(treeLock) { treeLat = lat; treeLon = lon; treeBuf = buf; treeN = n; treeCounts = counts; treeVer++ }
