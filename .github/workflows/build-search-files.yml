@@ -256,6 +256,14 @@ jobs:
         run: |
           set -o pipefail
           BUILT=$(python3 -c "import json; print(json.load(open('data/search-osm.sqlite.json'))['built'])")
+          # a folder is never changed once it's up (phones and the storage's cache keep its files for good), so a second build on the
+          # same day takes the next day's name
+          LIVE=$(curl -fsS -A HorizonNav-search-builder "https://files.hrznmaps.com/pieces/$TAG/index.json?t=$(date +%s)" | python3 -c "import json,sys; print(json.load(sys.stdin)['built'])" || true)
+          BUILT=$(python3 -c "
+          import datetime, sys
+          b, live = (datetime.date.fromisoformat(x) if x else datetime.date.min for x in sys.argv[1:3])
+          print(b if b > live else live + datetime.timedelta(days=1))" "$BUILT" "$LIVE")
+          echo "Pieces folder: $BUILT (live now: $LIVE)"
           FILES=""; for k in osm open; do [ -s "data/search-$k.sqlite" ] && FILES="$FILES data/search-$k.sqlite"; done
           python3 -I horizon-src/.github/scripts/search/pieces.py --region "$TAG" --built "$BUILT" --out "data/pieces/$BUILT" $FILES | tee data/pieces.txt
           { echo "### Small pieces"; cat data/pieces.txt; } >> "$GITHUB_STEP_SUMMARY"
