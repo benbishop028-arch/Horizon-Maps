@@ -88,6 +88,9 @@ work. The files were too big because they also hold footpaths and cycleways. Est
 
 - [x] A test build, "Test roads-only route files" in Actions: both kinds of file from the same map data, 40 real trips compared
 - [ ] Run it. **Check:** sizes near the estimates, routes as good as today's offline ones, and trips that work with only the pieces a phone would fetch
+  - First run, 23 December: all of Great Britain is 667 MB instead of 1,033 MB. 38 of 40 car trips had the same time and distance. Most trips over
+    30 km found no route from only a few pieces: the engine's own pre-check gives up when it sees gaps between them. With that check off
+    ("use_connectivity" in its settings), the three trips retried gave exactly the same route as with every piece. Second run needed for all 40
 - [ ] If it passes: a plan for the app side, borders between countries, and building the other countries
 
 The steps below are the older server plan, kept in case it's ever wanted.

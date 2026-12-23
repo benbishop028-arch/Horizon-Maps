@@ -8,10 +8,13 @@ part B). Both are made from the same map data by the "Test roads-only route file
 
   python3 -I roads_test.py --full full.json --roads roads.json --trips trips.json [--out results.json]
 """
-import argparse, collections, concurrent.futures, gzip, json, math, multiprocessing, os, tempfile, time
+import argparse, collections, concurrent.futures, difflib, gzip, json, math, multiprocessing, os, tempfile, time
 
 SIZE = {0: 4.0, 1: 1.0, 2: 0.25}   # degrees along a side of a piece: main roads, middling roads, local roads
-WIDTHS = (5, 10)                    # km of local roads fetched round each end
+TURN = {1: "start", 2: "start right", 3: "start left", 4: "arrive", 5: "arrive right", 6: "arrive left", 7: "becomes", 8: "continue", 9: "slight right", 10: "right", 11: "sharp right", 12: "U-turn", 13: "U-turn",
+        14: "sharp left", 15: "left", 16: "slight left", 17: "ramp ahead", 18: "ramp right", 19: "ramp left", 20: "exit right", 21: "exit left", 22: "keep ahead", 23: "keep right", 24: "keep left", 25: "merge",
+        26: "roundabout", 27: "leave roundabout", 28: "ferry", 29: "leave ferry", 37: "merge right", 38: "merge left"}
+WIDTHS = (2, 5)                     # km of local roads fetched round each end
 
 
 def path_of(level, tile):
@@ -86,6 +89,8 @@ def actor_for(cfg, tiles=None):
     import valhalla
     c = json.loads(json.dumps(cfg)); c["mjolnir"].pop("tile_extract", None); c["mjolnir"].pop("traffic_extract", None)
     if tiles: c["mjolnir"]["tile_dir"] = tiles
+    # (else it refuses a trip because the pieces in the middle, never needed, aren't there)
+    c["loki"]["use_connectivity"] = False
     c["service_limits"]["trace"].update(max_distance=300000.0, max_shape=60000)
     return valhalla.Actor(c)
 
@@ -137,7 +142,11 @@ def main():
     print("- Directions for the very same line (trips up to 100 km): %d of %d identical (%d couldn't be compared)" % (sum(r["line"][0] == r["line"][1] for r in L), len(L), sum("line" in r for r in R) - len(L)))
     for r in L:
         x, y = r["line"]
-        if x != y: print("  - %s: %d steps, now %d; first difference %s, now %s" % ((r["name"], len(x), len(y)) + next(((p, q) for p, q in zip(x, y) if p != q), ("(none)", "more steps"))))
+        if x == y: continue
+        say = lambda l: "; ".join("%s %s%s" % (TURN.get(m[0], m[0]), "/".join(m[1]) or "(no name)", " exit " + "/".join(m[2]) if m[2] else "") for m in l) or "nothing"
+        kx, ky = ([json.dumps(m) for m in l] for l in (x, y))
+        d = [(x[a:b], y[c:e]) for op, a, b, c, e in difflib.SequenceMatcher(None, kx, ky, False).get_opcodes() if op != "equal"]
+        print("  - %s: %d steps, now %d. %s" % (r["name"], len(x), len(y), " | ".join("%s -> %s" % (say(p), say(q)) for p, q in d)))
     print("- No route in the full files either: %d of %d" % (sum("error" in r["auto"][0] for r in R), n))
     print("\n## With only the pieces a phone would fetch\n\n(Compared with the same trip on all the roads-only pieces. \"Local\" leaves out the main roads piece, which is fetched once and kept.)\n")
     print("| Trip | km | " + " | ".join("%d km: same? | download | local" % w for w in WIDTHS) + " |\n|---|---|" + "---|---|---|" * len(WIDTHS))
