@@ -2694,8 +2694,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // a postcode district on its own ("M25") is also how roads are named: it goes third, as online, so the motorway
             // still comes first
             val districtOnly = addr.isNotEmpty() && addr.all { it.sub == OfflinePostcodes.districtSub() }
-            if (districtOnly && pack.size >= 2) gpx + own + files + pack.take(2) + addr + pack.drop(2) + towns
-            else gpx + own + files + addr + pack + towns
+            val all = if (districtOnly && pack.size >= 2) gpx + own + files + pack.take(2) + addr + pack.drop(2) + towns
+                else gpx + own + files + addr + pack + towns
+            // (the downloaded area answers first with a connection too: "offline" there looked like the search wasn't working)
+            val mark = L.t(" · offline")
+            if (online()) all.map { if (mark in it.sub) it.copy(sub = it.sub.replace(mark, "")) else it } else all
         } catch (e: Throwable) { emptyList() }
     }
 
