@@ -309,6 +309,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Forget what it learned", "", "What your car has learned", 11),
     SettingRef("Update automatically", "Offline map data and town names update by themselves, on Wi-Fi or mobile data", "Downloaded areas", 12),
     SettingRef("Area", "", "Add an area", 12),
+    SettingRef("Always download on mobile data", "Off asks first when a trip needs more than 10 MB", "Roads for your trips", 12),
     SettingRef("Which map to draw", "", "Without signal", 12),
     SettingRef("Offline mode", "", "Without signal", 12),
     SettingRef("Towns and villages", "", "Place names", 12),

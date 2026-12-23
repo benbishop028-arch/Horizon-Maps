@@ -87,11 +87,22 @@ work. The files were too big because they also hold footpaths and cycleways. Est
 30 MB to Winchester or Portsmouth and 45 to 65 MB to London, about 20 MB of it main roads that are fetched once and kept.
 
 - [x] A test build, "Test roads-only route files" in Actions: both kinds of file from the same map data, 40 real trips compared
-- [ ] Run it. **Check:** sizes near the estimates, routes as good as today's offline ones, and trips that work with only the pieces a phone would fetch
+- [x] Run it. **Check:** sizes near the estimates, routes as good as today's offline ones, and trips that work with only the pieces a phone would fetch
   - First run, 23 December: all of Great Britain is 667 MB instead of 1,033 MB. 38 of 40 car trips had the same time and distance. Most trips over
     30 km found no route from only a few pieces: the engine's own pre-check gives up when it sees gaps between them. With that check off
     ("use_connectivity" in its settings), the three trips retried gave exactly the same route as with every piece. Second run needed for all 40
-- [ ] If it passes: a plan for the app side, borders between countries, and building the other countries
+  - Second run, 23 December: passed. All 40 trips were the same with only their own pieces, with 2 km of local roads round each end. A first trip
+    downloads 39 MB for Winchester or Portsmouth, 58 to 66 MB for London, 98 MB for Edinburgh; 28 MB of that is main roads, kept for later trips
+  - Lorries: 34 of 39 trips had the same time and distance. The other 5 haven't been looked into
+  - Lost turns: in Lyndhurst and on Pines Way in Bath the only other way was a footpath, so nothing is missing. In Buckingham (A422) you go straight
+    on, so the old "left" was wrong. Round Ambury in Bath the two versions differ and it isn't explained yet
+- [x] "Build road files" in Actions: makes the pieces for Great Britain, plans the 40 trips from them, and only then puts them on the storage
+- [x] The app side (RoadPieces.kt): GitHub version only, with no key and no downloaded area. On Wi-Fi it quietly gets the main roads and the
+      local ones round you; on mobile data it asks before more than 10 MB; on Android Auto it says to start the trip on the phone
+- [ ] The owner runs "Build road files", then tries it on the phone, the head unit and Android Auto
+- [ ] The owner decides whether the free Google Play version gets this too (online routes are part of Plus there now)
+- [ ] Rebuild every month or so by itself, once it has been tried
+- [ ] Borders between countries, then the other countries
 
 The steps below are the older server plan, kept in case it's ever wanted.
 

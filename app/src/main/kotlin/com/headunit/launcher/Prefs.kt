@@ -399,6 +399,8 @@ internal object PreferenceKeys {
     const val LIGHT_SIZE = "lightsize"
     /** Update downloaded data by itself (offline maps, town names): "wifi" (the default), "always" (mobile data too) or "off" (#428). */
     const val DATA_AUTO = "dataauto"
+    /** Download the roads a trip needs on mobile data without asking first, when nothing is downloaded and there's no key ([RoadPieces]). */
+    const val ROADS_MOBILE = "roadsmobile"
     /** The phone's battery level beside the speedometer on the car screen (off unless chosen; joel941703-hash #430). */
     const val CAR_PHONE_BATTERY = "carphonebattery"
     /** Moonlight at night: a low blue light with long shadows in place of Mapbox's flat night light. */

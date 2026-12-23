@@ -1633,6 +1633,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             scope.launch(Dispatchers.IO) {
                 delay(20_000)
                 try { if (piecesFor(cur) && online()) SearchPieces.fetchFor(ctx, "", cur, nearIsDownloaded(cur)) { true } } catch (e: Exception) { }
+                // then the roads round here, only on a connection that isn't paid for by the megabyte
+                delay(20_000)
+                try { if (roadsFor(listOf(cur)) && online() && RoadPieces.unmetered(ctx)) RoadPieces.prepare(ctx, cur) { RoadPieces.unmetered(ctx) && !hasKey } } catch (e: Exception) { }
             }
         }
         // current weather is only used for the rain effect on the map, so it is only fetched when that is switched on
@@ -2851,7 +2854,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             var tries = 0
             while (waitingFor === to && tries < 150) {
                 delay(8000); tries++
-                if (online() && !busy) { startRoute(to, departInMin, keepVia); delay(6000) }
+                if (online() && !busy && roadAsk == null) { startRoute(to, departInMin, keepVia); delay(6000) }
             }
             if (waitingFor === to) waitingFor = null
         }
@@ -3592,7 +3595,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         syncRoutePrefs(fix?.pos ?: map.center(), to.pos, newTrip = !keepVia)
         resume = null
         if (!keepVia) via = emptyList()
-        if (!hasOnline && !OfflineRouter.installed(ctx)) { toast(L.t("To plan routes, add a free TomTom key in Settings, or download the offline pack"), 7000); return }
+        // (whatever an earlier trip was asking or fetching ends with it)
+        roadAsk?.answer?.complete(false); roadGet?.stop = true
+        if (!hasOnline && !OfflineRouter.installed(ctx) && !roadsFor(listOfNotNull(fix?.pos ?: map.center(), to.pos))) { toast(L.t("To plan routes, add a free TomTom key in Settings, or download the offline pack"), 7000); return }
         val from = fix?.pos ?: map.center() ?: return
         if (fix == null) toast(L.t("No GPS fix yet: routing from the map centre. Use the demo drive to simulate."), 5000)
         busy = true
@@ -3611,6 +3616,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val target = kotlinx.coroutines.withTimeoutOrNull(1500L) { look.await() } ?: to.pos
                 val t1 = android.os.SystemClock.elapsedRealtime()
                 var rs = withContext(Dispatchers.IO) {
+                    // no key and not in a downloaded area: the roads this trip needs, from the app's own storage
+                    roadRoutes(from, target, routeVia(), -1.0, to.name) { plan == planGen }?.let { usedOffline = true; return@withContext it }
                     val haveOffline = OfflineRouter.installed(ctx)
                     // the free version on Play plans routes from the downloaded country pack (no route service): say what's needed
                     if (Plus.free && !haveOffline) throw IllegalStateException(L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus"))
@@ -3682,6 +3689,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (startNow || (mineRs.isNotEmpty() && myMode == "start")) beginNavigation()
             } catch (e: Exception) {
                 if (plan != planGen) return@launch
+                if (e is RoadPieces.Stopped) { cancelWaiting(); return@launch }
                 val m = e.message ?: ""
                 if (m.contains("signal")) {
                     // the phone says it's connected, but the route services couldn't be reached (a weak signal out in the country,
@@ -3717,7 +3725,99 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * trip really took you before ([JourneyTimes]): there's no live traffic for them, and the roads' own speeds alone ran early.
      */
     private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0): List<Route> {
-        val rs = OfflineRouter.routes(ctx, from, to, via, hd)
+        return withUsualTimes(OfflineRouter.routes(ctx, from, to, via, hd), to)
+    }
+
+    /** Whether a trip through [stops] can be planned from the small road files: no key, and no downloaded area has all of it. */
+    private fun roadsFor(stops: List<LL>): Boolean = !hasOnline && RoadPieces.offered(countryCode(), stops) &&
+        !(OfflineRouter.installed(ctx) && OfflineRouter.installedIds(ctx).isEmpty()) && OfflineRouter.areaFor(ctx, *stops.toTypedArray()) == null
+
+    /** Whether trips from here use the small road files (for the switch in Settings). */
+    fun roadsHere(): Boolean = !hasOnline && RoadPieces.offered(countryCode(), listOfNotNull(fix?.pos ?: map.center()))
+
+    /** Asking before a big download on mobile data. (Screen state.) */
+    class RoadAsk(val name: String, val mb: Long) { val answer = kotlinx.coroutines.CompletableDeferred<Boolean>() }
+    var roadAsk by mutableStateOf<RoadAsk?>(null)
+    /** A big download of roads going on, for the trip to [name]. (Screen state.) */
+    class RoadGet(val name: String, val total: Long) {
+        @Volatile var stop = false
+        var done by mutableLongStateOf(0L)
+        var secs by mutableIntStateOf(-1)
+        var hidden by mutableStateOf(false)
+    }
+    var roadGet by mutableStateOf<RoadGet?>(null)
+
+    /**
+     * Routes from the small road files ([RoadPieces]), fetching what this trip still needs; null when they don't cover it (or don't
+     * apply), so the usual ways are tried. A big download on mobile data asks first, or on the car's screen says where to allow it.
+     */
+    private suspend fun roadRoutes(from: LL, to: LL, via: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+        val stops = listOf(from) + via + to
+        if (!roadsFor(stops)) return null
+        return try { roadRoutesNow(stops, hd, name, alive) } catch (e: IllegalStateException) { if (startDownloaded(from)) null else throw e }
+            catch (e: RoadPieces.Stopped) { if (alive() && startDownloaded(from)) null else throw e }
+    }
+
+    /** A downloaded area has the start of the trip: it can still give a route as far as its edge. */
+    private fun startDownloaded(from: LL) = OfflineRouter.installed(ctx) && OfflineRouter.areaFor(ctx, from) != null
+
+    private suspend fun roadRoutesNow(stops: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+        val from = stops.first(); val to = stops.last(); val via = stops.subList(1, stops.size - 1)
+        var why: Exception? = null
+        for (wide in listOf(false, true)) {
+            var need = try { RoadPieces.need(ctx, stops, wide) } catch (e: java.io.IOException) { throw IllegalStateException("no signal", e) } ?: return null
+            // (the wider look is a second try: not worth a big download on mobile data, as there may just be no road near the place)
+            if (wide && (need.missing.isEmpty() || need.bytes > RoadPieces.ASK_OVER && !RoadPieces.unmetered(ctx))) break
+            try { fetchRoads(need, name, alive) } catch (e: RoadPieces.Renewed) {
+                need = RoadPieces.need(ctx, stops, wide) ?: return null
+                fetchRoads(need, name, alive)
+            }
+            try { return withUsualTimes(OfflineRouter.pieceRoutes(ctx, from, to, via, hd), to) } catch (e: Exception) { why = e }
+        }
+        throw why ?: IllegalStateException(L.t("No offline route"))
+    }
+
+    private suspend fun fetchRoads(need: RoadPieces.Need, name: String, alive: () -> Boolean) {
+        if (need.missing.isNotEmpty() && !online()) throw IllegalStateException("no signal")
+        val big = need.bytes > RoadPieces.ASK_OVER
+        val mb = Math.round(need.bytes / 1e6)
+        if (big && !RoadPieces.unmetered(ctx) && !prefs.b(PreferenceKeys.ROADS_MOBILE, false)) {
+            if (isCar) throw IllegalStateException(L.t("This trip needs a {0} MB download. Start it on your phone, or turn on “{1}” in Settings › {2}", mb, L.t("Always download on mobile data"), L.t("Offline maps")))
+            val a = RoadAsk(name, mb)
+            roadAsk = a; busy = false
+            try { if (!a.answer.await()) throw RoadPieces.Stopped() } finally { if (roadAsk === a) roadAsk = null }
+            if (!alive()) throw RoadPieces.Stopped()
+            busy = true
+        }
+        val g = RoadGet(name, need.bytes)
+        if (big && !isCar) roadGet = g
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        try {
+            RoadPieces.fetch(ctx, need, { alive() && !g.stop }) { d ->
+                g.done = d
+                val ms = android.os.SystemClock.elapsedRealtime() - t0
+                if (ms > 1500 && d > 0) g.secs = ((need.bytes - d) * ms / d / 1000).toInt()
+            }
+        } catch (e: RoadPieces.Full) { throw IllegalStateException(L.t("There isn't enough free space for the roads"), e) }
+        catch (e: RoadPieces.Stopped) { throw e } catch (e: RoadPieces.Renewed) { throw e }
+        catch (e: java.io.IOException) { throw IllegalStateException("no signal", e) }
+        finally { if (roadGet === g) roadGet = null }
+    }
+
+    /** A new route on the way: what's on the device if it has the roads here, else the few it needs. Never asks while you drive. */
+    private fun roadReroute(from: LL, to: LL, via: List<LL>, hd: Double): List<Route>? {
+        val stops = listOf(from) + via + to
+        if (!roadsFor(stops)) return null
+        fun plan() = withUsualTimes(OfflineRouter.pieceRoutes(ctx, from, to, via, hd), to)
+        val here = RoadPieces.need(ctx, listOf(from), net = false) ?: return null
+        if (here.missing.isEmpty()) try { return plan() } catch (e: Exception) { }
+        val need = try { RoadPieces.need(ctx, stops) } catch (e: Exception) { null } ?: return null
+        if (need.missing.isNotEmpty() && online() && (need.bytes <= RoadPieces.ASK_OVER || RoadPieces.unmetered(ctx) || prefs.b(PreferenceKeys.ROADS_MOBILE, false)))
+            try { RoadPieces.fetch(ctx, need, { true }) } catch (e: Exception) { }
+        return try { plan() } catch (e: Exception) { if (startDownloaded(from)) null else throw e }
+    }
+
+    private fun withUsualTimes(rs: List<Route>, to: LL): List<Route> {
         val at = if (departAtMs > System.currentTimeMillis()) departAtMs else System.currentTimeMillis()
         return rs.map { r -> try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r } }
     }
@@ -3896,6 +3996,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (Prefer main roads: a reroute asks for the other ways too and keeps to main roads like a new route does; asking for the
         // quickest alone sent you back through the side streets as soon as you missed a turn, #402)
         val alts = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false) && viaPts.isEmpty()
+        roadReroute(from, to, viaPts, hd)?.let { return@withContext it to true }
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!hasOnline || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
         try { mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1) to false }
@@ -6888,6 +6989,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun previewEta(to: LL): Double {
         val from = fix?.pos ?: return -1.0
         if (Geo.dist(from, to) < 150.0) return -1.0
+        // (from the small road files only when they're already here: a look at a place downloads nothing)
+        if (roadsFor(listOf(from, to))) return if (RoadPieces.need(ctx, listOf(from, to), net = false)?.missing?.isEmpty() == true)
+            withUsualTimes(OfflineRouter.pieceRoutes(ctx, from, to, emptyList(), -1.0), to).firstOrNull()?.time ?: -1.0 else -1.0
         if (OfflineRouter.installed(ctx)) return offlineRoutes(from, to, emptyList()).firstOrNull()?.time ?: -1.0
         if (!online() || !hasKey) return -1.0
         return netRoutes(from, to, false, 0L, emptyList(), -1.0, true).firstOrNull()?.time ?: -1.0

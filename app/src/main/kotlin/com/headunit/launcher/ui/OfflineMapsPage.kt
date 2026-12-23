@@ -18,6 +18,7 @@ import com.headunit.launcher.OfflineRouter
 import com.headunit.launcher.PackRegions
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.headunit.launcher.Prefs
 import java.io.File
@@ -100,6 +101,16 @@ internal fun OfflineMapsContent(prefs: Prefs, engine: NavEngine) {
         }
         if (engine.packBusy) LinearProgressIndicator(color = c.accent, trackColor = c.tile, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
         if (engine.packStatus.isNotBlank()) SNote((engine.packDownloading?.let { PackRegions.byId(it).name + ": " } ?: "") + engine.packStatus + if (engine.packBusy) L.t(" · you can leave this page") else "")
+    }
+    // no key: the roads for each trip come by themselves where the app has them (Great Britain for now)
+    if (engine.roadsHere()) SGroup(L.t("Roads for your trips"), footer = L.t("With nothing downloaded, the app gets just the roads each trip needs and keeps them for next time.")) {
+        SToggle(prefs, L.t("Always download on mobile data"), PreferenceKeys.ROADS_MOBILE, false, L.t("Off asks first when a trip needs more than 10 MB"))
+        var gone by remember { mutableStateOf(0) }
+        val used by androidx.compose.runtime.produceState(0L, gone) { value = withContext(Dispatchers.IO) { com.headunit.launcher.RoadPieces.size(ctx) } }
+        val sc = androidx.compose.runtime.rememberCoroutineScope()
+        if (used > 1_000_000L) SItem(L.t("Kept on this device"), fmtSize(used)) {
+            SButton(L.t("Delete"), danger = true) { sc.launch(Dispatchers.IO) { com.headunit.launcher.RoadPieces.clear(ctx); gone++ } }
+        }
     }
     SGroup(L.t("Without signal")) {
         SToggle(prefs, L.t("Offline mode"), PreferenceKeys.OFFLINE_MODE, false,

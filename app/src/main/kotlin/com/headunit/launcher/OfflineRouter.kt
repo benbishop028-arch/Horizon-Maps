@@ -265,9 +265,16 @@ object OfflineRouter {
     private fun deviceConfig(d: File): String {
         val j = JSONObject(File(d, "valhalla.json").readText())
         val m = j.getJSONObject("mjolnir")
-        m.put("tile_extract", File(d, "tiles.tar").absolutePath)
-        m.put("tile_dir", File(d, "tiles").absolutePath)
-        m.put("admin", File(d, "admins.sqlite").absolutePath)
+        if (File(d, "tiles.tar").exists()) {
+            m.put("tile_extract", File(d, "tiles.tar").absolutePath)
+            m.put("tile_dir", File(d, "tiles").absolutePath)
+            m.put("admin", File(d, "admins.sqlite").absolutePath)
+        } else {
+            // a folder of pieces ([RoadPieces]): read one by one. Its own check that two places are joined gives up at the gaps between them
+            m.remove("tile_extract"); m.remove("admin")
+            m.put("tile_dir", d.absolutePath)
+            j.optJSONObject("loki")?.put("use_connectivity", false)
+        }
         m.remove("timezone")
         // a big pack (all of England is 3.8 GB) mustn't be allowed to fill the phone's memory while it plans a longer route
         if (m.optLong("max_cache_size", 1L shl 30) > (192L shl 20)) m.put("max_cache_size", 192L shl 20)
@@ -362,6 +369,10 @@ object OfflineRouter {
         packDir(ctx, id).deleteRecursively(); boundsCache.remove(id); invalidate()
         if (active == id) setActive(ctx, installedIds(ctx).firstOrNull())
     }
+
+    /** Runs [f] with the router stopped and no route being planned: for files it may have open. */
+    @Synchronized
+    fun <T> idle(f: () -> T): T { closeEngine(); return f() }
 
     @Synchronized
     fun closeEngine() {
@@ -757,7 +768,8 @@ object OfflineRouter {
     /** One engine, kept open and reused. It is rebuilt only if the pack file changes. */
     @Synchronized
     private fun engine(d: File): com.valhalla.valhalla.Valhalla {
-        val tf = File(d, "tiles.tar")
+        // (for a folder of pieces, the settings file is touched whenever pieces arrive)
+        val tf = File(d, "tiles.tar").takeIf { it.exists() } ?: File(d, "valhalla.json")
         val stamp = tf.path + "@" + tf.lastModified()
         val cur = engine
         if (cur != null && stamp == engineStamp) return cur
@@ -814,7 +826,19 @@ object OfflineRouter {
     fun routes(ctx: Context, from: LL, to: LL, via: List<LL> = emptyList(), headingDeg: Double = -1.0): List<Route> {
         // running out of memory on a long route is an Error, not an Exception: it used to go straight past every "route failed" message
         // and close the app. The router is reset and the trip reported as failed instead
-        val rs = try { routesTagged(ctx, from, to, via, headingDeg) } catch (e: OutOfMemoryError) {
+        return guarded { routesTagged(ctx, from, to, via, headingDeg) }
+    }
+
+    /** The same from the small road files on the device ([RoadPieces]), with nothing downloaded. Blocking. */
+    @Synchronized
+    fun pieceRoutes(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double): List<Route> {
+        endsShort = false
+        val d = RoadPieces.folder(ctx) ?: throw IllegalStateException(L.t("No offline route"))
+        return guarded { listOf(routeIn(d, from, to, via, headingDeg)) }
+    }
+
+    private fun guarded(plan: () -> List<Route>): List<Route> {
+        val rs = try { plan() } catch (e: OutOfMemoryError) {
             try { closeEngine() } catch (x: Throwable) { }
             throw IllegalStateException(L.t("The phone ran out of memory planning this route offline"), e)
         }
@@ -1046,7 +1070,7 @@ object OfflineRouter {
     }
 
     private fun routeIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double): Route {
-        if (!installedIn(pd)) throw IllegalStateException(L.t("No offline pack installed"))
+        if (!installedIn(pd) && !File(pd, "valhalla.json").exists()) throw IllegalStateException(L.t("No offline pack installed"))
         val locs = org.json.JSONArray()
         locs.put(JSONObject().put("lat", from.lat).put("lon", from.lon).apply { if (headingDeg >= 0) { put("heading", headingDeg.toInt()); put("heading_tolerance", 60) } })
         for (v in via) locs.put(JSONObject().put("lat", v.lat).put("lon", v.lon).put("type", "through"))

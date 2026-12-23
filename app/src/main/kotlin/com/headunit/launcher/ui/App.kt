@@ -468,6 +468,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 }
                 // a route asked for with no key and nothing downloaded: the box for one
                 if (engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
+                // no key and nothing downloaded: the roads a trip needs (asks first on mobile data, then how far it has got)
+                if (!PipUi.on) RoadsDialog(engine)
                 // short messages (saved, sent, no signal...) show over everything
                 val curMsg = engine.message
                 val lastMsg = remember { mutableStateOf(curMsg) }

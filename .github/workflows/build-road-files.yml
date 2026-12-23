@@ -1,0 +1,93 @@
+# Builds the small road files the app fetches to plan a route with no key and nothing downloaded, and puts them on the storage
+# (Cloudflare R2, the same one as the search files). Great Britain only for now. See SEARCH_ROUTES_PLAN.md, part B.
+#
+# Run it from the Actions tab: Build road files > Run workflow > "Put the files on the storage": yes. About 25 minutes.
+# It plans 40 real trips from the finished files first, and publishes nothing if they don't come out right.
+# Each build has its own folder; the one before it is kept, as phones may still be using it.
+name: Build road files
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Put the files on the storage (no: only build and check them)"
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+permissions:
+  contents: read
+concurrency:
+  group: road-files
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      AREA: europe/great-britain
+      TAG: pack-great-britain
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: src
+          sparse-checkout: .github/scripts/routes
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup || true
+          df -h / /mnt || df -h /
+      - name: Fetch the route builder
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install -q pyvalhalla==3.9.3
+          B=$(echo "$RUNNER_TEMP"/py/lib/python3*/site-packages/valhalla/bin); chmod +x "$B"/*; echo "$B" >> "$GITHUB_PATH"
+      - name: Download the OpenStreetMap extract
+        run: |
+          if [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
+            sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w && ln -s /mnt/w w
+          else mkdir -p w; fi
+          ok=""
+          for U in "https://download.geofabrik.de/$AREA-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$AREA.osm.pbf"; do
+            for try in 1 2 3 4; do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-road-files" -o w/a.osm.pbf "$U" && [ "$(stat -c%s w/a.osm.pbf)" -gt 1000000 ]; then ok=1; break; fi
+              rm -f w/a.osm.pbf; sleep $(( 60 * try ))
+            done
+            [ -n "$ok" ] && break
+          done
+          [ -n "$ok" ] || { echo "::error::Couldn't download the map data. Use Re-run failed jobs later"; exit 1; }
+          ls -l w/a.osm.pbf
+      - name: Build the road files
+        run: |
+          set -eo pipefail
+          cd w; W=$(pwd -P)
+          "$RUNNER_TEMP/py/bin/valhalla_build_config" --mjolnir-admin "$W/admins.sqlite" --mjolnir-tile-dir "$W/roads" \
+            --mjolnir-include-bicycle False --mjolnir-include-pedestrian False > roads.json
+          valhalla_build_admins -c roads.json a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
+          valhalla_build_tiles -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; exit 1; }
+          rm -f a.osm.pbf; du -sh roads
+      - name: Pack and check them
+        run: |
+          set -o pipefail
+          BUILT=$(date -u +%F-%H%M)
+          "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/pieces.py --config w/roads.json --trips src/.github/scripts/routes/trips-gb.json \
+            --region "$TAG" --built "$BUILT" --out "w/out/$BUILT" 2> check.log | tee report.md || { tail -40 check.log; exit 1; }
+          { echo "### Road files"; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
+          echo "BUILT=$BUILT" >> "$GITHUB_ENV"
+      # each build in its own folder, so a phone never mixes two; the list that names the newest one goes last
+      - name: Put them on the storage
+        if: inputs.upload == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -eo pipefail
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::The storage's keys aren't set up in this repository's secrets"; exit 1; }
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; TO="s3://$R2_BUCKET/roads/$TAG"
+          [[ "$BUILT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}$ ]] || { echo "Odd build date: $BUILT"; exit 1; }
+          aws s3 cp "w/out/$BUILT" "$TO/$BUILT" --recursive --exclude index.json --cache-control "public, max-age=31536000, immutable" --endpoint-url "$E" --only-show-errors
+          aws s3 cp "w/out/$BUILT/index.json" "$TO/index.json" --content-type application/json --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors
+          # the build before stays (a phone may still be using it); older ones go
+          aws s3 ls "$TO/" --endpoint-url "$E" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}/' | sort -r | tail -n +3 | while read -r old; do
+            aws s3 rm "$TO/$old" --recursive --endpoint-url "$E" --only-show-errors
+          done
+          echo "On the storage: roads/$TAG/$BUILT" >> "$GITHUB_STEP_SUMMARY"
