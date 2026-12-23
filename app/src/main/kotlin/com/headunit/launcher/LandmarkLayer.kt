@@ -103,7 +103,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile var showBuildings = true
     /** False while the map first opens, until its ground has drawn: the 3D buildings, trees and models wait for it, so they don't appear first. */
     @Volatile var groundReady = true
-    /** Lit windows on our own buildings at dusk and night. */
+    /** Windows on our own buildings: glass on the taller ones by day, lit ones at dusk and night. */
     @Volatile var showWindows = true
     /** Real shadows from the sun (or moon) on the buildings, landmarks and ground (the test screen's "Shadows" switch). */
     @Volatile var showShadows = true
@@ -1294,7 +1294,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private var uSun = 0; private var uShade = 0; private var tSun = 0; private var tShade = 0; private var bSun = 0; private var bShade = 0
     private var uWarm = 0; private var uShm = 0; private var uShTex = 0; private var uShs = 0; private var uShTx = 0; private var uShB = 0
     private var bShm = 0; private var bShTex = 0; private var bShs = 0; private var bShTx = 0; private var bShB = 0
-    private var bPal = 0; private var bWin = 0; private var bWinK = 0; private var bGk = 0; private var bWarm = 0
+    private var bPal = 0; private var bWin = 0; private var bWinK = 0; private var bWinD = 0; private var bGk = 0; private var bWarm = 0
     /** The building colours ([BuildingMesh.PALETTE]) as the shader takes them. */
     private val palRgb = FloatArray(48).also { a -> for (i in 0 until 16) { val c = BuildingMesh.PALETTE[i]; a[3 * i] = (c shr 16 and 255) / 255f; a[3 * i + 1] = (c shr 8 and 255) / 255f; a[3 * i + 2] = (c and 255) / 255f } }
 
@@ -1425,7 +1425,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         uniform float u_pass; uniform vec4 u_cut[12]; uniform float u_ncut; uniform vec3 u_haze; uniform vec3 u_fog;
         varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy; varying float v_w;
         varying vec3 v_cs; varying vec4 v_sh; varying vec4 v_win; varying float v_see;
-        uniform float u_win; uniform float u_winK; uniform float u_gk;
+        uniform float u_win; uniform float u_winK; uniform float u_gk; uniform float u_winD;
         varying vec2 v_ao;
         ${shadowGlsl()}
         ${aoGlsl()}
@@ -1450,12 +1450,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           if (u_aos > 0.001 && v_wall > 0.9 && dot(v_win.xy, v_win.xy) > 0.01) col *= 1.0 - u_aos * aoWall(v_ao, normalize(v_win.xy), v_z);
           // at dusk and night, rows of windows on the walls (about 2 m by 1.7 m, every 4.5 m along and 3.4 m up), some lit warm: each
           // building has its own share lit. Far off, where they would shimmer, the wall just takes on their average glow.
-          if (u_win > 0.01 && v_wall > 0.9) {
+          // By day (u_winD) the same rows as pale blue-grey glass, only on buildings of about four floors and up.
+          if (v_wall > 0.9 && (u_win > 0.01 || (u_winD > 0.01 && v_win.z > 10.0))) {
             float sw = abs(v_win.x) > abs(v_win.y) ? v_xy.y : v_xy.x;
             float fl = floor((v_z - 0.9) / 3.4); float zf = v_z - 0.9 - fl * 3.4;
             float cx = floor(sw / 4.5); float xf = sw - cx * 4.5;
             float inW = step(1.25, xf) * step(xf, 3.25) * step(0.5, zf) * step(zf, 2.2) * step(0.0, fl) * step(v_z + 1.0, v_win.z);
-            float rnd = fract(sin(dot(vec3(cx, fl, v_win.w * 97.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            float rnd = fract(sin(dot(vec3(cx, fl, floor(v_win.w * 200.0 + 0.5) * 0.485), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
             // (houses and other low buildings: only the odd lit window and no grid of dark panes, so a street of houses isn't busy;
             // the full rows only on flats, offices and towers, 12 m and up)
             float tall = smoothstep(10.0, 14.0, v_win.z);
@@ -1465,7 +1466,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             vec3 pane = mix(glass, warm, step(rnd, share));
             float near = 1.0 - smoothstep(0.25, 0.5, u_gk * v_w);
             vec3 avg = mix(col, mix(glass, warm, share), 0.22 * tall);
-            col = mix(col, mix(avg, mix(col, pane, inW), near), u_win);
+            vec3 dayGlass = mix(col * 0.8, vec3(0.55, 0.65, 0.76), 0.5) * (0.94 + 0.12 * rnd);
+            vec3 byDay = mix(col, dayGlass, mix(0.22, inW, near) * 0.75 * tall);
+            col = mix(mix(col, byDay, u_winD), mix(avg, mix(col, pane, inW), near), u_win);
           }
           gl_FragColor = vec4(mix(col * ao, u_haze, smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z), 1.0 - v_see);
         }""".trimIndent()
@@ -2234,7 +2237,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     bShTx = GLES20.glGetUniformLocation(bp, "u_shtx"); bShB = GLES20.glGetUniformLocation(bp, "u_shb")
                     bAom = GLES20.glGetUniformLocation(bp, "u_aom"); bAoTex = GLES20.glGetUniformLocation(bp, "u_aotex"); bAos = GLES20.glGetUniformLocation(bp, "u_aos")
                     bAox = GLES20.glGetUniformLocation(bp, "u_aox"); bAoy = GLES20.glGetUniformLocation(bp, "u_aoy"); bAot = GLES20.glGetUniformLocation(bp, "u_aot")
-                    bPal = GLES20.glGetUniformLocation(bp, "u_pal"); bWin = GLES20.glGetUniformLocation(bp, "u_win"); bWinK = GLES20.glGetUniformLocation(bp, "u_winK"); bGk = GLES20.glGetUniformLocation(bp, "u_gk")
+                    bPal = GLES20.glGetUniformLocation(bp, "u_pal"); bWin = GLES20.glGetUniformLocation(bp, "u_win"); bWinK = GLES20.glGetUniformLocation(bp, "u_winK"); bWinD = GLES20.glGetUniformLocation(bp, "u_winD"); bGk = GLES20.glGetUniformLocation(bp, "u_gk")
                     bRs = GLES20.glGetUniformLocation(bp, "u_rs"); bRsn = GLES20.glGetUniformLocation(bp, "u_rsn"); bSee = GLES20.glGetUniformLocation(bp, "u_see"); bRsee = GLES20.glGetUniformLocation(bp, "u_rsee")
                     bProg = bp
                 } else { bNote = "buildings: link failed " + (GLES20.glGetProgramInfoLog(bp) ?: "").trim().take(80); GLES20.glDeleteProgram(bp) }
@@ -2834,7 +2837,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glUniform3fv(bPal, 16, palRgb, 0)
             // (windows from dusk on: fading in as the light goes, more of them lit at night)
             val wn = ((night - 0.3f) / 0.4f).coerceIn(0f, 1f)
-            GLES20.glUniform1f(bWin, if (showWindows) wn * wn * (3f - 2f * wn) else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night)
+            val lit = wn * wn * (3f - 2f * wn)
+            GLES20.glUniform1f(bWinD, if (showWindows) 1f - lit else 0f)   // (and plain glass by day)
+            GLES20.glUniform1f(bWin, if (showWindows) lit else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night)
             GLES20.glUniform1f(bGk, (1.0 / (ppm0 * pxDens) / Math.max(wc, 1e-6)).toFloat())
             GLES20.glUniform1f(bShs, shs); GLES20.glUniform1i(bShTex, 3); GLES20.glUniform1f(bShTx, if (shSize > 0) 1f / shSize else 0f); GLES20.glUniform1f(bShB, shBias)
             val aos = if (shs > 0f && aoFbo != 0) Math.min(1f, shs * 2.5f) else 0f

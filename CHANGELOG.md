@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Faster offline search: downloaded areas now come with their own search files, so streets, house numbers, postcodes (now also ones that start with a number, as in most countries, and every US ZIP code), towns and businesses are found instantly with no signal, and nothing you type leaves your device. They replace the area's older search lists, which are removed to free the space. Areas you already have get them next time you update the area. Where they come from is listed in Settings › About › Data and credits.
 - Groceries button: find supermarkets nearby or along your route. Add it in Settings › Places & trips › Shortcuts
 - A new look for Settings: rounded cards and colourful icons to match the Horizon look, by day and by night. Every setting is on the page you'd expect, with new pages for Zoom & tilt and Speed & limits. On a wide screen the preview has its own space on the right, so you can see each change as you make it, and in portrait it can be folded away
+- Windows by day: buildings of about four floors and up now have pale glass windows in daylight, not only lit ones at night
 
 ### Improved
 - Your own TomTom key does more: online routes, the most accurate address search, live traffic and sharp satellite now all come from your free TomTom key. Without one, routes come from your downloaded area and search uses OpenStreetMap. Areas saved with "Mapbox map with no signal" are deleted to free space
