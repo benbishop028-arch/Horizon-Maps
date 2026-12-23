@@ -145,7 +145,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Trees and street lamps: a tree no longer stands in a street lamp or in another tree
 - Your arrow stays on the road with no route: it no longer drifts off when the map is zoomed out, and it follows bends smoothly instead of running straight on between GPS updates
 - Routes with no API key: asking for a route with no key and no downloaded area now opens the box to add your key, instead of only a short message.
-- Search results marked "offline" while connected: results from your downloaded area no longer say "offline" when you have a connection
+- "Offline" shown while connected: with no key, search results and routes from your downloaded area no longer say "offline" when you have a connection
 
 ## 1.0.1202 — 7 Dec 2026
 

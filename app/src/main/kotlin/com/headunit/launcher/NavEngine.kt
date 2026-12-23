@@ -3658,7 +3658,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 rs = rsAll
                 shortRoute = usedOffline && OfflineRouter.endsShort
                 if (shortRoute) toast(L.t("Your downloaded map ends before {0}: the route goes to the edge of it for now, and the rest is planned as soon as there's signal", to.name), 8000)
-                else if (usedOffline && !Plus.free) toast(L.t("Offline route: no traffic or live data"), 4000)
+                // (with no key and a connection every route is planned on the device, so there's nothing to warn about: only with no signal, or
+                // when the online routes should have answered and didn't)
+                else if (usedOffline && !Plus.free && (hasOnline || !online())) toast(L.t("Offline route: no traffic or live data"), 4000)
                 if (rs[0].steps.isEmpty()) toast(L.t("This key returned no turn instructions. Check it has TomTom Routing API access"), 6000)
                 if (departInMin > 0 && !usedOffline && !departApplied) toast(L.t("Departure time not supported here: showing live traffic"), 4000)
                 departMin = departInMin
