@@ -100,7 +100,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -188,11 +191,14 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     // [thin]: the slimmer bar on the car screen (smaller markers, a thinner track and a smaller arrow)
     // (the locator is drawn large for the map; shrunk to the arrow's size in halves here, once, so its edges stay smooth: shrunk in
     // one go while drawing, from 384 px to about 60, it came out jagged)
-    // [line]: the Horizon theme's, just a thin line with the map's own arrow where you are, and no markers
+    // [line]: the Horizon theme's, just a thin line with the map's own arrow where you are, and your stops
     if (line) {
         val rest = c.tile
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.roundToPx() }
         val me = remember(theme, px, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), px).asImageBitmap() }
+        val stops = remember(engine.barEvents) { engine.barEvents.filter { it.kind == "stop" }.map { it.off }.sorted() }
+        val pen = rememberTextMeasurer()
+        val nums = remember(stops.size, pen) { List(stops.size) { pen.measure("${it + 1}", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)) } }
         Canvas(modifier.height(28.dp)) {
             val th = 6.dp.toPx(); val y0 = (size.height - th) / 2f; val bw = size.width / bins
             val ends = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f))) }
@@ -206,6 +212,15 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
                     // (clear road stays the plain colour of the line, so slow traffic stands out)
                     if (v > 0.35f) drawRect(if (v <= 1f) Warn else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f)), Offset(b * bw, y0), Size(bw + 0.6f, th))
                 }
+            }
+            // your stops, numbered as they are on the map (under the arrow, so it passes over them)
+            for ((i, off) in stops.withIndex()) {
+                val f = base + (1f - base) * (off / len).coerceIn(0.0, 1.0).toFloat()
+                val rr = 9.dp.toPx()
+                val at = Offset((f * size.width).coerceIn(rr, size.width - rr), size.height / 2f)
+                drawCircle(Color.White, rr, at); drawCircle(Color(0xFFF57C00), rr - 1.5.dp.toPx(), at)
+                val t = nums.getOrNull(i) ?: continue
+                drawText(t, topLeft = Offset(at.x - t.size.width / 2f, at.y - t.size.height / 2f))
             }
             val x = (frac * size.width).coerceIn(px / 2f, size.width - px / 2f)
             rotate(90f, Offset(x, size.height / 2f)) {
