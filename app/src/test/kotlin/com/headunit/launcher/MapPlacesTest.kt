@@ -38,8 +38,10 @@ class MapPlacesTest {
         fun first(cls: String, sub: String = cls, rank: Int = 30, name: String = "A place"): Int? = (12..20).firstOrNull { z ->
             layers.count { z >= it.getDouble("minzoom") && ev(it.getJSONArray("filter"), mapOf("class" to cls, "subclass" to sub, "rank" to rank, "name" to name), z) == true }.also { n -> assertTrue(n <= 1) } == 1 }
         assertEquals(13, first("fuel")); assertEquals(13, first("fuel", "charging_station")); assertEquals(16, first("parking"))
-        assertEquals(15, first("grocery", "supermarket")); assertEquals(15, first("railway", "subway")); assertEquals(15, first("attraction", rank = 2)); assertEquals(15, first("hospital"))
-        assertEquals(16, first("museum")); assertEquals(16, first("attraction")); assertEquals(17, first("restaurant")); assertEquals(17, first("shop", "convenience"))
+        assertEquals(14, first("grocery", "supermarket")); assertEquals(14, first("railway", "subway")); assertEquals(14, first("attraction", rank = 2)); assertEquals(14, first("hospital"))
+        // shops, cafés and bars at the zoom the map sits at while driving about, not only close in
+        for (c in listOf("museum", "attraction", "restaurant", "cafe", "bar", "beer", "fast_food", "lodging")) assertEquals(c, 15, first(c))
+        assertEquals(15, first("shop", "convenience")); assertEquals(16, first("clothing_store", "clothes")); assertEquals(16, first("hairdresser")); assertEquals(16, first("shop", "gift"))
         // bus stops, clinics and offices only right up close, however highly the map's data ranks them; street clutter never
         assertEquals(18, first("bus", "bus_stop", 1)); assertEquals(18, first("hospital", "clinic", 1)); assertEquals(18, first("office", "company"))
         assertEquals(null, first("gate")); assertEquals(null, first("post", "post_box"))

@@ -63,13 +63,13 @@ object MapExtras {
     // How close in each kind of place shows. The map's data ranks places by how common their kind is, which in a city put bus stops and
     // clinics first and supermarkets last; this is by what helps a driver. Everything not listed shows from zoom [CLOSE].
     private const val CLOSE = 18
-    /** From zoom 15: groceries, stations and what a town is known for. */
-    private val FROM15 = listOf("grocery", "supermarket", "ferry_terminal", "airport", "stadium", "zoo", "castle")
-    /** From zoom 16. */
-    private val FROM16 = listOf("museum", "attraction")
-    /** From zoom 17: somewhere to eat, sleep or run an errand. */
-    private val FROM17 = listOf("fast_food", "restaurant", "cafe", "bar", "beer", "pub", "bakery", "lodging", "pharmacy", "park", "golf", "campsite",
-        "cinema", "theatre", "monument", "university", "toilets")
+    /** From zoom 14: groceries, stations and what a town is known for. */
+    private val FROM14 = listOf("grocery", "supermarket", "ferry_terminal", "airport", "stadium", "zoo", "castle")
+    /** From zoom 15, the usual view while driving about: somewhere to eat, drink, sleep or run an errand, and the sights. */
+    private val FROM15 = listOf("museum", "attraction", "fast_food", "restaurant", "cafe", "bar", "beer", "pub", "bakery", "ice_cream", "lodging", "pharmacy",
+        "cinema", "theatre", "convenience")
+    /** From zoom 16: the other shops ([POI_KINDS]' own list) and these. */
+    private val FROM16 = listOf("park", "golf", "campsite", "monument", "university", "toilets", "library", "swimming", "sports", "fitness_centre")
     /** Street clutter, never shown. */
     private val NEVER = listOf("gate", "lift_gate", "swing_gate", "sally_port", "cycle_barrier", "stile", "bollard", "bicycle_parking", "motorcycle_parking", "waste_basket", "recycling",
         "telephone", "drinking_water", "entrance", "atm", "artwork", "post_box", "map", "board", "guidepost", "tactile_map", "tactile_model", "terminal")
@@ -79,10 +79,10 @@ object MapExtras {
         val cls = a("get", "class"); val sub = a("get", "subclass")
         fun one(v: JSONArray, l: List<String>) = a("in", v, a("literal", JSONArray(l)))
         return a("case",
-            a("any", one(cls, FROM15), one(sub, listOf("supermarket", "mall")), a("all", a("==", cls, "railway"), a("!=", sub, "tram_stop")),
-                a("all", a("==", cls, "hospital"), a("==", sub, "hospital")), a("all", a("==", cls, "attraction"), a("<", a("coalesce", a("get", "rank"), 99), 4))), 15,
-            one(cls, FROM16), 16,
-            a("any", one(cls, FROM17), one(sub, listOf("convenience", "post_office"))), 17, CLOSE)
+            a("any", one(cls, FROM14), one(sub, listOf("supermarket", "mall")), a("all", a("==", cls, "railway"), a("!=", sub, "tram_stop")),
+                a("all", a("==", cls, "hospital"), a("==", sub, "hospital")), a("all", a("==", cls, "attraction"), a("<", a("coalesce", a("get", "rank"), 99), 4))), 14,
+            a("any", one(cls, FROM15), one(sub, FROM15 + "post_office" + "department_store")), 15,
+            a("any", one(cls, FROM16), one(cls, POI_KINDS.first { it.first == "shop" }.second)), 16, CLOSE)
     }
 
     /** Each places layer's own filter (before [poiFilter] adds to it), for redoing it when the setting changes. */
@@ -147,8 +147,8 @@ object MapExtras {
         poiBase[l.optString("id")] = f
         // (where two would overlap, the one that matters more to a driver stays)
         // (and room round each, more the further out you are, so a city centre isn't wall to wall icons)
-        lay.put("icon-padding", a("interpolate", a("linear"), a("zoom"), 13, 4, 15, 26, 17, 16, 19, 3))
-        lay.put("symbol-sort-key", a("+", a("case", a("==", cls, "fuel"), 0, a("==", cls, "parking"), 1550, a("*", 100, fromZoom())), a("min", 99, a("coalesce", a("get", "rank"), 99))))
+        lay.put("icon-padding", a("interpolate", a("linear"), a("zoom"), 13, 4, 15, 16, 17, 12, 19, 3))
+        lay.put("symbol-sort-key", a("+", a("case", a("==", cls, "fuel"), 0, a("==", cls, "parking"), 1450, a("*", 100, fromZoom())), a("min", 99, a("coalesce", a("get", "rank"), 99))))
         l.put("filter", poiFilter(f, parkingAll, fuelAll, evAll))
         val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
         paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)

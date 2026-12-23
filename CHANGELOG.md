@@ -82,7 +82,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Buildings and shadows by day: buildings are a warm off-white, each a little different from its neighbours, and shadows on the ground are a soft blue-grey instead of black
 - Darker nights: the ground, roads and buildings are darker at night, and moonlit roofs still stand out in a soft grey-blue
 - Softer moonlight: moonlight at night is half as strong, which is the new 100% in Settings › 3D & light. A strength you had set yourself keeps looking the same
-- Calmer map in cities: petrol stations, chargers, car parks, supermarkets, stations and sights come first, cafés and restaurants closer in, and bus stops, clinics and offices only right up close, with more room between the icons
+- Calmer map in cities: petrol stations, chargers, car parks, supermarkets, stations and sights come first, then cafés, bars, restaurants, hotels and shops, with bus stops, clinics and offices only right up close, and a little more room between the icons
 - Traffic lights and street lamps zoomed out: they stay close to real size instead of growing huge, and a big junction shows fewer lights until you're close, so they no longer pile up
 - Better 3D street models: new traffic lights, street lamps, speed cameras and trees, with more detail and smoother shapes
 
