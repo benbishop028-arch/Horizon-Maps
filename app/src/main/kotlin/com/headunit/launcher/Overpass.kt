@@ -26,7 +26,6 @@ object Overpass {
         "https://overpass-api.de/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     )
 
     /** The server that answered last time is tried first. */
@@ -100,7 +99,6 @@ object Overpass {
         host.startsWith("overpass-api.") -> "overpass-api"
         host.endsWith("kumi.systems") -> "kumi"
         host.endsWith("private.coffee") -> "private.coffee"
-        host.endsWith("mail.ru") -> "mail.ru"
         else -> host.removePrefix("www.").substringBefore('.')
     }
 

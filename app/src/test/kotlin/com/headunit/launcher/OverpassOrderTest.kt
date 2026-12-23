@@ -23,7 +23,7 @@ class OverpassOrderTest {
     }
 
     @Test fun briefReasonsAreShort() {
-        assertEquals("name not found", Overpass.brief(java.net.UnknownHostException("Unable to resolve host \"maps.mail.ru\": No address associated with hostname")))
+        assertEquals("name not found", Overpass.brief(java.net.UnknownHostException("Unable to resolve host \"overpass.example\": No address associated with hostname")))
         assertEquals("no answer in time", Overpass.brief(java.net.SocketTimeoutException("timeout")))
         assertEquals("HTTP 429", Overpass.brief(java.io.IOException("HTTP 429")))
     }
