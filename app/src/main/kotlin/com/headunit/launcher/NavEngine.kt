@@ -5455,6 +5455,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var frameCount = 0L
     private var glideFps = 30
 
+    /** With no route: the road ahead of the last position (see [RoadAhead]), and where the arrow should be on it now. */
+    private var mAhead: RoadAhead.Path? = null
+    private val aheadAt = DoubleArray(3)
+
     private fun glideTick(frameNs: Long) {
         // never do more work than the map can actually draw: on a slow head unit this frees the CPU for rendering
         if (frameNs - fpsReadNs > 1_000_000_000L) {
@@ -5541,10 +5545,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         } else {
             val gp = gPos ?: f.pos
             val mp = mPos ?: f.pos
-            val rad = Math.toRadians(mHead)
+            // (along the road you're on where it's known, or straight on the way you were last heading)
+            val road = mAhead
+            if (road != null) road.at(gSpeed * (age + mLate), aheadAt)
+            val way = if (road != null) aheadAt[2] else mHead
+            val rad = Math.toRadians(way)
             val kLon = 111320.0 * cos(Geo.rad(gp.lat))
-            val predLat = (mp.lat) + cos(rad) * gSpeed * (age + mLate) / 110574.0
-            val predLon = (mp.lon) + Math.sin(rad) * gSpeed * (age + mLate) / kLon
+            val predLat = if (road != null) aheadAt[0] else (mp.lat) + cos(rad) * gSpeed * (age + mLate) / 110574.0
+            val predLon = if (road != null) aheadAt[1] else (mp.lon) + Math.sin(rad) * gSpeed * (age + mLate) / kLon
             var nLat = gp.lat + cos(rad) * gSpeed * dt / 110574.0
             var nLon = gp.lon + Math.sin(rad) * gSpeed * dt / kLon
             val eN = (predLat - nLat) * 110574.0; val eE = (predLon - nLon) * kLon
@@ -5554,7 +5562,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (on a walk or ride, slow or standing: the way you face by the compass; the arrow didn't turn below about 5 km/h)
             val fh = faceHead
             if (fh != null) gHead = easeAngle(gHead, fh, dt, 0.15)
-            else if (mSpeed > 1.5) gHead = easeAngle(gHead, mHead, dt, 0.35)
+            else if (mSpeed > 1.5) gHead = easeAngle(gHead, way, dt, 0.35)
             lookB = gHead
         }
         val gp = gPos ?: return
@@ -5833,15 +5841,21 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (glideRoute !== r || gPos == null) { glideRoute = r; gProg = s.progress; gPos = s.point; gHead = p.heading }
                 // standing still: the arrow stays where it stopped instead of creeping along with the GPS wander
                 if (!isStill || glideRoute !== r) mProg = s.progress
-                glideOnRoute = true
+                glideOnRoute = true; mAhead = null
             } else {
                 glideRoute = null; glideOnRoute = false
                 // standing still: the arrow (and the map round it) stays where you stopped, facing the same way
                 val held = if (isStill) mPos else null
                 // kept on the road down to a crawl too (it used to let go below about 4 mph, so the arrow drifted off the road as
                 // you slowed for lights), matched along the last good direction
-                mPos = held ?: if (p.speed > 0.5 && prefs.b(PreferenceKeys.SNAPROAD, true)) (Overpass.snapToRoad(p.pos, headNow) ?: map.snapToRoad(p.pos, headNow) ?: p.pos) else p.pos
+                val snapped = if (held == null && p.speed > 0.5 && prefs.b(PreferenceKeys.SNAPROAD, true)) (Overpass.snapToRoad(p.pos, headNow) ?: map.snapToRoad(p.pos, headNow)) else null
+                mPos = held ?: snapped ?: p.pos
                 if (!isStill) mHead = headNow
+                // the road from here on, for the arrow to follow round its bends until the next position comes
+                if (held == null) mAhead = if (snapped == null || sp < 1.0) null else try {
+                    val m = (sp * 4.0 + 20.0).coerceAtMost(200.0)
+                    Overpass.roadAhead(snapped, headNow, m) ?: map.roadAhead(snapped, headNow, m)
+                } catch (e: Exception) { null }
                 val gp = gPos
                 if (gp == null || Geo.dist(gp, p.pos) > 150.0) { gPos = p.pos; gHead = headNow }
             }
@@ -8576,7 +8590,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 mAt = android.os.SystemClock.elapsedRealtime()
                 mProg = 0.0
                 mSpeed = 0.0
-                mPos = latest.pos
+                mPos = latest.pos; mAhead = null
                 mHead = heading
                 camReady = false
                 camCatchUp = false
@@ -9750,7 +9764,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             mAt = android.os.SystemClock.elapsedRealtime()
             mProg = 0.0
             mSpeed = 0.0
-            mPos = real.pos
+            mPos = real.pos; mAhead = null
             mHead = real.heading
             lastDraw = 0L
 

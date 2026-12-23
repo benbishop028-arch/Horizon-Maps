@@ -6797,6 +6797,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (lampRoadsNew) main0.post { refreshLamps() }
     }
 
+    /** The next [metres] of the road at [p] (already on it), heading [heading], from the same roads; null when that isn't known. */
+    internal fun roadAhead(p: LL, heading: Double, metres: Double): RoadAhead.Path? {
+        val list = roadInfo
+        if (list.isEmpty() || android.os.SystemClock.uptimeMillis() - roadSegsAt > 60_000L) return null
+        if (aheadFrom !== list) {
+            aheadFrom = list
+            aheadLines = list.map { r -> RoadAhead.Line(DoubleArray(r.pts.size * 2) { i -> r.pts[i / 2].let { if (i % 2 == 0) it.latitude() else it.longitude() } }, r.oneway == true || r.cls == "motorway" || r.cls == "motorway_link") }
+        }
+        return RoadAhead.path(p.lat, p.lon, heading, metres, aheadLines)
+    }
+    private var aheadFrom: List<RoadPiece>? = null
+    private var aheadLines: List<RoadAhead.Line> = emptyList()
+
     /**
      * Moves a GPS position onto the nearest drawn road that runs the way you are heading, or returns null when none is close enough.
      * It never waits on the map: it uses the roads the map last reported (the engine tries the speed-limit roads first anyway).
@@ -6806,7 +6819,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      */
     fun snapToRoad(p: LL, heading: Double): LL? {
         val list = roadInfo
-        if (list.isEmpty() || android.os.SystemClock.uptimeMillis() - roadSegsAt > 20_000L) return null
+        // (they are read again at least every 15 seconds while you move: a minute allows for a slow device)
+        if (list.isEmpty() || android.os.SystemClock.uptimeMillis() - roadSegsAt > 60_000L) return null
         return try {
             val k = Math.cos(Math.toRadians(p.lat)) * 111320.0
             val k2 = 110574.0

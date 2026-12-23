@@ -502,6 +502,18 @@ object Overpass {
         return best
     }
 
+    /** The next [metres] of the road at [p] (already on it), heading [heading], from the same roads; null when that isn't known. */
+    internal fun roadAhead(p: LL, heading: Double, metres: Double): RoadAhead.Path? {
+        val ways = cacheWays
+        if (ways.isEmpty()) return null
+        val d = (metres + 60.0) / 111320.0; val dx = d / Math.max(0.05, Math.cos(Math.toRadians(p.lat)))
+        val lines = ways.filter { w -> val b = w.box; p.lat > b[0] - d && p.lat < b[2] + d && p.lon > b[1] - dx && p.lon < b[3] + dx }.map { w ->
+            val ow = w.tags.optString("oneway"); val g = if (ow == "-1") w.g.asReversed() else w.g
+            RoadAhead.Line(DoubleArray(g.size * 2) { i -> g[i / 2].let { if (i % 2 == 0) it.lat else it.lon } }, ow == "yes" || ow == "true" || ow == "1" || ow == "-1" || w.tags.optString("highway") == "motorway")
+        }
+        return RoadAhead.path(p.lat, p.lon, heading, metres, lines)
+    }
+
     /**
      * True when the nearest road under you is one-way and you are heading against it, with no road going your way just as close.
      * Uses the roads already loaded for the speed limit, so it needs no extra download.

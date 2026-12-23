@@ -549,30 +549,32 @@ object MapLibreEngine {
      */
     private fun sendRoads(map: MapLibreMap, nav: MapBinding, overlay: LandmarkLayer) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
-        // (further out only the big roads, for the kind of road you're on: on a motorway the map is often zoomed out past the lamps)
-        if (cp.zoom < 12.8) return
+        // (however far out the map is: the arrow is kept on these roads with no route. It used to get only the big ones zoomed out, and
+        // none at all further out, so it drifted off the road there)
         val close = cp.zoom >= 13.8
         val now = android.os.SystemClock.elapsedRealtime()
-        if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 20000L) return
-        if (now - roadsSentWhen < 1200L) return
+        if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 15000L) return
+        if (now - roadsSentWhen < (if (close) 1200L else 3000L)) return
         if (!sendBusy.compareAndSet(false, true)) return
         roadsSentWhen = now
         val lat0 = tg.latitude; val lon0 = tg.longitude; val zoom = cp.zoom
         roadWork.execute {
             try {
-                val parts = PerfStats.timed("roads (background)") { TileRoads.around(overlay.buildings, lat0, lon0, 1300.0) } ?: return@execute
-                val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
+                val parts = PerfStats.timed("roads (background)") { TileRoads.around(overlay.buildings, lat0, lon0, if (close) 1300.0 else 600.0) } ?: return@execute
+                val dLat = (if (close) 1300.0 else 600.0) / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
                 val out = ArrayList<MapBinding.MirrorRoad>()
-                for (p in parts) for (l in p.lines) {
+                // (the roads right round you first: in a big city the limit was reached before the one you were on)
+                for (round in 0..1) for (p in parts) for (l in p.lines) {
                     if (out.size > 3000) break
-                    if (l.tunnel || l.cls == "rail" || (!close && l.cls != "motorway" && l.cls != "trunk" && l.cls != "primary" && l.cls != "secondary")) continue
-                    val a = DoubleArray(l.pts.size); var near = false; var i = 0
+                    if (l.tunnel || l.cls == "rail") continue
+                    val a = DoubleArray(l.pts.size); var near = false; var beside = false; var i = 0
                     while (i + 1 < a.size) {
                         a[i] = l.pts[i + 1]; a[i + 1] = l.pts[i]
                         if (Math.abs(a[i] - lat0) < dLat && Math.abs(a[i + 1] - lon0) < dLon) near = true
+                        if (Math.abs(a[i] - lat0) < 0.0036 && Math.abs(a[i + 1] - lon0) < 0.0036 * dLon / dLat) beside = true
                         i += 2
                     }
-                    if (!near) continue
+                    if (!near || beside != (round == 0)) continue
                     // (named as the Mapbox map names its roads)
                     val cls = when (l.cls) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (l.ramp) l.cls + "_link" else l.cls; else -> l.cls }
                     out += MapBinding.MirrorRoad(cls, l.oneway, a)

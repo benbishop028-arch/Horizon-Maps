@@ -138,6 +138,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Re-centre button: on a wide screen it no longer covers the end of your saved places
 - Arrival card: the speed and your saved places no longer show faintly through it
 - Trees and street lamps: a tree no longer stands in a street lamp or in another tree
+- Your arrow stays on the road with no route: it no longer drifts off when the map is zoomed out, and it follows bends smoothly instead of running straight on between GPS updates
 
 ## 1.0.1202 — 7 Dec 2026
 
