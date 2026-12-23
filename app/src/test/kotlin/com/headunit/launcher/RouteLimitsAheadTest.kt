@@ -65,4 +65,11 @@ class RouteLimitsAheadTest {
         val line = RouteLimitsAhead.lineBetween(r, 100.0, 400.0)
         assertTrue(line.size in 3..10)
     }
+
+    @Test fun signStaysOnTheChangeUnlessALightIsThere() {
+        val at = LL(50.95, -1.36); val before = LL(50.9497, -1.36)
+        assertEquals(at, RouteLimitsAhead.clearOf(at, before, emptyList()))
+        assertEquals(at, RouteLimitsAhead.clearOf(at, before, listOf(LL(50.951, -1.36))))
+        assertEquals(before, RouteLimitsAhead.clearOf(at, before, listOf(LL(50.95005, -1.36))))
+    }
 }

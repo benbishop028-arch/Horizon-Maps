@@ -49,7 +49,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Deleting saved routes: every route in your Saved list now has an X to remove it (thanks to fjunakovic, #642)
 - Hill shading: lakes and the sea stay flat, the shades are softer at night, and it downloads less (thanks to notz, #701)
 - Lane guidance on the map: before a turn, the route line now moves into the lane you need and turns into a softly glowing green lane that carries on round the turn, matching the turn card. It starts moving across sooner, and the grey boxes, the white arrow over them and the second row of small arrows are gone
-- Speed limit change sign: smaller, and beside the road instead of on it, so it no longer covers the traffic light at a junction
+- Speed limit change sign: smaller, centred on your route line, and shown a little sooner where it would cover a traffic light
 - Lane arrows on the road: as big as real painted arrows, and the same size on every screen (they were tiny on a sharp phone)
 - Offline search and lane downloads: they now come from the app's own web address, so they should stay quick and reliable when many people download at once
 - Smoother lanes on the map: where two lanes become three, and where slip roads narrow, the road now widens in one smooth sweep instead of a staircase, and bends are proper curves

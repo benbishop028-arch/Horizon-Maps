@@ -10,6 +10,12 @@ import kotlin.math.min
  * "next limit" sign by the speedometer.
  */
 object RouteLimitsAhead {
+    /** How much sooner along the route a limit sign goes when a traffic light stands where the limit changes, in metres. */
+    const val LIGHT_GAP = 35.0
+
+    /** Where the sign goes: [at], or [before] when one of [lights] is so near [at] that one would cover the other. */
+    fun clearOf(at: LL, before: LL, lights: List<LL>): LL = if (lights.any { Geo.dist(it, at) < 20.0 }) before else at
+
     /** The point [off] metres along [r]. */
     fun pointAt(r: Route, off: Double): LL? {
         if (r.pts.isEmpty()) return null

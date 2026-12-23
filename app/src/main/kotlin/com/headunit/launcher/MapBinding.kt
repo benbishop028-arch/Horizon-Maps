@@ -4162,7 +4162,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (onCar) refreshSigns()
     }
     // the signs' widths at full size, in the app's own screen units (a button's icon is about 24): before their size settings
-    // (56 before: it stands beside the road now, and that size covered the traffic light at the junction)
+    // (56 before: that size covered the traffic light at the junction)
     private val SIGN_LIMIT = 44.0
     private val SIGN_LORRY = 42.0
     private val SIGN_CAM = 40.0
@@ -4450,10 +4450,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.post { if (list != limits) { limits = list; pushLimits() } }
     }
 
-    /** The next posted speed-limit change, pinned to its position along the route. */
-    fun setSpeedChange(pos: LL?, text: String?, board: String = "round", bearing: Double? = null) {
-        // (beside the road, across from the traffic lights' kerb: on the road itself it covered the light and the lane to take)
-        val at = if (pos != null && bearing != null) Furniture.offset(pos, bearing + (if (LaneShapes.leftHand(pos.lat, pos.lon)) 90.0 else -90.0), 9.0) else pos
+    /** The next posted speed-limit change, on the route line where it happens; at [before], a little sooner, when a traffic light is there. */
+    fun setSpeedChange(pos: LL?, text: String?, board: String = "round", before: LL? = null) {
+        val at = if (pos != null && before != null && signalsOn) RouteLimitsAhead.clearOf(pos, before, signalPts) else pos
         val next = if (at != null && !text.isNullOrBlank()) at to text else null
         main0.post { if (next != speedChange || board != limitBoard) { speedChange = next; limitBoard = board; pushLimits() } }
     }
@@ -4500,7 +4499,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             speedChange?.let { (p, text) ->
                 val id = "dl-lim-sp-$limitBoard-$text"
                 if (limImgs.add(id)) addImg(st, id, routeLimitBitmap(text, limitBoard))
-                feats += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addStringProperty("img", id); it.addNumberProperty("k", 0) }
+                // (on the line as it's drawn, also where that has moved into your lane)
+                val q = onShift(p)
+                feats += Feature.fromGeometry(Point.fromLngLat(q.lon, q.lat)).also { it.addStringProperty("img", id); it.addNumberProperty("k", 0) }
             }
             s.featureCollection(FeatureCollection.fromFeatures(feats))
         } catch (e: Throwable) { }
@@ -4635,6 +4636,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (pts.isEmpty() && routeShift.isEmpty()) return@post
             routeShift = pts
             try { setLine(main) } catch (e: Throwable) { }
+            if (speedChange != null) pushLimits()
         }
     }
 

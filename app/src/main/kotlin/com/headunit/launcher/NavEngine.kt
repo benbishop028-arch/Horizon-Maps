@@ -4296,7 +4296,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val point = routePointAt(r, targetOff)
             val value = kotlin.math.round(nx.first * (if (imperial) 2.23694 else 3.6)).toInt().toString()
             // (Settings › Alerts › Upcoming speed limits switches the sign on the map off along with the one by the speedometer)
-            if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) map.setSpeedChange(point, value, limitSignStyle, pointAt(r, targetOff).second) else map.setSpeedChange(null, null)
+            if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) map.setSpeedChange(point, value, limitSignStyle, routePointAt(r, (targetOff - RouteLimitsAhead.LIGHT_GAP).coerceAtLeast(0.0))) else map.setSpeedChange(null, null)
         }
     }
 
