@@ -59,7 +59,7 @@ The things most people look for first.
 *Light, shadows, map view, 3D, sky*
 
 **Light**
-- **Moonlight at night**: a low blue moonlight with long soft shadows. **Moon strength** sets how strongly it lights walls and casts shadows.
+- **Moonlight at night**: a soft, low blue moonlight with long soft shadows. **Moon strength** sets how strongly it lights walls and casts shadows.
 - **Shadows**: buildings and trees cast shadows. Off is also lighter work for a slow head unit.
 - **Sun in its real place**: light and shadows come from where the sun really is right now (and the moon at night).
 

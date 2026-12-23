@@ -7,6 +7,12 @@ object OldMapCleanup {
     private val OLD = listOf("mbtoken", "mbprompt", "mbprompted", "mbmigrated", "mbautonet", "mbautoroute", "mbhomekm", "mblook", "dataprov", "limitsrc", "junctionpics", "roadarea", "mbregions", "mbfilesgone")
 
     fun run(ctx: Context, prefs: Prefs) {
+        // (Moon strength: 100% now means what 50% did, so one you had set yourself keeps looking the same)
+        if (!prefs.b("moonhalf", false)) {
+            prefs.put("moonhalf", true)
+            val had = prefs.i(PreferenceKeys.MOON_STR, -1)
+            if (had >= 0) prefs.put(PreferenceKeys.MOON_STR, (had * 2).coerceAtMost(200))
+        }
         if (prefs.b("oldmapgone", false)) return
         prefs.put("oldmapgone", true)
         for (k in OLD) prefs.remove(k)
