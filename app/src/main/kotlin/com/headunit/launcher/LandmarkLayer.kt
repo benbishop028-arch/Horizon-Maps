@@ -1403,8 +1403,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             float lb = dot(c, vec3(0.2126, 0.7152, 0.0722)); float lp = max(dot(pc, vec3(0.2126, 0.7152, 0.0722)), 0.01);
             c = mix(c, clamp(pc * (mix(lp, lb, 0.6) / lp), 0.0, 1.0), mix(0.8, 0.6, u_night));
           }
-          // (each building a shade lighter or darker, so a street isn't one flat colour)
-          c *= 1.0 + ((tv - idx * 16.0) / 15.0 - 0.5) * 0.05;
+          // (each building a shade lighter or darker, so a street isn't one flat colour: up to about 6% either way by day, less at night)
+          c *= 1.0 + ((tv - idx * 16.0) / 15.0 - 0.5) * mix(0.13, 0.08, u_night);
           // (for its windows: the wall's direction, the building's height, and how many of its windows are lit, its own share)
           v_win = vec4(a_nrm.xy, h, pow(fract(sin(tv * 12.9898 + floor(h) * 0.731) * 43758.5453), 1.3));
           float I = mix(0.1, 0.4, u_night);
@@ -1858,7 +1858,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val aoL = FloatArray(16); private val aoBL = FloatArray(16); private val aoM = FloatArray(16)
     private var bAom = 0; private var bAoTex = 0; private var bAos = 0; private var bAox = 0; private var bAoy = 0; private var bAot = 0
     private var gAom = 0; private var gAoTex = 0; private var gAos = 0; private var gAox = 0; private var gAoy = 0; private var gAot = 0
-    private var gProg = 0; private var gPos = 0; private var gMvp = 0; private var gShm = 0; private var gR = 0; private var gTex = 0; private var gShs = 0; private var gTx = 0; private var gB = 0
+    private var gProg = 0; private var gDay = 0; private var gPos = 0; private var gMvp = 0; private var gShm = 0; private var gR = 0; private var gTex = 0; private var gShs = 0; private var gTx = 0; private var gB = 0
     private var shTex = 0; private var shFbo = 0; private var shSize = 0; private var shTried = false
     @Volatile private var shNote = ""
     @Volatile private var shDirty = true; private var shRedraws = 0; private var shLm = true; private var shTz = -1f
@@ -1895,15 +1895,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     """
     private val gfs = """
         precision highp float;
-        varying vec4 v_sh; varying vec2 v_ao;
+        varying vec4 v_sh; varying vec2 v_ao; uniform float u_day;
         """ + shadowGlsl() + aoGlsl() + """
-        // (nearly black with a hint of blue, as shadows lit by the sky are: a lighter blue barely showed on the dark map; premultiplied)
+        // (at dusk and night nearly black with a hint of blue: a lighter blue barely showed on the dark map. By day (u_day) a soft
+        // blue-grey, as shadows lit by the sky are, a little stronger to be as clear as the black was; premultiplied)
         // and the soft shading in narrow gaps between buildings and along their feet
         void main() {
           float s = shadowAt(v_sh) * u_shs;
           if (u_aos > 0.001) s = 1.0 - (1.0 - s) * (1.0 - aoGround(v_ao) * u_aos);
           if (s < 0.004) discard;
-          gl_FragColor = vec4(vec3(0.0, 0.012, 0.04) * s, s);
+          s = min(s * (1.0 + 0.3 * u_day), 0.95);
+          gl_FragColor = vec4(mix(vec3(0.0, 0.012, 0.04), vec3(0.15, 0.19, 0.29), u_day) * s, s);
         }
     """
 
@@ -1926,7 +1928,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (dp == 0 || gp == 0) { if (dp != 0) GLES20.glDeleteProgram(dp); if (gp != 0) GLES20.glDeleteProgram(gp); shNote = "shadows: shader failed"; return false }
             dProg = dp; dPos = GLES20.glGetAttribLocation(dp, "a_pos"); dMvp = GLES20.glGetUniformLocation(dp, "u_mvp"); dQ = GLES20.glGetUniformLocation(dp, "u_q")
             gProg = gp; gPos = GLES20.glGetAttribLocation(gp, "a_pos"); gMvp = GLES20.glGetUniformLocation(gp, "u_mvp"); gShm = GLES20.glGetUniformLocation(gp, "u_shm")
-            gR = GLES20.glGetUniformLocation(gp, "u_r"); gTex = GLES20.glGetUniformLocation(gp, "u_shtex"); gShs = GLES20.glGetUniformLocation(gp, "u_shs")
+            gR = GLES20.glGetUniformLocation(gp, "u_r"); gTex = GLES20.glGetUniformLocation(gp, "u_shtex"); gShs = GLES20.glGetUniformLocation(gp, "u_shs"); gDay = GLES20.glGetUniformLocation(gp, "u_day")
             gTx = GLES20.glGetUniformLocation(gp, "u_shtx"); gB = GLES20.glGetUniformLocation(gp, "u_shb")
             gAom = GLES20.glGetUniformLocation(gp, "u_aom"); gAoTex = GLES20.glGetUniformLocation(gp, "u_aotex"); gAos = GLES20.glGetUniformLocation(gp, "u_aos")
             gAox = GLES20.glGetUniformLocation(gp, "u_aox"); gAoy = GLES20.glGetUniformLocation(gp, "u_aoy"); gAot = GLES20.glGetUniformLocation(gp, "u_aot")
@@ -3012,7 +3014,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             anchor(Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1.0 - 2.0 * shMy)))), shMx * 360.0 - 180.0)
             GLES20.glUniformMatrix4fv(gMvp, 1, false, mv, 0)
             GLES20.glUniformMatrix4fv(gShm, 1, false, shBL, 0)
-            GLES20.glUniform1f(gR, shR.toFloat()); GLES20.glUniform1f(gShs, shs); GLES20.glUniform1i(gTex, 3)
+            GLES20.glUniform1f(gR, shR.toFloat()); GLES20.glUniform1f(gShs, shs); GLES20.glUniform1f(gDay, (1f - 2f * night).coerceIn(0f, 1f)); GLES20.glUniform1i(gTex, 3)
             GLES20.glUniform1f(gTx, 1f / shSize); GLES20.glUniform1f(gB, shBias)
             val gaos = if (aoFbo != 0) Math.min(1f, shs * 2.5f) else 0f
             GLES20.glUniform1f(gAos, gaos); GLES20.glUniform1i(gAoTex, 4)
