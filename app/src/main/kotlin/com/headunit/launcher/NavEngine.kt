@@ -296,6 +296,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var routeZones by mutableStateOf<List<String>>(emptyList())
     /** True while the GPS has dropped out (a tunnel) and the position is being estimated along the route. */
     var deadReckoning by mutableStateOf(false)
+    /** The GPS was good and has now been gone for a while (a car park, a garage), so the arrow stands still or is a rough guess. */
+    var gpsLost by mutableStateOf(false)
+        private set
     /** Carrying on without a fix past two minutes, and not in a tunnel the route knows about (a fast road): the map isn't dimmed for it. */
     var deadReckoningLong by mutableStateOf(false)
     /** Text shared from another app, to be put in the search box. */
@@ -1401,7 +1404,55 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun stopLocation() {
         try { lm?.removeUpdates(this) } catch (_: Exception) {}
+        stopFallback()
+        gpsHandler.removeCallbacks(gpsCheck); gpsLost = false
         lm = null
+    }
+
+    // ---- the GPS gone (a multi-storey car park, a garage) ----
+    /** When the GPS last gave a usable position (0: not yet since the app opened), and the speed then (m/s). */
+    private var goodGpsAt = 0L
+    private var goodGpsSpeed = 0.0
+    private val gpsHandler = android.os.Handler(Looper.getMainLooper())
+    /** Runs only when nothing usable has come in for 8 seconds (30 after a Wi-Fi position, which come less often): each good position puts it back. */
+    private val gpsCheck = Runnable {
+        if (lm == null || goodGpsAt == 0L) return@Runnable
+        startFallback()
+        gpsLost = simMode == 0
+    }
+    /** Android's own mix of GPS, Wi-Fi, phone masts and motion sensors, asked for only while the GPS is gone (it would cost battery all the time). */
+    private var fallback: LocationListener? = null
+    @SuppressLint("MissingPermission")
+    private fun startFallback() {
+        val m = lm ?: return
+        if (fallback != null) return
+        try {
+            if (!m.allProviders.contains("fused") || !m.isProviderEnabled("fused")) return
+            // (all of the listener's methods written out: Android 10 and older have no built-in versions and would crash)
+            val l = object : LocationListener {
+                override fun onLocationChanged(l: Location) {
+                    // (an old position handed over again says nothing about where you are now)
+                    if (android.os.SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos < 5_000_000_000L) this@NavEngine.onLocationChanged(l)
+                }
+                override fun onProviderDisabled(provider: String) {}
+                override fun onProviderEnabled(provider: String) {}
+                @Deprecated("Needed on Android 10 and older")
+                override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+            }
+            fallback = l
+            m.requestLocationUpdates("fused", 2000L, 0f, l, Looper.getMainLooper())
+        } catch (e: Exception) { fallback = null; android.util.Log.w("NavEngine", "fallback location failed", e) }
+    }
+    private fun stopFallback() {
+        fallback?.let { l -> try { (lm ?: ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(l) } catch (_: Exception) { } }
+        fallback = null
+    }
+    /** A usable position came in ([gps]: from the GPS itself). */
+    private fun gpsGood(gps: Boolean, speed: Double) {
+        if (gps) { goodGpsAt = System.currentTimeMillis(); goodGpsSpeed = speed; if (fallback != null) stopFallback() }
+        if (goodGpsAt == 0L) return
+        if (gpsLost) gpsLost = false
+        gpsHandler.removeCallbacks(gpsCheck); gpsHandler.postDelayed(gpsCheck, if (gps) 8000L else 30_000L)
     }
 
     /** Location supplied by the Android Auto host's vehicle GPS (Car App API 3). */
@@ -1517,11 +1568,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // be, and the phone's network positions were then turned away for 10 s, or 2 minutes on a route, so standing still at the
         // start the arrow stayed where the phone last was until you drove off and the GPS caught up, neilch0111 #300)
         val stale = first && (android.os.SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) > 120_000_000_000L
+        val isGps = l.provider == LocationManager.GPS_PROVIDER
+        val accNow = if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0
+        // (once the GPS has been good, a very rough position doesn't move the arrow: a car park's walls threw it streets away)
+        if (!first && goodGpsAt > 0L && simMode == 0 && NavigationPolicy.tooRough(accNow, isGps, goodGpsSpeed, now - goodGpsAt,
+                fix?.let { Geo.dist(it.pos, LL(l.latitude, l.longitude)) } ?: Double.MAX_VALUE)) return
         if (l.provider == LocationManager.GPS_PROVIDER && !stale) lastGpsTime = now
         else if (l.provider != LocationManager.GPS_PROVIDER && now - lastGpsTime < 10000) return
         // with the GPS gone (a tunnel) a rough mobile-network position would throw the route off: keep estimating along the route instead
         else if (route != null && !previewing && glideOnRoute &&
             NavigationPolicy.shouldRejectNetworkPositionOnRoute(if (l.hasAccuracy()) l.accuracy.toDouble() else null, now - lastGpsTime)) return
+        if (!first && NavigationPolicy.clearsNoGps(accNow, isGps)) gpsGood(isGps, if (l.hasSpeed()) l.speed.toDouble() else 0.0)
         val cur = LL(l.latitude, l.longitude)
         var h = demoGpsFix.latest?.heading ?: fix?.heading ?: 0.0
         if (l.hasBearing() && l.hasSpeed() && l.speed > 1.0f) h = l.bearing.toDouble()
@@ -9466,6 +9523,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun startSim(r: Route) {
         simJob?.cancel()
+        gpsLost = false
         // The demo calls the ordinary matcher as it advances. Preserve the genuine trip's
         // matching baseline so stopping the demo cannot leave the matcher at the demo endpoint.
         demoStartRoute = route

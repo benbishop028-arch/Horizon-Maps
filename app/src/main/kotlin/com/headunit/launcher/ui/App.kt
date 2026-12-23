@@ -435,7 +435,6 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     if (PipUi.on) PipOverlay(engine) else NavOverlays(engine, onSettings = { settings = true })
                     if (!PipUi.on && prefs.b(PreferenceKeys.PERFORMANCE_METER, false) && engine.perfLine.isNotEmpty()) Text(engine.perfLine, color = Color.White, fontSize = 12.sp,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
-                    if (engine.deadReckoning && !PipUi.on) DeadReckoningChip(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp))
                     // (with the heading switched off and no road name known, there's nothing to show)
                     // it stays up while you slow down or wait at lights (a minute below walking pace), instead of swapping back and
                     // forth with the bubble under your arrow every time you dropped under 9 mph (liamstears)
@@ -453,13 +452,13 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         (prefs.b(PreferenceKeys.CRUISE_HEADING, true) || engine.roadNow.isNotBlank())
                     // (above the media bar when that's showing at the bottom)
                     val mediaUp = prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing()
-                    androidx.compose.runtime.SideEffect { val w = !engine.deadReckoning && cruiseShows; if (engine.cruisePillWanted != w) engine.cruisePillWanted = w }
+                    androidx.compose.runtime.SideEffect { val w = !engine.deadReckoning && !engine.gpsLost && cruiseShows; if (engine.cruisePillWanted != w) engine.cruisePillWanted = w }
                     // (with the portrait sheet up, the pill is the top line of the sheet instead)
-                    if (!engine.deadReckoning && cruiseShows && !engine.portraitSheetOn && !PipUi.on) CruisePill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = if (mediaUp) maxOf(84f, engine.mediaLiftDp + 10f).dp else 18.dp)
+                    if (!engine.deadReckoning && !engine.gpsLost && cruiseShows && !engine.portraitSheetOn && !PipUi.on) CruisePill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = if (mediaUp) maxOf(84f, engine.mediaLiftDp + 10f).dp else 18.dp)
                         // (clear of the speedometer in its bottom corner, on both sides so it stays centred; a long name is cut short, #421)
                         .padding(horizontal = if (mediaUp || engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp))
                     // that pill has the road name, so the one under your arrow steps aside while it's up (they overlapped)
-                    val cruisePillUp = !engine.deadReckoning && cruiseShows
+                    val cruisePillUp = !engine.deadReckoning && !engine.gpsLost && cruiseShows
                     val arrowNameOff = nameAt != "arrow"
                     LaunchedEffect(cruisePillUp, arrowNameOff) { map.setRoadNameHidden(cruisePillUp || arrowNameOff) }
                     // coming back from the settings, the map fades up from the background instead of flashing in

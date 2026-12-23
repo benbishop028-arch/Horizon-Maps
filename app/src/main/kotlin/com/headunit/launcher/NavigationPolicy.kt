@@ -83,6 +83,23 @@ internal object NavigationPolicy {
         return accuracyMeters > limit
     }
 
+    /**
+     * A rough position to leave alone once the GPS has been good: in a car park or a garage, a guess from the Wi-Fi and phone masts (or a GPS
+     * one bounced about by the concrete) threw the arrow streets away. [lostSpeed]: the speed when the GPS was last good. Going slowly then
+     * (into a car park) only a position good to 60 m is taken, otherwise one good to 150 m. A rougher one is taken once the GPS has been gone
+     * a minute and it puts you clearly somewhere else, so the arrow is never left behind for good. [accuracyMeters] 0 or less: not known.
+     */
+    fun tooRough(accuracyMeters: Double, fromGps: Boolean, lostSpeed: Double, lostMs: Long, distanceMeters: Double): Boolean {
+        if (fromGps && accuracyMeters <= 0.0) return false
+        val acc = if (accuracyMeters.isFinite() && accuracyMeters > 0.0) accuracyMeters else 1000.0
+        if (acc <= (if (fromGps) 100.0 else if (lostSpeed < 7.0) 60.0 else 150.0)) return false
+        return lostMs < 60_000L || distanceMeters < maxOf(300.0, acc * 2.0)
+    }
+
+    /** A position good enough for the "No GPS signal" label to go (0 or less: accuracy not known). */
+    fun clearsNoGps(accuracyMeters: Double, fromGps: Boolean): Boolean =
+        if (fromGps) accuracyMeters <= 100.0 else accuracyMeters > 0.0 && accuracyMeters <= 35.0
+
     /** Distance from the route tolerated before a credible GPS fix counts as off-route. */
     fun offRouteLimit(accuracyMeters: Double): Double {
         val usableAccuracy = if (accuracyMeters.isFinite() && accuracyMeters > 0.0) accuracyMeters else 8.0

@@ -947,6 +947,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             }
         }
 
+        // the GPS gone (a tunnel, a car park): said here too, where a warning pops up (a warning comes first)
+        if ((engine.deadReckoning || engine.gpsLost) && (alert == null || alertOnTrip) && !engine.busy && !previewing && !altsOpen && !searching && !settingsOpen && engine.arrival == null)
+            DeadReckoningChip(alertMod, engine.deadReckoning)
+
         // Other routes (the round button among Android Auto's): the routes box, as in the app, with each way's time, when it
         // gets there and how it compares; tap one to switch. It was only ever drawn on the phone, so on the car screen the button
         // just zoomed the map out to the grey routes. On the right, under Android Auto's buttons and beside its zoom buttons;

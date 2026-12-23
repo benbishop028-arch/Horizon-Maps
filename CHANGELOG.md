@@ -85,6 +85,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Calmer map in cities: petrol stations, chargers, car parks, supermarkets, stations and sights come first, then cafés, bars, restaurants, hotels and shops, with bus stops, clinics and offices only right up close, and a little more room between the icons
 - Traffic lights and street lamps zoomed out: they stay close to real size instead of growing huge, and a big junction shows fewer lights until you're close, so they no longer pile up
 - Better 3D street models: new traffic lights, street lamps, speed cameras and trees, with more detail and smoother shapes
+- No GPS signal: in a multi-storey car park or garage the map now says when the GPS signal is gone, on phones, head units and Android Auto, uses your phone's Wi-Fi and mobile position where it's good enough, and no longer jumps to a rough guess streets away
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

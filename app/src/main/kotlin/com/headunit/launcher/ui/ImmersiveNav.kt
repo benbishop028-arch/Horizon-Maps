@@ -1326,7 +1326,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
 
         // (an upright screen with no route: re-centre is over zoom, and this sits between the speed and Report, level with them. A long
         // translation goes onto two lines there)
-        val keepZoom = recentreInRail && !previewing && away && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01
+        val noGps = (engine.deadReckoning || engine.gpsLost) && !previewing && !altFocus && engine.arrival == null
+        val keepZoom = !(noGps && narrow) && recentreInRail && !previewing && away && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01
         AnimatedVisibility(keepZoom, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = tripH + 14.dp + mediaLift)
             .padding(horizontal = 16.dp + maxOf(with(dens) { buttonsWPx.toDp() }, if (speedWPx > 0) with(dens) { speedWPx.toDp() } else 0.dp) + 10.dp)
             .heightIn(min = with(dens) { railHPx.toDp() }), enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
@@ -1342,9 +1343,17 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // ---- the road name at the bottom while following a route, where the re-centre button goes (that hides it), when
         // Settings › While driving › Where the road name goes is "At the bottom" (it sat on the 3D car for marcpapi-dotcom, #582)
         if (routing && engine.prefs.s(com.headunit.launcher.PreferenceKeys.ROAD_NAME_AT, "arrow") == "bottom" && !altFocus && engine.following &&
-            !engine.zoomedAway() && engine.arrival == null && engine.walk == null && !engine.stoppedOverview && !engine.deadReckoning)
+            !engine.zoomedAway() && engine.arrival == null && engine.walk == null && !engine.stoppedOverview && !engine.deadReckoning && !engine.gpsLost)
             RouteRoadPill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift + dockUpSpeed)
                 .padding(horizontal = if (engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp))
+
+        // ---- the GPS gone: in a tunnel the arrow is estimated along the route, in a car park it waits. Upright: just above the bottom card,
+        // between the speed and the buttons, so it's under the arrow and not on it (the short words: the longer ones took three lines there). Wide: at the bottom, above the re-centre button when that's up
+        if (noGps) DeadReckoningChip(
+            if (narrow) Modifier.align(Alignment.BottomCenter).padding(bottom = (if (tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift)
+                .padding(horizontal = 16.dp + maxOf(with(dens) { buttonsWPx.toDp() }, if (speedWPx > 0) with(dens) { speedWPx.toDp() } else 0.dp) + 8.dp)
+            else Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp + mediaLift + (if (away) 58.dp else 0.dp))
+                .padding(horizontal = if (engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp), engine.deadReckoning && !narrow)
 
         // ---- the traffic view while you're stopped (it goes back by itself when you move off, or tap it). It sits at the top,
         // in the gap between the turn card and the map buttons, when it fits there; otherwise just above the trip card

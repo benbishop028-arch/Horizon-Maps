@@ -394,9 +394,9 @@ fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier, rows: Int = 9)
     }
 }
 
-/** Shown while the GPS has dropped out (a tunnel): the arrow is being kept moving along the route. */
+/** Shown while the GPS has dropped out. [estimating] (a tunnel): the arrow is being kept moving along the route; otherwise it's waiting. */
 @Composable
-fun DeadReckoningChip(modifier: Modifier = Modifier) {
+fun DeadReckoningChip(modifier: Modifier = Modifier, estimating: Boolean = true) {
     // the same day/night colours as the map's other cards
     val c = navVw(LocalVw.current)
     Row(
@@ -404,7 +404,7 @@ fun DeadReckoningChip(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.GpsOff, null, tint = Warn, modifier = Modifier.size(18.dp))
-        Text(L.t("No GPS · estimating your position"), color = c.text, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+        Text(if (estimating) L.t("No GPS · estimating your position") else L.t("No GPS signal"), color = c.text, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
