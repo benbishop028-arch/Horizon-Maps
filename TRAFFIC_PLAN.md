@@ -21,7 +21,7 @@ TomTom's traffic does five jobs in the app. "Finished" means all five have an an
 them. So it replaces TomTom area by area, and a road we know nothing about is shown as not known, never as clear.
 
 **Not part of this plan:** TomTom's routes, search and satellite photos. But steps 5 and 9 need routes that don't come from TomTom. The
-app has those for downloaded areas (the offline router); routes for people with no key and nothing downloaded are a separate item in ROADMAP.md.
+app has those for downloaded areas (the offline router); routes for people with no key and nothing downloaded are in [SEARCH_ROUTES_PLAN.md](SEARCH_ROUTES_PLAN.md).
 
 ## The steps
 

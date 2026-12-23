@@ -22,7 +22,7 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 
 ## After the move to MapLibre (come back to these)
 
-- **Routes and search without a TomTom key.** Online routes need the user's own free TomTom key (or Plus). Without one, people get offline routes in downloaded areas, and search through Photon, Nominatim and postcodes.io. Search is fine as it is: Photon is the best free choice, and running our own search server would cost about €40 a month or more. For routes, see the plan just below this list.
+- **Routes and search without a TomTom key.** Online routes need the user's own free TomTom key (or Plus). Without one, people get offline routes in downloaded areas, and search through Photon, Nominatim and postcodes.io. Our own online search and routes would replace this: see the plan just below this list.
 
 - **Traffic data plan** (live traffic without TomTom). The idea: our own server collects open traffic data and the app only talks to our server, so no keys go in the app and it can work in the Play version. **The steps, in order, are in [TRAFFIC_PLAN.md](TRAFFIC_PLAN.md).** The eight parts behind it:
   - **Buses as traffic sensors.** England's Bus Open Data Service shares live bus positions (about every 10 seconds, free, needs an account). Speeds between stops, compared with what's normal for that stretch and time, show jams on town roads. Leave out bus lanes and time at stops. Start with a small test for one city (Southampton suggested), run apart from the app for a week or two and checked against the real roads. The account's key goes in GitHub or Cloudflare secrets, never in the app.
@@ -46,28 +46,11 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
   - Update Play Console's Data safety form to match (add OpenFreeMap and EOX, remove Mapbox).
   - Check the store listing and screenshots for any mention of Mapbox.
 
-### Plan: routes with no key and no download
+### Plan: search and routes with no key and no download
 
-**The idea in plain words.** The app's own route engine (the one used for offline routes) works out the route on the phone. Instead of needing a whole country downloaded first, it downloads only the small "route pieces" along the trip, a few MB, from cheap online storage. There's no sign-up, no daily limit and no server doing the work, and busy days cost nothing extra.
-
-**Checked so far.** The route engine in the app (valhalla-mobile 0.6.4) can't download pieces by itself: it was built without internet support. So the app has to fetch the pieces first, then hand the folder to the engine. The pack builder already makes these pieces (Valhalla routing tiles) for every country.
-
-**Steps**
-1. **Pack builder** (`build-country-packs.yml`): as well as `tiles.tar`, keep the loose route pieces and upload them to Cloudflare R2, into a new folder per build (for example `routes/2027-01/2/000/123/456.gph`) plus a small `version.json`. Pieces from different builds must never be mixed.
-2. **Borders.** Pieces are built per country today, so a trip across a border would break. Build bigger joined-up areas instead (Europe, North America and so on). Europe may be too big for GitHub's free build machines (disk, memory, 6-hour limit), so test that first. If it doesn't fit, build pieces in big overlapping regions, or use a paid build machine for this one job.
-3. **App: choosing pieces.** The engine uses three sizes of piece: big for motorways, medium, and small for local streets. For a trip, fetch the small pieces only around the start and the end (about 25 km), and the bigger pieces along a band around the straight line between them. If no route is found, widen the band and try once more.
-4. **App: download and keep.** Fetch in the background (never on the main thread), a few at a time, with a progress line on the route card. Keep the pieces on the device for next time, up to a size cap (say 300 MB, oldest removed first). Clear them when a new build is published.
-5. **App: when to use it.** Only when there's no TomTom key, no Plus and no downloaded area covering the trip. For very long trips (say over 800 km), suggest downloading the area instead.
-6. **Fallback.** If the pieces can't be downloaded, say so in plain words and offer the offline download.
-
-**What the owner needs to do**
-- Create an R2 storage bucket in Cloudflare with a public web address. It's the same account as the key server.
-- Add an R2 upload key to GitHub Secrets for the pack builder. Claude will give exact steps and never sees the key.
-- Add the new storage to the privacy policy: it sees the IP address and roughly which area a trip is in.
-
-**Cost (rough):** about $1–2 a month for Europe and North America (R2 storage is $0.015 per GB a month after 10 GB free, and downloads are free). Reads are free for the first 10 million a month.
-
-**Slow head units:** downloads and the cap keep memory use small, but long trips mean more pieces. Test on the owner's head unit, with and without signal, before release.
+**The steps, in order, are in [SEARCH_ROUTES_PLAN.md](SEARCH_ROUTES_PLAN.md).** In short: search from small files of our own that the app
+fetches as needed, and routes from a small server of our own running the same engine as offline routes. The earlier idea of fetching
+"route pieces" to the phone was measured at 60 to 150 MB a trip, so it was dropped.
 
 **Later:** a smaller "routes and search only" area download, without the map, a fraction of the full area's size.
 
