@@ -197,11 +197,11 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // Settings > Map: how much detail, which colours, and where Mapbox's logo goes
     val mapDetail = prefs.mapDetail()
     LaunchedEffect(mapDetail) { map.setMapDetail(mapDetail) }
-    val mapColours = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
+    val mapColours = com.headunit.launcher.MapThemes.theme(prefs)
     // (anyone who'd picked the short-lived Custom colours keeps the theme it started from)
     // Custom: the theme it starts from, with its own colours on top
     val customOn = mapColours == "custom"
-    val baseColours = if (customOn) prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapColours
+    val baseColours = if (customOn) com.headunit.launcher.MapThemes.customBase(prefs) else mapColours
     LaunchedEffect(baseColours) { map.setColours(baseColours) }
     val mapFont = prefs.s(PreferenceKeys.MAP_FONT, "")
     LaunchedEffect(mapFont) { map.setFont(mapFont) }
@@ -258,7 +258,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         if (oldMainArrow != 100) prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
     }
     LaunchedEffect(arrowPct) { map.setArrowScale(arrowPct / 100f * com.headunit.launcher.ARROW_FULL) }
-    val carModel = prefs.s(PreferenceKeys.CAR_MODEL, "saloon")
+    val carModel = com.headunit.launcher.MapThemes.car(prefs)
     LaunchedEffect(carModel) { map.setCarModel(carModel) }
     val trafficGreen = prefs.b(PreferenceKeys.TRAFFIC_GREEN, false)
     LaunchedEffect(trafficGreen) { map.setTrafficGreen(trafficGreen) }

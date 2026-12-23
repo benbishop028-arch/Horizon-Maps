@@ -105,9 +105,9 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val lighterGround = dusk || mode == MapLight.DAWN
     val online = remember(dark, lighterGround) { OsmStyle.json(dark, lighterGround) }
     // the colour theme (Settings › Map colours; Custom: its starting theme with your own colours, day or night)
-    val colours = prefs.s(com.headunit.launcher.PreferenceKeys.MAP_COLOURS, "horizon")
+    val colours = com.headunit.launcher.MapThemes.theme(prefs)
     val custom = colours == "custom"
-    val themeId = if (custom) prefs.s(com.headunit.launcher.PreferenceKeys.CUSTOM_BASE, "horizon") else colours
+    val themeId = if (custom) com.headunit.launcher.MapThemes.customBase(prefs) else colours
     val ownJson = if (!custom) "" else prefs.s(if (mode == MapLight.NIGHT || mode == MapLight.DUSK) com.headunit.launcher.PreferenceKeys.CUSTOM_NIGHT else com.headunit.launcher.PreferenceKeys.CUSTOM_DAY, "")
     val tint = prefs.s(com.headunit.launcher.PreferenceKeys.CAR_TINT, "#8A5AD0")
     val tintK = prefs.i(com.headunit.launcher.PreferenceKeys.CAR_TINT_STR, 40)

@@ -38,7 +38,7 @@ Plus keeps its TomTom features until our own replacements have proved themselves
       - [ ] Publish an app version with those changes before 19 January (or move the date in the workflow)
       - [ ] England & Wales: the owner runs "Build country packs" for `ew`, mode full. Once it's built, point the app at it
             (PackRegions.kt, `url`: today it still downloads from the old HeadUnitOrbis repository)
-- [ ] **8. Extra looks.** New 3D cars for the arrow, and extra themes. Mockups first. Models must allow use in a paid app. Everything there now stays free.
+- [x] **8. Extra looks.** Eight new 3D cars and six new map themes (Black & Gold, Synthwave, Blueprint, Cherry Blossom, Carbon & Ice, Aurora), all made by us, so there is no licence to keep to. Plus only on Google Play; in the GitHub version for everyone. Seven old themes that hardly changed the map or looked poor were removed; the rest stay free.
 
 **Order:** 7 (small), 3 (needs nothing else), 1 (once the feeds are found), 8, then 4 once traffic is proven.
 

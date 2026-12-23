@@ -173,7 +173,7 @@ object MapLibreEngine {
     // (then measured against Mapbox's dusk: a lighter, greyer mauve with a warm rose in it, not blue-grey)
     private val DUSK_BUILDING = arrayOf("#625F72", "#686578", "#6F6C7F", "#777487")
     /** The colour theme the map is painted in (Settings › Map colours): [key] changes whenever it does; [fn] gives a colour as it shows. */
-    class MapTheme(val key: String, private val f: (String) -> String) {
+    class MapTheme(val key: String, val look: MapThemes.Look? = null, private val f: (String) -> String) {
         private val done = HashMap<String, String>()
         fun fn(hex: String): String = synchronized(done) { done.getOrPut(hex) { f(hex) } }
     }
@@ -186,6 +186,11 @@ object MapLibreEngine {
      * see [CustomLook.parts]) for the map's day, dusk or night colours. Null: the map's own colours.
      */
     fun themeFor(id: String, dark: Boolean, dusk: Boolean, own: Map<String, String>, tint: String, str: Int): MapTheme? {
+        // (the themes with their own colours: the buildings and landmarks here, the rest of the map by layer, see withScenery)
+        MapThemes.look(id, dark, own)?.let { l ->
+            val b = MapThemes.buildings(l); val set = buildingSet(dark, dusk); val mark = landmarkTint(dark)
+            return MapTheme(listOf(id, dark, dusk, own.toSortedMap().toString()).joinToString("|"), l) { hex -> val i = set.indexOf(hex); if (i >= 0) b[i] else if (hex == mark) b[2] else hex }
+        }
         // (Twilight: Horizon by day, and a deeper purple-blue night, as it is on the other maps)
         val twi = if (id == "twilight" && dark && !dusk) mapOf("land" to "#2D3358", "buildings" to "#454C78", "roads" to "#464E7C", "main" to "#5E67A0") else emptyMap()
         val want = twi + own
@@ -825,6 +830,7 @@ object MapLibreEngine {
             }
             out.put(l)
         }
+        if (!satellite) theme?.look?.let { MapThemes.paint(out, it, dark) }
         val edged = if (satellite) out else shoreline(out, dark)
         if (dark && !satellite) farOut(edged)
         // road number badges, just over the street names

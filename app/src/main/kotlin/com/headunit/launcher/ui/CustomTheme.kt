@@ -61,7 +61,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
     val c = LocalVw.current
     val night = PreviewLight.mode == "night"
     // what's saved now
-    val savedBase = prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox")
+    val savedBase = com.headunit.launcher.MapThemes.customBase(prefs)
     val savedDay = prefs.s(PreferenceKeys.CUSTOM_DAY, "")
     val savedNight = prefs.s(PreferenceKeys.CUSTOM_NIGHT, "")
     val savedW = prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100)
@@ -82,7 +82,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
         onDispose {
             try {
                 val on = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom"
-                if (on) map.setColours(prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox"))
+                if (on) map.setColours(com.headunit.launcher.MapThemes.customBase(prefs))
                 map.setCustom(on, prefs.s(PreferenceKeys.CUSTOM_DAY, ""), prefs.s(PreferenceKeys.CUSTOM_NIGHT, ""), prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
             } catch (e: Exception) { }
         }
@@ -95,8 +95,10 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
         SItem(L.t("Starts from"), L.t("The theme your colours go on top of"))
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((id, label) in listOf("horizon" to L.t("Horizon"), "twilight" to L.t("Twilight"), "mono" to L.t("Mono"), "ember" to L.t("Ember"), "arctic" to L.t("Arctic"))) {
-                val sel = base == id || (id == "horizon" && base == "mapbox")
+            for ((id, label) in listOf("horizon" to L.t("Horizon"), "twilight" to L.t("Twilight"), "mono" to L.t("Mono"), "ember" to L.t("Ember"), "contrast" to L.t("High Contrast"),
+                "gold" to L.t("Black & Gold"), "synth" to L.t("Synthwave"), "blueprint" to L.t("Blueprint"), "blossom" to L.t("Cherry Blossom"), "carbon" to L.t("Carbon & Ice"), "aurora" to L.t("Aurora"))
+                .filter { !(com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(it.first)) }) {
+                val sel = base == id
                 Box(
                     Modifier.clip(RoundedCornerShape(15.dp)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)
                         .border(1.dp, if (sel) c.accent else Color.Transparent, RoundedCornerShape(15.dp))

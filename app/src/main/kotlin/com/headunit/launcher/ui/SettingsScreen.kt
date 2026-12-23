@@ -442,9 +442,8 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Dim the map in tunnels"), "tunneldim", true)
     }
     SGroup(L.t("Colours and lettering")) {
-        val otherMaps = setOf("horizon", "twilight", "faded", "grey", "ember", "mono", "forest", "arctic", "contrast", "sepia", "neon", "pastel", "car", "custom")
-        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (it !in otherMaps) "horizon" else it }
-        MapColoursPicker(shown, only = otherMaps) { picked ->
+        val shown = com.headunit.launcher.MapThemes.theme(prefs)
+        MapColoursPicker(shown, prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0"), prefs.i(PreferenceKeys.CAR_TINT_STR, 40)) { picked ->
             val now = shown
             // Custom starts as exactly the theme you had (nothing changes until you change something)
             if (picked == "custom" && now != "custom") {
@@ -453,7 +452,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
             }
             prefs.put(PreferenceKeys.MAP_COLOURS, picked)
         }
-        if (prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "car") {
+        if (shown == "car") {
             SItem(L.t("Car's lighting colour"), L.t("The map, mostly at night, takes a hint of it"))
             val cur = prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0")
             Row(Modifier.padding(start = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -467,7 +466,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
             SPercent(L.t("How strong"), L.t("How much of the colour the map takes"), prefs, PreferenceKeys.CAR_TINT_STR, 10, 100, 40)
         }
     }
-    if (prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom") CustomThemeGroup(prefs, engine)
+    if (com.headunit.launcher.MapThemes.theme(prefs) == "custom") CustomThemeGroup(prefs, engine)
     SavedThemesGroup(prefs)
     SGroup(L.t("The map")) {
         if (!com.headunit.launcher.Plus.free) SToggle(prefs, L.t("Satellite"), "satellite", false)
@@ -675,28 +674,7 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
             SToggle(prefs, L.t("Round crop"), PreferenceKeys.LOCATOR_IMAGE_CIRCLE, false, L.t("Cuts it to a circle with a white edge (good for photos)"))
         }
         // the car's shape: for the Car picture and the real 3D car alike
-        if (shapeCar) {
-            val cur = prefs.s(PreferenceKeys.CAR_MODEL, "saloon")
-            val colour = prefs.s(PreferenceKeys.CAR_COLOUR, "#F4F5F7")
-            val names = listOf("saloon" to L.t("Saloon"), "hatch" to L.t("Hatchback"), "estate" to L.t("Estate"), "suv" to L.t("SUV"), "pickup" to L.t("Pickup"), "van" to L.t("Van"), "sports" to L.t("Sports"))
-            SItem(L.t("Car type"), names.firstOrNull { it.first == cur }?.second)
-            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for ((id, name) in names) {
-                    val pic = remember(id, colour) { try { engine.map.carPreview(id, colour).asImageBitmap() } catch (e: Throwable) { null } }
-                    val sel = id == cur
-                    androidx.compose.foundation.layout.Column(
-                        Modifier.width(92.dp).clip(RoundedCornerShape(16.dp)).background(if (sel) LocalVw.current.accent.copy(alpha = 0.22f) else LocalVw.current.tile)
-                            .border(if (sel) 2.dp else 0.dp, if (sel) LocalVw.current.accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
-                            .clickable { prefs.put(PreferenceKeys.CAR_MODEL, id) }.padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (pic != null) androidx.compose.foundation.Image(pic, name, Modifier.size(80.dp))
-                        Text(name, color = LocalVw.current.text, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
+        if (shapeCar) CarPicker(prefs, engine)
         if (shapeCar) SColours(L.t("Car colour"), listOf(
             "#F4F5F7" to L.t("White"), "#B9BEC8" to L.t("Silver"), "#7A808C" to L.t("Grey"), "#3E434D" to L.t("Graphite"), "#2A2D34" to L.t("Black"), "#1E2A4A" to L.t("Navy"),
             "#2F6BDF" to L.t("Blue"), "#5FB3E8" to L.t("Sky blue"), "#1FA39A" to L.t("Teal"), "#2E8B57" to L.t("Green"), "#6E8B3D" to L.t("Olive"), "#F2C230" to L.t("Yellow"),
@@ -721,10 +699,11 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Chevrons along the route"), "routechevrons", true, L.t("Small arrows along the line when zoomed in"))
         SToggle(prefs, L.t("Route glow"), "ribbon", com.headunit.launcher.DeviceClass.strong(), L.t("A soft glow round the route line. Off is lighter work for a slow head unit"))
         SToggle(prefs, L.t("Flowing light along the route"), "routeflow", true)
-        SColours(L.t("Route line colour"), listOf(
-            "#2A7BE4" to L.t("Blue (default)"), "#E91E8C" to L.t("Pink"), "#FF8A00" to L.t("Orange"), "#1DB954" to L.t("Green"),
+        // (a theme with a route line of its own: that is what you get until you pick a colour)
+        val themeRoute = com.headunit.launcher.MapThemes.theme(prefs).let { com.headunit.launcher.MapThemes.route(if (it == "custom") com.headunit.launcher.MapThemes.customBase(prefs) else it, PreviewLight.mode == "night" || (PreviewLight.mode == "now" && engine.map.nightStyle)) }
+        SColours(L.t("Route line colour"), (if (themeRoute != null) listOf(themeRoute to L.t("The theme's own"), "#2A7BE4" to L.t("Blue")) else listOf("#2A7BE4" to L.t("Blue (default)"))) + listOf("#E91E8C" to L.t("Pink"), "#FF8A00" to L.t("Orange"), "#1DB954" to L.t("Green"),
             "#8E44AD" to L.t("Purple"), "#E53935" to L.t("Red"), "#F4C542" to L.t("Yellow"), "#FFFFFF" to L.t("White"),
-        ), prefs.s(PreferenceKeys.ROUTE_COLOUR, "").ifBlank { "#2A7BE4" }) { prefs.put(PreferenceKeys.ROUTE_COLOUR, if (it == "#2A7BE4") "" else it) }
+        ), prefs.s(PreferenceKeys.ROUTE_COLOUR, "").ifBlank { themeRoute ?: "#2A7BE4" }) { prefs.put(PreferenceKeys.ROUTE_COLOUR, if (it == (themeRoute ?: "#2A7BE4")) "" else it) }
         SColours(L.t("Alternative route line colour"), listOf(
             "#C4D9E6" to L.t("Pale blue-grey (default)"), "#A9D4F0" to L.t("Light blue"), "#5AB7F5" to L.t("Blue"), "#315CBA" to L.t("Dark blue"),
             "#A9B4C2" to L.t("Silver grey"), "#FFFFFF" to L.t("White"), "#42CFA5" to L.t("Mint"), "#F4C542" to L.t("Yellow"),
@@ -2121,54 +2100,103 @@ private fun LanguageRequestDialog(engine: NavEngine, onClose: () -> Unit) {
 }
 
 /**
- * Settings > Map > Colours: a small picture of each colour set (land, water, park, roads, a building and the route), tap to pick.
- * Day colours are shown; each one has its night version.
+ * The map's colour themes as little maps (land, water, park, road, building and the route), night on the left and day on the right. On
+ * Google Play without Plus, the ones that come with Plus open the Plus screen.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun MapColoursPicker(value: String, only: Set<String>? = null, onPick: (String) -> Unit) {
+private fun MapColoursPicker(value: String, tint: String, strength: Int, onPick: (String) -> Unit) {
     val c = LocalVw.current
-    // land, water, park, road, building
-    val sets = listOf(
-        Triple("mapbox", L.t("Standard"), listOf(0xFFEDEFE9, 0xFF9CCBF0, 0xFFC6E4B4, 0xFFFFFFFF, 0xFFDCDCE0)),
-        Triple("horizon", L.t("Horizon"), listOf(0xFFF4F2EE, 0xFFAADAF5, 0xFFCDEBC4, 0xFFFFFFFF, 0xFFE7E5E1)),
-        Triple("twilight", L.t("Twilight"), listOf(0xFFF1F0F5, 0xFFAAD4F5, 0xFFCDEBC4, 0xFFFFFFFF, 0xFFE5E3EA)),
-        Triple("faded", L.t("Faded"), listOf(0xFFF1F1F1, 0xFFD9E2EA, 0xFFE2E8DE, 0xFFFFFFFF, 0xFFE6E6E6)),
-        Triple("grey", L.t("Grey"), listOf(0xFFE8E8E8, 0xFFCFCFCF, 0xFFDADADA, 0xFFFFFFFF, 0xFFD4D4D4)),
-        Triple("ember", L.t("Ember"), listOf(0xFFF3EEE6, 0xFFB8D0DC, 0xFFD6E4C4, 0xFFFFFFFF, 0xFFE6DDD0)),
-        Triple("mono", L.t("Mono Night"), listOf(0xFFEFEFEF, 0xFFD4D4D4, 0xFFDEDEDE, 0xFFFFFFFF, 0xFFE2E2E2)),
-        Triple("forest", L.t("Forest"), listOf(0xFFEEF0E6, 0xFFA8CFC8, 0xFFBCDCAE, 0xFFFFFFFF, 0xFFE0E2D4)),
-        Triple("arctic", L.t("Arctic"), listOf(0xFFF2F6FA, 0xFFBFE0F5, 0xFFD8ECEA, 0xFFFFFFFF, 0xFFE4ECF4)),
-        Triple("contrast", L.t("High Contrast"), listOf(0xFFFFFFFF, 0xFF7CC4F0, 0xFFB4E0A4, 0xFF222222, 0xFFD8D8D8)),
-        Triple("sepia", L.t("Sepia"), listOf(0xFFEFE4CF, 0xFFC8D2C0, 0xFFD8DCB4, 0xFFFAF4E6, 0xFFE2D4B8)),
-        Triple("neon", L.t("Neon"), listOf(0xFFECEBF4, 0xFFA8E4F4, 0xFFC8ECD4, 0xFFFFFFFF, 0xFFE2E0EE)),
-        Triple("pastel", L.t("Pastel"), listOf(0xFFF6F3F0, 0xFFCFE4F2, 0xFFDCECD6, 0xFFFFFFFF, 0xFFECE8E6)),
-        Triple("car", L.t("Match my car"), listOf(0xFF1A1424, 0xFF14182C, 0xFF232C30, 0xFF5A4A6E, 0xFF2A2240)),
-        Triple("custom", L.t("Custom"), listOf(0xFF26304C, 0xFF2F6FB0, 0xFF3F7A5A, 0xFF8A93AE, 0xFFE0A84A)),
-    )
+    var plusAsk by remember { mutableStateOf(false) }
+    if (plusAsk) PlusDialog { plusAsk = false }
+    val names = mapOf("horizon" to L.t("Horizon"), "twilight" to L.t("Twilight"), "ember" to L.t("Ember"), "mono" to L.t("Mono"), "contrast" to L.t("High Contrast"),
+        "gold" to L.t("Black & Gold"), "synth" to L.t("Synthwave"), "blueprint" to L.t("Blueprint"), "blossom" to L.t("Cherry Blossom"), "carbon" to L.t("Carbon & Ice"), "aurora" to L.t("Aurora"),
+        "car" to L.t("Match my car"), "custom" to L.t("Custom"))
     SRow(Modifier.padding(bottom = 12.dp)) {
-        SItem(L.t("Colours"), L.t("Horizon: the app's own soft colours, slate blue at night. Twilight: the same with a deeper purple night. Mono Night: greys, with only the route and warnings in colour. Match my car: a hint of your car's interior lighting colour. Custom: your own colours. Day colours shown (Match my car at night); each has a night version"))
+        SItem(L.t("Colours"), L.t("Each theme at night (left) and by day (right)"))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((id, name, cols) in sets.filter { only == null || it.first in only }) {
+            for (id in com.headunit.launcher.MapThemes.ids) {
+                val name = names[id] ?: id
                 val sel = id == value
+                val locked = com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(id)
+                val sides = remember(id, tint, strength) {
+                    listOf(true, false).map { night -> (if (id == "custom") (if (night) listOf("#26304C", "#2F6FB0", "#3F7A5A", "#8A93AE", "#E0A84A", "#2A7BE4") else listOf("#F3EEE6", "#8CC4F0", "#A8DC9C", "#B0A8C8", "#F0C070", "#2A7BE4"))
+                        else com.headunit.launcher.MapThemes.swatch(id, night, tint, strength)).map { Color(android.graphics.Color.parseColor(it)) } }
+                }
                 Column(
                     Modifier.width(124.dp).clip(RoundedCornerShape(14.dp)).background(c.tile)
-                        .border(2.dp, if (sel) c.accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(14.dp))
-                        .clickable { onPick(id) },
+                        .border(2.dp, if (sel) c.accent else Color.Transparent, RoundedCornerShape(14.dp))
+                        .clickable { if (locked) plusAsk = true else onPick(id) },
                 ) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp)) {
-                        val w = size.width; val h = size.height
-                        fun col(i: Int) = androidx.compose.ui.graphics.Color(cols[i])
-                        drawRect(col(0))
-                        drawRect(col(1), topLeft = androidx.compose.ui.geometry.Offset(w * 0.68f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.32f, h * 0.3f))
-                        drawRect(col(2), topLeft = androidx.compose.ui.geometry.Offset(w * 0.06f, h * 0.62f), size = androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.26f))
-                        drawRect(col(4), topLeft = androidx.compose.ui.geometry.Offset(w * 0.47f, h * 0.1f), size = androidx.compose.ui.geometry.Size(w * 0.18f, h * 0.2f))
-                        drawRect(col(3), topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.44f), size = androidx.compose.ui.geometry.Size(w, h * 0.12f))
-                        drawRect(col(3), topLeft = androidx.compose.ui.geometry.Offset(w * 0.36f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.06f, h))
-                        drawRect(androidx.compose.ui.graphics.Color(0xFF2A7BE4), topLeft = androidx.compose.ui.geometry.Offset(w * 0.68f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.05f, h))
+                    Box {
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp)) { for ((k, cols) in sides.withIndex()) themePicture(cols, k * size.width / 2, size.width / 2) }
+                        if (locked) PlusTag(Modifier.align(Alignment.TopEnd).padding(5.dp))
                     }
                     Text(name, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                 }
+            }
+        }
+    }
+}
+
+/** One half of a theme's picture: a small map, [w] wide from [x0]. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.themePicture(cols: List<Color>, x0: Float, w: Float) {
+    val h = size.height
+    fun box(i: Int, x: Float, y: Float, bw: Float, bh: Float) = drawRect(cols[i], androidx.compose.ui.geometry.Offset(x0 + w * x, h * y), androidx.compose.ui.geometry.Size(w * bw, h * bh))
+    box(0, 0f, 0f, 1f, 1f)
+    box(1, 0.66f, 0f, 0.34f, 0.3f)
+    box(2, 0.08f, 0.66f, 0.3f, 0.24f)
+    box(4, 0.08f, 0.1f, 0.3f, 0.26f)
+    box(4, 0.7f, 0.68f, 0.22f, 0.22f)
+    box(3, 0f, 0.44f, 1f, 0.12f)
+    box(3, 0.46f, 0f, 0.13f, 1f)
+    box(5, 0.485f, 0.44f, 0.08f, 0.56f)
+    box(5, 0.485f, 0.46f, 0.515f, 0.08f)
+}
+
+/** Marks a choice that comes with Plus (Google Play without Plus only). */
+@Composable
+private fun PlusTag(modifier: Modifier) {
+    Text("Plus", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF2F6BF6)).padding(horizontal = 6.dp, vertical = 2.dp))
+}
+
+/**
+ * The 3D cars in your colour. The pictures are drawn one at a time in the background, so opening the page or trying a colour never holds
+ * up the screen.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CarPicker(prefs: Prefs, engine: com.headunit.launcher.NavEngine) {
+    val c = LocalVw.current
+    val cur = com.headunit.launcher.MapThemes.car(prefs)
+    val colour = prefs.s(PreferenceKeys.CAR_COLOUR, "#F4F5F7")
+    var plusAsk by remember { mutableStateOf(false) }
+    if (plusAsk) PlusDialog { plusAsk = false }
+    val names = mapOf("saloon" to L.t("Saloon"), "hatch" to L.t("Hatchback"), "estate" to L.t("Estate"), "suv" to L.t("SUV"), "pickup" to L.t("Pickup"), "van" to L.t("Van"), "sports" to L.t("Sports"),
+        "supercar" to L.t("Supercar"), "roadster" to L.t("Convertible"), "city" to L.t("City car"), "offroad" to L.t("Off-roader"), "camper" to L.t("Camper van"), "taxi" to L.t("Taxi"), "lorry" to L.t("Lorry"), "racer" to L.t("Racing car"))
+    val pics = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
+    LaunchedEffect(colour) {
+        for (id in listOf(cur) + (com.headunit.launcher.MapThemes.cars - cur)) {
+            val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { try { engine.map.carPreview(id, colour)?.asImageBitmap() } catch (e: Throwable) { null } }
+            if (b != null) pics[id] = b
+        }
+    }
+    SItem(L.t("Car type"), names[cur])
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (id in com.headunit.launcher.MapThemes.cars) {
+            val name = names[id] ?: id
+            val sel = id == cur
+            val locked = com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(id)
+            Box(Modifier.width(96.dp).clip(RoundedCornerShape(16.dp)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)
+                .border(if (sel) 2.dp else 0.dp, if (sel) c.accent else Color.Transparent, RoundedCornerShape(16.dp))
+                .clickable { if (locked) plusAsk = true else prefs.put(PreferenceKeys.CAR_MODEL, id) }.padding(vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(84.dp)) { pics[id]?.let { androidx.compose.foundation.Image(it, name, Modifier.fillMaxSize()) } }
+                    Text(name, color = c.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+                }
+                if (locked) PlusTag(Modifier.align(Alignment.TopEnd).padding(horizontal = 6.dp))
             }
         }
     }

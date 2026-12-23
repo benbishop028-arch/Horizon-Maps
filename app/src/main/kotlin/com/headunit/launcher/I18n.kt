@@ -846,6 +846,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nTrafficFrom.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTripShare.rows(code))
         for (code in m.keys) addOwn(m, code, I18nLiveChargers.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nLooks.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoads.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusAdds.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadNameAt.rows(code))

@@ -82,7 +82,7 @@ internal fun PlusDialog(onClose: () -> Unit) {
                 }
                 Text(L.t("Horizon Maps Plus"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
             }
-            val extra = listOf(L.t("Live traffic and delays"), L.t("Routes that avoid the traffic"), L.t("Routes anywhere, with nothing to download"), L.t("More accurate address and place search"), L.t("Satellite view"))
+            val extra = listOf(L.t("Live traffic and delays"), L.t("Routes that avoid the traffic"), L.t("Routes anywhere, with nothing to download"), L.t("More accurate address and place search"), L.t("Satellite view"), L.t("More 3D cars and map themes"))
             val both = listOf(L.t("Full 3D map with landmarks"), L.t("Directions with lanes"), L.t("Offline maps, routes and search"), L.t("Speed cameras and limits"), L.t("Android Auto"))
             // what Plus adds, then what everyone has
             val lists: @Composable () -> Unit = {
