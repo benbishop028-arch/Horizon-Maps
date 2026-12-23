@@ -1,5 +1,5 @@
 """Traffic test: says in plain words what was collected.  python3 report.py <folder with the collected files in it>"""
-import collections, datetime, glob, gzip, json, math, os, statistics, sys
+import collections, datetime, glob, gzip, json, math, os, re, statistics, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 K = math.cos(math.radians(51.0)) * 111320.0
@@ -57,6 +57,13 @@ def find(o, key):
             yield from find(v, key)
     elif isinstance(o, list):
         for v in o: yield from find(v, key)
+def with_key(o, key):
+    """Every group of values that has [key] in it, however deep."""
+    if isinstance(o, dict):
+        if key in o: yield o
+        for v in o.values(): yield from with_key(v, key)
+    elif isinstance(o, list):
+        for v in o: yield from with_key(v, key)
 def shape(o, depth=0):
     """What the data looks like: the names in it, with one example of each."""
     if isinstance(o, dict): return {k: shape(v, depth + 1) for k, v in list(o.items())[:14]} if depth < 24 else "..."
@@ -103,7 +110,10 @@ def main():
     say(f"Time between two positions of the same vehicle: {med(gaps):.0f} s (typical).\n")
     # (the share of each road, by length, that at least one vehicle drove along in a quarter of an hour, averaged over 07:00 to 19:00)
     first, last = int(start // 900), int(max(r["t"] for r in log) // 900)
-    wins = [w for w in range(first, last + 1) if 7 <= (w * 900 % 86400) / 3600 < 19]; day = bool(wins); wins = set(wins or range(first, last + 1))
+    polls = collections.Counter(x["t"] // 900 for x in log if x["what"] == "buses" and x["ok"]); full = [w for w in range(first, last + 1) if polls[w] >= 30]
+    # (a quarter of an hour only partly collected would look emptier than it was; a quick check has none, so its best one is used)
+    use = full or [max(polls, key=polls.get)] if polls else [first]
+    wins = [w for w in use if 7 <= (w * 900 % 86400) / 3600 < 19]; day = bool(wins); wins = set(wins or use)
     say(f"**How much of each road had a bus or coach in any 15 minutes** ({'7am to 7pm' if day else 'whole test, no daytime in it'}), both directions counted:\n")
     say("| Road | Length, both ways | Covered in any 15 min | Covered at least once | Vehicles | Typical speed |\n|---|---|---|---|---|---|")
     tot = collections.defaultdict(lambda: [0.0, 0.0, 0.0, set()])
@@ -115,34 +125,48 @@ def main():
         L, a, b, vs = tot[r]
         if L < 4000: continue
         say(f"| {r} | {L / 1609.34:.0f} mi | {100 * a / L:.0f}% | {100 * b / L:.0f}% | {len(vs)} | {f'{med(speeds[r]):.0f} mph' if speeds.get(r) else '-'} |")
+    byhour = collections.defaultdict(list)
+    for w in full: byhour[w * 900 // 3600 % 24].append(w)
+    if len(byhour) > 1:
+        say("\nCovered in any 15 minutes, by hour (UTC):\n\n| Hour | Motorways | Other main roads |\n|---|---|---|")
+        for h, ws in sorted(byhour.items()):
+            c = {True: [0.0, 0.0], False: [0.0, 0.0]}
+            for p, ln in enumerate(roads.len):
+                m = c[roads.kind[p] == "motorway"]; m[0] += ln; m[1] += ln * sum(w in seen.get(p, ()) for w in ws) / len(ws)
+            say(f"| {h:02d} | {100 * c[True][1] / c[True][0]:.0f}% | {100 * c[False][1] / c[False][0]:.0f}% |")
     mw = collections.Counter(v.split("/")[0] for v in tot["All motorways"][3])
     say(f"\nOperators seen on the motorways: {', '.join(f'{k} ({n})' for k, n in mw.most_common(15)) or 'none'}.")
 
     # ---- National Highways
     hw = collections.defaultdict(list)
     for r in rows(root, "highways"): hw[r["what"]].append(r)
-    msgs, signs, blank = collections.Counter(), set(), 0
+    msgs, signs, blank, times = collections.Counter(), set(), 0, {}
     for r in hw["signs"]:
         for group in find(r["pages"], "vmsStatus"):
             if not isinstance(group, list): continue
             for s in group:
                 sid = next((x for x in find(s, "externalIdentifier") if isinstance(x, str)), json.dumps(s, sort_keys=True)[:60]); signs.add(sid)
                 words = " / ".join(" ".join(w.split()) for tl in find(s, "textLine") for w in (tl if isinstance(tl, list) else [tl]) if isinstance(w, str) and w.strip())
+                words = re.sub(r"\[\w+\]", "", words).strip(" /")   # ([hca1] and the like are the sign's pictures)
                 if words: msgs[words] += 1
+                if re.search(r"\d ?MIN", words.upper()): times[next((x for x in find(s, "locationDescription") if isinstance(x, str)), sid)] = words
                 else: blank += 1
     say(f"\n## Motorway signs\n\n{len(signs)} signs, {len(msgs)} different messages, changed {max(0, len(hw['signs']) - 1)} times. Readings with no words: {blank}.\n")
     for m, n in msgs.most_common(40): say(f"- {m} ({n})")
     q = sum(1 for m in msgs if "QUEUE" in m.upper() or "CONGEST" in m.upper()); mins = sum(1 for m in msgs if " MIN" in m.upper())
     say(f"\nMessages about queues: {q}. Messages with minutes in them: {mins}.")
+    if times: say("\nWhere the journey times are (the last one seen on each):\n"); [say(f"- {k}: {v}") for k, v in sorted(times.items())[:60]]
     for w, title in (("limits", "Lowered speed limits (all of England)"), ("closures", "Closures and incidents (all of England)")):
         say(f"\n## {title}\n\nChanged {max(0, len(hw[w]) - 1)} times.")
         if not hw[w]: continue
-        lim = collections.Counter(round(float(x) / 1.609344) for x in find(hw[w][-1]["pages"], "temporarySpeedLimit") if isinstance(x, (int, float)))
-        if lim: say("\nLimits in the last answer: " + ", ".join(f"{k} mph x{v}" for k, v in sorted(lim.items())) + ".")
+        now = [x for x in with_key(hw[w][-1]["pages"], "validity") if next(find(x["validity"], "validityStatus"), "") != "suspended"]   # (suspended: already over)
+        say(f"\nIn the last answer: {sum(1 for _ in with_key(hw[w][-1]['pages'], 'validity'))}, of which still on: {len(now)}.")
+        lim = collections.Counter(round(float(x["temporarySpeedLimit"]) / 1.609344) for x in now if isinstance(x.get("temporarySpeedLimit"), (int, float)))
+        if lim: say("\nLimits: " + ", ".join(f"{k} mph x{v}" for k, v in sorted(lim.items())) + ".")
         pub = [r["t"] - p for r in hw[w] for x in find(r["pages"], "publicationTime") if isinstance(x, str) and (p := when(x if x[-1] == "Z" or "+" in x else x + "Z"))]
         if pub: say(f"\nThe answer was {med(pub) / 60:.0f} minutes old when it arrived (typical).")
-        names = collections.Counter(x for x in find(hw[w][-1]["pages"], "roadName") if isinstance(x, str))
-        if names: say("\nRoads: " + ", ".join(f"{k} ({v})" for k, v in names.most_common(15)) + ".")
+        names = collections.Counter(x for x in find(now, "roadName") if isinstance(x, str))
+        if names: say("\nRoads with one still on: " + ", ".join(f"{k} ({v})" for k, v in names.most_common(15)) + ".")
     text = "\n".join(out); print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"): open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write(text + "\n")
     print("\n---- what the National Highways data looks like (one example of each) ----")
