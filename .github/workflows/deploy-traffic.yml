@@ -1,0 +1,53 @@
+# Puts the live traffic collector (server/traffic) on Cloudflare, with its two keys. Actions > Deploy traffic collector > Run workflow.
+# "off" stops it again. It needs the secrets CLOUDFLARE_API_TOKEN (made with Cloudflare's "Edit Cloudflare Workers" template), R2_ACCOUNT_ID,
+# BODS_API_KEY and NATIONAL_HIGHWAYS_KEY, the variable R2_BUCKET, and Cloudflare's Workers paid plan.
+name: Deploy traffic collector
+on:
+  workflow_dispatch:
+    inputs:
+      switch:
+        description: "Turn the collector on (or update it), or off"
+        type: choice
+        options: ["on", "off"]
+        default: "on"
+permissions:
+  contents: read
+concurrency:
+  group: deploy-traffic
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server/traffic
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Test
+        run: node --test test/*.test.mjs
+      - name: Turn on
+        if: inputs.switch == 'on'
+        env:
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          BODS_API_KEY: ${{ secrets.BODS_API_KEY }}
+          NATIONAL_HIGHWAYS_KEY: ${{ secrets.NATIONAL_HIGHWAYS_KEY }}
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID R2_BUCKET BODS_API_KEY NATIONAL_HIGHWAYS_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v isn't set up"; exit 1; }
+          done
+          sed -i "s/R2_BUCKET_NAME/$R2_BUCKET/" wrangler.toml
+          npx --yes wrangler@4.177.0 deploy
+          # (the keys go in through a pipe, never on a command line or in a file)
+          jq -n '{BODS_API_KEY: env.BODS_API_KEY, NATIONAL_HIGHWAYS_KEY: env.NATIONAL_HIGHWAYS_KEY}' | npx --yes wrangler@4.177.0 secret bulk
+      - name: Turn off
+        if: inputs.switch == 'off'
+        run: npx --yes wrangler@4.177.0 delete --name horizon-traffic --force

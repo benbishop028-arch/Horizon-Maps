@@ -1,6 +1,6 @@
 """Traffic test: turns what was collected into a traffic map and a list of jams.
 
-  python3 map.py <folder with the collected files in it> <map.html to write>
+  python3 map.py <folder with the collected files in it> <map.html to write> [usual.json to write, for area.py]
 
 Town roads: from the buses. The time spent standing at bus stops is taken out, buses close together on a road are put together, and a
 road is only called slow against its own usual speed that day. Motorways: also from the journey times on the signs ("J11 6 mins").
@@ -163,6 +163,10 @@ def main():
             else: continue
             k = s / u; val[p][w] = ((1 if k > 0.7 or s > 45 else 2 if k > 0.42 else 3) + (0 if n > 1 else 3), s, u)
         codes.append("".join(str(val[p][w][0]) if w in val[p] else "0" for w in wins))
+
+    if len(sys.argv) > 3:   # (only what was measured on that very piece or road; 0 = not known)
+        fast = [round(max(45, pct(b.values(), 0.9))) if len(b) >= 8 else 0 for b in bysign]
+        json.dump(dict(usual=[round(u, 1) if u else 0 for u in usual], fast=fast), open(sys.argv[3], "w"), separators=(",", ":"))
 
     # ---- jams: slow pieces next to each other, at the same time or just after
     slow, seen, jams = {(p, w) for p in range(N) for w, x in val[p].items() if x[0] in (2, 3)}, set(), []

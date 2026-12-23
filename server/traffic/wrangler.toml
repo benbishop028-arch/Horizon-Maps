@@ -1,0 +1,16 @@
+# The live traffic collector (see README.md). Put on Cloudflare by the "Deploy traffic collector" workflow, which fills in the bucket's name
+# and the two keys from this repository's Actions secrets.
+name = "horizon-traffic"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "R2_BUCKET_NAME"
+
+[observability]
+enabled = true
