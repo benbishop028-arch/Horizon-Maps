@@ -256,11 +256,10 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
 
     /** The most the map may tilt at [zoom]: no limit from street level to town level, flatter the further out (a whole region seen
      *  tilted is mostly haze, and fills the screen out to the horizon with map to load and label: the stalls on a fast zoom out). */
-    fun tiltCap(zoom: Double): Double = when {
-        zoom >= 13.5 -> 90.0
-        zoom <= 9.0 -> 20.0
-        else -> 20.0 + (zoom - 9.0) / 4.5 * 60.0
-    }
+    fun tiltCap(zoom: Double): Double = tiltCap(zoom, DeviceClass.quick())
+    /** Told when the camera sets off on a long sweep (how many ms it takes), and when it's over (0). */
+    var onSweep: ((Long) -> Unit)? = null
+
     /** A finger zoomed out past the tilt allowed there: flattened to it (from the map's camera listener). */
     fun keepTiltInBounds() {
         try {
@@ -322,10 +321,15 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 map.cancelTransitions()
                 map.moveCamera(u)
                 end?.invoke(false)
-            } else map.easeCamera(u, ms.toInt().coerceAtLeast(1), object : MapLibreMap.CancelableCallback {
-                override fun onCancel() { end?.invoke(true) }
-                override fun onFinish() { end?.invoke(false) }
-            })
+            } else {
+                // (stopped first, so an earlier sweep's ending comes before this one starts)
+                map.cancelTransitions()
+                if (ms >= 600L) onSweep?.invoke(ms)
+                map.easeCamera(u, ms.toInt().coerceAtLeast(1), object : MapLibreMap.CancelableCallback {
+                    override fun onCancel() { onSweep?.invoke(0L); end?.invoke(true) }
+                    override fun onFinish() { onSweep?.invoke(0L); end?.invoke(false) }
+                })
+            }
         } catch (e: Throwable) { end?.invoke(true) } finally { byCode = false }
     }
 
@@ -596,4 +600,14 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 PropertyFactory.lineOpacity(route.casingOpacity.toFloat()))
         } catch (e: Throwable) { }
     }
+}
+
+/**
+ * The most the map may tilt at [zoom]. On a [quick] phone only from town level out; on anything slower it already flattens from street level
+ * out: far out, a steep view draws up to half as many map tiles again, all of them small and distant.
+ */
+internal fun tiltCap(zoom: Double, quick: Boolean): Double {
+    val fast = if (zoom >= 13.5) 90.0 else if (zoom <= 9.0) 20.0 else 20.0 + (zoom - 9.0) / 4.5 * 60.0
+    if (quick || zoom >= 14.5) return fast
+    return Math.min(fast, 20.0 + Math.max(0.0, zoom - 9.0) / 5.5 * 45.0)
 }

@@ -504,6 +504,10 @@ object MapLibreEngine {
         overlay.setAreaOccluders(tg.latitude, tg.longitude, cp.zoom, feats)
     }
 
+    /** Until when the camera is on a long sweep (a route's overview, flying to a place) on a slower device; 0: it isn't. */
+    @Volatile private var sweepUntil = 0L
+    fun sweeping(): Boolean = sweepUntil != 0L && android.os.SystemClock.uptimeMillis() < sweepUntil
+
     @Volatile private var greensAt = doubleArrayOf(999.0, 999.0)
     private var greensWhen = 0L
 
@@ -1154,7 +1158,7 @@ object MapLibreEngine {
                     LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt)
                     standardLanes(map, t.latitude, t.longitude, cp.zoom)
                 } }; Unit }
-                map.addOnCameraMoveListener { follow(); lanes(true)
+                map.addOnCameraMoveListener { follow(); if (sweeping()) return@addOnCameraMoveListener; lanes(true)
                     if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
                     try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
                     // (while driving the map never stops: the roads go across as it moves on, every 100 m at most)
@@ -1201,6 +1205,12 @@ object MapLibreEngine {
                     navLayers[0] = nl
                     nl.street = overlay.street
                     nl.onZoomShift = { overlay.mapZoomShift = it }
+                    // (a sweep across the map: on anything but a fast phone drawn at an even 30 a second, rather than as many as it can
+                    // manage with gaps between, and with no buildings, trees, lanes or roads read for the places it passes over)
+                    nl.onSweep = { ms ->
+                        if (ms > 0L) { if (!DeviceClass.quick()) { sweepUntil = android.os.SystemClock.uptimeMillis() + ms + 400L; try { view.setMaximumFps(30) } catch (e: Throwable) { } } }
+                        else if (sweepUntil != 0L) { sweepUntil = 0L; try { view.setMaximumFps(120) } catch (e: Throwable) { } }
+                    }
                     // rain or snow: drawn by the 3D layer; while it falls the map is redrawn about 25 times a second (20 on a slower device)
                     val wxTick = object : Runnable {
                         override fun run() {

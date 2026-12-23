@@ -6640,6 +6640,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try { camEase(b.build(), max(1, ms).toLong()) } catch (e: Throwable) { }
     }
 
+    /** Half the map's longer side, in pixels. */
+    fun halfPx(): Double = max(mapView.width, mapView.height) / 2.0
+
     /** Moves the camera instantly (no animation). Called every frame by the glide loop so motion never stalls between GPS fixes. */
     fun cameraSet(c: LL, bearing: Double, tilt: Double, zoom: Double, topPadFraction: Double, leftPadFraction: Double) {
         // a negative side fraction pads from the right instead (the mirrored, left-hand drive layout)
@@ -6648,6 +6651,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             // an eased move still running would fight this one (the old map stopped it the same way)
             camCancel()
+            PerfStats.moves++
             camSet(CameraOptions.Builder().center(Point.fromLngLat(c.lon, c.lat)).pitch(tilt).zoom(zoom).bearing(bearing).padding(edge(pd)).build())
         } catch (e: Throwable) { }
         mirrorCam()
@@ -7591,7 +7595,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         tiltNow = 0.0
         val cp = CameraOptions.Builder().center(Point.fromLngLat(lon, lat)).zoom(zoom).pitch(0.0).bearing(0.0)
             .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build()
-        try { camEase(cp, (1600L)) } catch (e: Throwable) { }
+        // (a slower device gets there sooner: every zoom level on the way is map to load that is gone again at once)
+        try { camEase(cp, if (DeviceClass.quick()) 1600L else 1000L) } catch (e: Throwable) { }
     }
 
     private fun mapPixelRatio(): Double = pixelRatioUsed.toDouble()

@@ -3678,8 +3678,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (plan != planGen) return@launch
                 // a short fly-through along the new route first (not when stops change mid-drive)
                 // (on long routes the fly-through has to load map tiles all along the way, which made the start of a trip stutter;
-                // those go straight to the overview)
-                if (!startNow && prefs.b(PreferenceKeys.CINEMATIC, true) && rs[0].len < 40_000.0) {
+                // those go straight to the overview. It starts on for a fast phone only: a head unit stuttered through all of it)
+                if (!startNow && prefs.b(PreferenceKeys.CINEMATIC, DeviceClass.quick()) && rs[0].len < 40_000.0) {
                     val r0 = rs[active.coerceIn(0, rs.size - 1)]
                     map.flyRoute(r0.pts, r0.cum, r0.len, 50.0) { if (previewing && routes === rs) fitMap(allPts) }
                 } else fitMap(allPts)
@@ -5366,8 +5366,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun autoPace(frameNs: Long) {
         if (frameNs - paceAtNs < 2_000_000_000L) return
         val renders = PerfStats.renders - paceRenders
-        val ticks = PerfStats.ticks - paceTicks
-        paceAtNs = frameNs; paceRenders = PerfStats.renders; paceTicks = PerfStats.ticks
+        val ticks = PerfStats.moves - paceTicks
+        paceAtNs = frameNs; paceRenders = PerfStats.renders; paceTicks = PerfStats.moves
         if (prefs.s(PreferenceKeys.MAP_FPS, "auto") != "auto") return
         val moving = following && !previewing && camReady && gSpeed > 2.0
         if (!moving || ticks < autoFps) { paceLow = 0; return }
@@ -5627,6 +5627,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val lc = lastCamSet
         if (lc != null && abs(lc[0] - glCamPos.lat) < 2e-8 && abs(lc[1] - glCamPos.lon) < 2e-8 && abs(angDiff(lc[2], camB)) < 0.03 &&
             abs(lc[3] - camT) < 0.03 && abs(lc[4] - camZ) < 0.002 && abs(lc[5] - camPad) < 0.0005 && abs(lc[6] - camLeft) < 0.0005) return
+        // (zoomed far out, a thirtieth of a second's driving moves the map a fraction of a pixel: it waits until there is a step you could
+        // see, instead of drawing the same picture 30 times a second)
+        if (lc != null && !camCatchUp && glideStep(lc[0], lc[1], glCamPos.lat, glCamPos.lon, camZ, angDiff(lc[2], camB), camT - lc[3], camZ - lc[4], camPad - lc[5], camLeft - lc[6], map.halfPx()) < 0.4) return
         lastCamSet = doubleArrayOf(glCamPos.lat, glCamPos.lon, camB, camT, camZ, camPad, camLeft)
         map.cameraSet(glCamPos, camB, camT, camZ, camPad, camLeft)
     }
@@ -10202,4 +10205,15 @@ object CarData {
     /** Runtime permissions (granted through Android Auto) for the car's speed and its battery level. */
     const val CAR_SPEED = "com.google.android.gms.permission.CAR_SPEED"
     const val CAR_FUEL = "com.google.android.gms.permission.CAR_FUEL"
+}
+
+/**
+ * About how many pixels of a screen the picture moves between two places of the camera: the distance at that zoom, and how far the edge of
+ * the screen ([half] pixels from the middle) moves with a turn, a tilt, a zoom or a shift.
+ */
+internal fun glideStep(lat0: Double, lon0: Double, lat1: Double, lon1: Double, zoom: Double, turn: Double, tilt: Double, dz: Double, dPad: Double, dSide: Double, half: Double): Double {
+    // (a point of the map is counted as two pixels, and near the bottom of a tilted view it is drawn larger)
+    val mpp = 78271.517 * Math.cos(Math.toRadians(lat1)) / Math.pow(2.0, zoom) / 2.5
+    val e = (lon1 - lon0) * 111320.0 * Math.cos(Math.toRadians(lat1)); val n = (lat1 - lat0) * 110574.0
+    return Math.hypot(e, n) / mpp + (Math.abs(Math.toRadians(turn)) + Math.abs(Math.toRadians(tilt)) + Math.abs(dz) * 0.7 + Math.abs(dPad) + Math.abs(dSide)) * half
 }

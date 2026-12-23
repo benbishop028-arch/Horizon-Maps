@@ -3,6 +3,7 @@ package com.headunit.launcher
 /** Counters behind the on-screen performance monitor (Map settings > Performance). Cheap enough to leave running. */
 object PerfStats {
     @Volatile var renders = 0          // map frames the renderer started
+    @Volatile var moves = 0            // of those, the ones that moved the camera (the rest changed nothing you could see)
     @Volatile var ticks = 0            // arrow/camera updates done by the glide
     @Volatile var tickNsSum = 0L       // time those updates took on the main thread
     @Volatile var tickNsMax = 0L

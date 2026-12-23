@@ -362,6 +362,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double, pad: DoubleArray? = null) {
         val px = pad?.getOrNull(0) ?: 0.0; val py = pad?.getOrNull(1) ?: 0.0
         cam = Cam(lat, lon, zoom, bearing, tilt, px, py)
+        // (sweeping across the map to somewhere else: nothing is read or built for the places it only passes over)
+        if (MapLibreEngine.sweeping()) return
         if (showBuildings) { buildings.update(lat, lon, zoom); farBuildings.update(lat, lon, zoom, bearing, tilt) }
         ensureNear(lat, lon, zoom)
         ensureTrees(lat, lon, zoom, bearing, tilt)

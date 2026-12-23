@@ -156,7 +156,7 @@ The things most people look for first.
 
 **Starting a route**
 - **Auto-start route countdown** and **Auto-start countdown**: start navigation by itself after a countdown.
-- **Fly along a new route**: a 3-second 3D fly-through before the overview (tap the map to skip).
+- **Fly along a new route**: a 3-second 3D fly-through before the overview (tap the map to skip). Starts on for fast phones only; on head units it goes straight to the overview until you switch it on.
 - **Fly over route button**: on the route options, a 3D flight along the whole drive.
 
 ## Turn card & lanes
