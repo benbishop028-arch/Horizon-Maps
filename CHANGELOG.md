@@ -74,6 +74,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Smoother route line: bends, junctions and roundabouts are drawn as curves instead of sharp corners
 - Small text easier to read: addresses, traffic delays and other small grey writing are a little bigger and brighter in the Horizon theme
 - Simpler Map options: the report buttons there are gone, as the orange Report button has them all
+- Turn card: no more empty strip along the bottom while the turn is still far off
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

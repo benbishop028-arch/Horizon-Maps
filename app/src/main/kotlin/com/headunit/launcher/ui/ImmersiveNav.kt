@@ -2281,7 +2281,10 @@ internal fun ImmTurnCard(
     ) {
         // the progress bar's space is always at the bottom of the card: with nothing else under the writing, the writing sat higher
         // than the middle of the card, so the room above and below it is balanced (desko1973, #448)
-        val barSpace = 5.dp * padK.coerceAtMost(1f) + 4.dp + 9.dp * padK.coerceIn(0.5f, 1.2f)
+        // (Horizon: with nothing else under the writing and the turn still far off, no space is kept for it, as it was an empty strip; the
+        // card grows by that much when the bar starts)
+        val noBar = dock && !slim && frac <= 0f && t.lanes == null && t.laneAdvice == null
+        val barSpace = if (noBar) 0.dp else 5.dp * padK.coerceAtMost(1f) + 4.dp + 9.dp * padK.coerceIn(0.5f, 1.2f)
         if (slim) Row(Modifier.padding(start = 14.dp, end = 14.dp,
             top = 9.dp * padK + (if (footer == null) barSpace / 2 else 0.dp), bottom = (9.dp * padK - (if (footer == null) barSpace / 2 else 0.dp)).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(34.dp * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
@@ -2296,7 +2299,7 @@ internal fun ImmTurnCard(
         val hasBelow = ((!compact || car) && t.thenManeuver != null && !thenIcon && !dock) || ((!compact || car) && laneOn && t.lanes != null) ||
             (!compact && !heroOn && !(car && t.lanes != null && laneOn) && t.laneAdvice != null) || footer != null
         val topB = (if (compact) 9.dp else if (dock) 12.dp else 16.dp) * padK
-        val botB = (if (compact) 8.dp else if (dock) 6.dp else 12.dp) * padK
+        val botB = (if (compact) 8.dp else if (dock) (if (noBar) 12.dp else 6.dp) else 12.dp) * padK
         val shift = if (hasBelow) 0.dp else ((botB + barSpace - topB) / 2).coerceIn(0.dp, botB)
         Row(Modifier.padding(start = if (compact || dock) 12.dp else 18.dp, end = if (compact) 12.dp else 16.dp, top = topB + shift, bottom = botB - shift), verticalAlignment = Alignment.CenterVertically) {
             Box(if (dock) Modifier.size((if (compact) 60.dp else if (car) 72.dp else 90.dp) * arrowK).clip(RoundedCornerShape(if (car) 19.dp else 22.dp)).background(TealDeep) else Modifier, contentAlignment = Alignment.Center) {
@@ -2395,12 +2398,13 @@ internal fun ImmTurnCard(
             }
         }
         } // (end of the full card)
-        footer?.invoke()
+        // (with no space for the bar: a little room under the hazards ahead, clear of the round corners, only while there are any)
+        if (footer != null) Box(if (noBar) Modifier.layout { m, cs -> val p = m.measure(cs); layout(p.width, if (p.height > 0) p.height + 10.dp.roundToPx() else 0) { p.place(0, 0) } } else Modifier) { Column { footer() } }
         // the progress bar sits a little way inside the card, clear of its round corners (which hid the last few seconds of it
         // when it ran along the very bottom edge, karthikeyansr)
         // (only once it starts to fill, about 450 m out: an empty bar for kilometres before looked like nothing was happening,
-        // mjdshibly. Its space stays, so the card doesn't change height when it appears)
-        Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 5.dp * padK.coerceAtMost(1f), bottom = 9.dp * padK.coerceIn(0.5f, 1.2f)).height(4.dp).clip(RoundedCornerShape(2.dp))
+        // mjdshibly. Its space stays, except in Horizon with nothing else down there: see noBar)
+        if (!noBar) Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 5.dp * padK.coerceAtMost(1f), bottom = 9.dp * padK.coerceIn(0.5f, 1.2f)).height(4.dp).clip(RoundedCornerShape(2.dp))
             .background(if (frac > 0f) Color.Black.copy(alpha = 0.18f) else Color.Transparent)) {
             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Color.White.copy(alpha = 0.9f)))
         }
