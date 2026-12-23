@@ -129,6 +129,10 @@ object SharedReportSync {
         return a
     }
 
+    /** Live trip sharing's requests ([TripShare]), over the same connection: the answer's code and text, or null with no session. */
+    internal fun trip(prefs: Prefs, method: String, path: String, body: JSONObject, session: Boolean): Pair<Int, String>? =
+        (if (session) withSession(prefs, method, path, body) else call(method, path, body, false))?.let { it.code to it.text }
+
     /** After a failure, nothing is tried for a while (longer each time up to 10 minutes), so no signal costs no battery. */
     @Volatile private var fails = 0
     private fun backingOff(): Boolean = fails > 0 && System.currentTimeMillis() - failAt < minOf(600_000L, 30_000L shl minOf(fails, 5))

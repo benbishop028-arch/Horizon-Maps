@@ -116,6 +116,7 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Satellite
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShareLocation
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Traffic
@@ -172,6 +173,7 @@ import androidx.compose.ui.unit.sp
 import com.headunit.launcher.Geo
 import com.headunit.launcher.LL
 import com.headunit.launcher.NavEngine
+import com.headunit.launcher.TripShare
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -842,6 +844,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     else Modifier.align(at).sides(end = beside, top = if (compassOn && !compassTop) 16.dp + compassH else 16.dp))
             }
         } else if (c.dock) androidx.compose.runtime.SideEffect { engine.setPanel(2, 0f, 0f, 0f, 0f); if (buttonsWPx != 0) buttonsWPx = 0; if (railHPx != 0) railHPx = 0 }
+        if (engine.tripShareOpen) Box(Modifier.fillMaxSize().zIndex(30f)) { TripSharePanel(engine, portrait = narrow) }
         // (tapping anywhere else closes More)
         if (dockUp && !narrow && dockMore) Box(Modifier.fillMaxSize().zIndex(6f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dockMore = false })
         AnimatedVisibility(dockUp && !narrow && dockMore, modifier = Modifier.align(side(Alignment.TopEnd)).zIndex(7f).sides(end = with(dens) { buttonsWPx.toDp() } + 28.dp, top = 16.dp),
@@ -1586,7 +1589,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                     TileSpec(Icons.Rounded.DoNotDisturbOn, L.t("Avoid road"), Warn, { engine.avoidRoadAhead(); close() }),
                     TileSpec(Icons.Rounded.Route, L.t("Overview"), c.accent, { engine.overview(); close() }),
                     TileSpec(Icons.Rounded.Share, L.t("Share ETA"), Good, { shareEta(); close() }),
-                ))
+                ) + (if (TripShare.offered && engine.simMode == 0) listOf(TileSpec(Icons.Rounded.ShareLocation, L.t("Share trip"), Good, { engine.tripShareOpen = true; close() })) else emptyList()))
             }
         }
         val restPart: @Composable () -> Unit = {
@@ -1762,6 +1765,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
             TextSides { Column(Modifier.then(if (narrow) Modifier.fillMaxWidth() else Modifier).onSizeChanged { if (it.width != tripCardWPx) tripCardWPx = it.width }.panel(10.dp, shape, c.surface).animateContentSize()) {
                 val barMod = if (narrow) Modifier.fillMaxWidth() else Modifier.width(rowW)
                 // "Faster route found" across the top of the card (it was a box of its own floating above it)
+                if (narrow || rowPx > 0) Box(barMod) { TripShareStrip(engine) }
                 if (narrow || rowPx > 0) FasterStrip(engine, barMod)
                 // the route bar across the top of the card, with room to breathe
                 // (slim, on a short landscape screen: the thinner bar, and the next stop and fuel cost only where Settings › On an upright
@@ -2478,6 +2482,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { touched++ }
         .navigationBarsPadding()
         .animateContentSize()) {
+        TripShareStrip(engine)
         Box(Modifier.fillMaxWidth().height(if (short) 14.dp else 20.dp).clickable { setOpen(!open); touched++ }, contentAlignment = Alignment.Center) {
             LookHandle()
         }

@@ -19,6 +19,20 @@ putting any key inside the app.
 
 The keys never leave the server. The app only ever holds tokens that stop working within an hour.
 
+## Live trip sharing
+
+`trips.js` (the requests), `trip-page.js` (the web page a link opens) and `trip-text.js` (its words, in the app's languages). The app
+starts a trip, sends its latest state every 10 to 30 seconds, and stops it; anyone with the link sees the page at `/t/<id>`.
+
+**Set up once:** in Cloudflare, Workers > `horizon-maps-keys` > Settings > Domains & Routes > Add > Custom domain >
+`trip.hrznmaps.com`. That is the address in `TRIP_SITE` (`wrangler.toml`) that links are made with. It uses the same database.
+
+**What is stored (privacy):** the latest position (about 1 m), the way still ahead without its last kilometre, arrival time, distance
+left, and the name of the town. Never the destination, never where the car has been (each update replaces the one before), and no
+position at all within a kilometre of the end. Stopping or arriving deletes the position at once and the rest an hour later. A phone
+that goes quiet for an hour, or 8 hours in all, ends it. The link has 120 random bits and is the only way in; only the phone that
+started a trip has the second key that can change it. The random install ID is kept as a one-way code, for the limits (5 at once, 40 a day).
+
 ## Shared road reports
 
 Drivers report police, crashes, hazards and so on, and see what other Horizon drivers reported nearby. Both editions (GitHub

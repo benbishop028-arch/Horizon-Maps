@@ -9,6 +9,7 @@
 // GET  /reports?bbox=w,s,e,n       shared road reports in a box (header X-Report-Session). Shared on a grid, like incidents.
 // POST /reports                    a new report: { type, lat, lon, heading?, accuracy? }.
 // POST /reports/<id>/vote          { vote: "still_there" | "no_longer_there" }.
+// /trips, /t/<id>                 live trip sharing: see trips.js.
 // Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
 //
 // Secrets (set with `wrangler secret put NAME`): TOMTOM_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT, and (only while old Mapbox
@@ -16,6 +17,7 @@
 // The keys never leave this server: the app only ever sees hour-long tokens.
 
 import * as R from "./reports.js";
+import { trips, cleanTrips } from "./trips.js";
 
 const PACKAGE = "com.headunit.nav.play";
 const PRODUCT = "horizon_plus";
@@ -34,6 +36,8 @@ export default {
       if (url.pathname === "/session" && req.method === "POST") return await session(req, env);
       if (url.pathname.startsWith("/tomtom/")) return await tomtom(req, env, url, ctx);
       if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) return await reports(req, env, url, ctx);
+      if (url.pathname === "/trips" || url.pathname.startsWith("/trips/") || url.pathname.startsWith("/t/"))
+        return await trips(req, env, url, () => reportInstall(env, req.headers.get("x-report-session")));
       if (url.pathname === "/health") return await health(env);
       if (url.pathname === "/") return new Response("Horizon Maps key server", { status: 200 });
       return new Response("Not found", { status: 404 });
@@ -47,6 +51,7 @@ export default {
     await R.ensureSchema(env.DB);
     const now = Math.floor(Date.now() / 1000);
     await R.cleanUp(env.DB, now);
+    try { await cleanTrips(env.DB, now); } catch (e) { /* never stops the reports' own work */ }
     for (const feed of FEEDS) {
       try { await R.ingest(env.DB, feed.source, await feed.fetch(env, now), now); } catch (e) { /* one feed failing never stops the rest */ }
     }

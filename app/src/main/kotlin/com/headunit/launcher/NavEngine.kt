@@ -4139,6 +4139,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         shortRoute = false
         demoNext = false
         // (only a trip under way: cancelling a route choice leaves the other screen's trip alone)
+        if (route != null && !previewing && simMode == 0) try { TripShare.stop(prefs, closeToEnd()) } catch (e: Exception) { }
         if (route != null && !previewing) try { RouteSync.ended(this) } catch (e: Exception) { }
         itineraryOpen = false
         cancelWaiting()
@@ -4623,6 +4624,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         try { checkPolice(p) } catch (e: Exception) { }
         try { sharedTick(p) } catch (e: Exception) { }
+        if (simMode == 0 && !previewing) try { TripShare.tick(scope, prefs, tripShareNow(), isCar) { toast(L.t("Trip sharing has stopped"), 3000) } } catch (e: Exception) { }
         try { checkWrongWay(p) } catch (e: Exception) { }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
@@ -7062,6 +7064,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return L.t(FuelFinder.fuelName(fuel)) + " " + fmtFuelPrice(st.cents, EuFuel.unit(cc))
     }
 
+    /** Share trip's panel is open. */
+    var tripShareOpen by mutableStateOf(false)
+    fun startTripShare() = TripShare.start(scope, prefs) { tripShareNow() }
+    /** The trip as Share trip sends it; null when there's nothing to share (no trip, choosing a route, a simulation). */
+    private fun tripShareNow(): TripShare.State? {
+        val r = route ?: return null; val f = fix ?: return null; val e = eta ?: return null
+        if (previewing || simMode != 0) return null
+        return TripShare.State(f.pos, f.heading, f.speed, e.secs, e.dist, curProgress, r, dest?.pos ?: r.pts.last(), imperial)
+    }
+
     /** "On my way to …, arriving about 10:42 (24 min)" with a map link to the destination, to send from the trip card (#213). */
     fun etaShareText(): String? {
         val e = eta ?: return null
@@ -8130,6 +8142,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             NavigationPolicy.mayDeclareArrival(isCar, RouteSync.carConnected(), simMode != 0, navStartMs, liveFixAt)
         if (atEnd && said.add("end")) {
             toast(L.t("You have arrived"), 5000)
+            if (simMode == 0) TripShare.stop(prefs, true)
             // an electric car: the battery you're likely to have now becomes the starting level for the next trip, instead of the one
             // typed in before this one (not when the car itself reports it, nor in a simulation; Dixet, #675)
             if (simMode == 0 && CarData.soc == null && navStartMs > 0 && tripDist - navStartDist > 1000.0) try {

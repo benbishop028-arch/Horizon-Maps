@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShareLocation
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Work
@@ -92,6 +93,7 @@ import com.headunit.launcher.Geo
 import com.headunit.launcher.L
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Place
+import com.headunit.launcher.TripShare
 import com.headunit.launcher.PreferenceKeys
 import kotlinx.coroutines.delay
 
@@ -152,19 +154,20 @@ internal fun DockReport(open: Boolean, size: Dp, alone: Boolean = false, onClick
 
 internal class DockTile(val icon: ImageVector, val label: String, val tint: Color?, val onClick: () -> Unit)
 
-/** Tiles four to a row: a picture (in its own colour where it has one) over its name. */
+/** Tiles four to a row (five when there are more than eight, so they stay in two rows): a picture (in its own colour where it has one) over its name. */
 @Composable
 internal fun DockTiles(tiles: List<DockTile>, modifier: Modifier = Modifier) {
     val c = LocalVw.current
+    val per = if (tiles.size > 8) 5 else 4
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in tiles.chunked(4)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in tiles.chunked(per)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in row) Column(Modifier.weight(1f).height(68.dp).clip(RoundedCornerShape(18.dp)).background(c.tile).pressClick(t.onClick).padding(horizontal = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(t.icon, null, tint = t.tint ?: c.text, modifier = Modifier.size(26.dp))
-                Text(t.label, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                Text(t.label, color = c.text, fontSize = if (per == 5) 12.sp else 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 5.dp))
             }
-            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -172,14 +175,16 @@ internal fun DockTiles(tiles: List<DockTile>, modifier: Modifier = Modifier) {
 /** What More holds on a route: things to find on the way, the route's own tools, then the map's. [done] closes it. */
 internal fun dockRouteTiles(engine: NavEngine, done: () -> Unit, onOptions: () -> Unit, onMapOnly: () -> Unit, onSettings: () -> Unit): List<DockTile> {
     fun find(kind: String): () -> Unit = { done(); engine.nearbySort = "detour"; engine.loadNearby(kind, false) }
-    return listOf(
+    val share = TripShare.offered && engine.simMode == 0
+    return listOfNotNull(
         if (engine.hideFuel) DockTile(Icons.Rounded.EvStation, L.t("Charging"), Color(0xFF34A853), find("charging"))
         else DockTile(Icons.Rounded.LocalGasStation, L.t("Fuel"), Color(0xFFEA4335), find("fuel")),
         DockTile(Icons.Rounded.Restaurant, L.t("Food"), Color(0xFFF29900), find("food")),
         DockTile(Icons.Rounded.LocalParking, L.t("Parking"), Color(0xFF4C8DFF), find("parking")),
-        DockTile(Icons.Rounded.AltRoute, L.t("Other routes"), null) { done(); engine.findAlternatives() },
+        DockTile(Icons.Rounded.AltRoute, L.t(if (share) "Routes" else "Other routes"), null) { done(); engine.findAlternatives() },
+        if (share) DockTile(Icons.Rounded.ShareLocation, L.t("Share trip"), Color(0xFF34C759)) { done(); engine.tripShareOpen = true } else null,
         DockTile(Icons.Rounded.Route, L.t("Overview"), null) { done(); engine.overview() },
-        DockTile(Icons.Rounded.Layers, L.t("Map options"), null) { done(); onOptions() },
+        DockTile(Icons.Rounded.Layers, L.t(if (share) "Map" else "Map options"), null) { done(); onOptions() },
         DockTile(Icons.Rounded.Visibility, L.t("Map only"), null) { done(); onMapOnly() },
         DockTile(Icons.Rounded.Settings, L.t("Settings"), null) { done(); onSettings() },
     )
@@ -382,6 +387,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
         .animateContentSize()) {
         DockAlertStrip(engine)
+        TripShareStrip(engine)
         FasterStrip(engine, Modifier.fillMaxWidth(), edge = 20.dp, readable = true)
         if (prefs.b(PreferenceKeys.HAZARDRADAR, false)) Box(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp)) { DockInside { HazardRadar(engine) } }
         if (e.dist < 800.0) {

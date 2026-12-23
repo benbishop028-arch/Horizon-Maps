@@ -21,7 +21,7 @@ Plus keeps its TomTom features until our own replacements have proved themselves
       publish it, free. A collector like the traffic one gathers it; the app only talks to our server.
       First: find which networks really publish live status and how to get each feed. Some may want a free account or key (GitHub or Cloudflare
       secrets only). Great Britain first. A charger with no recent answer shows nothing, never an old answer.
-- [ ] **3. Live trip sharing.** A link that shows where you are and when you'll arrive, until you get there. Needs a small web page and our server.
+- [x] **3. Live trip sharing.** (Built 23 December 2026; the web address `trip.hrznmaps.com` has to be added once in Cloudflare.) A link that shows where you are and when you'll arrive, until you get there. Needs a small web page and our server.
       - The link can't be guessed. It stops on arrival, when you stop sharing, or after a few hours at most, and the position is then deleted
       - Only the latest position is kept, never the trail
       - The person opening it needs no app and no account
