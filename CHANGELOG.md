@@ -18,7 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - A new look for Settings: rounded cards and colourful icons to match the Horizon look, by day and by night. Every setting is on the page you'd expect, with new pages for Zoom & tilt and Speed & limits. On a wide screen the preview has its own space on the right, so you can see each change as you make it, and in portrait it can be folded away
 - Windows by day: buildings of about four floors and up now have pale glass windows in daylight, not only lit ones at night
 - Shorelines: lakes, rivers and the coast have a soft lighter edge, fainter at night
-- Sloped roofs: houses near you have sloped roofs instead of flat ones, with a switch in Settings › 3D & light
+- Sloped roofs: houses near you have sloped roofs that fit their walls, each house in a row with its own, with a switch in Settings › 3D & light
 
 ### Improved
 - Your own TomTom key does more: online routes, the most accurate address search, live traffic and sharp satellite now all come from your free TomTom key. Without one, routes come from your downloaded area and search uses OpenStreetMap. Areas saved with "Mapbox map with no signal" are deleted to free space

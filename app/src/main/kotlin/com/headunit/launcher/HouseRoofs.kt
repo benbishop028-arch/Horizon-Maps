@@ -2,19 +2,33 @@ package com.headunit.launcher
 
 /**
  * Sloped roofs for ordinary houses (plain Kotlin, no Android, so it can be checked on a computer): which outlines are simple enough
- * for one, and which way its ridge runs. The shapes themselves are made in [BuildingMesh.build], in place of the flat roof.
+ * for one, and which way its ridge runs. The shapes themselves are made in [BuildingMesh.build]: the
+ * house's own rounded walls carried up to the roof, so walls and roof always meet.
  */
 internal object HouseRoofs {
     /** How steep: the rise for each metre in from the wall (about 36 degrees), and the most a roof rises, in metres. */
     const val PITCH = 0.72
     const val MAX_RISE = 3.6
 
-    /** One sloped roof: its four corners, counter-clockwise, turned so the gable ends are the first and third sides; and how far it rises. */
-    class Roof(val c: DoubleArray, val rise: Double)
+    /**
+     * One sloped block: its walls' outline, and its roof: a place on the ridge ([mx], [my]), the direction straight down the slope
+     * ([ux], [uy]), how far the ridge is from the eaves ([half]) and how high above them ([rise]).
+     */
+    class Roof(val ring: DoubleArray, val mx: Double, val my: Double, val ux: Double, val uy: Double, val half: Double, val rise: Double,
+        /** For an L's wing: the bigger block it runs into, whose roof hides what's inside it. */
+        val under: DoubleArray? = null) {
+        /** How far [x], [y] is from the ridge, one way or the other. */
+        fun off(x: Double, y: Double) = (x - mx) * ux + (y - my) * uy
+        /** The roof's height above the eaves that far from the ridge. */
+        fun up(d: Double) = rise * (1 - Math.abs(d) / half).coerceAtLeast(0.0)
+        /** Whether [x], [y] is out of sight inside the bigger block. */
+        fun hidden(x: Double, y: Double) = under != null && inside(under, x, y)
+    }
 
     /**
      * The roofs for a house with outline [ring] (metres) and height [h], or null where it keeps its flat one: bigger or taller than a
      * house, or not a plain rectangle or L. [joined]: whether another building stands at a place; a terrace's ridge runs along the row.
+     * An L is two blocks: the bigger, and its wing, which runs on under the bigger one's roof so the two meet in a proper valley.
      */
     fun roofs(ring: DoubleArray, h: Double, joined: (Double, Double) -> Boolean): List<Roof>? {
         val area = Math.abs(area(ring))
@@ -22,32 +36,60 @@ internal object HouseRoofs {
         val q = plain(ring) ?: return null
         val parts = when (q.size / 2) { 4 -> listOf(q); 6 -> twoParts(q) ?: return null; else -> return null }
         if (parts.any { !boxy(it) }) return null
-        // (the slivers left out of the plain outline must be small, or the roof wouldn't sit on the walls)
-        if (Math.abs(parts.sumOf { area(it) } - area) > 0.06 * area) return null
-        return parts.mapIndexed { k, p -> roof(p, k > 0, joined) }
+        // (the slivers left out of the plain outline must be small, or an L's two blocks wouldn't match it)
+        if (Math.abs(parts.sumOf { area(it) } - area) > 0.05 * area) return null
+        val main = parts[0]
+        // the gable ends: the short sides, or where neighbours are joined on
+        var end = if (len(main, 0) + len(main, 2) < len(main, 1) + len(main, 3)) 0 else 1
+        val a = (if (next(main, 0, joined)) 1 else 0) + (if (next(main, 2, joined)) 1 else 0)
+        val b = (if (next(main, 1, joined)) 1 else 0) + (if (next(main, 3, joined)) 1 else 0)
+        if (a != b) end = if (a > b) 0 else 1
+        val big = roof(if (parts.size == 1) ring else main, main, end, MAX_RISE)
+        if (parts.size == 1) return listOf(big)
+        // the wing: its side against the bigger block, and its ridge running into it
+        val w = parts[1]
+        val at = (0 until 4).firstOrNull { i -> val m = beyond(w, i, 0.4); inside(main, m[0], m[1]) } ?: return null
+        val into = beyond(w, at, 1.0); val x0 = (w[2 * at] + w[2 * ((at + 1) % 4)]) / 2; val y0 = (w[2 * at + 1] + w[2 * ((at + 1) % 4) + 1]) / 2
+        val dx = into[0] - x0; val dy = into[1] - y0
+        val across = Math.abs(dx * big.ux + dy * big.uy) > 0.7   // (into the slope: as far as the ridge; into a gable end: just past its rounded edge)
+        val on = if (across) big.half else 1.2
+        val r = w.copyOf(); val j = (at + 1) % 4
+        r[2 * at] += dx * on; r[2 * at + 1] += dy * on; r[2 * j] += dx * on; r[2 * j + 1] += dy * on
+        return listOf(big, roof(r, r, at % 2, big.rise * 0.9, if (across) main else null))
     }
 
-    private fun roof(p: DoubleArray, wing: Boolean, joined: (Double, Double) -> Boolean): Roof {
-        fun len(i: Int): Double { val j = (i + 1) % 4; return Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]) }
-        fun next(i: Int): Boolean {
-            val j = (i + 1) % 4; val l = Math.max(len(i), 0.01)
-            return joined((p[2 * i] + p[2 * j]) / 2 + (p[2 * j + 1] - p[2 * i + 1]) / l * 0.6, (p[2 * i + 1] + p[2 * j + 1]) / 2 - (p[2 * j] - p[2 * i]) / l * 0.6)
+    private fun roof(ring: DoubleArray, box: DoubleArray, end: Int, most: Double, under: DoubleArray? = null): Roof {
+        // (the ridge joins the middles of the two gable ends)
+        fun mid(i: Int, k: Int) = (box[2 * i + k] + box[2 * ((i + 1) % 4) + k]) / 2
+        val ax = mid(end, 0); val ay = mid(end, 1); val bx = mid(end + 2, 0); val by = mid(end + 2, 1)
+        val l = Math.max(Math.hypot(bx - ax, by - ay), 0.01); val ux = -(by - ay) / l; val uy = (bx - ax) / l
+        var half = 0.0
+        for (i in 0 until ring.size / 2) half = Math.max(half, Math.abs((ring[2 * i] - ax) * ux + (ring[2 * i + 1] - ay) * uy))
+        return Roof(ring, ax, ay, ux, uy, half, Math.min(most, half * PITCH), under)
+    }
+
+    private fun len(p: DoubleArray, i: Int): Double { val j = (i + 1) % 4; return Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]) }
+
+    /** The place [m] metres straight out from the middle of side [i]. */
+    private fun beyond(p: DoubleArray, i: Int, m: Double): DoubleArray {
+        val j = (i + 1) % 4; val l = Math.max(len(p, i), 0.01)
+        return doubleArrayOf((p[2 * i] + p[2 * j]) / 2 + (p[2 * j + 1] - p[2 * i + 1]) / l * m, (p[2 * i + 1] + p[2 * j + 1]) / 2 - (p[2 * j] - p[2 * i]) / l * m)
+    }
+    private fun next(p: DoubleArray, i: Int, joined: (Double, Double) -> Boolean): Boolean { val m = beyond(p, i, 0.6); return joined(m[0], m[1]) }
+
+    private fun inside(r: DoubleArray, x: Double, y: Double): Boolean {
+        var c = false; val n = r.size / 2; var j = n - 1
+        for (i in 0 until n) {
+            if ((r[2 * i + 1] > y) != (r[2 * j + 1] > y) && x < (r[2 * j] - r[2 * i]) * (y - r[2 * i + 1]) / (r[2 * j + 1] - r[2 * i + 1]) + r[2 * i]) c = !c
+            j = i
         }
-        // the gable ends: the short sides, or where neighbours are joined on
-        var end = if (len(0) + len(2) < len(1) + len(3)) 0 else 1
-        if (!wing) {
-            val a = (if (next(0)) 1 else 0) + (if (next(2)) 1 else 0); val b = (if (next(1)) 1 else 0) + (if (next(3)) 1 else 0)
-            if (a != b) end = if (a > b) 0 else 1
-        }
-        val c = DoubleArray(8) { p[(it + 2 * end) % 8] }
-        val rise = Math.min(MAX_RISE, len(end) / 2 * PITCH) * (if (wing) 0.8 else 1.0)
-        return Roof(c, rise)
+        return c
     }
 
     /** Four corners that make nearly a rectangle, no side under 1.5 m. */
     private fun boxy(p: DoubleArray): Boolean {
         val s = DoubleArray(4) { val j = (it + 1) % 4; Math.hypot(p[2 * j] - p[2 * it], p[2 * j + 1] - p[2 * it + 1]) }
-        return s.min() > 1.5 && area(p) > 0.9 * ((s[0] + s[2]) / 2) * ((s[1] + s[3]) / 2)
+        return s.min() > 1.5 && area(p) > 0.95 * ((s[0] + s[2]) / 2) * ((s[1] + s[3]) / 2)
     }
 
     /** The outline counter-clockwise without corners that hardly turn, or null if more than six real ones are left. */
@@ -111,13 +153,8 @@ internal object HouseRoofs {
         fun other(me: DoubleArray, x: Double, y: Double): Boolean {
             val c = cells[key(cell(x), cell(y))] ?: return false
             for (k in c) {
-                val r = rings[k]; if (r === me) continue
-                var inside = false; val n = r.size / 2; var j = n - 1
-                for (i in 0 until n) {
-                    if ((r[2 * i + 1] > y) != (r[2 * j + 1] > y) && x < (r[2 * j] - r[2 * i]) * (y - r[2 * i + 1]) / (r[2 * j + 1] - r[2 * i + 1]) + r[2 * i]) inside = !inside
-                    j = i
-                }
-                if (inside) return true
+                val r = rings[k]
+                if (r !== me && inside(r, x, y)) return true
             }
             return false
         }
