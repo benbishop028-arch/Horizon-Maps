@@ -59,6 +59,7 @@ Each step ends with a check. If it fails, we fix it or stop there, before spendi
 - [ ] Add areas one at a time: Hampshire first, then big cities, then the rest
 - [ ] Split the traffic file into areas, so a phone only downloads what's near it
 - [ ] All the motorway signs, plus coaches where there are enough of them
+- [ ] Lowered motorway limits as a clue that a queue is building: used when signs or coaches agree, as they can run late and are also set for roadworks
 - [ ] Usual motorway speeds from National Highways' road sensors (WebTRIS), for stretches with no sign
 - [ ] London separately: check whether its buses are in the same data, and Transport for London's terms if not
 
