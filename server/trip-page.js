@@ -33,7 +33,8 @@ body{background:var(--b);color:var(--x);font:500 16px/1.3 system-ui,-apple-syste
 `;
 
 // (runs in the visitor's browser. Whatever the server says is only ever put in as text)
-function client(TEXT, MAP) {
+// It is kept as text, not as a function: Cloudflare's build adds calls to a helper of its own to functions, which browsers do not have.
+const CLIENT = String.raw`function client(TEXT, MAP) {
   const $ = id => document.getElementById(id);
   // the language: exactly the browser's, or its first part
   let lang = "en";
@@ -138,7 +139,7 @@ function client(TEXT, MAP) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !over) ask(); });
   setInterval(show, 5000);
   ask();
-}
+}`;
 
 const BODY = `<div id="map"></div>
 <button id="follow" aria-label="Follow"><svg viewBox="0 0 24 24"><path d="M12 2 20 21 12 17 4 21Z"/></svg></button>
@@ -150,9 +151,10 @@ export function page() {
   const n = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Horizon Maps</title>
 <link rel="stylesheet" href="${LIB}.css" integrity="${CSS_SUM}" crossorigin="anonymous"><style>${CSS}</style></head><body>${BODY}
-<script src="${LIB}.js" integrity="${JS_SUM}" crossorigin="anonymous"></script><script nonce="${n}">(${client})(${JSON.stringify(TEXT)},${JSON.stringify(MAP)})</script></body></html>`;
+<script src="${LIB}.js" integrity="${JS_SUM}" crossorigin="anonymous"></script><script nonce="${n}">(${CLIENT})(${JSON.stringify(TEXT)},${JSON.stringify(MAP)})</script></body></html>`;
   return new Response(html, { headers: {
-    "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "x-content-type-options": "nosniff",
+    // (no-transform: Cloudflare may not add its visitor statistics, which would be told the link)
+    "content-type": "text/html; charset=utf-8", "cache-control": "no-store, no-transform", "x-robots-tag": "noindex", "x-content-type-options": "nosniff",
     // (the link is the only key to the trip, so it's never passed on to the map's servers)
     "referrer-policy": "no-referrer",
     "content-security-policy": `default-src 'none'; script-src 'nonce-${n}' https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/; style-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/; connect-src 'self' ${MAP}; img-src data: blob: ${MAP}; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,

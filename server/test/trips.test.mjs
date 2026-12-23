@@ -76,3 +76,12 @@ test("through the server: the page, the session, and unknown links", async () =>
 test("every language has every line, with its gap", () => {
   for (const [k, l] of Object.entries(TEXT)) { assert.equal(l.length, 9, k); l.forEach((s, i) => assert.equal(s.includes("{0}"), TEXT.en[i].includes("{0}"), k + i)); }
 });
+test("the page's code is sent exactly as written, and nothing may be added to it", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../trip-page.js", import.meta.url), "utf8");
+  // (a function turned into text is changed by Cloudflare's build, and then fails in the browser)
+  assert.match(src, /const CLIENT = String\.raw`function client/);
+  const { page } = await import("../trip-page.js"), p = page(), html = await p.text();
+  assert.match(p.headers.get("cache-control"), /no-transform/);
+  assert.ok(!html.includes("__name"));
+  new Function(html.match(/<script nonce="[^"]+">([\s\S]*)<\/script>/)[1]);
+});
