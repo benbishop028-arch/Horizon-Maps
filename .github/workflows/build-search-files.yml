@@ -249,6 +249,24 @@ jobs:
             echo "### $TAG"
             for j in out/$TAG/*.json; do python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('- %s: **%d MB** to download, %d MB on the phone, %s' % (s['file'], s['size']//1048576, s['unpacked']//1048576, ', '.join('%s %s' % (v, k) for k, v in s['counts'].items())))" "$j"; done
           } >> "$GITHUB_STEP_SUMMARY"
+      # ---------------- Small pieces, for search with no download (SEARCH_ROUTES_PLAN.md, part A) ----------------
+      # Great Britain only for now. The same data cut into small squares, so the app can fetch just the places it needs
+      - name: Cut the files into small pieces
+        if: matrix.area.tag == 'pack-great-britain'
+        run: |
+          set -o pipefail
+          BUILT=$(python3 -c "import json; print(json.load(open('data/search-osm.sqlite.json'))['built'])")
+          FILES=""; for k in osm open; do [ -s "data/search-$k.sqlite" ] && FILES="$FILES data/search-$k.sqlite"; done
+          python3 -I horizon-src/.github/scripts/search/pieces.py --region "$TAG" --built "$BUILT" --out "data/pieces/$BUILT" $FILES | tee data/pieces.txt
+          { echo "### Small pieces"; cat data/pieces.txt; } >> "$GITHUB_STEP_SUMMARY"
+          echo "PIECES=$BUILT" >> "$GITHUB_ENV"
+      - name: Keep the pieces on this run's page
+        if: env.PIECES != '' && github.event_name != 'schedule' && inputs.upload != 'yes'
+        uses: actions/upload-artifact@v6
+        with:
+          name: pieces-${{ matrix.area.tag }}
+          path: data/pieces
+          retention-days: 7
       # (when they're only being checked: kept on the run's page for a week. Uploaded runs keep only the small notes, for the
       # manifest, rather than hundreds of large files)
       - name: Keep the files on this run's page
@@ -277,6 +295,24 @@ jobs:
           [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "R2 isn't set up yet (see the notes at the top of this workflow): the files are kept on this run's page only"; exit 1; }
           for f in out/$TAG/*.gz; do
             aws s3 cp "$f" "s3://$R2_BUCKET/$TAG/$(basename "$f")" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+          done
+      # each build in its own folder, so a phone never mixes two; the list that names the newest one goes last
+      - name: Put the pieces on R2
+        if: env.PIECES != '' && (github.event_name == 'schedule' || inputs.upload == 'yes')
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; TO="s3://$R2_BUCKET/pieces/$TAG"
+          [[ "$PIECES" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "Odd build date: $PIECES"; exit 1; }
+          aws s3 cp "data/pieces/$PIECES" "$TO/$PIECES" --recursive --exclude index.json --cache-control "public, max-age=31536000, immutable" --endpoint-url "$E" --only-show-errors
+          aws s3 cp "data/pieces/$PIECES/index.json" "$TO/index.json" --content-type application/json --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors
+          # the build before stays (a phone may still be using its list); older ones go
+          aws s3 ls "$TO/" --endpoint-url "$E" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}/' | sort -r | tail -n +3 | while read -r old; do
+            aws s3 rm "$TO/$old" --recursive --endpoint-url "$E" --only-show-errors
           done
 
   manifest:
