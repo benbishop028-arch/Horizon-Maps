@@ -495,6 +495,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // Horizon, on a wide screen (on an upright one they stay folded until you swipe up): the recent places are open to start with, fold away as you set off (or move the map), and open again about
         // five seconds after you've stopped. (Stopped is under 1 m/s and moving over 4, so a crawl doesn't open and shut it.)
         val atRest by remember { var rest = true; derivedStateOf { val v = engine.fix?.speed ?: 0.0; rest = if (v > 4.0) false else if (v < 1.0) true else rest; rest } }
+        // (your arrow sits nearer the middle while they're folded away: ScreenFit.arrowShift)
+        val folded = !narrow && !(landOpen && !engine.homeTucked && !cruisingNow) && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null && engine.here == null
+        androidx.compose.runtime.SideEffect { engine.recentsFolded = folded }
         var dockFirst by rememberSaveable { mutableStateOf(true) }
         LaunchedEffect(c.dock, atRest, routing || previewing || engine.walk != null, narrow) {
             if (!c.dock || routing || previewing || engine.walk != null) return@LaunchedEffect

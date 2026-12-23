@@ -5447,6 +5447,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * name under your arrow. Your arrow is kept above it, so the road name never ends up behind the places (0 when they aren't shown).
      */
     var idleBottomCover = 0.0
+    /** A wide screen with no route: the recent places under the search bar are folded away and nothing else is open there (set by the screen). */
+    @Volatile var recentsFolded = false
     private var coverBeforePopup = 0.0
     private var leftBeforePopup = 0.0
     /** Portrait layout is known before the first trip-card measurement completes. */
@@ -5972,7 +5974,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         idleSoft = false
         // (the Horizon theme: always the middle of the map between the cards and the buttons, on a route or not)
         val between = AppLook.dock && !isCar && !portraitLayout && bottomCover <= 0.0 && !previewing && pipPad < 0.0
-        tLeft = if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored)
+        tLeft = if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored,
+                    // (Keep the arrow to the side: it stays put when they fold)
+                    folded = recentsFolded && !navigating && !prefs.b(PreferenceKeys.ARROW_SIDE, false))
                 else if (!navigating && !previewing) idleShift(portraitLayout || bottomCover > 0.0, (1.0 + pad) / 2.0)
                 else if (bottomCover <= 0.0) arrowShift((1.0 + pad) / 2.0) else 0.0
         // "Keep the arrow to the side" (GitHub): on a wide screen the arrow stays where the cards put it when they fold away, rather

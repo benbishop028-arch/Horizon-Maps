@@ -257,6 +257,9 @@ class ScreenFitTest {
         // cards on the right: the mirror image
         assertEquals(0.365, 0.5 + ScreenFit.arrowShift(listOf(p(0.65f, 0f, 1f, 0.3f), none, p(0f, 0f, 0.08f, 0.35f)), true) / 2, 0.001)
         // nothing on the screen, or only the buttons: never dead centre, still to the driver's side
+        // the recent places folded away: half way back to the middle, on either side
+        assertEquals(0.5675, 0.5 + ScreenFit.arrowShift(listOf(turn, none, dock), false, folded = true) / 2, 0.001)
+        assertEquals(0.4325, 0.5 + ScreenFit.arrowShift(listOf(p(0.65f, 0f, 1f, 0.3f), none, p(0f, 0f, 0.08f, 0.35f)), true, folded = true) / 2, 0.001)
         assertTrue(ScreenFit.arrowShift(listOf(none, none, none), false) > 0.05)
         assertTrue(ScreenFit.arrowShift(listOf(none, none, dock), false) > 0.05)
         assertTrue(ScreenFit.arrowShift(listOf(none, none, none), true) < -0.05)

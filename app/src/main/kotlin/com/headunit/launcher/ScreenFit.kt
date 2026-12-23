@@ -21,15 +21,16 @@ internal object ScreenFit {
      * middle of the map left clear between the cards on one side and the buttons on the other, whatever height they reach, so it
      * doesn't wander as they grow and fold. Never dead centre: with nothing beside it, still a little to the driver's side, away from
      * the cards. [panels]: outlines as parts of the screen (left, top, right, bottom); [cardsRight]: the cards are on the right (left-hand drive).
+     * [folded]: only the search bar is up, the recent places folded away: half as far from the middle, as there's more map beside it.
      */
-    fun arrowShift(panels: List<FloatArray>, cardsRight: Boolean): Double {
+    fun arrowShift(panels: List<FloatArray>, cardsRight: Boolean, folded: Boolean = false): Double {
         var left = 0.0; var right = 1.0
         for (p in panels) {
             if (p[2] - p[0] < 0.02f || p[3] - p[1] < 0.02f || p[2] - p[0] > 0.7f) continue
             if (p[0] + p[2] < 1f) left = max(left, p[2].toDouble()) else right = min(right, p[0].toDouble())
         }
         val shift = if (right - left < 0.2) 0.0 else 2.0 * ((left + right) / 2.0 - 0.5)
-        return if (cardsRight) shift.coerceIn(-MAX_SHIFT, -MIN_SHIFT) else shift.coerceIn(MIN_SHIFT, MAX_SHIFT)
+        return (if (cardsRight) shift.coerceIn(-MAX_SHIFT, -MIN_SHIFT) else shift.coerceIn(MIN_SHIFT, MAX_SHIFT)) * (if (folded) 0.5 else 1.0)
     }
     /**
      * Your arrow's height as the camera's top padding ([pad]; the arrow sits at (1 + pad) / 2 of the height, so 0.6 is 80% of the way
