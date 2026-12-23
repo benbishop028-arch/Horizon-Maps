@@ -1,5 +1,6 @@
 package com.headunit.launcher
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,5 +21,11 @@ class PackUpdateTest {
         assertTrue(OfflineRouter.sameBuild(now, now + h / 2))
         assertFalse(OfflineRouter.sameBuild(now, now - 2000 * h))
         assertTrue("no dates to go by", OfflineRouter.sameBuild(0L, now))
+    }
+
+    @Test fun `England and Wales comes from the same place as every other area`() {
+        val ew = PackRegions.byId("ew")
+        assertEquals("$COUNTRY_RELEASES/pack-ew", ew.url); assertEquals(ew.url, ew.extrasUrl)
+        for (r in PackRegions.all) if (r.id != "gb") assertEquals(r.id, "$COUNTRY_RELEASES/pack-${r.id}", r.url)
     }
 }

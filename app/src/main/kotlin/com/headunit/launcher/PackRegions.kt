@@ -5,7 +5,7 @@ import java.net.URL
 
 /**
  * The areas an offline pack can be downloaded for. Each pack is built (once, on GitHub) from the matching Geofabrik extract of
- * OpenStreetMap and published as a release called "pack-<id>". England & Wales and Great Britain keep their original releases.
+ * OpenStreetMap and published as a release called "pack-<id>". Only the old Great Britain pack keeps its original release.
  *
  * The id comes from the Geofabrik path with the continent dropped: europe/france → "france", north-america/us/georgia → "us-georgia".
  * The "Build country packs" workflow uses exactly the same rule, so the app always knows where a pack will be.
@@ -15,9 +15,9 @@ data class PackRegion(val id: String, val name: String, val group: String, val p
                       val parent: String = "",
                       /** Other names it goes by (Bayern for Bavaria), for working out which region you're in. */
                       val also: List<String> = emptyList()) {
-    // the original UK packs live in the HeadUnitOrbis repo; every other area is built in the Horizon-Maps repo
-    val url: String get() = if (id == "ew" || id == "gb") "$RELEASES/pack-$id" else "$COUNTRY_RELEASES/pack-$id"
-    /** Where the speed limit and camera files are: the same release, except the UK packs, whose extras are built in Horizon-Maps. */
+    // the old Great Britain pack lives in the HeadUnitOrbis repo and isn't rebuilt; every other area is built in the Horizon-Maps repo
+    val url: String get() = if (id == "gb") "$RELEASES/pack-$id" else "$COUNTRY_RELEASES/pack-$id"
+    /** Where the speed limit and camera files are: the same release, except the old Great Britain pack, whose extras are built in Horizon-Maps. */
     val extrasUrl: String get() = "$COUNTRY_RELEASES/pack-$id"
 }
 
@@ -339,8 +339,8 @@ object PackRegions {
             c.disconnect()
             return ok
         }
-        // the original UK packs came from the older workflow, where the map was optional: the routing files are enough there
-        if (r.id == "ew" || r.id == "gb") has("valhalla.json")
+        // the old Great Britain pack came from the older workflow, where the map was optional: the routing files are enough there
+        if (r.id == "gb") has("valhalla.json")
         else has("valhalla.json") && (has("map.pmtiles") || has("map.pmtiles.part00")) && (has("places.tsv") || has("places.tsv.part00"))
     } catch (e: Exception) { null }
 }

@@ -99,6 +99,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Search forgives small slips (no key, or offline): "st marys", "sainsburys" and "airprt" now find what you meant, and hospitals, zoos and other well known places no longer show up in the wrong town
 - Fuel, chargers, parking, food and toilets (Great Britain): now found from the app's own files when there's no key, so they're quicker, no longer fail when OpenStreetMap's server is busy, and work with no signal where you've been before or have downloaded
 - Safer automatic map updates: a new offline map downloads by itself only once all of it is online and there's room for it. On a phone's hotspot the app asks first, so it doesn't use up your mobile data
+- England & Wales offline map: brought up to date (it was from October), and now rebuilt regularly like every other area. If you have it downloaded, the app offers the update
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
