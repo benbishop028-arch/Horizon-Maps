@@ -306,137 +306,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // the buildings that hide trees and landmarks: within 1.25 km of where the map last stopped, at most 1500
         private const val AREA_Q = 0.04f; private const val AREA_RANGE = 1250.0; private const val AREA_MAX = 1500
 
-        /**
-         * The trees' shapes, all in one: a round clump (on a short trunk, about 7 m tall before its size), a forked broadleaf (its trunk
-         * splitting into three branches, each with its own clump, like Mapbox's), a tall street tree (a long bare trunk and a higher, smaller
-         * crown), a conifer (stacked cones) and a young tree. Positions, normals and colours (9 floats each), the triangles, and where each
-         * shape's triangles start and how many there are ([TREE_KINDS] pairs).
-         */
-        private val TREES: Triple<FloatArray, ShortArray, IntArray> by lazy {
-            val v = ArrayList<Float>(); val idx = ArrayList<Short>()
-            // the crown: a rounded ball (an icosahedron split once and pushed out to a sphere), lit smoothly so it reads as round
-            val g = ((1.0 + Math.sqrt(5.0)) / 2.0)
-            val pts = arrayListOf(
-                doubleArrayOf(-1.0, g, 0.0), doubleArrayOf(1.0, g, 0.0), doubleArrayOf(-1.0, -g, 0.0), doubleArrayOf(1.0, -g, 0.0),
-                doubleArrayOf(0.0, -1.0, g), doubleArrayOf(0.0, 1.0, g), doubleArrayOf(0.0, -1.0, -g), doubleArrayOf(0.0, 1.0, -g),
-                doubleArrayOf(g, 0.0, -1.0), doubleArrayOf(g, 0.0, 1.0), doubleArrayOf(-g, 0.0, -1.0), doubleArrayOf(-g, 0.0, 1.0))
-            for (pt in pts) { val l = Math.sqrt(pt[0] * pt[0] + pt[1] * pt[1] + pt[2] * pt[2]); pt[0] /= l; pt[1] /= l; pt[2] /= l }
-            var faces = listOf(intArrayOf(0, 11, 5), intArrayOf(0, 5, 1), intArrayOf(0, 1, 7), intArrayOf(0, 7, 10), intArrayOf(0, 10, 11),
-                intArrayOf(1, 5, 9), intArrayOf(5, 11, 4), intArrayOf(11, 10, 2), intArrayOf(10, 7, 6), intArrayOf(7, 1, 8),
-                intArrayOf(3, 9, 4), intArrayOf(3, 4, 2), intArrayOf(3, 2, 6), intArrayOf(3, 6, 8), intArrayOf(3, 8, 9),
-                intArrayOf(4, 9, 5), intArrayOf(2, 4, 11), intArrayOf(6, 2, 10), intArrayOf(8, 6, 7), intArrayOf(9, 8, 1))
-            val mid = HashMap<Long, Int>()
-            fun half(a: Int, b: Int): Int {
-                val k = Math.min(a, b).toLong() * 1000 + Math.max(a, b)
-                return mid.getOrPut(k) {
-                    val p = doubleArrayOf((pts[a][0] + pts[b][0]) / 2, (pts[a][1] + pts[b][1]) / 2, (pts[a][2] + pts[b][2]) / 2)
-                    val l = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); p[0] /= l; p[1] /= l; p[2] /= l
-                    pts.add(p); pts.size - 1
-                }
-            }
-            faces = faces.flatMap { f -> val a = half(f[0], f[1]); val b = half(f[1], f[2]); val c = half(f[2], f[0])
-                listOf(intArrayOf(f[0], a, c), intArrayOf(f[1], b, a), intArrayOf(f[2], c, b), intArrayOf(a, b, c)) }
-            fun lobe(ox: Double, oy: Double, oz: Double, rr: Double, rz: Double, seed: Double) {
-                val bottom = oz - rz
-                val first = v.size / 9
-                val cp = pts.map { pt ->
-                    val lump = 1.0 + 0.12 * Math.sin(7.0 * pt[0] + 3.0 + seed) * Math.sin(5.0 * pt[1] + 1.0 + seed) * Math.sin(6.0 * pt[2] + 2.0)
-                    doubleArrayOf(ox + pt[0] * rr * lump, oy + pt[1] * rr * lump, oz + pt[2] * rz * lump)
-                }
-                val nrm = Array(cp.size) { DoubleArray(3) }
-                for (f in faces) {
-                    val a = cp[f[0]]; val b = cp[f[1]]; val c = cp[f[2]]
-                    val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]; val wx = c[0] - a[0]; val wy = c[1] - a[1]; val wz = c[2] - a[2]
-                    var nx = uy * wz - uz * wy; var ny = uz * wx - ux * wz; var nz = ux * wy - uy * wx
-                    val mx = (a[0] + b[0] + c[0]) / 3 - ox; val my = (a[1] + b[1] + c[1]) / 3 - oy; val mz = (a[2] + b[2] + c[2]) / 3 - oz
-                    if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz }
-                    for (i in f) { nrm[i][0] += nx; nrm[i][1] += ny; nrm[i][2] += nz }
-                }
-                for (i in cp.indices) {
-                    val p = cp[i]; val nn = nrm[i]; val l = Math.sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).coerceAtLeast(1e-9)
-                    // a soft, light green, darker underneath and lower down (where the clump shades itself)
-                    val k = ((0.72 + 0.22 * (pts[i][2] * 0.5 + 0.5)) * (0.9 + 0.1 * Math.min(1.0, (p[2] - bottom + 0.5) / 6.0))).toFloat()
-                    v.add(p[0].toFloat()); v.add(p[1].toFloat()); v.add(p[2].toFloat())
-                    v.add((nn[0] / l).toFloat()); v.add((nn[1] / l).toFloat()); v.add((nn[2] / l).toFloat())
-                    v.add(0.55f * k); v.add(0.78f * k); v.add(0.43f * k)
-                }
-                for (f in faces) for (i in f) idx.add((first + i).toShort())
-            }
-            // a trunk or branch: five sides from [x0, y0, z0] (radius r0) to [x1, y1, z1] (radius r1)
-            fun limb(x0: Double, y0: Double, z0: Double, x1: Double, y1: Double, z1: Double, r0: Double, r1: Double) {
-                val dx = x1 - x0; val dy = y1 - y0; val dz = z1 - z0; val l = Math.sqrt(dx * dx + dy * dy + dz * dz)
-                val ax = dx / l; val ay = dy / l; val az = dz / l
-                // two directions across it
-                var ux = -ay; var uy = ax; var uz = 0.0
-                if (Math.abs(az) > 0.95 || ux * ux + uy * uy < 1e-6) { ux = 1.0; uy = 0.0; uz = 0.0 }
-                val ul = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= ul; uy /= ul; uz /= ul
-                val wx = ay * uz - az * uy; val wy = az * ux - ax * uz; val wz = ax * uy - ay * ux
-                val base = v.size / 9
-                for (i in 0 until 5) {
-                    val t = 2 * Math.PI * i / 5; val c = Math.cos(t); val sn = Math.sin(t)
-                    val nx = ux * c + wx * sn; val ny = uy * c + wy * sn; val nz = uz * c + wz * sn
-                    for (e in 0..1) {
-                        val r = if (e == 0) r0 else r1; val px = if (e == 0) x0 else x1; val py = if (e == 0) y0 else y1; val pz = if (e == 0) z0 else z1
-                        v.add((px + nx * r).toFloat()); v.add((py + ny * r).toFloat()); v.add((pz + nz * r).toFloat())
-                        v.add(nx.toFloat()); v.add(ny.toFloat()); v.add(nz.toFloat()); v.add(0.46f); v.add(0.37f); v.add(0.29f)
-                    }
-                }
-                for (i in 0 until 5) {
-                    val j = (i + 1) % 5
-                    val b0 = base + 2 * i; val t0 = b0 + 1; val b1 = base + 2 * j; val t1 = b1 + 1
-                    for (x in intArrayOf(b0, b1, t1, b0, t1, t0)) idx.add(x.toShort())
-                }
-            }
-            // a cone of the conifer: eight sides, darker and bluer than the broadleaf trees, lit by its slope
-            fun cone(z0: Double, r: Double, h: Double) {
-                val base = v.size / 9
-                val sl = r / h
-                for (i in 0 until 8) {
-                    val t = 2 * Math.PI * (i + 0.5) / 8; val c = Math.cos(t); val sn = Math.sin(t)
-                    val nl = Math.sqrt(1.0 + sl * sl)
-                    val nx = (c / nl).toFloat(); val ny = (sn / nl).toFloat(); val nz = (sl / nl).toFloat()
-                    for (e in 0..1) {
-                        val t2 = 2 * Math.PI * (i + e) / 8
-                        v.add((Math.cos(t2) * r).toFloat()); v.add((Math.sin(t2) * r).toFloat()); v.add(z0.toFloat())
-                        v.add(nx); v.add(ny); v.add(nz); v.add(0.33f); v.add(0.55f); v.add(0.40f)
-                    }
-                    v.add(0f); v.add(0f); v.add((z0 + h).toFloat()); v.add(nx); v.add(ny); v.add(nz); v.add(0.40f); v.add(0.64f); v.add(0.46f)
-                    idx.add((base + 3 * i).toShort()); idx.add((base + 3 * i + 1).toShort()); idx.add((base + 3 * i + 2).toShort())
-                }
-            }
-            val ranges = IntArray(2 * TREE_KINDS)
-            fun kind(k: Int, make: () -> Unit) { val from = idx.size; make(); ranges[2 * k] = from; ranges[2 * k + 1] = idx.size - from }
-            // 0: the round clump (as before): a main ball with three smaller ones pushed out of it
-            kind(0) {
-                lobe(0.0, 0.0, 5.4, 3.0, 2.9, 0.0); lobe(1.7, 0.5, 4.8, 2.2, 2.1, 1.3); lobe(-1.3, -1.3, 5.0, 2.1, 2.0, 2.6); lobe(0.2, 0.5, 7.3, 2.0, 1.9, 3.9)
-                limb(0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.35, 0.35)
-            }
-            // 1: the forked broadleaf
-            kind(1) {
-                limb(0.0, 0.0, 0.0, 0.0, 0.0, 2.6, 0.42, 0.32)
-                limb(0.0, 0.0, 2.4, -1.6, 0.3, 5.0, 0.26, 0.12); limb(0.0, 0.0, 2.4, 1.5, -0.4, 5.4, 0.26, 0.12); limb(0.0, 0.0, 2.5, 0.1, 0.9, 6.2, 0.2, 0.1)
-                lobe(-1.8, 0.3, 5.9, 1.9, 1.6, 0.7); lobe(1.7, -0.4, 6.3, 2.0, 1.7, 2.1); lobe(0.1, 1.0, 7.3, 1.6, 1.4, 3.3)
-            }
-            // 2: the tall street tree
-            kind(2) {
-                limb(0.0, 0.0, 0.0, 0.0, 0.0, 5.4, 0.3, 0.2)
-                limb(0.0, 0.0, 4.8, -0.7, 0.0, 6.2, 0.13, 0.07); limb(0.0, 0.0, 4.9, 0.7, 0.2, 6.4, 0.13, 0.07)
-                lobe(-0.7, 0.0, 6.7, 1.4, 1.3, 1.1); lobe(0.7, 0.2, 6.9, 1.4, 1.3, 2.4); lobe(0.0, -0.3, 7.8, 1.3, 1.2, 3.6)
-            }
-            // 3: the conifer
-            kind(3) {
-                limb(0.0, 0.0, 0.0, 0.0, 0.0, 1.6, 0.25, 0.2)
-                cone(1.2, 2.4, 3.2); cone(2.8, 1.9, 2.9); cone(4.4, 1.4, 2.6); cone(5.9, 0.9, 2.3)
-            }
-            // 4: the young tree
-            kind(4) {
-                limb(0.0, 0.0, 0.0, 0.05, 0.0, 3.2, 0.16, 0.1)
-                lobe(0.0, 0.0, 3.9, 1.0, 1.2, 0.4); lobe(0.35, 0.2, 4.7, 0.7, 0.75, 1.9)
-            }
-            Triple(v.toFloatArray(), idx.toShortArray(), ranges)
-        }
-        // (how many tree shapes there are)
-        private const val TREE_KINDS = 5
+        private const val TREE_KINDS = TreeShapes.KINDS
 
         /** False if the native bridge couldn't be loaded (then no landmarks are drawn; the status line says so). */
         val available: Boolean = try { System.loadLibrary("landmarklayer"); true } catch (e: Throwable) { false }
@@ -2764,7 +2634,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (treeBuf == null || treeN == 0) return
             GLES20.glUseProgram(tProg)
             if (treeMeshVbo == 0) {
-                val (verts, idx, rg) = TREES
+                val (verts, idx, rg) = TreeShapes.shapes
                 treeRanges = rg
                 val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0); treeMeshVbo = ids[0]; treeIdxVbo = ids[1]
                 val vb = ByteBuffer.allocateDirect(verts.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(verts); vb.position(0)
