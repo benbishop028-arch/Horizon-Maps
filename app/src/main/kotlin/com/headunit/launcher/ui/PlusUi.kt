@@ -72,7 +72,7 @@ internal fun PlusDialog(onClose: () -> Unit) {
     var plan by remember { mutableStateOf("monthly") }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(16.dp).heightIn(max = (conf.screenHeightDp.dp - 32.dp).coerceAtLeast(240.dp))
+            Modifier.widthIn(max = if (conf.screenWidthDp >= 720) 820.dp else 460.dp).fillMaxWidth().padding(16.dp).heightIn(max = (conf.screenHeightDp.dp - 32.dp).coerceAtLeast(240.dp))
                 .clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -82,52 +82,53 @@ internal fun PlusDialog(onClose: () -> Unit) {
                 }
                 Text(L.t("Horizon Maps Plus"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
             }
-            // what each gets
-            val rows = listOf(
-                Triple(L.t("Map"), L.t("OpenStreetMap"), L.t("3D")),
-                Triple(L.t("Satellite view"), "", "✓"),
-                Triple(L.t("Live traffic and delays"), "", "✓"),
-                Triple(L.t("Routes round the traffic"), "", "✓"),
-                Triple(L.t("Lanes and junction signs"), L.t("basic"), "✓"),
-                Triple(L.t("Address and place search"), L.t("OpenStreetMap"), "✓"),
-                Triple(L.t("Speed cameras and limits"), "✓", "✓"),
-                Triple(L.t("Android Auto"), "✓", "✓"),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row { Box(Modifier.weight(1.6f)); Text(L.t("Free"), color = c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(0.8f))
-                    Text("Plus", color = PlusBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(0.8f)) }
-                for ((what, free, plus) in rows) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(what, color = c.text, fontSize = 13.sp, modifier = Modifier.weight(1.6f))
-                    Text(free.ifBlank { "—" }, color = if (free == "✓") Good else c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(0.8f))
-                    Text(plus, color = if (plus == "✓") Good else c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(0.8f))
+            val extra = listOf(L.t("Live traffic and delays"), L.t("Routes that avoid the traffic"), L.t("Routes anywhere, with nothing to download"), L.t("More accurate address and place search"), L.t("Satellite view"))
+            val both = listOf(L.t("Full 3D map with landmarks"), L.t("Directions with lanes"), L.t("Offline maps, routes and search"), L.t("Speed cameras and limits"), L.t("Android Auto"))
+            // what Plus adds, then what everyone has
+            val lists: @Composable () -> Unit = {
+                Text(L.t("Horizon Maps is free to use. Plus adds live traffic and online routes."), color = c.sub, fontSize = 14.sp)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PlusBlue.copy(alpha = 0.12f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(L.t("What Plus adds"), color = PlusBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    for (x in extra) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Check, null, tint = PlusBlue, modifier = Modifier.size(18.dp)); Text(x, color = c.text, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp)) }
+                }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(L.t("Always free"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    for (x in both) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Check, null, tint = Good, modifier = Modifier.size(16.dp)); Text(x, color = c.sub, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp)) }
                 }
             }
-            if (Plus.active) {
-                Text(L.t("Plus is on. Thank you for supporting Horizon Maps!"), color = Good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                SButton(L.t("Manage in Google Play")) { openPlusManage(ctx) }
-            } else if (Plus.offers.isEmpty()) {
-                Text(Plus.problem.ifBlank { L.t("Getting prices from Google Play…") }, color = c.sub, fontSize = 14.sp)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (o in Plus.offers) {
-                        val sel = o.plan == plan
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (sel) PlusBlue.copy(alpha = 0.14f) else c.tile)
-                            .border(if (sel) 2.dp else 1.dp, if (sel) PlusBlue else c.line, RoundedCornerShape(14.dp)).clickable { plan = o.plan }.padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(o.price, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text(if (o.plan == "yearly") L.t("a year · save 20%") else L.t("a month"), color = c.sub, fontSize = 12.sp)
+            val buy: @Composable () -> Unit = {
+                if (Plus.active) {
+                    Text(L.t("Plus is on. Thank you for supporting Horizon Maps!"), color = Good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    SButton(L.t("Manage in Google Play")) { openPlusManage(ctx) }
+                } else if (Plus.offers.isEmpty()) {
+                    Text(Plus.problem.ifBlank { L.t("Getting prices from Google Play…") }, color = c.sub, fontSize = 14.sp)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (o in Plus.offers) {
+                            val sel = o.plan == plan
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (sel) PlusBlue.copy(alpha = 0.14f) else c.tile)
+                                .border(if (sel) 2.dp else 1.dp, if (sel) PlusBlue else c.line, RoundedCornerShape(14.dp)).clickable { plan = o.plan }.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(o.price, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(if (o.plan == "yearly") L.t("a year · save 20%") else L.t("a month"), color = c.sub, fontSize = 12.sp)
+                            }
                         }
                     }
+                    val pick = Plus.offers.firstOrNull { it.plan == plan } ?: Plus.offers.first()
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(PlusBlue).clickable {
+                        ctx.activity()?.let { PlusBilling.buy(it, pick) }
+                    }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+                        Text(if (pick.trialDays > 0) L.t("Start {0}-day free trial", pick.trialDays) else L.t("Subscribe"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                val pick = Plus.offers.firstOrNull { it.plan == plan } ?: Plus.offers.first()
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(PlusBlue).clickable {
-                    ctx.activity()?.let { PlusBilling.buy(it, pick) }
-                }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                    Text(if (pick.trialDays > 0) L.t("Start {0}-day free trial", pick.trialDays) else L.t("Subscribe"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
+                Text(L.t("Renews automatically. Cancel any time in Google Play, and you keep everything that's free."), color = c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(L.t("Close"), color = c.sub, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).clickable(onClick = onClose).padding(8.dp))
             }
-            Text(L.t("Cancel any time in Google Play. Without Plus, Horizon Maps keeps working on OpenStreetMap."), color = c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Text(L.t("Close"), color = c.sub, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).clickable(onClick = onClose).padding(8.dp))
+            // (on a wide screen the prices sit beside the lists, so nobody has to scroll to find them)
+            if (conf.screenWidthDp >= 720) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(12.dp)) { lists() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { buy() }
+            } else { lists(); buy() }
         }
     }
 }
@@ -138,8 +139,8 @@ internal fun PlusChoice(onPlus: () -> Unit, onFree: () -> Unit) {
     val c = LocalVw.current
     val monthly = Plus.offers.firstOrNull { it.plan == "monthly" }?.price
     ChoiceCard(Icons.Rounded.AutoAwesome, L.t("Horizon Maps Plus"), if (monthly != null) L.t("from {0} a month", monthly) else "",
-        L.t("3D map and satellite, live traffic, smarter routes and full search."), Plus.active, PlusBlue, onPlus)
-    ChoiceCard(Icons.Rounded.Map, L.t("Free"), "", L.t("OpenStreetMap map, search and routes (from a downloaded country pack). No traffic. Upgrade any time."), !Plus.active, Good, onFree)
+        L.t("Adds live traffic, online routes that avoid it, better search and satellite."), Plus.active, PlusBlue, onPlus)
+    ChoiceCard(Icons.Rounded.Map, L.t("Free"), "", L.t("Full 3D map, directions and search. Download your area to plan routes. No live traffic. Upgrade any time."), !Plus.active, Good, onFree)
     @Suppress("UNUSED_VARIABLE") val unused = c
 }
 
@@ -174,7 +175,7 @@ internal fun PlusBanner(onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(if (Plus.active) L.t("Horizon Maps Plus is on") else L.t("Get Horizon Maps Plus"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (Plus.active) L.t("Thanks for subscribing · tap to manage") else L.t("3D map, satellite, live traffic and smarter routes"), color = c.sub, fontSize = 11.sp)
+            Text(if (Plus.active) L.t("Thanks for subscribing · tap to manage") else L.t("Live traffic, online routes, better search and satellite"), color = c.sub, fontSize = 11.sp)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = PlusBlue, modifier = Modifier.size(20.dp))
     }
