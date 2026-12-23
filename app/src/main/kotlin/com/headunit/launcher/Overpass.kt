@@ -10,7 +10,7 @@ import java.net.URLEncoder
 data class Nearby(val place: Place, val dist: Double, val extra: String, val price: Double? = null, val detourMin: Int = -1, val ahead: Boolean = false, val unit: String = "p",
                   /** A charger's id for TomTom's live availability (empty when not known). */
                   val chargeId: String = "",
-                  /** Live availability for a charger: "8 of 12 free", "No live info", or empty while not asked. */
+                  /** Live availability for a charger ([LiveChargers.shown] puts it in the app's language): "8 of 12 free", "No live info", or empty while not asked. */
                   val free: String = "")
 
 /** A fuel price the local way: "139.9p" in the UK, "€1.789" in the euro countries. [price] is in pence or cents a litre. */

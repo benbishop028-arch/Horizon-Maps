@@ -23,6 +23,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Routes with nothing downloaded: with no API key, trips in Great Britain now work straight away. The app gets just the roads a trip needs and keeps them, so the same area works with no signal afterwards. On mobile data it asks before a download of more than 10 MB (Settings > Offline maps)
 - Stops on the progress bar: your stops show on the trip's progress bar as numbered orange discs, the same as on the map
 - Share your trip live: on a route, open More and tap Share trip to send someone a link. They can watch where you are and when you'll arrive in any web browser, with no app or account. On a head unit, scan the code with your phone. It shows only the town you're going to, stops when you arrive, and only your latest position is ever kept
+- Live chargers (Great Britain): the charger lists show how many are free right now, such as "3 of 6 free", with no API key needed. It starts with MFG EV Power (including Morrisons) and Clenergy EV, and adds hundreds of their chargers that weren't in the app before. More networks to follow
 
 ### Improved
 - Your own TomTom key does more: online routes, the most accurate address search, live traffic and sharp satellite now all come from your free TomTom key. Without one, routes come from your downloaded area and search uses OpenStreetMap. Areas saved with "Mapbox map with no signal" are deleted to free space

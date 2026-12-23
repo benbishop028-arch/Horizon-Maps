@@ -17,10 +17,13 @@ Plus keeps its TomTom features until our own replacements have proved themselves
 
 ## What gets built
 
-- [ ] **1. Live chargers.** "3 of 6 free" on chargers, from the charging networks' own open data instead of TomTom. UK rules make networks
-      publish it, free. A collector like the traffic one gathers it; the app only talks to our server.
-      First: find which networks really publish live status and how to get each feed. Some may want a free account or key (GitHub or Cloudflare
-      secrets only). Great Britain first. A charger with no recent answer shows nothing, never an old answer.
+- [ ] **1. Live chargers.** "3 of 6 free" on chargers, from the charging networks' own open data instead of TomTom. (Built 23 December 2026 with
+      two networks: MFG EV Power, which has the Morrisons ones, and Clenergy EV. About 1,280 sites, most of them not on OpenStreetMap, so the app adds
+      them to its charger lists.) Plus only on Play. A charger with no recent answer shows nothing, never an old answer.
+      - Still to ask for access (free, by law): Gridserve, Shell Recharge, bp pulse, Ionity, Blink, Fastned, Osprey, InstaVolt, GeniePoint, Tesla.
+        Shell, bp pulse, Ionity and Blink all come through Eco-Movement, so one kind of feed covers the four. Keys go in GitHub secrets only
+      - char.gy is open but doesn't say whether a charger is in use
+      - Other countries: later, each has its own rules and feeds
 - [x] **3. Live trip sharing.** (Built 23 December 2026; the web address `trip.hrznmaps.com` has to be added once in Cloudflare.) A link that shows where you are and when you'll arrive, until you get there. Needs a small web page and our server.
       - The link can't be guessed. It stops on arrival, when you stop sharing, or after a few hours at most, and the position is then deleted
       - Only the latest position is kept, never the trail

@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -185,7 +186,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                                 Text(s.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(where, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (s.chargerExtra.isNotBlank()) Text(s.chargerExtra, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (s.chargerFree.isNotBlank()) Text(s.chargerFree, color = if (s.chargerFree.startsWith("0 of")) Color(0xFFF2C2BF) else Color(0xFF9BE3B0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                if (s.chargerFree.isNotBlank()) Text(com.headunit.launcher.LiveChargers.shown(s.chargerFree), color = chargerFreeColour(s.chargerFree, c.text), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                             // a price: the price, with the detour small under it; no price: the detour as before
                             val pr = s.price
@@ -217,7 +218,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                                 Text(road, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (area.isNotEmpty()) Text(area, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (s.chargerExtra.isNotBlank()) Text(s.chargerExtra, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (s.chargerFree.isNotBlank()) Text(s.chargerFree, color = if (s.chargerFree.startsWith("0 of")) Color(0xFFF2C2BF) else Color(0xFF9BE3B0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                if (s.chargerFree.isNotBlank()) Text(com.headunit.launcher.LiveChargers.shown(s.chargerFree), color = chargerFreeColour(s.chargerFree, c.text), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(extra ?: time ?: dist, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -268,4 +269,10 @@ internal fun ChainSearchHere(engine: NavEngine, modifier: Modifier) {
         Spacer(Modifier.width(8.dp))
         Text(L.t("Search this area"), color = c.text, fontSize = 15.sp)
     }
+}
+
+/** Green with some free, red with none, plain when it isn't known; darker on a light card ([text] is the card's own writing). */
+private fun chargerFreeColour(free: String, text: Color): Color {
+    val day = text.luminance() < 0.4f
+    return if (free.startsWith("No")) text.copy(alpha = 0.6f) else if (free.startsWith("0 of")) (if (day) Color(0xFFB3261E) else Color(0xFFF2C2BF)) else if (day) Color(0xFF1B7A3D) else Color(0xFF9BE3B0)
 }

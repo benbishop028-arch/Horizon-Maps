@@ -1,5 +1,6 @@
 // The live traffic collector: every minute it reads the buses (twice) and, every third minute, the motorway signs, and puts one small file
 // for the app on the app's own storage. It answers no requests itself. Separate from the key server (../worker.js). See README.md.
+import { chargers } from "./chargers.js";
 import area from "./area.json";
 import { Area, fresh, addBuses, addSigns, signs, signTimes, traffic, vehicles } from "./core.js";
 
@@ -58,4 +59,11 @@ export async function run(env, minute, pause = ms => new Promise(r => setTimeout
   return wrong;
 }
 
-export default { async scheduled(event, env) { await run(env, Math.floor(event.scheduledTime / 60000)); } };
+export default {
+  async scheduled(event, env) {
+    const minute = Math.floor(event.scheduledTime / 60000);
+    // (side by side, so trouble with one never holds up the other)
+    const done = await Promise.allSettled([run(env, minute), minute % 3 === 1 ? chargers(env) : null]);
+    for (const d of done) if (d.status === "rejected") throw d.reason;
+  },
+};

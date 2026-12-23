@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Live chargers ([LiveChargers]). */
+internal object I18nLiveChargers {
+    private val en = listOf("{0} of {1} free", "No live info", "Live chargers")
+    private val t = mapOf(
+        "nl" to listOf("{0} van {1} vrij", "Geen live-info", "Live laadpalen"),
+        "de" to listOf("{0} von {1} frei", "Keine Live-Daten", "Live-Ladestationen"),
+        "fr" to listOf("{0} sur {1} libres", "Pas d'info en direct", "Bornes en direct"),
+        "es" to listOf("{0} de {1} libres", "Sin datos en directo", "Cargadores en directo"),
+        "esar" to listOf("{0} de {1} libres", "Sin datos en vivo", "Cargadores en vivo"),
+        "esmx" to listOf("{0} de {1} libres", "Sin datos en vivo", "Cargadores en vivo"),
+        "it" to listOf("{0} su {1} liberi", "Nessun dato in tempo reale", "Colonnine in tempo reale"),
+        "pt" to listOf("{0} de {1} livres", "Sem dados em tempo real", "Carregadores em tempo real"),
+        "ptbr" to listOf("{0} de {1} livres", "Sem dados ao vivo", "Carregadores ao vivo"),
+        "pl" to listOf("Wolne: {0} z {1}", "Brak danych na żywo", "Ładowarki na żywo"),
+        "th" to listOf("ว่าง {0} จาก {1}", "ไม่มีข้อมูลสด", "ที่ชาร์จแบบสด"),
+        "ja" to listOf("空き {0}/{1}", "リアルタイム情報なし", "充電器の空き状況"),
+        "id" to listOf("{0} dari {1} kosong", "Tidak ada info langsung", "Pengisi daya langsung"),
+        "bg" to listOf("Свободни: {0} от {1}", "Няма данни на живо", "Зарядни станции на живо"),
+        "sl" to listOf("Prosto: {0} od {1}", "Ni podatkov v živo", "Polnilnice v živo"),
+        "ro" to listOf("Libere: {0} din {1}", "Fără date în timp real", "Stații de încărcare în timp real"),
+        "eu" to listOf("{1}(e)tik {0} libre", "Zuzeneko daturik ez", "Kargagailuak zuzenean"),
+        "zh" to listOf("空位 {0}/{1}", "無即時資訊", "即時充電站"),
+        "zhhk" to listOf("空位 {0}/{1}", "無即時資訊", "即時充電站"),
+        "zhs" to listOf("空闲 {0}/{1}", "无实时信息", "实时充电桩"),
+        "el" to listOf("Ελεύθεροι: {0} από {1}", "Χωρίς ζωντανά στοιχεία", "Φορτιστές ζωντανά"),
+        "cs" to listOf("Volné: {0} z {1}", "Bez živých dat", "Nabíječky živě"),
+        "fi" to listOf("Vapaana {0}/{1}", "Ei reaaliaikaista tietoa", "Laturit reaaliajassa"),
+        "sk" to listOf("Voľné: {0} z {1}", "Bez živých údajov", "Nabíjačky naživo"),
+        "da" to listOf("{0} af {1} ledige", "Ingen live-info", "Live-ladestandere"),
+        "hr" to listOf("Slobodno: {0} od {1}", "Nema podataka uživo", "Punionice uživo"),
+        "bs" to listOf("Slobodno: {0} od {1}", "Nema podataka uživo", "Punionice uživo"),
+        "sr" to listOf("Слободно: {0} од {1}", "Нема података уживо", "Пуњачи уживо"),
+        "ms" to listOf("{0} daripada {1} kosong", "Tiada maklumat langsung", "Pengecas langsung"),
+        "hu" to listOf("{1}-ból {0} szabad", "Nincs élő adat", "Élő töltőadatok"),
+        "tr" to listOf("{0}/{1} boş", "Canlı bilgi yok", "Canlı şarj istasyonları"),
+        "ar" to listOf("{0} من {1} متاح", "لا توجد معلومات مباشرة", "شواحن مباشرة"),
+        "he" to listOf("{0} מתוך {1} פנויות", "אין מידע חי", "עמדות טעינה בזמן אמת"),
+        "ur" to listOf("{1} میں سے {0} خالی", "لائیو معلومات نہیں", "لائیو چارجرز"),
+        "sv" to listOf("{0} av {1} lediga", "Ingen liveinfo", "Laddare i realtid"),
+        "kn" to listOf("{1} ರಲ್ಲಿ {0} ಖಾಲಿ", "ಲೈವ್ ಮಾಹಿತಿ ಇಲ್ಲ", "ಲೈವ್ ಚಾರ್ಜರ್‌ಗಳು"),
+        "mr" to listOf("{1} पैकी {0} मोकळे", "थेट माहिती नाही", "थेट चार्जर"),
+        "nb" to listOf("{0} av {1} ledige", "Ingen sanntidsinfo", "Ladere i sanntid"),
+        "ru" to listOf("Свободно: {0} из {1}", "Нет данных в реальном времени", "Зарядки в реальном времени"),
+        "uk" to listOf("Вільно: {0} з {1}", "Немає даних наживо", "Зарядки наживо"),
+        "vi" to listOf("Trống {0}/{1}", "Không có thông tin trực tiếp", "Trạm sạc trực tiếp"),
+        "ml" to listOf("{1}-ൽ {0} ഒഴിവ്", "തത്സമയ വിവരമില്ല", "തത്സമയ ചാർജറുകൾ"),
+        "ta" to listOf("{1} இல் {0} காலி", "நேரலைத் தகவல் இல்லை", "நேரலை சார்ஜர்கள்"),
+        "te" to listOf("{1}లో {0} ఖాళీ", "లైవ్ సమాచారం లేదు", "లైవ్ ఛార్జర్లు"),
+        "ko" to listOf("{1}개 중 {0}개 비어 있음", "실시간 정보 없음", "실시간 충전기"),
+        "ca" to listOf("{0} de {1} lliures", "Sense dades en directe", "Carregadors en directe"),
+        "mk" to listOf("Слободни: {0} од {1}", "Нема податоци во живо", "Полначи во живо"),
+        "sq" to listOf("{0} nga {1} të lira", "Pa të dhëna të drejtpërdrejta", "Karikuesit drejtpërdrejt"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

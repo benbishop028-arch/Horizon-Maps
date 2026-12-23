@@ -19,3 +19,12 @@ known, but its speed is there.
 - Tests: `node --test server/traffic/test/*.test.mjs`
 - Two keys, kept as the Worker's own secrets and never in a file or a log: `BODS_API_KEY`, `NATIONAL_HIGHWAYS_KEY`.
 - It needs Cloudflare's Workers paid plan: each minute takes a few times the 10 milliseconds the free plan allows.
+
+## Live chargers
+
+The same Worker, every third minute: `chargers.js` reads how many chargers are free from each network's own open data and puts one file,
+`chargers/live.json`, on the storage (about 35 KB for the app to fetch). The app fetches the whole file, so it never says where it is.
+
+- A network that stops answering keeps its last answer for ten minutes, then goes from the file. The app also drops anything that old.
+- So far: MFG EV Power and Clenergy EV, whose feeds need no key. To add one, put a line in `NETWORKS`; one with a key also needs an Actions secret.
+- char.gy's feed is open too, but only says whether a charger works, not whether it is in use, so it isn't read.
