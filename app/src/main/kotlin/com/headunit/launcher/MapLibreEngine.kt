@@ -753,6 +753,10 @@ object MapLibreEngine {
                 }
                 if (rid.endsWith("-casing")) l.getJSONObject("paint").put("line-blur", z(14, 0, 16, 0.8, 19, 1.6))
             }
+            // with Horizon's own traffic, motorways and trunk roads are grey by day, not yellow: it doesn't cover every road, and a yellow road
+            // with no traffic on it looked like a slow one (left alone where the driver chose their own colour for the main roads)
+            if (!dark && trafficKey == HorizonTraffic.MARK && (rid.startsWith("road-motorway") || rid.startsWith("road-trunk")) && tc("#F4D58F") != tc("#A9B5C8"))
+                l.optJSONObject("paint")?.put("line-color", tc(if (rid.endsWith("-casing")) "#8E979F" else "#A3ABB4"))
             // motorways and trunk roads turn from yellow to the lanes' own grey as you get close, whether or not their lanes have loaded
             if (rid.startsWith("road-motorway") || rid.startsWith("road-trunk")) l.optJSONObject("paint")?.let { pt ->
                 val far = pt.opt("line-color")
