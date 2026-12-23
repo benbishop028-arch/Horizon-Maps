@@ -71,6 +71,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - No more Mapbox leftovers: the last mentions of Mapbox are gone from the settings and the problem report, and an old Mapbox key or saved Mapbox map still on your device is cleared away after the update
 - Calmer map on a route: bus stops, offices and small shops are hidden while you follow a route; petrol stations, chargers, car parks, fast food, supermarkets, hotels and well-known places stay
 - Place icons in the buttons' colours: petrol stations red, chargers green (with their own charger icon), food orange, groceries light green and car parks blue, so they're easy to tell apart, day and night
+- Smoother route line: bends, junctions and roundabouts are drawn as curves instead of sharp corners
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

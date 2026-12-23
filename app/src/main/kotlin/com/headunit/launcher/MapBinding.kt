@@ -4648,11 +4648,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * stands for (so the traffic colours stay in the right places). Lane points already behind you are left out.
      */
     private fun withShift(pts: List<LL>): Pair<List<LL>, IntArray?> = MapRouteGeometry.spliceShift(pts, routeShift)
+    /** The route line as it's drawn: moved into your lane, its corners rounded. */
+    private fun drawn(pts: List<LL>): Pair<List<LL>, IntArray?> = withShift(pts).let { (p, i) -> MapRouteGeometry.roundCorners(p, i) }
 
     private fun setLine(pts0: List<LL>) {
         // (the map you see gets the line moved into your lane too: it was sent the road's own line, so the lit lane and the turn arrow
         // were in one place and the route line in another)
-        val (pts, origIdx) = withShift(pts0)
+        val (pts, origIdx) = drawn(pts0)
         mirror?.route(pts, alts)
         val s = srcM("dl-route") ?: return
         try { srcM("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
@@ -4926,7 +4928,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     // ---- data from the engine ----
     fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null) {
-        main = mainPts; alts = altPts; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
+        main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
         if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
@@ -6178,7 +6180,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Exception) { }
     }
 
-    fun setTurnArrow(path: List<LL>) {
+    fun setTurnArrow(sharp: List<LL>) {
+        val path = MapRouteGeometry.roundCorners(sharp).first
         main0.post {
             turnPath = path
             turnCut = if (path.size >= 2 && turnArrowsShown) path else null
@@ -6332,7 +6335,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The driven stretch of the route (a short trail behind the car), drawn in grey. */
     fun setDone(pts0: List<LL>) {
         // (in the lane stretch before a junction the driven part runs in the lane too, right up to your arrow)
-        val pts = MapRouteGeometry.doneOnShift(pts0, routeShift)
+        // (its corners rounded like the route line's own, or the blue showed beside the grey at bends)
+        val pts = MapRouteGeometry.roundCorners(MapRouteGeometry.doneOnShift(pts0, routeShift)).first
         mirrorDone = pts; mirror?.done(pts)
         val s = srcM("dl-done") ?: return
         if (pts.size < 2) { if (!doneEmpty) { s.featureCollection(empty()); doneEmpty = true }; return }
@@ -7288,7 +7292,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mirrorFlat?.let { m.arrowShown(it) }
             altColourNow?.let { m.altColour(it) }; m.radar(radarUrl)
             // (with the stretch moved into your lane: a map shown again, or changing between day and night, drew it back on the road's middle)
-            m.route(withShift(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
+            m.route(drawn(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam(first = true)
             for ((id, b) in mirImgs) m.image(id, b)

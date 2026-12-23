@@ -95,6 +95,49 @@ internal object MapRouteGeometry {
         return out
     }
 
+    /** Longest line [roundCorners] works on: a whole long trip on the overview is seen from too far out for its corners to show. */
+    private const val ROUND_MAX = 8000
+
+    /**
+     * [points] with its corners rounded: each bend between two straight pieces becomes a short curve, at most 12 m back from the corner and
+     * never past the middle of a piece, so one bend's curve runs into the next one's (a roundabout comes out round). [idx]: the route point each
+     * one came from; kept in step, for the traffic colours. The same list comes back when there's nothing to round.
+     */
+    fun roundCorners(points: List<LL>, idx: IntArray? = null): Pair<List<LL>, IntArray?> {
+        if (points.size !in 3..ROUND_MAX) return points to idx
+        val kx = cos(Math.toRadians(points[0].lat)) * 111320.0
+        val ky = 110574.0
+        val out = ArrayList<LL>(points.size * 2)
+        val from = ArrayList<Int>(points.size * 2)
+        fun org(i: Int) = idx?.getOrNull(i) ?: i
+        out += points[0]; from += org(0)
+        var any = false
+        for (i in 1 until points.size - 1) {
+            val a = points[i - 1]; val b = points[i]; val c = points[i + 1]
+            val ux = (b.lon - a.lon) * kx; val uy = (b.lat - a.lat) * ky; val vx = (c.lon - b.lon) * kx; val vy = (c.lat - b.lat) * ky
+            val la = hypot(ux, uy); val lc = hypot(vx, vy)
+            val turn = Math.toDegrees(Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)))
+            // (nearly straight: nothing to round; doubling back: a turn round in the road, left as it is)
+            if (la < 0.5 || lc < 0.5 || turn < 6.0 || turn > 150.0) { out += b; from += org(i); continue }
+            any = true
+            val cut = minOf(12.0, la * 0.5, lc * 0.5)
+            val sx = b.lon - (b.lon - a.lon) * cut / la; val sy = b.lat - (b.lat - a.lat) * cut / la
+            val ex = b.lon + (c.lon - b.lon) * cut / lc; val ey = b.lat + (c.lat - b.lat) * cut / lc
+            val n = (turn / 12.0).toInt().coerceIn(2, 8)
+            for (k in 0..n) {
+                val t = k.toDouble() / n; val p = (1 - t) * (1 - t); val q = 2 * t * (1 - t); val r = t * t
+                val at = LL(p * sy + q * b.lat + r * ey, p * sx + q * b.lon + r * ex)
+                // (where one curve runs straight into the next they share a point: once is enough)
+                if (k == 0 && Math.abs(at.lat - out.last().lat) + Math.abs(at.lon - out.last().lon) < 1e-7) continue
+                out += at
+                from += if (t < 0.5) org(i - 1) else org(i)
+            }
+        }
+        if (!any) return points to idx
+        out += points.last(); from += org(points.size - 1)
+        return out to from.toIntArray()
+    }
+
     /** The driven part of the route [done] (ending at the car) with the lane stretch [shift] in it, as far as the car. */
     fun doneOnShift(done: List<LL>, shift: List<LL>): List<LL> {
         if (shift.size < 3 || done.size < 2) return done
