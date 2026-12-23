@@ -20,13 +20,13 @@ def med(v): return statistics.median(v) if v else 0
 class Roads:
     """The main roads in pieces of up to 250 m, each way counted by itself."""
     def __init__(self):
-        self.len, self.ref, self.kind, self.line, self.grid = [], [], [], [], collections.defaultdict(list)
+        self.len, self.ref, self.kind, self.line, self.two, self.grid = [], [], [], [], [], collections.defaultdict(list)
         for l in open(os.path.join(HERE, "roads.txt"), encoding="utf-8"):
             if l.startswith("#") or not l.strip(): continue
             ref, kind, one, pts = l.strip().split("|"); p = [xy(*map(float, q.split(","))) for q in pts.split()]
-            self.way(ref, kind, p)
-            if one == "0": self.way(ref, kind, p[::-1])
-    def way(self, ref, kind, p):
+            self.way(ref, kind, p, one == "0")
+            if one == "0": self.way(ref, kind, p[::-1], True)
+    def way(self, ref, kind, p, two=False):
         room = 0.0
         for a, b in zip(p, p[1:]):
             d = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -34,7 +34,7 @@ class Roads:
             n = max(1, math.ceil(d / 250)); brg = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
             for i in range(n):
                 q = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for t in (i / n, (i + 1) / n)]
-                if room < d / n: self.line.append([q[0]]); self.len.append(0.0); self.ref.append(ref); self.kind.append(kind); room = 250.0
+                if room < d / n: self.line.append([q[0]]); self.len.append(0.0); self.ref.append(ref); self.kind.append(kind); self.two.append(two); room = 250.0
                 room -= d / n; self.len[-1] += d / n; self.line[-1].append(q[1])
                 seg = (len(self.len) - 1, q[0], q[1], brg)
                 for gx in range(int((min(q[0][0], q[1][0]) - 30) // 250), int((max(q[0][0], q[1][0]) + 30) // 250) + 1):

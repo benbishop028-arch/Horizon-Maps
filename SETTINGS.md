@@ -97,6 +97,7 @@ The things most people look for first.
 
 **Traffic**
 - **Live traffic**: traffic colours on the roads.
+- **Traffic from**: TomTom, or Horizon's own traffic from buses and motorway signs, a test around Southampton, the M27 and the M3 (not in the Google Play edition).
 - **Only show traffic on your route while navigating**: off shows traffic on the roads around you too.
 - **Light traffic in green**: free-flowing main roads shown green, as well as slow traffic in amber and red.
 - **Blend traffic colours**: on the route line and the trip card's route bar, the colours run into each other instead of changing in steps.

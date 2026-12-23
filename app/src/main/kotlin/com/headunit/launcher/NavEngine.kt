@@ -447,6 +447,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun netRoutes(from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
                           simple: Boolean = false): List<Route> {
         val rs = routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick)
+        // (Settings > Traffic from > Horizon: the routes get our own colours instead of TomTom's)
+        if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.levels(r.pts, r.sev.size).copyInto(r.sev) } catch (e: Exception) { }
         // (Settings > Routes > Prefer simpler routes off: the quickest always comes first)
         if (!simple || rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
         var out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs) else rs
@@ -1926,6 +1928,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (prefs.mapSource() == "tomtom" && map.tomTomLayers.isNotBlank()) appendLine(map.tomTomLayers)
             if (MapLibreEngine.lastStatus.isNotBlank()) appendLine("MapLibre: ${MapLibreEngine.lastStatus}")
             if (LaneLines.note.isNotBlank()) appendLine(LaneLines.note + (if (LaneLines.drawn >= 0) "; ${LaneLines.drawn} drawn in view" else ""))
+            if (HorizonTraffic.on(prefs)) appendLine(HorizonTraffic.report())
             appendLine("3D scenery: ${map.sceneryInfo()}")
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
             if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen} · ${CarDiag.shift}")
@@ -7216,6 +7219,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val base = sevBase ?: return
         if (base.size != r.sev.size) return
         System.arraycopy(base, 0, r.sev, 0, base.size)
+        val hz = HorizonTraffic.on(prefs)
         val extra = ArrayList<DelaySeg>()
         val freeMs = if (r.freeFlow > 1) r.len / r.freeFlow else 13.0
         for ((inc, startOff, _) in found) {
@@ -7229,6 +7233,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 else -> 0
             }
             if (level == 0) continue
+            val closed = inc.cat.contains("close", true) && !inc.cat.equals("laneClosed", true)
             var endOff = startOff + 250.0
             if (inc.pts.size > 1) {
                 val last = inc.pts.last()
@@ -7240,7 +7245,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             }
             if (endOff < startOff) endOff = startOff + 250.0
-            for (i in r.sev.indices) if (r.cum[i] >= startOff - 20 && r.cum[i] <= endOff + 20) r.sev[i] = max(r.sev[i], level)
+            // (with our own traffic colours, TomTom's jams are left out of them, or the test would show theirs)
+            if (closed || !hz) for (i in r.sev.indices) if (r.cum[i] >= startOff - 20 && r.cum[i] <= endOff + 20) r.sev[i] = max(r.sev[i], level)
             // its hold-up in the time left, unless the route's own traffic already has it: the delay given, or for a jam with none
             // given, the stretch at a crawl (about 25, 15 or 7 km/h by how bad it is)
             if (inc.cat.equals("roadClosed", true)) continue
@@ -7438,6 +7444,27 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var trafficBusy = false
 
     /** Every few minutes asks TomTom for the same trip again, so the amber/red road and the time left follow the traffic as it changes. */
+    // Settings > Traffic from > Horizon: the route is coloured again whenever our own traffic is newer; back on TomTom, its colours are
+    // asked for straight away
+    private var ownTrafficOn = false
+    private var ownTrafficStamp = -1
+    private fun ownTraffic(cur: Route) {
+        val on = HorizonTraffic.on(prefs)
+        if (on != ownTrafficOn) { ownTrafficOn = on; ownTrafficStamp = -1; if (!on) lastTrafficAt = 1L }
+        val stamp = HorizonTraffic.stamp.intValue
+        if (!on || stamp == ownTrafficStamp || cur.sev.isEmpty()) return
+        ownTrafficStamp = stamp
+        scope.launch {
+            val now = withContext(Dispatchers.Default) { try { HorizonTraffic.levels(cur.pts, cur.sev.size) } catch (e: Exception) { null } } ?: return@launch
+            if (route !== cur) { ownTrafficStamp = -1; return@launch }
+            ownSev = now.copyOf(); ownSevRoute = cur
+            sevBase = now.copyOf(); sevBaseRoute = cur
+            now.copyInto(cur.sev)
+            try { applyIncidentSev(cur, incMatches) } catch (e: Exception) { }
+            lastDraw = 0L
+        }
+    }
+
     private fun checkTraffic(cur: Route) {
         val now = System.currentTimeMillis()
         val f = fix ?: return
@@ -7761,6 +7788,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             pruneLiveAlts(progress)
             saveResumeBeat()
             checkFaster(r, secs)
+            try { ownTraffic(r) } catch (e: Exception) { }
             try { checkTraffic(r) } catch (e: Exception) { }
         }
 

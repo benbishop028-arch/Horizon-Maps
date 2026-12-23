@@ -255,6 +255,15 @@ object MapExtras {
         JSONObject().put("type", "vector").put("minzoom", 0).put("maxzoom", 22).put("tileSize", 512)
             .put("tiles", a("https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf?key=" + java.net.URLEncoder.encode(key, "UTF-8")))
 
+    /** Horizon's own traffic for the map: the same layer, with its lines put in by the app ([HorizonTraffic.geoJson]). */
+    fun horizonSource(): JSONObject = JSONObject().put("type", "geojson").put("tolerance", 0.2).put("buffer", 32)
+        .put("data", JSONObject(HorizonTraffic.NONE))
+    fun horizonLayer(): JSONObject = trafficLayer().apply {
+        remove("source-layer")
+        // (fainter where only one bus says so)
+        getJSONObject("paint").put("line-opacity", a("case", a("==", a("get", "unsure"), true), 0.45, 0.85))
+    }
+
     /**
      * The traffic colours: a line along each side of the road (on the side traffic drives, where TomTom gives each direction its own
      * line), green flowing, orange slow, red queuing, dark red stopped or closed. From zoom 9; a little see-through.

@@ -11,7 +11,7 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
 private val githubHidden = setOf("Song and artwork")
 
 /** Not in the Google Play edition (no updater, no PayPal, no Android Auto workarounds). */
-private val playHidden = setOf("Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
+private val playHidden = setOf("Traffic from", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
 
 private val allSettingsIndex = listOf(
     SettingRef("Language", "Spoken directions in English, Dutch, German, French or Spanish (taal, Sprache, langue, idioma)", "Language", 18),
@@ -83,6 +83,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Weather on the route", "The forecast along your route", "Forecasts and radar", 2),
     SettingRef("Rain radar layer", "Live radar from RainViewer, under the route", "Forecasts and radar", 2),
     SettingRef("Live traffic", "", "Traffic", 3),
+    SettingRef("Traffic from", "TomTom, or Horizon's own (a test)", "Traffic", 3),
     SettingRef("Only show traffic on your route while navigating", "Off shows traffic on the roads around you too, as Google Maps does", "Traffic", 3),
     SettingRef("Light traffic in green", "Free-flowing roads shown green", "Traffic", 3),
     SettingRef("Blend traffic colours", "The traffic colours on your route run into each other", "Traffic", 3),

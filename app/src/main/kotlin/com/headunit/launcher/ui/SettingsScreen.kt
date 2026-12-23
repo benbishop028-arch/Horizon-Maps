@@ -578,11 +578,24 @@ private fun WeatherSection(prefs: Prefs) {
 
 // ------------------------------------------------------------------ On the map
 
+/** Where the traffic comes from: TomTom, or our own while it is being tested (not in the Google Play edition). */
+@Composable
+private fun TrafficFrom(prefs: Prefs, engine: NavEngine) {
+    val own = prefs.s(PreferenceKeys.TRAFFIC_FROM, "tomtom") == "horizon"
+    SChoice(L.t("Traffic from"), listOf("tomtom" to "TomTom", "horizon" to L.t("Horizon (test)")), if (own) "horizon" else "tomtom",
+        L.t("Horizon's own traffic is being tested around Southampton, the M27 and the M3. Elsewhere it shows nothing")) { prefs.put(PreferenceKeys.TRAFFIC_FROM, it) }
+    if (own && com.headunit.launcher.HorizonTraffic.on(prefs)) {
+        HorizonTrafficPoll(engine)
+        SNote(com.headunit.launcher.HorizonTraffic.status())
+    }
+}
+
 /** Shown on the map: traffic, what is on your route, places, your own places. */
 @Composable
 private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Traffic")) {
         SToggle(prefs, L.t("Live traffic"), "traffic", true)
+        if (com.headunit.launcher.HorizonTraffic.offered) TrafficFrom(prefs, engine)
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))
         SToggle(prefs, L.t("Light traffic in green"), PreferenceKeys.TRAFFIC_GREEN, false, L.t("Free-flowing main roads shown green, as well as slow traffic in amber and red"))
         SToggle(prefs, L.t("Blend traffic colours"), PreferenceKeys.BLEND_TRAFFIC, true, L.t("On your route line and the trip card's route bar, the traffic colours run into each other instead of changing in steps"))

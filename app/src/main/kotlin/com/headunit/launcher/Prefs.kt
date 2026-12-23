@@ -561,6 +561,8 @@ internal object PreferenceKeys {
     const val CAR_ROAD_NAME_SIZE = "carroadnamesize"
     const val CAR_MODEL = "carmodel"
     const val TRAFFIC_GREEN = "trafficgreen"
+    /** Where the traffic colours come from: "tomtom", or "horizon" (our own, being tested; not in the Google Play edition). */
+    const val TRAFFIC_FROM = "trafficfrom"
     const val STOP_SIGNS = "stopsigns"
     const val EV_BATTERY_KWH = "evbatt"
     const val EV_PCT_CARD = "evpctcard"

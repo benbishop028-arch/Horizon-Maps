@@ -789,7 +789,7 @@ object MapLibreEngine {
                 for (x in LaneShapes.standardLayers(dark, lat, lon, bridge = true)) out.put(x)
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark, bridge = true)) out.put(x)
                 // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
-                if (trafficKey != null) out.put(MapExtras.trafficLayer())
+                if (trafficKey == HorizonTraffic.MARK) out.put(MapExtras.horizonLayer()) else if (trafficKey != null) out.put(MapExtras.trafficLayer())
             }
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
@@ -821,7 +821,7 @@ object MapLibreEngine {
         val withBadges = JSONArray()
         for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
         j.put("layers", withBadges)
-        if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, MapExtras.trafficSource(trafficKey))
+        if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, if (trafficKey == HorizonTraffic.MARK) MapExtras.horizonSource() else MapExtras.trafficSource(trafficKey))
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
         j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson").put("tolerance", 0.15).put("maxzoom", 19)
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
@@ -1259,6 +1259,12 @@ object MapLibreEngine {
         LaunchedEffect(poiVersion.intValue) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st) } } }
         LaunchedEffect(paths, trafficGreen, hills) {
             view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, Triple(paths, trafficGreen, hills), dark || dusk) } }
+        }
+        // (Horizon's own traffic: its lines are put in again when there is newer traffic, and whenever the map's style was loaded afresh)
+        if (trafficKey == HorizonTraffic.MARK) LaunchedEffect(HorizonTraffic.stamp.intValue, trafficGreen, styleJson, hideTraffic) {
+            if (hideTraffic) return@LaunchedEffect
+            val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { try { HorizonTraffic.geoJson(trafficGreen) } catch (e: Throwable) { HorizonTraffic.NONE } }
+            view.getMapAsync { map -> map.getStyle { st -> try { (st.getSource(MapExtras.TRAFFIC) as? org.maplibre.android.style.sources.GeoJsonSource)?.setGeoJson(lines) } catch (e: Throwable) { } } }
         }
         LaunchedEffect(hideTraffic) {
             view.getMapAsync { map -> map.getStyle { st -> try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility(if (hideTraffic) "none" else "visible")) } catch (e: Throwable) { } } }

@@ -101,6 +101,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                     // (only shown with Settings › Hill shading on, the one time those tiles are used)
                     if (MapLibreEngine.hillsUsed) SItem(L.t("Hill shading"), MapLibreEngine.HILLS_CREDIT,
                         onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
+                    if (com.headunit.launcher.HorizonTraffic.offered) SItem(L.t("Live traffic"), com.headunit.launcher.HorizonTraffic.CREDIT,
+                        onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
                     SItem(L.t("Map and postcode data"), OfflinePostcodes.attribution() + " US ZIP codes: U.S. Census Bureau.")
                 }
                 for (f in files) {

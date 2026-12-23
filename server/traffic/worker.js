@@ -1,7 +1,7 @@
 // The live traffic collector: every minute it reads the buses (twice) and, every third minute, the motorway signs, and puts one small file
 // for the app on the app's own storage. It answers no requests itself. Separate from the key server (../worker.js). See README.md.
 import area from "./area.json";
-import { Area, fresh, addBuses, addSigns, signs, traffic, vehicles } from "./core.js";
+import { Area, fresh, addBuses, addSigns, signs, signTimes, traffic, vehicles } from "./core.js";
 
 const BUSES = "https://data.bus-data.dft.gov.uk/api/v1/datafeed/", ROADS = "https://api.data.nationalhighways.co.uk";
 let ready = null;                                  // (kept while the server stays awake)
@@ -38,7 +38,7 @@ export async function run(env, minute, pause = ms => new Promise(r => setTimeout
   if (!st || st.version !== area.version) {
     // the first time, or new roads: the roads themselves, which the app keeps
     st = fresh(area.version);
-    await put(env, roads, { format: 1, version: area.version, lines: area.lines, motorway: area.motorway, credit: "© OpenStreetMap contributors" }, 604800);
+    await put(env, roads, { format: 1, version: area.version, lines: area.lines, motorway: area.motorway, two: area.two, left: area.left, credit: "© OpenStreetMap contributors" }, 604800);
     await put(env, "index.json", { format: 1, areas: [{ name, box: area.box, roads, live: name + ".json" }],
       credits: ["Bus positions: Bus Open Data Service, Department for Transport. Contains public sector information licensed under the Open Government Licence v3.0.",
         "Motorway signs: National Highways. Contains public sector information licensed under the Open Government Licence v3.0.", "© OpenStreetMap contributors"] }, 3600);
@@ -47,10 +47,10 @@ export async function run(env, minute, pause = ms => new Promise(r => setTimeout
   for (const half of [0, 1]) {
     if (half) await pause(30000);
     try { const b = await buses(env); addBuses(A, st, b, seconds()); st.busesAt = seconds(); st.count = b.length; } catch (e) { wrong.buses = e.message; }
-    if (!half && minute % 3 === 0) try { addSigns(A, st, await roadSigns(env), seconds()); st.signsAt = seconds(); } catch (e) { wrong.signs = e.message; }
+    if (!half && minute % 3 === 0) try { const g = await roadSigns(env); addSigns(A, st, g, seconds()); st.boards = g.filter(x => signTimes(x[3], x[0]).length).length; st.signsAt = seconds(); } catch (e) { wrong.signs = e.message; }
     // "at" is when something was last really heard, so the app can tell old traffic from new
     const now = seconds(), at = Math.max(st.busesAt || 0, st.signsAt || 0);
-    if (at) await put(env, name + ".json", { format: 1, version: area.version, at, buses: st.busesAt || 0, signs: st.signsAt || 0, vehicles: st.count || 0, ...traffic(A, st, now) }, 30);
+    if (at) await put(env, name + ".json", { format: 1, version: area.version, at, buses: st.busesAt || 0, signs: st.signsAt || 0, vehicles: st.count || 0, boards: st.boards || 0, ...traffic(A, st, now) }, 30);
     if (half && at > now - 300 && minute % 15 === 0) { const d = new Date(now * 1000).toISOString(); await put(env, `history/${name}/${d.slice(0, 10)}/${d.slice(11, 16).replace(":", "")}.json`, { version: area.version, at: now, ...traffic(A, st, now) }, 604800); }
   }
   await put(env, name + "-memory.json", st, 0);

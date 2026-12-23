@@ -45,7 +45,7 @@ test("a minute's run publishes the files, remembers, and puts no key in any of t
   const w = world(u => new Response(u.includes("bus-data") ? bus : JSON.stringify(sign)));
   assert.deepEqual(await run(w.env, 0, async () => {}), {}); assert.equal(w.asked.length, 3);
   const live = JSON.parse(w.files.get("traffic/southampton.json")), idx = JSON.parse(w.files.get("traffic/index.json")), roads = JSON.parse(w.files.get("traffic/" + idx.areas[0].roads));
-  assert.equal(live.code.length, roads.lines.length); assert.equal(live.mph.length, 2 * roads.lines.length); assert.equal(live.version, roads.version); assert.ok(live.code.includes("1")); assert.equal(live.vehicles, 1);
+  assert.equal(live.code.length, roads.lines.length); assert.equal(live.mph.length, 2 * roads.lines.length); assert.equal(live.version, roads.version); assert.ok(live.code.includes("1")); assert.equal(live.vehicles, 1); assert.equal(live.boards, 1); assert.equal(roads.two.length, roads.lines.length);
   assert.equal([...w.files.keys()].filter(k => k.includes("history")).length, 1);
   await run(w.env, 1, async () => {}); assert.equal(w.asked.length, 5); assert.ok(JSON.parse(w.files.get("traffic/southampton-memory.json")).bus["BLUS/7"]);
   for (const v of w.files.values()) assert.ok(!/BUSKEY|ROADKEY/.test(v));

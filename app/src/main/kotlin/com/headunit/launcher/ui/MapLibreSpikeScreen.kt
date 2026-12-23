@@ -143,7 +143,10 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     // (the user's own TomTom key, if there is one: for traffic colours and sharp satellite photos)
     val tomTomKey = engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") }
     // (no traffic on the downloaded map: there's no signal for it, or Offline mode is on)
-    val trafficKey = tomTomKey.takeIf { packStyle == null }
+    // (or Horizon's own traffic, with Settings › Traffic from: asked for about once a minute while the map is on screen)
+    val ownTraffic = com.headunit.launcher.HorizonTraffic.on(prefs)
+    val trafficKey = (if (ownTraffic) com.headunit.launcher.HorizonTraffic.MARK else tomTomKey).takeIf { packStyle == null }
+    if (ownTraffic) HorizonTrafficPoll(engine)
     // satellite (Map options' Satellite, as for the Mapbox map): TomTom's photos with a TomTom key, otherwise the free Sentinel-2 ones.
     // Not on the downloaded map, which is shown when there's no signal for the photos
     val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free && packStyle == null
@@ -166,6 +169,20 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 118.dp, bottom = 6.dp, end = 8.dp)
                 .clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 2.dp),
         )
+    }
+}
+
+/** Keeps Horizon's own traffic fresh while this is on screen. */
+@Composable
+internal fun HorizonTrafficPoll(engine: NavEngine) {
+    val ctx = LocalContext.current.applicationContext
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+                com.headunit.launcher.HorizonTraffic.poll(ctx, engine.fix?.pos, engine.route?.pts)
+            kotlinx.coroutines.delay(20_000L)
+        }
     }
 }
 
