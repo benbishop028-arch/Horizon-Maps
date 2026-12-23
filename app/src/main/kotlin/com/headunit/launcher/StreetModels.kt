@@ -18,7 +18,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
         /** Each kind's model files (the second, if any, is the part that glows) and the Mapbox zoom it shows from. */
         private val FILES = arrayOf(arrayOf("lamp", "lamp_lens"), arrayOf("signal", "signal_lens"), arrayOf("signal", "signal_lens"),
             arrayOf("camera"), arrayOf("camera"), arrayOf("beacon"))
-        private val MIN_ZOOM = doubleArrayOf(15.0, 14.0, 14.0, 14.0, 13.0, 14.0)
+        private val MIN_ZOOM = doubleArrayOf(15.0, 15.0, 15.0, 14.0, 13.0, 14.0)
         private const val STRIDE = 48   // position 3, normal 3, colour 4, glow part and tinted part
         private val BEACON_SIZE = arrayOf(14.0 to 18.0, 16.0 to 13.0, 17.0 to 10.0, 18.0 to 7.0, 19.0 to 5.2)
 
@@ -220,6 +220,25 @@ internal class StreetModels(private val ctx: android.content.Context) {
         }
         private class IntBuf { var a = IntArray(1 shl 16); var n = 0; fun add(x: Int) { if (n == a.size) a = a.copyOf(a.size * 2); a[n++] = x } }
 
+        /**
+         * The traffic lights at [a] (x, y and two more numbers each) in the order to draw them: first ones [FAR_M] apart (about one to a
+         * junction), then those that keep [MID_M] apart, then the rest; and how many the first and the first two groups have. Zoomed out
+         * only the first group is drawn, a little closer in the first two, so a junction's lights don't stand in a heap.
+         */
+        fun spread(a: FloatArray): Triple<List<Int>, Int, Int> {
+            val out = ArrayList<Int>(); val left = (0 until a.size / 4).toMutableList(); val ends = IntArray(2)
+            for ((g, m) in floatArrayOf(FAR_M, MID_M).withIndex()) {
+                val it = left.iterator()
+                while (it.hasNext()) {
+                    val i = it.next()
+                    if (out.none { o -> Math.hypot((a[4 * o] - a[4 * i]).toDouble(), (a[4 * o + 1] - a[4 * i + 1]).toDouble()) < m }) { out += i; it.remove() }
+                }
+                ends[g] = out.size
+            }
+            return Triple(out + left, ends[0], ends[1])
+        }
+        private const val FAR_M = 70f; private const val MID_M = 22f
+
         /** A (zoom, size) table blended smoothly, as the Mapbox map sizes its models. */
         fun sizeAt(table: Array<Pair<Double, Double>>, zoom: Double): Double {
             if (zoom <= table.first().first) return table.first().second
@@ -241,7 +260,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
     }
 
     /** One kind's points: where they're measured from, then per model x east and y south (metres) and its turn (radians), and a size factor. */
-    private class Pts(val lat: Double, val lon: Double, val inst: java.nio.FloatBuffer, val n: Int, val k: Double)
+    private class Pts(val lat: Double, val lon: Double, val inst: java.nio.FloatBuffer, val n: Int, val k: Double, val far: Int, val mid: Int)
     private val pts = AtomicReferenceArray<Pts?>(KINDS)
     private val ver = IntArray(KINDS)
     @Volatile private var verNow = IntArray(KINDS)
@@ -262,8 +281,13 @@ internal class StreetModels(private val ctx: android.content.Context) {
             a[i * 4] = ((p[i * 3 + 1] - lon0) * mx).toFloat(); a[i * 4 + 1] = (-(p[i * 3] - lat0) * 111320.0).toFloat()
             a[i * 4 + 2] = Math.toRadians(p[i * 3 + 2]).toFloat(); a[i * 4 + 3] = 0f
         }
+        var far = n; var mid = n
+        if (kind == SIGNAL || kind == SIGNAL_NEAR) {
+            val s = spread(a); far = s.second; mid = s.third
+            val b = FloatArray(a.size); for ((to, i) in s.first.withIndex()) System.arraycopy(a, i * 4, b, to * 4, 4); b.copyInto(a)
+        }
         val fb = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); fb.put(a); fb.position(0)
-        pts.set(kind, Pts(lat0, lon0, fb, n, k)); bump(kind)
+        pts.set(kind, Pts(lat0, lon0, fb, n, k, far, mid)); bump(kind)
     }
     private fun bump(kind: Int) { val v = verNow.copyOf(); v[kind]++; verNow = v }
 
@@ -296,7 +320,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private var uGlow = 0; private var uTint = 0; private var uHaze = 0; private var uFog = 0
     private class GlMesh(val vbo: Int, val ibo: Int, val solidN: Int, val allN: Int, val int32: Boolean = false)
     private val meshes = HashMap<String, GlMesh?>()
-    private val instVbo = IntArray(KINDS); private val instVer = IntArray(KINDS) { -1 }; private val instN = IntArray(KINDS)
+    private val instVbo = IntArray(KINDS); private val instVer = IntArray(KINDS) { -1 }; private val instN = IntArray(KINDS); private val instFar = IntArray(KINDS); private val instMid = IntArray(KINDS)
     private val instLat = DoubleArray(KINDS); private val instLon = DoubleArray(KINDS)
     private var carVbo = 0
     private val carInst: java.nio.FloatBuffer = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -515,7 +539,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
                         if (instVbo[k] == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); instVbo[k] = ids[0] }
                         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, instVbo[k])
                         p.inst.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, p.n * 16, p.inst, GLES20.GL_DYNAMIC_DRAW)
-                        instN[k] = p.n; instLat[k] = p.lat; instLon[k] = p.lon; kSize[k] = p.k
+                        instN[k] = p.n; instFar[k] = p.far; instMid[k] = p.mid; instLat[k] = p.lat; instLon[k] = p.lon; kSize[k] = p.k
                     }
                 }
                 if (instN[k] == 0) continue
@@ -537,7 +561,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
                 GLES20.glUniformMatrix4fv(uMvp, 1, false, anchor(instLat[k], instLon[k]), 0)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, instVbo[k])
                 GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
-                drawMesh(m, instN[k])
+                drawMesh(m, if (mapZoom < 16.3) instFar[k] else if (mapZoom < 17.2) instMid[k] else instN[k])
             }
         }
         if (withCar && c != null && hasMe) {

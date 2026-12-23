@@ -73,12 +73,13 @@ internal object Furniture {
     }
 
     /**
-     * Traffic lights and speed cameras (about 3.5 m tall): kept big enough to see (about 30 to 60 dp tall) from zoom 14 to 18, so they
-     * don't shrink to nothing as you zoom out; closer in than that they grow with the map, but only gently past zoom 19.
+     * Traffic lights and speed cameras (about 3.7 m tall): a little over real size close in, so they're easy to see, and growing only
+     * gently as you zoom out. (They used to be kept 30 dp tall however far out you were: 27 m at zoom 16, so a city junction's five or
+     * six stood in a heap.) See also StreetModels' [StreetModels.spread], which leaves out most of a junction's lights further out.
      */
-    val SIGNAL_SIZE = arrayOf(14.0 to 24.0, 15.0 to 13.6, 16.0 to 7.7, 17.0 to 4.3, 18.0 to 3.2, 19.0 to 2.0, 20.0 to 1.4)
+    val SIGNAL_SIZE = arrayOf(14.0 to 5.0, 15.0 to 4.4, 16.0 to 3.6, 17.0 to 2.8, 18.0 to 2.2, 19.0 to 1.7, 20.0 to 1.3)
     /** Street lamps (about 7 m tall): the same idea, a little smaller as there are so many of them. */
-    val LAMP_SIZE = arrayOf(15.0 to 5.5, 16.0 to 3.8, 17.0 to 2.6, 18.0 to 1.7, 19.0 to 1.2, 20.0 to 1.0)
+    val LAMP_SIZE = arrayOf(15.0 to 2.4, 16.0 to 2.0, 17.0 to 1.7, 18.0 to 1.4, 19.0 to 1.15, 20.0 to 1.0)
 
     /** A point for a model, turned to [bearing] (degrees clockwise from north). */
     fun point(lat: Double, lon: Double, bearing: Double): Feature {
