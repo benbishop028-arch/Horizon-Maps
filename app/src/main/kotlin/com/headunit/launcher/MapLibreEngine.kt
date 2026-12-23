@@ -764,9 +764,9 @@ object MapLibreEngine {
                 // street names in spaced capitals, as on the Mapbox map
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
-                // (petrol stations and chargers from zoom 13, the rest still from 15: see MapExtras.poiFilter)
+                // (petrol stations and chargers from zoom 13, the rest closer in, the most useful first: see MapExtras.poiFilter)
                 "poi-r1" -> { l.put("minzoom", 13.0); MapExtras.restylePoi(l, dark) }
-                "poi-r7" -> { l.put("minzoom", 16.0); MapExtras.restylePoi(l, dark) }
+                "poi-r7" -> { l.put("minzoom", 18.0); MapExtras.restylePoi(l, dark) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
             // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads; then the roads on
@@ -1124,8 +1124,8 @@ object MapLibreEngine {
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                     // (house numbers and minor places only close in and not tilted far over: tilted, the distant tiles filled the screen
                     // with them; only switched when the state changes)
-                    val small = cp.tilt < 50.0
-                    val nums = small && cp.zoom >= 18.0
+                    val flat = cp.tilt < 50.0; val small = flat || cp.zoom >= 18.6
+                    val nums = flat && cp.zoom >= 18.0
                     if (small != smallOn || nums != numsOn) {
                         smallOn = small; numsOn = nums
                         map.style?.let { st ->

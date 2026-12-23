@@ -60,6 +60,31 @@ object MapExtras {
     /** The classes of place still shown on a route: somewhere to fill up, park, eat or sleep, and the well-known landmarks of a town. */
     private val QUIET_KEEP = listOf("fuel", "charging_station", "parking", "fast_food", "supermarket", "hospital", "railway", "airport", "ferry_terminal",
         "stadium", "museum", "castle", "attraction", "zoo", "theatre", "university", "lodging")
+    // How close in each kind of place shows. The map's data ranks places by how common their kind is, which in a city put bus stops and
+    // clinics first and supermarkets last; this is by what helps a driver. Everything not listed shows from zoom [CLOSE].
+    private const val CLOSE = 18
+    /** From zoom 15: groceries, stations and what a town is known for. */
+    private val FROM15 = listOf("grocery", "supermarket", "ferry_terminal", "airport", "stadium", "zoo", "castle")
+    /** From zoom 16. */
+    private val FROM16 = listOf("museum", "attraction")
+    /** From zoom 17: somewhere to eat, sleep or run an errand. */
+    private val FROM17 = listOf("fast_food", "restaurant", "cafe", "bar", "beer", "pub", "bakery", "lodging", "pharmacy", "park", "golf", "campsite",
+        "cinema", "theatre", "monument", "university", "toilets")
+    /** Street clutter, never shown. */
+    private val NEVER = listOf("gate", "lift_gate", "swing_gate", "sally_port", "cycle_barrier", "stile", "bollard", "bicycle_parking", "motorcycle_parking", "waste_basket", "recycling",
+        "telephone", "drinking_water", "entrance", "atm", "artwork", "post_box", "map", "board", "guidepost", "tactile_map", "tactile_model", "terminal")
+
+    /** The zoom a place shows from (car parks, petrol stations and chargers have their own: see [poiFilter]). */
+    private fun fromZoom(): JSONArray {
+        val cls = a("get", "class"); val sub = a("get", "subclass")
+        fun one(v: JSONArray, l: List<String>) = a("in", v, a("literal", JSONArray(l)))
+        return a("case",
+            a("any", one(cls, FROM15), one(sub, listOf("supermarket", "mall")), a("all", a("==", cls, "railway"), a("!=", sub, "tram_stop")),
+                a("all", a("==", cls, "hospital"), a("==", sub, "hospital")), a("all", a("==", cls, "attraction"), a("<", a("coalesce", a("get", "rank"), 99), 4))), 15,
+            one(cls, FROM16), 16,
+            a("any", one(cls, FROM17), one(sub, listOf("convenience", "post_office"))), 17, CLOSE)
+    }
+
     /** Each places layer's own filter (before [poiFilter] adds to it), for redoing it when the setting changes. */
     val poiBase = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
@@ -75,7 +100,7 @@ object MapExtras {
         val named = a("any", a("all", a("has", "name"), a("!", a("all", park, shut))), if (allFuel) fuel else false, if (allEv) ev else false)
         val z = a("zoom")
         val when0 = a("case", park, a(">=", z, if (allParks) 15 else 16),
-            fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), a(">=", z, 15))
+            fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), a(">=", z, fromZoom()))
         val rule = a("all", named, when0)
         if (few) rule.put(a("any", a("in", cls, a("literal", JSONArray(QUIET_KEEP))), fuel, ev, a("==", a("get", "subclass"), "supermarket")))
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
@@ -112,9 +137,18 @@ object MapExtras {
         val col = if (dark) a("match", kind, "fuel", "#FF8A7E", "charging_station", "#6BD48A", "parking", "#86B3FF", "grocery", "#A5D06C", "supermarket", "#A5D06C", byCat)
             else a("match", kind, "fuel", "#C62F22", "charging_station", "#1E7F3C", "parking", "#2563D0", "grocery", "#4C7A1C", "supermarket", "#4C7A1C", byCat)
         // (only places with a name, as Mapbox's, so unnamed spots don't crowd the map; car parks from zoom 16, and with Settings ›
-        // Car parks on, every car park, named or not, from zoom 15)
-        val f = l.opt("filter")
+        // Car parks on, every car park, named or not, from zoom 15). Two layers: what's worth showing before you're right on top of it, and
+        // the rest, which is left out while the map is tilted for driving
+        val rest = l.optString("id") == "poi-r7"
+        val own = a("any", a("==", cls, "parking"), a("==", cls, "fuel"))
+        val close = a("all", a("!", own), a("==", fromZoom(), CLOSE))
+        val f = a("all", a("match", a("geometry-type"), a("MultiPoint", "Point"), true, false), a("!", a("in", a("coalesce", a("get", "subclass"), ""), a("literal", JSONArray(NEVER)))),
+            if (rest) close else a("!", close))
         poiBase[l.optString("id")] = f
+        // (where two would overlap, the one that matters more to a driver stays)
+        // (and room round each, more the further out you are, so a city centre isn't wall to wall icons)
+        lay.put("icon-padding", a("interpolate", a("linear"), a("zoom"), 13, 4, 15, 26, 17, 16, 19, 3))
+        lay.put("symbol-sort-key", a("+", a("case", a("==", cls, "fuel"), 0, a("==", cls, "parking"), 1550, a("*", 100, fromZoom())), a("min", 99, a("coalesce", a("get", "rank"), 99))))
         l.put("filter", poiFilter(f, parkingAll, fuelAll, evAll))
         val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
         paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)

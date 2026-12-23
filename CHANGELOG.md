@@ -82,6 +82,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Buildings and shadows by day: buildings are a warm off-white, each a little different from its neighbours, and shadows on the ground are a soft blue-grey instead of black
 - Darker nights: the ground, roads and buildings are darker at night, and moonlit roofs still stand out in a soft grey-blue
 - Softer moonlight: moonlight at night is half as strong, which is the new 100% in Settings › 3D & light. A strength you had set yourself keeps looking the same
+- Calmer map in cities: petrol stations, chargers, car parks, supermarkets, stations and sights come first, cafés and restaurants closer in, and bus stops, clinics and offices only right up close, with more room between the icons
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
