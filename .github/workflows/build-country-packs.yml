@@ -17,6 +17,9 @@
 # Smaller areas cut out of a bigger extract (Geofabrik has none of their own) are typed as cut/<name>: cut/singapore, cut/brunei.
 # They become pack-singapore and pack-brunei. To add another, add a line for it in each "Download the OpenStreetMap extract" step.
 # Up to 320 areas can go in one run. Every area is built as three jobs side by side (routing, map, search lists), so even big countries stay under GitHub's 6-hour limit.
+#
+# It also runs by itself every Tuesday night, from 19 January 2027: about 34 areas a week, the oldest first, so each one is redone about every
+# three months (.github/scripts/oldest_packs.py picks them). One that fails is picked again the week after.
 name: Build country packs
 on:
   workflow_dispatch:
@@ -30,6 +33,8 @@ on:
         type: choice
         options: ["full", "extras only", "map only"]
         default: "full"
+  schedule:
+    - cron: "41 0 * * 2"
 permissions:
   contents: write
 jobs:
@@ -43,13 +48,27 @@ jobs:
       a4: ${{ steps.plan.outputs.a4 }}
       parts: ${{ steps.plan.outputs.parts }}
     steps:
+      - name: Fetch the app's list of areas
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts
+            app/src/main/kotlin/com/headunit/launcher/PackRegions.kt
+          sparse-checkout-cone-mode: false
       - name: Work out the release names and create the releases
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           REGIONS: ${{ inputs.regions }}
+          EVENT: ${{ github.event_name }}
           MODE: ${{ inputs.mode }}
         run: |
+          if [ "$EVENT" = schedule ]; then
+            # (not before the app version that updates big maps safely has been out for a while)
+            if [ "$(date -u +%Y%m%d)" -lt 20270119 ]; then REGIONS=""
+            else REGIONS=$(python3 -I .github/scripts/oldest_packs.py app/src/main/kotlin/com/headunit/launcher/PackRegions.kt "${{ github.repository }}"); fi
+          fi
+          export REGIONS
           python3 - <<'PY' > areas.json
           import json, os
           out = []
@@ -58,6 +77,9 @@ jobs:
               if not p: continue
               if p.endswith("-latest.osm.pbf"): p = p[:-len("-latest.osm.pbf")]
               p = p.replace("https://download.geofabrik.de/", "")
+              # England & Wales: built from those two extracts together
+              if p.lower() == "ew" and os.environ.get("MODE") != "extras only":
+                  out.append({"path": "europe/united-kingdom/ew", "tag": "pack-ew"}); continue
               # the UK packs from HeadUnitOrbis: their extras are built from the Great Britain extract
               if p.lower() in ("ew", "gb"):
                   out.append({"path": "europe/great-britain", "tag": "pack-" + p.lower()}); continue
@@ -174,18 +196,27 @@ jobs:
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
           esac
-          ok=""
-          for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
-            for try in 1 2 3 4 5 6; do
-              echo "Downloading $U (try $try)"
-              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/region.osm.pbf "$U" \
-                 && [ "$(stat -c%s data/region.osm.pbf)" -gt 10000 ]; then ok=1; break; fi
-              rm -f data/region.osm.pbf
-              sleep $(( 60 * try ))
+          fetch() {   # area, file
+            for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
+              for try in 1 2 3 4 5 6; do
+                echo "Downloading $U (try $try)"
+                if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o "$2" "$U" \
+                   && [ "$(stat -c%s "$2")" -gt 10000 ]; then return 0; fi
+                rm -f "$2"
+                sleep $(( 60 * try ))
+              done
             done
-            [ -n "$ok" ] && break
-          done
-          [ -n "$ok" ] || { echo "Couldn't download $P from Geofabrik or the mirror - check the path on download.geofabrik.de"; exit 1; }
+            echo "Couldn't download $1 from Geofabrik or the mirror - check the path on download.geofabrik.de"; return 1
+          }
+          if [ "$P" = "europe/united-kingdom/ew" ]; then
+            fetch europe/united-kingdom/england data/e.osm.pbf || exit 1
+            fetch europe/united-kingdom/wales data/w.osm.pbf || exit 1
+            osmium merge data/e.osm.pbf data/w.osm.pbf -o data/ew.osm.pbf --overwrite
+            rm -f data/e.osm.pbf data/w.osm.pbf
+            # (merged files don't say where they are, and the map builder needs to know)
+            osmium extract -b "-6.6,49.8,1.9,55.9" --set-bounds --strategy=complete_ways data/ew.osm.pbf -o data/region.osm.pbf --overwrite
+            rm -f data/ew.osm.pbf
+          else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
             osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
@@ -667,6 +698,16 @@ jobs:
           # (in "extras only" mode just the speed limit and camera files are here: the rest of the release is left as it is)
           ls -l $FILES
           gh release upload "${{ matrix.area.tag }}" $FILES --repo "${{ github.repository }}" --clobber
+          # what's left of the last build when a file is now in fewer parts, or no longer in parts (or the other way round): the app
+          # would join an old part to the new ones
+          gh release view "${{ matrix.area.tag }}" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' > on.txt
+          for big in tiles.tar map.pmtiles addresses.tsv places.tsv names.idx; do
+            ls data | grep -E "^$big(\.part[0-9]+)?$" > new.txt || continue
+            grep -E "^$big(\.part[0-9]+)?$" on.txt | grep -vxFf new.txt | while read -r old; do
+              echo "Removing $old, from the last build"
+              gh release delete-asset "${{ matrix.area.tag }}" "$old" --repo "${{ github.repository }}" -y
+            done || true
+          done
           echo "Download address: https://github.com/${{ github.repository }}/releases/download/${{ matrix.area.tag }}"
 
   build2:
@@ -707,18 +748,27 @@ jobs:
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
           esac
-          ok=""
-          for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
-            for try in 1 2 3 4 5 6; do
-              echo "Downloading $U (try $try)"
-              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/region.osm.pbf "$U" \
-                 && [ "$(stat -c%s data/region.osm.pbf)" -gt 10000 ]; then ok=1; break; fi
-              rm -f data/region.osm.pbf
-              sleep $(( 60 * try ))
+          fetch() {   # area, file
+            for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
+              for try in 1 2 3 4 5 6; do
+                echo "Downloading $U (try $try)"
+                if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o "$2" "$U" \
+                   && [ "$(stat -c%s "$2")" -gt 10000 ]; then return 0; fi
+                rm -f "$2"
+                sleep $(( 60 * try ))
+              done
             done
-            [ -n "$ok" ] && break
-          done
-          [ -n "$ok" ] || { echo "Couldn't download $P from Geofabrik or the mirror - check the path on download.geofabrik.de"; exit 1; }
+            echo "Couldn't download $1 from Geofabrik or the mirror - check the path on download.geofabrik.de"; return 1
+          }
+          if [ "$P" = "europe/united-kingdom/ew" ]; then
+            fetch europe/united-kingdom/england data/e.osm.pbf || exit 1
+            fetch europe/united-kingdom/wales data/w.osm.pbf || exit 1
+            osmium merge data/e.osm.pbf data/w.osm.pbf -o data/ew.osm.pbf --overwrite
+            rm -f data/e.osm.pbf data/w.osm.pbf
+            # (merged files don't say where they are, and the map builder needs to know)
+            osmium extract -b "-6.6,49.8,1.9,55.9" --set-bounds --strategy=complete_ways data/ew.osm.pbf -o data/region.osm.pbf --overwrite
+            rm -f data/ew.osm.pbf
+          else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
             osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
@@ -1200,6 +1250,16 @@ jobs:
           # (in "extras only" mode just the speed limit and camera files are here: the rest of the release is left as it is)
           ls -l $FILES
           gh release upload "${{ matrix.area.tag }}" $FILES --repo "${{ github.repository }}" --clobber
+          # what's left of the last build when a file is now in fewer parts, or no longer in parts (or the other way round): the app
+          # would join an old part to the new ones
+          gh release view "${{ matrix.area.tag }}" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' > on.txt
+          for big in tiles.tar map.pmtiles addresses.tsv places.tsv names.idx; do
+            ls data | grep -E "^$big(\.part[0-9]+)?$" > new.txt || continue
+            grep -E "^$big(\.part[0-9]+)?$" on.txt | grep -vxFf new.txt | while read -r old; do
+              echo "Removing $old, from the last build"
+              gh release delete-asset "${{ matrix.area.tag }}" "$old" --repo "${{ github.repository }}" -y
+            done || true
+          done
           echo "Download address: https://github.com/${{ github.repository }}/releases/download/${{ matrix.area.tag }}"
 
   build3:
@@ -1240,18 +1300,27 @@ jobs:
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
           esac
-          ok=""
-          for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
-            for try in 1 2 3 4 5 6; do
-              echo "Downloading $U (try $try)"
-              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/region.osm.pbf "$U" \
-                 && [ "$(stat -c%s data/region.osm.pbf)" -gt 10000 ]; then ok=1; break; fi
-              rm -f data/region.osm.pbf
-              sleep $(( 60 * try ))
+          fetch() {   # area, file
+            for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
+              for try in 1 2 3 4 5 6; do
+                echo "Downloading $U (try $try)"
+                if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o "$2" "$U" \
+                   && [ "$(stat -c%s "$2")" -gt 10000 ]; then return 0; fi
+                rm -f "$2"
+                sleep $(( 60 * try ))
+              done
             done
-            [ -n "$ok" ] && break
-          done
-          [ -n "$ok" ] || { echo "Couldn't download $P from Geofabrik or the mirror - check the path on download.geofabrik.de"; exit 1; }
+            echo "Couldn't download $1 from Geofabrik or the mirror - check the path on download.geofabrik.de"; return 1
+          }
+          if [ "$P" = "europe/united-kingdom/ew" ]; then
+            fetch europe/united-kingdom/england data/e.osm.pbf || exit 1
+            fetch europe/united-kingdom/wales data/w.osm.pbf || exit 1
+            osmium merge data/e.osm.pbf data/w.osm.pbf -o data/ew.osm.pbf --overwrite
+            rm -f data/e.osm.pbf data/w.osm.pbf
+            # (merged files don't say where they are, and the map builder needs to know)
+            osmium extract -b "-6.6,49.8,1.9,55.9" --set-bounds --strategy=complete_ways data/ew.osm.pbf -o data/region.osm.pbf --overwrite
+            rm -f data/ew.osm.pbf
+          else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
             osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
@@ -1733,6 +1802,16 @@ jobs:
           # (in "extras only" mode just the speed limit and camera files are here: the rest of the release is left as it is)
           ls -l $FILES
           gh release upload "${{ matrix.area.tag }}" $FILES --repo "${{ github.repository }}" --clobber
+          # what's left of the last build when a file is now in fewer parts, or no longer in parts (or the other way round): the app
+          # would join an old part to the new ones
+          gh release view "${{ matrix.area.tag }}" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' > on.txt
+          for big in tiles.tar map.pmtiles addresses.tsv places.tsv names.idx; do
+            ls data | grep -E "^$big(\.part[0-9]+)?$" > new.txt || continue
+            grep -E "^$big(\.part[0-9]+)?$" on.txt | grep -vxFf new.txt | while read -r old; do
+              echo "Removing $old, from the last build"
+              gh release delete-asset "${{ matrix.area.tag }}" "$old" --repo "${{ github.repository }}" -y
+            done || true
+          done
           echo "Download address: https://github.com/${{ github.repository }}/releases/download/${{ matrix.area.tag }}"
 
   build4:
@@ -1773,18 +1852,27 @@ jobs:
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
           esac
-          ok=""
-          for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
-            for try in 1 2 3 4 5 6; do
-              echo "Downloading $U (try $try)"
-              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o data/region.osm.pbf "$U" \
-                 && [ "$(stat -c%s data/region.osm.pbf)" -gt 10000 ]; then ok=1; break; fi
-              rm -f data/region.osm.pbf
-              sleep $(( 60 * try ))
+          fetch() {   # area, file
+            for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
+              for try in 1 2 3 4 5 6; do
+                echo "Downloading $U (try $try)"
+                if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-pack-builder" -o "$2" "$U" \
+                   && [ "$(stat -c%s "$2")" -gt 10000 ]; then return 0; fi
+                rm -f "$2"
+                sleep $(( 60 * try ))
+              done
             done
-            [ -n "$ok" ] && break
-          done
-          [ -n "$ok" ] || { echo "Couldn't download $P from Geofabrik or the mirror - check the path on download.geofabrik.de"; exit 1; }
+            echo "Couldn't download $1 from Geofabrik or the mirror - check the path on download.geofabrik.de"; return 1
+          }
+          if [ "$P" = "europe/united-kingdom/ew" ]; then
+            fetch europe/united-kingdom/england data/e.osm.pbf || exit 1
+            fetch europe/united-kingdom/wales data/w.osm.pbf || exit 1
+            osmium merge data/e.osm.pbf data/w.osm.pbf -o data/ew.osm.pbf --overwrite
+            rm -f data/e.osm.pbf data/w.osm.pbf
+            # (merged files don't say where they are, and the map builder needs to know)
+            osmium extract -b "-6.6,49.8,1.9,55.9" --set-bounds --strategy=complete_ways data/ew.osm.pbf -o data/region.osm.pbf --overwrite
+            rm -f data/ew.osm.pbf
+          else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
             osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
@@ -2266,4 +2354,14 @@ jobs:
           # (in "extras only" mode just the speed limit and camera files are here: the rest of the release is left as it is)
           ls -l $FILES
           gh release upload "${{ matrix.area.tag }}" $FILES --repo "${{ github.repository }}" --clobber
+          # what's left of the last build when a file is now in fewer parts, or no longer in parts (or the other way round): the app
+          # would join an old part to the new ones
+          gh release view "${{ matrix.area.tag }}" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' > on.txt
+          for big in tiles.tar map.pmtiles addresses.tsv places.tsv names.idx; do
+            ls data | grep -E "^$big(\.part[0-9]+)?$" > new.txt || continue
+            grep -E "^$big(\.part[0-9]+)?$" on.txt | grep -vxFf new.txt | while read -r old; do
+              echo "Removing $old, from the last build"
+              gh release delete-asset "${{ matrix.area.tag }}" "$old" --repo "${{ github.repository }}" -y
+            done || true
+          done
           echo "Download address: https://github.com/${{ github.repository }}/releases/download/${{ matrix.area.tag }}"

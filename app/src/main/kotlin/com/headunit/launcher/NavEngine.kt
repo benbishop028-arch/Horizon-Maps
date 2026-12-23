@@ -1082,6 +1082,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 toast(L.t("Offline pack ready"), 3000)
             } catch (e: Throwable) {
                 packStatus = L.t("Download failed. Tap Download again to carry on.")
+                prefs.put(DATA_WAIT, (System.currentTimeMillis() + 12 * 3_600_000L).toString())
             } finally {
                 packBusy = false; packDownloading = null; packRev++; restyle()
                 PackDownloadService.stop(ctx)
@@ -2518,8 +2519,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun autoDataNow(): Boolean {
         val mode = prefs.s(PreferenceKeys.DATA_AUTO, "wifi")
         if (mode == "off" || route != null || (fix?.speed ?: 0.0) > 3.0) return false
-        return mode == "always" || onWifi()
+        // (a phone's hotspot is Wi-Fi too, but it's mobile data that's paid for: there it's offered instead. After a download that failed,
+        // it waits half a day, or a big map that stops half-way would be started again every half hour)
+        if (System.currentTimeMillis() < (prefs.s(DATA_WAIT, "0").toLongOrNull() ?: 0L)) return false
+        return mode == "always" || (onWifi() && RoadPieces.unmetered(ctx))
     }
+
+    /** Room to update [id] by itself: the new roads arrive (in parts, then joined) before the old ones go. */
+    private fun roomToUpdate(id: String): Boolean = try {
+        val d = OfflineRouter.packDir(ctx, id)
+        d.usableSpace > 2 * maxOf(java.io.File(d, "tiles.tar").length(), java.io.File(d, "map.pmtiles").length()) * 11 / 10 + 500_000_000L
+    } catch (e: Exception) { false }
 
     fun checkDataUpdates() {
         // (the phone or head unit does this; the car screen, the same app, doesn't do it twice)
@@ -2531,12 +2541,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val snoozed = (prefs.s(PreferenceKeys.DATASNOOZE, "0").toLongOrNull() ?: 0L) > System.currentTimeMillis()
         if (snoozed && !auto) return
         scope.launch {
-            val found = withContext(Dispatchers.IO) {
-                OfflineRouter.installedIds(ctx).filter { PackRegions.newerOnline(PackRegions.byId(it), OfflineRouter.packDir(ctx, it)) == true }
+            val (found, room) = withContext(Dispatchers.IO) {
+                val l = OfflineRouter.installedIds(ctx).filter { PackRegions.newerOnline(PackRegions.byId(it), OfflineRouter.packDir(ctx, it)) == true }
+                l to l.all { roomToUpdate(it) }
             }
             // updated by itself: the first now, the others one after another as each finishes (as Update does)
-            if (found.isNotEmpty() && autoDataNow() && !packBusy) { autoPending = found.drop(1); dataUpdates = emptyList(); updateData(found.first()) }
-            else dataUpdates = found
+            if (found.isNotEmpty() && room && autoDataNow() && !packBusy) { autoPending = found.drop(1); dataUpdates = emptyList(); updateData(found.first()) }
+            else if (!snoozed) dataUpdates = found
             // UK pump prices (with your Fuel Finder details): only what's changed since last time, so a small download. On the same
             // Wi-Fi / mobile data setting as the rest, but while driving too, as prices are what you want on the way (ricres77, #428)
             val dataMode = prefs.s(PreferenceKeys.DATA_AUTO, "wifi")
@@ -2551,6 +2562,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
     /** Areas still to update by themselves after the one downloading now. */
     private var autoPending: List<String> = emptyList()
+    private val DATA_WAIT = "dataautowait"
 
     /** Updates the first area with newer data (the others follow, one at a time, as each finishes). */
     fun updateData(id: String) {

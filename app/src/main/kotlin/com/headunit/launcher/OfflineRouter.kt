@@ -168,11 +168,15 @@ object OfflineRouter {
         if (c.responseCode !in 200..299) { c.disconnect(); return false }
         val total = c.contentLengthLong
         val dst = File(d, name)
+        // (every part but the last is the same size in every build, so one left from an interrupted download counts only if it's from this build)
+        val part = PART.containsMatchIn(name); val published = c.lastModified
+        if (part) partDate = published
         // already here (same size): kept, and marked as checked now, so the "new map data" check doesn't keep offering it
-        if (total > 0 && dst.exists() && dst.length() == total) { c.disconnect(); dst.setLastModified(System.currentTimeMillis()); progress(L.t("Already have {0}", name)); return true }
+        if (total > 0 && dst.exists() && dst.length() == total && (!part || published in 1L..dst.lastModified())) { c.disconnect(); dst.setLastModified(System.currentTimeMillis()); progress(L.t("Already have {0}", name)); return true }
         progress(L.t("Downloading {0}…", name))
         val tmp = File(d, "$name.part")
-        c.inputStream.use { i ->
+        // (one that stops half-way starts again next time, so what's here of it is only taking up space)
+        try { c.inputStream.use { i ->
             tmp.outputStream().use { o ->
                 val buf = ByteArray(64 * 1024)
                 var done = 0L; var lastMb = -1L
@@ -184,11 +188,17 @@ object OfflineRouter {
                     if (mb != lastMb) { lastMb = mb; progress(if (total > 0) L.t("Downloading {0}… {1} MB of {2} MB", name, done / 1_048_576, total / 1_048_576) else L.t("Downloading {0}… {1} MB", name, done / 1_048_576)) }
                 }
             }
-        }
+        } } catch (e: Exception) { tmp.delete(); throw e }
         dst.delete()
         if (!tmp.renameTo(dst)) throw java.io.IOException("$name: could not be saved")
         return true
     }
+
+    private val PART = Regex("\\.part[0-9]+$")
+    /** When the part [fetch] last asked for was published (0: the server didn't say). Downloads run one at a time. */
+    @Volatile private var partDate = 0L
+
+    internal fun sameBuild(a: Long, b: Long) = a <= 0L || b <= 0L || kotlin.math.abs(a - b) < 6 * 3_600_000L
 
     /** A file that is either whole on the server or (when too big for one release file) in parts name.part00, .part01 … that are joined here. */
     private fun fetchJoined(d: File, base: String, name: String, progress: (String) -> Unit): Boolean {
@@ -208,8 +218,16 @@ object OfflineRouter {
             }
             if (k > 0 && sum == have.length()) { have.setLastModified(System.currentTimeMillis()); progress(L.t("Already have {0}", name)); return true }
         }
-        var n = 0
-        while (fetch(d, base, "$name.part%02d".format(n), progress)) n++
+        var n = 0; var first = 0L
+        while (fetch(d, base, "$name.part%02d".format(n), progress)) {
+            // parts are published within minutes of each other: far apart, a new build is just going up, and joining them would break the map
+            if (n == 0) first = partDate
+            else if (!sameBuild(first, partDate)) {
+                for (i in 0..n) File(d, "$name.part%02d".format(i)).delete()
+                throw java.io.IOException("$name: a newer build is being published")
+            }
+            n++
+        }
         if (n == 0) return false
         progress(L.t("Joining {0}…", name))
         val joined = File(d, "$name.joining")

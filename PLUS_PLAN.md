@@ -28,9 +28,13 @@ Plus keeps its TomTom features until our own replacements have proved themselves
       - Mockups first (the button, the "sharing" sign and the web page). The privacy policy and Play's Data safety form must cover it
 - [ ] **4. Commute alerts.** "The M27 is slow, leave 12 minutes early", before a usual trip. Needs Horizon traffic to be proven first.
       The app has "Leave by" reminders to build on. Usual trips are worked out on the phone and stay there.
-- [ ] **7. Offline maps that update themselves.** The app side is already there and free (Settings > Offline maps > Update automatically, Wi-Fi by
-      default). What's missing is new maps to fetch: the areas are only rebuilt when the owner starts it. To do: rebuild areas on a schedule,
-      a few at a time. A country can be several GB, so every two or three months may suit people better than monthly.
+- [ ] **7. Offline maps that update themselves.** The app side was already there and free (Settings > Offline maps > Update automatically).
+      What was missing is new maps to fetch.
+      - [x] "Build country packs" runs by itself every Tuesday night from 19 January 2027: about 34 of the 435 areas a week, oldest first, so
+            each is redone about every three months. The app now waits for a build to finish going up, never mixes two, and asks on a hotspot
+      - [ ] Publish an app version with those changes before 19 January (or move the date in the workflow)
+      - [ ] England & Wales: the owner runs "Build country packs" for `ew`, mode full. Once it's built, point the app at it
+            (PackRegions.kt, `url`: today it still downloads from the old HeadUnitOrbis repository)
 - [ ] **8. Extra looks.** New 3D cars for the arrow, and extra themes. Mockups first. Models must allow use in a paid app. Everything there now stays free.
 
 **Order:** 7 (small), 3 (needs nothing else), 1 (once the feeds are found), 8, then 4 once traffic is proven.
