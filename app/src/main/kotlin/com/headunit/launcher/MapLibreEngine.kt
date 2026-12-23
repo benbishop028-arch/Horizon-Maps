@@ -159,15 +159,16 @@ object MapLibreEngine {
         return Pair(lat, lon)
     }
 
-    /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
-    private val DAY_BUILDING = arrayOf("#E9E6E2", "#E7E4E0", "#E5E2DE", "#E2DFDB")
+    /** Day colours of the 3D buildings: a warm cream, measured from Mapbox's own picture of its Standard map (greyer ones looked drab). */
+    private val DAY_BUILDING = arrayOf("#F3EBE1", "#F1E9DF", "#EFE7DD", "#ECE4DA")
     // night: Mapbox's night buildings are a light grey slate (walls about #585C6E on screen), lighter and less purple than ours were,
     // getting lighter with height (these are before the light's shading, which darkens them by about a fifth)
     // (a cool moonlit blue-grey: with more red they looked purple)
     // (measured from Mapbox's night map, the same streets side by side: moonlit, roofs a light blue-grey about twice as bright as the
     // ground, the walls between; a dark slate made them vanish into the ground, the bright blue before that was too blue)
     // (then a little darker and bluer, with the roofs made lighter in the shader: the walls had come out as light as Mapbox's roofs)
-    private val NIGHT_BUILDING = arrayOf("#4F5667", "#52596A", "#565D6E", "#5B6273")
+    // (then the ground and the buildings darker together: both were too bright for a dark car, and the roofs keep their lead over the ground)
+    private val NIGHT_BUILDING = arrayOf("#3E4453", "#414756", "#454B5A", "#4A505F")
     // (dusk keeps the colours it had before the bluer night ones: with those its roofs came out darker)
     // (then measured against Mapbox's dusk: a lighter, greyer mauve with a warm rose in it, not blue-grey)
     private val DUSK_BUILDING = arrayOf("#625F72", "#686578", "#6F6C7F", "#777487")
@@ -192,8 +193,8 @@ object MapLibreEngine {
         val roles = OsmStyle.roles(dark, dusk).toMutableMap()
         roles["buildings"] = (roles["buildings"] ?: emptyList()) + buildingSet(dark, dusk).toList()
         // (the water and park colours withScenery puts in place of the palette's)
-        roles["water"] = (roles["water"] ?: emptyList()) + listOf("#1E3455", "#9CCCF0")
-        roles["green"] = (roles["green"] ?: emptyList()) + listOf("#3B4C46", "#3F524C", "#394A44", "#3C4F49", "#B2DDA8")
+        roles["water"] = (roles["water"] ?: emptyList()) + listOf("#1E3455", "#182B49", "#9CCCF0")
+        roles["green"] = (roles["green"] ?: emptyList()) + listOf("#3B4C46", "#304039", "#394A44", "#2D3D37", "#B2DDA8")
         val over = HashMap<String, String>()
         for ((role, hexes) in roles) { val to = want[role] ?: continue; for (h in hexes) over[h.uppercase()] = to }
         val key = listOf(id, tint, str, dark, dusk, want.toSortedMap().toString()).joinToString("|")
@@ -235,7 +236,7 @@ object MapLibreEngine {
     }
 
     private fun buildingSet(dark: Boolean, dusk: Boolean) = if (!dark) DAY_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
-    fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
+    fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else "#E5E2DE"
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
     // the main layer and the shading skip those blocks). Only the landmarks near the map are in the filters, and they
@@ -717,7 +718,8 @@ object MapLibreEngine {
             }
             // (Mapbox's night ground, measured: a slate a touch lighter than ours, with lighter, greyer streets)
             if (dark && !dusk) l.optJSONObject("paint")?.let { pt ->
-                val night = mapOf("#232A3A" to "#2E3446", "#242B3B" to "#2F3548", "#4B5163" to "#585E6E", "#3A3F4E" to "#424757", "#575D70" to "#646A7A", "#40455A" to "#4A4F61")
+                // (then darker: that ground was measured from a map seen by day, and glared in a dark car)
+                val night = mapOf("#232A3A" to "#222737", "#242B3B" to "#232838", "#4B5163" to "#4B5162", "#3A3F4E" to "#363B4A", "#575D70" to "#585E70", "#40455A" to "#3D4254")
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) night[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's dusk ground, measured: a lighter, greyer slate than ours)
@@ -726,14 +728,14 @@ object MapLibreEngine {
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) ev[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's water at night is a deep navy)
-            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", tc("#1E3455"))
+            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", tc(if (dusk) "#1E3455" else "#182B49"))
             // (rivers' and streams' lines the same colour as the water, so no lighter line runs up the middle of a river)
-            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", tc("#1E3455"))
+            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", tc(if (dusk) "#1E3455" else "#182B49"))
             // (Mapbox's night greens, measured: parks, grass and woods all one soft grey-green)
             if (dark) when (l.optString("id")) {
                 // (measured again: a little lighter and greener than they were)
-                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#3B4C46" else "#3F524C"))
-                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#394A44" else "#3C4F49"))
+                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#3B4C46" else "#304039"))
+                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#394A44" else "#2D3D37"))
             }
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", tc("#9CCCF0"))

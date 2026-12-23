@@ -53,7 +53,7 @@ object MapLight {
     // (then so faint, to match Mapbox's night, that turning it on or off couldn't be seen: 5% brighter walls and the same shadows. Now the
     // sides facing the moon are clearly lit and the others darker, buildings cast shadows you can see, and the ground and sky take a
     // little of its blue)
-    private val moonLook = look(1f, floatArrayOf(1.30f, 1.40f, 1.58f), floatArrayOf(0.62f, 0.67f, 0.79f), 58f, 215f, c(0x4A5068), c(0x121B38), 1f, c(0x7C96D8), 0.075f, 0f, 0.42f)
+    private val moonLook = look(1f, floatArrayOf(1.30f, 1.40f, 1.58f), floatArrayOf(0.62f, 0.67f, 0.79f), 58f, 215f, c(0x4A5068), c(0x121B38), 1f, c(0x7C96D8), 0.055f, 0f, 0.42f)
 
     /** The look for [mode] (one of DAY, DAWN, DUSK, NIGHT); [moon]: Moonlight at night is on. A new list each time. */
     fun look(mode: String, moon: Boolean): FloatArray = when (mode) {

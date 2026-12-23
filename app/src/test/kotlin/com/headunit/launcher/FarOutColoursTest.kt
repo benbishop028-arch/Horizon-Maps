@@ -19,7 +19,7 @@ class FarOutColoursTest {
             fun stops(id: String, key: String): JSONArray = (0 until ls.length()).map { ls.getJSONObject(it) }.first { it.getString("id") == id }.getJSONObject("paint").getJSONArray(key)
             val land = stops("background", "background-color"); val sea = stops("water", "fill-color")
             assertTrue("far out", contrast(land.getString(4), sea.getString(4)) > 2.0)
-            assertEquals("#1E3455", sea.getString(6))
+            assertEquals(if (dusk) "#1E3455" else "#182B49", sea.getString(6))
         }
     }
 

@@ -1413,8 +1413,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             float lb = dot(c, vec3(0.2126, 0.7152, 0.0722)); float lp = max(dot(pc, vec3(0.2126, 0.7152, 0.0722)), 0.01);
             c = mix(c, clamp(pc * (mix(lp, lb, 0.6) / lp), 0.0, 1.0), mix(0.8, 0.6, u_night));
           }
-          // (each building a shade lighter or darker, so a street isn't one flat colour: up to about 6% either way by day, less at night)
-          c *= 1.0 + ((tv - idx * 16.0) / 15.0 - 0.5) * mix(0.13, 0.08, u_night);
+          // (each building a shade lighter or darker, so a street isn't one flat colour)
+          // (by day from a slightly deeper sand to a slightly lighter cream, never towards grey)
+          float own = (tv - idx * 16.0) / 15.0;
+          c *= mix(mix(vec3(0.935, 0.920, 0.895), vec3(1.02), own), vec3(1.0 + (own - 0.5) * 0.12), u_night);
           // (for its windows: the wall's direction, the building's height, and how many of its windows are lit, its own share)
           v_win = vec4(a_nrm.xy, h, pow(fract(sin(tv * 12.9898 + floor(h) * 0.731) * 43758.5453), 1.3));
           float I = mix(0.1, 0.4, u_night);
