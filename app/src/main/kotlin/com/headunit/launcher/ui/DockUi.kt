@@ -282,14 +282,14 @@ internal fun DockSpeed(engine: NavEngine) {
         // (as wide as three figures always, so the capsule doesn't change size as you speed up)
         if (show) Column(Modifier.widthIn(min = if (swap) 34.dp else 48.dp).padding(start = if (lim == null) 13.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(num, color = col, fontSize = if (swap) 21.sp else 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 22.sp else 32.sp)
-            Text(unit, color = c.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 13.sp)
+            Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
         }
     } else Column(Modifier.width(maxOf(if (swap) 96.dp else 80.dp, (if (swap) 82.dp else 66.dp) * sk + 14.dp)).dockCapsule().padding(start = 7.dp, end = 7.dp, top = if (lim != null) 7.dp else 16.dp, bottom = if (show) 16.dp else 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (lim != null) SpeedLimitSign(engine, (if (swap) 82.dp else 66.dp) * sk)
         if (show) Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(num, color = col, fontSize = if (swap) 23.sp else if (num.length >= 3) 30.sp else 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 24.sp else 38.sp)
-            Text(unit, color = c.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 13.sp)
+            Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
         }
     }
 }
@@ -308,7 +308,7 @@ internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: I
                 else { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = big * 0.56f, fontWeight = FontWeight.Bold)); append(m.value); pop() }
         } }
         Text(left, color = delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp)
-        Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp,
+        Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 14.sp,
             fontWeight = if (delayMin >= 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false)
     }
     Column {
@@ -355,7 +355,7 @@ internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boole
                 AlertSign(a, 38.dp * (if (car && a.kind == "limit") engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f), onStrip = true)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(a.text, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
-                    if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (a.voteId.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF121922))) { VoteButtons(a.voteId, car) { id, still -> engine.voteShared(id, still) } }
@@ -428,7 +428,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
                 }
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(n.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())) + (if (n.extra.isNotBlank()) " · " + n.extra else ""), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())) + (if (n.extra.isNotBlank()) " · " + n.extra else ""), color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 DockGo { engine.parkAt(n) }
                 Box(Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).clickable { engine.parkingNear = emptyList() }, contentAlignment = Alignment.Center) {

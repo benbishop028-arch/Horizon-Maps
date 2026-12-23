@@ -93,13 +93,13 @@ fun dockVw(c: Vw): Vw =
     if (c.dark) c.copy(
         bg = Color(0xFF0D0F14), panel = Color(0xFF14161D),
         surface = Color(0xFF14161D), surface2 = Color(0xFF252933), tile = Color(0xFF252933),
-        text = Color(0xFFFFFFFF), sub = Color(0xFFAAB1C0), accent = Color(0xFF3D77F8), line = Color(0x1CFFFFFF),
-        onBg = Color(0xFFFFFFFF), onBgSub = Color(0xFFAAB1C0),
+        text = Color(0xFFFFFFFF), sub = Color(0xFFBCC3D1), accent = Color(0xFF3D77F8), line = Color(0x1CFFFFFF),
+        onBg = Color(0xFFFFFFFF), onBgSub = Color(0xFFBCC3D1),
     ) else c.copy(
         bg = Color(0xFFF3F5F9), panel = Color(0xFFFFFFFF),
         surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEEF1F6), tile = Color(0xFFEEF1F6),
-        text = Color(0xFF12151C), sub = Color(0xFF5A6273), accent = Color(0xFF2F6BF6), line = Color(0x1A000000),
-        onBg = Color(0xFF12151C), onBgSub = Color(0xFF5A6273),
+        text = Color(0xFF12151C), sub = Color(0xFF4C5464), accent = Color(0xFF2F6BF6), line = Color(0x1A000000),
+        onBg = Color(0xFF12151C), onBgSub = Color(0xFF4C5464),
     )
 
 /**

@@ -72,6 +72,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Calmer map on a route: bus stops, offices and small shops are hidden while you follow a route; petrol stations, chargers, car parks, fast food, supermarkets, hotels and well-known places stay
 - Place icons in the buttons' colours: petrol stations red, chargers green (with their own charger icon), food orange, groceries light green and car parks blue, so they're easy to tell apart, day and night
 - Smoother route line: bends, junctions and roundabouts are drawn as curves instead of sharp corners
+- Small text easier to read: addresses, traffic delays and other small grey writing are a little bigger and brighter in the Horizon theme
+- Simpler Map options: the report buttons there are gone, as the orange Report button has them all
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -115,6 +117,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Moonlit roofs no longer glare: a high moon made roofs up to half as bright again as they should be; the moonlight still moves across the sky with the real moon
 - Sharp left and right turn arrows are clear again: the arrowhead no longer runs into its own stem, on the turn card, in notifications, on Android Auto and in the lane arrows; U-turn lanes now show a proper U-turn
 - Avoid tolls only in: choosing countries to avoid tolls in now works with online routes
+- Re-centre button: on a wide screen it no longer covers the end of your saved places
+- Arrival card: the speed and your saved places no longer show faintly through it
 
 ## 1.0.1202 — 7 Dec 2026
 
