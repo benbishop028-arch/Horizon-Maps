@@ -3,6 +3,8 @@
 #
 # Run it from the Actions tab: Build road files > Run workflow > "Put the files on the storage": yes. About 25 minutes.
 # It plans 40 real trips from the finished files first, and publishes nothing if they don't come out right.
+# It also runs by itself on the 22nd of each month and puts the files on the storage, so new roads and changed junctions reach the app.
+# If one fails or is held back, nothing changes: the app carries on with the files it has. Run it again by hand, or wait a month.
 # Each build has its own folder; the one before it is kept, as phones may still be using it.
 name: Build road files
 on:
@@ -13,6 +15,9 @@ on:
         type: choice
         options: ["yes", "no"]
         default: "yes"
+  schedule:
+    # (the 22nd: the search files take the 1st and 15th, the lanes the 8th)
+    - cron: "23 1 22 * *"
 permissions:
   contents: read
 concurrency:
@@ -70,9 +75,22 @@ jobs:
             --region "$TAG" --built "$BUILT" --out "w/out/$BUILT" 2> check.log | tee report.md || { tail -40 check.log; exit 1; }
           { echo "### Road files"; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
           echo "BUILT=$BUILT" >> "$GITHUB_ENV"
+      # the 40 trips don't go everywhere: a cut-short map download could still have lost a corner of the country
+      - name: Check that nothing has gone missing since the last build
+        if: github.event_name == 'schedule' || inputs.upload == 'yes'
+        run: |
+          code=$(curl -sS --retry 3 -A HorizonNav-road-files -o live.json -w '%{http_code}' "https://files.hrznmaps.com/roads/$TAG/index.json?t=$(date +%s)")
+          [ "$code" = 404 ] && { echo "Nothing on the storage yet: nothing to compare"; exit 0; }
+          [ "$code" = 200 ] || { echo "::error::Couldn't read the list on the storage ($code): nothing published"; exit 1; }
+          python3 -I - live.json "w/out/$BUILT/index.json" <<'PY'
+          import json, sys
+          live, new = (len(json.load(open(f))["pieces"]) for f in sys.argv[1:3])
+          print("Pieces: %d, and %d in the build before" % (new, live))
+          if new < 0.97 * live: sys.exit("::error::Too many pieces are missing compared with the last build: not published")
+          PY
       # each build in its own folder, so a phone never mixes two; the list that names the newest one goes last
       - name: Put them on the storage
-        if: inputs.upload == 'yes'
+        if: github.event_name == 'schedule' || inputs.upload == 'yes'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

@@ -104,7 +104,7 @@ work. The files were too big because they also hold footpaths and cycleways. Est
       local ones round you; on mobile data it asks before more than 10 MB; on Android Auto it says to start the trip on the phone
 - [ ] The owner runs "Build road files", then tries it on the phone, the head unit and Android Auto
 - [ ] The owner decides whether the free Google Play version gets this too (online routes are part of Plus there now)
-- [ ] Rebuild every month or so by itself, once it has been tried
+- [x] Rebuild every month by itself (the 22nd, from January 2027), checked against the 40 trips and the build before
 - [ ] Borders between countries, then the other countries
 
 The steps below are the older server plan, kept in case it's ever wanted.
