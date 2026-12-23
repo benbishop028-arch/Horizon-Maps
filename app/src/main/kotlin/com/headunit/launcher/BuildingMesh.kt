@@ -318,7 +318,7 @@ object BuildingMesh {
      * soft shade on the ground around it (drawn in a second pass, see [Chunk.nSolid]). Corners have one normal each (blended between the
      * walls they join), so the light runs smoothly round a rounded corner.
      */
-    fun build(blds: List<Bld>, extent: Int, unit: Double, skip: (DoubleArray) -> Boolean, simple: Boolean = false, minArea: Double = 0.0): Mesh {
+    fun build(blds: List<Bld>, extent: Int, unit: Double, skip: (DoubleArray) -> Boolean, simple: Boolean = false, minArea: Double = 0.0, sloped: Boolean = false): Mesh {
         // [simple]: for buildings far away (plain blocks: no rounding, no shade, no outline; buildings under [minArea] square metres left out)
         val half = extent / 2.0
         val K = if (simple) 3 else 4   // corners stored per outline corner
@@ -327,6 +327,9 @@ object BuildingMesh {
         var v = ByteBuf(); var solid = ShortBuf(); var shade = ShortBuf(); var lines = ShortBuf()
         fun close() { if (v.n > 0) chunks.add(Chunk(v.b, v.n, solid.a, solid.n, shade.a, shade.n, lines.a, lines.n)); v = ByteBuf(); solid = ShortBuf(); shade = ShortBuf(); lines = ShortBuf() }
         var nb = 0
+        // ([sloped]: ordinary houses get a sloped roof, see [HouseRoofs])
+        class Plot(val b: Bld, val rings: List<DoubleArray>)
+        val plots = ArrayList<Plot>(blds.size)
         for (b in blds) {
             val rings = ArrayList<DoubleArray>(b.rings.size)
             for ((k, r) in b.rings.withIndex()) {
@@ -338,7 +341,12 @@ object BuildingMesh {
             if (rings.isEmpty()) continue
             if (minArea > 0.0 && Math.abs(areaD(rings[0])) < minArea) continue
             if (skip(rings[0])) continue
-            val top = b.height; val base = b.base
+            plots.add(Plot(b, rings))
+        }
+        val beside = if (sloped && !simple) HouseRoofs.Plots(plots.map { it.rings[0] }) else null
+        for (pl in plots) {
+            val b = pl.b; val rings = pl.rings
+            val base = b.base; var top = b.height
             val hc = (Math.min(top, 150.0) / 150.0 * 255).toInt()
             val tone0 = ((rings[0][0] * 7.31 + rings[0][1] * 3.17).let { Math.abs(it * 1000.0).toLong() } % 256).toInt()
             // (the last byte: the colour (high four bits) and a small shade of its own (low four bits), so a street isn't one flat colour)
@@ -347,17 +355,20 @@ object BuildingMesh {
             // (a building cut by the tile's edge goes on in the next tile: no rounding or rounded top there, so the two halves meet)
             var cut = false
             for (r in rings) for (i in 0 until r.size / 2) if (Math.abs(r[2 * i]) >= eW || Math.abs(r[2 * i + 1]) >= eW) cut = true
+            val roofs = if (beside != null && !cut && base == 0.0 && rings.size == 1) HouseRoofs.roofs(rings[0], top) { x, y -> beside.other(rings[0], x, y) } else null
+            // (the walls end lower than the flat roof did, so the ridge stands only a little above it and hides no more of the road)
+            if (roofs != null) top = Math.max(top - roofs[0].rise / 2, Math.min(top, 4.0))
             val ents = rings.mapIndexed { k, r -> corners(r, k == 0, !cut && !simple) }
             var minEdge = Double.MAX_VALUE
             // (measured on the walls as mapped, not on the corners' own short cuts)
             for (r in rings) for (i in 0 until r.size / 2) { val j = (i + 1) % (r.size / 2); val d = Math.hypot(r[2 * j] - r[2 * i], r[2 * j + 1] - r[2 * i + 1]); if (d > 0.5) minEdge = Math.min(minEdge, d) }
             // (the roof edge rounded as much as the upright corners, as Mapbox's)
-            val bev = if (cut || simple) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.12 * (top - base), 0.12 * minEdge)))
+            val bev = if (cut || simple || roofs != null) 0.0 else Math.max(0.0, Math.min(0.7, Math.min(0.12 * (top - base), 0.12 * minEdge)))
             // (the soft shade on the ground round a building: wider round taller ones)
             val shadeW = if (base > 0.0 || simple) 0.0 else Math.min(6.0, Math.max(2.5, 0.35 * top))
             val total = ents.sumOf { it.size / 4 }
             if (total * K > 65000) continue   // (a single enormous outline: left to the map)
-            if (v.n + total * K > 65535) close()
+            if (v.n + total * K + 28 > 65535) close()
             val start = v.n
             // per corner: foot of the wall, top of the wall (below the rounded edge), the roof's edge (set in by the rounding), the shade's outer edge
             for (e in ents) for (i in 0 until e.size / 4) {
@@ -386,6 +397,7 @@ object BuildingMesh {
                 }
                 off += n
             }
+            if (roofs != null) { for (r in roofs) gable(v, solid, r, top, hc, tone); nb++; continue }
             // the roof, on the set-in edge, courtyards left open
             val flat = DoubleArray(total * 2); val holes = ArrayList<Int>()
             var q = 0
@@ -400,6 +412,27 @@ object BuildingMesh {
         }
         close()
         return Mesh(chunks, nb)
+    }
+
+    /** A sloped roof on walls [z] high: its two slopes and the two triangles of wall under the ridge's ends (14 corners, 6 triangles). */
+    private fun gable(v: ByteBuf, solid: ShortBuf, r: HouseRoofs.Roof, z: Double, hc: Int, tone: Int) {
+        val c = r.c; val t = z + r.rise
+        val ax = (c[0] + c[2]) / 2; val ay = (c[1] + c[3]) / 2; val bx = (c[4] + c[6]) / 2; val by = (c[5] + c[7]) / 2
+        fun slope(i: Int, j: Int, x1: Double, y1: Double, x2: Double, y2: Double) {
+            val ex = c[2 * j] - c[2 * i]; val ey = c[2 * j + 1] - c[2 * i + 1]; val l = Math.max(Math.hypot(ex, ey), 0.01)
+            val run = Math.max(Math.abs((x1 - c[2 * j]) * ey - (y1 - c[2 * j + 1]) * ex) / l, 0.01); val h = Math.hypot(run, r.rise)
+            val nx = ey / l * r.rise / h; val ny = -ex / l * r.rise / h; val nz = run / h
+            val s = v.n
+            v.put(c[2 * i], c[2 * i + 1], z, nx, ny, nz, hc, 255, tone); v.put(c[2 * j], c[2 * j + 1], z, nx, ny, nz, hc, 255, tone)
+            v.put(x1, y1, t, nx, ny, nz, hc, 255, tone); v.put(x2, y2, t, nx, ny, nz, hc, 255, tone)
+            solid.tri(s, s + 1, s + 2); solid.tri(s, s + 2, s + 3)
+        }
+        fun end(i: Int, j: Int, x: Double, y: Double) {
+            val ex = c[2 * j] - c[2 * i]; val ey = c[2 * j + 1] - c[2 * i + 1]; val l = Math.max(Math.hypot(ex, ey), 0.01); val s = v.n
+            v.put(c[2 * i], c[2 * i + 1], z, ey / l, -ex / l, 0.0, hc, 255, tone); v.put(c[2 * j], c[2 * j + 1], z, ey / l, -ex / l, 0.0, hc, 255, tone); v.put(x, y, t, ey / l, -ex / l, 0.0, hc, 255, tone)
+            solid.tri(s, s + 1, s + 2)
+        }
+        slope(1, 2, bx, by, ax, ay); slope(3, 0, ax, ay, bx, by); end(0, 1, ax, ay); end(2, 3, bx, by)
     }
 
     /**

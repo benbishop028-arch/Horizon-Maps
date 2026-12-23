@@ -851,7 +851,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(Triple(paths, trafficGreen, hills))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
@@ -897,6 +897,7 @@ object MapLibreEngine {
         LaunchedEffect(dark, dusk, theme?.key) { overlay.setLook(dark, theme?.fn(landmarkTint(dark)) ?: landmarkTint(dark)); overlay.setBuildingColours(themed(buildingSet(dark, dusk), theme)) }
         // (Settings > Light & 3D: how see-through the 3D buildings are)
         LaunchedEffect(buildingSee) { overlay.buildingSee = buildingSee.coerceIn(0, 85) / 100f; view.getMapAsync { m -> try { m.triggerRepaint() } catch (e: Throwable) { } } }
+        LaunchedEffect(roofs) { overlay.buildings.setSloped(roofs) }
         val refresh = remember {
             Runnable {
                 view.getMapAsync { map ->

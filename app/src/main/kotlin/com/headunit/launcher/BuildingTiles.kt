@@ -112,6 +112,15 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     /** New landmarks were listed or arrived: tiles holding one are made again without its own block. */
     fun landmarksChanged() { work.execute { for (t in tiles.values) if (t.built && !t.dead && sigFor(t) != t.lmSig) make(t) } }
 
+    /** Sloped roofs on houses (Settings › 3D & light). */
+    @Volatile private var sloped = true
+    /** Sloped roofs on or off: the tiles near are made again, in the background; each keeps its old shape until the new one is ready. */
+    fun setSloped(on: Boolean) {
+        if (far || sloped == on) return
+        sloped = on
+        work.execute { for (t in tiles.values) if (t.built && !t.dead) make(t) }
+    }
+
     /** The drawing context was made again (the shapes on the graphics chip went with the old one): make them all again. */
     fun contextReset() {
         for (t in tiles.values) { t.gl.clear(); t.bytes = 0; t.mesh = null; t.built = false }
@@ -199,7 +208,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             val unit = 40075016.686 * Math.cos(Math.toRadians(t.lat)) / (1 shl Z) / extent
             val sig = sigFor(t)
             val skip = landmarkSkip(t, unit, extent)
-            val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0)
+            val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0, sloped = sloped)
             t.lmSig = sig
             t.mesh = m; t.built = true
             f.setLastModified(System.currentTimeMillis())

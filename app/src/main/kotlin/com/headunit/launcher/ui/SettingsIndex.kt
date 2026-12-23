@@ -66,6 +66,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Moon strength", "How strongly the moon lights walls and casts shadows", "Light", 1),
     SettingRef("3D buildings", "", "3D", 1),
     SettingRef("3D buildings see-through", "How solid the 3D buildings are, all the time. Solid is how they look now.", "3D", 1),
+    SettingRef("Sloped roofs", "Houses near you have sloped roofs instead of flat ones", "3D", 1),
     SettingRef("Hill shading", "Shading on hillsides, even on a flat map", "3D", 1),
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),

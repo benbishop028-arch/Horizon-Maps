@@ -72,6 +72,7 @@ The things most people look for first.
 
 **3D**
 - **Hill shading**: soft shading on hillsides, even on a flat map. Lighter work than 3D hills.
+- **Sloped roofs**: houses near you have sloped roofs instead of flat ones.
 - **3D buildings**, **Detailed building fronts** (windows, doors and shopfronts, mostly city centres), **3D landmarks** (well-known buildings, bridges and stadiums), **3D hills and valleys** (real terrain, harder work for a slow head unit), **Trees in parks**.
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
 

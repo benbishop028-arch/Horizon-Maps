@@ -535,6 +535,7 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b("buildings3d", true)) SSlider(L.t("3D buildings see-through"), prefs.i(PreferenceKeys.BUILDING_SEE, 0).coerceIn(0, 85).toFloat(), 0f..85f, "%",
             sub = L.t("How solid the 3D buildings are, all the time. Solid is how they look now."), reset = 0f,
             ends = L.t("Solid") to L.t("Very see-through")) { prefs.put(PreferenceKeys.BUILDING_SEE, it) }
+        if (prefs.b("buildings3d", true)) SToggle(prefs, L.t("Sloped roofs"), PreferenceKeys.ROOFS, true, L.t("Houses near you have sloped roofs instead of flat ones"))
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), L.t("Detailed models of well-known buildings, bridges and stadiums"))
         SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark") + ". " + L.t("You see the sky once the map is tilted about 62° or more"))

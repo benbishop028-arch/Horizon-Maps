@@ -1409,12 +1409,15 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           v_win = vec4(a_nrm.xy, h, pow(fract(sin(tv * 12.9898 + floor(h) * 0.731) * 43758.5453), 1.3));
           float I = mix(0.1, 0.4, u_night);
           float l = clamp(dot(a_nrm, u_light), 0.0, 1.0);
+          // (a sloped roof facing the moon no brighter than a flat one: lit full on they glared)
+          if (a_nrm.z > 0.5) l = mix(l, min(l, max(u_light.z, 0.0)), u_night);
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
           v_wall = abs(a_nrm.z) < 0.5 ? 1.0 : 0.0;
           v_col = litFor(c, l, I, lum, v_wall, a_ext.y);
           // (and as it would be in another building's shadow: as a side turned away from the light)
           v_cs = litFor(c, 0.0, I, lum, v_wall, a_ext.y);
-          v_sh = u_shm * vec4(p, 1.0);
+          // (a sloped roof looked up a little off its surface, or it drew stripes of its own shadow on itself)
+          v_sh = u_shm * vec4(p + a_nrm * (a_nrm.z > 0.5 && a_nrm.z < 0.98 ? 0.4 : 0.0), 1.0);
           v_ao = (u_aom * vec4(p, 1.0)).xy;
           v_z = p.z;
           // (the ground shade: 0 along the foot of the wall, 1 at its outer edge)
