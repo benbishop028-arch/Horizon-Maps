@@ -1,0 +1,75 @@
+# A test, not used by the app yet: builds the offline router's route files for one area twice from the same map data, once with
+# everything and once with only the roads a vehicle can use, then compares their size and their routes (SEARCH_ROUTES_PLAN.md, part B).
+# The report is on the run's page. Nothing is published and nothing on the storage changes.
+#
+# Run it from the Actions tab: Test roads-only route files > Run workflow.
+name: Test roads-only route files
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      AREA: europe/great-britain
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: src
+          sparse-checkout: .github/scripts/routes
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup || true
+          df -h / /mnt || df -h /
+      - name: Fetch the route builder
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install -q pyvalhalla==3.9.3
+          B=$(echo "$RUNNER_TEMP"/py/lib/python3*/site-packages/valhalla/bin); chmod +x "$B"/*; echo "$B" >> "$GITHUB_PATH"
+      - name: Download the OpenStreetMap extract
+        run: |
+          if [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
+            sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w && ln -s /mnt/w w
+          else mkdir -p w; fi
+          ok=""
+          for U in "https://download.geofabrik.de/$AREA-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$AREA.osm.pbf"; do
+            for try in 1 2 3 4; do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-route-test" -o w/a.osm.pbf "$U" && [ "$(stat -c%s w/a.osm.pbf)" -gt 1000000 ]; then ok=1; break; fi
+              rm -f w/a.osm.pbf; sleep $(( 60 * try ))
+            done
+            [ -n "$ok" ] && break
+          done
+          [ -n "$ok" ] || { echo "::error::Couldn't download the map data. Use Re-run failed jobs later"; exit 1; }
+          ls -l w/a.osm.pbf
+      - name: Build both kinds of route files
+        run: |
+          set -eo pipefail
+          cd w; W=$(pwd -P); mkdir full
+          C="$RUNNER_TEMP/py/bin/valhalla_build_config --mjolnir-admin $W/admins.sqlite"
+          $C --mjolnir-tile-dir "$W/full" > full.json
+          $C --mjolnir-tile-dir "$W/roads" --mjolnir-include-bicycle False --mjolnir-include-pedestrian False > roads.json
+          valhalla_build_admins -c full.json a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
+          # the slow first half is the same for both, so it's done once
+          valhalla_build_tiles -c full.json -e enhance a.osm.pbf > build.log 2>&1 || { tail -30 build.log; exit 1; }
+          df -h .
+          cp -r full roads
+          for k in full roads; do
+            valhalla_build_tiles -c $k.json -s filter a.osm.pbf > $k.log 2>&1 || { tail -30 $k.log; exit 1; }
+            grep -i "filtered\|aggregat" $k.log || true
+          done
+          rm -f a.osm.pbf; du -sh full roads
+      - name: Compare them
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/roads_test.py --full w/full.json --roads w/roads.json \
+            --trips src/.github/scripts/routes/trips-gb.json --out results.json 2> compare.log | tee report.md || { tail -40 compare.log; exit 1; }
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: roads-only-report
+          path: |
+            report.md
+            results.json
+          retention-days: 30

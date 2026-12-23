@@ -10,7 +10,7 @@ from our own files and one small server of our own. Traffic is a separate plan: 
 | **Search** | The app quietly fetches small search files for the places it needs | On the phone, from files.hrznmaps.com | Under $1 a month |
 | **Routes** | The app asks our server, which uses the same route engine as offline routes | One rented server | About €9 a month for Britain, €16.50 or more for Europe |
 
-**Routes are on hold** (owner's decision, 23 December 2026: no new monthly costs for now). Search goes ahead, as it uses the storage we
+**The route server is on hold** (owner's decision, 23 December 2026: no new monthly costs). Routes from small files instead are being tested: see part B. Search goes ahead, as it uses the storage we
 already have. Until then, routes with nothing downloaded still need a TomTom key or Plus.
 
 Search needs no server because the files are small. Routes do need one, because the route files are not.
@@ -79,7 +79,19 @@ Built on 23 December, for people with no TomTom key. Not tried on a real device 
 
 ---
 
-## Part B. Routes (on hold)
+## Part B. Routes
+
+**New direction, 23 December 2026: no server.** Every hosted choice (our own server, Mapricot, free public servers) costs too much, isn't
+dependable enough, or gets dearer with each country. So routes go the same way as search: files on our own storage, and the phone does the
+work. The files were too big because they also hold footpaths and cycleways. Estimated without those, a first trip from Southampton is about
+30 MB to Winchester or Portsmouth and 45 to 65 MB to London, about 20 MB of it main roads that are fetched once and kept.
+
+- [x] A test build, "Test roads-only route files" in Actions: both kinds of file from the same map data, 40 real trips compared
+- [ ] Run it. **Check:** sizes near the estimates, routes as good as today's offline ones, and trips that work with only the pieces a phone would fetch
+- [ ] If it passes: a plan for the app side, borders between countries, and building the other countries
+
+The steps below are the older server plan, kept in case it's ever wanted.
+
 
 ### Step B1. Try the route server, Britain only
 - [ ] Rent one small server (8 GB memory). The owner makes the account; Claude writes everything that runs on it
