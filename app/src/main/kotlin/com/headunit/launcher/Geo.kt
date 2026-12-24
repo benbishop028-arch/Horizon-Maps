@@ -1014,7 +1014,29 @@ object Weather {
             val m = MetOffice.now(p, metOfficeKey)
             return Now(m.tempC, m.wmo)
         } catch (e: Exception) { /* logged and shown in Settings; Open-Meteo below */ }
-        return openMeteo(p)
+        return if (ours) met(p)?.let { Now(it.temp, it.code) } else openMeteo(p)
+    }
+
+    /**
+     * The Google Play version gets its weather from our own server, which asks MET Norway (Open-Meteo's free service isn't for paid apps).
+     * Only roughly where you are is sent (to about 10 km).
+     */
+    val ours = BuildConfig.STORE == "play" && BuildConfig.REPORT_SERVER.isNotBlank()
+    val source = if (ours) "MET Norway" else "Open-Meteo"
+    /** RainViewer's free radar isn't for paid apps either: it goes from the Google Play version once Plus is on sale. */
+    val radar = BuildConfig.STORE != "play" || BuildConfig.KEY_SERVER.isBlank()
+
+    private fun met(p: LL): Forecast? = try {
+        val at = String.format(java.util.Locale.US, "lat=%.1f&lon=%.1f", p.lat, p.lon)
+        metForecast(Http.text(BuildConfig.REPORT_SERVER.trimEnd('/') + "/weather?" + at, connectMs = 10000, readMs = 15000, what = "weather"))
+    } catch (e: Exception) { null }
+
+    internal fun metForecast(text: String): Forecast {
+        val j = JSONObject(text); val now = j.getJSONArray("now"); val h = j.getJSONArray("hours")
+        val show = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+        val hours = (0 until h.length()).map { i -> h.getJSONArray(i).let { Hour(show.format(java.util.Date(it.getLong(0) * 1000L)), it.getDouble(1), it.getInt(2), it.getInt(3)) } }
+        if (hours.isEmpty()) throw IOException("no hours")
+        return Forecast(now.getDouble(0), now.getDouble(0), now.getInt(1), 0.0, "", "", hours, emptyList())
     }
 
     private fun openMeteo(p: LL): Now? = try {
@@ -1049,6 +1071,7 @@ object Weather {
         Now(cur.getDouble("temperature_2m"), shown)
     } catch (e: Exception) { null }
 
+    /** [rain]: the chance of rain in %, or -1 when it isn't given. */
     class Hour(val label: String, val temp: Double, val code: Int, val rain: Int)
     class Day(val label: String, val code: Int, val max: Double, val min: Double)
     class Forecast(
@@ -1056,7 +1079,9 @@ object Weather {
         val sunrise: String, val sunset: String, val hours: List<Hour>, val days: List<Day>,
     )
 
-    fun forecast(p: LL): Forecast? = try {
+    fun forecast(p: LL): Forecast? = if (ours) met(p) else openMeteoForecast(p)
+
+    private fun openMeteoForecast(p: LL): Forecast? = try {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}" +
             "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m" +
             "&hourly=temperature_2m,weather_code,precipitation_probability" +

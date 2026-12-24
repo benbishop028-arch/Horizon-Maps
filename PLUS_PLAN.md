@@ -71,12 +71,14 @@ Not chosen: phone and head unit in sync, best time to leave, mileage report.
 | EOX satellite, 2016 photos (the ones the app uses) | Free satellite | Yes, with credit (CC BY 4.0, read from their own service list). The 2018 and newer photos are not allowed |
 | Open-Meteo | Weather, and hill heights for electric cars | Not on the free service: non-commercial only. Paid plan reported as $29 a month for 1 million requests |
 | RainViewer | Rain radar | Not on the free service: personal and educational use only |
-| MET Norway | Not used yet | Yes, free, with credit (CC BY 4.0), paid apps included |
+| MET Norway | Weather in the Play version, through our server (`server/weather.js`) | Yes, free, with credit (CC BY 4.0), paid apps included |
 
 - [ ] Don't switch the 2016 satellite address for a newer year: the licence is different.
-- [ ] **Before Plus goes on sale:** in the Play version, move the weather to MET Norway, through our server with a cache.
+- [x] In the Play version, the weather comes from MET Norway, through our server with a cache. The GitHub version keeps Open-Meteo. The chance of rain is
+      only given for some countries.
 - [ ] Fuel prices in Portugal: check that the government's price service (DGEG) may be used in a paid app. One source says its prices can't be reused commercially
-- [ ] Before Plus goes on sale: replace or remove the rain radar in the Play version. EUMETNET's OPERA radar (Europe, CC BY 4.0) may do; how to get
+- [ ] The rain radar goes from the Play version by itself once Plus is switched on (`Weather.radar`). A replacement: EUMETNET's OPERA radar (Europe, CC BY 4.0) may do; how to get
       access isn't clear yet. Rain on the map comes from the weather, so it isn't affected.
 - [ ] Hill heights for electric cars need another source too.
-- [ ] MET Norway's, Open-Meteo's and RainViewer's own pages couldn't be opened from here, only search results quoting them: read them in full first.
+- [ ] The privacy policy on hold should also say that the Play version sends your rough position to our server for the weather, and it isn't kept.
+- [ ] Open-Meteo's and RainViewer's own pages couldn't be opened from here, only search results quoting them: read them in full first.

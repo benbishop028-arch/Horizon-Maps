@@ -555,8 +555,8 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
 private fun WeatherSection(prefs: Prefs) {
     val live = prefs.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong())
     val metKey = prefs.s(PreferenceKeys.METOFFICE_KEY, "").isNotBlank()
-    SGroup(L.t("Live weather"), footer = if (metKey) L.t("Source: Met Office (key in Keys & accounts), Open-Meteo if it fails.")
-        else L.t("Source: Open-Meteo. In the UK, a free Met Office key (Keys & accounts) is usually more accurate.")) {
+    SGroup(L.t("Live weather"), footer = if (metKey) L.t("Source: Met Office (key in Keys & accounts), Open-Meteo if it fails.").replace("Open-Meteo", com.headunit.launcher.Weather.source)
+        else L.t("Source: Open-Meteo. In the UK, a free Met Office key (Keys & accounts) is usually more accurate.").replace("Open-Meteo", com.headunit.launcher.Weather.source)) {
         // (the key is still "rainfx": switching it on is what fetches the weather where you are, every 10 minutes)
         SToggle(prefs, L.t("Live weather"), PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong(), L.t("Checks the weather where you are every 10 minutes, for everything below"))
         if (live) {
@@ -571,7 +571,7 @@ private fun WeatherSection(prefs: Prefs) {
     }
     SGroup(L.t("Forecasts and radar")) {
         SToggle(prefs, L.t("Weather on the route"), PreferenceKeys.ROUTEWX, true, L.t("The forecast along your route, for when you'll be there"))
-        SToggle(prefs, L.t("Rain radar layer"), PreferenceKeys.RAIN_RADAR, false, L.t("Live radar from RainViewer, under the route"))
+        if (com.headunit.launcher.Weather.radar) SToggle(prefs, L.t("Rain radar layer"), PreferenceKeys.RAIN_RADAR, false, L.t("Live radar from RainViewer, under the route"))
     }
 }
 
@@ -1836,7 +1836,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Search as I type"), PreferenceKeys.SEARCH_AS_TYPE, true, L.t("Shows results while you type. Off waits until you press the search key on the keyboard, so you can type the whole address first"))
     }
     // Weather (shown in every edition, Plus included: the Met Office key is always your own)
-    SGroup(L.t("Weather"), footer = L.t("Live weather (Settings > Weather) comes from Open-Meteo. In the UK, a free Met Office key is usually more accurate: datahub.metoffice.gov.uk, subscribe to Site-Specific Forecast (Global spot), then paste the API key. If the Met Office fails, Open-Meteo is used.")) {
+    SGroup(L.t("Weather"), footer = L.t("Live weather (Settings > Weather) comes from Open-Meteo. In the UK, a free Met Office key is usually more accurate: datahub.metoffice.gov.uk, subscribe to Site-Specific Forecast (Global spot), then paste the API key. If the Met Office fails, Open-Meteo is used.").replace("Open-Meteo", com.headunit.launcher.Weather.source)) {
         SFieldItem(L.t("Met Office API key"), prefs.s(PreferenceKeys.METOFFICE_KEY, ""), L.t("Optional, UK. Free plan: 360 requests a day (the app asks every 10 minutes at most)"),
             placeholder = L.t("Paste a key")) { prefs.put(PreferenceKeys.METOFFICE_KEY, it.trim()) }
         if (prefs.s(PreferenceKeys.METOFFICE_KEY, "").isNotBlank()) {

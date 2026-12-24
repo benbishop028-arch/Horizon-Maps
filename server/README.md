@@ -19,6 +19,11 @@ putting any key inside the app.
 
 The keys never leave the server. The app only ever holds tokens that stop working within an hour.
 
+## Weather
+
+`GET /weather?lat=..&lon=..` (`weather.js`): the forecast for the Google Play version, from MET Norway (CC BY 4.0, paid apps included). Everyone in the
+same 0.1 degree square shares an answer for half an hour. Nothing about who asked is kept.
+
 ## Live trip sharing
 
 `trips.js` (the requests), `trip-page.js` (the web page a link opens) and `trip-text.js` (its words, in the app's languages). The app

@@ -319,7 +319,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val flowOn = prefs.b(PreferenceKeys.ROUTEFLOW, true) && engine.route != null && !engine.previewing
     LaunchedEffect(flowOn) { map.setFlow(flowOn) }
     // live rain radar layer (map options)
-    val radarOn = prefs.b(PreferenceKeys.RAIN_RADAR, false)
+    val radarOn = com.headunit.launcher.Weather.radar && prefs.b(PreferenceKeys.RAIN_RADAR, false)
     LaunchedEffect(radarOn) { engine.setRadarOn(radarOn) }
 
     // Migrate saved manual values from the old absolute-percent scale to the new 85%-based

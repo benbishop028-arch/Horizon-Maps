@@ -5,6 +5,7 @@ internal class SettingRef(val title: String, val sub: String, val group: String,
 
 internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex.filter { it.title !in githubHidden })
     // (other drivers' reports only in a build with the report server)
+    .filter { com.headunit.launcher.Weather.radar || it.title != "Rain radar layer" }
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */

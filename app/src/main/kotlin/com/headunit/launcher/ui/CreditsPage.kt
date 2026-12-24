@@ -106,6 +106,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
                     if (com.headunit.launcher.RoadEvents.base.isNotBlank()) SItem(L.t("Roadworks and incidents"), com.headunit.launcher.RoadEvents.CREDIT,
                         onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
+                    SItem(L.t("Weather"), if (com.headunit.launcher.Weather.ours) "MET Norway (The Norwegian Meteorological Institute), licence CC BY 4.0. The data has been put in a shorter form." else "Weather data by Open-Meteo.com, licence CC BY 4.0",
+                        onClick = { openLink(ctx, if (com.headunit.launcher.Weather.ours) "https://api.met.no/doc/License" else "https://open-meteo.com/") })
                     if (com.headunit.launcher.LiveChargers.offered) SItem(L.t("Live chargers"), com.headunit.launcher.LiveChargers.CREDIT)
                     SItem(L.t("Map and postcode data"), OfflinePostcodes.attribution() + " US ZIP codes: U.S. Census Bureau.")
                 }

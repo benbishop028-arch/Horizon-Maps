@@ -10,6 +10,7 @@
 // POST /reports                    a new report: { type, lat, lon, heading?, accuracy? }.
 // POST /reports/<id>/vote          { vote: "still_there" | "no_longer_there" }.
 // /trips, /t/<id>                 live trip sharing: see trips.js.
+// GET  /weather?lat=..&lon=..      the weather, for the Google Play version: see weather.js.
 // Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
 //
 // Secrets (set with `wrangler secret put NAME`): TOMTOM_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT, and (only while old Mapbox
@@ -18,6 +19,7 @@
 
 import * as R from "./reports.js";
 import { trips, cleanTrips } from "./trips.js";
+import { weather } from "./weather.js";
 
 const PACKAGE = "com.headunit.nav.play";
 const PRODUCT = "horizon_plus";
@@ -38,6 +40,7 @@ export default {
       if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) return await reports(req, env, url, ctx);
       if (url.pathname === "/trips" || url.pathname.startsWith("/trips/") || url.pathname.startsWith("/t/"))
         return await trips(req, env, url, () => reportInstall(env, req.headers.get("x-report-session")));
+      if (url.pathname === "/weather") return await weather(req, url);
       if (url.pathname === "/health") return await health(env);
       if (url.pathname === "/") return new Response("Horizon Maps key server", { status: 200 });
       return new Response("Not found", { status: 404 });
