@@ -36,6 +36,7 @@ CC BY 4.0), every five minutes each. A country is one file, `chargers/<id>.bin`,
 start of it and then only the squares it needs. `chargers/countries.json` lists the countries, so a new one needs no app update.
 
 - `chargers/places-<id>.gz`: where each charger is, in France and Finland, read once a day. Not for the app.
-- An operator with nothing new for 2 hours (6 for a small one) is left out: some send a list once a night. So is a charger that has said "busy" for
+- An operator with nothing new for half an hour is left out (2 hours with under 500 chargers, 6 with under 100): some send everything a few
+  times a day. So is a charger that has said "busy" for
   over a day.
 - Each reading of the Netherlands takes about 5 seconds of work (186 MB unpacked), the others under 2.

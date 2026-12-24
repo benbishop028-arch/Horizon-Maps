@@ -84,8 +84,11 @@ export const ocpi = s => s === "AVAILABLE" ? FREE : BUSY.has(s) ? TAKEN : BROKEN
 export class Live {
   constructor(now) { this.now = now; this.of = new Map(); }
   heard(op, at) { const o = this.of.get(op); if (!o) this.of.set(op, [1, at <= this.now + 300 ? at : 0]); else { o[0]++; if (at > o[1] && at <= this.now + 300) o[1] = at; } }
-  /** A big network has a change every few minutes, a small one may be quiet for hours. */
-  has(op) { const o = this.of.get(op); return !!o && this.now - o[1] <= (o[0] >= 500 ? 2 : 6) * HOUR; }
+  /**
+   * A big network has a change every few minutes, a small one may be quiet for hours. (Some send everything a few times a day: those only
+   * count for the half hour after it, while it is still about right.)
+   */
+  has(op) { const o = this.of.get(op); return !!o && this.now - o[1] <= (o[0] >= 500 ? 0.5 : o[0] >= 100 ? 2 : 6) * HOUR; }
 }
 /** A car that has been charging for more than a day is a charger that stopped telling. */
 export const stuck = (what, at, now) => what === TAKEN && now - at > 24 * HOUR;

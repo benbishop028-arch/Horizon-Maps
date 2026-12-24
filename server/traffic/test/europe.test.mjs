@@ -30,9 +30,9 @@ test("how a network is written on the map", () => {
   assert.deepEqual(known("Vattenfall InCharge"), ["vattenfall incharge", "vattenfall"]); assert.deepEqual(known("Qwello Benelux BV"), ["qwello"]);
   assert.deepEqual(known("Recharge"), []); assert.deepEqual(known("Turku Energia"), ["turku energia"]);
 });
-test("an operator that sends a list once a night isn't live, a small quiet one is", () => {
-  const w = new Live(NOW); for (let i = 0; i < 600; i++) w.heard("big", NOW - 5 * 3600); for (let i = 0; i < 20; i++) w.heard("small", NOW - 5 * 3600); w.heard("old", NOW - 7 * 3600); w.heard("clock", NOW + 9000);
-  assert.deepEqual(["big", "small", "old", "clock", "none"].map(x => w.has(x)), [false, true, false, false, false]);
+test("an operator that sends everything now and then isn't live, a small quiet one is", () => {
+  const w = new Live(NOW); for (let i = 0; i < 600; i++) { w.heard("big", NOW - 3600); w.heard("busy", NOW - i * 60); } for (let i = 0; i < 200; i++) w.heard("middling", NOW - 3 * 3600); for (let i = 0; i < 20; i++) w.heard("small", NOW - 5 * 3600); w.heard("old", NOW - 7 * 3600); w.heard("clock", NOW + 9000);
+  assert.deepEqual(["big", "busy", "middling", "small", "old", "clock", "none"].map(x => w.has(x)), [false, true, false, true, false, false, false]);
 });
 test("the Netherlands", async () => {
   const x = (lat, party, ...e) => ({ party_id: party, publish: true, name: "Straat 1", address: "Straat 1", city: "Stad", operator: { name: "Net " + party }, coordinates: { latitude: String(lat), longitude: "4.9" },
