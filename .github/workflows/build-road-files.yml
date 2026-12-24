@@ -79,7 +79,13 @@ jobs:
           B=$(echo "$RUNNER_TEMP"/py/lib/python3*/site-packages/valhalla/bin); chmod +x "$B"/*; echo "$B" >> "$GITHUB_PATH"
       - name: Download the OpenStreetMap extract
         run: |
-          if [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
+          case "$AREA" in
+            # the builder's working files for these are bigger than the disk (Asia, 24 December), but squash to about a quarter
+            asia|europe)
+              sudo apt-get install -y -qq btrfs-progs; sudo truncate -s 400G /work.img; sudo mkfs.btrfs -q /work.img; mkdir -p w
+              sudo mount -o loop,compress-force=zstd:1,noatime,discard=async /work.img w; sudo chown "$USER" w; df -hT w | tail -1 ;;
+          esac
+          if mountpoint -q w; then :; elif [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
             sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w && ln -s /mnt/w w
           else mkdir -p w; fi
           ok=""
@@ -107,9 +113,9 @@ jobs:
           "$RUNNER_TEMP/py/bin/valhalla_build_config" --mjolnir-admin "$W/admins.sqlite" --mjolnir-tile-dir "$W/roads" \
             --mjolnir-include-bicycle False --mjolnir-include-pedestrian False > roads.json
           valhalla_build_admins -c roads.json a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
-          ( while sleep 60; do echo "$(date +%T) $(df --output=avail -BG . | tail -1) free, $(free -g | awk 'NR==2{print $7}') GB of memory left"; done > use.log ) & USE=$!
-          valhalla_build_tiles -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; tail -5 use.log; exit 1; }
-          kill $USE; sort -k2 -n use.log | head -1; rm -f a.osm.pbf; du -sh roads; df -h . | tail -1
+          ( while sleep 60; do echo "$(date +%T) $(df --output=avail -BG / "$W" | sort -n | sed -n 2p) free, $(free -g | awk 'NR==2{print $7}') GB of memory left"; done > use.log ) & USE=$!
+          valhalla_build_tiles -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; tail -5 use.log; df -h / "$W"; exit 1; }
+          kill $USE; sort -k2 -n use.log | head -1; rm -f a.osm.pbf; du -sh roads; df -h / . | tail -2
       - name: Pack and check them
         run: |
           set -o pipefail
