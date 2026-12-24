@@ -155,6 +155,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Your arrow stays on the road with no route: it no longer drifts off when the map is zoomed out, and it follows bends smoothly instead of running straight on between GPS updates
 - Routes with no API key: asking for a route with no key and no downloaded area now opens the box to add your key, instead of only a short message.
 - "Offline" shown while connected: with no key, search results and routes from your downloaded area no longer say "offline" when you have a connection
+- Roads missing from the map with a weak signal: when the unit was connected but the signal was too poor to load the map, small roads could be missing even in an area you had downloaded. The map now uses your downloaded area for any piece that does not arrive, and goes back to the online map by itself
 
 ## 1.0.1202 — 7 Dec 2026
 

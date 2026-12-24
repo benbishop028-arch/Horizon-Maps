@@ -47,6 +47,7 @@ class ClusterMap(ctx: Context) {
 
     init {
         MapLibre.getInstance(ctx.applicationContext)
+        com.headunit.launcher.MapNet.install(ctx)
         mapView = MapView(ctx)
         mapView.onCreate(null)
         mapView.getMapAsync { m ->

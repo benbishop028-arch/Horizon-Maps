@@ -859,6 +859,7 @@ object MapLibreEngine {
      * with no signal: 300 MB on faster devices, 150 MB on others. Set once; the oldest pieces go first when it's full.
      */
     private fun keepMore(ctx: Context) {
+        MapNet.install(ctx)
         if (cacheSet) return
         cacheSet = true
         try {
