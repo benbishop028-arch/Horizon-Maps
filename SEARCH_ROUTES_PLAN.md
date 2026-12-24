@@ -105,7 +105,13 @@ work. The files were too big because they also hold footpaths and cycleways. Est
 - [ ] The owner runs "Build road files", then tries it on the phone, the head unit and Android Auto
 - [ ] The owner decides whether the free Google Play version gets this too (online routes are part of Plus there now)
 - [x] Rebuild every month by itself (the 22nd, from January 2027), checked against the 40 trips and the build before
-- [ ] Borders between countries, then the other countries
+- [x] Every country, 24 December (written, not run yet). Roads: the world in eight areas, each built in one go, so a trip can cross borders inside an
+      area. Search: every country cut into pieces; near a border both sides are searched; the USA's and Canada's towns are in one list each.
+      `areas.json.gz` tells the app what's there, so new countries appear with no app update
+  - Long trips now get middling roads only within 120 km of each end: 40 of 40 British trips still the same, half of them under 48 MB
+  - Tried with Belgium, Luxembourg, the Netherlands and two US states for search. Roads across a border have not been tried yet
+- [ ] The owner runs "Build road files" (australia-oceania first, then the rest, europe last) and "Build search files" (all 1/2, then all 2/2)
+- [ ] Once Europe's road files are up and the app version using them is out: delete roads/pack-great-britain from the storage (ask first)
 
 The steps below are the older server plan, kept in case it's ever wanted.
 

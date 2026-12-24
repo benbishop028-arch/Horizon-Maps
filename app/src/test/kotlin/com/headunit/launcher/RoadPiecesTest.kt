@@ -38,14 +38,16 @@ class RoadPiecesTest {
         assertThrows(Exception::class.java) { RoadPieces.parseIndex("""{"format":1,"built":"2026-12-23-1800","pieces":[[7,1,1,1]]}""") }
     }
 
-    @Test fun offeredInBritainOnly() {
+    @Test fun offeredWhereOneAreaHasTheWholeTrip() {
         val was = RoadPieces.base; RoadPieces.base = "https://example.invalid"
         try {
-            val s = LL(50.9, -1.4)
-            assertTrue(RoadPieces.offered("GB", listOf(s))); assertTrue(RoadPieces.offered("", listOf(s)))
-            assertFalse(RoadPieces.offered("FR", listOf(s))); assertFalse(RoadPieces.offered("GB", listOf(s, LL(48.85, 2.35))))
-            RoadPieces.base = ""; assertFalse(RoadPieces.offered("GB", listOf(s)))
-        } finally { RoadPieces.base = was }
+            val s = LL(50.9, -1.4); val paris = LL(48.85, 2.35)
+            RoadPieces.useAreas(PieceAreas.britain())
+            assertTrue(RoadPieces.offered(listOf(s))); assertFalse(RoadPieces.offered(listOf(s, paris)))
+            RoadPieces.useAreas(PieceAreas(listOf(PieceAreas.Area("europe", "", listOf(s, paris).map { PieceAreas.cell(it.lat, it.lon) }.sorted().toIntArray()))))
+            assertTrue(RoadPieces.offered(listOf(s, paris))); assertFalse(RoadPieces.offered(listOf(s, LL(40.7, -74.0))))
+            RoadPieces.base = ""; assertFalse(RoadPieces.offered(listOf(s)))
+        } finally { RoadPieces.base = was; RoadPieces.useAreas(null) }
     }
 
     @Test fun everyLanguageHasTheWording() {

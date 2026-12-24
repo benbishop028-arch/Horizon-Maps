@@ -90,7 +90,10 @@ jobs:
               parts = p.split("/")
               tag = "pack-" + "-".join(parts[1:] if len(parts) > 1 else parts)
               cc = next((a["cc"] for a in known if a["path"] == p), "") or next((CC[x] for x in reversed(parts) if x in CC), "")
-              out.append({"path": p, "tag": tag, "cc": cc})
+              # small pieces for the app to fetch as needed: whole countries (and the USA's states and Canada's provinces), so not
+              # an area inside another one, nor the UK's parts, which are in Great Britain
+              inside = p.startswith("europe/united-kingdom/") or any(p.startswith(a["path"] + "/") for a in known)
+              out.append({"path": p, "tag": tag, "cc": cc, "pieces": not inside})
           if len(out) > 256: raise SystemExit("Too many areas in one run (%d): the most is 256" % len(out))
           print("areas=" + json.dumps(out))
           PY
@@ -250,14 +253,15 @@ jobs:
             for j in out/$TAG/*.json; do python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print('- %s: **%d MB** to download, %d MB on the phone, %s' % (s['file'], s['size']//1048576, s['unpacked']//1048576, ', '.join('%s %s' % (v, k) for k, v in s['counts'].items())))" "$j"; done
           } >> "$GITHUB_STEP_SUMMARY"
       # ---------------- Small pieces, for search with no download (SEARCH_ROUTES_PLAN.md, part A) ----------------
-      # Great Britain only for now. The same data cut into small squares, so the app can fetch just the places it needs
+      # The same data cut into small squares, so the app can fetch just the places it needs
       - name: Cut the files into small pieces
-        if: matrix.area.tag == 'pack-great-britain'
+        if: matrix.area.pieces
         run: |
           set -o pipefail
           BUILT=$(python3 -c "import json; print(json.load(open('data/search-osm.sqlite.json'))['built'])")
           # a folder is never changed once it's up (phones and the storage's cache keep its files for good), so a second build on the
           # same day takes the next day's name
+          aws configure set default.s3.max_concurrent_requests 40
           LIVE=$(curl -fsS -A HorizonNav-search-builder "https://files.hrznmaps.com/pieces/$TAG/index.json?t=$(date +%s)" | python3 -c "import json,sys; print(json.load(sys.stdin)['built'])" || true)
           BUILT=$(python3 -c "
           import datetime, sys
@@ -267,6 +271,7 @@ jobs:
           FILES=""; for k in osm open; do [ -s "data/search-$k.sqlite" ] && FILES="$FILES data/search-$k.sqlite"; done
           python3 -I horizon-src/.github/scripts/search/pieces.py --region "$TAG" --built "$BUILT" --out "data/pieces/$BUILT" $FILES | tee data/pieces.txt
           { echo "### Small pieces"; cat data/pieces.txt; } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "note/$TAG"; echo "$TAG $CC" > "note/$TAG/country.txt"
           echo "PIECES=$BUILT" >> "$GITHUB_ENV"
       - name: Keep the pieces on this run's page
         if: env.PIECES != '' && github.event_name != 'schedule' && inputs.upload != 'yes'
@@ -317,6 +322,7 @@ jobs:
           E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; TO="s3://$R2_BUCKET/pieces/$TAG"
           [[ "$PIECES" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "Odd build date: $PIECES"; exit 1; }
           aws s3 cp "data/pieces/$PIECES" "$TO/$PIECES" --recursive --exclude index.json --cache-control "public, max-age=31536000, immutable" --endpoint-url "$E" --only-show-errors
+          aws s3 cp "note/$TAG/country.txt" "$TO/country.txt" --endpoint-url "$E" --only-show-errors
           aws s3 cp "data/pieces/$PIECES/index.json" "$TO/index.json" --content-type application/json --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors
           # the build before stays (a phone may still be using its list); older ones go
           aws s3 ls "$TO/" --endpoint-url "$E" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}/' | sort -r | tail -n +3 | while read -r old; do
@@ -356,3 +362,45 @@ jobs:
           python3 -I .github/scripts/search/manifest.py --old old.json --out manifest.json $ok
           aws s3 cp manifest.json "s3://$R2_BUCKET/manifest.json" --endpoint-url "$E" --content-type application/json --cache-control "max-age=300" --only-show-errors
           cat manifest.json | head -c 4000
+
+  # the app's list of which areas have small pieces, and where: made from the lists on the storage, so an area built another day stays
+  # in it. Also joins the towns of all the USA's states, and of Canada's provinces, into one file each
+  list:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.upload == 'yes') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - name: Update the list of areas
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -eo pipefail
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; P="s3://$R2_BUCKET/pieces"; mkdir -p l towns
+          aws s3 ls "$P/" --endpoint-url "$E" | awk '$1=="PRE"{print $2}' | tr -d / | grep '^pack-' > ids
+          while read -r a; do
+            aws s3 cp "$P/$a/index.json" "l/$a/index.json" --endpoint-url "$E" --only-show-errors || continue
+            aws s3 cp "$P/$a/country.txt" - --endpoint-url "$E" --only-show-errors >> countries.txt || echo "$a" >> countries.txt
+            case "$a" in pack-us-*|pack-canada-*)
+              b=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['built'])" "l/$a/index.json")
+              aws s3 cp "$P/$a/$b/main-osm.gz" "l/$a/main-osm.gz" --endpoint-url "$E" --only-show-errors || true ;;
+            esac
+          done < ids
+          # (Great Britain's was put there before areas had a note of their country)
+          grep -q '^pack-great-britain GB' countries.txt || echo "pack-great-britain GB" >> countries.txt
+          python3 -I .github/scripts/areas.py --kind search --dir l --country countries.txt --towns towns --out areas.json.gz | tee -a "$GITHUB_STEP_SUMMARY"
+          for d in towns/*/; do
+            [ -d "$d" ] || continue
+            aws s3 cp "$d" "$P/$(basename "$d")" --recursive --cache-control "max-age=86400" --endpoint-url "$E" --only-show-errors
+          done
+          aws s3 cp areas.json.gz "$P/areas.json.gz" --content-type application/gzip --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors
+          # (older joined lists: the newest two stay)
+          for c in all-us all-ca; do
+            aws s3 ls "$P/$c/" --endpoint-url "$E" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}/' | sort -r | tail -n +3 | while read -r old; do aws s3 rm "$P/$c/$old" --recursive --endpoint-url "$E" --only-show-errors; done || true
+          done

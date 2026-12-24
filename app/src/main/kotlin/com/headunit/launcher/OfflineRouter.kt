@@ -846,7 +846,7 @@ object OfflineRouter {
     @Synchronized
     fun pieceRoutes(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double): List<Route> {
         endsShort = false
-        val d = RoadPieces.folder(ctx) ?: throw IllegalStateException(L.t("No offline route"))
+        val d = RoadPieces.folder(ctx, listOf(from) + via + to) ?: throw IllegalStateException(L.t("No offline route"))
         return guarded { listOf(routeIn(d, from, to, via, headingDeg)) }
     }
 

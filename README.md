@@ -26,7 +26,7 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 - Junction close-ups at exits and slip roads
 
 ### 🧭 Navigation
-- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search, and in Great Britain routes with nothing downloaded first
+- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search, and routes with nothing downloaded first (Great Britain now, other countries as their files are added)
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
 - Lane guidance on the turn card, plus a lane sign over the road at junctions
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
@@ -89,7 +89,7 @@ The map needs no key. A TomTom key adds online routes, the best address search, 
 3. Paste it into the TomTom box.
 
 **Good to know**
-- **Without a key** you still get the map, offline routes (download an area first; in Great Britain the app gets the roads each trip needs by itself), OpenStreetMap search and free satellite photos.
+- **Without a key** you still get the map, offline routes (download an area first, or let the app get the roads each trip needs by itself, where it has them), OpenStreetMap search and free satellite photos.
 - **Cost:** TomTom has a free allowance that one person's driving won't use up.
 - **One key on several devices** (phone and head unit) is fine.
 - **Lorry drivers:** add the TomTom key. It's the only online service that checks every measurement (length, axle weight and hazardous goods as well as height and weight).

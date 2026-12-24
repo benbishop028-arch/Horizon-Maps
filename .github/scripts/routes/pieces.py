@@ -4,7 +4,9 @@ Packs the roads-only route files for the app's storage, so a phone with nothing 
 pieces the app would fetch, unpacked from the very files to be published, and compared with the same trips on every piece.
 It fails, so nothing is published, when too many differ.
 
-  python3 -I pieces.py --config roads.json --trips trips.json --region pack-great-britain --built 2026-12-24 --out DIR
+A trip in the list may also have its time and distance in an earlier build that was checked (seconds, km): most must still be close to it.
+
+  python3 -I pieces.py --config roads.json --trips trips/europe.json --region europe --built 2026-12-24 --out DIR
 """
 import argparse, concurrent.futures, gzip, json, multiprocessing, os, sys, tempfile
 
@@ -41,11 +43,11 @@ def main():
     for x in ("--config", "--trips", "--region", "--built", "--out"): ap.add_argument(x, required=True)
     o = ap.parse_args()
     cfg = json.load(open(o.config)); P = rt.pieces(cfg["mjolnir"]["tile_dir"])
-    keys = sorted(P)
+    keys = sorted(P); T = json.load(open(o.trips))
     ctx = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count(), mp_context=ctx) as x, tempfile.TemporaryDirectory() as tmp:
         size = dict(zip(keys, x.map(pack, [(P[k][0], os.path.join(o.out, rt.path_of(*k) + ".gz")) for k in keys], chunksize=8)))
-        R = list(x.map(trip, [(n, a, b, cfg, o.out, tmp) for n, a, b in json.load(open(o.trips))]))
+        R = list(x.map(trip, [(t[0], t[1], t[2], cfg, o.out, tmp) for t in T]))
     # the engine's settings: the app puts in its own folders
     c = json.loads(json.dumps(cfg))
     for k in ("tile_extract", "traffic_extract", "admin", "timezone", "landmarks", "transit_dir", "transit_feeds_dir", "tile_dir"): c["mjolnir"].pop(k, None)
@@ -62,7 +64,12 @@ def main():
         if not ok: print("- %s: %s with every piece, %s with only its own" % (name, *("%d min, %.1f km" % (x["s"] / 60, x["km"]) if "s" in x else x["error"] for x in (whole, few))))
     dl = sorted(mb(r[3]) for r in R)
     print("- %d of %d trips the same with only their own pieces; a first trip downloads %.0f to %.0f MB, half of them under %.0f" % (good, len(R), dl[0], dl[-1], dl[len(dl) // 2]))
-    if good < ENOUGH * len(R): sys.exit("Too many trips came out differently: not published")
+    if good < min(ENOUGH * len(R), len(R) - 1): sys.exit("Too many trips came out differently: not published")
+    was = [(t, r[1]) for t, r in zip(T, R) if len(t) > 3]
+    off = [(t, w) for t, w in was if "error" in w or not rt.near({"s": t[3][0], "km": t[3][1]}, w, 0.05)]
+    for t, w in off: print("- %s: %d min, %.1f km before, now %s" % (t[0], t[3][0] / 60, t[3][1], w.get("error") or "%d min, %.1f km" % (w["s"] / 60, w["km"])))
+    if was: print("- %d of %d trips are close to an earlier build that was checked" % (len(was) - len(off), len(was)))
+    if len(off) > 0.15 * len(was): sys.exit("Too many trips have changed since the build that was checked: not published")
 
 
 if __name__ == "__main__": main()

@@ -325,7 +325,7 @@ The things most people look for first.
 **Downloaded areas / Add an area**
 - Download a country or region (**Area**) for offline routing, search, speed limits and cameras. Best on Wi-Fi: a country is usually 1 to 4 GB.
 - **Update automatically**: newer map data, speed limits, cameras and town names download by themselves when you're not driving: *On Wi-Fi only* (the default), *Always* (mobile data too), or *Off* to be asked first.
-- **Always download on mobile data** (under *Roads for your trips*, shown in Great Britain when there is no API key): with nothing downloaded, the app gets just the roads each trip needs and keeps them. Off (the default) asks first when a trip needs more than 10 MB on mobile data. On Wi-Fi it never asks. *Kept on this device* shows the space used, with Delete.
+- **Always download on mobile data** (under *Roads for your trips*, shown where the app has road files, when there is no API key): with nothing downloaded, the app gets just the roads each trip needs and keeps them. Off (the default) asks first when a trip needs more than 10 MB on mobile data. On Wi-Fi it never asks. *Kept on this device* shows the space used, with Delete.
 
 **Without signal**
 - **Offline mode**: nothing goes online (no traffic, weather or online search). Routes, search, limits and cameras come from your downloaded pack.

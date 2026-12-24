@@ -1646,7 +1646,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // the small search files round here, once the map has settled, so the first search is quick (no key only)
             scope.launch(Dispatchers.IO) {
                 delay(20_000)
-                try { if (piecesFor(cur) && online()) SearchPieces.fetchFor(ctx, "", cur, nearIsDownloaded(cur)) { true } } catch (e: Exception) { }
+                try { if (piecesFor(cur) && online()) SearchPieces.fetchFor(ctx, "", cur, countryCode(), nearIsDownloaded(cur)) { true } } catch (e: Exception) { }
                 // then the roads round here, only on a connection that isn't paid for by the megabyte
                 delay(20_000)
                 try { if (roadsFor(listOf(cur)) && online() && RoadPieces.unmetered(ctx)) RoadPieces.prepare(ctx, cur) { RoadPieces.unmetered(ctx) && !hasKey } } catch (e: Exception) { }
@@ -2682,7 +2682,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val oldLists = OfflineRouter.installedIds(ctx).filter { it !in withFiles }
             val whole = if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, q, near, alive)
             // with no key, the small search files fetched as they're needed too, when the downloaded areas had little
-            val small = if (whole.size < 8 && piecesFor(near)) SearchPieces.search(ctx, q, near!!, nearIsDownloaded(near), alive) else emptyList()
+            val small = if (whole.size < 8 && piecesFor(near)) SearchPieces.search(ctx, q, near!!, countryCode(), nearIsDownloaded(near), alive) else emptyList()
             val files = (whole + small.filter { s -> whole.none { it.name.equals(s.name, true) && Geo.dist(it.pos, s.pos) < 150 } }).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
             // (a postcode the area in use hasn't got may be in another downloaded area: a London postcode with Hampshire in use)
             val addr0 = (if (act != null && act in withFiles) emptyList() else OfflineRouter.searchAddresses(ctx, q, near, alive)).let { a ->
@@ -2744,7 +2744,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private val osmOnly: Boolean get() = !hasKey
 
     /** Whether searches round [near] can use the small search files ([SearchPieces]). */
-    private fun piecesFor(near: LL?): Boolean = osmOnly && SearchPieces.offered(countryCode(), near)
+    private fun piecesFor(near: LL?): Boolean = osmOnly && SearchPieces.offered(near)
 
     /** A downloaded area with search files covers this place, so its pieces aren't needed. */
     private fun nearIsDownloaded(near: LL): Boolean = OfflineSearchDb.KINDS.any { OfflineRouter.areaWith(ctx, "search-$it.sqlite", near) != null }
@@ -2758,7 +2758,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (near == null || q.trim().length < 3 || !piecesFor(near)) return first
         if (first.isNotEmpty()) show(first)
         val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
-        val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, nearIsDownloaded(near)) { job?.isActive != false } }
+        val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, countryCode(), nearIsDownloaded(near)) { job?.isActive != false } }
         return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
     }
 
@@ -3750,11 +3750,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Whether a trip through [stops] can be planned from the small road files: no key, and no downloaded area has all of it. */
-    private fun roadsFor(stops: List<LL>): Boolean = !hasOnline && RoadPieces.offered(countryCode(), stops) &&
+    private fun roadsFor(stops: List<LL>): Boolean = !hasOnline && RoadPieces.offered(stops) &&
         !(OfflineRouter.installed(ctx) && OfflineRouter.installedIds(ctx).isEmpty()) && OfflineRouter.areaFor(ctx, *stops.toTypedArray()) == null
 
     /** Whether trips from here use the small road files (for the switch in Settings). */
-    fun roadsHere(): Boolean = !hasOnline && RoadPieces.offered(countryCode(), listOfNotNull(fix?.pos ?: map.center()))
+    fun roadsHere(): Boolean = !hasOnline && RoadPieces.offered(listOfNotNull(fix?.pos ?: map.center()))
 
     /** Asking before a big download on mobile data. (Screen state.) */
     class RoadAsk(val name: String, val mb: Long) { val answer = kotlinx.coroutines.CompletableDeferred<Boolean>() }

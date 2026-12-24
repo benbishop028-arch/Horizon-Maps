@@ -102,7 +102,7 @@ internal fun OfflineMapsContent(prefs: Prefs, engine: NavEngine) {
         if (engine.packBusy) LinearProgressIndicator(color = c.accent, trackColor = c.tile, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
         if (engine.packStatus.isNotBlank()) SNote((engine.packDownloading?.let { PackRegions.byId(it).name + ": " } ?: "") + engine.packStatus + if (engine.packBusy) L.t(" · you can leave this page") else "")
     }
-    // no key: the roads for each trip come by themselves where the app has them (Great Britain for now)
+    // no key: the roads for each trip come by themselves where the app has them
     if (engine.roadsHere()) SGroup(L.t("Roads for your trips"), footer = L.t("With nothing downloaded, the app gets just the roads each trip needs and keeps them for next time.")) {
         SToggle(prefs, L.t("Always download on mobile data"), PreferenceKeys.ROADS_MOBILE, false, L.t("Off asks first when a trip needs more than 10 MB"))
         var gone by remember { mutableStateOf(0) }

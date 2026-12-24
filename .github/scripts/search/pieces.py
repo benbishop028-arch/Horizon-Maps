@@ -6,6 +6,7 @@ same code. OpenStreetMap's data and the other open data stay in separate files h
   python3 -I pieces.py --region pack-great-britain --built 2026-12-21 --out DIR search-osm.sqlite search-open.sqlite
 
   DIR/main-osm.gz, main-open.gz          towns, suburbs, airports and stations, and postcode districts of the whole area: where to look next
+  DIR/towns.gz                           its cities and towns alone: for searches just over the border
   DIR/<lat>_<lon>_<size>-osm.gz, -open.gz  everything in one square. lat and lon are its south-west corner and size its side, in
                                          steps of 0.05 degrees. Busy squares are cut into four until each is small
   DIR/near-<lat>_<lon>.gz                fuel, chargers, car parks, food...: only the "near" table, in squares of 0.5 degrees
@@ -14,7 +15,7 @@ same code. OpenStreetMap's data and the other open data stay in separate files h
 
 A street's house numbers go with the street, even where the road crosses into the next square.
 """
-import argparse, collections, gzip, json, multiprocessing, os, sqlite3, sys, tempfile
+import argparse, collections, gzip, json, multiprocessing, os, re, sqlite3, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import searchdb
@@ -29,6 +30,10 @@ FAR = ("Airport", "Aerodrome", "Station", "Train station", "Railway Station")   
 # ...and from the OpenStreetMap file, the well known ones of these (see build_search.py)
 KNOWN = ("Attraction", "Zoo", "Theme park", "Water park", "Aquarium", "Museum", "Gallery", "Castle", "Stadium", "Mall", "Hospital", "University",
          "Theatre", "Arts centre", "Events venue", "Conference centre", "Exhibition centre", "Ferry terminal", "Outlet mall", "Archaeological site", "Pier")
+# whole postcodes that come in their hundreds of thousands (Britain, the Netherlands, Canada, Ireland), and how much of the end goes to leave
+# the part that says where to look: the same as WHOLE_POSTCODES in SearchPieces.kt
+WHOLE = [(re.compile(r), n) for r, n in ((r"[a-z]{1,2}[0-9][a-z0-9]?[0-9][a-z]{2}", 3), (r"[1-9][0-9]{3}[a-z]{2}", 2), (r"[a-z][0-9][a-z][0-9][a-z][0-9]", 3), (r"[a-z][0-9][0-9w][a-z0-9]{4}", 4))]
+MOST_PLACES, MOST_POSTCODES = 80_000, 150_000   # in the whole area's list, which every phone there fetches
 SMALL = ("Locality", "Isolated dwelling", "Other Settlement")   # named fields and lone farms: only in their own square
 
 SCHEMA = """
@@ -112,6 +117,24 @@ def near_files(out, src, meta):
     return rows
 
 
+def pick_main(path, where):
+    """Notes in the database at path what goes in the whole area's list: the places that where picks (the best known, if there are too many) and postcodes."""
+    db = sqlite3.connect(path); db.execute("CREATE TABLE mainpl(id INTEGER PRIMARY KEY)"); db.execute("CREATE TABLE mainpc(key TEXT PRIMARY KEY)")
+    db.execute("INSERT INTO mainpl SELECT id FROM place WHERE %s ORDER BY kind > 2, weight DESC, kind, id LIMIT %d" % (where, MOST_PLACES))
+    parts = collections.defaultdict(lambda: [0, 0, 0]); other = []
+    for key, lat, lon in db.execute("SELECT key, lat, lon FROM postcode"):
+        n = next((n for r, n in WHOLE if r.fullmatch(key)), 0)
+        if not n: other.append(key); continue
+        p = parts[key[:-n]]; p[0] += lat; p[1] += lon; p[2] += 1
+    # (too many of another kind: only found near you, as before)
+    if len(other) <= MOST_POSTCODES: db.executemany("INSERT INTO mainpc VALUES (?)", [(k,) for k in other])
+    have = set(other)
+    for k, (la, lo, n) in sorted(parts.items()):
+        if k not in have: db.execute("INSERT INTO postcode VALUES (?,?,?,?)", (k, k.upper(), round(la / n), round(lo / n)))
+        db.execute("INSERT OR IGNORE INTO mainpc VALUES (?)", (k,))
+    db.commit(); db.close()
+
+
 def sort_by_place(src, dst):
     """A copy of src with its rows findable by position, so hundreds of squares can be picked out of it quickly."""
     if os.path.exists(dst): os.remove(dst)
@@ -151,10 +174,13 @@ def main():
         names = lambda l: ",".join("'%s'" % x for x in l)
         far = "(kind <= 4 AND cat NOT IN (%s)) OR (kind = 6 AND cat IN (%s))" % (names(SMALL), names(FAR))
         known = " OR (kind = 6 AND weight > 0 AND (cat IN (%s) OR (cat = 'Place of worship' AND (name LIKE '%%cathedral%%' OR name LIKE '%%minster%%'))))" % names(KNOWN)
-        mains = [write(os.path.join(o.out, "main-%s.gz" % k), srcs[k], metas[k], {"place": far + (known if k == "osm" else ""), "postcode": "instr(label, ' ') = 0"}, SORT) if k in srcs else 0 for k in KINDS]
+        for k in srcs: pick_main(srcs[k], far + (known if k == "osm" else ""))
+        mains = [write(os.path.join(o.out, "main-%s.gz" % k), srcs[k], metas[k], {"place": "id IN (SELECT id FROM s.mainpl)", "postcode": "key IN (SELECT key FROM s.mainpc)"}, SORT) if k in srcs else 0 for k in KINDS]
+        # just its cities and towns, for phones over the border
+        towns = write(os.path.join(o.out, "towns.gz"), srcs["osm"], metas["osm"], {"place": "kind <= 2"}, SORT) if "osm" in srcs else 0
         with multiprocessing.Pool(o.jobs) as p: rows = p.map(piece, [(o.out, srcs, metas, s) for s in sq], chunksize=1)
     rows = [r for r in rows if r[3] or r[4]]
-    json.dump({"format": 1, "region": o.region, "built": o.built, "step": 0.05, "main": mains, "pieces": rows, "near": nears},
+    json.dump({"format": 1, "region": o.region, "built": o.built, "step": 0.05, "main": mains, "towns": towns, "pieces": rows, "near": nears},
               open(os.path.join(o.out, "index.json"), "w"), separators=(",", ":"))
     z = sorted(r[3] + r[4] for r in rows)
     print("%s: %d pieces, %.0f MB in all; half are under %.2f MB, the biggest is %.1f MB; the whole area's list is %.1f MB" % (

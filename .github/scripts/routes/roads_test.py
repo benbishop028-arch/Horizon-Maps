@@ -14,6 +14,7 @@ SIZE = {0: 4.0, 1: 1.0, 2: 0.25}   # degrees along a side of a piece: main roads
 TURN = {1: "start", 2: "start right", 3: "start left", 4: "arrive", 5: "arrive right", 6: "arrive left", 7: "becomes", 8: "continue", 9: "slight right", 10: "right", 11: "sharp right", 12: "U-turn", 13: "U-turn",
         14: "sharp left", 15: "left", 16: "slight left", 17: "ramp ahead", 18: "ramp right", 19: "ramp left", 20: "exit right", 21: "exit left", 22: "keep ahead", 23: "keep right", 24: "keep left", 25: "merge",
         26: "roundabout", 27: "leave roundabout", 28: "ferry", 29: "leave ferry", 37: "merge right", 38: "merge left"}
+ENDS = 120                          # km from an end that middling roads are fetched for: the same as RoadPieces.ENDS_KM
 WIDTHS = (2, 5)                     # km of local roads fetched round each end
 
 
@@ -57,7 +58,7 @@ def wanted(all_, a, b, local):
     for (lv, t), (_, la, lo, _) in all_.items():
         s = SIZE[lv]
         if lv == 2: hit = to_box(a, la, lo, s) <= local or to_box(b, la, lo, s) <= local
-        else: hit = any(to_box(p, la, lo, s) <= wide[lv] for p in line)
+        else: hit = (lv == 0 or min(to_box(a, la, lo, s), to_box(b, la, lo, s)) <= ENDS) and any(to_box(p, la, lo, s) <= wide[lv] for p in line)
         if hit: out.append((lv, t))
     return out
 

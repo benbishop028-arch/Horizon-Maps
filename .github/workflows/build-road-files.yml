@@ -1,8 +1,12 @@
 # Builds the small road files the app fetches to plan a route with no key and nothing downloaded, and puts them on the storage
-# (Cloudflare R2, the same one as the search files). Great Britain only for now. See SEARCH_ROUTES_PLAN.md, part B.
+# (Cloudflare R2, the same one as the search files). See SEARCH_ROUTES_PLAN.md, part B.
 #
-# Run it from the Actions tab: Build road files > Run workflow > "Put the files on the storage": yes. About 25 minutes.
-# It plans 40 real trips from the finished files first, and publishes nothing if they don't come out right.
+# The world is in eight areas, each built in one go: roads are numbered within a build, so a trip can cross borders inside an area.
+#
+# Run it from the Actions tab: Build road files > Run workflow. Areas: "all", or some of europe, north-america, central-america,
+# south-america, africa, asia, australia-oceania, russia (comma separated). "Put the files on the storage": yes. Australia takes about
+# half an hour, Europe several hours.
+# It plans real trips from the finished files first, and publishes nothing for an area where they don't come out right.
 # It also runs by itself on the 22nd of each month and puts the files on the storage, so new roads and changed junctions reach the app.
 # If one fails or is held back, nothing changes: the app carries on with the files it has. Run it again by hand, or wait a month.
 # Each build has its own folder; the one before it is kept, as phones may still be using it.
@@ -10,6 +14,10 @@ name: Build road files
 on:
   workflow_dispatch:
     inputs:
+      areas:
+        description: "Areas: all, or some, comma separated (e.g. australia-oceania, europe)"
+        required: true
+        default: "all"
       upload:
         description: "Put the files on the storage (no: only build and check them)"
         type: choice
@@ -23,23 +31,49 @@ permissions:
 concurrency:
   group: road-files
 jobs:
-  build:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    outputs:
+      areas: ${{ steps.plan.outputs.areas }}
+    steps:
+      - id: plan
+        env:
+          AREAS: ${{ inputs.areas || 'all' }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          ALL = ["australia-oceania", "central-america", "south-america", "russia", "africa", "north-america", "asia", "europe"]
+          a = [x.strip().lower() for x in os.environ["AREAS"].split(",") if x.strip()]
+          a = ALL if a == ["all"] else a
+          bad = [x for x in a if x not in ALL]
+          if bad or not a: raise SystemExit("Areas are: all, " + ", ".join(ALL))
+          print("areas=" + json.dumps(a))
+          PY
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        area: ${{ fromJson(needs.plan.outputs.areas) }}
+    name: ${{ matrix.area }}
     env:
-      AREA: europe/great-britain
-      TAG: pack-great-britain
+      AREA: ${{ matrix.area }}
+      TAG: ${{ matrix.area }}
     steps:
       - uses: actions/checkout@v5
         with:
           path: src
-          sparse-checkout: .github/scripts/routes
+          sparse-checkout: .github/scripts
       - name: Free up disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup || true
+          sudo rm -rf /opt/hostedtoolcache/{go,node,Ruby,PyPy} /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup || true
           df -h / /mnt || df -h /
       - name: Fetch the route builder
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           python3 -m venv "$RUNNER_TEMP/py"
           "$RUNNER_TEMP/py/bin/pip" install -q pyvalhalla==3.9.3
           B=$(echo "$RUNNER_TEMP"/py/lib/python3*/site-packages/valhalla/bin); chmod +x "$B"/*; echo "$B" >> "$GITHUB_PATH"
@@ -58,20 +92,29 @@ jobs:
           done
           [ -n "$ok" ] || { echo "::error::Couldn't download the map data. Use Re-run failed jobs later"; exit 1; }
           ls -l w/a.osm.pbf
+      # only what the route builder reads (roads, ferries, borders, turn bans): a continent's houses would fill the disk
+      - name: Keep only the roads
+        run: |
+          cd w
+          osmium tags-filter a.osm.pbf w/highway w/route=ferry,shuttle_train r/type=restriction r/type=connectivity r/restriction r/restriction:* r/route=road r/boundary=administrative -o r.osm.pbf --overwrite
+          rm -f a.osm.pbf; mv r.osm.pbf a.osm.pbf; ls -l a.osm.pbf; df -h . | tail -1
       - name: Build the road files
         run: |
+          # (room to spare in memory: a continent may need more than the machine has)
+          sudo fallocate -l 20G /swap2 && sudo chmod 600 /swap2 && sudo mkswap /swap2 > /dev/null && sudo swapon /swap2 || true
           set -eo pipefail
           cd w; W=$(pwd -P)
           "$RUNNER_TEMP/py/bin/valhalla_build_config" --mjolnir-admin "$W/admins.sqlite" --mjolnir-tile-dir "$W/roads" \
             --mjolnir-include-bicycle False --mjolnir-include-pedestrian False > roads.json
           valhalla_build_admins -c roads.json a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
-          valhalla_build_tiles -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; exit 1; }
-          rm -f a.osm.pbf; du -sh roads
+          ( while sleep 60; do echo "$(date +%T) $(df --output=avail -BG . | tail -1) free, $(free -g | awk 'NR==2{print $7}') GB of memory left"; done > use.log ) & USE=$!
+          valhalla_build_tiles -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; tail -5 use.log; exit 1; }
+          kill $USE; sort -k2 -n use.log | head -1; rm -f a.osm.pbf; du -sh roads; df -h . | tail -1
       - name: Pack and check them
         run: |
           set -o pipefail
           BUILT=$(date -u +%F-%H%M)
-          "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/pieces.py --config w/roads.json --trips src/.github/scripts/routes/trips-gb.json \
+          "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/pieces.py --config w/roads.json --trips "src/.github/scripts/routes/trips/$AREA.json" \
             --region "$TAG" --built "$BUILT" --out "w/out/$BUILT" 2> check.log | tee report.md || { tail -40 check.log; exit 1; }
           { echo "### Road files"; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
           echo "BUILT=$BUILT" >> "$GITHUB_ENV"
@@ -100,6 +143,7 @@ jobs:
         run: |
           set -eo pipefail
           [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::The storage's keys aren't set up in this repository's secrets"; exit 1; }
+          aws configure set default.s3.max_concurrent_requests 60
           E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; TO="s3://$R2_BUCKET/roads/$TAG"
           [[ "$BUILT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}$ ]] || { echo "Odd build date: $BUILT"; exit 1; }
           aws s3 cp "w/out/$BUILT" "$TO/$BUILT" --recursive --exclude index.json --cache-control "public, max-age=31536000, immutable" --endpoint-url "$E" --only-show-errors
@@ -109,3 +153,27 @@ jobs:
             aws s3 rm "$TO/$old" --recursive --endpoint-url "$E" --only-show-errors
           done
           echo "On the storage: roads/$TAG/$BUILT" >> "$GITHUB_STEP_SUMMARY"
+
+  # the app's list of which areas there are, and where: made from the lists on the storage, so an area built another day stays in it
+  list:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.upload == 'yes') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - name: Update the list of areas
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -eo pipefail
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; mkdir -p l
+          aws s3 ls "s3://$R2_BUCKET/roads/" --endpoint-url "$E" | awk '$1=="PRE"{print $2}' | tr -d / > ids
+          while read -r a; do aws s3 cp "s3://$R2_BUCKET/roads/$a/index.json" "l/$a/index.json" --endpoint-url "$E" --only-show-errors || true; done < ids
+          python3 -I .github/scripts/areas.py --kind roads --dir l --out areas.json.gz | tee -a "$GITHUB_STEP_SUMMARY"
+          aws s3 cp areas.json.gz "s3://$R2_BUCKET/roads/areas.json.gz" --content-type application/gzip --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors

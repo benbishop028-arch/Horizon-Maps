@@ -38,9 +38,28 @@ class SearchPiecesTest {
     @Test fun onlyWhereThereArePieces() {
         val was = SearchPieces.base; SearchPieces.base = "https://example.invalid"
         try {
-            assertTrue(SearchPieces.offered("GB", LL(50.9, -1.4))); assertTrue(SearchPieces.offered("", LL(50.9, -1.4)))
-            assertFalse(SearchPieces.offered("IE", LL(53.3, -6.3))); assertFalse(SearchPieces.offered("GB", LL(48.8, 2.3))); assertFalse(SearchPieces.offered("GB", null))
-        } finally { SearchPieces.base = was }
+            // (not known until the list of areas is read)
+            SearchPieces.useAreas(null); assertTrue(SearchPieces.offered(LL(48.8, 2.3)))
+            SearchPieces.useAreas(PieceAreas.britain())
+            assertTrue(SearchPieces.offered(LL(50.9, -1.4))); assertFalse(SearchPieces.offered(LL(48.8, 2.3))); assertFalse(SearchPieces.offered(null))
+        } finally { SearchPieces.base = was; SearchPieces.useAreas(null) }
+    }
+
+    @Test fun bothSidesOfABorder() {
+        // France up to 7 degrees east, Germany from 7: Strasbourg's square is in both, Paris only in one
+        val a = PieceAreas.parse("""{"format":1,"areas":[{"id":"pack-france","cc":"FR","cells":[[49862,1],[49866,1]]},{"id":"pack-germany","cc":"DE","cells":[[49867,1]]}],"groups":{"US":"2027-01-01"}}""")
+        assertEquals(49867, PieceAreas.cell(48.58, 7.75))
+        assertEquals(listOf("pack-germany", "pack-france"), SearchPieces.around(a, LL(48.58, 7.75), "de").map { it.id })
+        assertEquals(listOf("pack-france"), SearchPieces.around(a, LL(48.85, 2.35), "DE").map { it.id })
+        assertTrue(SearchPieces.around(a, LL(40.0, -3.7), "").isEmpty()); assertEquals("2027-01-01", a.groups["US"])
+        assertEquals(2, SearchPieces.inBoxes(a, listOf(NearFiles.box(LL(48.5, 6.99), 3000.0))).size)
+        for (bad in listOf("""{"format":2,"areas":[]}""", """{"format":1,"areas":[{"id":"../x","cc":"","cells":[]}]}""", """{"format":1,"areas":[{"id":"ab","cells":[[1,900]]}]}"""))
+            assertThrows(Exception::class.java) { PieceAreas.parse(bad) }
+    }
+
+    @Test fun theFirstPartOfAWholePostcode() {
+        for ((typed, want) in listOf("SW1A 2AA" to "sw1a", "so171bj" to "so17", "1012 AB" to "1012", "M5V 3L9" to "m5v", "D02 X285" to "d02", "75001" to null, "leeds" to null, "10 high street" to null))
+            assertEquals(typed, want, SearchPieces.firstPart(SearchQuery.words(typed)))
     }
 
     @Test fun fuelAndParkingSquares() {
