@@ -13,6 +13,23 @@ internal object LaneChoice {
         }
         .minByOrNull { it.end }
 
+    /**
+     * [sec] with only the lanes on the turn's own side marked to use, when the marked ones aren't side by side: a lane that ends and
+     * merges over to the right counts as going right in some data, so it was lit on the far left for an exit on the right (GitHub #714).
+     */
+    fun oneSide(sec: LaneSec, maneuver: String): LaneSec {
+        val use = sec.lanes.indices.filter { sec.lanes[it].follow != null }
+        if (use.isEmpty() || use.last() - use.first() == use.size - 1) return sec
+        val m = maneuver.uppercase()
+        if (m.contains("UTURN") || m.contains("U_TURN")) return sec
+        val keep = when {
+            m.contains("LEFT") -> { var i = use.first(); while (i + 1 in use) i++; use.first()..i }
+            m.contains("RIGHT") -> { var i = use.last(); while (i - 1 in use) i--; i..use.last() }
+            else -> return sec
+        }
+        return LaneSec(sec.off, sec.end, sec.lanes.mapIndexed { i, l -> if (l.follow == null || i in keep) l else Lane(l.dirs, null) })
+    }
+
     /** The lane list for a turn at [turnOff] from the arrows painted on the road ([turns], left to right), or null when none of them fits it. */
     fun fromPainted(turns: List<List<String>>, maneuver: String, turnOff: Double): LaneSec? {
         val m = maneuver.uppercase()

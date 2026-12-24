@@ -26,6 +26,24 @@ class LaneChoiceTest {
         assertNull(LaneChoice.fromPainted(listOf(listOf("RIGHT_U_TURN"), listOf("STRAIGHT")), "TURN_RIGHT", 500.0))
     }
 
+    /** The A12 at Utrecht (#714): five lanes, the first one ending (merge to the right), the last two for the exit. */
+    @Test fun lanesThatAreNotSideBySideAreNotCalledTheLeftThree() {
+        fun l(d: String, use: Boolean) = Lane(listOf(d), if (use) d else null)
+        val a12 = LaneSec(0.0, 300.0, listOf(l("SLIGHT_RIGHT", true), l("STRAIGHT", false), l("STRAIGHT", false), l("SLIGHT_RIGHT", true), l("SLIGHT_RIGHT", true)))
+        assertNull(Geo.laneAdvice(a12, "KEEP_RIGHT"))
+        val one = LaneChoice.oneSide(a12, "KEEP_RIGHT")
+        assertEquals(listOf(false, false, false, true, true), one.lanes.map { it.follow != null })
+        assertEquals("Use the right two lanes", Geo.laneAdvice(one, "KEEP_RIGHT"))
+        assertEquals(listOf(true, false, false, false, false), LaneChoice.oneSide(a12, "KEEP_LEFT").lanes.map { it.follow != null })
+        assertSame(a12, LaneChoice.oneSide(a12, "STRAIGHT"))
+        val fine = LaneSec(0.0, 300.0, listOf(l("STRAIGHT", false), l("RIGHT", true), l("RIGHT", true)))
+        assertSame(fine, LaneChoice.oneSide(fine, "TURN_RIGHT"))
+        // the same road's own arrows, as OpenStreetMap has them
+        val way = LaneShapes.Way(1, "motorway", 5, true, doubleArrayOf(5.0853, 52.0615, 5.0891, 52.0612), turn = "merge_to_right|none|none|slight_right|slight_right")
+        val t = LaneShapes.turnsAt(listOf(way), 52.06135, 5.0872, 97.0)!!
+        assertEquals("Use the right two lanes", Geo.laneAdvice(LaneChoice.fromPainted(t, "KEEP_RIGHT", 500.0)!!, "KEEP_RIGHT"))
+    }
+
     @Test fun arrowsAreReadTheWayYouDrive() {
         // a two-way road running north
         val w = LaneShapes.Way(1, "primary", 5, false, doubleArrayOf(-1.4, 50.9, -1.4, 50.902), turn = "left|through|through;right", turnB = "left|none")

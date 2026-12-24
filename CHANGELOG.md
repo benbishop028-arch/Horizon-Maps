@@ -155,6 +155,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - "Offline" shown while connected: with no key, search results and routes from your downloaded area no longer say "offline" when you have a connection
 - Roads missing from the map with a weak signal: when the unit was connected but the signal was too poor to load the map, small roads could be missing even in an area you had downloaded. The map now uses your downloaded area for any piece that does not arrive, and goes back to the online map by itself
 - No road signs in the sky: with the map tilted right back, signs for roads far beyond the horizon no longer hang in the sky
+- Lane advice matches the lane picture: with lanes to use on both sides of the road, the text could say "Use the left three lanes" when the picture showed something else; a lane that is about to end is no longer picked for an exit on the other side (thanks to Dixet, #714)
 
 ## 1.0.1202 — 7 Dec 2026
 

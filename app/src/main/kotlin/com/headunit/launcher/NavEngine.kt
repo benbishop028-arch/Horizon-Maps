@@ -8087,7 +8087,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 "way in ${Math.round(cur.rbIn)}, way out ${Math.round(cur.rbOut)}, other roads ${cur.rbExits.joinToString(" ") { Math.round(it).toString() }.ifBlank { "none" }}, " +
                 "traffic goes ${if (roundaboutClockwise) "clockwise" else "anticlockwise"} (${detectedCountry.ifBlank { "country unknown" }})" }
             // the route has no lanes for this turn: the arrows painted on the road, from OpenStreetMap, instead
-            val turnSec = realSec ?: if (arriving) null else paintedLanes(r, cur, d)
+            val turnSec = (realSec ?: if (arriving) null else paintedLanes(r, cur, d))?.let { s0 ->
+                // (worked out once for each list: a new one every time would redraw the turn card and the lanes on the map)
+                if (sideFrom !== s0 || sideMan != cur.maneuver) { sideFrom = s0; sideMan = cur.maneuver; sideSec = LaneChoice.oneSide(s0, cur.maneuver) }
+                sideSec
+            }
             val laneAdv = turnSec?.let { Geo.laneAdvice(it, cur.maneuver) }
             val laneMove = turnSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
@@ -9941,6 +9945,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The turn [paintSec] was looked up for (its route and place), when it was last asked, and whether a lookup is running. */
     private var paintFor: Pair<Route, Double>? = null
     private var paintSec: LaneSec? = null
+    /** The lane list [LaneChoice.oneSide] was last asked about, the turn it was for, and its answer. */
+    private var sideFrom: LaneSec? = null
+    private var sideMan = ""
+    private var sideSec: LaneSec? = null
     private var paintAskAt = 0L
     private var paintTries = 0
 
