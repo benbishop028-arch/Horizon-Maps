@@ -1800,7 +1800,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GLES20.glDisableVertexAttribArray(sA)
         // Santa flies over now and then, on December nights with the stars out
-        if (look.sleigh && showTrees && sleighOk) sleigh.draw(W, H, yTop, pxDens, lk[MapLight.STARS]) { ms -> retry.postDelayed({ requestRender() }, ms) }
+        if (look.sleigh && showTrees && sleighOk) sleigh.draw(W, H, yTop, W / 2.0 + (cam?.padX ?: 0.0) * W / 2.0, cyTop, f, tilt, cam?.bearing ?: 0.0, pxDens, lk[MapLight.STARS]) { ms -> retry.postDelayed({ requestRender() }, ms) }
         GLES20.glDepthMask(true)
     }
     private val sleigh = Sleigh()
@@ -1826,7 +1826,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (H <= 0 || W <= 0) return
         // where the horizon falls (as for the sky); nothing to do while it is off the top of the screen
         val f = (H / 2.0) / Math.tan(0.6435011087932844 / 2)
-        val yTop = H / 2.0 - f * Math.tan(Math.toRadians(90.0 - tilt))
+        // (with the camera's padding, as for the sky: without it, road signs far beyond the horizon hung in the sky)
+        val yTop = H / 2.0 + (cam?.padY ?: 0.0) * H / 2.0 - f * Math.tan(Math.toRadians(90.0 - tilt))
         val margin = 6.0 * pxDens
         if (yTop - margin <= 1.0) return
         if (capProg == 0) {
