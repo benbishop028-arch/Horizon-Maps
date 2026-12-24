@@ -9,6 +9,12 @@ import kotlin.math.max
  * TomTom's routes are left as they come; offline routes have their own preference in the router.
  */
 internal object MainRoadPolicy {
+    /** The quickest of [rs] first; the rest, and routes that take as long as each other, stay in the order they came in. */
+    fun <T> quickestFirst(rs: List<T>, time: (T) -> Double): List<T> {
+        val best = rs.minByOrNull(time) ?: return rs
+        return if (best === rs.first()) rs else listOf(best) + rs.filter { it !== best }
+    }
+
     /** Mapbox's road classes counted as small roads. */
     fun isMinor(cls: String): Boolean = cls == "street" || cls == "street_limited" || cls == "service" || cls == "track"
 

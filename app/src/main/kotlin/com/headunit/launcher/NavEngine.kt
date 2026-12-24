@@ -459,9 +459,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val rs = routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick)
         // (Settings > Traffic from > Horizon: the routes get our own colours instead of TomTom's)
         if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.levels(r.pts, r.sev.size).copyInto(r.sev) } catch (e: Exception) { }
-        // (Settings > Routes > Prefer simpler routes off: the quickest always comes first)
         if (!simple || rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
-        var out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs) else rs
+        var out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs)
+            // (with both of these off the quickest always goes first: the order they came in isn't always by time, #656)
+            else if (!prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)) MainRoadPolicy.quickestFirst(rs) { it.time } else rs
         out = mainRoadsFirst(out)
         return out
     }
