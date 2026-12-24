@@ -20,8 +20,8 @@ internal object LiveChargers {
     private const val OLD = 10 * 60_000L
     private const val KEEP = 100_000L
 
-    /** Part of Plus in the Google Play edition. */
-    val offered: Boolean get() = base.isNotBlank() && (BuildConfig.STORE != "play" || Plus.active)
+    /** Part of Plus. */
+    val offered: Boolean get() = base.isNotBlank() && Plus.extras
     internal var base = BuildConfig.SEARCH_FILES.trim().trimEnd('/')
 
     /** One network: its sites as latitude, longitude, free, total, one after another. [age] is how old its answer was when it came. */

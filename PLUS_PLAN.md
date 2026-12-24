@@ -2,6 +2,8 @@
 
 Agreed with the owner on 23 December 2026: build ideas 1, 3, 4, 7 and 8 below. **Rule: nothing that's free today moves behind Plus.**
 TomTom is being removed from the Google Play version. The GitHub version has no Plus, and keeps its box for your own API key.
+**What Plus adds is only on Google Play, never in a published GitHub version** (owner, 24 December 2026). Test builds from Actions still have routes
+without downloading, live chargers, trip sharing and the Horizon traffic test, so the owner can try them; publishing leaves them out.
 
 ## The split (agreed with the owner on 24 December 2026)
 
@@ -82,3 +84,12 @@ Not chosen: phone and head unit in sync, best time to leave, mileage report.
 - [ ] Hill heights for electric cars need another source too.
 - [ ] The privacy policy on hold should also say that the Play version sends your rough position to our server for the weather, and it isn't kept.
 - [ ] Open-Meteo's and RainViewer's own pages couldn't be opened from here, only search results quoting them: read them in full first.
+
+## Changelog lines to put back when Plus goes on sale
+
+Give each a headline with "Google Play" in it, so the GitHub app leaves it out of What's new.
+
+- Horizon's own live traffic, a first test: in Settings, under Shown on the map, "Traffic from" can be switched from TomTom to Horizon (test). It works out the traffic from buses and motorway signs, so far only around Southampton, the M27 and the M3. Arrival times and incidents still come from TomTom
+- Routes with nothing downloaded: with no API key, trips now work straight away, and across borders too. Great Britain is ready, and other countries are being added. The app gets just the roads a trip needs and keeps them, so the same area works with no signal afterwards. On mobile data it asks before a download of more than 10 MB (Settings > Offline maps)
+- Share your trip live: on a route, open More and tap Share trip to send someone a link. They can watch where you are and when you'll arrive in any web browser, with no app or account. On a head unit, scan the code with your phone. It shows only the town you're going to, stops when you arrive, and only your latest position is ever kept
+- Live chargers: the charger lists show how many are free right now, such as "3 of 6 free", with no API key needed. It covers most public networks in the Netherlands, France and Finland, and MFG EV Power (including Morrisons) and Clenergy EV in Great Britain. Chargers that weren't in the app before are added to the lists too. More countries and networks to follow

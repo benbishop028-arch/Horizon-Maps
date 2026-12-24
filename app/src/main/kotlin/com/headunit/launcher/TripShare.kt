@@ -38,8 +38,8 @@ internal object TripShare {
         private set
     var failed by mutableStateOf(false)
 
-    /** Part of Plus in the Google Play edition. */
-    val offered: Boolean get() = SharedReportSync.available && (BuildConfig.STORE != "play" || Plus.active)
+    /** Part of Plus. */
+    val offered: Boolean get() = SharedReportSync.available && Plus.extras
 
     private var loaded = false
     @Volatile private var sentAt = 0L

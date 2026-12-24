@@ -26,7 +26,7 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 - Junction close-ups at exits and slip roads
 
 ### 🧭 Navigation
-- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search, and routes with nothing downloaded first (Great Britain now, other countries as their files are added)
+- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
 - Lane guidance on the turn card, plus a lane sign over the road at junctions
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings

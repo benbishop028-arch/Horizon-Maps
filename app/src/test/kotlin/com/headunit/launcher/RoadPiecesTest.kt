@@ -43,10 +43,10 @@ class RoadPiecesTest {
         try {
             val s = LL(50.9, -1.4); val paris = LL(48.85, 2.35)
             RoadPieces.useAreas(PieceAreas.britain())
-            assertTrue(RoadPieces.offered(listOf(s))); assertFalse(RoadPieces.offered(listOf(s, paris)))
+            assertTrue(RoadPieces.reaches(listOf(s))); assertFalse(RoadPieces.reaches(listOf(s, paris)))
             RoadPieces.useAreas(PieceAreas(listOf(PieceAreas.Area("europe", "", listOf(s, paris).map { PieceAreas.cell(it.lat, it.lon) }.sorted().toIntArray()))))
-            assertTrue(RoadPieces.offered(listOf(s, paris))); assertFalse(RoadPieces.offered(listOf(s, LL(40.7, -74.0))))
-            RoadPieces.base = ""; assertFalse(RoadPieces.offered(listOf(s)))
+            assertTrue(RoadPieces.reaches(listOf(s, paris))); assertFalse(RoadPieces.reaches(listOf(s, LL(40.7, -74.0))))
+            RoadPieces.base = ""; assertFalse(RoadPieces.reaches(listOf(s)))
         } finally { RoadPieces.base = was; RoadPieces.useAreas(null) }
     }
 

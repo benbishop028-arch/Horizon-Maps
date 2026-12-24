@@ -28,8 +28,8 @@ internal object HorizonTraffic {
         "Contains public sector information licensed under the Open Government Licence v3.0. Roads © OpenStreetMap contributors (ODbL)."
     private const val OLD = 10 * 60_000L
 
-    /** Not in the Google Play edition while it is a test. */
-    val offered: Boolean get() = BuildConfig.STORE != "play" && base.isNotBlank()
+    /** Only in the owner's test builds until it is proven; then it is part of Plus. */
+    val offered: Boolean get() = BuildConfig.STORE != "play" && BuildConfig.TRYOUT && base.isNotBlank()
     fun on(prefs: Prefs) = offered && prefs.b(PreferenceKeys.TRAFFIC, true) && prefs.s(PreferenceKeys.TRAFFIC_FROM, "tomtom") == "horizon"
 
     internal var base = BuildConfig.SEARCH_FILES.trim().trimEnd('/')

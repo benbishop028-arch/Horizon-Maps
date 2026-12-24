@@ -83,6 +83,9 @@ android {
             // the GitHub edition updates itself from GitHub
             buildConfigField("Boolean", "SELF_UPDATE", "true")
             buildConfigField("String", "STORE", "\"github\"")
+            // What Plus adds is only on Google Play. Test builds (-Ptryout, every build that isn't published) have it too, so it can be
+            // tried out; a build is never one of those unless it is asked for.
+            buildConfigField("Boolean", "TRYOUT", "${project.hasProperty("tryout")}")
             // (the GitHub edition has no subscription: people use their own keys)
             buildConfigField("String", "KEY_SERVER", "\"\"")
             // Shared road reports (server/README.md): the same Cloudflare Worker's address. Empty: shared reports are switched off.
@@ -107,6 +110,7 @@ android {
             buildConfigField("String", "UPDATE_APK", "\"\"")
             buildConfigField("Boolean", "SELF_UPDATE", "false")
             buildConfigField("String", "STORE", "\"play\"")
+            buildConfigField("Boolean", "TRYOUT", "false")
             // The Horizon Maps Plus key server (see server/README.md). Until its address is filled in, the Play edition works as it
             // does now (your own keys), so the subscription stays switched off while it's being set up.
             buildConfigField("String", "KEY_SERVER", "\"\"")

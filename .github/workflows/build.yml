@@ -190,7 +190,8 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         # (no TomTom key is ever passed in here: the public APK must not carry one, users enter their own in Settings)
-        run: gradle :app:assembleRelease
+        # (a build that isn't being published also has what Plus adds on Google Play, for the owner to try out; a published one never does)
+        run: gradle :app:assembleRelease ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) && ' ' || '-Ptryout' }}
 
       # Key rotation: once the new key is in Secrets (made by "Make the new signing key"), the APK is signed again with both
       # keys and the rotation record. Android 9 and newer then accept it as an update and move the app to the new key; Android 8

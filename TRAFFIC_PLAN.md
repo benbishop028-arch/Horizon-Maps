@@ -105,7 +105,7 @@ Buses can't cover quiet roads, or nights and Sundays.
 - [ ] Horizon traffic becomes the default in every area that passed its check
 - [ ] Add it to the Play version, with the privacy policy, Data safety form and credits updated
 - [ ] On the Play version, Horizon traffic is for Plus subscribers only: the live traffic moves from the public storage to behind the key server, which already checks subscriptions. The file of roads stays free to download, as it is made from OpenStreetMap
-- [ ] Decide what the GitHub version gets (it keeps its own API key entry): Horizon traffic free there would also be a way round paying, as the code is public
+- [x] The GitHub version does not get Horizon traffic: it keeps its own API key entry (owner, 24 December 2026). The test choice is only in test builds, never in a published one
 - [ ] A release or two with TomTom traffic still there as a choice, in case something was missed
 - [ ] Take out TomTom traffic: the map colours, the incidents, and the key server's part. Take out the temporary switch
 - [ ] In places we don't cover, the app says so plainly

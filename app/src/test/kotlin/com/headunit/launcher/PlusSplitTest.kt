@@ -13,9 +13,14 @@ class PlusSplitTest {
         assertTrue(I18nPlusSplit.rows("en").isEmpty())
     }
 
-    @Test fun `the GitHub edition plans from the small road files with no subscription`() {
+    @Test fun `what Plus adds is only on Google Play, and in test builds`() {
+        assertFalse(Plus.extras("github", active = false, tryout = false)); assertFalse(Plus.extras("github", active = true, tryout = false)); assertTrue(Plus.extras("github", active = false, tryout = true))
+        assertTrue(Plus.extras("play", active = true, tryout = false)); assertFalse(Plus.extras("play", active = false, tryout = false)); assertFalse(Plus.extras("play", active = false, tryout = true))
+    }
+
+    @Test fun `none of it is in a published GitHub build`() {
         assertFalse(Plus.offered); assertFalse(Plus.free)
-        val was = RoadPieces.base; RoadPieces.base = "https://example.invalid"
-        try { assertTrue(RoadPieces.available) } finally { RoadPieces.base = was }
+        val on = BuildConfig.TRYOUT
+        for (x in listOf(RoadPieces.available, LiveChargers.offered, TripShare.offered, HorizonTraffic.offered)) assertEquals(on, x)
     }
 }

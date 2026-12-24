@@ -65,11 +65,12 @@ object RoadPieces {
     /** A trip is waiting for its roads: the quiet download in the background lets it go first. */
     @Volatile private var urgent = false
 
-    /** (On Google Play, routes with nothing downloaded are part of Plus.) */
-    val available: Boolean get() = base.isNotEmpty() && (BuildConfig.STORE != "play" || Plus.active)
+    /** Routes with nothing downloaded are part of Plus. */
+    val available: Boolean get() = base.isNotEmpty() && Plus.extras
 
     /** Whether there may be pieces for a trip through [stops] (until the list of areas has been read, that isn't known). */
-    fun offered(stops: List<LL>): Boolean = available && areas?.let { a -> stops.isEmpty() || a.areas.any { x -> stops.all { x.has(it) } } } != false
+    fun offered(stops: List<LL>): Boolean = available && reaches(stops)
+    internal fun reaches(stops: List<LL>): Boolean = base.isNotEmpty() && areas?.let { a -> stops.isEmpty() || a.areas.any { x -> stops.all { x.has(it) } } } != false
 
     /** The list of areas; null when it isn't here and [net] is false. Throws when it can't be fetched. */
     private fun areas(ctx: Context, net: Boolean): PieceAreas? {
