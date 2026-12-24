@@ -28,3 +28,14 @@ The same Worker, every third minute: `chargers.js` reads how many chargers are f
 - A network that stops answering keeps its last answer for ten minutes, then goes from the file. The app also drops anything that old.
 - So far: MFG EV Power and Clenergy EV, whose feeds need no key. To add one, put a line in `NETWORKS`; one with a key also needs an Actions secret.
 - char.gy's feed is open too, but only says whether a charger works, not whether it is in use, so it isn't read.
+
+### Whole countries
+
+`europe.js` reads three national files: the Netherlands (NDW, CC0), France (transport.data.gouv.fr, Licence Ouverte 2.0) and Finland (Fintraffic,
+CC BY 4.0), every five minutes each. A country is one file, `chargers/<id>.bin`, cut into squares of a quarter of a degree; the app fetches the
+start of it and then only the squares it needs. `chargers/countries.json` lists the countries, so a new one needs no app update.
+
+- `chargers/places-<id>.gz`: where each charger is, in France and Finland, read once a day. Not for the app.
+- An operator with nothing new for 2 hours (6 for a small one) is left out: some send a list once a night. So is a charger that has said "busy" for
+  over a day.
+- Each reading of the Netherlands takes about 5 seconds of work (186 MB unpacked), the others under 2.

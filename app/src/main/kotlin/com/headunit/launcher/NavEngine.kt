@@ -2987,7 +2987,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             while (i < r.pts.size) { ahead += r.pts[i]; i += step }
             if (ahead.lastOrNull() != r.pts.last()) ahead += r.pts.last()
             val chargerData = java.util.concurrent.ConcurrentHashMap<String, Nearby>()
-            val warm = if (chargers) warmLiveChargers(ahead.first()) else null
+            val warm = if (chargers) warmLiveChargers(3.0) { ahead } else null
             fun chargerKey(p: Place) = String.format(Locale.US, "%.5f,%.5f", p.pos.lat, p.pos.lon)
             val found: List<Pair<Place, Int>> = withContext(Dispatchers.IO) {
                 val all = ArrayList<Pair<Place, Int>>()
@@ -3026,14 +3026,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
                 val out = ArrayList<Pair<Place, Int>>()
                 for ((p, t) in all) if (out.none { Geo.dist(it.first.pos, p.pos) < 80 }) out += p to t
-                if (chargers) withLiveSites(out.map { (p, _) -> chargerData[chargerKey(p)] ?: Nearby(p, 0.0, "") }, warm, { ahead.size > 1 && NearFiles.off(ahead, it) <= 2500.0 }) { it }
+                if (chargers) withLiveSites(out.map { (p, _) -> chargerData[chargerKey(p)] ?: Nearby(p, 0.0, "") }, warm, false, { ahead.size > 1 && NearFiles.off(ahead, it) <= 2500.0 }) { it }
                     ?.drop(out.size)?.forEach { n -> chargerData[chargerKey(n.place)] = n; out += n.place to -1 }
                 val own = if (category) emptyList() else out.filter { chainHit(it.first, q) }
                 if (own.size >= 2) own else out
             }
             val from = fix?.pos ?: ahead.first()
             val fuelList = category && q == "petrol station"
-            val spots0 = found.mapNotNull { (p, t) ->
+            // (not on the main thread: there can be hundreds, each measured against the whole route)
+            val spots0 = withContext(Dispatchers.Default) { found.mapNotNull { (p, t) ->
                 // where it is against the route: the nearest point of the route still ahead
                 var best = Double.MAX_VALUE; var at = -1
                 var j = i0
@@ -3044,7 +3045,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val charger = if (chargers) chargerData[chargerKey(p)] else null
                 ChainSpot(p, Geo.dist(from, p.pos), -1.0, -1.0, detour, ahead = (r.cum[at] - prog).coerceAtLeast(0.0), off = best,
                     chargerExtra = charger?.extra.orEmpty(), chargerId = charger?.chargeId.orEmpty())
-            }
+            } }
             // chargers: only the providers and speeds chosen in Settings, and none further off than the Charger detour (#343)
             val evKw = prefs.i(PreferenceKeys.EV_MIN_KW, 0); val evNames = chargerNames()
             val spots1 = if (chargers) spots0.filter { s -> chargerPlaceOk(s.place, evKw, evNames, s.chargerExtra) && (evDetourMin <= 0 || s.detour < 0 || s.detour <= evDetourMin * 60.0) } else spots0
@@ -4873,8 +4874,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val asked = ++nearbyGen
         // (the map zooms out to the places once they're found: not while picking the best stop on its own)
         nearbyFitWanted = !pickBest && !isCar
-        val warm = if (kind == "charging") warmLiveChargers(centre) else null
         val road by lazy { if (alongRoute && rt != null) RouteExtras.line(rt, progress, progress + 80_000.0, 1000.0, 90) else emptyList() }
+        val warm = if (kind == "charging") (if (road.size > 1) road.let { l -> warmLiveChargers(3.0) { l } } else warmLiveChargers(radius / 1000.0) { listOf(centre) }) else null
         scope.launch {
             try {
                 // the search runs on its own, and the 30 s limit just stops waiting for it: a blocked network read used to hold the
@@ -4994,13 +4995,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
                 val found = kotlinx.coroutines.withTimeoutOrNull(30_000L) { work.await() }
                 if (asked != nearbyGen) { work.cancel(); return@launch }
-                val list = if (kind == "charging") withLiveSites(found, warm, { p -> if (alongRoute && rt != null) road.size > 1 && NearFiles.off(road, p) <= maxOf(2000.0, evOffM) else Geo.dist(centre, p) <= radius }) { n ->
+                val list = if (kind == "charging") withLiveSites(found, warm, !(alongRoute && rt != null), { p -> if (alongRoute && rt != null) road.size > 1 && NearFiles.off(road, p) <= maxOf(2000.0, evOffM) else Geo.dist(centre, p) <= radius }) { n ->
                         // (picking the best stop on its own: only a quick charger will do)
                         if (pickBest && (kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0) < 43.0) null else
                         if (alongRoute && rt != null) RouteExtras.project(rt, n.place.pos, maxOf(2500.0, evOffM + 500.0), progress)?.takeIf { it.first >= progress - 100 }
                             ?.let { n.copy(dist = it.first - progress, detourMin = detour(it.second), ahead = true) }
                         else n.copy(dist = Geo.dist(origin, n.place.pos))
-                    }?.let { filterChargers(it) }
+                    }?.let { l -> withContext(Dispatchers.Default) { filterChargers(l) } }
                     else if (mwOnly) found?.filter { !notServices.containsMatchIn(it.place.name) && !notServices.containsMatchIn(it.extra) }
                     else found
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
@@ -5231,6 +5232,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** The most chargers asked about live availability at once: each one is a TomTom request on the user's own key. */
     private val MAX_LIVE_CHARGERS = 15
+    private val MOST_LIVE_SITES = 250
 
     /**
      * How many are free at each charger (its place, its details and its TomTom id): from the networks' own data first, then TomTom's for
@@ -5246,14 +5248,21 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         out
     }
 
-    /** Starts fetching the networks' own list, to be ready when the map's chargers are. */
-    private fun warmLiveChargers(p: LL?) = if (online() && LiveChargers.wanted(p)) scope.launch(Dispatchers.IO) { LiveChargers.fetch() } else null
+    /** Starts fetching what the networks say within [km] of [points], to be ready when the map's chargers are. */
+    private fun warmLiveChargers(km: Double, points: () -> List<LL>) =
+        if (online() && points().any { LiveChargers.wanted(it) }) scope.launch(Dispatchers.IO) { LiveChargers.fetch(points(), km) } else null
 
-    /** [found] with the networks' sites the map doesn't know ([inside] says which are wanted, [put] adds how far). They aren't waited for long. */
-    private suspend fun withLiveSites(found: List<Nearby>?, warm: kotlinx.coroutines.Job?, inside: (LL) -> Boolean, put: (Nearby) -> Nearby?): List<Nearby>? {
+    /**
+     * [found] with the networks' sites the map doesn't know ([inside] says which are wanted, [put] adds how far). They aren't waited for long.
+     * Some countries have thousands in reach: the nearest are kept when you want them [round] you, the quickest when they're along a route.
+     */
+    private suspend fun withLiveSites(found: List<Nearby>?, warm: kotlinx.coroutines.Job?, round: Boolean, inside: (LL) -> Boolean, put: (Nearby) -> Nearby?): List<Nearby>? {
         if (warm == null) return found
         kotlinx.coroutines.withTimeoutOrNull(4_000L) { warm.join() }
-        val more = withContext(Dispatchers.IO) { LiveChargers.missing(found.orEmpty().map { it.place.pos to it.place.name + " " + it.extra }, inside).mapNotNull(put) }
+        val more = withContext(Dispatchers.IO) { LiveChargers.missing(found.orEmpty().map { it.place.pos to it.place.name + " " + it.extra }, inside).let { l ->
+            if (round) filterChargers(l.mapNotNull(put)).sortedBy { it.dist }.take(MOST_LIVE_SITES)
+            else (if (l.size <= MOST_LIVE_SITES) l else l.sortedByDescending { n -> kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0 }.take(MOST_LIVE_SITES)).mapNotNull(put)
+        } }
         return if (more.isEmpty()) found else found.orEmpty() + more
     }
 
@@ -8915,7 +8924,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                             }
                         }
                         val part = RouteExtras.line(r, a, b, 800.0, 140)
-                        withLiveSites(out, warmLiveChargers(part.firstOrNull()), { part.size > 1 && NearFiles.off(part, it) <= 2500.0 }) { n ->
+                        withLiveSites(out, warmLiveChargers(3.0) { part }, false, { part.size > 1 && NearFiles.off(part, it) <= 2500.0 }) { n ->
                             // (a stop on the way: only the quick ones)
                             if ((kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0) < 43.0) null
                             else RouteExtras.project(r, n.place.pos, 2500.0)?.takeIf { it.first in a..b }?.let { n.copy(dist = it.first, detourMin = detour(it.second), ahead = true) }

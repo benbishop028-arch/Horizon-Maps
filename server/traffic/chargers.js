@@ -11,13 +11,13 @@ export const NETWORKS = [
 /** An answer older than this (seconds) isn't given to anyone. */
 export const OLD = 600;
 
-const BUSY = new Set(["CHARGING", "BLOCKED", "RESERVED"]), BROKEN = new Set(["OUTOFORDER", "INOPERATIVE"]);
+export const BUSY = new Set(["CHARGING", "BLOCKED", "RESERVED"]), BROKEN = new Set(["OUTOFORDER", "INOPERATIVE"]);
 
-const PLUG = { IEC_62196_T2_COMBO: "CCS", CHADEMO: "CHAdeMO", IEC_62196_T2: "Type 2", IEC_62196_T1: "Type 1", IEC_62196_T1_COMBO: "CCS", TESLA_S: "Tesla", DOMESTIC_G: "3-pin" };
-const PLUGS = ["CCS", "CHAdeMO", "Type 2", "Type 1", "Tesla", "3-pin"];
-const words = (x, most) => String(x ?? "").replace(/[\u0000-\u001f\s]+/g, " ").trim().slice(0, most);
+export const PLUG = { IEC_62196_T2_COMBO: "CCS", CHADEMO: "CHAdeMO", IEC_62196_T2: "Type 2", IEC_62196_T1: "Type 1", IEC_62196_T1_COMBO: "CCS", TESLA_S: "Tesla", DOMESTIC_G: "3-pin" };
+export const PLUGS = ["CCS", "CHAdeMO", "Type 2", "Type 1", "Tesla", "3-pin"];
+export const words = (x, most) => String(x ?? "").replace(/[\u0000-\u001f\s]+/g, " ").trim().slice(0, most);
 /** A plug's speed in kW, or 0. */
-function speed(c) {
+export function speed(c) {
   const w = Number(c?.max_electric_power) || (Number(c?.max_voltage) || 0) * (Number(c?.max_amperage) || 0) * (c?.power_type === "AC_3_PHASE" ? 3 : 1);
   return w >= 1000 && w <= 1.5e6 ? Math.round(w / 1000) : 0;
 }

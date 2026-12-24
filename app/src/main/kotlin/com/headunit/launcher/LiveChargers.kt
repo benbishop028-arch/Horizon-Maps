@@ -11,11 +11,12 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * How many chargers are free, from the charging networks' own open data (server/traffic/chargers.js puts it in one small file). The whole
- * file is fetched and matched up here, so where you are is never sent. With nothing recent, nothing is said.
+ * How many chargers are free, from the charging networks' own open data (server/traffic/chargers.js puts Britain's in one
+ * small file, fetched whole). Whole countries come from [LiveSquares]. They are matched up here. With nothing recent, nothing is said.
  */
 internal object LiveChargers {
-    const val CREDIT = "MFG EV Power and Clenergy EV open data, published under the Public Charge Point Regulations 2023."
+    const val CREDIT = "Great Britain: MFG EV Power and Clenergy EV open data, published under the Public Charge Point Regulations 2023.\n" +
+        "Netherlands: NDW (DOT-NL), CC0.\nFrance: transport.data.gouv.fr, Licence Ouverte 2.0.\nFinland: Fintraffic / digitraffic.fi, licence CC BY 4.0. The data has been put in a shorter form."
     private const val OLD = 10 * 60_000L
     private const val KEEP = 100_000L
 
@@ -31,25 +32,29 @@ internal object LiveChargers {
     @Volatile private var cameAt = 0L
     private var askedAt = 0L
 
-    // (Great Britain is the only place with a file so far)
-    private fun covers(p: LL) = p.lat in 49.8..61.0 && p.lon in -8.7..1.9
+    /** Great Britain, whose networks each have their own feed. */
+    private fun british(p: LL) = p.lat in 49.8..61.0 && p.lon in -8.7..1.9
 
     /** Free and total for each of [spots] (where it is, and its name on the map) that a network says something recent about. Not for the main thread. */
     fun at(spots: List<Pair<LL, String>>): Map<Int, Pair<Int, Int>> {
-        if (!offered || spots.none { covers(it.first) }) return emptyMap()
-        fetch()
+        if (!offered || spots.isEmpty()) return emptyMap()
+        fetch(spots.map { it.first }, 1.0)
         return match(spots, recent())
     }
 
-    /** Fetches the file if it is time to. Not for the main thread. */
-    @Synchronized fun fetch() {
+    /** Fetches what there is within [km] of [points], if it is time to. Not for the main thread. */
+    fun fetch(points: List<LL>, km: Double) {
+        if (points.any { british(it) }) fetchBritish()
+        LiveSquares.fetch(points, km)
+    }
+    @Synchronized private fun fetchBritish() {
         val now = SystemClock.elapsedRealtime()
         if (askedAt != 0L && now - askedAt <= KEEP) return
         askedAt = now
         try { val (text, wall) = get(); val l = parse(text, if (wall > 0) wall else System.currentTimeMillis()); cameAt = SystemClock.elapsedRealtime(); last = l } catch (e: Exception) { }
     }
-    fun wanted(p: LL?) = offered && p != null && covers(p)
-    private fun recent() = SystemClock.elapsedRealtime().let { now -> last.filter { it.age + now - cameAt < OLD } }
+    fun wanted(p: LL?) = offered && p != null && (british(p) || LiveSquares.covers(p))
+    private fun recent() = SystemClock.elapsedRealtime().let { now -> last.filter { it.age + now - cameAt < OLD } } + LiveSquares.recent()
 
     /** The networks' sites that aren't on [have] (the map knows only some of them) and that [inside] wants, from what was last fetched. */
     fun missing(have: List<Pair<LL, String>>, inside: (LL) -> Boolean): List<Nearby> = if (offered) missing(have, recent(), inside) else emptyList()

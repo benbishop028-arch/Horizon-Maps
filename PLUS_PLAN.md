@@ -23,7 +23,12 @@ Plus keeps its TomTom features until our own replacements have proved themselves
       - Still to ask for access (free, by law): Gridserve, Shell Recharge, bp pulse, Ionity, Blink, Fastned, Osprey, InstaVolt, GeniePoint, Tesla.
         Shell, bp pulse, Ionity and Blink all come through Eco-Movement, so one kind of feed covers the four. Keys go in GitHub secrets only
       - char.gy is open but doesn't say whether a charger is in use
-      - Other countries: later, each has its own rules and feeds
+      - [x] Netherlands, France and Finland (24 December 2026), from each country's national open data: about 83,000 sites in all. Operators that
+            only send a list once a night are left out, as that isn't live (E-Flux, Laadnet and Opcharge in the Netherlands, and a few more)
+      - [ ] Privacy policy: the app now fetches chargers in squares about 28 km across, so roughly which area can be seen. Add it before the next Play release
+      - Next: Germany (Mobilithek: the owner has to sign up, then subscribe to each network's feed). Spain's site was down when tried; its data may move
+        in January 2027. Switzerland's old file has been empty since 18 December, its new one needs finding. Belgium's gives one charger at a time, and
+        Portugal's has to be asked for or bought
 - [x] **3. Live trip sharing.** (Built 23 December 2026; the web address `trip.hrznmaps.com` has to be added once in Cloudflare.) A link that shows where you are and when you'll arrive, until you get there. Needs a small web page and our server.
       - The link can't be guessed. It stops on arrival, when you stop sharing, or after a few hours at most, and the position is then deleted
       - Only the latest position is kept, never the trail
