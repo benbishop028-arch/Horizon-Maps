@@ -601,6 +601,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { migratePack() } catch (e: Exception) { }
         // speed limits and the wrong-way warning read the roads from a downloaded area when one covers you (no network needed)
         Overpass.localWays = { p -> OfflineLimits.waysNear(ctx, p) }
+        // with nothing downloaded: the same roads, a small square at a time
+        Overpass.fileWays = { p, hd -> LimitFiles.waysNear(ctx, p, hd) }
         // the phone and car screens share the trip (joined a moment after start, once this engine is fully set up)
         scope.launch { delay(1500); RouteSync.register(this@NavEngine) }
         // a place sent from your phone (Settings > Places & trips): looked for shortly after starting, then every minute
@@ -4329,7 +4331,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // the country you're in (from where you are), not the head unit's language setting, which is often US English anywhere
         val osm = Overpass.speedLimit(p, hd, if (Overpass.countryAt(p) == "GB") "GB" else detectedCountry.ifBlank { Overpass.countryAt(p) })
         // where the limit shown comes from, for the problem report (#447)
-        limSrc = if (Overpass.lastLocal) "the downloaded area" else "OpenStreetMap"
+        limSrc = if (Overpass.lastLocal) "the downloaded area" else if (Overpass.lastFile) "the speed limit files" else "OpenStreetMap"
         // Plus (the developer pays for every call): no paid lookup per stretch of road while the downloaded area or OpenStreetMap
         // already has a limit; TomTom is asked only where it has none
         if (routeHere || !online() || (Plus.offered && osm != null)) return osm
@@ -4418,6 +4420,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val o = RouteLimitsAhead.nextChange(osm, at, ahead, curMs) { RouteLimitsAhead.inside(secs, it) }
             if (o != null && (nx == null || o.second < nx.second)) nx = o
         }
+        if (hit == null && !hasKey) {
+            // the route has none here, but the road's own limits have been read ahead: the new one shows right at the sign, without
+            // waiting for the next look-up (with a key, TomTom's limit for the road is looked up instead, as it knows more)
+            val o = osm.firstOrNull { at >= it.off && at < it.end }
+            if (o != null) {
+                showNextLimit(r, at, nx)
+                routeLimitAt = System.currentTimeMillis()
+                // (not marked as the route's own: where these stop, the limit stays up until the look-up says what comes next)
+                routeLimitShown = false
+                pendHits = 0; pendLimit = -2.0
+                if (abs((speedLimit ?: -1.0) - o.ms) > 0.3 || limitEstimated) { speedLimit = o.ms; limitEstimated = false; noteLimit(o.ms, "the road ahead, read earlier", false) }
+                checkLimitChange(o.ms, false)
+                limitOkAt = routeLimitAt; limitOkPos = p.pos
+                return
+            }
+        }
         if (hit == null) {
             // #283: a gap in the route's speed-limit sections must not leave the last section's limit showing as if it still applied.
             clearRouteLimitIfNeeded()
@@ -4469,7 +4487,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         // a downloaded area with speed limits: its roads, straight from the file. Where the stretch runs out of the
                         // downloaded area (or there is none), one small online request covers it; with no signal, only the part
                         // the downloaded area covers counts as read, so the rest is tried again later
-                        val local = Overpass.localWays
+                        val down = Overpass.localWays; val files = Overpass.fileWays
+                        val local: ((LL) -> List<Overpass.Way>?)? = if (down == null && files == null) null else { pt ->
+                            val d = down?.invoke(pt)
+                            if (d.isNullOrEmpty()) (if (online()) files?.invoke(pt, -1.0) else null) ?: d else d
+                        }
                         val seen = HashMap<Long, Overpass.Way>()
                         var localTo = from - 1.0
                         var gap = local == null
@@ -4592,10 +4614,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (shadow()) return
         // speed limits switched off: none shown, none looked up
         if (!limitsOn()) hideLimits() else limitSignOnMap = true
-        if (limitsOn() && !limitBusy && now - limitAt > (if (moving) 3000L else 12000L) && (lp == null || Geo.dist(lp, p.pos) > 25) && (moving || lp == null)) {
+        // (the roads are already here: looked at every second, so the sign changes as you pass the real one)
+        val quick = Overpass.lastLocal || Overpass.lastFile
+        if (limitsOn() && !limitBusy && now - limitAt > (if (!moving) 12000L else if (quick) 1000L else 3000L) && (lp == null || Geo.dist(lp, p.pos) > (if (quick) 10 else 25)) && (moving || lp == null)) {
             limitAt = now; limitPos = p.pos; limitBusy = true
             // where the car really is: on the route line while navigating, or snapped to the road the map shows
-            val look = (if (glideOnRoute) gPos else mPos)?.takeIf { Geo.dist(it, p.pos) < 40.0 } ?: p.pos
+            // (and a little ahead, as the GPS is about a second behind)
+            val look = ((if (glideOnRoute) gPos else mPos)?.takeIf { Geo.dist(it, p.pos) < 40.0 } ?: p.pos)
+                .let { if (quick && p.speed > 6.0) Furniture.offset(it, p.heading, min(p.speed * 0.6, 15.0)) else it }
             val routeHere = routeLimitLive()
             scope.launch {
                 try {

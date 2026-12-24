@@ -1,0 +1,254 @@
+mexico 29g9+3 e5+6 e2+g dt+2 2+c ds+2 3+c ds+2 2+c 3+2 dj 5+2 2+g dj 6+k dm+4 2+h dm+4 2+g dn+4 2+g do+3 2+h dn+2 2+h dn+2 4+f dn+3 3+f dp+2 3+d dr+1 4+c dx+c dv+d b+4 dh+c a+5 dh+d 9+5 di+d 7+5 db 8+e 4+7 dl+n dn+j dr+f dv+d dy+3 2+3 e6+2 e7
+brazil-nordeste 2toe+1 e6+3 e5+7 2 dz+b dw+d 8 dm+g dr+j dr+i dq+i dq+i dq+i dr+h dr+g ds+f dt+f dt+e du+d dw+b dx+a dy+a dy+a dy 6+4 e6+2 e6+2 e6+2 e6+1
+france 1vr5+3 e6+3 e3+6 dz+1 2+9 dw+e dp+j dp+j dq+h dt+f du+d dw+c dw+c dx+c dw+b dx+c dv+d dv+d dv+7 4+1 3+1 dx+2 8+1 e7+1 e7+1
+volga-fed-district 1kr4 e8+2 dt+1 6+8 2 dq+2 5+b dq+3 4+a dq+4 4+b dp+i ds+h dq+i dq+i do+k dm+l dm+m dm+l d4 i+m dm+o dj+p dj+p dj+p dk+p di+q di+q di+o dl+o dk+p dj+p dj+s dg+s dg+c 4+b dl+5 8 2 4+5 dn+3 e5+3
+siberian-fed-district oe8+1 en e8+1 2rl e8 16q e4 5 3xc+1 16w 1ls 1kw e5+1 d2 e8+1 12 d5+1 e7+2 y da+1 f9 s7+1 dg p+3 dg n ed du 9 e1 ds sf+1 e8 e9+2 4 e5+1 2 dy 4+1 2+4 dz 7+1 e5 2 e2+1 q dh+1 8 dz 4+2 e2 4 e3+1 4+1 j di+2 e5+1 3 4 2 e8+1 h do+1 e3 ec+2 o+1 dm+1 e7+1 sg e3 5+1 3 9+2 e3+8 dl d 2 8+1 dk+1 e 9+2 dj e e dg d+1 3+1 b dc 4 4+1 6+5 c do 3 f+2 dh+2 2 5+1 9 8 df+4 7+1 5 b+1 cz 3 d+2 4+1 4+2 6+1 8 4+2 cu+3 d+2 3+2 4+2 5+2 8 2+2 cw+2 3 4+3 4+3 2+2 2+3 2 2+1 3 8 2+1 9+1 cn+3 2+4 8+2 3+3 2 9+1 7+3 a+1 cm 2+1 2+2 9+8 3 3+1 4+2 7+2 2 2+1 7+1 cj+b 8+4 2 4+3 5+3 4+3 3+3 6 cl+a 5 2+2 2+2 2 2+1 2+7 2+1 5+2 2+3 6+1 cm+a 2+5 4+3 2+d 2 3+4 6+3 ch 5+f 7+i 2 2+5 4+5 ce+3 4+8 2+8 6+4 2 2+9 2+5 5+3 ci+n 2+9 2+6 2+9 5+6 6 ca+8 3+2 2+b 2+p 5+1 2+4 2+3 ca+c 3+13 8+2 2+2 2 ca+c 6+u 2+3 3 2+8 2 cb+e 3+w 2 2+7 2 2+1 2 ce+1j 6 a c9+10 3+8 2+4 2 3 2+1 cj+z 4+b 7+4 6+2 3+1 c8+n 2+7 4 4+b 2 2+1 2 2+1 3 2+1 2 3 c8+w 6 2+b 4+1 4+2 5+5 c8+5 3+o 4 2+1 3+d 3+6 3+5 cd 4+m 2 2+1 7+b 2+4 3+9 ch+k 2+4 2 3+1 3+g 2+8 ck+h 4+5 3+3 3+p cl+c 3+1 2+7 5+t cl+c 3+a 2 4 2 2+o cm+c 3+9 9+1 2+l cn+3 3+g 3 8+b 2+b cv+8 4 2+3 8+1 3+5 4+2 2+7 cy+3 9 h+2 3+a cz v 2 4+1 4 dz 8+1
+sweden 1au5 e8+1 e3+1 3+3 e2+7 dz 3+6 dz+1 2+6 e0+1 2+5 e1+7 e0+9 dw+c dx+a dv+e du+e du+c dw+b dw+b dx+b dy+a dw+b dw+c dw+b dx+a dy+9 dz+8 e0+8 e0+7 e1+7 e1+7 e1+8 e0+a dx+b dx+b dx+a dx+b dx+a dy+9 e0+7 3+1 dx+a dz+9 dz+9 dz+6 e2+5 e4+2 e6+1
+central-fed-district 1ni3+3 2+2 du 3+1 2+9 dr+h do+j dp+j do+g dq+i dp+i dq+i dr+h dq+h dr+g ds+h ds+g ds+g dt+f ds+h dr+h dr+h ds 3+c dw+d dv+c dy+9 dz+9 e3+4
+finland 18vc e5+3 e4+2 3 e3+2 2+1 e3+4 dx 7+4 dx+2 2 3+4 dy+a dz+9 e0+a dy+a dz+9 dz+8 e0+8 e0+8 e0+9 dz+9 e0+9 dz+8 e1+7 e0+8 e0+9 dy+a dx+b dw+c du+f du+e dt+f du+e du+d dv+d dv+c dw+b dx+a dv+c dw+9 e2+3
+northwestern-fed-district iu3 160+1 e7 d1u 5x3+2 e5 2 1z1 e8 e8 e8 eb e7+1 e7+2 3 15o e5+5 12+3 cy+5 n h cy+9 k+1 l cs+3 2+2 2+2 k c 9 cs+a k c+2 3 5+1 cr+2 2+1 2 f+1 f 3+2 4+1 5 cr+1 3 2+2 8 m+5 5+1 3+1 cs+2 3+3 7 6 d+1 2+1 3+2 2 2+1 3 ct+3 2+3 8+1 4 7 5+9 2+1 3+3 cu+7 3 g+2 3+d 4+1 cu+8 7 2 5 4+1 2+4 3+5 2+1 4+3 ct+9 7+1 5 4 5+2 3+4 3+1 4+3 ct+5 2+1 b 3 2+3 6 4+6 3+2 cw+6 2+3 7+1 3 5 6 4+4 3+2 cy+6 6 5+1 2+1 c 4 2+2 3+1 d0+7 8 4+6 7 3+1 2+6 d0+6 a 4+2 7+6 3+6 cz+7 2 2+1 5+2 2 2 9+3 3+3 3+1 cz+d 3+5 2+3 6+9 d4+7 2+e 2+2 4+9 d4+c 2+a 2+2 2+a d4+9 2+b 2+4 3+9 d4+s 2+a d5+t 2+a d4+h 4+7 2+7 d7+7 2+a 2+g d6+13 d4+10 2+2 d4+10 2+2 d3+15 d2+3 2+z d3+4 3+u 4 d3+5 2+k 2+6 d8 2+q 2+6 d9+r 2+4 db+q 4+1 dd+m 3+1 5 dd+j do+d 2 dt+b dx+9 e0+7 e1+6 e2+5 e3+6 e4+3 dt+3 e4+4 e4+4
+ukraine 1ulo+4 dt+8 2+6 ds+h dr+h dr+k dn+n dl+p di+q di+p dj+p dk+5 4+f dt+d dv+c dw+a dx+3 3+3 dz+2 4+6 e3+4 e4+1
+indonesia 2pvr+1 e7+4 15 cz+4 e c+2 b 2 d0+5 c+1 a+3 b 2 d0+6 8+1 2+1 9+4 b d2+8 a+1 8+5 a 3+2 cz+7 a+1 6+6 9+1 3+2 cz+a 4 2+p 2+2 cz+b 5+d 3+7 4+3 2 cx+a 6+c 3 3+2 5+2 2+5 3+1 cr 2+6 7+c 2+6 5+2 2+a cq+1 2+8 3 2+9 4+a 2+1 2+6 3+5 cn+a 2+1 2+h 6 4+1 3+4 2+7 cm 2+a 2+9 3+6 5+g 2+3 cp+5 c+3 4+6 4+4 2+1 3+b cp+5 e 5+6 9 3 2 2+9 cp 2+4 b 4 2+3 2+3 b+4 4+5 cs+6 2+1 3 a+1 3 2 b+4 5+4 cu+e 4+1 2+1 e+1 3+1 6+3 cv+d 3+1 3+2 6 2+2 3+1 a+3 cx+y 9+4 d4+l i+1 dd+2 4+4 dz+1 2 2+2 e3+3
+brazil-sudeste 316n+3 e3+7 e0+b dx+b dx+a dy+a du+f ds+g ds+g dr+g ds+g dr+g dr+h dr+g dx+7 e1+6 e2+3 e7
+turkey 22w5+1 b+1 dv+3 5+6 8+1 dl+p dj+p di+r dh+r di+q di+q di+q dj+p dj+m 2+1 dk 2+2 2+3 2+3 e1 5
+brazil-centro-oeste 2x7x sb+4 2 e2+b 2+3 ds+g ds+g du+d dv+e du+k dn+l do+k dn+l dn+k do+k dp 3+g ds+g ds+f dt+c dw+a dx+b dx+a dz+9 dz+8 e3+4 e4+3 e6+1
+germany 1rt7+1 e7+3 4+1 e0+8 dz+a dx+b dx+b dx+b dx+c dv+d dv+d dv+d dv+b dx+9 dz+a dz+a e0+8 dz+9 dz+8 e4+2
+iran 24vy+2 3+1 e2+6 e2+7 b+1 dp+7 8+6 do+8 5+8 dn+n dm+n dl+n dm+m dl+a 3 2+7 dm+a 3+9 dm+m dn+l do+d 2+5 dp+e 2+4 do+l do+e 3+2 dp+e 2+2 dt+g dt+g ds+h dt+g dt+f dv+1 3+7 e1+6 e8
+us-texas 26p9+1 2+1 e4+5 e3+5 e3+4 e4+6 e2+c dw+d dv+d dq+i dq+i dr+i dr+g dt+f dt+2 3+9 dw 3+8 e1+5 e4+3 e5+3 e6+2 e8
+south-africa 3607+5 e3+5 e2+7 dr 9+8 dr+1 7+9 dq+3 2+d dr+1 2+e dq+j dq+i dl+n dl+n dl+g 2+4 dn+e 2+4 do+j dp+j dq+h dr+g ds+f dt+e dv+b dx+5
+kazakhstan 1rhd+2 e5+6 dz+8 7 do+g 4+1 dl+n dl+o dk+p dj+q di+q d3+4 a+s d1+7 3 2 4+t cy+i 2+r 2 ct+1h cq+1i cq+a 2+9 2+j 2+d cn+7 2+b 2+4 2+t cn+4 3+h 4+2 2+p cm+4 2+h 6+s co+3 3+5 2+2 3+5 2+v cq+9 2+2 2+1 2+5 3+2 2+a 2 2+a cq+9 2 2+8 2+2 2+n 2+1 cr+1 6+2 4+o 4+8 d2+8 3+k 3+8 cz+2 2+4 3 4+e 2+4 3+7 cz+7 7+t d0+6 9+1 3+1 2+l d2+5 2 b+1 3+7 2+b d2+7 g+k d2+5 h+e 2+3 d4+3 g 3+4 4 8+2 d4+1 3 f+7 e2 2+2 e6+1
+ural-fed-district 12zv e0 e8+2 e8 e8 sf 2+1 e4+3 e5 2+1 e5+3 e5 2+1 e0+1 4 2+1 2+1 dy+1 3+3 2+2 5 dt+1 2+3 3 dz+6 3 dz+3 3+1 2+2 dy 5+1 e2 4+1 e3 2+2 dz 4+3 4 c dl 6+1 a 7+1 dj+3 4+1 e1+1 4+1 4+1 4+1 3+1 dn+3 2+1 5 4+1 4+1 dn 3+5 2+1 3+2 4+1 dr+7 3+4 2+2 4 dl+1 9+4 2+2 4+1 dl 2 8+3 4+5 dj+4 2+3 4+4 2+5 dl+6 4+2 3+2 2+5 dk+4 3 3+2 3+4 5 dk 4+1 2+2 3+c di+2 5+4 3+2 2+3 2+3 di+1 a+3 2 3 4 2+1 di+2 8+3 3+4 3 dg+1 3+3 7 3 4+5 2 de+1 2 5+1 7+3 3+8 df+2 5+1 5+4 2+9 dh+1 5 4+3 5+e db+3 4+4 3+1 4+6 2+2 2+3 d9+1 2+8 5+b 2 3 dc+c 4+d dh+1 2+5 2 4+9 2+2 dg+c 3+e df+c 3+d dg+s 2 dd+t 2 2 db+u de+9 4+f dg+3 3+2 4+a 2+1 di+b 2+b dj+7 2+b 2+1 2+2 dh+h 2 2+6 di+8 2+1 3+8 2+1 dj+6 2+7 3+4 dn+f 3 do+k do+i dp+h 2+1 do+k do+k do+k do+k do+j do+h 3 dp+d dx+9 dz+4 e4+5 e3+3 e5+3 e7+3 e7
+poland 1s7r+3 e3+c dv+d dv+d dv+e du+e du+d dv+d dv+d dw+d dw+c dx+a e1+6 e3+5
+far-eastern-fed-district xxf e8 4pq e8 e8 e7+1 9 2 dx b+1 dw+1 b+1 dv d+1 4+1 dp+1 d 5 3 dn d 5 3 5 a d8 i+3 b+1 da+2 i 2+1 9+1 db+2 i 2+2 2+1 5 8 b 18+2 bj+2 i 4+4 2 2+1 2 5 5+2 3+1 ct j+1 4+2 2+9 3 5+5 cs+2 g+3 5 6+3 6+1 4+1 2+2 ct+3 f+2 6+1 5+3 6 8+1 cw+1 f+2 7 6+2 6+1 6+2 t+2 2 3 bw+1 b 4 9+1 4+1 2+2 3+1 9 v+4 5+2 br b+1 3 a+1 3+1 4+3 a+3 i+1 b+2 4+1 2+2 bo+1 c 2+1 a+1 3 6+3 9+1 9 a+1 c+3 3 5+1 2 bl+1 e b+1 2+1 5+1 3 j+3 6+2 a 2+6 6+3 bj+1 6 9 b+4 5+1 3+1 e+1 2+1 3+9 a+1 5 a+1 bh+1 g c 3 a+2 3+1 7 2 2 2 4+a 5 2+1 4+2 5 4+1 bh+1 f+1 b 4+1 b+4 7+4 2 9+2 2+9 3+1 2+3 6+1 3 bf f a+2 4 g 8+3 2 9 4 2+a 5 7 4 bf e+1 a+2 4+3 9+3 b+3 8 7+3 2+1 9+1 6+3 3 bc+1 e+1 a+9 8+2 d+2 8+1 6+2 2+3 a 6+2 bg+1 3 b+1 9+1 2+1 2+3 o 2+3 4+1 7 2+4 b 6+1 7+2 b8+4 b+1 9 3+1 2+1 2+1 8+1 d+1 a+1 4+2 2+2 2+3 8+1 4+1 bi+2 e 9 3+2 2 2+1 l+1 g+2 3 4 2+1 7+6 3 9 b6+1 f b+5 2+1 9+1 a+1 g+3 i+1 3+1 7 5+1 b4+1 5+2 9 b+a 7+3 4+2 2 g+1 3 i+1 3+1 b+1 2 b3+1 g+1 8+1 2+2 2+1 3+1 6+1 3+8 9+1 6+1 m 3+1 a+2 b6 h 9 2 2 3+1 3+3 3+1 5+1 5 8+1 6+2 9 6 7 3 bj 7 9+1 8 5+1 3 4+2 4 5+1 i+2 9 7+1 5 2+2 6+1 4 b9+1 4+2 4+2 2+1 9 6+1 2 5 2 2+2 3+1 9 5 3+2 p+2 b+1 b9+1 4 6+4 a 7+2 5+9 f+3 h 6 3+2 b+3 b8+5 6+4 5 5+1 7+1 8+5 d 4 4+1 f 8 bo+1 8+9 2+2 3+1 8+1 6+1 2+1 2 d 4 4+1 f 8 bo 6+h 2 9+1 6 3+1 2+2 f+1 2+1 b c1+2 5+6 3+1 2+9 2 4+1 4+6 2 2+2 6 7+4 3 8 c1+2 6+1 3+1 4+1 3+2 2+3 2+2 3+4 4+9 2 3 4+3 4 b g+1 bl+4 2+1 5 4+1 3+f 2+1 a+6 2 4+2 5 3+1 5 c5+6 5+1 3+e 2+1 4 c+8 3+1 5+1 4 3+3 e bq+1 3+3 5 4+g g 2+b 4+3 7+1 c br+2 4 2+1 4 5+2 3+7 2+2 f+5 2+2 4 4+2 cc+2 7 4 8+8 2+1 i+9 3 5+1 6+1 c2+3 2+2 5 3+1 5+5 2+3 4 4 d+4 2+4 3 d+2 5 bt+4 2+h 4+1 3+a b+2 4+5 i 4+2 bt+1 2+4 3+2 2+7 5+1 4 4+2 3 7 c+1 k+1 4+1 bu+7 4+4 2+1 7+1 9 5 7 c 5 e 2 c2+4 6+7 6 9+1 5 5+3 7+5 4 d c5+3 9+1 2 2+2 2+3 6+1 c+6 8 e 3+1 c4+1 2 a+1 6+c c+2 p 4+1 c3+1 d+1 6+4 2+6 2 5 3+1 r+1 3 c4+1 m+3 2 4+2 b r 4 cs 3+1 4 2+3 6+1 r+1 4 ck 6+3 8+4 2+1 2+2 r 3+1 ck+4 3+2 g s+3 4 cl+3 3+2 g+1 s+3 2+2 cm+1 4+1 7 a+1 t+6 cm+1 3+1 6+1 5 z+2 cr+1 2+1 5+1 6+1 u 3 2+1 cs+9 7+1 t+5 a ch+6 2+3 8+1 s+1 2+1 cs+4 2+4 8+2 5 4 j+1 2+1 cr+6 2+3 9 2+1 2+2 3+1 i+1 2 ct+8 2+2 9+1 2+6 j+3 cs 3+9 2+3 4+9 j+5 cv+2 2+1 2+5 3+7 2+1 j+3 l+1 cc+3 2+3 3 2+4 2+5 l cz+5 2+1 2+1 2+8 2+1 dl+3 3+i i+1 d1+4 4+3 2+6 3+2 dk+5 3+2 2+7 3+2 h+1 d3+4 2+3 3+6 3+2 dl+4 2 2+a 3+3 dk+i 2+3 do+b 3+1 2+2 dq+9 4 4 f dc+4 2+3 2+2 3+1 dw+3 3+1 4+2 d di+3 3 5+3 dt+7 5+3 9+1 dj+7 g di+9 f+2 dh+9 f+1 dk+7 e dn+6 e+2 dm+5 e2+5 e3+1
+canada-alberta 1mjd 6+2 dz+1 7+1 dx+3 6+2 dx+3 7+1 dw+9 3+1 dv+8 4+1 dv 2+4 5+2 dv+7 3+3 dv+d dv+d dv+a 2+2 du+e du+e du+e du+e du+e dv+d dw+d dw+b dw+d dw+b dy+a dz+9 e0+8 e1+7 e1+8 e0+7 e2+6 e6
+india-central-zone 2agg e6+4 e4+5 e2+6 e2+5 e3+6 e2+8 e0+a dy+b dw+c dw+c du+c dw+c dv+e du+f dt+e du+d dy+2 4+4 e4+3 e5+3 e5+3 e4+3 e7
+nigeria 2l1k e5+e du+f dt+g dr+g dt+f ds+f dt+f ds+f dt+e du+e du+d dy+7 e2+5 e3+5
+brazil-norte 2q3t+1 e6+3 e1 3+4 b dr 3+3 a+2 ds+4 5 6+1 di 3 8+2 d+1 dj+1 8+3 4 3 2+4 dg+2 2+1 8+2 4 6+2 dh 4+1 2 5+2 3 2 5+4 2+2 dd 9+5 3+8 2 2+4 de+2 6 2+1 4+f dd+3 7+l da+4 2+2 2 2+l da+2 3 2 2 2+n d6 3 2+1 3 2+2 2 2+3 4+4 2+7 d7+1 8 3 4+1 2 4+3 4+7 de+1 5 2+4 3+g d7+4 2 6 2 2 2+i d7+3 2 4 3+8 2+5 2+8 d8+4 4 4+5 6+3 4+8 d6 4+2 2+a 4+6 2+7 d7+3 2+b 6+5 2+8 db+c 9 4+a d9+4 2+8 d+7 dc 5 2+5 d+7 dh+8 c+7 dh+1 2+4 e+6 dl+3 e+5
+norway pw0 sn 16m+1 e6+3 e5 3 e8 1z3 c98+2 4 e1+8 dy+b dx+d dr+h dq+7 2+8 dq+8 2+3 3+3 do+7 2 2+1 5+2 dn+e 5+1 dn+8 3+1 3 5 dn+8 4+1 3 ds+6 7 dt+7 e1+1 2+4 e0+1 3+2 e2 2+3 e5+4 e3+4 e3+5 e3+4 e4+4 e3+4 e4+4 e4+4 e3+5 e3+5 e1+7 e0+8 dz+6 e2+6 e0+8 dz+9 dy+a dy+a dx+b dx+c dw+c dw+b dx+c dx+2 2+6 dy+a dx+a dz+9 dz+6 e3+4 e5+2
+brazil-sul 35x0+2 e5+6 e1+7 e1+8 e0+9 dz+9 e0+8 dz+8 dz+a dx+b dw+b dx+a dx+b dw+b e0+8 e1+6 e4+3 e5+2 e6+1 e7+1
+india-southern-zone 2hym+3 e5+4 4+2 dx+b dv+b dv+c dw+c dw+a dy+9 dz+9 e0+8 i di+8 h+1 di+8 h+1 de+1 4+6 i+1 de+2 3+6 i dh 4+5 e3+5 i+1 dk+3 l df 6+2 l+1 e8 e8
+canada-saskatchewan 1mxw+1 e8+4 e3 5+1 e2 6+2 e0 7+2 dz 6+3 dz+1 4+1 2+1 dy+1 5+1 2 2+1 dx+1 3+1 3 dy+3 3 4+1 dz+2 2 3+1 e0+2 2+4 2 dz+6 2+1 dx+c dw+9 2+1 dw+8 2+2 dw+c dw+c dw+c dw+c dv+d dw+c dw+c dw+c dw+c dw+d dv+d dv+5 2+1 2+2
+congo-democratic-republic 2q6z+1 6+5 dv+g ds+i dq+i dp+j dp+j dp+i dq+h dr+9 2+6 dq+a 2+6 dp+b 2+6 dp+i dp+j dp+j dk+o dk+o dk+o dq+j dp+j dq+3 3+d dv+c dw+a dz+9 dz+9 dz+1 2+6 e4+6 e6+2 e7+2
+spain 21o4+1 2 e3+c dw+g dt+h dr+h du+d dv+b dw+b 4+2 dr+a 4+3 dr+f dt+d dv+a dy+a dz+7 e2+2 e7 eb
+india-northern-zone 27ou+1 e5+3 e1+8 e1+7 e1+7 e1+8 e1+7 e0+7 e1+7 e0+6 e2+6 dz+8 dz+a dx+b dw+c dw+d dw+b dw+c dy+a dy+9 e3+4 e5+1
+great-britain 1lvi e7+1 e7+1 e7+1 e5+2 e4 2+1 e2+5 e2+6 e0 2+6 e2+8 e0+8 e0+7 e2+6 e2+7 e1+7 e2+7 e2+6 e4+5 e4+4 e2+7 e1+8 e0+9 dz+9 dy+a dy+a dz+9 dy+6 e0+4
+gcc-states 2a0n+2 e3+7 e1+2 2+4 e1+9 5 ds+b 2 2+2 dp+2 2+f dp+6 2+1 2+9 do+6 2+c 2 dn+k dp+d 2+5 9 df+m 6+1 dg+m 3+3 dg+s dh+s dh+g 2+b dg+g 2+b df+6 2+3 2 2+2 4+9 de+5 2+1 2+1 2+4 3 3+6 df+a 5+2 6+6 dg+9 6+1 5+6 di+7 a+8 dk+6 5+d dk+7 2+2 2+9 dn+9 3+9 dn+8 6+5 dq+1 6 6+2
+sudan 2fxu+1 ds 2+1 2+2 2+8 dr+a 2+5 dq+3 2 3+a dp+6 3+1 3+6 dp+4 5+1 3+7 do+1 2+2 5+5 2 2+1 dr+3 3+c dq+d 2+1 2 dn+6 2+8 2+1 do+k do+k dn+l dn+l dn+k dn+l dn+k dp+j dq+d 2+2 dr+d 2+1 dt+2 3+6 4 du 6
+japan 20nc+2 e7+2 e5+6 e3+5 e1+8 dz+8 e0+6 e3+1 3 e4+2 e5+3 e5+3 e5+4 e4+3 e3+5 e1 2+5 e1+6 e2+6 dx 4+7 dw+c dv+c ds+1 2+c dt+b 3+1 dt+a 5 ds+7 9 du+3 b du+3 e5+2 e7+1 e6 e7+1 e7+1 e7+1 e6+1 j dm+2 k dm+2 4 s6+2 m+1 dh+2 16+1
+central-america 2d1s e7+3 e7+1 e5+4 e5+4 e5+5 e3 2+2 dv+8 5+1 dt+a 3 2+3 dq+b 6+2 dy+5 2 3 dz+5 2 dw 2 3+4 2+6 dr a+8 6 d9+2 d+3 3+e 2 d4+5 5 9+2 7 6+4 2 2 d2+4 f l+2 d1+5 2+3 x+1 cz+d v d0+d v+1 cz+d w d1+a 4 s+1 2 d2+8 2 h c+1 2 d4+6 2 h+2 a d8+4 p 8 d8+4 v+1 d8+5 t+2 d9+5 2+4 dz+9 e0+8 e2+3 2 16c
+pakistan 26w7+5 e1+7 e1+7 e1+8 dz+9 dy+6 e2+6 e1+8 dz+a dw+b dw+c do+1 3 4+b dp+2 2 2+d dp+2 2+e dr+g dt+1 2+b dv+c dv+c dv+d dv+d dv+1 6+7 e2+6
+italy 1yxd e5+4 e1+8 dy+a dy+a dy+8 e0+8 e1+1 2+6 e3+5 e2+7 e2+8 e2+7 dw+2 4+7 dv+2 5+7 du+2 8+5 dt+2 9+4 dt+2 9+2 e2 2+3 e2+6 e2+4 e3+1 2+2 sc+1
+india-western-zone 2eea ea+4 e1+7 e1+8 e0+8 e1+7 9 ds+g dt+f dx+b dx+b dx+8 2+1 dx+7 4 dx+6 e3+4 e4+2 e6+1 e8
+mongolia 1v2m+1 e4 2+2 dv+2 9+2 dt+6 6+7 2+2 dk+b 2+7 2+4 7+2 2+2 d3+t 5+7 d3+q 3+b d4+q 2+c 3 d1+13 2+3 d1+17 d4+15 d3+15 d2+15 d3+12 d6+12 d6+z dd+4 4+1 2+g 4 dg+1 4+1 2+g dk+1 4+i dm+a 2+4 3+2 do+3 2+3 3 2+6 dx+9 dz 3+1 3
+thailand 2hl8+3 e4+5 e2+6 e2+a dy+b dy+a dz+9 dy+b dx+b dy+9 dz+6 e3+5 e3+1 2+2 e3 4+1 e2+1 e6+3 e5+3 e5+3 e5+3 e6+3 e6+4 e6+2
+algeria 26tf+9 dw+c du+e ds+g dt+f dt+e du+f dt+e ds+h dr+6 3+9 dq+3 2+e dn+3 3 2+3 2+8 dl+3 2+8 4+3 2 dj+h 4+4 di+4 5+8 5+5 di+1 6+9 4+6 dh+2 6 3+8 2+6 di+3 3+1 4+e dk+5 6+5 2+6 dm+4 5+1 3+a dl 2+1 3+4 4+a dr 3 5+a dq+3 6+a do+2 2 4+5 2+5 dp+3 3+6 2+2 dv+4 2+5 dw+5 2+1 2+2 dw+4 4+2 dx+1 3+6 dy 5+4 dy+1 e7
+canada-ontario 1qwu+6 e4 4+1 e8+2 16d 2+2 e5+1 2+1 e2+1 2 2+1 2 7 ds+1 2+5 6+3 dq 2+8 8+1 dq 3 2+2 2 2 7+1 dp+5 3+1 a do+6 2+2 9+1 dn+d 7 do+m dm+m dm+m dn+m dp 2+3 5+9 dt 6+8 e1+8 e0+8 e0+a dz+a 2+2 dx+b dy+a dx+9 dz+7 e1+4 e3+5 e2+3 e5+1
+canada-quebec 1jtd eb+2 e8+3 e6 2 eb+1 dv c s5+1 9+1 sg+1 s3+1 b 6 dq e e8 16d e8 se e8 eh+2 4+1 dz+4 dv+2 2+2 2+3 2 dv+8 e0+3 f ds+2 6 7 ds+5 4 6+1 dt+4 4 5+1 3+1 do+5 4+1 4+3 2 2+1 7+2 df 3+6 2+5 4 6+1 dh+n 3 dg+q di+h 4+3 dj+q di+m dm+m dm+i 8 di+g 9+1 dj+d dv+d dx+b dy+9 e2+5
+mali 2eb9+4 e5+3 e5+2 e8+1 e8+2 2+1 e4+7 e1 3+1 2+3 dz 4+4 e2+1 2+5 e0+1 2+6 dz 2+9 dx+8 dz+8 dw+c dw+e dm+m dl+m dm+g ds+e dv+c dw+a dy 4+5 e3+5 e4+4
+tanzania 2trf+2 2+2 e2+8 e0+9 dz+a dx+1 2+a dv+e du+e du+e du+e dv+d dv+4 2+7 dw+c dx+b e0+9 e0+8 e0+6 e4+1
+india-eastern-zone 2d87+1 5+1 e1+8 e0+8 dz+8 e0+8 e0+8 e0+8 e1+7 e0+8 e0+7 e0+6 e1+7 e1+6 e2+4 e3+4 e4+2
+us-montana 1x7e+i dq+i dq+i dq+i dr+h ds+g dt+f dt+f dt+f du+e dv+2
+ethiopia 2kol+4 e2+6 e2+7 e0+a dy+a dx+a dx+c dw+d dv+e 2 dr+i dp+m do+j dp+i dr+7 2+7 ds+f du+e dx+7 e1 2+1
+belarus 1qnb+1 e6+5 e2+7 e1+7 e0+8 dz+a dw+d dv+d dv+d dv+c dw+c dw+b dx+1 4+5
+us-minnesota 1wu0 e5+4 e4+7 e1+b dx+b dx+9 e0+7 e1+6 e2+6 e2+6 e2+6 e2+7 e1+8 e0+8
+myanmar 2cga+1 e7+1 e5+4 e3+5 e3+5 e2+6 e2+5 e1+8 e0+8 e0+9 dy+b dx+c dw+c dw+b dy+8 e0+7 e2+6 e3+5 e3+6 e1+7 e2+2 2+2 e7+1 e0 7+2 e6+2 e6+1 e7+2 e6+2 e6+1 e7+1
+canada-british-columbia 1mil 3+1 3+2 2+2 2 3+2 do 2+3 3 2+1 2+2 3+2 2+1 dl+2 2+1 5+1 4 3+1 2+2 du+1 5+8 dp+1 4+1 6+6 2 dq+4 a 4 dr+3 a+1 2+1 dt+2 2+1 2 3+5 dr+2 2 2+1 2+1 2+5 ds+2 4+3 3+4 dt+2 4+3 2+4 du+e du+e du+e dv+d dp 4+e dr+1 2+e dr+1 4+d dq+1 8+b du+e du+e du+2 3+c ds+1 2+d dr+1 2+2 2+b dq+j dq+i dr+h ds+h ds+4 6 e0+1
+peru 2t91 e7+1 e7 e6+2 3+1 4 dt 4 2+2 3+1 dv+2 2+1 3+1 2+5 ds+7 3+1 3 2 ds+8 2+2 dw+b dy+8 e1+7 e1+8 e1+8 e1+8 3 dx+7 4 dy+7 3+2 dw+7 4+2 dw+c dw+c dx+a dy+b dy+9 e0+8 e1+8 e2+5 e5+3 e6+1
+us-california 22q8+5 e2+6 e2+6 e2+6 e2+6 e2+6 e2+6 e3+7 e2+7 e1+8 e0+8 e1+9 e0+9 dz+9 e0+9 e1+7 e0+8 e2 2+4 e4
+angola 2vpt+1 e7+1 e7+6 e2+7 3+2 dx+6 3+4 dv+d dv+d dv+d dv+d dw+f dt+f dt+f ds+f ds+e du+e du+e dt+f dt+f dt+h du+e e2 2+2
+bolivia 2ye9+2 e4+4 e2+6 e2+6 e2+8 e1 2+7 dy+8 2+3 dv+b 2 dv+d dv+d dv+g dr+g ds+i dr+h dr+g dt+f dt+b 4 dt+9 dz+9 dz+9 e0+1 4
+chile 334s+1 e6+2 e6+3 e6+2 e6+2 e6+3 e5+3 e5+3 e4+5 e3+5 e3+5 e3+4 e4+3 e5+3 e5+4 cl 1j+4 e3+3 e5+2 e6+2 e6+2 e6+2 e6+2 e6+2 e6+1 e6+3 dv b+2 e5+3 e5+3 e4+4 e4+4 e4+3 e4+4 e4+4 e4+4 e3+5 e4+4 e4+3 e5+3 e4+4 e4+3 e5+4 e4+3 e5+3 e5+4 e4+4 e6+2 e5+4 e4+3 e6+2 e5+3 e6+2 e6+1 e6+2 e6+2 e7 e8 16k 5 e6+2 e7+1 4 e3+6 e2+6 e3+5 e3+5 e4+5 e4+4 e6+1 e8+3 e7
+afghanistan 25pg+1 e6+2 dz+9 2+3 dt+f dt+a du 2+c dt+f dt+f ds+g ds+f dt+e dv+c dw+c dw+a dy+8 e0+8 e1+1 2+2
+us-kansas 24by+a dy+b dx+b dx+b dx+b dx+b dw+c
+us-north-dakota 1x7v+a dy+b dx+b dx+b dx+b dx+b dx+b dy+a e6
+colombia 2lcc e7 e8 e+1 e4+4 e2+5 e3+4 e3+5 e1+8 e1+7 e0+a dz+a 3 du+f dt+e dw+b dv+b 3 du+9 2 3+1 ds+9 6 ds+a 4 3 dr+7 3+3 dx+3 2 7 e0 4 3 e9 e2+1 e8 4 e8 e7+1 e8
+mozambique 2ywp e5+3 e0+8 e0+8 e0+8 e0+8 dv+e ds+g dt+e du+e dx+a dy+8 e0+6 e2+5 e3+4 e4+3 e4+4 e3+6 e2+6 e2+6 e2+6 e3+5 e3+4 e4+2 e6+1 e7+1 e8
+romania 1y5c+1 3+2 e1+8 dz+9 dz+a dw+c dw+c dx+d dw+c dx+9 e0+8
+us-new-mexico 26ax e3+9 dz+9 dz+9 dz+9 dz+9 dz+9 dz+9 dz+9 dz+9 dz+9 e0+1
+south-fed-district 1vej+1 3 e3+6 2 e0+9 dz+9 dx+b dx+8 2+1 dx+a dy+b dv+f dt+e dt+g ds+g ds+g dr+6 5+4 dt+7 5+2 dw+5 7 dx+4 e5+1
+us-missouri 23xz+6 e2+6 e3+6 e3+6 e2+6 e2+7 e1+7 e1+8 e0+8 e6+1
+vietnam 2fmd+1 e3+6 e2+7 e1+8 e1+7 e3+5 e2+3 e5+3 e7+2 e7+1 e7+2 e7+3 e6+3 e5+3 e5+3 e5+3 e5+3 e4+4 e3+5 7 du+6 e1+5 e3+4 e5+3 8+1
+morocco 27lj+1 e7+6 e1+7 e0+9 dx+b dw+c dw+c dw+a dy+8 dz+9 dz+8 dz+5 2+1 dz+6 e0+5 2+1 dz+7 e0+5 2+1 e0+7 e0+6 e2+1 2+2 e2+4 2 e2+6 e1+6 e1+1 3 2 e2+4 2 e2 6
+niger 2fin+2 e5+6 e0+2 4+2 dz+1 3+2 2+1 dy+2 4+6 dv+3 4 2+4 du+4 4+5 ds+8 2+3 dx+b dw+9 dz+7 dz 2+5 6 ds+i dp+j dp+j dp+j dq+5 3+9 ds+3 7 e0+1
+us-colorado 23j8+a dy+b dx+b dx+b dx+b dx+b dx+b dx+b dx+b
+us-south-dakota 1zl8+1 2 2 2+1 dz+b dx+b dx+c dw+c dw+c dw+c dx+a e8
+us-nebraska 21yk+1 2+4 e0+b dx+c dw+c dw+c dx+b dz+a dz+9
+us-wisconsin 1z7g+3 e5+5 e2+8 e0+9 e0+8 e0+7 e2+6 e3+5 e3+5 e4+4
+us-iowa 21km+7 e1+8 e0+9 dz+9 e0+8 e0+8 e0+7 e7+1
+kenya 2q7m e6+5 4+1 dy+b dx+b dy+9 dz+9 dy+a dy+a dy+a dy+a dz+a e0+7 e2+5 e4+3 e7+1
+us-michigan 1y0y sf+2 e4+4 2+2 e0+a e0+8 e1+1 2+4 e4+4 e4+4 e3+6 e2+6 e3+5 e2+6 e2+5
+us-oklahoma 26b1 2+1 3 2 3+1 dw+c dw+c e0+8 e0+8 e0+9 e0+7 e4+4
+somalia 2m9z+1 dx 7+4 dw+2 2+8 dw+c dw+c dy+9 e2+6 e3+4 e3+5 e2+5 e1+7 dy+9 dz+8 dz+8 e0+7 e1+6 e2+4 e3+4 e5+2 e6+2 e7
+us-washington 1x74+3 2+4 dz+9 dx+b dx+b dy+a dy+a dy+a e0+8 e0+1
+us-illinois 22db+2 e6+4 e4+4 e3+5 e3+5 e2+6 e2+6 e3+5 e4+4 e4+3 e6+2 e6+2
+us-oregon 1zkf+2 8 dy+b dx+b dx+a dy+a dy+a dy+a dx+b dy+a dy+a
+philippines 2h7x e8 e7 e7+2 e6+2 e6+3 e5+3 e4+3 e5+2 e6+4 e5+5 e2+6 e3+7 e0+8 ds 7+9 ds 7+a dq+1 2 4+2 3+6 dp 2 5+1 4 2+5 do+2 2 3+1 7+5 dv 7+6 dv 2 5+7 dw 3+2 3+3 dx 3+2 3+3 dz+1 7 2 dx+1
+canada-manitoba 1nck e5 3 e3+1 2+2 5+1 dy+2 e5+1 e7+1 4 e2+2 4 e3+4 4 3 dx+3 4+4 dz+7 2+6 dr+1 3+2 2 e0+1 3+2 2 e0+6 3+2 dx+7 3+1 dx+3 2+1 3+3 dv+4 4 2+1 dz+3 2 2+1 dz+4 4 e0+4 2+1 2 dz+9 dz+8 e0+9 dz+9 dz+9 dz+9 dz+9 dz+4 3+1
+chad 2f4l 8+2 dy+1 7 3 dx+1 3 3+1 3 dx+1 2+1 3 3+1 dy+3 3 2+1 dy+9 3+1 dv+6 2 4+3 dv+1 2+5 2+1 dx+2 2+7 dx+a dy+a dw+2 3+8 dv 5 2+5 dw+1 3+9 dt+e dt+9 2+3 dv+c dx+b dx+c dx+b dx+b dw+a dx+a dz+9 e0+5 e3+3
+venezuela 2m56+2 e5+5 3 dz+f dt+f ds+h ds+h dr+i dq+h ds+9 3+4 dw+3 5+1 2+1 dx+4 3+1 2+1 dx+1 2 6+2 dy+1 e7+1 2+1 e4 4 e5 e8
+zimbabwe 3221+4 e3+6 e1+7 dx+c dw+c dx+a dz+a dz+8 e1+7 e1+7 e3+4
+ireland-and-northern-ireland 1red e6+4 e4+5 e1+7 e1+6 e2+6 e2+6 e2+6 e2+6 e2+4 e4+2
+new-zealand 3e2d+1 e8+2 e6+2 e7+3 e5+3 e6+2 2+1 e3+5 e3+5 e2+6 e2+4 e5+3 e2+6 e1+6 e1+4 2 e2+4 e3+4 e3+4 f+1 dm+7 f dm+5 e2+5 e2+6 e2+5 e4+4 e5+2
+us-idaho 1x7d+1 e7+2 e6+2 e6+2 e6+3 e5+4 e4+4 e4+5 e3+5 e3+6 2 e0+9 dz+9 dz+9 dz+9 dz+9 e0+7
+us-new-york 20t0+3 e4+4 e4+4 e0+8 e0+8 dz+9 dz+9 e6+4 e5+3
+us-wyoming 20dg+1 5+1 dy+b dx+b dx+b dx+b dx+b dx+b dx+b dx+b dx+b
+zambia 2xpl+2 e6+5 e2+7 e1+7 du+3 4+8 dt+5 2+7 du+e ds+g ds+g ds+g ds+d dv+c dw+a dy+8 e1+7 e5+2
+iraq 26gs+3 e4+5 e2+6 e2+7 e1+7 e0+8 dz+8 dz+a dy+b dx+2 2+8 dv+1 2+2 3+6 dy+2 2+6 e0+8 e1+1 2+5 e1+5 e4
+us-georgia 27wm+3 e4+5 e4+5 e3+5 e3+6 e2+7 e1+6 e2+6 e3+5
+uzbekistan 205v e8+1 e3+1 2 e6+3 3+1 e0 2+3 e1+2 3+4 3 2+1 dw+c dx+c 8 ds+9 4+4 dr+i dt+g ds+f dt+a 3 dx+6 e3+6 e4+4 e5+2 e7+1
+madagascar 303p+1 e6+2 e6+3 e4+4 e3+5 e2+6 e0+7 e0+9 dz+8 e0+8 e0+7 e2+6 e1+7 e1+7 e0+7 e1+7 e1+7 e2+5 e3+5 e3+5 e4+3
+ivory-coast 2n05+3 e4+7 e1+8 e0+8 dz+9 dz+9 dz+8 e1+8 e1+7 e1+2
+paraguay 33xl+2 2 e3+5 e1+7 e2+6 e1+8 e0+a dz+a dz+a dz+9 e1+7 e3+5 e3+5 e2+6 e2+5
+us-pennsylvania 22rx+7 e1+8 e0+8 e0+8 e0+8 e0+8
+us-arkansas 26pp e4+7 e1+7 e1+6 e2+6 e2+6 e2+5 e4+4
+latvia 1oo3+1 e3+6 e1+2 2+5 dz+9 dy+b dx+b dx+1 5+5 e5+2
+egypt 2aeb+3 5+2 3 dv+e du+e dt+f du+2 2+a dw+c dz+8 dy+7 2+1 dz+1 2+6 dz+1 2+7 dz+9 dt+2 5 2+1 2+3 ds+2 4 2 2 3+4 dt 6+9 dy+2 2+3 2+2 du+f ds+8 3 2 3 dy+1 5+1 3 e3+1 4 e3 5
+cameroon 2luc+1 e7+1 e6+2 e6+2 e5+4 e3+4 e4+4 e4+5 e0+8 dz+8 dz+9 dy+9 e0+9 dz+a dz+9 dz+a dz 2 3+3
+greece 23aa 3 e2+6 e0+8 dz+8 dz+6 2+2 dz+6 2+1 e0+8 dz+a dz+9 e0+2 2+5 e0+1 4+4 2 dz+1 4+1 e2+5 e4
+us-ohio 235z+6 e2+6 e2+6 e2+6 e2+6 e2+5 e4+3
+us-north-carolina 26q3+8 dz+a dw+c dw+c e1+6 e4+2
+us-arizona 26ot+7 e1+7 e0+8 e0+9 dz+8 e1+8 dz+9 dz+9 dz+9 e2+6 e5+2
+us-alabama 27wi+4 e4+4 e4+4 e4+4 e4+5 e2+6 e3+5 e3+5 e3+1
+namibia 32ts+5 3 3+1 dy+h dq+i dr+b dx+b dx+8 2+1 dy+a dy+b dy+9 dz+8 e0+8 e2+7 e0+8 e1+7 e1+7 e0+7 e1+7 e2+6 e2+6 e5 2
+lithuania 1qn2+6 e1+8 e0+8 e0+9 e2+5 e3+4 e5+3
+czech-republic 1vrn+3 e3+8 e0+9 dz+9 e0+8 e1+6
+libya 2974 e8+4 9+3 dq+7 7+7 dk+1 2+8 6+7 dl 2+b 3+7 dl+b 2+4 3 2+1 dm+h 2+3 dm+5 2+c 2+2 dl+j dp+2 2+1 2+3 2+3 2+2 dp+2 2+6 3 3+3 dp+a 7+1 dq+b 6+1 dq+2 5+1 2+1 5+3 dq+1 5+1 2+2 7+4 dm+2 4+2 2+1 4+6 do+2 3+3 2 4 2+2 2 ds+3 3 3+1 3+3 du+1 6 3+4 dv 6 2+1 2+3 du 6+2 3+3 e1 4+4 e4+4 e3+2 2+2 e2 6 e8 e8
+us-mississippi 27wf+3 e5+3 e4+4 e4+4 e4+4 e4+4 e3+5 e3+5 e6+2
+india-north-eastern-zone 2c1x+4 e3+6 dv+1 4+8 dv+1 4+7 dw 2+9 dz+8 e0+8 e1+6 e3+5 e3+4 e4+3 e7+1 e8
+us-kentucky 2553+1 e5+5 e0+9 dy+a dx+a dy+2 2+5
+malaysia-singapore-brunei 2p46 dj+2 m+2 di+5 i+4 di+5 g+6 dh+5 e+7 di+5 e+6 dk+5 a+6 do+4 a+5 dq+3 7+8 ds+1 8+3
+uganda 2qls e3+6 e2+6 e2+6 e2+6 e1+7 e1+6 e2+6 e2+3 e5
+us-tennessee 26pt+a dx+b dw+b dx+9 e3 2+1
+us-indiana 235v+4 e4+4 e4+4 e4+4 e4+4 e4+4 e3+5 e3+4
+us-virginia 24r4 e7+3 e4+4 e3+7 dy+a dw+c dx+b
+burkina-faso 2kn1+3 e2+6 e1+8 e0+a dx+b dx+b dx+9 dz+4 e5+3
+guinea 2lt8+2 4+1 e1+7 dz+a dy+a dz+9 e0+2 2+5 e0 3+5 e3+5 e5+2
+ghana 2mm7 e4+5 e3+5 e3+5 e4+4 e3+6 e2+5 e3+6 e2+6 e2+4 e5+1
+syria 26gp+3 dz+9 dz+8 dz+8 e0+8 e1+7 e1+6 e1+6 e2+4 2 e3+2
+us-utah 22qm+3 e4+5 2 e1+7 e1+8 e0+8 e0+8 e0+8 e0+8 e0+8 e0+8 e0+8
+south-korea 25ro+2 e3 2+4 e3+5 3+1 e0+5 e3+5 e3+5 e3+5 e2+5 e2+4 e6+1 e7
+us-florida 2ao3+5 3 e0+9 e2+6 e5+4 e5+3 e5+3 e5+4 e4+4 e5+3 e6+2 e4+3
+hungary 1xr1+1 e2 2+6 dz+9 dz+8 dz+8 e1+7 e2+3
+bangladesh 2dml+1 e7+2 e6+6 e2+6 e2+6 e2+6 e3+5 e3+5 e4+4 e7+1 e8
+north-korea 22m0+1 e5+3 e2+5 e3+5 e1+7 e0+7 e1+5 e4+5 e3+5 e3+3 e6
+denmark 1p1q+1 e6+2 e4+4 e4+3 2 e3+4 e4+6 e2+7 e1+6 3+1 dz+5 e7+1
+portugal 22ur+1 e7+4 e4+4 e4+3 e5+3 d9 v+4 de q+4 dd+2 p+3 di+1 n+3 dh o+2 dj n+2 2r6+1
+bulgaria 21b4 6 e1+9 e0+8 dz+8 e0+8 e1+7 e1+5
+us-louisiana 29h5+5 e4+4 e4+4 e4+6 e2+6 e2+6 e6+2
+austria 1xcl+1 e5+5 e2+6 dx+b dx+a dz+9 e3+3
+us-nevada 22qd+2 2 2+2 e0+8 e0+9 dy+9 e0+8 e0+8 e0+8 e0+8 e1+7 e3+5 e4+4 e5+3 e5+2 e7+2
+senegal-and-gambia 2jfu+1 e5+4 e4+5 e2+7 e1+8 e1+7 e1+8 e0+3 2+2
+ecuador 2sge+3 e5+6 dn e+7 dm+2 c+8 e1+5 e2+6 e3+4 e4+3 e5+3 e7
+estonia 1n36+3 e4+7 dz+8 e0+7 e1+8 e0 2+6 e6+2
+tunisia 26fg+2 e5+4 e4+4 e4+4 e4+4 e3+6 e2+5 e3+6 e3+5 e3+5 e4+3 e6+1 e7+1
+serbia 1zq3+1 e6+3 e5+4 e4+6 e3+5 e3+5 e3+5 e4+4 e6+2
+uruguay 3ani+1 e6+3 e5+4 e4+6 e2+7 e1+7 e0+8 e0+8 e1+6 e4+3
+north-caucasus-fed-district 1zr0+1 e5+4 e4+6 e2+8 e0+9 dz+9 dy+a e2+7 e2 2+4 e6+3 e5+2
+us-maine 1yu5+2 e5+3 e4+4 e4+5 e2+6 e2+6 e2+5 e3+5 e3+2 e7
+us-alaska 16ox e7+1 ed dy 2 3+1 e5+3 7+3 dp 8 6+8 dq+5 5 3 2 2+2 3 dh 7+1 c b dl c e3 5 e8 dj o+1 e7 dj+1 4 h 3 do+1 g 2+1 5+1 dg+2 j+1 dn 2 i 2 dv+2 9 dq 2+1 5 8+2 5 dp a 3 8 2 dc f 7+1 4 2 dk 2 8+3 5+2 df 6 3+1 8 9+1 7+1 d9+3 2 l+8 dc+1 2 h+b de+2 2 3 5 a+1 2+4 7 d8+6 6+3 9+6 5+1 da 5 4 4+1 7+7 5+1 dg 4 8 3+2 3+3 3+3 cz 2 t+2 4+3 2 d6 a a 6+4 3 3+2 de 5 5+3 7 2+9 db+1 6+1 5+1 7+1 6+2 3+1 da a 6 4+1 4+6 3 dc+1 3+1 2+1 7 2+2 4+3 4+2 d9 4+2 5+2 8+5 2+2 dd+1 7+3 2 2 7+3 5+4 dc 6+1 6 6+3 4+2 df+2 2+2 e+1 2+1 3+1 2 dd+2 3 e 2+3 2 2+3 dg 2+1 a+1 2 2 3 2 9 dd 2 7 3+2 3+1 2 e 4 2 db+2 2+1 4+1 7 a+1 3+2 d6+7 3 s d6 5 2+2 s+2 dc 2+1 3+1 n+3 dh+1 n+3 da+1 4+3 o+3 cr h 6+2 o+1 2 ct g 6 r 2+2 d7 6 t+4 d0+2 2 5 w+1 4 cy 15+3 cz+1 2 13+3 cy 18 d1 e2+2 e5 e6+2 rp+1 h e4
+laos 2geo+1 e6+3 e4+6 e2+7 e1+7 e2+6 e2+6 e2+3 2+2 e1 5+3 e5+4 e5+4 e4+4 e4+3 e5+1
+us-south-carolina 27wp+4 e4+6 e3+6 e3+4 e4+4 e5+1
+botswana 338i+2 e1+7 e1+7 e1+9 e1+8 dz+9 dx+3 4+6 du+5 3+6 dv+3 4+5 dw+b dx+a dy+3 2+4 e0+7 e0+7 e2+3
+turkmenistan 22j7+1 dy+3 4+4 dx+1 3 4+3 dx+1 4+4 2+3 dv+4 3+1 4+1 du+9 3+3 du+8 2+5 dt+9 3+5 ds+1 2+e dr+i dq+2 4+d dx+4 2+2 e1+6 e3+4 e5+2 e7
+south-sudan 2m99+2 e6+2 dv+2 6+1 2+2 du+4 2+4 2+3 du+e du+e dw+b dy+b dz 2+9 dw+2 2+4 2+2 dw+d dw+c dw 3+6 e3+3
+cambodia 2krb+2 e1+7 e0+8 e0+8 e1+7 e1+5 e3+5 e3+3
+nepal 2b8y+2 e6+4 e3+6 e2+8 e2+7 2 e1+8 e3+5 e6+2
+us-west-virginia 23yl e8 e7+5 e2+6 e1+5 e3+4 e4+3 e6
+yemen 2hxm+1 e2+5 e1+7 dv+7 2+5 du+6 3+1 2+2 dt+a 2+3 dt+e du+d dw+9 dz+6 e2+3 c+1 e5+3
+iceland 1ecm 3 e7+3 dv+d du+e du+f dv+d dt+f du 2+6 2+4 dw+6 3+2 dw+a dy+7 e5+3
+croatia 1zpy+2 e4+7 e0+8 e0+4 2+2 e1+3 e6+3 e6+3 e5+4 e7+1
+netherlands 1tdz+2 e5+4 e4+4 e3+5 e3+4 e3+4 e8
+mauritania 2d4j+1 e8+3 dz+3 4+1 e0+3 4+3 dy+9 e0+8 dz+2 4+2 dz+3 e5+1 2+1 dy+3 3+5 2+1 du+4 2+3 e0+1 3+2 e2+8 e0+7 e2+6 3 dz+6 6 dv+a 2+4 ds+g dw+c dx+4 2 2 3
+canada-new-brunswick 1y1r+2 3 e2+6 e1+6 e4+4 e4+6 e2+6 e2+4 e5+1
+papua-new-guinea 2tvx 7 dz 5+1 3+1 dv+1 7+2 3+3 ds+4 a+6 do+6 9+2 du+5 6+3 2 7 di+8 2+6 3+1 do+f 5+1 dn+a a+1 dn+9 dz+3 3+4 4 du+3 5+3 3+1 2 dr+3 5+6 3 e0+5 e7+1 3 e8
+malawi 2yi6+2 e7+2 e6+2 e6+2 e6+2 e5+2 e6+4 e4+5 e4+4 e5+3 e5+3 e6+1
+azerbaijan 23b5+1 2+1 e2+7 e2+7 e1+8 dz+7 e2+6 e6+1
+central-african-republic 2n1a+3 e5+3 e1+1 2+4 e1+7 dx+b dw+7 2+3 dv+d dv+d 2+1 ds+j dp+e dv+5 4+2 dx+5 e4+1
+kyrgyzstan 225k+2 e2+c dw+d du+e du+c dz+7 dx+a dy+7 e4 3
+canada-newfoundland-and-labrador 1qjr+1 e8+1 e9 e9 dx+1 9 e3+1 6 dx 2 2+1 4 2 dy+4 3+1 4+2 ds+2 4+4 3+1 2 ds a+6 e1 6+1 du+1 c+1 e6+3 e5+2 e6 2 e5+4 e4+6 e1+7 e0+9 dz+9 dz+3 2+5 e1 2+5 e3+4
+bosnia-herzegovina 20ie+4 e4+5 e3+5 e4+4 e5+3 e5+2 e8
+slovakia 1wyi+4 e3+7 dz+8 e0+8 e1+3
+belgium 1vcz+5 e3+5 e3+6 e4+3 e6+2
+canada-nova-scotia 1z8p+1 e6+2 e2+6 e1+6 e1+6 e1+4 e4+3 e6+1
+benin 2m83+1 e6+3 e4+4 e3+5 e4+3 e6+2 e6+2 e6+2 e6+2 e6
+congo-brazzaville 2qzb+3 e5+3 e1+7 e0+7 e1+6 e4+3 e4+4 2 e3+5 e0+6 e1+7 e1+7 e0+8 e1+6 e2+5
+georgia 2248+4 e6+6 e3+6 e2+6 e2+7
+tajikistan 23qc e6+2 e5+3 e3+7 2+1 dy+6 2+2 dz+a dy+a dy+3 2+5 dy+2 3+2
+switzerland 1yiy+3 e4+4 e3+6 e2+6 e3+3
+sierra-leone 2ne6+2 e5+3 e5+4 e4+4 e4+3 e7
+sri-lanka 2nht+1 e6+3 e6+2 e6+3 e5+3 e5+3 e5+2
+moldova 1xrb e6+4 e5+3 e6+3 e5+3 e5+4 e4+2 e7
+liberia 2o6p+1 e6+3 e4+5 e3+5 e4+5 e5+3 e6+2
+us-maryland 24r2+6 e2+1 2+3 e6+3 e5+3
+togo 2mm8 e7+2 e7+2 e6+2 e6+2 e6+2 e6+2 e6+2 e7+1
+canada-yukon 19h3 35u e8+1 e8+1 3 e5+1 2 e6+2 e6+1 e7+1 e6+1 e7 e8 e4 4 e4 4 e4+4 e3+5 2+2 e2+6 e1+2 2+2 8+1 du+1 3 9+1 ds 2+1 2+1 8+1 dt 5+2 4 2+1 du+1 4+8 5 dr+1 3 2 4+4 3 ds+1 2+3 3+2 2+1 2 dt+1 2 2 3 5+2 du+7 6 dw+6 3+3 dx 2+b 5 ds+2 9+1
+us-vermont 20ex+1 e5+3 e5+3 e5+2 e6+2 e6+1
+slovenia 1zbp+2 e4+4 e4+3 e5+2
+us-massachusetts 22dz+4 e4+5 e3+5 e6+2
+us-new-hampshire 20ey e8+1 e6+2 e6+2 e5+3 e5+3
+gabon 2rrk+1 e7+3 e2+7 e1+7 e0+8 e0+8 e0+8 e1+6 e3+3 e6+2
+albania 22hn+1 e7+2 e6+2 e6+2 e6+2 e6+2 e7+1
+canada-northwest-territories wuu 8on 2dn s6 e5 s7 i dq d dv e7+1 e6+2 e5+3 e7+1 e7 e7+1 e5+2 e6 e du n dw e8 5 a dt+1 e8+1 e8+1 4 j+1 dk+4 i+1 dn k+1 dn+1 c+2 6 do 9+3 6+2 do+1 9+1 6+4 de+1 9 9+2 3+2 4 de+1 9 9+1 3+2 dt 9+6 2 dr+1 8+1 2+2 3+1 dj 8+1 8 3+2 dm 9+1 6+1 dw 3+3 4+1 dz+1 3+5 4+1 du 9+4 du+1 3 7 3+1 3 d de+1 8+1 4+2
+jordan 2986+1 e3+5 e3+7 e1+5 2 e1+3 e4+5 e3+4 e4+2
+us-new-jersey 23kl+1 e7+1 e7+1 e6+2 e6+2
+taiwan 2e22+1 e9+1 e3+1 2+2 e2+1 3+2 e4+3 e5+3 e7+1 e7
+armenia 23p9+3 e5+3 e5+4 e6+3 e7+1
+israel-and-palestine 2982+1 e6+2 e6+1 e6+2 e6+2 e6+2 e7+1 e7
+macedonia 22vx+3 e5+3 e5+3 e5+1
+burundi 2ujt+2 e6+2 e6+2 e7
+rwanda 2tre+1 e6+2 e6+2 e6+1
+us-connecticut 22s7+2 e6+3 e5+2
+eritrea 2j3q+1 e5+3 e5+3 e4+6 e2+7 e1+8 e8+1 e7+2 e7+1
+guinea-bissau 2lt6+2 e4+5 e3+4 e4+2
+lesotho 39yf+1 e6+3 e5+3 e5+3
+montenegro 223e+2 e6+2 e6+2 e7
+swaziland 37zg e7+2 e6+2 e7+1
+kosovo 223h+1 e6+2 e6+2 e7
+guyana 2oiy+1 e5+4 e4+6 e2+6 e4+4 e4+4 e4+2 e6+1 e7+1
+bhutan 2cu6+4 e4+4 e4+5
+lebanon 28fm+2 e6+2 e5+2 e6+1
+canada-nunavut d5z e7+1 926+1 9vo 3xq+1 365+1 e7+1 eh+1 1kr+1 e8 e8+2 1lb 1jw+1 d8 j+1 w 6+1 d4 11 5+1 d6 8 l 9 5 ck h 8 6 3 q cu u de dw g8+1 qp f3 z qh 1t cf+1 e8+1 5 e dp+1 i+1 do j+1 e7+1 e8 i+1 9 dy et dc+1 11 d4+1 e1 6+1 v dx dn o+2 eb e8 b d2 y+1 dv c s5+1 sq+1 rh m e8 1kz e4 4 se dx+1 a 16m sb 5+2 e1+1 e8+1 4 e4+1 e8 2
+fiji 308r 1z9 e6+3 e2+6 e2+4 2 e3+3 2+1 e3 2 si
+cyprus 27n4+1 e4+3 e5+2
+canada-prince-edward-island 1yuc e8+1 e7+3 e7+1
+equatorial-guinea 2qz0 e8 e9+3 e5+3 e5+3 16g e7+1
+suriname 2ppq+5 e3+5 e2+5 e3+1 2+3 e5 2+1 e5
+new-caledonia 34ko e8+2 2+1 e4+5 e4+2 2+1 e5+2 e8
+us-hawaii 2cjn 2s0 sp+1 e7+3 e8+3 e7+2 e7+1 e7+1
+us-delaware 24r8 e8+1 e7+1
+canary-islands 2bxo e2+3 2+1 e2+6 e2
+solomon-islands 2x26+1 e6+4 e5+6 e3+1 2+3 e5+4 e5+3 6 e1+2 4+1 dz+1
+luxembourg 1wjs+1 e7+1
+us-rhode-island 22s9+1 e7+1 e7+1
+vanuatu 310u e8 e7+2 e6+2 e6+2 e8 e8 sh+1 e7+1 e8
+djibouti 2lvg+1 e6+2 e6+2 e6+2
+polynesie-francaise 2xx4+1 e7 2 e8 e8 1yt+2 5 dy+2 3 9 dv 2+2 4 2 ds+1 7+1 2+3 3 ds+1 8 3 dx+2 6 4 2 4 e4 6 e1 4 dz 8+1 sa 6 e5+1 2 5 dl e6 p+1 dn 2+1 e7 1z9
+france-guyane 2ppv e7+3 e5 3 e5+4 e5 2
+cape-verde 2jff+2 2 e6 2 e7+1 e5+3
+faroe-islands 1jw5+2 e6+1 e8 e8
+mauritius 2yxc 5je dz+1
+france-reunion 358u+1 e7+1
+maldives 2p2f e8+1 e7+1 e7+1 e7+1 e7+1 e7+1 e7+1 e8 e8 e7+1 e7+1
+kiribati 2qe3 ea rc+1 fd+1 d1+1 e7+1 e8+1 e8+1 e1 7 2+1 e5+1 i dr+1 g
+samoa 30ne+2 e7+1
+isle-of-man 1sl5 e8
+american-oceania 2igc+1 de 1kw e8 e7 e7+1 fgf+2
+comores 2zp9 e8+2
+tonga 31ty 2 e8 16o e8 e7+1 e7 e7+1 e8
+micronesia 2nyc 3 ep s4 b+1 8 e0 8+1 2 e4 5 dy d s5 1kw
+guernsey-jersey 1wxo e8+1
+sao-tome-and-principe 2s5m sf
+malta 2784 e8
+marshall-islands 2msm 5 ea eb e6 4 e4 e8+1 4 e4+1 3+1 e8 e5 3
+palau 2oqn e7+1 e7
+france-mayotte 30hs
+andorra 22gy e8
+cook-islands 2xwf sb+1 e1 4qw eb e8+1 e4 eb e8
+seychelles 2vri+1 e4 e8+1 2 e4+1 e7 6 16a ee
+niue 33ta
+saint-helena-ascension-and-tristan-da-cunha 2xnv 4cs e8 d13
+wallis-et-futuna 3091 e8 e5
+tuvalu 2woq 2 sf 3 e7 e9
+nauru 2til
+australia 2ymi+2 cq 1g+2 cq 11+1 e dq+5 4+1 8 cf 1c+9 7+2 dq+9 7+3 do+4 2+4 7+2 dj+3 3+a 8+3 dh+1 2 2+1 3+5 9+5 dh+b 2+2 7+5 dc+2 3+8 2+6 2+1 3+6 db+o 2+7 da+e 2+9 2+7 da+d 3+4 3+c d8+1 2+7 2+p d5+2 7+5 4+m d0+8 7+1 2+1 5+2 2+h cx+b 6+1 3+1 2+o cu+c 7 4+9 2+g ct+a 2+5 6+t cs+d 3+11 cr+a c+w cq+9 6+1 5+1 3+6 3 2+j cp+9 6+1 2 2+9 2 5+l cn+l 3+7 3+m co+e 3+13 co+e 2+2 4+2 2+5 2+o co+f 2 a+3 4+m co+e 2+1 b+4 2+m cn+h 3 4+3 2+4 2+1 2+j cp+i 4+b 2+k k c5+4 2+a 7+1 2+9 2+i cp+b 2+2 7 2+b 2+h cq+h 2 3+3 2+8 2+h cr+c 2+13 9 ci+i 5+u cr+9 h+q cr+d e+p cs+c h+n cs+6 n+1 2+j cv+3 o+m do+j dp 4+f dt+f dt+f du+d dx+8 e3 3+1 e4 6 e2 6 e3+2 2+1 e3+5 e4+4 e4+4 e5+3 e6+2 e6
+argentina 35i9+1 e6+7 e1+8 e0+9 dx+d dv+f du+f 4+1 do+e 5+1 dn+f 4+2 dn+l dl+l dn+k do 2+h dp+j do+j dp+i dq+i dr+h dr+h ds+g dr+h dr+h dq+j dp+j dp+k dn+l dn+l dn+k do+j dp+g dr+e du+e du+e du+d dv+a dz+b dw+c dw+b dx+a dy+a dy+9 dz+8 e0+7 e1+7 e1+7 e0+a dz+9 dy+a dy+8 e0+7 e1+7 e1+7 e1+6 e2+5 e3+5 e4+5 e5+3 e8 e8+1 e7+1 e7+2 e6+3 e5+3

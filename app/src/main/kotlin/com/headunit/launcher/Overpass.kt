@@ -302,6 +302,10 @@ object Overpass {
 
     /** Roads from a downloaded area (set by the engine): null when no downloaded area covers the spot, so the online search is used. */
     @Volatile var localWays: ((LL) -> List<Way>?)? = null
+    /** The same roads fetched a small square at a time (set by the engine, see [LimitFiles]): null when they aren't known just now. */
+    @Volatile var fileWays: ((LL, Double) -> List<Way>?)? = null
+    /** The last speed-limit lookup was answered from those squares, for the problem report. */
+    @Volatile var lastFile = false
     private var cacheAt: LL? = null
     @Volatile private var cacheWays: List<Way> = emptyList()
 
@@ -334,8 +338,11 @@ object Overpass {
      */
     fun speedLimit(p: LL, heading: Double = -1.0, country: String = countryAt(p)): Limit? = try {
         // a downloaded area with speed limits covers this spot: its roads, straight from the file (no network)
-        val local = try { localWays?.invoke(p) } catch (e: Throwable) { null }
-        lastLocal = local != null
+        // (an area is a box: just over its border it covers the spot but has no roads there, so the squares are tried then too)
+        val down = try { localWays?.invoke(p) } catch (e: Throwable) { null }
+        val filed = if (down.isNullOrEmpty()) (try { fileWays?.invoke(p, heading) } catch (e: Throwable) { null }) else null
+        val local = filed ?: down
+        lastLocal = filed == null && down != null; lastFile = filed != null
         if (local != null) { cacheWays = local; cacheAt = null }
         val c0 = cacheAt
         if (local == null && (c0 == null || Geo.dist(c0, p) > 150.0)) {
@@ -405,15 +412,41 @@ object Overpass {
             val road = if (major && ref.isNotBlank()) ref else nm.ifBlank { ref }
             val names = (listOf(nm) + t.optString("ref").split(";").map { it.trim() }).filter { it.isNotBlank() }
             val sure = bDist <= 18.0 && bAligned
+            // a stretch nobody has put a limit on (a bridge, a few metres by a junction) between two of the same road with the same
+            // limit: that limit. The sign went away for a moment on them. (Checked on roads whose limit is known: right 99 times in 100)
+            val between = if (posted == null && t.optString("maxspeed").isBlank() && t.optString(dirKey).isBlank()) bothSides(ways, w, country) else null
             // Germany: "no limit" (maxspeed=none) on a road that isn't a motorway is the 100 km/h of the open road, not "no limit": without
             // this the 70 before the sign stayed up, or nothing showed (TheHairforce, GitHub #351)
             val deOpen = if (posted == null && country == "DE" && t.optString("maxspeed").trim().lowercase() == "none" &&
                 t.optString("highway") !in setOf("motorway", "motorway_link", "trunk", "trunk_link")) 100.0 / 3.6 else null
             if (posted != null) Limit(posted, false, road, w.id, names, sure)
+            else if (between != null) Limit(between, false, road, w.id, names, sure)
             else if (deOpen != null) Limit(deOpen, false, road, w.id, names, sure)
             else estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure) }
                 ?: Limit(-1.0, true, road, w.id, names, sure)
         }
+    }
+
+    /** The one limit of the same road (its name, or its number) at both ends of [w], or null. */
+    private fun bothSides(ways: List<Way>, w: Way, country: String): Double? {
+        val name = w.tags.optString("name"); val ref = w.tags.optString("ref"); val hw = w.tags.optString("highway")
+        if ((name.isBlank() && ref.isBlank()) || w.g.first() == w.g.last()) return null
+        fun at(end: LL): Double? {
+            var got: Double? = null
+            for (o in ways) {
+                if (o === w || o.id == w.id || o.tags.optString("highway") != hw) continue
+                if (if (name.isNotBlank()) o.tags.optString("name") != name else o.tags.optString("ref") != ref) continue
+                if (o.g.first() != end && o.g.last() != end) continue
+                if (o.tags.optString("maxspeed:forward").isNotBlank() || o.tags.optString("maxspeed:backward").isNotBlank()) return null
+                val v = parseSpeed(o.tags.optString("maxspeed"), country) ?: continue
+                if (got != null && Math.abs(got - v) > 0.1) return null
+                got = v
+            }
+            return got
+        }
+        val a = at(w.g.first()) ?: return null
+        val b = at(w.g.last()) ?: return null
+        return if (Math.abs(a - b) < 0.1) a else null
     }
 
     /**
