@@ -39,7 +39,8 @@ data class Place(val name: String, val sub: String, val pos: LL, val web: String
 private val HOUSE_NUMBER_STREET = Regex("^\\d+[a-z]?(?:[-/]\\d+[a-z]?)?\\s+\\p{L}")
 
 /** A live incident. [mag]: how much it holds traffic up, 0 unknown, 1 minor, 2 moderate, 3 major (TomTom's magnitude / Mapbox's impact). */
-class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0)
+/** [ends]: [pts] are only its two ends, with no line between. [way]: for a single point, which way it is for (degrees), or -1. */
+class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0, val ends: Boolean = false, val way: Int = -1)
 class Lane(val dirs: List<String>, val follow: String?)
 class LaneSec(val off: Double, val end: Double, val lanes: List<Lane>)
 

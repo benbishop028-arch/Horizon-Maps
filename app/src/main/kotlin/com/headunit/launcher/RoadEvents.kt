@@ -8,20 +8,21 @@ import java.net.URL
 import java.util.zip.GZIPInputStream
 
 /**
- * Closures, roadworks, queues and delays from official open data, put together by our own collector (server/traffic/roads.js): England so
- * far, more countries as they appear in the list on the storage, with no app update. Cut into the same squares as [LiveSquares], and only
+ * Closures, roadworks, queues and delays from official open data, put together by our own collector (server/traffic/roads.js): England,
+ * Finland and France's state roads so far, more countries as they appear in the list on the storage, with no app update. Cut into the same squares as [LiveSquares], and only
  * the squares needed are fetched. They become the same [Incident]s as any other, so the warnings, icons and route changes work the same.
  */
 internal object RoadEvents {
     const val CREDIT = "England: closures and signs from National Highways, roadworks from Street Manager (Department for Transport). " +
-        "Contains public sector information licensed under the Open Government Licence v3.0. Roads © OpenStreetMap contributors (ODbL)."
+        "Contains public sector information licensed under the Open Government Licence v3.0. Roads © OpenStreetMap contributors (ODbL).\n" +
+        "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0.\nFrance: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0. The data has been put in a shorter form."
     const val ID = "hz-"
     private const val HEADER = 16384
     private const val KEEP = 150_000L
     /** Anything older than this isn't shown. (It is all read again every three minutes.) */
     private const val OLD = 20 * 60_000L
     private const val MOST = 30
-    private val KINDS = setOf("roadClosed", "mayBeShut", "laneClosed", "roadWorks", "jam", "accident", "danger")
+    private val KINDS = setOf("roadClosed", "mayBeShut", "laneClosed", "roadWorks", "jam", "accident", "breakdown", "danger")
 
     internal var base = BuildConfig.SEARCH_FILES.trim().trimEnd('/')
 
@@ -32,12 +33,12 @@ internal object RoadEvents {
     private class Got(val events: List<Event>, val age: Long, val at: Long)
 
     @Volatile private var lands: List<LiveSquares.Land>? = null
-    private var landsAt = 0L
+    @Volatile private var landsAt = 0L
     private val got = HashMap<String, Got>()
     private val asked = HashMap<String, Long>()
 
-    /** Whether [p] may be in one of the places this has (until the list has been read, a guess: England, roughly). */
-    fun covers(p: LL): Boolean = base.isNotBlank() && (lands?.any { it.has(p) } ?: (p.lat in 49.8..55.9 && p.lon in -6.5..1.9))
+    /** Whether [p] may be in one of the places this has (until the list has been asked for once, it may be anywhere: asking is what reads it). */
+    fun covers(p: LL): Boolean = base.isNotBlank() && (lands?.any { it.has(p) } ?: (landsAt == 0L))
 
     /**
      * What is in the box. For the warnings along a route ([route]) something that is for both ways along a road is in it twice, once each
@@ -70,7 +71,7 @@ internal object RoadEvents {
         for (v in l) {
             if (v.e < minLon || v.w > maxLon || v.n < minLat || v.s > maxLat || (!route && v.small)) continue
             out += v.inc
-            if (route && v.both && v.inc.pts.size > 1) out += v.inc.let { Incident(it.id + "-r", it.cat, it.text, it.delaySec, it.pts.reversed(), it.mag) }
+            if (route && v.both && v.inc.pts.size > 1) out += v.inc.let { Incident(it.id + "-r", it.cat, it.text, it.delaySec, it.pts.reversed(), it.mag, it.ends) }
         }
         return out
     }
@@ -85,6 +86,43 @@ internal object RoadEvents {
             for (k in 0..n) { val la = a.lat + (b.lat - a.lat) * k / n; val lo = a.lon + (b.lon - a.lon) * k / n; for (y in -1..1) for (x in -1..1) cells += cell(la + y * 0.004, lo + x * 0.006) }
         }
         return l.filter { inc -> inc.pts.any { cell(it.lat, it.lon) in cells } }
+    }
+
+    /** How far along the route [inc] begins (metres), and the incident itself, with the route's own line where only its ends are known; null when it isn't on it. */
+    internal fun match(inc: Incident, pts: List<LL>, cum: DoubleArray, from: Double, to: Double): Pair<Double, Incident>? {
+        if (inc.ends && inc.pts.size == 2) {
+            // (one that began behind you still counts while you're in it)
+            val a = nearest(inc.pts[0], pts, cum, from - 15_000, to, 45.0); val b = nearest(inc.pts[1], pts, cum, from, to + 15_000, 45.0)
+            if (a < 0 || b <= a || b - a > Geo.dist(inc.pts[0], inc.pts[1]) * 2.0 + 600) return null
+            val line = listOf(at(a, pts, cum)) + pts.indices.filter { cum[it] > a && cum[it] < b }.map { pts[it] } + at(b, pts, cum)
+            return a to Incident(inc.id, inc.cat, inc.text, inc.delaySec, line, inc.mag)
+        }
+        if (inc.pts.size == 1 && inc.way >= 0) {
+            val a = nearest(inc.pts[0], pts, cum, from, to, 35.0); if (a < 0) return null
+            // ("northbound" is which way the road goes on the whole, not just there)
+            val head = Geo.bearing(at(maxOf(0.0, a - 1500), pts, cum), at(minOf(cum.last(), a + 1500), pts, cum))
+            return if (Math.abs(((head - inc.way) % 360.0 + 540.0) % 360.0 - 180.0) <= 100.0) a to inc else null
+        }
+        val a = along(inc.pts, pts, cum, from, to); return if (a >= 0) a to inc else null
+    }
+
+    private fun at(d: Double, pts: List<LL>, cum: DoubleArray): LL {
+        var i = cum.binarySearch(d); if (i >= 0) return pts[i]
+        i = (-i - 2).coerceIn(0, pts.size - 2); val f = ((d - cum[i]) / (cum[i + 1] - cum[i]).coerceAtLeast(0.01)).coerceIn(0.0, 1.0)
+        return LL(pts[i].lat + (pts[i + 1].lat - pts[i].lat) * f, pts[i].lon + (pts[i + 1].lon - pts[i].lon) * f)
+    }
+
+    /** How far along the route it passes nearest to [q] (metres), or -1 when never within [by] metres. */
+    private fun nearest(q: LL, pts: List<LL>, cum: DoubleArray, from: Double, to: Double, by: Double): Double {
+        val k = 111_320.0 * Math.cos(Math.toRadians(q.lat)); var best = by; var at = -1.0
+        for (i in 0 until pts.size - 1) {
+            if (cum[i + 1] < from || cum[i] > to) continue
+            val ax = (pts[i].lon - q.lon) * k; val ay = (pts[i].lat - q.lat) * 110_540.0
+            val dx = (pts[i + 1].lon - pts[i].lon) * k; val dy = (pts[i + 1].lat - pts[i].lat) * 110_540.0; val l2 = dx * dx + dy * dy
+            val t = if (l2 > 0) (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0) else 0.0
+            val d = Math.hypot(ax + dx * t, ay + dy * t); if (d < best) { best = d; at = cum[i] + (cum[i + 1] - cum[i]) * t }
+        }
+        return at
     }
 
     /** How far along the route [line] begins (metres), or -1 when it isn't on it going your way. A single point has no way of its own. */
@@ -121,7 +159,7 @@ internal object RoadEvents {
             val o = l.getJSONArray(i); val p = o.getJSONArray(5); val kind = o.getString(1)
             // (a kind a later version adds is left out, rather than shown as something it isn't)
             if (kind !in KINDS || p.length() < 2) null
-            else Event(Incident(ID + o.getString(0), kind, o.getString(2), o.getInt(3), List(p.length() / 2) { LL(p.getInt(it * 2) / 1e5, p.getInt(it * 2 + 1) / 1e5) }), o.getInt(4) == 1, o.optInt(6) == 1)
+            else Event(Incident(ID + o.getString(0), kind, o.getString(2), o.getInt(3), List(p.length() / 2) { LL(p.getInt(it * 2) / 1e5, p.getInt(it * 2 + 1) / 1e5) }, 0, o.optInt(7) == 1 && p.length() == 4, o.optInt(8, -1)), o.getInt(4) == 1, o.optInt(6) == 1)
         } to j.getLong("at") * 1000L
     }
 

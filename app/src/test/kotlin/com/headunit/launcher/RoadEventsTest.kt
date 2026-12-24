@@ -30,7 +30,8 @@ class RoadEventsTest {
     @Test fun `the squares of a box, and where it works`() {
         val l = RoadEvents.squares(-1.5, 50.9, -1.2, 51.1); assertEquals(4, l.size); assertTrue(LiveSquares.square(51.1, -1.2) in l && LiveSquares.square(50.9, -1.5) in l)
         assertTrue(RoadEvents.squares(-6.0, 50.0, 2.0, 55.0).size <= 30)
-        RoadEvents.base = "https://x.example"; assertTrue(RoadEvents.covers(LL(50.9, -1.4))); assertFalse(RoadEvents.covers(LL(40.4, -3.7)))
+        // (before the list of countries has been asked for, anywhere may have it: otherwise a new country would never be found)
+        RoadEvents.base = "https://x.example"; assertTrue(RoadEvents.covers(LL(50.9, -1.4))); assertTrue(RoadEvents.covers(LL(48.8, 2.3)))
         RoadEvents.base = ""; assertFalse(RoadEvents.covers(LL(50.9, -1.4)))
     }
 
@@ -49,6 +50,20 @@ class RoadEventsTest {
         assertEquals(listOf("a"), RoadEvents.beside(near, pts, cum, 1500.0, 40_000.0).map { it.id }.filter { it != "behind" })
         val many = (0 until 4000).map { inc("$it", LL(51.0 + it % 60 * 0.003, -1.1 + it / 60 * 0.003)) }
         assertTrue(RoadEvents.beside(many, pts, cum, 0.0, 40_000.0).size < 500)
+    }
+
+    @Test fun `only the two ends known, or only a point and a way`() {
+        // (north 10 km, then east 10 km)
+        val pts = (0..10).map { LL(48.0 + it * 0.009, 2.0) } + (1..10).map { LL(48.09, 2.0 + it * 0.0135) }; val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
+        fun m(ends: Boolean, way: Int, vararg l: LL, from: Double = 0.0) = RoadEvents.match(Incident("hz-x", "roadClosed", "A13", 0, l.toList(), 0, ends, way), pts, cum, from, 40_000.0)
+        val a = LL(48.0445, 2.0002); val b = LL(48.0901, 2.0675)
+        val hit = m(true, 270, a, b)!!; assertEquals(4950.0, hit.first, 60.0)
+        // the route's own line, round the corner, not straight across
+        assertTrue(hit.second.pts.size > 8); assertTrue(hit.second.pts.any { it.lat == 48.09 && it.lon == 2.0 }); assertEquals(b.lon, hit.second.pts.last().lon, 1e-4)
+        assertEquals("the other way", null, m(true, -1, b, a)); assertEquals("another road", null, m(true, -1, a, LL(48.0901, 1.93))); assertTrue("while in it", m(true, -1, a, b, from = 9000.0)!!.first < 5100)
+        assertEquals(4950.0, m(false, 0, a)!!.first, 60.0); assertEquals(null, m(false, 180, a)); assertEquals(null, m(false, 0, LL(48.0445, 2.001)))
+        val l = RoadEvents.read("""{"format":1,"square":7,"at":1000,"incidents":[["a","breakdown","A13",0,0,[4804450,200020],0,0,90],["b","jam","A13",0,1,[4804450,200020,4809010,206750],0,1,-1]]}""", 7).first
+        assertEquals(90, l[0].inc.way); assertTrue(l[1].inc.ends); val both = RoadEvents.pick(l, 1.0, 47.0, 3.0, 49.0, true); assertEquals(3, both.size); assertTrue(both[2].ends)
     }
 
     @Test fun `said in every language`() { for (c in listOf("nl", "de", "cy", "sq", "ja")) assertEquals(if (c == "cy") 0 else 1, I18nRoadEvents.rows(c).size) }

@@ -1,0 +1,56 @@
+// Finland's and France's road events. Run: node --test server/traffic/test/*.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { gunzipSync } from "node:zlib";
+import { finland, finnish, france, ABROAD } from "../abroad.js";
+import { abroad, LANDS } from "../roads.js";
+
+const NOW = Date.parse("2026-12-24T14:00:00Z") / 1000, when = h => new Date((NOW + h * 3600) * 1000).toISOString();
+const fi = (type, a, geometry = { type: "LineString", coordinates: [[25, 60], [25, 60.01]] }) => [{ features: [{ geometry, properties: { situationType: type, trafficAnnouncementType: a.t || null, announcements: [{ locationDetails: { roadAddressLocation: { primaryPoint: { roadAddress: { road: 4 } } } }, ...a } ] } }] }];
+const phase = (from, to, ...types) => ({ timeAndDuration: { startTime: when(from), endTime: when(to) }, restrictions: types.map(type => ({ type, restriction: { name: "" } })) });
+
+test("Finland: roadworks count while a part of them is going on", () => {
+  const k = (...p) => finland(fi("ROAD_WORK", { roadWorkPhases: p }), NOW).map(x => x[0]);
+  assert.deepEqual(k(phase(-5, 5, "SPEED_LIMIT")), ["roadWorks"]); assert.deepEqual(k(phase(5, 9, "ROAD_CLOSED")), []);
+  assert.deepEqual(k(phase(-5, 5, "SPEED_LIMIT"), phase(-5, 5, "SINGLE_LANE_CLOSED")), ["laneClosed"]); assert.deepEqual(k(phase(-5, 5, "ROAD_CLOSED")), ["roadClosed"]);
+  const p = phase(-5, 5, "ROAD_CLOSED"); p.restrictions[0].restriction.timeAndDuration = { startTime: when(2), endTime: when(3) }; assert.deepEqual(k(p), ["roadWorks"]);
+  assert.equal(finland(fi("ROAD_WORK", { roadWorkPhases: [phase(-5, 5, "ROAD_CLOSED")] }, { type: "Point", coordinates: [25, 60] }), NOW)[0][0], "mayBeShut");
+  const l = finland(fi("ROAD_WORK", { roadWorkPhases: [phase(-5, 5)] }), NOW)[0]; assert.deepEqual(l[2], [6000000, 2500000, 6001000, 2500000]); assert.equal(l[3], "4");
+});
+test("Finland: other messages, by their words", () => {
+  assert.equal(finnish(null, ["Tie on suljettu liikenteeltä", "Onnettomuus"]), "roadClosed"); assert.equal(finnish("ACCIDENT_REPORT", ["Liikenne saattaa ruuhkautua"]), "accident"); assert.equal(finnish(null, ["Ajokaistoja suljettu liikenteeltä"]), "laneClosed");
+  assert.equal(finnish(null, ["Lauttaliikenne on keskeytetty", "Tie on suljettu liikenteeltä"]), null); assert.equal(finnish("ENDED", ["Onnettomuus"]), null); assert.equal(finnish(null, ["Ajoneuvon suurin sallittu korkeus"]), null);
+});
+
+const rec = (type, o = {}) => `<ns2:situationRecord xsi:type="ns2:${type}" id="1" version="2"><ns2:situationRecordVersionTime>${when(o.version ?? -1)}</ns2:situationRecordVersionTime><ns2:probabilityOfOccurrence>${o.sure || "certain"}</ns2:probabilityOfOccurrence>
+<ns2:overallStartTime>${when(o.from ?? -2)}</ns2:overallStartTime>${o.to ? `<ns2:overallEndTime>${when(o.to)}</ns2:overallEndTime>` : ""}${o.note ? `<ns2:value lang="fr">${o.note}</ns2:value>` : ""}
+${o.point ? `<ns2:tpegPointLocation><ns2:tpegDirection>${o.way || "northBound"}</ns2:tpegDirection><ns2:latitude>48.5</ns2:latitude><ns2:longitude>2.5</ns2:longitude></ns2:tpegPointLocation>`
+  : `<ns2:tpegLinearLocation><ns2:tpegDirection>${o.way || "westBound"}</ns2:tpegDirection><ns2:to xsi:type="x"><ns2:latitude>48.1</ns2:latitude><ns2:longitude>2.1</ns2:longitude></ns2:to><ns2:from xsi:type="x"><ns2:latitude>48.2</ns2:latitude><ns2:longitude>2.2</ns2:longitude></ns2:from></ns2:tpegLinearLocation>`}
+<ns2:roadNumber>A0013</ns2:roadNumber>${o.side ? `<ns2:carriageway>${o.side}</ns2:carriageway>` : ""}${o.what ? `<ns2:roadOrCarriagewayOrLaneManagementType>${o.what}</ns2:roadOrCarriagewayOrLaneManagementType>` : ""}${o.who ? `<ns2:forVehiclesWithCharacteristicsOf><ns2:vehicleType>${o.who}</ns2:vehicleType></ns2:forVehiclesWithCharacteristicsOf>` : ""}</ns2:situationRecord>`;
+const doc = (...r) => `<soap:Envelope><d2LogicalModel><ns2:payloadPublication>${r.join("")}</ns2:payloadPublication></d2LogicalModel></soap:Envelope>\n`;
+const fr = (type, o, now = NOW) => france(doc(rec(type, o)), now).map(x => x[0]), lane = "RoadOrCarriagewayOrLaneManagement";
+
+test("France: from one end to the other, the way it is driven", () => {
+  assert.deepEqual(france(doc(rec(lane, { what: "roadClosed" })), NOW)[0].slice(2), [[4820000, 220000, 4810000, 210000], "A13", 0, 0, 0, 1, 270]);
+  assert.deepEqual(france(doc(rec("Accident", { point: 1, way: "outerRing" })), NOW)[0].slice(2), [[4850000, 250000], "A13", 0, 0, 0, 0, -1]);
+  assert.throws(() => france(doc(rec("Accident")).slice(0, -90), NOW), /cut short/); assert.deepEqual(france(doc(), NOW), []);
+});
+test("France: closed only when certain, fresh and from somewhere to somewhere", () => {
+  assert.deepEqual(fr(lane, { what: "roadClosed" }), ["roadClosed"]); assert.deepEqual(fr(lane, { what: "roadClosed", point: 1 }), ["mayBeShut"]); assert.deepEqual(fr(lane, { what: "roadClosed", sure: "probable" }), ["mayBeShut"]);
+  assert.deepEqual(fr(lane, { what: "roadClosed", from: -9000, version: -8000 }), ["mayBeShut"]); assert.deepEqual(fr(lane, { what: "roadClosed", side: "exitSlipRoad" }), []); assert.deepEqual(fr(lane, { what: "roadClosed", who: "lorry" }), []);
+  assert.deepEqual(fr(lane, { what: "roadClosed", from: 5, to: 9 }), []); assert.deepEqual(fr(lane, { what: "speedRestriction" }), []); assert.deepEqual(fr("ReroutingManagement"), []);
+});
+test("France: only at night, only by day, and things nobody took off the list", () => {
+  const night = NOW + 9 * 3600, n = { what: "roadClosed", note: "Uniquement de nuit", to: 40 }, d = { note: "Uniquement de jour", to: 40 };
+  assert.deepEqual([fr(lane, n), fr(lane, n, night)], [[], ["roadClosed"]]); assert.deepEqual([fr("MaintenanceWorks", d), fr("MaintenanceWorks", d, night)], [["roadWorks"], []]);
+  assert.deepEqual(fr("Accident", { from: -7 }), []); assert.deepEqual(fr("VehicleObstruction", { from: -3 }), ["breakdown"]);
+});
+test("a crash and the lane it shuts are one warning", () => assert.deepEqual(france(doc(rec(lane, { what: "laneClosures", point: 1 }), rec("Accident", { point: 1 })), NOW).map(x => x[0]), ["accident"]));
+
+test("read on the clock: a country that doesn't answer leaves its old file alone", async () => {
+  const f = {}, env = { FILES: { async put(k, v) { f[k] = v; } } }; assert.deepEqual(Object.keys(ABROAD).sort(), LANDS.map(l => l.id).filter(i => i !== "gb").sort());
+  assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response(doc(rec("Accident", { point: 1 })))), undefined);
+  const b = f["incidents/fr.bin"], o = JSON.parse(gunzipSync(b.subarray(16384))); assert.deepEqual(o.incidents[0].slice(1), ["accident", "A13", 0, 0, [4850000, 250000], 0, 0, 0]);
+  const was = f["incidents/fr.bin"]; assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("<html>")), "cut short"); assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("", { status: 503 })), "HTTP 503"); assert.equal(f["incidents/fr.bin"], was);
+  assert.equal(await abroad(env, "fi", ABROAD.fi, NOW, async () => Response.json({ features: [] })), undefined); assert.ok(f["incidents/fi.bin"]);
+});

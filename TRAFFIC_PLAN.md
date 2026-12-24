@@ -93,6 +93,9 @@ Buses can't cover quiet roads, or nights and Sundays.
 
 ### Step 8. Beyond England
 - [ ] Scotland, Wales and Northern Ireland: check what live bus and road data each one shares
+- [x] Closures, roadworks and crashes in Finland and France (`server/traffic/abroad.js`)
+- [ ] Closures and roadworks in Norway: free, but the owner has to order a login first (datex@vegvesen.no sends it). Then the same for the
+      Netherlands and Germany
 - [ ] Other countries, starting where Horizon has most users: official speeds first (the Netherlands has them), then live buses
 - [ ] Check every feed's licence before using it, and add its credit line
 

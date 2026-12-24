@@ -192,12 +192,12 @@ export function fromSigns(list, net, now) {
 
 // ---------------- the file
 
-/** [kind, until, line, road, both ways, seconds of delay, small street] of each, in the squares they are in. */
+/** [kind, until, line, road, both ways, seconds of delay, small street, only the ends known, way] of each, in the squares they are in. */
 export async function file(list, now) {
   const by = new Map(), id = l => { let h = 5381; for (const v of l) h = (h * 33 ^ v) >>> 0; return h.toString(36); };
-  for (const [kind, until, line, road, both, delay, small] of list) {
+  for (const [kind, until, line, road, both, delay, small, ends, way] of list) {
     if (until <= now || line.length < 2) continue;
-    const o = [kind + "-" + id(line), kind, road || "", delay || 0, both ? 1 : 0, line, small ? 1 : 0], in_ = new Set();
+    const o = [kind + "-" + id(line), kind, road || "", delay || 0, both ? 1 : 0, line, small ? 1 : 0, ends ? 1 : 0, way ?? -1], in_ = new Set();
     // (every 5 km or so along it, so no square it passes through is missed)
     for (let i = 0; i < line.length; i += 2) {
       const n = i ? Math.ceil(metres(line, i - 2, i) / 5000) || 1 : 1;
@@ -222,6 +222,20 @@ async function bundle(squares, now) {
 const stamp = t => new Date(t * 1000).toISOString().slice(0, 19);
 const MEMORY = "incidents/gb-memory.json", KEEP = 15 * 60;
 
+/** The countries there are, for the app: where each is, roughly, and who to thank. */
+export const LANDS = [
+  { id: "gb", box: BOX, credit: CREDIT },
+  { id: "fi", box: [19.0, 59.4, 31.7, 70.2], credit: "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0. The data has been put in a shorter form." },
+  { id: "fr", box: [-5.3, 41.3, 9.7, 51.2], credit: "France: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0." },
+];
+const publish = async (env, id, list, now) => env.FILES.put(`incidents/${id}.bin`, await file(list, now), { httpMetadata: { contentType: "application/octet-stream", cacheControl: "public, max-age=60" } });
+
+/** One of the other countries (abroad.js). When it doesn't answer, the old file is left to grow old, and the app then drops it. */
+export async function abroad(env, id, land, now = Math.floor(Date.now() / 1000), get = fetch) {
+  let l; try { l = await land.read(now, get); } catch (e) { const why = /^(HTTP \d+|no answer|cut short)$/.test(e.message) ? e.message : "not readable"; console.log(`incident problem, ${id}: ${why}`); return why; }
+  await publish(env, id, l, now);
+}
+
 /** Every third minute: reads it all and makes the file. A source that doesn't answer keeps its last answer for a quarter of an hour. */
 export async function roads(env, net, now = Math.floor(Date.now() / 1000), get = fetch) {
   let had = {}; try { had = await (await env.FILES.get(MEMORY))?.json() || {}; } catch (e) { }
@@ -240,8 +254,8 @@ export async function roads(env, net, now = Math.floor(Date.now() / 1000), get =
   }
   // (nothing at all from National Highways: the old file is left to grow old, and the app then drops it)
   if (heard) {
-    await env.FILES.put("incidents/gb.bin", await file(all, now), { httpMetadata: { contentType: "application/octet-stream", cacheControl: "public, max-age=60" } });
-    await env.FILES.put("incidents/countries.json", JSON.stringify({ format: 1, countries: [{ id: "gb", box: BOX, credit: CREDIT }] }), { httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=3600" } });
+    await publish(env, "gb", all, now);
+    await env.FILES.put("incidents/countries.json", JSON.stringify({ format: 1, countries: LANDS }), { httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=3600" } });
   }
   // (the works are kept by Street Manager's own part)
   delete keep.works; await env.FILES.put(MEMORY, JSON.stringify(keep));

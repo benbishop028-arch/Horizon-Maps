@@ -1,0 +1,87 @@
+// Closures, roadworks, crashes and queues in other countries, from their road authorities' open data. Each gives the same list as roads.js:
+// [kind, until, line, road, both ways, seconds of delay, small street, only the ends known, way (0 north, 90 east..., -1 not known)].
+// To add a country: a reader here and an entry in ABROAD, and nothing in the app.
+import { joined, simpler } from "./roads.js";
+
+const HOUR = 3600, DAY = 86400;
+const secs = s => Math.floor(Date.parse(String(s || "")) / 1000) || 0;
+const flat = l => l.flatMap(p => [Math.round(p[1] * 1e5), Math.round(p[0] * 1e5)]);
+
+// ---------------- Finland: Fintraffic's traffic messages (JSON, with the whole line)
+
+const FI = { ROAD_CLOSED: "roadClosed", SINGLE_CARRIAGEWAY_CLOSED: "laneClosed", SINGLE_LANE_CLOSED: "laneClosed", MULTIPLE_LANES_CLOSED: "laneClosed" };
+const WORST = ["roadClosed", "accident", "mayBeShut", "laneClosed", "jam", "breakdown", "roadWorks", "danger"];
+/** A crash and the lane it shuts are one thing to a driver: only the worst of what is in exactly the same place. */
+const worst = l => { const by = new Map(); for (const x of l) { const k = x[2] + "|" + x[4] + "|" + x[8], o = by.get(k); if (!o || WORST.indexOf(x[0]) < WORST.indexOf(o[0])) by.set(k, x); } return [...by.values()]; };
+const during = (t, now) => !t || (secs(t.startTime) <= now && (!t.endTime || secs(t.endTime) > now));
+
+/** What a message about traffic (not roadworks) is, from its Finnish words. Ferries, and what isn't known here, are left out. */
+export function finnish(type, words) {
+  if (/ENDED|RETRACTED/.test(type || "") || words.some(w => /^Laut/.test(w))) return null;
+  const k = words.map(w => /^Tie on suljettu/.test(w) ? "roadClosed" : /^(Ajokaista|Ajokaistoja|Toinen ajorata).* suljettu/.test(w) ? "laneClosed" : /onnettomuus/i.test(w) ? "accident" : /ruuhka|jono/i.test(w) ? "jam"
+    : /^Liikennejärjestelyt/.test(w) ? "roadWorks" : /este tiellä|esine|eläi|hirvi|kaatunut|liukas|vaara/i.test(w) ? "danger" : null);
+  if (/ACCIDENT/.test(type || "")) k.push("accident");
+  return WORST.find(x => k.includes(x)) || null;
+}
+export function finland(list, now) {
+  const out = [];
+  for (const f of list.flatMap(j => j.features || [])) {
+    const p = f.properties || {}, a = (p.announcements || [])[0], g = f.geometry; if (!a || !g || !g.coordinates) continue;
+    let kind = null, until = 0;
+    if (p.situationType === "ROAD_WORK") for (const w of a.roadWorkPhases || []) {
+      if (!during(w.timeAndDuration, now)) continue;
+      const k = (w.restrictions || []).filter(r => during(r.restriction && r.restriction.timeAndDuration, now)).map(r => FI[r.type]).concat("roadWorks").filter(Boolean), one = WORST.find(x => k.includes(x));
+      if (!kind || WORST.indexOf(one) < WORST.indexOf(kind)) kind = one;
+      until = Math.max(until, secs((w.timeAndDuration || {}).endTime));
+    } else if (during(a.timeAndDuration, now)) { kind = finnish(p.trafficAnnouncementType, (a.features || []).map(x => x.name || "")); until = secs((a.timeAndDuration || {}).endTime); }
+    if (!kind) continue;
+    // (a single point can't say which way round it is shut)
+    const lines = g.type === "Point" ? [flat([g.coordinates])] : joined((g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []).map(flat)).map(l => simpler(l));
+    const road = ((((a.locationDetails || {}).roadAddressLocation || {}).primaryPoint || {}).roadAddress || {}).road;
+    for (const l of lines) out.push([kind === "roadClosed" && l.length < 4 ? "mayBeShut" : kind, until || now + DAY, l, road ? String(road) : "", 1, 0, 0]);
+  }
+  return worst(out);
+}
+
+// ---------------- France: the state's own roads (DATEX II, with only the two ends of each stretch)
+
+const TYPES = { Accident: "accident", AbnormalTraffic: "jam", VehicleObstruction: "breakdown", MaintenanceWorks: "roadWorks", ConstructionWorks: "roadWorks", GeneralObstruction: "danger",
+  EnvironmentalObstruction: "danger", InfrastructureDamageObstruction: "danger", NonWeatherRelatedRoadConditions: "danger", AnimalPresenceObstruction: "danger" };
+const SHUT = { roadClosed: "roadClosed", closedPermanentlyForTheWinter: "roadClosed", carriagewayClosures: "roadClosed", laneClosures: "laneClosed", narrowLanes: "roadWorks", singleAlternateLineTraffic: "roadWorks", contraflow: "roadWorks" };
+// (how old something with no end time may be: people forget to take a breakdown off the list)
+const OLDEST = { accident: 6 * HOUR, jam: 4 * HOUR, breakdown: 6 * HOUR, danger: 14 * DAY };
+const WAYS = { northBound: 0, northEastBound: 45, eastBound: 90, southEastBound: 135, southBound: 180, southWestBound: 225, westBound: 270, northWestBound: 315 };
+const parisHour = t => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(new Date(t * 1000)));
+
+export function france(xml, now) {
+  if (!/<\/(\w+:)?payloadPublication>\s*(<\/[\w:]+>\s*)*$/.test(xml)) throw new Error("cut short");
+  const out = [], hour = parisHour(now);
+  for (const m of xml.matchAll(/<(?:\w+:)?situationRecord\s([^>]*)>([\s\S]*?)<\/(?:\w+:)?situationRecord>/g)) {
+    const type = (m[1].match(/type="(?:\w+:)?(\w+)"/) || [])[1], b = m[2], one = k => (b.match(new RegExp(`<(?:\\w+:)?${k}(?:\\s[^>]*)?>([^<]*)<`)) || [])[1], part = (k, s = b) => (s.match(new RegExp(`<(?:\\w+:)?${k}[\\s>][\\s\\S]*?</(?:\\w+:)?${k}>`)) || [])[0];
+    let kind = type === "RoadOrCarriagewayOrLaneManagement" ? SHUT[one("roadOrCarriagewayOrLaneManagementType")] : TYPES[type]; if (!kind) continue;
+    const from = secs(one("overallStartTime")), to = secs(one("overallEndTime")); if (!from || from > now || (to && to <= now) || (!to && now - from > (OLDEST[kind] || 1e12))) continue;
+    // slip roads, the hard shoulder and rules for lorries alone aren't for a car going past
+    if (/slipRoad|parallel|connecting/i.test(one("carriageway") || "") || /hardShoulder/.test(one("lane") || "") || /Hors voie de circulation|sur bretelle/i.test(b)) continue;
+    const who = part("forVehiclesWithCharacteristicsOf"); if (who && !/>(car|anyVehicle)</.test(who) && type === "RoadOrCarriagewayOrLaneManagement") continue;
+    // ("only at night", "only by day": its hours aren't given)
+    if (/Uniquement de nuit/i.test(b) && hour >= 6 && hour < 20) continue;
+    if (/Uniquement de jour/i.test(b) && (hour < 7 || hour >= 19)) continue;
+    const at = s => { const y = s && s.match(/latitude>([-\d.]+)</), x = s && s.match(/longitude>([-\d.]+)</); return y && x ? [Math.round(y[1] * 1e5), Math.round(x[1] * 1e5)] : null; };
+    const ends = part("tpegLinearLocation"), a = ends && at(part("from", ends)), z = ends && at(part("to", ends)), p = at(b); if (!p) continue;
+    const line = a && z && (a[0] !== z[0] || a[1] !== z[1]) ? [...a, ...z] : p, way = one("tpegDirection"), both = way === "bothWays" || !way;
+    // a road is only called closed, which sends people another way, when that is certain, fresh and says from where to where
+    if (kind === "roadClosed" && (line.length < 4 || one("probabilityOfOccurrence") !== "certain" || (!to && now - Math.max(from, secs(one("situationRecordVersionTime"))) > 14 * DAY))) kind = "mayBeShut";
+    const road = (one("roadNumber") || "").replace(/^([A-Z]+)0*(\d+)$/, "$1$2");
+    out.push([kind, Math.min(to || 1e12, now + DAY), line, road, both ? 1 : 0, 0, 0, line.length > 2 ? 1 : 0, both ? -1 : WAYS[way] ?? -1]);
+  }
+  return worst(out);
+}
+
+const read = async (get, url, head = {}) => { let r; try { r = await get(url, { headers: { "user-agent": "HorizonMaps/1.0 (hrznmaps.com)", "accept-encoding": "gzip", ...head }, signal: AbortSignal.timeout(25000) }); } catch (e) { throw new Error("no answer"); } if (!r.ok) throw new Error("HTTP " + r.status); return r; };
+const FINLAND = "https://tie.digitraffic.fi/api/traffic-message/v1/messages?inactiveHours=0&includeAreaGeometry=false&situationType=";
+
+/** The other countries: which minute of three each is read in, and how. */
+export const ABROAD = {
+  fi: { turn: 0, read: async (now, get) => { const l = []; for (const t of ["TRAFFIC_ANNOUNCEMENT", "ROAD_WORK"]) l.push(await (await read(get, FINLAND + t, { "Digitraffic-User": "HorizonMaps" })).json()); return finland(l, now); } },
+  fr: { turn: 1, read: async (now, get) => france(await (await read(get, "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml")).text(), now) },
+};

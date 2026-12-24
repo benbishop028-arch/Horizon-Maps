@@ -7380,8 +7380,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                             val out = ArrayList<Triple<Incident, Double, String>>()
                             for (inc in list) {
                                 if (inc.id.startsWith(RoadEvents.ID)) {
-                                    val off = RoadEvents.along(inc.pts, r.pts, r.cum, progress - 200, progress + 40_000)
-                                    if (off >= 0) out += Triple(inc, off, incidentLabel(inc))
+                                    RoadEvents.match(inc, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (off, it) -> out += Triple(it, off, incidentLabel(it)) }
                                     continue
                                 }
                                 var bestOff = -1.0

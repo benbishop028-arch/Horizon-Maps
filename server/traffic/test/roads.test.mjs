@@ -84,7 +84,7 @@ const open = b => { const v = new DataView(b.buffer), out = []; let to = 16384; 
 test("the file: a long closure is in every square it passes", async () => {
   const l = open(await file([["roadClosed", NOW + 9, [5100000, -100000, 5100000, -10000], "M9", 0, 0], ["jam", NOW - 1, [5100000, -100000], "", 0, 0], ["roadWorks", NOW + 9, [5300000, 1000], "", 0, 0]], NOW));
   assert.equal(l.length, 5); assert.deepEqual(l.map(x => x[0]), l.map(x => x[1].square)); assert.equal(new Set(l.slice(0, 4).map(x => x[1].incidents[0][0])).size, 1);
-  assert.deepEqual(l[4][1].incidents[0].slice(1), ["roadWorks", "", 0, 0, [5300000, 1000], 0]);
+  assert.deepEqual(l[4][1].incidents[0].slice(1), ["roadWorks", "", 0, 0, [5300000, 1000], 0, 0, -1]);
 });
 
 test("the National Grid", () => { const [a, b] = latLon(651409.903, 313177.270); assert.ok(Math.abs(a - 52.65798) < 4e-5 && Math.abs(b - 1.71605) < 4e-5); });

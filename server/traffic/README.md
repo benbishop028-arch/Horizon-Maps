@@ -52,6 +52,10 @@ chargers. `incidents/countries.json` lists the countries, so a new one needs no 
 | National Highways' signs | "M3 CLOSED J12 TO J11" (once two signs say so), "J13-J12 30MIN DELAY", and queues, crashes and blocked lanes just past a sign. Old messages, and ones about later ("29 DEC", "9PM-6AM"), are left out |
 | Street Manager (`works.js`) | Roadworks on all of England's other roads, once signed up |
 
+| Finland: Digitraffic (`abroad.js`) | Roadworks, closures, crashes and warnings, with their lines. CC BY 4.0 |
+| France: Bison Futé (`abroad.js`) | The same for the state's roads, with only the two ends of each stretch: the app finds the road between them. Licence Ouverte 2.0 |
+
+- One country is made each minute: `gb.bin`, `fi.bin`, `fr.bin`. To add one, write a reader in `abroad.js` and add it to `LANDS` in `roads.js`.
 - `motorways.json` turns a sign's words into a stretch of road. Made by `.github/scripts/roads/motorways.py`; run it again now and then for new signs.
 - A source that doesn't answer keeps its last answer for 15 minutes. The app drops anything over 20 minutes old.
 - `incidents/gb-memory.json`: the last answers. Not for the app.
