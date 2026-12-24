@@ -92,6 +92,13 @@ class Motorways:
         return best
 
 
+def clear(by):
+    """A stretch's speed by its signs when the road is clear: the quicker of what they say at night (10pm to 6am; not the usual,
+    as roads are often closed for work then). They show whole minutes, so on a
+    short stretch that is well under the real speed, and comparing with 70 mph would show a queue all day. None: too few readings."""
+    night = [s for w, s in by.items() if w * WIN % 86400 // 3600 in (22, 23, 0, 1, 2, 3, 4, 5)]
+    return max(40, pct(night, 0.75)) if len(night) >= 8 else max(45, pct(by.values(), 0.9)) if len(by) >= 8 else None
+
 def sign_times(words, road):
     """[(road, junction, minutes)] from a sign: "J5 3 MINS / J7 7 MINS", "TO J14 / 5 MINS", "M3 J9 12 MINS"."""
     return [(m[1] or road, m[2], int(m[3])) for m in re.finditer(r"(?:\b([AM]\d+) ?)?\bJ(\d+)\s*(?:/\s*)?(\d+)\s?MINS?\b(?! DELAY)", words.upper())]
@@ -156,7 +163,7 @@ def main():
     codes, val = [], [dict() for _ in range(N)]
     for p in range(N):
         # (a motorway with a long-term lower limit is only slow against that, but never against less than 45 mph)
-        signed = max(45, pct(bysign[p].values(), 0.9)) if len(bysign[p]) >= 8 else 65
+        signed = clear(bysign[p]) or 65
         for w in wins:
             if w in bysign[p]: s, n, u = bysign[p][w], 9, signed
             elif w in speed[p] and usual[p]: (s, n), u = speed[p][w], usual[p]
@@ -165,7 +172,7 @@ def main():
         codes.append("".join(str(val[p][w][0]) if w in val[p] else "0" for w in wins))
 
     if len(sys.argv) > 3:   # (only what was measured on that very piece or road; 0 = not known)
-        fast = [round(max(45, pct(b.values(), 0.9))) if len(b) >= 8 else 0 for b in bysign]
+        fast = [round(clear(b) or 0) for b in bysign]
         json.dump(dict(usual=[round(u, 1) if u else 0 for u in usual], fast=fast), open(sys.argv[3], "w"), separators=(",", ":"))
 
     # ---- jams: slow pieces next to each other, at the same time or just after
