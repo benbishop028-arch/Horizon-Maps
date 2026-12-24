@@ -71,7 +71,7 @@ async function open(url, headers = {}) {
   return r.body;
 }
 const unpacked = s => s.pipeThrough(new DecompressionStream("gzip"));
-const packed = async s => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+export const packed = async s => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
 
 // ---------------- what counts
 

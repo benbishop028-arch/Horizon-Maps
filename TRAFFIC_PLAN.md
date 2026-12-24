@@ -74,9 +74,12 @@ Each step ends with a check. If it fails, we fix it or stop there, before spendi
 **Check:** on test drives, arrival times are about as close as TomTom's.
 
 ### Step 6. Incidents
-- [ ] Closures, lowered limits and queue warnings from National Highways, through the report server's place for official feeds
-- [ ] Route round closed roads
-- [ ] Roadworks from Street Manager (separate free sign-up)
+- [x] Closures and queue warnings from National Highways' closure lists and signs, for all of England (24 December). Built, not yet tried on a real drive
+- [x] Route round closed roads
+- [x] Roadworks from Street Manager: built
+- [ ] The owner's free sign-up for it
+- [ ] Lowered motorway limits, as a clue to a queue (see step 4)
+- [ ] Rebuild the list of signs and stretches (.github/scripts/roads) now and then
 - [ ] Shown with drivers' own reports, without showing the same thing twice
 
 **Check:** a closure on the owner's route appears, and disappears once it's over.

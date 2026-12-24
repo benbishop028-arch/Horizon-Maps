@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { registerHooks } from "node:module";
-registerHooks({ resolve: (s, c, n) => s.endsWith("area.json") ? { url: new URL(s, c.parentURL).href, format: "json", importAttributes: { type: "json" }, shortCircuit: true } : n(s, c) });
+registerHooks({ resolve: (s, c, n) => s.endsWith(".json") ? { url: new URL(s, c.parentURL).href, format: "json", importAttributes: { type: "json" }, shortCircuit: true } : n(s, c) });
 const area = JSON.parse(fs.readFileSync(new URL("../area.json", import.meta.url)));
 const { Area, fresh, addBuses, addSigns, signs, signTimes, traffic, vehicles } = await import("../core.js");
 const { run } = await import("../worker.js");

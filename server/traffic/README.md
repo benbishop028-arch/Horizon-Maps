@@ -40,3 +40,27 @@ start of it and then only the squares it needs. `chargers/countries.json` lists 
   times a day. So is a charger that has said "busy" for
   over a day.
 - Each reading of the Netherlands takes about 5 seconds of work (186 MB unpacked), the others under 2.
+
+## Closures, roadworks and queues
+
+Every third minute, `roads.js` makes `incidents/gb.bin`: everything getting in drivers' way in England now, in the same kind of squares as the
+chargers. `incidents/countries.json` lists the countries, so a new one needs no app update.
+
+| From | What |
+|---|---|
+| National Highways' closure lists | Closed roads and lanes on motorways and big A roads. Hard shoulder works, and works that haven't begun, are left out. A closure that is due but that nobody has said has begun is "may be closed" |
+| National Highways' signs | "M3 CLOSED J12 TO J11" (once two signs say so), "J13-J12 30MIN DELAY", and queues, crashes and blocked lanes just past a sign. Old messages, and ones about later ("29 DEC", "9PM-6AM"), are left out |
+| Street Manager (`works.js`) | Roadworks on all of England's other roads, once signed up |
+
+- `motorways.json` turns a sign's words into a stretch of road. Made by `.github/scripts/roads/motorways.py`; run it again now and then for new signs.
+- A source that doesn't answer keeps its last answer for 15 minutes. The app drops anything over 20 minutes old.
+- `incidents/gb-memory.json`: the last answers. Not for the app.
+
+### Street Manager
+
+It sends a message whenever roadworks start, stop or change, to `https://horizon-traffic.<account>.workers.dev/roadworks`. Each is checked to be
+really from Street Manager (its signature) before anything is done with it, and the sign-up is confirmed by itself. Works going on now are kept in
+the Worker's own small database until they end, or two days after they were due to. There is no list to start from, so it fills up over the first
+week or two: works that began before the sign-up are missing until something about them changes.
+
+To sign up: https://www.manage-roadworks.service.gov.uk/open-data-onboarding. Only the permit messages are used.

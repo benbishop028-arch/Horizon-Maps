@@ -1,9 +1,11 @@
 # The live traffic collector (see README.md). Put on Cloudflare by the "Deploy traffic collector" workflow, which fills in the bucket's name
 # and the two keys from this repository's Actions secrets.
 name = "horizon-traffic"
-main = "worker.js"
+main = "index.js"
 compatibility_date = "2026-11-01"
-workers_dev = false
+# (Street Manager sends its messages here: https://horizon-traffic.<account>.workers.dev/roadworks)
+workers_dev = true
+preview_urls = false
 
 [triggers]
 crons = ["* * * * *"]
@@ -14,3 +16,11 @@ bucket_name = "R2_BUCKET_NAME"
 
 [observability]
 enabled = true
+
+[[durable_objects.bindings]]
+name = "WORKS"
+class_name = "Works"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Works"]
