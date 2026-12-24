@@ -65,7 +65,12 @@ test("read on the clock: a country that doesn't answer leaves its old file alone
   const f = {}, env = { FILES: { async put(k, v) { f[k] = v; } } }; assert.deepEqual(Object.keys(ABROAD).sort(), LANDS.map(l => l.id).filter(i => i !== "gb").sort());
   assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response(doc(rec("Accident", { point: 1 })))), undefined);
   const b = f["incidents/fr.bin"], o = JSON.parse(gunzipSync(b.subarray(16384))); assert.deepEqual(o.incidents[0].slice(1), ["accident", "A13", 0, 0, [4850000, 250000], 0, 0, 0]);
-  const was = f["incidents/fr.bin"]; assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("<html>")), "cut short"); assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("", { status: 503 })), "HTTP 503"); assert.equal(f["incidents/fr.bin"], was);
+  const was = f["incidents/fr.bin"]; assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("<html>"), async () => {}), "cut short"); assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("", { status: 503 }), async () => {}), "HTTP 503"); assert.equal(f["incidents/fr.bin"], was);
+  // (a second try when the server slipped, none when it said no)
+  let asked = 0, waited = 0; const good = () => new Response(doc(rec("Accident", { point: 1 })));
+  assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => asked++ ? good() : new Response("", { status: 525 }), async () => { waited++; }), undefined); assert.deepEqual([asked, waited], [2, 1]);
+  asked = 0; assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => { asked++; return new Response("", { status: 403 }); }, async () => {}), "HTTP 403"); assert.equal(asked, 1);
+  assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("", { status: 503 }), async () => {}), "HTTP 503");
   assert.deepEqual(JSON.parse(f["incidents/fr-problem.json"]), { at: NOW, why: "HTTP 503" });
   assert.equal(await abroad(env, "fi", ABROAD.fi, NOW, async (u, o) => { assert.doesNotMatch(JSON.stringify(o.headers), /nmap/i); return Response.json({ features: [] }); }), undefined); assert.ok(f["incidents/fi.bin"]);
   // (still packed when it comes, and not even that)

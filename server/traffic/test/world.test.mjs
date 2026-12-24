@@ -56,7 +56,7 @@ test("Western Australia", () => {
 });
 test("every country is read once in its turn, and the app takes its name", () => {
   const n = {}; for (let m = 0; m < 9; m++) for (const [id] of due(m)) n[id] = (n[id] || 0) + 1;
-  for (const [id, l] of Object.entries(ABROAD)) assert.equal(n[id], 9 / (l.every || 3)); assert.equal(STATES.length, 18);
+  for (const [id, l] of Object.entries(ABROAD)) assert.equal(n[id], 9 / (l.every || 3)); assert.equal(STATES.length, 17);
   for (const l of LANDS) { assert.match(l.id, /^[a-z]{2,8}$/); assert.ok(l.box[0] < l.box[2] && l.box[1] < l.box[3] && l.credit); }
 });
 

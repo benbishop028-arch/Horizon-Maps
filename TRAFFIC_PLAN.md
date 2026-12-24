@@ -94,9 +94,10 @@ Buses can't cover quiet roads, or nights and Sundays.
 ### Step 8. Beyond England
 - [ ] Scotland, Wales and Northern Ireland: check what live bus and road data each one shares
 - [x] Closures, roadworks and crashes in Finland and France (`server/traffic/abroad.js`)
-- [x] The same in the Netherlands, Luxembourg, New Zealand, Western Australia, British Columbia, Quebec, Toronto and 22 US states (`server/traffic/world.js`)
+- [x] The same in the Netherlands, Luxembourg, New Zealand, Western Australia, British Columbia, Quebec, Toronto and 21 US states (`server/traffic/world.js`)
 - [ ] Need a free sign-up or key: Norway, Sweden, Slovenia (b2b.nap.si, CC BY-SA), Queensland, New South Wales, Ontario, Alberta, and the US states marked "key" in
       data.transportation.gov/d/69qe-yiui (Texas, California, New York, Ohio, Colorado and others)
+- [ ] Wisconsin: its feed works, but turns away requests from Cloudflare. Ask 511wi@dot.wi.gov to let the collector in
 - [ ] Looked at and left out: New Jersey (gives when the notice was made, not when the work is), Omaha and Austin (building permits, with "closed" roads that are open), South Australia (turns away anyone outside Australia)
 - [ ] Open to read, but with no clear licence: Alabama, Louisiana, Lithuania, the Northern Territory (roadreport.nt.gov.au), Germany (verkehr.autobahn.de; Mobilithek is the other way) and Flanders (verkeerscentrum.be). Ask them first
 - [ ] New Zealand's terms don't allow charging for its data: closures there have to stay free

@@ -1,6 +1,7 @@
 // The US states read by world.js. (On its own, as both roads.js and abroad.js need it.)
 /** From the US Department of Transportation's list of open feeds (data.transportation.gov/d/69qe-yiui), those that need no key and have something in them.
- * [feed]: its address is looked up in that list each time, as it has the state's own public access code in it. */
+ * [feed]: its address is looked up in that list each time, as it has the state's own public access code in it.
+ * (Not Wisconsin: 511wi.gov turns away requests from Cloudflare, where this runs. Ask 511wi@dot.wi.gov.) */
 export const STATES = [
   { id: "usaz", name: "Arizona", box: [-114.9, 31.3, -109.0, 37.1], url: "https://wzdxapi.aztech.org/construction" },
   { id: "usfl", name: "Florida", box: [-87.7, 24.4, -79.9, 31.1], url: "https://api.depot.fdot.gov/wzdx-latest" },
@@ -19,5 +20,4 @@ export const STATES = [
   { id: "usok", name: "Oklahoma", box: [-103.1, 33.6, -94.4, 37.1], feed: "odot" },
   { id: "ussd", name: "South Dakota", box: [-104.1, 42.4, -96.4, 46.0], url: "https://sd.cdn.iteris-atis.com/wzdx/sd_wzdx_v1.geojson" },
   { id: "uswa", name: "Washington", box: [-124.9, 45.5, -116.9, 49.1], url: "https://wzdx.wsdot.wa.gov/api/v4/WorkZoneFeed" },
-  { id: "uswi", name: "Wisconsin", box: [-92.9, 42.4, -86.2, 47.2], url: "https://511wi.gov/api/wzdx" },
 ];

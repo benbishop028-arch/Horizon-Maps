@@ -242,8 +242,14 @@ export const LANDS = [
 const publish = async (env, id, list, now) => env.FILES.put(`incidents/${id}.bin`, await file(list, now), { httpMetadata: { contentType: "application/octet-stream", cacheControl: "public, max-age=60" } });
 
 /** One of the other countries (abroad.js). When it doesn't answer, the old file is left to grow old, and the app then drops it. */
-export async function abroad(env, id, land, now = Math.floor(Date.now() / 1000), get = fetch) {
-  let why; try { await publish(env, id, await land.read(now, get), now); return; } catch (e) { why = /^(HTTP \d+|no answer|cut short)$/.test(e.message) ? e.message : "not readable (" + e.name + ")"; }
+export async function abroad(env, id, land, now = Math.floor(Date.now() / 1000), get = fetch, pause = ms => new Promise(r => setTimeout(r, ms))) {
+  let why;
+  for (const again of [true, false]) try { await publish(env, id, await land.read(now, get), now); return; } catch (e) {
+    why = /^(HTTP \d+|no answer|cut short)$/.test(e.message) ? e.message : "not readable (" + e.name + ")";
+    // (several servers drop a request now and then: one more try, unless it was refused)
+    if (!again || !/^(HTTP 5\d\d|no answer|cut short)$/.test(why)) break;
+    await pause(8000);
+  }
   // (why, for whoever looks after this: the Worker's own log is only seen while it is being watched)
   console.log(`incident problem, ${id}: ${why}`); await env.FILES.put(`incidents/${id}-problem.json`, JSON.stringify({ at: now, why }), { httpMetadata: { contentType: "application/json", cacheControl: "no-store" } });
   return why;
