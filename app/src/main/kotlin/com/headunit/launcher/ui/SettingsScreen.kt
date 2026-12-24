@@ -469,7 +469,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
     if (com.headunit.launcher.MapThemes.theme(prefs) == "custom") CustomThemeGroup(prefs, engine)
     SavedThemesGroup(prefs)
     SGroup(L.t("The map")) {
-        if (!com.headunit.launcher.Plus.free) SToggle(prefs, L.t("Satellite"), "satellite", false)
+        SToggle(prefs, L.t("Satellite"), "satellite", false)
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
     }
 }
@@ -1848,8 +1848,8 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
     // Horizon Maps on Play: the keys are the app's own (Plus) or not needed (the free OpenStreetMap version), so there's nothing to paste
     if (com.headunit.launcher.Plus.offered) {
         SGroup(L.t("Map accounts")) {
-            SNote(if (com.headunit.launcher.Plus.active) L.t("Plus is on: the map, search, routes and traffic use Horizon Maps' own accounts, so there are no keys to add.")
-                else L.t("The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Maps Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up."))
+            SNote(if (com.headunit.launcher.Plus.active) L.t("Plus is on: there are no keys to add.")
+                else L.t("The free version plans routes from your downloaded area. Plus plans them with nothing to download."))
         }
         return
     }

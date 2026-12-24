@@ -149,7 +149,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     if (ownTraffic) HorizonTrafficPoll(engine)
     // satellite (Map options' Satellite, as for the Mapbox map): TomTom's photos with a TomTom key, otherwise the free Sentinel-2 ones.
     // Not on the downloaded map, which is shown when there's no signal for the photos
-    val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free && packStyle == null
+    val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && packStyle == null
     Box(modifier) {
         MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio,
             satellite = satellite, satKey = tomTomKey,

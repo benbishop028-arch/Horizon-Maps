@@ -277,8 +277,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
     LaunchedEffect(dark, themeNow, style, traffic, key, plusOn, nightDusk) { engine.applyStyle(dark) }
-    // (satellite is Plus's: the free OpenStreetMap version has none)
-    val sat = prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free
+    val sat = prefs.b(PreferenceKeys.SATELLITE, false)
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)
     LaunchedEffect(sat, b3d) { map.setView(sat, b3d) }
     val lampGap = prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0

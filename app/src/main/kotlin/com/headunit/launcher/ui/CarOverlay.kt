@@ -251,7 +251,7 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)
     // satellite as set on the phone (the car's map always stayed on the drawn map, so with Android Auto it looked as though
     // satellite didn't work)
-    val satOn = prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free
+    val satOn = prefs.b(PreferenceKeys.SATELLITE, false)
     OnChange(b3d, satOn) { map.setView(satOn, b3d) }
     val treesOn = prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong())
     OnChange(treesOn) { map.treesEnabled(treesOn) }

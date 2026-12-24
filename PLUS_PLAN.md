@@ -23,9 +23,9 @@ TomTom is being removed from the Google Play version. The GitHub version has no 
 
 ### To make the app match the split (Google Play version)
 
-- [ ] New Plus screen, setup page and Settings banner that say this (mockup first)
-- [ ] Routes from our own road files for Plus (`RoadPieces.kt`, `base`: off in the Play version today)
-- [ ] Satellite for everyone, from EOX (hidden without Plus today)
+- [x] New Plus screen, setup page and Settings banner that say this
+- [x] Routes from our own road files for Plus (they take over once TomTom is out). Don't sell Plus before every area's road files are up, Europe included
+- [x] Satellite for everyone, from EOX
 - [ ] Live chargers and trip sharing: follow Plus already. The extra cars and themes do too, once Plus is switched on
 - [ ] TomTom out of the Play version and the key server (ask the owner before removing it)
 - [ ] The key server then only has to check the subscription

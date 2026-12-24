@@ -7,10 +7,9 @@ import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
 /**
- * Horizon Maps Plus (the Google Play edition only). Without it, the Play edition runs on OpenStreetMap: its map, its search and
- * routes planned on the phone from a downloaded country pack, with no traffic. With it, the full Mapbox map (3D, satellite),
- * Mapbox and TomTom routes, search and live traffic, using the developer's own accounts through the key server: nobody has to
- * make keys. The GitHub edition is unchanged (your own keys).
+ * Horizon Maps Plus (the Google Play edition only). What is free and what Plus adds is in PLUS_PLAN.md: Plus has routes with nothing
+ * downloaded, live chargers, live trip sharing and the extra cars and themes. (Until TomTom is taken out of the Play edition, Plus also
+ * gets its routes, search and traffic through the key server.) The GitHub edition has it all, with your own keys where one is needed.
  *
  * Switched on only once the key server's address is in the build (BuildConfig.KEY_SERVER): until then the Play edition works
  * exactly as before, so the subscription can be set up without anything changing for testers.

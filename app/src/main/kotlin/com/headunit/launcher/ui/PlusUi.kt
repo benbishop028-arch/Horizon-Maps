@@ -82,11 +82,11 @@ internal fun PlusDialog(onClose: () -> Unit) {
                 }
                 Text(L.t("Horizon Maps Plus"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
             }
-            val extra = listOf(L.t("Live traffic and delays"), L.t("Routes that avoid the traffic"), L.t("Routes anywhere, with nothing to download"), L.t("More accurate address and place search"), L.t("Satellite view"), L.t("More 3D cars and map themes"))
-            val both = listOf(L.t("Full 3D map with landmarks"), L.t("Directions with lanes"), L.t("Offline maps, routes and search"), L.t("Speed cameras and limits"), L.t("Android Auto"))
+            val extra = listOf(L.t("Routes anywhere, with nothing to download"), L.t("See how many chargers are free right now"), L.t("Share your trip live"), L.t("More 3D cars and map themes"))
+            val both = listOf(L.t("Full 3D map with landmarks"), L.t("Directions with lanes"), L.t("Offline maps, routes and search"), L.t("Speed cameras and limits"), L.t("Satellite view"), L.t("Android Auto"))
             // what Plus adds, then what everyone has
             val lists: @Composable () -> Unit = {
-                Text(L.t("Horizon Maps is free to use. Plus adds live traffic and online routes."), color = c.sub, fontSize = 14.sp)
+                Text(L.t("Horizon Maps is free to use. Plus adds a few extras."), color = c.sub, fontSize = 14.sp)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PlusBlue.copy(alpha = 0.12f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(L.t("What Plus adds"), color = PlusBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     for (x in extra) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Check, null, tint = PlusBlue, modifier = Modifier.size(18.dp)); Text(x, color = c.text, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp)) }
@@ -139,8 +139,8 @@ internal fun PlusChoice(onPlus: () -> Unit, onFree: () -> Unit) {
     val c = LocalVw.current
     val monthly = Plus.offers.firstOrNull { it.plan == "monthly" }?.price
     ChoiceCard(Icons.Rounded.AutoAwesome, L.t("Horizon Maps Plus"), if (monthly != null) L.t("from {0} a month", monthly) else "",
-        L.t("Adds live traffic, online routes that avoid it, better search and satellite."), Plus.active, PlusBlue, onPlus)
-    ChoiceCard(Icons.Rounded.Map, L.t("Free"), "", L.t("Full 3D map, directions and search. Download your area to plan routes. No live traffic. Upgrade any time."), !Plus.active, Good, onFree)
+        L.t("Adds routes with nothing to download, live chargers, trip sharing, and more cars and themes."), Plus.active, PlusBlue, onPlus)
+    ChoiceCard(Icons.Rounded.Map, L.t("Free"), "", L.t("Full 3D map, directions, search and satellite. Download your area to plan routes. Upgrade any time."), !Plus.active, Good, onFree)
     @Suppress("UNUSED_VARIABLE") val unused = c
 }
 
@@ -175,7 +175,7 @@ internal fun PlusBanner(onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(if (Plus.active) L.t("Horizon Maps Plus is on") else L.t("Get Horizon Maps Plus"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (Plus.active) L.t("Thanks for subscribing · tap to manage") else L.t("Live traffic, online routes, better search and satellite"), color = c.sub, fontSize = 11.sp)
+            Text(if (Plus.active) L.t("Thanks for subscribing · tap to manage") else L.t("Routes with nothing to download, live chargers and more"), color = c.sub, fontSize = 11.sp)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = PlusBlue, modifier = Modifier.size(20.dp))
     }

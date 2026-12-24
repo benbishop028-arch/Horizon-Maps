@@ -56,8 +56,8 @@ object RoadPieces {
     /** A download bigger than this asks first on mobile data. */
     const val ASK_OVER = 10_000_000L
 
-    /** Where the files are (a test puts its own here). Not in the Google Play edition, where online routes are part of Plus. */
-    internal var base = if (BuildConfig.STORE == "play") "" else BuildConfig.SEARCH_FILES.trim().trimEnd('/')
+    /** Where the files are (a test puts its own here). */
+    internal var base = BuildConfig.SEARCH_FILES.trim().trimEnd('/')
 
     private val indexes = java.util.concurrent.ConcurrentHashMap<String, Index>()
     @Volatile private var areas: PieceAreas? = null
@@ -65,7 +65,8 @@ object RoadPieces {
     /** A trip is waiting for its roads: the quiet download in the background lets it go first. */
     @Volatile private var urgent = false
 
-    val available: Boolean get() = base.isNotEmpty()
+    /** (On Google Play, routes with nothing downloaded are part of Plus.) */
+    val available: Boolean get() = base.isNotEmpty() && (BuildConfig.STORE != "play" || Plus.active)
 
     /** Whether there may be pieces for a trip through [stops] (until the list of areas has been read, that isn't known). */
     fun offered(stops: List<LL>): Boolean = available && areas?.let { a -> stops.isEmpty() || a.areas.any { x -> stops.all { x.has(it) } } } != false
