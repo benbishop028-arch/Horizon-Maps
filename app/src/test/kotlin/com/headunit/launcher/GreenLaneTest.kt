@@ -37,4 +37,15 @@ class GreenLaneTest {
             assertEquals(4.6, drawn / GreenLane.perMetre(z, 50.9), 0.01)
         }
     }
+
+    @Test fun inALaneTheLineFitsItButIsNeverThin() {
+        for (z in GreenLane.ZOOMS) for (r in listOf(12.0, 20.0, 26.0, 35.0)) {
+            val w = GreenLane.inLane(z.toDouble(), 50.9, r)
+            assertTrue(w <= r); assertTrue(w >= minOf(r, 16.0))
+            if (z < 16) assertEquals(r, w, 0.0)
+            assertTrue(GreenLane.light(z.toDouble(), 50.9, 7.2, w) > w)
+        }
+        // (close in, where the usual line covered a lane and a half)
+        assertEquals(3.3, GreenLane.inLane(18.2, 50.9, 27.0) / GreenLane.perMetre(18.2, 50.9), 0.01)
+    }
 }

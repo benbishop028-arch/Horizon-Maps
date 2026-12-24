@@ -35,6 +35,8 @@ object LaneLines {
     @Volatile private var lastSquare = ""
     /** The newest lane data (null until the first), kept for when the map changes its colours and is set up again. */
     @Volatile var data: String? = null; private set
+    /** The same lanes as shapes: the route line is put on these ([LaneGuide]). */
+    @Volatile internal var pieces: List<LaneShapes.Piece> = emptyList(); private set
     @Volatile private var counts = ""
     /** How many lane pieces the map is drawing in view (looked up when it stops), for the status box. */
     @Volatile var drawn = -1
@@ -147,7 +149,7 @@ object LaneLines {
             var j = LaneShapes.geoJson(pieces, lat, marks)
             // (a lot of roads, as in a big city: without the faded ends, which add several pieces each, so the map isn't slowed down)
             if (j.length > 2_500_000) { pieces = LaneShapes.pieces(ways, lh, fades = false); j = LaneShapes.geoJson(pieces, lat, marks) }
-            data = j; shown = sig
+            pieces.forEach { it.near(0.0, 0.0, 1.0) }; data = j; this.pieces = pieces; shown = sig
             counts = "${ways.count { !it.point }} roads near, ${pieces.size} pieces, ${marks.size} markings, ${j.length / 1024} KB, ${sig.count { it == ',' } + 1} of ${names.size} squares"
             onReady(j)
         }

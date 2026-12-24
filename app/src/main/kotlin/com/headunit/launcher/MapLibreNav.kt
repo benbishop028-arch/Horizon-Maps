@@ -590,6 +590,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         try {
             s.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.iconSize(arrowSize.toFloat()))
             s.getLayer("nav-route-line")?.setProperties(PropertyFactory.lineColor(routeColour), PropertyFactory.lineWidth(routeW(route.lineK)))
+            s.getLayer("nav-route-sev")?.setProperties(PropertyFactory.lineWidth(routeW(route.lineK)))
             s.getLayer("nav-route-glow")?.setProperties(PropertyFactory.lineColor(routeColour), glowFrom(glowAt), PropertyFactory.lineWidth(routeW(route.glowK)),
                 PropertyFactory.lineOpacity(route.glowOpacity.toFloat()), PropertyFactory.visibility(if (route.glow) Property.VISIBLE else Property.NONE))
             s.getLayer("nav-route-chev")?.setProperties(PropertyFactory.visibility(if (route.chevrons) Property.VISIBLE else Property.NONE))

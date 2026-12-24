@@ -148,7 +148,7 @@ class LaneLinesTest {
     }
 
     @Test
-    fun aSlipRoadNarrowsWhereItLeavesTheMainRoad() {
+    fun aSlipRoadLeavesFromBesideTheMainRoad() {
         val main = north(51.4, 20, 20.0)
         val start = 10
         val link = DoubleArray(2 * 12) { if (it % 2 == 0) main[2 * start] + (it / 2) * 15.0 / 69_600.0 else main[2 * start + 1] + (it / 2) * 15.0 / 110_540.0 }
@@ -156,8 +156,13 @@ class LaneLinesTest {
         val slip = p.filter { it.link }
         val full = lines(LaneShapes.linesFor("motorway_link", null, true, true)).width
         val w = LaneShapes.shape(slip.single { it.alpha == 1.0 }).let { sh -> sh.at.indices.map { sh.right[it] - sh.left[it] } }
-        assertTrue(w.first() < full * 0.3)
-        assertEquals(full, w.max(), 1e-9)
+        // its full width from the start, beside the main road's lanes (it was a spike out of the middle of the road), and never over them
+        assertTrue(w.all { Math.abs(it - full) < 1e-6 })
+        val one = slip.single { it.alpha == 1.0 }
+        val i = (0 until one.pts.size / 2).first { one.pts[2 * it + 1] > main[2 * start + 1] + 40 / 110_540.0 }
+        val east = (one.pts[2 * i] - main[2 * start]) * 111_320.0 * Math.cos(Math.toRadians(51.4))
+        val half = lines(LaneShapes.linesFor("motorway", 3, true, true)).all().last()
+        assertTrue("$east", east + one.lines.first() > half - 0.5)
     }
 
     @Test
@@ -283,11 +288,11 @@ class LaneLinesTest {
 
     @Test fun laneLinesStopShortOfAJunction() {
         val all = north(51.0, 21, 10.0)
-        // a two-lane road, ending where another two lane roads leave it
+        // a two-lane road, ending where one road carries on and another turns off
         val a = LaneShapes.Way(1, "primary", 2, true, all.copyOfRange(0, 22), fast = true)
         val b = LaneShapes.Way(2, "primary", 2, true, all.copyOfRange(20, 42), fast = true)
-        val c = LaneShapes.Way(3, "primary", 2, true, doubleArrayOf(all[20], all[21], all[20] + 0.001, all[21] + 0.001), fast = true)
-        val p = LaneShapes.pieces(listOf(a, b, c), true).first { it.alpha == 1.0 && Math.abs(it.pts[it.pts.size - 1] - all[21]) < 1e-9 }
+        val c = LaneShapes.Way(3, "primary", 2, true, doubleArrayOf(all[20], all[21], all[20] + 0.004, all[21] + 0.0004), fast = true)
+        val p = LaneShapes.pieces(listOf(a, b, c), true).first { it.alpha == 1.0 && Math.abs(it.pts[it.pts.size - 1] - all[21]) < 5e-5 && it.pts[1] < all[19] }
         assertEquals(LaneShapes.JUNCTION_GAP, p.trimEnd, 1e-9)
         // (its other end is a loose end, faded out, not a junction)
         assertEquals(0.0, p.trimStart, 1e-9)

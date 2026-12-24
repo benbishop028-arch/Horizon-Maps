@@ -21,6 +21,16 @@ internal object GreenLane {
     /** The glow's full width at zoom [z]: a soft edge round the green that stays inside the lane where there's room, and thin where there isn't. */
     fun glow(z: Double, lat: Double, route: Double): Double = (LANE_M * perMetre(z, lat)).coerceIn(route * 1.15, route * 1.5)
 
+    /**
+     * The route line's width with its edge at zoom [z] while it runs down a drawn lane: no wider than the lane, close in ([route] is its
+     * usual one, which covers a lane and a half there), and never thinner than [THIN].
+     */
+    fun inLane(z: Double, lat: Double, route: Double): Double = if (z < 16.0) route else minOf(route, maxOf(LANE_M * perMetre(z, lat), THIN))
+    private const val THIN = 16.0
+
+    /** The light over the lanes to use, [band] metres wide as drawn: the whole of them between their lines, and a little wider than the line. */
+    fun light(z: Double, lat: Double, band: Double, line: Double): Double = maxOf((band - 0.3) * perMetre(z, lat), line * 1.15)
+
     /** How long the lane arrows are on the road (metres), as painted ones are; and how much of their picture that is (56 of its 80 high). */
     private const val ARROW_M = 4.6
     const val ARROW_PART = 56.0 / 80.0

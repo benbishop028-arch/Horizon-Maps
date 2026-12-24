@@ -104,6 +104,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Clearer pictures for choosing a car: Settings now shows each car type in 3D, in your colour
 - Low emission zones all over the world: the warning before you drive into a low emission, clean air or charging zone, and "Avoid Clean Air Zones and ULEZ", now work outside Britain too, with about 165 zones in Germany, France, Spain, Italy, the Netherlands and other countries. Zones only for lorries, buses or mopeds are left out
 - Weather in the Google Play version: it now comes from MET Norway through our own server, so the weather service never sees your phone. The chance of rain is only shown in countries where MET Norway gives one
+- Lanes on the map: where a road gains or loses lanes, splits, joins or meets a roundabout, the lanes now run on smoothly instead of jumping sideways, and slip roads leave from the lanes that lead onto them
+- Lane guidance: the route line now runs down the middle of the right lane as it's drawn on the map and follows it through the junction, and the green light covers exactly the lanes you can use
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

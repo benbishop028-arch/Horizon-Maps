@@ -2311,46 +2311,6 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    /**
-     * The real lanes across the road at [p] (going the way [heading] points), from Mapbox's HD roads: each lane's middle, as metres
-     * sideways from [p] (+ to the right), left to right. [done] gets null when it isn't on screen, there's no HD road there, or the
-     * map didn't answer. On the main thread.
-     */
-    /**
-     * Where the real lanes are (Mapbox's HD lane lines) across the road at each of [samples] (a place and the road's heading
-     * there), in metres from the route line, left to right. One map read covers them all. [done] gets one list per sample (empty
-     * where nothing was found or that place is off screen) and how many lane lines were read, or null when none of the places is
-     * on screen or the map can't be read yet.
-     */
-    fun laneCentresAlong(samples: List<Pair<LL, Double>>, done: (List<List<Double>>?, Int) -> Unit) {
-        main0.post {
-            val st = style
-            if (st == null || samples.isEmpty() || !canQuery() || !st.styleLayerExists("dl-hdq")) { done(null, 0); return@post }
-            val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
-            val onScreen = samples.map { (p, _) ->
-                val sc = try { pxFor(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { null }
-                sc != null && sc.x >= 0 && sc.y >= 0 && sc.x <= w && sc.y <= h && !sc.x.isNaN()
-            }
-            val pts = samples.indices.filter { onScreen[it] }.mapNotNull { i ->
-                try { pxFor(Point.fromLngLat(samples[i].first.lon, samples[i].first.lat)) } catch (e: Throwable) { null }
-            }
-            if (pts.isEmpty()) { done(null, 0); return@post }
-            val m = 90f * mapView.resources.displayMetrics.density
-            val box = RectF((pts.minOf { it.x }.toFloat() - m).coerceAtLeast(0f), (pts.minOf { it.y }.toFloat() - m).coerceAtLeast(0f),
-                (pts.maxOf { it.x }.toFloat() + m).coerceAtMost(w), (pts.maxOf { it.y }.toFloat() + m).coerceAtMost(h))
-            query(box, listOf("dl-hdq"), 3000L) { feats ->
-                if (feats == null) { done(null, 0); return@query }
-                val lines = ArrayList<List<LL>>()
-                for (f in feats) when (val g = f.geometry()) {
-                    is LineString -> lines += g.coordinates().map { LL(it.latitude(), it.longitude()) }
-                    is MultiLineString -> for (c in g.coordinates()) lines += c.map { LL(it.latitude(), it.longitude()) }
-                    else -> { }
-                }
-                done(samples.mapIndexed { i, (p, hd) -> if (onScreen[i]) MapRouteGeometry.laneOffsets(lines, p, hd) else emptyList() }, lines.size)
-            }
-        }
-    }
-
     private var roadsAt = 0L
     private var roadsQuerying = false
 
@@ -3301,6 +3261,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 for (on in listOf(true, false)) { val n = "ln-$d-${if (on) 1 else 0}"; addImg(st, n, laneBitmap(d, on, LANE_ARROW_K)); laneImgs.add(n) }
         } catch (e: Throwable) { laneImgs.clear() }
         // lane bands: each lane drawn as a strip along the road before a junction, the lane(s) you need lit, the others dimmed, with dashed dividers
+        addS(st, GeoJsonSource.Builder("dl-lane-light").featureCollection(empty()).lineMetrics(true).tolerance(0.1).build())
         addS(st, GeoJsonSource.Builder("dl-lane-go").featureCollection(empty()).lineMetrics(true).tolerance(0.1).build())
         fun ln(id: String, src: String, slot: String = MID) = LineLayer(id, src).inSlot(slot).lineEmissiveStrength(1.0).lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND)
         // average speed zones on the route: the stretch between the cameras shaded yellow, with dashed yellow edges (under the route)
@@ -3426,8 +3387,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the lane you need: the route line turns green in it, with a soft glow, from before the junction to just round the turn (see
         // [GreenLane]). It fades in from the blue at its start and back out at its end
         greenLat = me?.lat ?: greenLat
-        addL(st, ln("dl-lane-glow", "dl-lane-go").lineWidth(greenGlowW()).lineBlur(greenGlowBlur()).lineGradient(greenFade(0.6)).minZoom(14.0), labelBelow)
-        addL(st, ln("dl-lane-green", "dl-lane-go").lineWidth(greenW()).lineGradient(greenFade(1.0)).minZoom(14.0), labelBelow)
+        addL(st, ln("dl-lane-glow", "dl-lane-light").lineWidth(greenBy("l")).lineBlur(greenBy("b")).lineGradient(greenFade(0.6)).minZoom(14.0), labelBelow)
+        addL(st, ln("dl-lane-green", "dl-lane-go").lineWidth(greenBy("w")).lineGradient(greenFade(1.0)).minZoom(14.0), labelBelow)
         for ((id, on) in listOf("dl-lanes-off" to 0, "dl-lanes-on" to 1)) {
             val l = SymbolLayer(id, "dl-lanes").inSlot(MID).filter(Expression.eq(Expression.get("on"), lit(on)))
                 .iconImage(Expression.get("img")).iconRotate(Expression.get("rot"))
@@ -4860,11 +4821,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The latitude the green lane's width was worked out for (a metre is more of the screen further from the equator). */
     private var greenLat = 51.0
     private fun greenRoute(z: Int) = routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)
-    private fun greenW(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z -> z to GreenLane.width(greenRoute(z)) }.toTypedArray())
-    private fun greenGlowW(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z -> z to GreenLane.glow(z.toDouble(), greenLat, greenRoute(z)) }.toTypedArray())
-    /** The glow fades out over the part of it that shows beside the green. */
-    private fun greenGlowBlur(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z ->
-        z to (GreenLane.glow(z.toDouble(), greenLat, greenRoute(z)) - GreenLane.width(greenRoute(z))) * 0.5 }.toTypedArray())
+    /** True while the route line runs down a drawn lane: it is then no wider than the lane, close in (see [GreenLane.inLane]). */
+    private var laneFit = false
+    // (the green's widths come with its line, zoom by zoom: they go by how wide the lanes to use are drawn)
+    private fun greenBy(p: String): Expression = zoomedExpr(2.0, *GreenLane.ZOOMS.map { z -> z to Expression.get("$p$z") }.toTypedArray())
+    private fun greenProps(f: Feature, bandM: Double): Feature {
+        for (z in GreenLane.ZOOMS) {
+            val zd = z.toDouble()
+            val line = if (bandM > 0) GreenLane.inLane(zd, greenLat, greenRoute(z)) else greenRoute(z)
+            val w = GreenLane.width(line)
+            val light = if (bandM > 0) GreenLane.light(zd, greenLat, bandM, line) else GreenLane.glow(zd, greenLat, line)
+            // (the light fades out over the part of it that shows beside the green; over several lanes only at its very edge)
+            val blur = Math.min((light - w) * 0.5, if (bandM > 0) Math.max(2.0, 0.5 * GreenLane.perMetre(zd, greenLat)) else 1e9)
+            f.addNumberProperty("w$z", w); f.addNumberProperty("l$z", light); f.addNumberProperty("b$z", blur)
+        }
+        return f
+    }
     /** The lane arrows' size: as long as a painted one on the road. Their picture is as tall in screen units as [addImg] says for this screen. */
     private fun laneArrowW(): Expression {
         val high = 80.0 * LANE_ARROW_K / (ctx.resources.displayMetrics.densityDpi / 160.0).coerceAtLeast(0.1)
@@ -4877,19 +4849,24 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             lit(0.0), w(0.0), lit(0.2), w(a), lit(0.86), w(a), lit(1.0), w(0.0))
     }
 
-    /** The route's stretch in the lane you need, drawn green (empty: none). */
-    fun setGreenLane(pts: List<LL>) {
+    /**
+     * The route's stretch in the lane you need, drawn green (empty: none). [band] is the middle of the lanes to use, [bandM] metres wide as
+     * the map draws them: they are lit up, softly (empty: the light goes round the line itself).
+     */
+    fun setGreenLane(pts: List<LL>, band: List<LL> = emptyList(), bandM: Double = 0.0) {
         main0.post {
             val st = style ?: return@post
             try {
-                if (pts.size < 2) { srcM("dl-lane-go")?.featureCollection(empty()); return@post }
+                val fit = pts.size >= 2 && band.size >= 2 && bandM > 0
+                if (fit != laneFit) { laneFit = fit; mirrorLook() }
+                if (pts.size < 2) { srcM("dl-lane-light")?.featureCollection(empty()); srcM("dl-lane-go")?.featureCollection(empty()); return@post }
                 if (Math.abs(pts[0].lat - greenLat) > 1.0) {
                     greenLat = pts[0].lat
-                    if (st.styleLayerExists("dl-lane-green")) (layer("dl-lane-green") as? LineLayer)?.lineWidth(greenW())
-                    if (st.styleLayerExists("dl-lane-glow")) (layer("dl-lane-glow") as? LineLayer)?.lineWidth(greenGlowW())?.lineBlur(greenGlowBlur())
                     for (id in listOf("dl-lanes-off", "dl-lanes-on")) if (st.styleLayerExists(id)) (layer(id) as? SymbolLayer)?.iconSize(laneArrowW())
                 }
-                srcM("dl-lane-go")?.feature(line(pts))
+                val m = if (fit) bandM else 0.0
+                srcM("dl-lane-light")?.feature(greenProps(line(if (fit) band else pts), m))
+                srcM("dl-lane-go")?.feature(greenProps(line(pts), m))
             } catch (e: Throwable) { }
         }
     }
@@ -7284,7 +7261,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
             // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
             val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density
-            val look = RouteLook(routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() },
+            val look = RouteLook((if (!laneFit) routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() }
+                    // (in a drawn lane: as wide as the lane close in, as usual further out)
+                    else (listOf(10, 13, 15, 16, 17, 18, 19, 20)).map { z -> val e = greenRoute(z)
+                        z.toDouble() to routeAt(z.toDouble()) * GreenLane.inLane(z.toDouble(), greenLat, e) / e * k / ROUTE_K }),
                 lineK = if (im) 1.0 else 0.85, casingK = if (im) 1.5 else 1.25, casingOpacity = if (day) 1.0 else if (im) 0.95 else 0.92,
                 glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite && ribbonOn,
                 chevron = mirrorChev?.takeIf { mirrorChevDark == MapThemes.pale(route) } ?: chevronBitmap(MapThemes.pale(route)).also { mirrorChev = it; mirrorChevDark = MapThemes.pale(route) }, chevrons = chevOn,
