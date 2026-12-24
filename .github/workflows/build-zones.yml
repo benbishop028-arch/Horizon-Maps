@@ -1,0 +1,36 @@
+# Makes the app's list of low emission and clean air zones for the whole world, from OpenStreetMap, and puts it on the storage (Cloudflare R2).
+# Runs by itself on the 5th of each month. By hand: Actions > Build zones > Run workflow. Takes a few minutes. If it fails, the old list stays.
+name: Build zones
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 2 5 * *"
+permissions:
+  contents: read
+concurrency:
+  group: zones
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Test
+        run: python3 .github/scripts/zones/zones_test.py
+      - name: Make the list and put it on the storage
+        run: |
+          set -eo pipefail
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::The storage's keys aren't set up in this repository's secrets"; exit 1; }
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; F="s3://$R2_BUCKET/zones/world.json.gz"; HAD=""
+          if aws s3 ls "$F" --endpoint-url "$E" > /dev/null; then aws s3 cp "$F" old.json.gz --endpoint-url "$E" --only-show-errors; HAD="--had old.json.gz"; fi
+          python3 .github/scripts/zones/zones.py --out world.json.gz $HAD | tee -a "$GITHUB_STEP_SUMMARY"
+          aws s3 cp world.json.gz "$F" --content-type application/gzip --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors

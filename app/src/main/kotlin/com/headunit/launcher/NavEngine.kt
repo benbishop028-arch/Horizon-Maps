@@ -773,7 +773,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // clean air zones are downloaded once and refreshed monthly
         scope.launch {
             delay(15_000)
-            try { if (Zones.needsRefresh(ctx) && online()) { withContext(Dispatchers.IO) { Zones.fetch(ctx) }; zonesVersion++ } } catch (e: Exception) { }
+            try { if (Zones.needsRefresh(ctx) && online()) { withContext(Dispatchers.IO) { Zones.fetch(ctx) }; zonesVersion++ } else withContext(Dispatchers.IO) { Zones.all(ctx) } } catch (e: Exception) { }
         }
     }
 
@@ -3295,7 +3295,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         OfflineRouter.curbSide = prefs.b(PreferenceKeys.ARRIVE_SIDE, true)
         if (prefs.b(PreferenceKeys.AVOIDZONES, false)) {
-            for (z in Zones.all(ctx)) {
+            for (z in Zones.near(Zones.all(ctx), listOfNotNull(from, to) + via.map { it.pos })) {
                 if ((from != null && Zones.inside(z, from)) || (to != null && Zones.inside(z, to))) continue
                 if (z.maxLat - z.minLat > 1.2 || z.maxLon - z.minLon > 1.8) continue
                 rects += LL(z.minLat, z.minLon) to LL(z.maxLat, z.maxLon)

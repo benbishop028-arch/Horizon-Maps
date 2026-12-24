@@ -104,6 +104,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - England & Wales offline map: brought up to date (it was from October), and now rebuilt regularly like every other area. If you have it downloaded, the app offers the update
 - Tidier map themes: Faded, Grey, Arctic, Pastel, Neon, Forest and Sepia are gone, as they hardly changed the map or didn't look good. If you used one, you get the closest one that's left; Custom themes you made keep their colours. Each theme's picture now shows both its night and day look
 - Clearer pictures for choosing a car: Settings now shows each car type in 3D, in your colour
+- Low emission zones all over the world: the warning before you drive into a low emission, clean air or charging zone, and "Avoid Clean Air Zones and ULEZ", now work outside Britain too, with about 165 zones in Germany, France, Spain, Italy, the Netherlands and other countries. Zones only for lorries, buses or mopeds are left out
+- Weather in the Google Play version: it now comes from MET Norway through our own server, so the weather service never sees your phone. The chance of rain is only shown in countries where MET Norway gives one
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

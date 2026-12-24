@@ -979,7 +979,9 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
 private fun ZonesItem() {
     val ctx = LocalContext.current
     val sc = rememberCoroutineScope()
-    var st by remember { mutableStateOf(Zones.all(ctx).let { z -> if (z.isEmpty()) L.t("Not downloaded yet") else Zones.summary(z) }) }
+    var st by remember { mutableStateOf("") }
+    // (the whole world's list: read away from the screen's own work)
+    LaunchedEffect(Unit) { st = withContext(Dispatchers.IO) { Zones.all(ctx).let { z -> if (z.isEmpty()) L.t("Not downloaded yet") else Zones.summary(z) } } }
     var busy by remember { mutableStateOf(false) }
     SItem(L.t("Clean air zones on this unit"), st) {
         SButton(if (busy) L.t("Updating…") else L.t("Update")) {
