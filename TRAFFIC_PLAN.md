@@ -94,8 +94,12 @@ Buses can't cover quiet roads, or nights and Sundays.
 ### Step 8. Beyond England
 - [ ] Scotland, Wales and Northern Ireland: check what live bus and road data each one shares
 - [x] Closures, roadworks and crashes in Finland and France (`server/traffic/abroad.js`)
-- [ ] Closures and roadworks in Norway: free, but the owner has to order a login first (datex@vegvesen.no sends it). Then the same for the
-      Netherlands and Germany
+- [x] The same in the Netherlands, Luxembourg, New Zealand, Western Australia, British Columbia, Quebec and 17 US states (`server/traffic/world.js`)
+- [ ] Need a free sign-up or key: Norway, Sweden, Queensland, New South Wales, Ontario, Alberta, and the US states marked "key" in
+      data.transportation.gov/d/69qe-yiui (Texas, California, New York, Ohio, Colorado and others)
+- [ ] Open to read, but with no clear licence: Germany (verkehr.autobahn.de; Mobilithek is the other way) and Flanders (verkeerscentrum.be). Ask them first
+- [ ] New Zealand's terms don't allow charging for its data: closures there have to stay free
+- [ ] Closures and roadworks in Norway: free, but the owner has to order a login first (datex@vegvesen.no sends it)
 - [ ] Other countries, starting where Horizon has most users: official speeds first (the Netherlands has them), then live buses
 - [ ] Check every feed's licence before using it, and add its credit line
 

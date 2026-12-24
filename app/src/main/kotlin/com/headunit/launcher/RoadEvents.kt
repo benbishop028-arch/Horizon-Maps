@@ -8,14 +8,18 @@ import java.net.URL
 import java.util.zip.GZIPInputStream
 
 /**
- * Closures, roadworks, queues and delays from official open data, put together by our own collector (server/traffic/roads.js): England,
- * Finland and France's state roads so far, more countries as they appear in the list on the storage, with no app update. Cut into the same squares as [LiveSquares], and only
- * the squares needed are fetched. They become the same [Incident]s as any other, so the warnings, icons and route changes work the same.
+ * Closures, roadworks, queues and delays from official open data, put together by our own collector (server/traffic/roads.js): England
+ * and the places in [CREDIT] so far, more as they appear in the list on the storage, with no app update. Cut into the same squares as
+ * [LiveSquares], and only the squares needed are fetched. They become the same [Incident]s as any other, so the warnings, icons and route changes work the same.
  */
 internal object RoadEvents {
     const val CREDIT = "England: closures and signs from National Highways, roadworks from Street Manager (Department for Transport). " +
         "Contains public sector information licensed under the Open Government Licence v3.0. Roads © OpenStreetMap contributors (ODbL).\n" +
-        "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0.\nFrance: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0. The data has been put in a shorter form."
+        "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0.\nFrance: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0.\n" +
+        "Netherlands: NDW, open data.\nLuxembourg: CITA, CC0.\nNew Zealand: NZ Transport Agency Waka Kotahi.\nWestern Australia: Main Roads Western Australia, CC BY.\n" +
+        "British Columbia: DriveBC. Contains information licensed under the Open Government Licence – British Columbia.\nQuebec: Ministère des Transports et de la Mobilité durable, CC BY 4.0.\n" +
+        "United States: the states' open work zone feeds (WZDx), through the US Department of Transportation: Arizona, Florida, Idaho, Indiana, Iowa, Kentucky, Maine, Maryland, Minnesota, Mississippi, Missouri, New Hampshire, North Dakota, South Dakota, Vermont, Washington and Wisconsin.\n" +
+        "The data has been put in a shorter form."
     const val ID = "hz-"
     private const val HEADER = 16384
     private const val KEEP = 150_000L

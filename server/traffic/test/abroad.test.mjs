@@ -1,8 +1,8 @@
-// Finland's and France's road events. Run: node --test server/traffic/test/*.test.mjs
+// Other countries' road events. Run: node --test server/traffic/test/*.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { finland, finnish, france, ABROAD } from "../abroad.js";
+import { finland, finnish, france, datex3, ABROAD } from "../abroad.js";
 import { abroad, LANDS } from "../roads.js";
 
 const NOW = Date.parse("2026-12-24T14:00:00Z") / 1000, when = h => new Date((NOW + h * 3600) * 1000).toISOString();
@@ -46,6 +46,20 @@ test("France: only at night, only by day, and things nobody took off the list", 
   assert.deepEqual(fr("Accident", { from: -7 }), []); assert.deepEqual(fr("VehicleObstruction", { from: -3 }), ["breakdown"]);
 });
 test("a crash and the lane it shuts are one warning", () => assert.deepEqual(france(doc(rec(lane, { what: "laneClosures", point: 1 }), rec("Accident", { point: 1 })), NOW).map(x => x[0]), ["accident"]));
+
+const nlRec = (type, what, o = {}) => `<sit:situationRecord xsi:type="sit:${type}" id="1" version="1"><sit:probabilityOfOccurrence>${o.sure || "certain"}</sit:probabilityOfOccurrence><com:overallStartTime>${when(-2)}</com:overallStartTime>${o.hours ? `<com:validPeriod><com:startOfPeriod>${when(o.hours[0])}</com:startOfPeriod><com:endOfPeriod>${when(o.hours[1])}</com:endOfPeriod></com:validPeriod>` : ""}
+<loc:carriageway><loc:carriageway>${o.side || "mainCarriageway"}</loc:carriageway></loc:carriageway>${o.point ? "<loc:bearing>145</loc:bearing><loc:latitude>52.4</loc:latitude><loc:longitude>4.8</loc:longitude>" : `<loc:posList>${o.line || "52.1 5.1 52.2 5.1"}</loc:posList>`}${o.who ? `<com:vehicleType>${o.who}</com:vehicleType>` : ""}
+${what ? `<sit:roadOrCarriagewayOrLaneManagementType>${what}</sit:roadOrCarriagewayOrLaneManagementType>` : ""}</sit:situationRecord>`;
+const nl = (...r) => datex3(`<mc:messageContainer><mc:payload><sit:situation id="1">${r.join("")}</sit:situation></mc:payload></mc:messageContainer>`, NOW);
+test("The Netherlands: a closure that can be driven past isn't one", () => {
+  assert.deepEqual(nl(nlRec(lane, "roadClosed"))[0], ["roadClosed", NOW + 86400, [5210000, 510000, 5220000, 510000], "", 0, 0, 0, 0, -1]);
+  // (the lanes are moved over, or it is driven slower, on that same stretch; then another stretch)
+  assert.deepEqual(nl(nlRec(lane, "carriagewayClosures"), nlRec(lane, "lanesDeviated")).map(x => x[0]), ["roadWorks"]); assert.deepEqual(nl(nlRec(lane, "roadClosed"), nlRec("SpeedManagement")).map(x => x[0]), ["roadWorks"]);
+  assert.deepEqual(nl(nlRec(lane, "carriagewayClosures"), nlRec("SpeedManagement", "", { line: "52.0 5.1 52.1 5.1" })).map(x => x[0]), ["roadClosed"]);
+  assert.deepEqual(nl(nlRec(lane, "roadClosed", { who: "lorry" }), nlRec(lane, "carriagewayClosures", { side: "exitSlipRoad" }), nlRec(lane, "roadClosed", { hours: [5, 9] }), nlRec("AbnormalTraffic", "", { sure: "probable" })), []);
+  assert.deepEqual(nl(nlRec(lane, "roadClosed", { hours: [-1, 2] })).map(x => x[0]), ["roadClosed"]); assert.deepEqual(nl(nlRec("Accident", "", { point: 1 }))[0].slice(2), [[5240000, 480000], "", 0, 0, 0, 0, 145]);
+  assert.throws(() => datex3("<mc:messageContainer><mc:payload>", NOW), /cut short/);
+});
 
 test("read on the clock: a country that doesn't answer leaves its old file alone", async () => {
   const f = {}, env = { FILES: { async put(k, v) { f[k] = v; } } }; assert.deepEqual(Object.keys(ABROAD).sort(), LANDS.map(l => l.id).filter(i => i !== "gb").sort());

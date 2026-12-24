@@ -4,6 +4,7 @@
 import { packed } from "./europe.js";
 
 const ROADS = "https://api.data.nationalhighways.co.uk", HOUR = 3600;
+import { STATES } from "./states.js";
 export const BOX = [-6.5, 49.8, 1.9, 55.9];
 export const CREDIT = "England: closures and signs from National Highways, roadworks from Street Manager (Department for Transport). " +
   "Contains public sector information licensed under the Open Government Licence v3.0.";
@@ -227,6 +228,13 @@ export const LANDS = [
   { id: "gb", box: BOX, credit: CREDIT },
   { id: "fi", box: [19.0, 59.4, 31.7, 70.2], credit: "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0. The data has been put in a shorter form." },
   { id: "fr", box: [-5.3, 41.3, 9.7, 51.2], credit: "France: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0." },
+  { id: "nl", box: [3.3, 50.7, 7.3, 53.6], credit: "Netherlands: NDW (Nationaal Dataportaal Wegverkeer), open data." },
+  { id: "lu", box: [5.7, 49.4, 6.6, 50.2], credit: "Luxembourg: CITA / Ponts et Chaussées, through data.public.lu, CC0." },
+  { id: "cabc", box: [-139.1, 48.2, -114.0, 60.1], credit: "British Columbia: DriveBC. Contains information licensed under the Open Government Licence – British Columbia." },
+  { id: "caqc", box: [-79.8, 44.9, -57.0, 62.7], credit: "Quebec: Ministère des Transports et de la Mobilité durable, through Données Québec, CC BY 4.0." },
+  { id: "nz", box: [166.2, -47.5, 178.8, -34.2], credit: "New Zealand: NZ Transport Agency Waka Kotahi." },
+  { id: "auwa", box: [112.8, -35.3, 129.1, -13.5], credit: "Western Australia: Main Roads Western Australia, CC BY." },
+  ...STATES.map(({ id, box, name }) => ({ id, box, credit: `${name}: the state's or county's open work zone feed (WZDx), through the US Department of Transportation.` })),
 ];
 const publish = async (env, id, list, now) => env.FILES.put(`incidents/${id}.bin`, await file(list, now), { httpMetadata: { contentType: "application/octet-stream", cacheControl: "public, max-age=60" } });
 

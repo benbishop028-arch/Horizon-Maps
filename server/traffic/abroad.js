@@ -1,7 +1,9 @@
 // Closures, roadworks, crashes and queues in other countries, from their road authorities' open data. Each gives the same list as roads.js:
 // [kind, until, line, road, both ways, seconds of delay, small street, only the ends known, way (0 north, 90 east..., -1 not known)].
 // To add a country: a reader here and an entry in ABROAD, and nothing in the app.
-import { joined, simpler } from "./roads.js";
+import { joined, simpler, length } from "./roads.js";
+import { STATES } from "./states.js";
+import { wzdx, columbia, quebec, newZealand, westAustralia } from "./world.js";
 
 const HOUR = 3600, DAY = 86400;
 const secs = s => Math.floor(Date.parse(String(s || "")) / 1000) || 0;
@@ -77,6 +79,40 @@ export function france(xml, now) {
   return worst(out);
 }
 
+// ---------------- The Netherlands and Luxembourg: their motorways now (DATEX II version 3, with the whole line, drawn the way the traffic goes)
+
+const DUTCH = { roadClosed: "roadClosed", carriagewayClosures: "roadClosed", laneClosures: "laneClosed", narrowLanes: "roadWorks", lanesDeviated: "roadWorks", other: "roadWorks" };
+const RECORD = /<(?:\w+:)?situationRecord\s([^>]*)>([\s\S]*?)<\/(?:\w+:)?situationRecord>/g;
+export function datex3(xml, now) {
+  if (!/<\/(\w+:)?messageContainer>\s*$|<\/(\w+:)?payload(Publication)?>\s*(<\/[\w:]+>\s*)*$/.test(xml)) throw new Error("cut short");
+  const out = [];
+  for (const sit of xml.split(/<(?:\w+:)?situation\s/)) {
+    // traffic moved over to other lanes is given as a closed road too: when the same works also say how to drive past there, it isn't shut
+    const past = new Set(), start = b => (b.match(/posList>\s*(\S+\s+\S+)/) || [])[1];
+    for (const m of sit.matchAll(RECORD)) if (/type="(?:\w+:)?SpeedManagement"/.test(m[1]) || /ManagementType>(lanesDeviated|laneClosures|useOfSpecified\w+)</.test(m[2])) past.add(start(m[2]));
+    for (const m of sit.matchAll(RECORD)) {
+      const type = (m[1].match(/type="(?:\w+:)?(\w+)"/) || [])[1], b = m[2], one = k => (b.match(new RegExp(`<(?:\\w+:)?${k}(?:\\s[^>]*)?>([^<]*)<`)) || [])[1];
+      let kind = type === "RoadOrCarriagewayOrLaneManagement" ? DUTCH[one("roadOrCarriagewayOrLaneManagementType")] : TYPES[type]; if (!kind) continue;
+      // "a queue may form at these works" isn't a queue
+      if (kind === "jam" && one("probabilityOfOccurrence") !== "certain") continue;
+      const from = secs(one("overallStartTime")), to = secs(one("overallEndTime")); if (!from || from > now || (to && to <= now) || (!to && now - from > (OLDEST[kind] || 1e12))) continue;
+      if (one("operatorActionStatus") === "beingTerminated" || one("validityStatus") === "suspended") continue;
+      if (kind === "roadClosed" && start(b) && past.has(start(b))) kind = "roadWorks";
+      // works with set hours (most are at night): only in them
+      const hours = [...b.matchAll(/<(?:\w+:)?validPeriod>([\s\S]*?)<\/(?:\w+:)?validPeriod>/g)].map(p => ["startOfPeriod", "endOfPeriod"].map(k => secs((p[1].match(new RegExp(k + ">([^<]*)<")) || [])[1])));
+      if (hours.length && !hours.some(([a, z]) => a <= now && (!z || z > now))) continue;
+      if (/carriageway>(entrySlipRoad|exitSlipRoad|slipRoads|parallelCarriageway|connectingCarriageway)</.test(b) || (/>hardShoulder</.test(b) && kind === "laneClosed")) continue;
+      if (/vehicleType>/.test(b) && !/vehicleType>(car|anyVehicle)</.test(b)) continue;
+      const xy = t => { const v = t.trim().split(/\s+/).map(x => Math.round(x * 1e5)); return v.length % 2 || v.some(Number.isNaN) ? [] : v; };
+      const lines = [...b.matchAll(/posList>([^<]*)</g)].map(p => xy(p[1])).filter(l => l.length >= 4), y = one("latitude"), x = one("longitude"), way = one("bearing");
+      if (!lines.length) { if (!y || !x) continue; lines.push([Math.round(y * 1e5), Math.round(x * 1e5)]); }
+      const until = Math.min(to || 1e12, now + DAY);
+      for (const l of lines) if (kind === "roadClosed" || length(l) < 60000) out.push([kind === "roadClosed" && (l.length < 4 || one("probabilityOfOccurrence") !== "certain") ? "mayBeShut" : kind, until, l.length > 2 ? simpler(l) : l, "", 0, 0, 0, 0, l.length > 2 || !way ? -1 : Number(way)]);
+    }
+  }
+  return worst(out);
+}
+
 // (not "HorizonMaps" or our web address: both have "nmap" in them, a hacking tool, and Finland's server turns those away)
 const read = async (get, url, head = {}) => { let r; try { r = await get(url, { headers: { "user-agent": "HorizonNav/1.0", ...head }, signal: AbortSignal.timeout(25000) }); } catch (e) { throw new Error("no answer"); } if (!r.ok) throw new Error("HTTP " + r.status);
   // (packed or not: asking for it packed by name can leave the unpacking to us)
@@ -84,8 +120,25 @@ const read = async (get, url, head = {}) => { let r; try { r = await get(url, { 
   return b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(b); };
 const FINLAND = "https://tie.digitraffic.fi/api/traffic-message/v1/messages?inactiveHours=0&includeAreaGeometry=false&situationType=";
 
-/** The other countries: which minute of three each is read in, and how. */
+const json = async (get, url) => JSON.parse(await read(get, url));
+const MAIN = "https://services2.arcgis.com/cHGEnmsJ165IBJRM/arcgis/rest/services/WebEoc_", ALL = "/query?where=1%3D1&outFields=*&outSR=4326&geometryPrecision=5&f=geojson";
+async function driveBC(get) {
+  const l = []; for (let i = 0; i < 6; i++) { const p = (await json(get, `https://api.open511.gov.bc.ca/events?status=ACTIVE&format=json&limit=500&offset=${i * 500}`)).events; l.push(...p); if (p.length < 500) break; }
+  return l;
+}
+
+/** The other countries: how often each is read (every 3 minutes, or [every]; the app drops what is over 20 minutes old), in which minute of those, and how. */
 export const ABROAD = {
   fi: { turn: 0, read: async (now, get) => { const l = []; for (const t of ["TRAFFIC_ANNOUNCEMENT", "ROAD_WORK"]) l.push(JSON.parse(await read(get, FINLAND + t, { "Digitraffic-User": "HorizonNav" }))); return finland(l, now); } },
   fr: { turn: 1, read: async (now, get) => france(await read(get, "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml"), now) },
+  nl: { turn: 2, read: async (now, get) => datex3(await read(get, "https://opendata.ndw.nu/actueel_beeld.xml.gz"), now) },
+  lu: { turn: 0, read: async (now, get) => datex3(await read(get, "https://cita.lu/info_trafic/datex/situationrecord36"), now) },
+  // (mostly roadworks, which change slowly: every nine minutes, spread out so that no one minute has much to do)
+  cabc: { turn: 0, every: 9, read: async (now, get) => columbia(await driveBC(get), now) },
+  caqc: { turn: 1, every: 9, read: async (now, get) => quebec(await json(get, "https://ws.mapserver.transports.gouv.qc.ca/swtq?service=wfs&version=2.0.0&request=getfeature&typename=ms:chantiers_mtmdet&outfile=Chantiers&srsname=EPSG:4326&outputformat=geojson"), now) },
+  nz: { turn: 2, every: 9, read: async (now, get) => newZealand(await json(get, "https://trafficnz.info/service/traffic/rest/4/events/all/10"), now) },
+  auwa: { turn: 3, every: 9, read: async (now, get) => westAustralia({ closures: await json(get, MAIN + "RoadClosures/FeatureServer/4" + ALL), incidents: await json(get, MAIN + "RoadIncidents/FeatureServer/1" + ALL), works: await json(get, MAIN + "Roadworks/FeatureServer/2" + ALL) }, now) },
+  ...Object.fromEntries(STATES.map((s, i) => [s.id, { turn: (i + 4) % 9, every: 9, read: async (now, get) => wzdx(await json(get, s.url), now) }])),
 };
+/** Those to read in this minute. */
+export const due = minute => Object.entries(ABROAD).filter(([, l]) => minute % (l.every || 3) === l.turn);
