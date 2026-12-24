@@ -6,7 +6,10 @@ It fails, so nothing is published, when too many differ.
 
 A trip in the list may also have its time and distance in an earlier build that was checked (seconds, km): most must still be close to it.
 
-  python3 -I pieces.py --config roads.json --trips trips/europe.json --region europe --built 2026-12-24 --out DIR
+An area that is one part of a continent (split.py) has a box, --inside west,south,east,north: it is written in the list, as only places in it
+count as in the area, and of the continent's trips the ones with both ends in it are checked.
+
+  python3 -I pieces.py --config roads.json --trips trips/europe.json --region europe-north --inside=-25,53,42,82 --built 2026-12-24 --out DIR
 """
 import argparse, concurrent.futures, gzip, json, multiprocessing, os, sys, tempfile
 
@@ -41,9 +44,12 @@ def trip(job):
 def main():
     ap = argparse.ArgumentParser()
     for x in ("--config", "--trips", "--region", "--built", "--out"): ap.add_argument(x, required=True)
-    o = ap.parse_args()
+    ap.add_argument("--inside", default=""); o = ap.parse_args()
+    box = [int(x) for x in o.inside.split(",")] if o.inside else None
     cfg = json.load(open(o.config)); P = rt.pieces(cfg["mjolnir"]["tile_dir"])
     keys = sorted(P); T = json.load(open(o.trips))
+    if box: T = [t for t in T if all(box[1] <= p[0] < box[3] and box[0] <= p[1] < box[2] for p in t[1:3])]
+    if not T: sys.exit("No trips to check this area with")
     ctx = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count(), mp_context=ctx) as x, tempfile.TemporaryDirectory() as tmp:
         size = dict(zip(keys, x.map(pack, [(P[k][0], os.path.join(o.out, rt.path_of(*k) + ".gz")) for k in keys], chunksize=8)))
@@ -52,7 +58,7 @@ def main():
     c = json.loads(json.dumps(cfg))
     for k in ("tile_extract", "traffic_extract", "admin", "timezone", "landmarks", "transit_dir", "transit_feeds_dir", "tile_dir"): c["mjolnir"].pop(k, None)
     c["loki"]["use_connectivity"] = False
-    json.dump({"format": 1, "region": o.region, "built": o.built, "config": c, "pieces": [[lv, t, *size[lv, t]] for lv, t in keys]},
+    json.dump({"format": 1, "region": o.region, "built": o.built, "config": c, **({"inside": box} if box else {}), "pieces": [[lv, t, *size[lv, t]] for lv, t in keys]},
               open(os.path.join(o.out, "index.json"), "w"), separators=(",", ":"))
     mb = lambda ks: sum(size[k][0] for k in ks) / 1e6
     print("%s, built %s: %d pieces, %.0f MB (main roads %.0f, middling %.0f, local %.0f), biggest %.1f MB, list %.0f KB\n" % (

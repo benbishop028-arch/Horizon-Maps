@@ -1,11 +1,12 @@
 # Builds the small road files the app fetches to plan a route with no key and nothing downloaded, and puts them on the storage
 # (Cloudflare R2, the same one as the search files). See SEARCH_ROUTES_PLAN.md, part B.
 #
-# The world is in eight areas, each built in one go: roads are numbered within a build, so a trip can cross borders inside an area.
+# The world is in areas, each built in one go: roads are numbered within a build, so a trip can cross borders inside an area. Europe and
+# Asia are too big for that, so they are cut into parts that overlap (.github/scripts/routes/split.py says which).
 #
 # Run it from the Actions tab: Build road files > Run workflow. Areas: "all", or some of europe, north-america, central-america,
-# south-america, africa, asia, australia-oceania, russia (comma separated). "Put the files on the storage": yes. Australia takes about
-# half an hour, Europe several hours.
+# south-america, africa, asia, australia-oceania, russia (comma separated), or one part, such as europe-north. "Put the files on the
+# storage": yes. Australia takes about half an hour, Europe about five hours.
 # It plans real trips from the finished files first, and publishes nothing for an area where they don't come out right.
 # It also runs by itself on the 22nd of each month and puts the files on the storage, so new roads and changed junctions reach the app.
 # If one fails or is held back, nothing changes: the app carries on with the files it has. Run it again by hand, or wait a month.
@@ -35,33 +36,31 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       areas: ${{ steps.plan.outputs.areas }}
+      cut: ${{ steps.plan.outputs.cut }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
       - id: plan
         env:
           AREAS: ${{ inputs.areas || 'all' }}
-        run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, os
-          ALL = ["australia-oceania", "central-america", "south-america", "russia", "africa", "north-america", "asia", "europe"]
-          a = [x.strip().lower() for x in os.environ["AREAS"].split(",") if x.strip()]
-          a = ALL if a == ["all"] else a
-          bad = [x for x in a if x not in ALL]
-          if bad or not a: raise SystemExit("Areas are: all, " + ", ".join(ALL))
-          print("areas=" + json.dumps(a))
-          PY
-  build:
+        run: python3 -I .github/scripts/routes/split.py --plan "$AREAS" >> "$GITHUB_OUTPUT"
+
+  # a continent built in parts: downloaded once, so all its parts are from the same day, and cut up. Its borders are worked out here too,
+  # from the whole of it: a country cut off at the edge of a part would have none (and its traffic would drive on the wrong side)
+  cut:
     needs: plan
+    if: needs.plan.outputs.cut != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 4
       matrix:
-        area: ${{ fromJson(needs.plan.outputs.areas) }}
-    name: ${{ matrix.area }}
+        include: ${{ fromJson(needs.plan.outputs.cut) }}
+    name: cut up ${{ matrix.continent }}
     env:
-      AREA: ${{ matrix.area }}
-      TAG: ${{ matrix.area }}
+      AREA: ${{ matrix.continent }}
+      PARTS: ${{ join(matrix.parts, ' ') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -69,7 +68,7 @@ jobs:
           sparse-checkout: .github/scripts
       - name: Free up disk space
         run: |
-          sudo rm -rf /opt/hostedtoolcache/{go,node,Ruby,PyPy} /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup || true
+          sudo rm -rf /opt/hostedtoolcache/{go,node,Ruby,PyPy} /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup /usr/share/miniconda /usr/lib/google-cloud-sdk /usr/lib/jvm /opt/az /opt/microsoft /opt/google /usr/local/share/chromium /usr/local/share/powershell /usr/local/julia* || true
           df -h / /mnt || df -h /
       - name: Fetch the route builder
         run: |
@@ -79,13 +78,7 @@ jobs:
           B=$(echo "$RUNNER_TEMP"/py/lib/python3*/site-packages/valhalla/bin); chmod +x "$B"/*; echo "$B" >> "$GITHUB_PATH"
       - name: Download the OpenStreetMap extract
         run: |
-          case "$AREA" in
-            # the builder's working files for these are bigger than the disk (Asia, 24 December), but squash to about a quarter
-            asia|europe)
-              sudo apt-get install -y -qq btrfs-progs; sudo truncate -s 400G /work.img; sudo mkfs.btrfs -q /work.img; mkdir -p w
-              sudo mount -o loop,compress-force=zstd:1,noatime,discard=async /work.img w; sudo chown "$USER" w; df -hT w | tail -1 ;;
-          esac
-          if mountpoint -q w; then :; elif [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
+          if [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
             sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w && ln -s /mnt/w w
           else mkdir -p w; fi
           ok=""
@@ -104,6 +97,99 @@ jobs:
           cd w
           osmium tags-filter a.osm.pbf w/highway w/route=ferry,shuttle_train r/type=restriction r/type=connectivity r/restriction r/restriction:* r/route=road r/boundary=administrative -o r.osm.pbf --overwrite
           rm -f a.osm.pbf; mv r.osm.pbf a.osm.pbf; ls -l a.osm.pbf; df -h . | tail -1
+      - name: Work out the borders
+        run: |
+          "$RUNNER_TEMP/py/bin/valhalla_build_config" --mjolnir-admin "$PWD/w/admins.sqlite" > w/admins.json
+          valhalla_build_admins -c w/admins.json w/a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
+          ls -l w
+      - name: Cut out the parts
+        run: |
+          set -e
+          for P in $PARTS; do
+            mkdir -p "w/cut/$P"; cp w/admins.sqlite "w/cut/$P/"
+            osmium extract -s complete_ways --bbox="$(python3 -I src/.github/scripts/routes/split.py --box "$P")" w/a.osm.pbf -o "w/cut/$P/a.osm.pbf"
+            S=$(stat -c%s "w/cut/$P/a.osm.pbf"); echo "- $P: $((S / 1000000)) MB of roads" | tee -a "$GITHUB_STEP_SUMMARY"
+            # (North America, 5.2 GB, only just fits on the disk. The other parts carry on)
+            [ "$S" -lt 5500000000 ] || { echo "::error::$P is too big to build: make its box smaller in split.py"; rm -rf "w/cut/$P"; }
+          done
+      # (one each, so a build fetches only its own; there are never more than five)
+      - uses: actions/upload-artifact@v6
+        if: matrix.parts[0]
+        with: { name: "roads-${{ matrix.parts[0] }}", path: "w/cut/${{ matrix.parts[0] }}", compression-level: 0, retention-days: 2 }
+      - uses: actions/upload-artifact@v6
+        if: matrix.parts[1]
+        with: { name: "roads-${{ matrix.parts[1] }}", path: "w/cut/${{ matrix.parts[1] }}", compression-level: 0, retention-days: 2 }
+      - uses: actions/upload-artifact@v6
+        if: matrix.parts[2]
+        with: { name: "roads-${{ matrix.parts[2] }}", path: "w/cut/${{ matrix.parts[2] }}", compression-level: 0, retention-days: 2 }
+      - uses: actions/upload-artifact@v6
+        if: matrix.parts[3]
+        with: { name: "roads-${{ matrix.parts[3] }}", path: "w/cut/${{ matrix.parts[3] }}", compression-level: 0, retention-days: 2 }
+      - uses: actions/upload-artifact@v6
+        if: matrix.parts[4]
+        with: { name: "roads-${{ matrix.parts[4] }}", path: "w/cut/${{ matrix.parts[4] }}", compression-level: 0, retention-days: 2 }
+
+  build:
+    needs: [plan, cut]
+    # (one continent that couldn't be cut up doesn't stop the others)
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.areas) }}
+    name: ${{ matrix.area }}
+    env:
+      AREA: ${{ matrix.area }}
+      TAG: ${{ matrix.area }}
+      FROM: ${{ matrix.from }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: src
+          sparse-checkout: .github/scripts
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /opt/hostedtoolcache/{go,node,Ruby,PyPy} /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup /usr/share/miniconda /usr/lib/google-cloud-sdk /usr/lib/jvm /opt/az /opt/microsoft /opt/google /usr/local/share/chromium /usr/local/share/powershell /usr/local/julia* || true
+          df -h / /mnt || df -h /
+      - name: Fetch the route builder
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install -q pyvalhalla==3.9.3
+          B=$(echo "$RUNNER_TEMP"/py/lib/python3*/site-packages/valhalla/bin); chmod +x "$B"/*; echo "$B" >> "$GITHUB_PATH"
+      # (a part of a continent, already cut out and with only its roads)
+      - name: Fetch this part
+        if: env.FROM != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: roads-${{ matrix.area }}
+          path: w
+      - name: Download the OpenStreetMap extract
+        if: env.FROM == ''
+        run: |
+          if [ -d /mnt ] && [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
+            sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w && ln -s /mnt/w w
+          else mkdir -p w; fi
+          ok=""
+          for U in "https://download.geofabrik.de/$AREA-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$AREA.osm.pbf"; do
+            for try in 1 2 3 4; do
+              if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-road-files" -o w/a.osm.pbf "$U" && [ "$(stat -c%s w/a.osm.pbf)" -gt 1000000 ]; then ok=1; break; fi
+              rm -f w/a.osm.pbf; sleep $(( 60 * try ))
+            done
+            [ -n "$ok" ] && break
+          done
+          [ -n "$ok" ] || { echo "::error::Couldn't download the map data. Use Re-run failed jobs later"; exit 1; }
+          ls -l w/a.osm.pbf
+      # only what the route builder reads (roads, ferries, borders, turn bans): a continent's houses would fill the disk
+      - name: Keep only the roads
+        if: env.FROM == ''
+        run: |
+          cd w
+          osmium tags-filter a.osm.pbf w/highway w/route=ferry,shuttle_train r/type=restriction r/type=connectivity r/restriction r/restriction:* r/route=road r/boundary=administrative -o r.osm.pbf --overwrite
+          rm -f a.osm.pbf; mv r.osm.pbf a.osm.pbf; ls -l a.osm.pbf; df -h . | tail -1
       - name: Build the road files
         run: |
           # (room to spare in memory: a continent may need more than the machine has)
@@ -112,7 +198,7 @@ jobs:
           cd w; W=$(pwd -P)
           "$RUNNER_TEMP/py/bin/valhalla_build_config" --mjolnir-admin "$W/admins.sqlite" --mjolnir-tile-dir "$W/roads" \
             --mjolnir-include-bicycle False --mjolnir-include-pedestrian False > roads.json
-          valhalla_build_admins -c roads.json a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
+          [ -s admins.sqlite ] || valhalla_build_admins -c roads.json a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
           ( while sleep 60; do echo "$(date +%T) $(df --output=avail -BG / "$W" | sort -n | sed -n 2p) free, $(free -g | awk 'NR==2{print $7}') GB of memory left"; done > use.log ) & USE=$!
           valhalla_build_tiles -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; tail -5 use.log; df -h / "$W"; exit 1; }
           kill $USE; sort -k2 -n use.log | head -1; rm -f a.osm.pbf; du -sh roads; df -h / . | tail -2
@@ -120,8 +206,8 @@ jobs:
         run: |
           set -o pipefail
           BUILT=$(date -u +%F-%H%M)
-          "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/pieces.py --config w/roads.json --trips "src/.github/scripts/routes/trips/$AREA.json" \
-            --region "$TAG" --built "$BUILT" --out "w/out/$BUILT" 2> check.log | tee report.md || { tail -40 check.log; exit 1; }
+          "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/pieces.py --config w/roads.json --trips "src/.github/scripts/routes/trips/${FROM:-$AREA}.json" \
+            --region "$TAG" --inside="$(python3 -I src/.github/scripts/routes/split.py --inside "$AREA")" --built "$BUILT" --out "w/out/$BUILT" 2> check.log | tee report.md || { tail -40 check.log; exit 1; }
           { echo "### Road files"; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
           echo "BUILT=$BUILT" >> "$GITHUB_ENV"
       # the 40 trips don't go everywhere: a cut-short map download could still have lost a corner of the country

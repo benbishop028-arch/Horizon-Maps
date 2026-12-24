@@ -15,7 +15,7 @@ import argparse, collections, datetime, gzip, json, os, sqlite3, sys, tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "search"))
 
-OLD = {"roads": {"pack-great-britain": "europe"}}   # one that a bigger area has taken over
+OLD = {"roads": {"pack-great-britain": "europe-north-west"}}   # one that a bigger area has taken over
 MOST = 80_000
 
 
@@ -24,6 +24,10 @@ def cells(kind, ix):
     if kind == "roads":
         for lv, t, *_ in ix["pieces"]:
             if lv == 2: out.add(t // 1440 // 4 * 360 + t % 1440 // 4)
+        # (one part of a continent has some roads from round it too, which don't make those places part of it)
+        if "inside" in ix:
+            w, s, e, n = ix["inside"]
+            out = {c for c in out if s <= c // 360 - 90 < n and w <= c % 360 - 180 < e}
         return out
     per = round(1 / ix["step"])
     sq = [(a, b, s) for a, b, s, *_ in ix["pieces"]] + [(a, b, 10) for a, b, _ in ix.get("near", [])]

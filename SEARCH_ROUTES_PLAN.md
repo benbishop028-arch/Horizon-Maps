@@ -110,8 +110,9 @@ work. The files were too big because they also hold footpaths and cycleways. Est
       `areas.json.gz` tells the app what's there, so new countries appear with no app update
   - Long trips now get middling roads only within 120 km of each end: 40 of 40 British trips still the same, half of them under 48 MB
   - Tried with Belgium, Luxembourg, the Netherlands and two US states for search. Roads across a border have not been tried yet
-- [ ] The owner runs "Build road files" (australia-oceania first, then the rest, europe last) and "Build search files" (all 1/2, then all 2/2)
-- [ ] Once Europe's road files are up and the app version using them is out: delete roads/pack-great-britain from the storage (ask first)
+- [ ] The owner runs "Build road files" for asia and europe (every other area is up), then "Build search files" (all 1/2, then all 2/2)
+  - Built whole, both ran out of GitHub's six hours on 24 December. They are now built in parts that overlap (Asia 2, Europe 5: .github/scripts/routes/split.py). A trip with no part that has all its stops (such as Madrid to Berlin) needs a downloaded area
+- [ ] Once europe-north-west's road files are up and the app version using them is out: delete roads/pack-great-britain from the storage (ask first)
 
 The steps below are the older server plan, kept in case it's ever wanted.
 
