@@ -36,6 +36,7 @@ internal object PreferenceKeys {
     const val HAZARD_ICONS = "hazardicons"
     const val LAMPS = "lamps"
     const val TREES = "trees"
+    const val SEASONAL = "seasonal"
     const val SOFT_BUILDINGS = "softbuildings"
     const val PATHS = "paths"
     const val RAIN_RADAR = "radar"

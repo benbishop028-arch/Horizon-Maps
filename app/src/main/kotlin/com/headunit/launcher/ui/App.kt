@@ -286,6 +286,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(lampGap) { delay(1200); map.applyLampGap(lampGap) }
     val treesOn = prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong())
     LaunchedEffect(treesOn) { map.treesEnabled(treesOn) }
+    val seasonal = prefs.b(PreferenceKeys.SEASONAL, true)
+    LaunchedEffect(seasonal) { com.headunit.launcher.Season.on = seasonal; com.headunit.launcher.MapLibreEngine.seasonChanged() }
     val softBuildings = prefs.b(PreferenceKeys.SOFT_BUILDINGS, com.headunit.launcher.DeviceClass.strong())
     LaunchedEffect(softBuildings) { map.softBuildingsEnabled(softBuildings) }
     // where you parked, on the map (for 2 days)

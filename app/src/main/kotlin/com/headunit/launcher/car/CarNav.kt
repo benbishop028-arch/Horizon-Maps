@@ -423,6 +423,7 @@ class CarNavSession : Session() {
         // (3D buildings and trees as set on the phone: the car's map used to keep them on whatever the setting, GitHub)
         map.setView(prefs.b(PreferenceKeys.SATELLITE, false), prefs.b(PreferenceKeys.BUILDINGS_3D, true))
         map.treesEnabled(prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong()))
+        com.headunit.launcher.Season.on = prefs.b(PreferenceKeys.SEASONAL, true)
         map.lampsEnabled(prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong()))
         map.applyLampGap(prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0)
         map.setLogoCorner(prefs.s(PreferenceKeys.MAP_LOGO, "tr"))

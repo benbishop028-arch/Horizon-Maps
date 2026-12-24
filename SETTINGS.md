@@ -76,6 +76,7 @@ The things most people look for first.
 - **3D buildings**, **Detailed building fronts** (windows, doors and shopfronts, mostly city centres), **3D landmarks** (well-known buildings, bridges and stadiums), **3D hills and valleys** (real terrain, harder work for a slow head unit), **Trees in parks**.
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
 
+- **Seasonal decorations** (with Trees in parks on): the trees follow the time of year: snow, lights and presents at Christmas (and Santa may fly over at night), hearts for Valentine's Day, blossom in spring, eggs at Easter, autumn leaves, and pumpkins at Halloween, some of them outside houses. To look at another season, open the Map test screen.
 - **Night sky in 3D**: twinkling stars above the horizon after dark.
 
 ## Weather

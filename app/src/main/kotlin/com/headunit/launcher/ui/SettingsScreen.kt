@@ -537,6 +537,7 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b("buildings3d", true)) SToggle(prefs, L.t("Sloped roofs"), PreferenceKeys.ROOFS, true, L.t("Houses near you have sloped roofs instead of flat ones"))
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), L.t("Detailed models of well-known buildings, bridges and stadiums"))
         SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
+        if (prefs.b("trees", com.headunit.launcher.DeviceClass.strong())) SToggle(prefs, L.t("Seasonal decorations"), PreferenceKeys.SEASONAL, true, L.t("Snow, lights and presents at Christmas, pumpkins at Halloween, eggs at Easter, autumn leaves and blossom"))
         SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark") + ". " + L.t("You see the sky once the map is tilted about 62° or more"))
     }
     SGroup(L.t("3D street furniture")) {

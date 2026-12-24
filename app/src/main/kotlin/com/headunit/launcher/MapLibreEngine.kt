@@ -88,6 +88,8 @@ object MapLibreEngine {
     @Volatile private var switchHook: (() -> Unit)? = null
     /** Satellite photos are showing: the 3D buildings, trees, landmarks and their shadows are left out, as on the Mapbox satellite map. */
     @Volatile private var satShown = false
+    /** The seasonal decorations were switched on or off, or another season is being looked at. */
+    fun seasonChanged() { switchHook?.invoke() }
     fun setShow(buildings: Boolean, trees: Boolean, landmarks: Boolean) {
         showBuildings = buildings; showTrees = trees; showLandmarks = landmarks
         switchHook?.invoke()
@@ -917,6 +919,7 @@ object MapLibreEngine {
         // (Settings > Light & 3D: how see-through the 3D buildings are)
         LaunchedEffect(buildingSee) { overlay.buildingSee = buildingSee.coerceIn(0, 85) / 100f; view.getMapAsync { m -> try { m.triggerRepaint() } catch (e: Throwable) { } } }
         LaunchedEffect(roofs) { overlay.buildings.setSloped(roofs) }
+        LaunchedEffect(nav) { overlay.sleighOk = !(nav?.onCar == true && BuildConfig.STORE == "play") }
         val refresh = remember {
             Runnable {
                 view.getMapAsync { map ->
@@ -1298,6 +1301,7 @@ object MapLibreEngine {
                 main.post {
                     val sat = satShown
                     overlay.showTrees = showTrees && !sat; overlay.showLandmarks = showLandmarks && !sat; overlay.showBuildings = showBuildings && !sat; overlay.showShadows = showShadows && !sat
+                    overlay.seasonChanged()
                     overlay.onBuildings?.invoke()
                     // (landmarks switched on or off: their badges go too, and the ordinary buildings come back in their place)
                     if (marksWere != showLandmarks) { marksWere = showLandmarks; hiddenAt = 0L; if (showLandmarks) overlay.sync(); refreshHook?.invoke() }

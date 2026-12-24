@@ -28,6 +28,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         @Volatile var lmSig = 0
         /** The extra buildings here are in its shape (or there are none). */
         @Volatile var extras = false
+        /** A few of its houses, for seasonal decorations (see [Homes]). */
+        @Volatile var homes = FloatArray(0)
         // (graphics side: only touched on the map's drawing thread)
         /** Per part on the graphics chip: corner buffer, triangle buffer, solid triangle numbers, ground-shade triangle numbers. */
         val gl = ArrayList<IntArray>()
@@ -218,7 +220,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             val skip = landmarkSkip(t, unit, extent)
             val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0, sloped = sloped)
             t.lmSig = sig
-            t.mesh = m; t.built = true
+            t.homes = m.homes; t.mesh = m; t.built = true
             f.setLastModified(System.currentTimeMillis())
             checkCovered()
             onChanged()

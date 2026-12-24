@@ -255,6 +255,8 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     OnChange(b3d, satOn) { map.setView(satOn, b3d) }
     val treesOn = prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong())
     OnChange(treesOn) { map.treesEnabled(treesOn) }
+    val seasonal = prefs.b(PreferenceKeys.SEASONAL, true)
+    OnChange(seasonal) { com.headunit.launcher.Season.on = seasonal }
     val signalsOn = prefs.b(PreferenceKeys.SIGNALS, true)
     OnChange(signalsOn) { map.signalsEnabled(signalsOn) }
     // (petrol stations, chargers and car parks as their own icons, set from the start as well as on a change, #577)

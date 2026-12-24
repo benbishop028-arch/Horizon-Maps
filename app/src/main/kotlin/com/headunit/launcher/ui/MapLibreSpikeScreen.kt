@@ -286,6 +286,23 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
                             ) { Text((if (on) "✓ " else "") + label, color = if (on && c.accent.luminance() < 0.6f) Color.White else c.text, fontSize = 12.sp) }
                         }
                     }
+                    // the season on the trees: today's, or another to look at (until the app is closed)
+                    var season by remember { mutableStateOf(com.headunit.launcher.Season.preview) }
+                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(L.t("Season"), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
+                        for (id in intArrayOf(com.headunit.launcher.Season.NONE) + com.headunit.launcher.Season.ALL) {
+                            val on = season == id
+                            val label = when (id) {
+                                com.headunit.launcher.Season.CHRISTMAS -> L.t("Christmas"); com.headunit.launcher.Season.VALENTINE -> L.t("Valentine's Day"); com.headunit.launcher.Season.BLOSSOM -> L.t("Spring blossom")
+                                com.headunit.launcher.Season.EASTER -> L.t("Easter"); com.headunit.launcher.Season.AUTUMN -> L.t("Autumn"); com.headunit.launcher.Season.HALLOWEEN -> L.t("Halloween"); else -> L.t("Automatic")
+                            }
+                            Box(
+                                Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).background(if (on) c.accent else c.bg)
+                                    .clickable { season = id; com.headunit.launcher.Season.preview = id; MapLibreEngine.seasonChanged() }.padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text((if (on) "✓ " else "") + label, color = if (on && c.accent.luminance() < 0.6f) Color.White else c.text, fontSize = 12.sp) }
+                        }
+                    }
                     // (what it's doing, for the problem report: shapes are the trees and landmarks drawn)
                     if (status.isNotBlank()) Text(status, color = c.sub, fontSize = 11.sp)
                 }

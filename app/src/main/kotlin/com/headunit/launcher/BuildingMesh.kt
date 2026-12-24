@@ -58,7 +58,8 @@ object BuildingMesh {
 
     /** Part of a tile's shapes (at most 65,535 corners, so 16-bit numbers can name them): corners, then the solid triangles and the ground-shade ones. */
     class Chunk(val verts: ByteArray, val nVerts: Int, val solid: ShortArray, val nSolid: Int, val shade: ShortArray, val nShade: Int, val lines: ShortArray, val nLines: Int)
-    class Mesh(val chunks: List<Chunk>, val buildings: Int)
+    /** [homes]: a few of the houses, for seasonal decorations (see [Homes]). */
+    class Mesh(val chunks: List<Chunk>, val buildings: Int, val homes: FloatArray = FloatArray(0))
 
     // ---------- reading a vector tile (Mapbox Vector Tile, protocol buffers) ----------
 
@@ -343,6 +344,7 @@ object BuildingMesh {
             if (skip(rings[0])) continue
             plots.add(Plot(b, rings))
         }
+        val homes = if (simple) FloatArray(0) else Homes.pick(plots.filter { it.b.base == 0.0 && it.b.height <= 10.0 && it.rings.size == 1 }.map { it.rings[0] }, eW)
         val beside = if (sloped && !simple) HouseRoofs.Plots(plots.map { it.rings[0] }) else null
         for (pl in plots) {
             val b = pl.b; val rings = pl.rings
@@ -422,7 +424,7 @@ object BuildingMesh {
             nb++
         }
         close()
-        return Mesh(chunks, nb)
+        return Mesh(chunks, nb, homes)
     }
 
     /**

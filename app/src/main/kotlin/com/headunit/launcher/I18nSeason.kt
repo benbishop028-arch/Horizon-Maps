@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Seasonal decorations on the 3D trees (see [Season]). */
+internal object I18nSeason {
+    private val en = listOf("Seasonal decorations", "Snow, lights and presents at Christmas, pumpkins at Halloween, eggs at Easter, autumn leaves and blossom", "Season", "Christmas", "Valentine's Day", "Spring blossom", "Easter", "Autumn", "Halloween")
+    private val t = mapOf(
+        "nl" to listOf("Seizoensversiering", "Sneeuw, lichtjes en cadeaus met Kerstmis, pompoenen met Halloween, eieren met Pasen, herfstbladeren en bloesem", "Seizoen", "Kerstmis", "Valentijnsdag", "Lentebloesem", "Pasen", "Herfst", "Halloween"),
+        "de" to listOf("Jahreszeitliche Deko", "Schnee, Lichter und Geschenke zu Weihnachten, Kürbisse zu Halloween, Eier zu Ostern, Herbstlaub und Blüten", "Jahreszeit", "Weihnachten", "Valentinstag", "Frühlingsblüte", "Ostern", "Herbst", "Halloween"),
+        "fr" to listOf("Décorations de saison", "Neige, lumières et cadeaux à Noël, citrouilles à Halloween, œufs à Pâques, feuilles d'automne et fleurs de printemps", "Saison", "Noël", "Saint-Valentin", "Fleurs de printemps", "Pâques", "Automne", "Halloween"),
+        "es" to listOf("Decoración de temporada", "Nieve, luces y regalos en Navidad, calabazas en Halloween, huevos en Pascua, hojas de otoño y flores", "Temporada", "Navidad", "San Valentín", "Flores de primavera", "Pascua", "Otoño", "Halloween"),
+        "esar" to listOf("Decoración de temporada", "Nieve, luces y regalos en Navidad, calabazas en Halloween, huevos en Pascua, hojas de otoño y flores", "Temporada", "Navidad", "San Valentín", "Flores de primavera", "Pascua", "Otoño", "Halloween"),
+        "esmx" to listOf("Decoración de temporada", "Nieve, luces y regalos en Navidad, calabazas en Halloween, huevos en Pascua, hojas de otoño y flores", "Temporada", "Navidad", "San Valentín", "Flores de primavera", "Pascua", "Otoño", "Halloween"),
+        "it" to listOf("Decorazioni di stagione", "Neve, luci e regali a Natale, zucche ad Halloween, uova a Pasqua, foglie d'autunno e fiori", "Stagione", "Natale", "San Valentino", "Fioritura di primavera", "Pasqua", "Autunno", "Halloween"),
+        "pt" to listOf("Decorações da época", "Neve, luzes e presentes no Natal, abóboras no Halloween, ovos na Páscoa, folhas de outono e flores", "Época", "Natal", "Dia dos Namorados", "Flores da primavera", "Páscoa", "Outono", "Halloween"),
+        "ptbr" to listOf("Decoração de época", "Neve, luzes e presentes no Natal, abóboras no Halloween, ovos na Páscoa, folhas de outono e flores", "Época", "Natal", "Dia de São Valentim", "Flores da primavera", "Páscoa", "Outono", "Halloween"),
+        "pl" to listOf("Ozdoby sezonowe", "Śnieg, światełka i prezenty na Boże Narodzenie, dynie na Halloween, jajka na Wielkanoc, jesienne liście i kwiaty", "Pora roku", "Boże Narodzenie", "Walentynki", "Wiosenne kwiaty", "Wielkanoc", "Jesień", "Halloween"),
+        "th" to listOf("ของตกแต่งตามเทศกาล", "หิมะ ไฟประดับ และของขวัญช่วงคริสต์มาส ฟักทองช่วงฮาโลวีน ไข่ช่วงอีสเตอร์ ใบไม้เปลี่ยนสีและดอกไม้บาน", "เทศกาล", "คริสต์มาส", "วันวาเลนไทน์", "ดอกไม้ฤดูใบไม้ผลิ", "อีสเตอร์", "ฤดูใบไม้ร่วง", "ฮาโลวีน"),
+        "ja" to listOf("季節の飾り", "クリスマスは雪とライトとプレゼント、ハロウィンはかぼちゃ、イースターは卵、秋は紅葉、春は花", "季節", "クリスマス", "バレンタインデー", "春の花", "イースター", "秋", "ハロウィン"),
+        "id" to listOf("Hiasan musiman", "Salju, lampu, dan kado saat Natal, labu saat Halloween, telur saat Paskah, daun musim gugur dan bunga", "Musim", "Natal", "Hari Valentine", "Bunga musim semi", "Paskah", "Musim gugur", "Halloween"),
+        "bg" to listOf("Сезонна украса", "Сняг, светлини и подаръци по Коледа, тикви за Хелоуин, яйца по Великден, есенни листа и цветове", "Сезон", "Коледа", "Свети Валентин", "Пролетен цвят", "Великден", "Есен", "Хелоуин"),
+        "sl" to listOf("Sezonski okraski", "Sneg, lučke in darila za božič, buče za noč čarovnic, pirhi za veliko noč, jesensko listje in cvetje", "Letni čas", "Božič", "Valentinovo", "Pomladno cvetje", "Velika noč", "Jesen", "Noč čarovnic"),
+        "ro" to listOf("Decorațiuni de sezon", "Zăpadă, luminițe și cadouri de Crăciun, dovleci de Halloween, ouă de Paște, frunze de toamnă și flori", "Sezon", "Crăciun", "Ziua Îndrăgostiților", "Flori de primăvară", "Paște", "Toamnă", "Halloween"),
+        "eu" to listOf("Sasoiko apaingarriak", "Elurra, argiak eta opariak Gabonetan, kalabazak Halloweenen, arrautzak Pazkoan, udazkeneko hostoak eta loreak", "Sasoia", "Gabonak", "San Valentin eguna", "Udaberriko loreak", "Pazkoa", "Udazkena", "Halloween"),
+        "zh" to listOf("季节装饰", "圣诞节有雪、彩灯和礼物，万圣节有南瓜，复活节有彩蛋，还有秋叶和春花", "季节", "圣诞节", "情人节", "春天的花", "复活节", "秋天", "万圣节"),
+        "zhhk" to listOf("季節裝飾", "聖誕節有雪、燈飾和禮物，萬聖節有南瓜，復活節有彩蛋，還有秋葉和春花", "季節", "聖誕節", "情人節", "春天的花", "復活節", "秋天", "萬聖節"),
+        "zhs" to listOf("季节装饰", "圣诞节有雪、彩灯和礼物，万圣节有南瓜，复活节有彩蛋，还有秋叶和春花", "季节", "圣诞节", "情人节", "春天的花", "复活节", "秋天", "万圣节"),
+        "el" to listOf("Εποχιακά στολίδια", "Χιόνι, φωτάκια και δώρα τα Χριστούγεννα, κολοκύθες στο Halloween, αυγά το Πάσχα, φθινοπωρινά φύλλα και άνθη", "Εποχή", "Χριστούγεννα", "Ημέρα του Αγίου Βαλεντίνου", "Ανοιξιάτικα άνθη", "Πάσχα", "Φθινόπωρο", "Halloween"),
+        "cs" to listOf("Sezónní ozdoby", "Sníh, světýlka a dárky o Vánocích, dýně na Halloween, vajíčka o Velikonocích, podzimní listí a květy", "Období", "Vánoce", "Valentýn", "Jarní květy", "Velikonoce", "Podzim", "Halloween"),
+        "fi" to listOf("Kauden koristeet", "Lunta, valoja ja lahjoja jouluna, kurpitsoja halloweenina, munia pääsiäisenä, ruskan lehtiä ja kukkia", "Kausi", "Joulu", "Ystävänpäivä", "Kevään kukat", "Pääsiäinen", "Syksy", "Halloween"),
+        "sk" to listOf("Sezónne ozdoby", "Sneh, svetielka a darčeky na Vianoce, tekvice na Halloween, vajíčka na Veľkú noc, jesenné lístie a kvety", "Obdobie", "Vianoce", "Valentín", "Jarné kvety", "Veľká noc", "Jeseň", "Halloween"),
+        "da" to listOf("Årstidens pynt", "Sne, lys og gaver til jul, græskar til halloween, æg til påske, efterårsblade og blomster", "Årstid", "Jul", "Valentinsdag", "Forårsblomster", "Påske", "Efterår", "Halloween"),
+        "hr" to listOf("Sezonski ukrasi", "Snijeg, lampice i darovi za Božić, bundeve za Noć vještica, pisanice za Uskrs, jesenje lišće i cvijeće", "Doba", "Božić", "Valentinovo", "Proljetno cvijeće", "Uskrs", "Jesen", "Noć vještica"),
+        "bs" to listOf("Sezonski ukrasi", "Snijeg, lampice i pokloni za Božić, bundeve za Noć vještica, jaja za Uskrs, jesenje lišće i cvijeće", "Doba", "Božić", "Dan zaljubljenih", "Proljetno cvijeće", "Uskrs", "Jesen", "Noć vještica"),
+        "sr" to listOf("Сезонски украси", "Снег, лампице и поклони за Божић, бундеве за Ноћ вештица, јаја за Ускрс, јесење лишће и цвеће", "Доба", "Божић", "Дан заљубљених", "Пролећно цвеће", "Ускрс", "Јесен", "Ноћ вештица"),
+        "ms" to listOf("Hiasan bermusim", "Salji, lampu dan hadiah pada Krismas, labu pada Halloween, telur pada Easter, daun musim luruh dan bunga", "Musim", "Krismas", "Hari Valentine", "Bunga musim bunga", "Easter", "Musim luruh", "Halloween"),
+        "hu" to listOf("Évszakos díszek", "Hó, fények és ajándékok karácsonykor, tökök halloweenkor, tojások húsvétkor, őszi levelek és virágok", "Időszak", "Karácsony", "Valentin-nap", "Tavaszi virágok", "Húsvét", "Ősz", "Halloween"),
+        "tr" to listOf("Mevsim süsleri", "Noel'de kar, ışıklar ve hediyeler, Cadılar Bayramı'nda balkabakları, Paskalya'da yumurtalar, sonbahar yaprakları ve çiçekler", "Mevsim", "Noel", "Sevgililer Günü", "Bahar çiçekleri", "Paskalya", "Sonbahar", "Cadılar Bayramı"),
+        "ar" to listOf("زينة المواسم", "ثلج وأضواء وهدايا في عيد الميلاد، ويقطين في الهالوين، وبيض في عيد الفصح، وأوراق الخريف والأزهار", "الموسم", "عيد الميلاد", "عيد الحب", "أزهار الربيع", "عيد الفصح", "الخريف", "الهالوين"),
+        "he" to listOf("קישוטים עונתיים", "שלג, אורות ומתנות בחג המולד, דלעות בליל כל הקדושים, ביצים בפסחא, עלי סתיו ופריחה", "עונה", "חג המולד", "יום האהבה", "פריחת האביב", "פסחא", "סתיו", "ליל כל הקדושים"),
+        "ur" to listOf("موسمی سجاوٹ", "کرسمس پر برف، روشنیاں اور تحفے، ہالووین پر کدو، ایسٹر پر انڈے، خزاں کے پتے اور پھول", "موسم", "کرسمس", "ویلنٹائن ڈے", "بہار کے پھول", "ایسٹر", "خزاں", "ہالووین"),
+        "sv" to listOf("Säsongspynt", "Snö, ljus och paket till jul, pumpor till halloween, ägg till påsk, höstlöv och blommor", "Säsong", "Jul", "Alla hjärtans dag", "Vårblommor", "Påsk", "Höst", "Halloween"),
+        "kn" to listOf("ಋತುಮಾನದ ಅಲಂಕಾರಗಳು", "ಕ್ರಿಸ್‌ಮಸ್‌ಗೆ ಹಿಮ, ದೀಪಗಳು ಮತ್ತು ಉಡುಗೊರೆಗಳು, ಹ್ಯಾಲೋವೀನ್‌ಗೆ ಕುಂಬಳಕಾಯಿ, ಈಸ್ಟರ್‌ಗೆ ಮೊಟ್ಟೆಗಳು, ಶರತ್ಕಾಲದ ಎಲೆಗಳು ಮತ್ತು ಹೂವುಗಳು", "ಋತು", "ಕ್ರಿಸ್‌ಮಸ್", "ಪ್ರೇಮಿಗಳ ದಿನ", "ವಸಂತದ ಹೂವುಗಳು", "ಈಸ್ಟರ್", "ಶರತ್ಕಾಲ", "ಹ್ಯಾಲೋವೀನ್"),
+        "mr" to listOf("हंगामी सजावट", "ख्रिसमसला बर्फ, दिवे आणि भेटवस्तू, हॅलोविनला भोपळे, ईस्टरला अंडी, शरद ऋतूतील पाने आणि फुले", "हंगाम", "ख्रिसमस", "व्हॅलेंटाईन डे", "वसंतातील फुले", "ईस्टर", "शरद ऋतू", "हॅलोविन"),
+        "nb" to listOf("Sesongpynt", "Snø, lys og gaver til jul, gresskar til halloween, egg til påske, høstløv og blomster", "Sesong", "Jul", "Valentinsdagen", "Vårblomster", "Påske", "Høst", "Halloween"),
+        "ru" to listOf("Сезонные украшения", "Снег, огоньки и подарки на Рождество, тыквы на Хэллоуин, яйца на Пасху, осенние листья и цветы", "Сезон", "Рождество", "День святого Валентина", "Весенние цветы", "Пасха", "Осень", "Хэллоуин"),
+        "uk" to listOf("Сезонні прикраси", "Сніг, вогники й подарунки на Різдво, гарбузи на Гелловін, яйця на Великдень, осіннє листя та цвіт", "Сезон", "Різдво", "День святого Валентина", "Весняний цвіт", "Великдень", "Осінь", "Гелловін"),
+        "vi" to listOf("Trang trí theo mùa", "Tuyết, đèn và quà dịp Giáng sinh, bí ngô dịp Halloween, trứng dịp Phục sinh, lá mùa thu và hoa", "Mùa", "Giáng sinh", "Lễ Tình nhân", "Hoa mùa xuân", "Phục sinh", "Mùa thu", "Halloween"),
+        "ml" to listOf("സീസൺ അലങ്കാരങ്ങൾ", "ക്രിസ്മസിന് മഞ്ഞും വിളക്കുകളും സമ്മാനങ്ങളും, ഹാലോവീന് മത്തങ്ങ, ഈസ്റ്ററിന് മുട്ടകൾ, ശരത്കാല ഇലകളും പൂക്കളും", "സീസൺ", "ക്രിസ്മസ്", "വാലന്റൈൻസ് ഡേ", "വസന്തകാല പൂക്കൾ", "ഈസ്റ്റർ", "ശരത്കാലം", "ഹാലോവീൻ"),
+        "ta" to listOf("பருவகால அலங்காரங்கள்", "கிறிஸ்துமஸில் பனி, விளக்குகள், பரிசுகள், ஹாலோவீனில் பூசணிகள், ஈஸ்டரில் முட்டைகள், இலையுதிர் கால இலைகள் மற்றும் பூக்கள்", "பருவம்", "கிறிஸ்துமஸ்", "காதலர் தினம்", "வசந்த காலப் பூக்கள்", "ஈஸ்டர்", "இலையுதிர் காலம்", "ஹாலோவீன்"),
+        "te" to listOf("సీజన్ అలంకరణలు", "క్రిస్మస్‌కు మంచు, దీపాలు, బహుమతులు, హాలోవీన్‌కు గుమ్మడికాయలు, ఈస్టర్‌కు గుడ్లు, శరదృతువు ఆకులు మరియు పూలు", "సీజన్", "క్రిస్మస్", "ప్రేమికుల రోజు", "వసంత పూలు", "ఈస్టర్", "శరదృతువు", "హాలోవీన్"),
+        "ko" to listOf("계절 장식", "크리스마스에는 눈과 조명과 선물, 핼러윈에는 호박, 부활절에는 달걀, 그리고 단풍과 봄꽃", "계절", "크리스마스", "밸런타인데이", "봄꽃", "부활절", "가을", "핼러윈"),
+        "ca" to listOf("Decoració de temporada", "Neu, llums i regals per Nadal, carbasses per Halloween, ous per Pasqua, fulles de tardor i flors", "Temporada", "Nadal", "Sant Valentí", "Flors de primavera", "Pasqua", "Tardor", "Halloween"),
+        "mk" to listOf("Сезонски украси", "Снег, светилки и подароци за Божиќ, тикви за Ноќта на вештерките, јајца за Велигден, есенски лисја и цвеќиња", "Сезона", "Божиќ", "Денот на вљубените", "Пролетни цветови", "Велигден", "Есен", "Ноќта на вештерките"),
+        "sq" to listOf("Zbukurime sezonale", "Borë, drita dhe dhurata për Krishtlindje, kunguj për Halloween, vezë për Pashkë, gjethe vjeshte dhe lule", "Stina", "Krishtlindjet", "Shën Valentini", "Lule pranvere", "Pashkët", "Vjeshta", "Halloween"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}
