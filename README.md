@@ -17,26 +17,31 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 ## Features
 
 ### 🗺️ The map
-- Smooth 3D map with buildings, landmarks and trees, and optional 3D hills
+- A free 3D map from OpenStreetMap that needs no key: buildings, trees, street lamps, thousands of real 3D landmarks, and optional hill shading
+- The road's real lanes and arrows drawn on the map close in, where they're known
 - Your locator: a 3D car (saloon, hatchback, estate, SUV, pickup, van or sports) in any colour, an arrow, or your own picture
 - 2D / 3D view, remembered between drives
-- Day, night, auto and headlight-linked themes, plus satellite view
+- Day, night, auto and headlight-linked themes, your own map colours, and free satellite photos
 - Your zoom and North Up are remembered, and you can set your own default zoom
 - Traffic overview when you're stopped (can be switched off)
-- Junction close-ups at exits and slip roads
+- Zooms in on your lanes before junctions, exits and slip roads
+- Live weather on the map: rain, snow, fog and a rain radar
+- Trees that follow the seasons, with lights at Christmas and pumpkins at Halloween
 
 ### 🧭 Navigation
-- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search
+- Routes with live traffic when you add your own free API key. Without a key you still get routes from your downloaded maps, and search
+- Closures, roadworks and queues in England, Finland and France, with no key
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
-- Lane guidance on the turn card, plus a lane sign over the road at junctions
+- Lane guidance on the turn card and on the map: the route line moves into the lane you need and turns green there
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)
 - Faster-route suggestions while you drive
 - Avoid tolls, motorways or ferries, or tolls only in chosen countries
+- A warning before low emission and clean air zones in many countries, and routes that avoid them
 - Lorry (HGV) routes: enter your lorry's height, width, length and weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
-- Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
-- Live fuel prices in the UK, France, Austria and Germany, plus E85
-- One-tap stops along the route: fuel, charging, coffee, food, services and toilets
+- Electric car planning: battery level, charge at arrival (allowing for speed, cold and hills) and charging stops, and Charging in place of the petrol button on the map page
+- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Germany and parts of Australia, plus E85 (the UK, Germany and Australia need a free key of your own)
+- One-tap stops along the route: fuel, charging, groceries, coffee, food, services and toilets
 - Report police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads, on the head unit, phone or Android Auto, and share them with other Horizon drivers (you choose)
 - Voice guidance with or without road names, km/h or mph, 12 or 24-hour clock
 - Move the speed limit and speedometer to the bottom, middle or top of the screen
@@ -56,7 +61,7 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 ### On a head unit or phone
 1. Download the APK from the [download page](https://github.com/benbishop028-arch/Horizon-Maps/releases/tag/app) and open it.
 2. Allow installing from unknown sources if it asks.
-3. Open Horizon Nav and follow the setup: location permission, units, and your keys (see below).
+3. Open Horizon Nav and follow the setup: location permission, units, and your API key if you have one (see below).
 4. For no-signal driving, download your area in **Settings › Offline maps**. "Near you" at the top of Choose an area suggests your region, which is a much smaller download than the whole country.
 
 ### On Android Auto
@@ -79,35 +84,38 @@ There's no official iPhone version, but **[peterdsp](https://github.com/peterdsp
 
 ---
 
-## 🔑 Your free TomTom key (optional)
+## 🔑 Your free API key (optional)
 
-The map needs no key. A TomTom key adds online routes, the best address search, live traffic and sharp satellite photos. The app has no keys built in, so nothing goes through a server of mine. You add your own once, in **Settings › Keys & accounts**.
+The map needs no key. A free API key from TomTom adds online routes, the best address search, live traffic and sharp satellite photos. The app has no keys built in, so nothing goes through a server of mine. You add your own once, in **Settings › Keys & accounts**.
 
-**TomTom**
+**Getting one**
 1. Sign up at [developer.tomtom.com](https://developer.tomtom.com). On a phone, switching the browser to desktop view helps.
 2. Open your dashboard and copy your API key (the default one is fine, with Routing and Search ticked).
-3. Paste it into the TomTom box.
+3. Paste it into the **API key** box.
+
+**Used Horizon with a Mapbox key before?** The app no longer uses Mapbox, so that key does nothing now. For online routes, add a TomTom key as above, or download your area in **Settings › Offline maps**.
 
 **Good to know**
-- **Without a key** you still get the map, offline routes (download an area first, or let the app get the roads each trip needs by itself, where it has them), OpenStreetMap search and free satellite photos.
+- **Without a key** you still get the map, routes from your downloaded maps (download an area first), search and free satellite photos.
 - **Cost:** TomTom has a free allowance that one person's driving won't use up.
 - **One key on several devices** (phone and head unit) is fine.
-- **Lorry drivers:** add the TomTom key. It's the only online service that checks every measurement (length, axle weight and hazardous goods as well as height and weight).
+- **Lorry drivers:** add the key. It's the only online service that checks every measurement (length, axle weight and hazardous goods as well as height and weight).
 
 ---
 
 ## 🔒 Privacy: what leaves the car
 
-No account, no ads and no tracking. The only Horizon Nav server is the one for reports from other drivers, which you can switch off. The app talks directly to these services, and only for the feature you're using:
+No account, no ads and no tracking. Horizon has one small server, for reports from other drivers (you can switch it off), and a store of map files that are the same for everyone. The app talks directly to these services, and only for the feature you're using. The full details are in the [privacy policy](PRIVACY.md).
 
 | Service | What it gets | What for |
 |---|---|---|
 | OpenFreeMap | The area of the map you're looking at (and your IP address, as with any website) | Map tiles, fonts and symbols |
-| EOX | The area of satellite photo you're looking at | Free satellite photos (when no TomTom key is set) |
-| TomTom (with your key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
+| EOX | The area of satellite photo you're looking at | Free satellite photos (when no API key is set) |
+| Horizon file storage (Cloudflare) | Which files are downloaded, so roughly which area the map is showing | Lanes, 3D landmarks, extra buildings, search files, closures and roadworks, low emission zones |
+| TomTom (with your API key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
 | OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
 | Open-Meteo (in the Google Play version, our own server instead, which asks MET Norway without saying who for), RainViewer | Your rough position (for electric cars also about 100 points along your route) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |
-| Fuel price services (UK, France, Austria, Germany) | The area you're searching | Fuel prices |
+| Fuel price services (each country has its own) | The area you're searching | Fuel prices |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |
 | Horizon report server (Cloudflare) | The map area you're looking at; your reports and Still there / Gone taps with a random ID, if you share | Reports from other drivers (can be switched off) |
@@ -118,21 +126,21 @@ No account, no ads and no tracking. The only Horizon Nav server is the one for r
 
 **Where the offline data comes from:** maps, places, addresses, speed limits and cameras from OpenStreetMap (© OpenStreetMap contributors, ODbL). UK postcodes in the offline packs for Great Britain from Ordnance Survey's Code-Point Open, under the Open Government Licence: Contains Ordnance Survey data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026. US ZIP codes in the US packs from the U.S. Census Bureau's ZIP Code Tabulation Areas (Gazetteer files, public domain).
 
-**Needs signal:** live traffic, online search, weather, fuel prices and updates.
+**Needs signal:** live traffic, closures, online search, weather, fuel prices and updates.
 
 ---
 
 ## 🛠️ Troubleshooting
 
 - **The APK download stops at 100% and never finishes:** this is the browser, not the app. Try another browser, or once it's installed, update from inside the app (Settings › About & backup).
-- **Blank map:** the free map needs internet. Check you have signal, or download an area for offline use. TomTom features need your key in Settings › Keys & accounts.
+- **Blank map:** the free map needs internet. Check you have signal, or download an area for offline use. Online routes and traffic need your API key in Settings › Keys & accounts.
 - **"No signal" all the time, even though there is signal:** check the head unit's **date and time**. When they're wrong, every secure connection fails and looks like no signal.
-- **Laggy on a slower head unit:** in Settings, turn off Shadows and Trees in parks, and lower the Map sharpness.
+- **Laggy on a slower head unit:** in Settings › Performance, lower the Map sharpness, and turn off Shadows and Trees in parks (Settings › 3D & light).
 - **Phone getting hot or the battery draining on Android Auto:** set the frame rate to Auto (60 uses a lot of battery). The app also draws fewer frames by itself when the phone gets warm.
-- **Driver's display shows only the app icon:** your car's Android Auto may not offer that screen to navigation apps. If it does but causes trouble, turn it off in Android Auto's Settings › Map on the driver's display.
+- **Driver's display shows only the app icon:** your car's Android Auto may not offer that screen to navigation apps. If it does but causes trouble, turn it off in the app's own settings on the car screen: Map on the driver's display.
 - **An area says it "hasn't been built yet":** that region's pack isn't ready. Pick the whole country for now, or try again later.
-- **Spoken directions missing:** check your device's text-to-speech voice is installed. If you hear the beeps but not the voice, try Settings › Sound › Voice channel › Media.
-- **Lorry: "No route found":** no route could be found that your lorry fits. Check the measurements in Settings › Routes › Vehicle. Lorry routes are only as good as the limits on the map, so always follow the road signs.
+- **Spoken directions missing:** check your device's text-to-speech voice is installed. If you hear the beeps but not the voice, try Settings › Sound & voice › Voice channel › Media.
+- **Lorry: "No route found":** no route could be found that your lorry fits. Check the measurements in Settings › Routes & vehicle. Lorry routes are only as good as the limits on the map, so always follow the road signs.
 
 ---
 
