@@ -5,161 +5,64 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
-- A new look for the map screen, called Horizon: rounded floating cards, one small dock of buttons, your saved places in one row and more of the map showing, in landscape and portrait, by day and by night. The time left is the big figure on the trip card, the lanes to use glow inside the turn card, the zoom buttons fade away on a route until you touch the map, a compass sits above the other buttons (tap it for north up), and on a wide screen your arrow always sits in the middle of the clear map between the cards and the buttons. It is now the standard look; to go back, pick Classic in Settings › Screen & theme › App theme. It replaces the earlier Horizon theme, and Android Auto has the same look
-- A new, free map: the app now draws its own map from OpenStreetMap data, with 3D buildings, trees, street lamps and thousands of real 3D landmarks in cities around the world (the London Eye, the Eiffel Tower and many more; models by Codriver, CC BY 4.0, and the Landmarks library). It's used on the phone, head unit, Android Auto and the driver's display, works offline in the areas you've downloaded, and needs no Mapbox account or token
-- Free satellite photos: Satellite now works with no key, with free photos of the whole world (Sentinel-2 cloudless by EOX) that are good from further out but blurry close in. With your own free TomTom key it shows TomTom's sharp photos
-- New arrow, in 3D and flat: a rounded, thin arrow with soft edges and a glowing ring, white-edged by day and pale at night. An arrow colour picked in Settings › Arrow & route line colours its middle, and the Flat arrow can be coloured now too
-- Dawn light: Map options and Settings > Map look now have Dawn as well as Dusk, keeping the map in the soft morning light all the time, with the app's cards and buttons in their day colours.
-- Weak GPS ring: when your GPS is poor (worse than about 35 m) or has gone quiet for a few seconds, a soft ring spreads out from your arrow, so you can tell the dot is a rough guess. It goes away by itself when the signal is good again
-- Electric cars: Settings > Fuel & charging now shows what the app has learned about your car from its battery level (on Android Auto), set against the starting figures for town, open road, motorway and cold weather, in the same km or miles per kWh as the efficiency setting, with a button to forget it and a switch to stop it learning. The battery figure on the trip card says "learned" once it is using what your car has taught it. Nothing shows until there is something learned (thanks to notz, #659)
-- Fuel prices in Portugal: every petrol station's prices in mainland Portugal from the government's official price service (DGEG), free and with no key, in the fuel list, Cheapest in Add a stop and the fuel stop suggestions. Kept on the device and refreshed every few hours, so prices still show if the service is down (thanks to andretiagogr, #612)
-- Faster offline search: downloaded areas now come with their own search files, so streets, house numbers, postcodes (now also ones that start with a number, as in most countries, and every US ZIP code), towns and businesses are found instantly with no signal, and nothing you type leaves your device. They replace the area's older search lists, which are removed to free the space. Areas you already have get them next time you update the area. Where they come from is listed in Settings › About › Data and credits.
-- Groceries button: find supermarkets nearby or along your route. Add it in Settings › Places & trips › Shortcuts
-- A new look for Settings: rounded cards and colourful icons to match the Horizon look, by day and by night. Every setting is on the page you'd expect, with new pages for Zoom & tilt and Speed & limits. On a wide screen the preview has its own space on the right, so you can see each change as you make it, and in portrait it can be folded away
-- Windows by day: buildings of about four floors and up now have pale glass windows in daylight, not only lit ones at night
-- Shorelines: lakes, rivers and the coast have a soft lighter edge, fainter at night
-- Sloped roofs: houses near you have sloped roofs that fit their walls, each house in a row with its own, with a switch in Settings › 3D & light
-- Stops on the progress bar: your stops show on the trip's progress bar as numbered orange discs, the same as on the map
-- Closures, roadworks and queues in England, Finland and France, with no API key: the app now knows about closed motorways, lane closures, queues and long delays from National Highways' own closure lists and motorway signs, and finds a way round a closed road on your route. Roadworks on other roads are being added. Where a closure is planned but nobody has said it has begun, it says "Road may be closed". Finland and France come from their governments' road information (in France, motorways and main roads only), with crashes and broken-down vehicles too
-- More 3D buildings, all over the world: farms, villages and houses that OpenStreetMap does not have yet now show in 3D, from outlines traced from satellite photos. The app fetches the area you are in once and keeps it, and downloading an offline area brings all of its own
-- Seasonal decorations: the 3D trees follow the time of year, with snow, lights and presents at Christmas, hearts for Valentine's Day, blossom in spring, painted eggs at Easter, autumn leaves, and glowing pumpkins at Halloween (some outside houses too). In December, tilt the map right back at night and watch for Santa's sleigh flying over. Switch it off in Settings, 3D & light
+- A new map, free and with no key: the app now draws its own 3D map from OpenStreetMap, with buildings, trees, street lamps and thousands of real 3D landmarks around the world. It works on the phone, head unit, Android Auto and the driver's display, and with no signal in areas you've downloaded. Landmark models by Codriver (CC BY 4.0) and the Landmarks library
+- Used your own Mapbox key? The app no longer uses Mapbox. For online routes, the best address search, live traffic and sharp satellite, add a free TomTom key under API key in Settings › Keys & accounts. Without one, routes come from the area you've downloaded, and search is free. Areas saved with "Mapbox map with no signal" are deleted to free space
+- A new look, called Horizon: rounded floating cards, one small dock of buttons and more of the map showing, on phones, head units and Android Auto. To go back, pick Classic in Settings › Screen & theme › App theme
+- New Settings: a fresh look, every setting on the page you'd expect, and a preview so you can see each change as you make it. Settings that no longer did anything are gone, and the search finds all the others
+- Your lanes on the map: before a turn, the route line moves into the lane you need and turns into a softly glowing green lane that carries on round the turn. Lanes, arrows and crossings load from Horizon's own files, and widen, join and split smoothly
+- Closures, roadworks and queues in England, Finland and France, with no key: they show on the map, and the app finds a way round a closed road on your route. Where a closure is planned but may not have begun, it says "Road may be closed"
+- More 3D buildings all over the world: farms, villages and houses OpenStreetMap doesn't have yet now show in 3D, also in downloaded areas. Houses near you have sloped roofs, and tall buildings have windows by day
+- Free satellite photos: Satellite now works with no key (Sentinel-2 cloudless by EOX), good from further out but blurry close in. With your own API key the photos are sharp
+- Seasonal decorations: the 3D trees follow the time of year, with snow, lights and presents at Christmas, blossom in spring, autumn leaves and pumpkins at Halloween. In December, tilt the map right back at night and watch for Santa's sleigh. Switch it off in Settings › 3D & light
+- Low emission zones all over the world: the warning before a low emission, clean air or charging zone, and avoiding them, now work in many more countries, with about 165 zones in Germany, France, Spain, Italy, the Netherlands and others
+- New arrow and app icon: a rounded arrow with a glowing ring, larger than before, in 3D or flat and in any colour. When your GPS is poor, a soft ring shows it's a rough guess
+- Dawn light: Map look now has Dawn as well as Dusk, to keep the map in the soft morning light all the time
+- Fuel prices in Portugal: every petrol station in mainland Portugal, from the government's price service (DGEG), free and with no key (thanks to andretiagogr, #612)
+- Electric cars, learned from your driving: on Android Auto the app can learn how your car really uses its battery, and shows what it has learned in Settings › Fuel & charging (thanks to notz, #659)
+- Small extras: a Groceries button for the shortcuts, numbered stops on the trip's progress bar, and a Data and credits page in Settings › About
 
 ### Improved
-- Your own TomTom key does more: online routes, the most accurate address search, live traffic and sharp satellite now all come from your free TomTom key. Without one, routes come from your downloaded area and search uses OpenStreetMap. Areas saved with "Mapbox map with no signal" are deleted to free space
-- Lighter and smoother: the app uses less memory and moves the map more smoothly on slow head units. Settings › Performance › Map sharpness lowers how much the screen has to draw and applies straight away, and if the app keeps freezing it turns down what slows the map most by itself
-- Tidier Settings: settings that only worked on the old Mapbox map are gone (map source, HD roads, 3D hills and valleys, junction pictures and a few others), and every setting left does what it says
-- What's new shows everything: after an update, this card now lists every change since your last version, newest first, with no signal needed, and no longer repeats ones you've already seen. Tap a change to read all of it. Settings › Version › What's new has the changes of every recent version
-- TomTom routes without tolls: with your TomTom key, a toll-free route is now offered next to the normal one when it's worth taking (thanks to andretiagogr, #611)
-- Clearer route and signs: while you follow a route, the names of the roads it uses are left off the map so they no longer sit on top of the route line (the turn card and the name under your arrow still show them). Traffic lights, speed cameras and the other signs on the map now stay full size when you zoom out, and are a little bigger close in
-- Darker dawn: the dawn light before sunrise now keeps the dark map and dark cards, under a cool blue sky with a thin pale peach line at the horizon, so it matches a head unit still in its dark mode. It used to switch to the bright day map
-- Route glow only ahead of you: the soft glow along the route line now starts at your arrow, so the grey stretch you've already driven no longer glows
-- See-through buildings and a fuller route line: while you follow a route, the 3D buildings right beside it turn see-through so the route shows through them; a new slider in Settings › 3D & light sets how see-through all the 3D buildings are; and the route line keeps growing when you zoom right in, so it fills the street
-- Clearer route on the map: the white turn arrow now covers the whole width of the route line, walking and cycling routes are a solid line instead of dots with no traffic colours showing through them, and your arrow and its ring have a soft glow
-- New app icon: a blue arrow with a white edge on a little street map, in a light version and a dark one that's used when the phone is in dark mode (on launchers that switch icons with dark mode), now on both the Google Play and GitHub versions. Launchers with themed icons show the arrow alone.
-- Electric cars: the battery estimate on arrival and the charging stop now allow for motorway speed, cold weather and hills instead of one flat figure, and TomTom's eco route is told the same. On Android Auto it also learns how your car really uses its battery, when the car shares its battery level and car data is allowed. Without that it still adjusts for speed, and for cold and hills when Live weather is switched on, using the Efficiency figure in Settings > Fuel & charging (Efficiency, shown once Electric is chosen) as the start (thanks to notz, #659)
-- Less memory for translations: when the app loads your language, it no longer keeps every other language's words in memory alongside it, so it uses less memory on slow head units (thanks to CroniX-Business, #570)
-- Electric cars, next trip's battery: when you arrive, the battery level the app estimated for your arrival becomes the starting level for your next trip, instead of the level you typed in before the last one. You can still change it before you set off (thanks to Dixet, #675)
-- Street lamps stay in towns: out in the countryside the app no longer guesses street lamps along every road. Guessed lamps now go only in towns and villages, or on roads OpenStreetMap marks as lit. Real lamps that people have mapped still show wherever they are, and there's less to draw on slow head units (thanks to TheHairforce, #633)
-- Android Auto at a readable size: at the normal size (100%), the turn card, trip card, speedometer, search bar and buttons on the car screen are now about as big as Android Auto's own buttons and clock. On small and sharp car screens (800×480, 1024×600, 1280×720) that's up to twice as big as before; big 1920×1080 screens stay as they were. If you had already changed Overall size, it's adjusted once so your screen looks the same. Large and Extra large in Settings now match what fits your car's screen, Button size can go down to 50%, and the phone's Speedometer size no longer shrinks the speedometer on the car screen (thanks to CroniX-Business, #681; windrush50, #680; N8-Yue, #629)
-- More private on Google Play: the free version no longer contacts the Horizon key server when it starts. Only Plus subscribers use it, to check the subscription and reach TomTom
-- Data and credits: Settings › About now has a Data and credits page listing where the map, satellite photos, postcodes and offline search come from, with their licences. Tap a source to read its licence.
-- New report icons: clearer pictures with a cleaner finish, on the map and in the report menu
-- Compass button: with no route, one tap turns the map the way you're facing, even standing still, and another puts north at the top
-- Bigger arrow: your arrow starts out larger, and that size is now 100% in Settings. A size you chose yourself stays as it was
-- Tidier settings: Tap to highlight is gone, and tapping a shop or place always shows what it is
-- Rain on the map: it looks like real rain again, with soft drops near and far, heavier in a downpour, and slightly darker screen corners
-- Android Auto follows more of your settings: chevrons, the route glow, the flowing light, the other routes' colour, street lamps and traffic light size now match your phone. The GitHub edition also shows your saved places and the rain radar
-- Fewer dead switches: Fewer buttons while driving is gone, as it no longer changed anything, and Speedometer ring only shows with the Classic theme, which has the ring
-- Lanes shown more often: when the route has no lanes for a turn, the arrows painted on the road (from OpenStreetMap) are used, and on motorways and dual carriageways you now see which lanes to be in at junctions you drive straight past too.
-- Route line by day: its edge is now light blue instead of white, so the line stands out and looks as wide as it does at night.
-- Exact lanes from Horizon's own storage: lane numbers, arrows and crossings now load from Horizon's own files, so they no longer depend on free servers that are often busy.
-- Deleting saved routes: every route in your Saved list now has an X to remove it (thanks to fjunakovic, #642)
+- Lighter and smoother: the app uses less memory and moves the map more smoothly, above all on slow head units. Settings › Performance › Map sharpness lowers how much the screen has to draw, and if the app keeps freezing it turns down what slows the map most by itself (thanks to CroniX-Business, #570)
+- Search with no key or no signal: streets, house numbers, postcodes, towns and businesses are found quickly, small spelling slips are forgiven, and with a downloaded area nothing you type leaves your device. Areas you already have get the new search files when you update them. Search files for places you haven't downloaded start with Great Britain, with other countries being added
+- Android Auto at a readable size: cards, buttons and text at 100% are now about as big as Android Auto's own, up to twice as big on small car screens. If you had changed Overall size, your screen stays the same (thanks to CroniX-Business, #681; windrush50, #680; N8-Yue, #629)
+- Android Auto follows more of your settings: chevrons, route glow, the other routes' colour, street lamps and traffic light size match your phone
+- Clearer route line: bends and roundabouts are smooth curves, the line fills the street close in, 3D buildings right beside it turn see-through, and road names no longer sit on top of it
+- Calmer map: fewer icons in cities and on a route, with petrol stations, chargers, food, groceries and car parks in their own colours. Traffic lights and street lamps no longer pile up when you zoom out
+- Nicer light and weather: softer shadows by day, darker nights with gentle moonlight, a proper dawn, and rain that looks like rain. Lakes, rivers and the coast have a soft edge
+- Electric cars, better battery estimate: it now allows for motorway speed, cold weather and hills, and says "on arrival" so it's clear it isn't a live reading from the car (thanks to notz, #659)
+- Electric cars, next trip's battery: the level estimated for your arrival becomes the starting level for your next trip. You can still change it (thanks to Dixet, #675)
+- Toll-free routes: with your API key, a route without tolls is offered next to the normal one when it's worth taking (thanks to andretiagogr, #611)
+- No GPS signal: in a car park or garage the map now says when the signal is gone, and no longer jumps to a rough guess streets away
+- Street lamps stay in towns: out in the countryside the app no longer guesses street lamps along every road (thanks to TheHairforce, #633)
+- Upright screens: Re-centre has its own button, and the row with Home and Work slides to your other saved places
 - Hill shading: lakes and the sea stay flat, the shades are softer at night, and it downloads less (thanks to notz, #701)
-- Lane guidance on the map: before a turn, the route line now moves into the lane you need and turns into a softly glowing green lane that carries on round the turn, matching the turn card. It starts moving across sooner, and the grey boxes, the white arrow over them and the second row of small arrows are gone
-- Speed limit change sign: smaller, centred on your route line, and shown a little sooner where it would cover a traffic light
-- Lane arrows on the road: as big as real painted arrows, and the same size on every screen (they were tiny on a sharp phone)
-- Offline search and lane downloads: they now come from the app's own web address, so they should stay quick and reliable when many people download at once
-- Smoother lanes on the map: where two lanes become three, and where slip roads narrow, the road now widens in one smooth sweep instead of a staircase, and bends are proper curves
-- Re-centre and zoom on an upright screen: with no route, Re-centre is now a button between the compass and the zoom buttons, and "Make this my default" sits between the speed limit and Report
-- Saved places on an upright screen: slide the Home and Work row to the left to reach your other saved places and routes
-- Report button: a clearer warning triangle in place of the old sign
-- Settings: the map is ready straight away when you close the settings, instead of taking a second or two to load
-- Smoother in cities: the map does much less work around landmarks, on every frame and while they download
-- Zoomed far out: at night the land is lighter and the sea darker, and country names and borders now show
-- 3D landmarks appear sooner: the ones nearest you now download first, instead of waiting behind distant ones
-- 3D landmarks download from the app's own storage, with a second copy to fall back on, so they keep working as more people use the app
-- 3D landmarks switched off: they no longer download in the background, which saves data and work on slower devices
-- Cities with lots of 3D landmarks run smoother: small, far-off landmarks are drawn more lightly, and new ones arriving no longer hold up the map
-- Smoother moving round cities: roads and parks are read in the background, instead of stopping the map every second or two to ask for them
-- Frame rate on Auto: fast phones now draw up to 60 frames a second, stepping down if they get warm or can't keep up
-- Landmarks load sooner: nearest first, about three times faster to download, and the ones around you start as soon as the app opens
-- Shop, fuel and landmark icons show sooner in cities: the map no longer starts its drawing again each time new 3D buildings come in
-- Simpler settings: the speed limit source always picks the best one by itself, so its setting is gone, and the key in Settings and in the first-time setup and pop-up is now just called API key
-- No more Mapbox leftovers: the last mentions of Mapbox are gone from the settings and the problem report, and an old Mapbox key or saved Mapbox map still on your device is cleared away after the update
-- Calmer map on a route: bus stops, offices and small shops are hidden while you follow a route; petrol stations, chargers, car parks, fast food, supermarkets, hotels and well-known places stay
-- Place icons in the buttons' colours: petrol stations red, chargers green (with their own charger icon), food orange, groceries light green and car parks blue, so they're easy to tell apart, day and night
-- Smoother route line: bends, junctions and roundabouts are drawn as curves instead of sharp corners
-- Small text easier to read: addresses, traffic delays and other small grey writing are a little bigger and brighter in the Horizon theme
-- Simpler Map options: the report buttons there are gone, as the orange Report button has them all
-- Turn card: no more empty strip along the bottom while the turn is still far off
-- Your arrow in landscape: with no route, folding away the recent places moves it half way back towards the middle of the screen
-- Buildings and shadows by day: buildings are a warm off-white, each a little different from its neighbours, and shadows on the ground are a soft blue-grey instead of black
-- Darker nights: the ground, roads and buildings are darker at night, and moonlit roofs still stand out in a soft grey-blue
-- Softer moonlight: moonlight at night is half as strong, which is the new 100% in Settings › 3D & light. A strength you had set yourself keeps looking the same
-- Calmer map in cities: petrol stations, chargers, car parks, supermarkets, stations and sights come first, then cafés, bars, restaurants, hotels and shops, with bus stops, clinics and offices only right up close, and a little more room between the icons
-- Traffic lights and street lamps zoomed out: they stay close to real size instead of growing huge, and a big junction shows fewer lights until you're close, so they no longer pile up
-- Better 3D street models: new traffic lights, street lamps, speed cameras and trees, with more detail and smoother shapes
-- No GPS signal: in a multi-storey car park or garage the map now says when the GPS signal is gone, on phones, head units and Android Auto, uses your phone's Wi-Fi and mobile position where it's good enough, and no longer jumps to a rough guess streets away
-- Road data: speed limits and other OpenStreetMap look-ups no longer use a server run by Mail.ru in Russia. The other three servers do the job
-- Clearer Horizon Maps Plus screen (Google Play version): it shows what Plus adds (routes with nothing to download, live chargers, live trip sharing, and more cars and themes) and what's always free, including the full 3D map and satellite, and the prices fit on screen in landscape.
-- Clearer Horizon traffic by day: motorways and big A-roads are grey instead of yellow while Horizon traffic is on, so a road without traffic information no longer looks like a slow one.
-- Better search without a key: streets, house numbers, postcodes and businesses are now found from small search files the app fetches for the area you're in and the towns you type, such as "Oxford Street, London". Near a border both countries are searched, and in the USA and Canada towns in every state or province are found. Great Britain is ready, and other countries are being added. Places you've searched before can be found again with no signal
-- Smoother on head units: with the map zoomed far out while you drive, and when the route overview opens. Far out the view is a little flatter there, and the fly-through along a new route starts off (Settings > Fly along a new route turns it back on)
-- House numbers in search (no key, or offline): when a house isn't on the map, it's now placed from the numbers either side and marked "Approximate", and the right street comes before one of the same name in another town
-- Search forgives small slips (no key, or offline): "st marys", "sainsburys" and "airprt" now find what you meant, and hospitals, zoos and other well known places no longer show up in the wrong town
-- Fuel, chargers, parking, food and toilets: where the app has files for your country (Great Britain first, others being added), now found from the app's own files when there's no key, so they're quicker, no longer fail when OpenStreetMap's server is busy, and work with no signal where you've been before or have downloaded
-- Safer automatic map updates: a new offline map downloads by itself only once all of it is online and there's room for it. On a phone's hotspot the app asks first, so it doesn't use up your mobile data
-- England & Wales offline map: brought up to date (it was from October), and now rebuilt regularly like every other area. If you have it downloaded, the app offers the update
-- Tidier map themes: Faded, Grey, Arctic, Pastel, Neon, Forest and Sepia are gone, as they hardly changed the map or didn't look good. If you used one, you get the closest one that's left; Custom themes you made keep their colours. Each theme's picture now shows both its night and day look
-- Clearer pictures for choosing a car: Settings now shows each car type in 3D, in your colour
-- Low emission zones all over the world: the warning before you drive into a low emission, clean air or charging zone, and "Avoid Clean Air Zones and ULEZ", now work outside Britain too, with about 165 zones in Germany, France, Spain, Italy, the Netherlands and other countries. Zones only for lorries, buses or mopeds are left out
+- Deleting saved routes: every route in your Saved list now has an X to remove it (thanks to fjunakovic, #642)
+- Offline maps update more safely: a new one downloads by itself only once all of it is online and there's room for it, and on a phone's hotspot the app asks first. England & Wales has been brought up to date
+- Tidier map themes: Faded, Grey, Arctic, Pastel, Neon, Forest and Sepia are gone. If you used one, you get the closest one that's left. Custom themes you made keep their colours
+- What's new: after an update this card lists every change since your last version, with no signal needed. Tap a change to read all of it
+- More private: OpenStreetMap look-ups no longer use a server run by Mail.ru in Russia
 - Weather in the Google Play version: it now comes from MET Norway through our own server, so the weather service never sees your phone. The chance of rain is only shown in countries where MET Norway gives one
-- Lanes on the map: where a road gains or loses lanes, splits, joins or meets a roundabout, the lanes now run on smoothly instead of jumping sideways, and slip roads leave from the lanes that lead onto them
-- Lane guidance: the route line now runs down the middle of the right lane as it's drawn on the map and follows it through the junction, and the green light covers exactly the lanes you can use
+- More private on Google Play: the free version no longer contacts the Horizon key server when it starts
+- Clearer Horizon Maps Plus screen (Google Play version): it shows what Plus adds and what's always free, and the prices fit on screen in landscape
 
 ### Fixed
-- Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
-- Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward. The arrow now moves at the speed from the car's GPS, worked out straight away from the car's last two positions when the car sends none, instead of an old or missing reading from the car's speed sensor (thanks to SonicBjork, #530)
-- Car data: the switch for using the car's speed, battery level and position in Settings > Android Auto can now be switched off again; it could only be allowed before, never turned off. The page also says your car has to support car data (thanks to Penfold64, #666)
-- Clean air zone list: Settings now shows each zone's name once, instead of the same city over and over, and says it in your language (thanks to desko1973, #634)
-- Walking back to your car: the walk no longer says you've reached your car a minute after setting off when the walking route loops round and ends near where it started. It now ends only when you are really there (thanks to Penfold64, #683)
-- Route strip after a wrong turn: when the route is planned again (a wrong turn, or a faster route), the strip showing the whole route no longer jumps back to the start. The part you've already driven stays grey and the arrow carries on from where it was (thanks to yurividal, #638)
-- Electric cars, clearer battery figure: the battery figure on the trip card is now labelled "on arrival" instead of "battery", so it's clear it's the app's estimate for when you get there and not a live reading from your car
-- Car parks on the map: they now show close in, also while the map is tilted for driving. Only public ones: residents' and private car parks are left out, here and in the lists of parking nearby and near your destination.
-- Old answers coming back: clearing the search box, picking another destination, ending a route while it was rerouting or closing a nearby list no longer lets a slow, older answer pop up afterwards
-- Offline area downloads: a busy server is asked again instead of leaving part of a big area out, which could leave a broken map
-- Getting out of the search bar: closing the keyboard without typing anything now takes you back to the main screen instead of leaving just the search bar. The search bar also has a back arrow while you're in it, and the Back button or a touch on the map works too
-- Reports from other drivers: they now show up within about a minute or two instead of up to six or seven, they're on from the start on every device, a report made with no signal is sent once it's back, and removing your report takes it off other drivers' maps too
-- Moonlight, cloud and rain on the map: these settings now make a difference you can see. Moonlight lights up buildings and casts shadows, and dull weather softens the light
-- 3D settings on weaker devices: Shadows, Trees in parks, 3D landmarks and 3D street lamps now work when you turn them on
-- Settings that did nothing: Speed-limit sign size and the classic lane strip work on Android Auto again, and Route glow (it was called Route ribbon) shows whether it is really on
-- Give way and stop signs: they now show on top of the white turn arrow on your route instead of under it
-- Turn card colour: with Match road signs, the card turns the motorway colour on motorways again. The map also zooms by the kind of road you're on again, and your arrow keeps to the road better with no route set
-- Settings search: about 60 settings that it couldn't find now show up, and each result opens the right page
-- Route line in the right lane: before a junction the route line now runs through the lit-up lane, instead of beside it in another lane.
-- Distances and the arrow keep up: the arrow makes up for the moment it takes your position to arrive, so it's where you are rather than just behind, and turns and cameras count down with it and say Now when you reach them.
-- Lanes on motorways and dual carriageways: they now show straight away, with the usual number of lanes, and change to the exact lanes once those have loaded. Before, the road stayed plain yellow whenever the free lane servers were busy or down. Close in, these roads are grey by day instead of yellow.
-- Motorway lanes missing in places you'd been before: an old "nothing here" answer could hide a road's lanes for up to 30 days, and lanes could go missing after the map was redrawn.
-- Traffic lights and cameras on the right side: the 3D ones now stand on the right of the road in countries that drive on the right, and face you (thanks to desko1973, #684)
-- Closed lanes and exits: a closed lane, a closed slip road or a closure on the other side of a motorway no longer counts as your road being closed, so you are not sent off the motorway (thanks to andi73-t900, #704)
-- Nearest shop first: when a search only finds places far away, the app now looks again near you and puts those at the top (thanks to Jazz30-06, #709)
-- Car parks on small car screens: near the end of a trip, short Android Auto screens now show as many car parks as fit, instead of hiding them all (thanks to Dotancom, #618)
-- Speed limit change sign: the round sign on the route where the limit changes is back, also on routes that come without speed limits, such as offline ones. The limits ahead come from your downloaded area or OpenStreetMap. Settings > Alerts > Upcoming speed limits turns it on and off (thanks to SonicBjork, #702)
-- Route line in the right lane: the blue line now moves into the lane you need before a turn on every trip. It stayed in the middle of the road if you had turned round or changed direction shortly before
-- Road numbers on the route: badges such as A33, and road names, are no longer hidden under the green lane, the white turn arrow or the bend markings
-- Your location when you come back to the app: after a while in the background, the map finds where you are now instead of staying where you last had it open
-- Green lane before a turn: it's now the same width as the route line, and its glow stays much closer to its lane
-- 3D landmarks are back: hundreds of well-known buildings, such as the Palace of Westminster and the Shard, had gone missing from the map. An ordinary building now also stays in place until its landmark has downloaded, so there are no more empty plots
-- 3D landmarks switch: turning it off now removes the landmarks and their badges and brings the ordinary buildings back
-- Street lamps and 3D traffic lights switches: turning them off now takes them off the map straight away
-- Your arrow zoomed far out: it no longer stretches or shoots up into a tall beam
-- Crash while moving round the map: the app could close by itself while tidying its saved 3D buildings
-- Zoomed right out: your arrow no longer stretches into a tall beam or comes apart, and the world map no longer slides off the screen
-- Phones that once got warm no longer count as a weaker device for ever: they go back to full quality after two cool weeks
-- Moonlit roofs no longer glare: a high moon made roofs up to half as bright again as they should be; the moonlight still moves across the sky with the real moon
-- Sharp left and right turn arrows are clear again: the arrowhead no longer runs into its own stem, on the turn card, in notifications, on Android Auto and in the lane arrows; U-turn lanes now show a proper U-turn
+- Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward (thanks to SonicBjork, #530)
+- Android Auto cards: a place's card is no longer hidden behind the trip card, warnings are no longer squeezed on a narrow split screen, and short screens show as many car parks as fit (thanks to Dotancom, #618)
+- Car data: the switch for using the car's speed, battery level and position can be switched off again (thanks to Penfold64, #666)
+- Quickest route: with Prefer simpler routes and Prefer main roads both off, the quickest route is now always chosen first (thanks to fm4547379-create, #656)
+- Closed lanes and exits: a closed lane, slip road or opposite side of a motorway no longer counts as your road being closed, so you're not sent off the motorway (thanks to andi73-t900, #704)
+- Lane advice matches the lane picture: the text could name different lanes from the picture, and a lane about to end is no longer picked for an exit on the other side (thanks to Dixet, #714)
+- Speed limit change sign: the round sign where the limit changes is back, also on offline routes (thanks to SonicBjork, #702)
+- Traffic lights and cameras on the right side: they now stand on the right of the road in countries that drive on the right (thanks to desko1973, #684)
+- Clean air zone list: each zone shows once, in your language (thanks to desko1973, #634)
+- Nearest shop first: when a search only finds places far away, the app looks again near you (thanks to Jazz30-06, #709)
+- Route strip after a wrong turn: it no longer jumps back to the start when the route is planned again (thanks to yurividal, #638)
+- Walking back to your car: the walk no longer ends a minute after you set off (thanks to Penfold64, #683)
+- Reports from other drivers: they show up within a minute or two instead of up to seven, and a report made with no signal is sent once it's back
+- Your position: the arrow keeps to the road better with no route, and the map finds you again when you come back to the app after a while
+- Sharp left and right arrows, and U-turn lanes, are drawn clearly
 - Avoid tolls only in: choosing countries to avoid tolls in now works with online routes
-- Re-centre button: on a wide screen it no longer covers the end of your saved places
-- Arrival card: the speed and your saved places no longer show faintly through it
-- Trees and street lamps: a tree no longer stands in a street lamp or in another tree
-- Your arrow stays on the road with no route: it no longer drifts off when the map is zoomed out, and it follows bends smoothly instead of running straight on between GPS updates
-- Routes with no API key: asking for a route with no key and no downloaded area now opens the box to add your key, instead of only a short message.
-- "Offline" shown while connected: with no key, search results and routes from your downloaded area no longer say "offline" when you have a connection
-- Roads missing from the map with a weak signal: when the unit was connected but the signal was too poor to load the map, small roads could be missing even in an area you had downloaded. The map now uses your downloaded area for any piece that does not arrive, and goes back to the online map by itself
-- No road signs in the sky: with the map tilted right back, signs for roads far beyond the horizon no longer hang in the sky
-- Lane advice matches the lane picture: with lanes to use on both sides of the road, the text could say "Use the left three lanes" when the picture showed something else; a lane that is about to end is no longer picked for an exit on the other side (thanks to Dixet, #714)
-- Quickest route: with Prefer simpler routes and Prefer main roads both off, the quickest route is now always the one chosen first (thanks to fm4547379-create, #656)
-- Routes from offline maps: a newly made offline map no longer stops every route with "Route failed: ValhallaError", and when a route can't be planned the message is now in plain words
+- Smaller fixes: slow, older search answers no longer pop up after you've moved on, closing the keyboard takes you back to the map, busy servers no longer leave gaps in a downloaded area, and messages are clearer when a route can't be planned
 
 ## 1.0.1202 — 7 Dec 2026
 
