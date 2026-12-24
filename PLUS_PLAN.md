@@ -1,19 +1,34 @@
 # Horizon Maps Plus: the plan without TomTom
 
 Agreed with the owner on 23 December 2026: build ideas 1, 3, 4, 7 and 8 below. **Rule: nothing that's free today moves behind Plus.**
-Plus keeps its TomTom features until our own replacements have proved themselves. The GitHub version is separate and stays as it is.
+TomTom is being removed from the Google Play version. The GitHub version has no Plus, and keeps its box for your own API key.
 
-## The split (suggested, the owner hasn't settled it yet)
+## The split (agreed with the owner on 24 December 2026)
 
 | | Free | Plus |
 |---|---|---|
-| 3D map, landmarks, lanes, cameras, Android Auto | Yes | Yes |
+| 3D map, landmarks, lanes | Yes | Yes |
+| Directions and voice, speed cameras, limits | Yes | Yes |
+| Android Auto | Yes | Yes |
 | Our own search | Yes | Yes |
-| Routes from a downloaded area | Yes | Yes |
-| Offline maps that update themselves (already in the app) | Yes | Yes |
+| Offline maps that update themselves, and routes from a downloaded area | Yes | Yes |
+| Shared road reports | Yes | Yes |
+| Satellite view (EOX 2016 photos) | Yes | Yes |
 | Routes without downloading an area first | No | Yes |
-| Horizon live traffic | No | Yes |
-| Live chargers, live trip sharing, commute alerts, extra looks | No | Yes |
+| Live chargers | No | Yes |
+| Live trip sharing | No | Yes |
+| 8 extra 3D cars and 6 extra themes | No | Yes |
+| Horizon live traffic, better arrival times and faster routes | No | Yes, once proven, and only where it works |
+| Commute alerts | No | Yes, once traffic is proven |
+
+### To make the app match the split (Google Play version)
+
+- [ ] New Plus screen, setup page and Settings banner that say this (mockup first)
+- [ ] Routes from our own road files for Plus (`RoadPieces.kt`, `base`: off in the Play version today)
+- [ ] Satellite for everyone, from EOX (hidden without Plus today)
+- [ ] Live chargers and trip sharing: follow Plus already. The extra cars and themes do too, once Plus is switched on
+- [ ] TomTom out of the Play version and the key server (ask the owner before removing it)
+- [ ] The key server then only has to check the subscription
 
 ## What gets built
 
