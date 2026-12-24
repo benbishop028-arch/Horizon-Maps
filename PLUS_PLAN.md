@@ -55,6 +55,7 @@ Not chosen: phone and head unit in sync, best time to leave, mileage report.
 
 - [ ] Don't switch the 2016 satellite address for a newer year: the licence is different.
 - [ ] **Before Plus goes on sale:** in the Play version, move the weather to MET Norway, through our server with a cache.
+- [ ] Fuel prices in Portugal: check that the government's price service (DGEG) may be used in a paid app. One source says its prices can't be reused commercially
 - [ ] Before Plus goes on sale: replace or remove the rain radar in the Play version. EUMETNET's OPERA radar (Europe, CC BY 4.0) may do; how to get
       access isn't clear yet. Rain on the map comes from the weather, so it isn't affected.
 - [ ] Hill heights for electric cars need another source too.
