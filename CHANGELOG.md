@@ -24,8 +24,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Stops on the progress bar: your stops show on the trip's progress bar as numbered orange discs, the same as on the map
 - Share your trip live: on a route, open More and tap Share trip to send someone a link. They can watch where you are and when you'll arrive in any web browser, with no app or account. On a head unit, scan the code with your phone. It shows only the town you're going to, stops when you arrive, and only your latest position is ever kept
 - Live chargers: the charger lists show how many are free right now, such as "3 of 6 free", with no API key needed. It covers most public networks in the Netherlands, France and Finland, and MFG EV Power (including Morrisons) and Clenergy EV in Great Britain. Chargers that weren't in the app before are added to the lists too. More countries and networks to follow
-- New 3D cars: eight more to choose from for your place on the map, in any colour: a supercar, a convertible, a city car, an off-roader, a camper van, a taxi, a lorry and a racing car. The pictures for choosing a car now show it in 3D
-- New map themes: Black & Gold, Synthwave, Blueprint, Cherry Blossom, Carbon & Ice and Aurora, each with a night and a day look and its own route line colour. Pick one in Settings › Map look
 
 ### Improved
 - Your own TomTom key does more: online routes, the most accurate address search, live traffic and sharp satellite now all come from your free TomTom key. Without one, routes come from your downloaded area and search uses OpenStreetMap. Areas saved with "Mapbox map with no signal" are deleted to free space
@@ -104,6 +102,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Safer automatic map updates: a new offline map downloads by itself only once all of it is online and there's room for it. On a phone's hotspot the app asks first, so it doesn't use up your mobile data
 - England & Wales offline map: brought up to date (it was from October), and now rebuilt regularly like every other area. If you have it downloaded, the app offers the update
 - Tidier map themes: Faded, Grey, Arctic, Pastel, Neon, Forest and Sepia are gone, as they hardly changed the map or didn't look good. If you used one, you get the closest one that's left; Custom themes you made keep their colours. Each theme's picture now shows both its night and day look
+- Clearer pictures for choosing a car: Settings now shows each car type in 3D, in your colour
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card

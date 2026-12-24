@@ -44,23 +44,26 @@ object MapThemes {
     private val gone = mapOf("mapbox" to "horizon", "moonlight" to "horizon", "faded" to "horizon", "grey" to "mono", "arctic" to "horizon", "pastel" to "horizon",
         "neon" to "twilight", "forest" to "horizon", "sepia" to "ember")
 
-    /** Part of Plus on Google Play (everywhere else they are simply there). */
+    /** Only on Google Play, with Plus ([Plus.looks]). */
     fun needsPlus(id: String) = id in looks || id in newCars
 
-    /** The theme to show for the one kept in the settings ([free]: Google Play without Plus). */
-    fun theme(kept: String, free: Boolean = Plus.free): String {
+    /** The choices to show: the extra ones too where Plus can be bought (with a Plus tag until it is). */
+    fun offered(ids: List<String>, plus: Boolean = Plus.offered): List<String> = if (plus) ids else ids.filter { !needsPlus(it) }
+
+    /** The theme to show for the one kept in the settings ([free]: without the extra ones). */
+    fun theme(kept: String, free: Boolean = !Plus.looks): String {
         val t = gone[kept] ?: kept
         return if (t !in ids || (free && needsPlus(t))) "horizon" else t
     }
     fun theme(prefs: Prefs): String = theme(prefs.s(PreferenceKeys.MAP_COLOURS, "horizon"))
 
     /** The theme a Custom one starts from. (One made from a theme that has since gone keeps that theme's colours: it's yours.) */
-    fun customBase(kept: String, free: Boolean = Plus.free): String =
+    fun customBase(kept: String, free: Boolean = !Plus.looks): String =
         if (kept == "custom" || kept.isBlank() || kept == "mapbox" || (free && needsPlus(kept))) "horizon" else kept
     fun customBase(prefs: Prefs): String = customBase(prefs.s(PreferenceKeys.CUSTOM_BASE, "horizon"))
 
     /** The car to show for the one kept in the settings. */
-    fun car(kept: String, free: Boolean = Plus.free): String = if (kept !in cars || (free && needsPlus(kept))) "saloon" else kept
+    fun car(kept: String, free: Boolean = !Plus.looks): String = if (kept !in cars || (free && needsPlus(kept))) "saloon" else kept
     fun car(prefs: Prefs): String = car(prefs.s(PreferenceKeys.CAR_MODEL, "saloon"))
 
     /** Theme [id]'s own colours, with your Custom colours [own] (by part, see [CustomLook.parts]) on top; null for a theme without its own. */

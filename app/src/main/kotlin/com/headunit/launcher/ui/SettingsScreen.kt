@@ -2115,10 +2115,10 @@ private fun MapColoursPicker(value: String, tint: String, strength: Int, onPick:
     SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(L.t("Colours"), L.t("Each theme at night (left) and by day (right)"))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (id in com.headunit.launcher.MapThemes.ids) {
+            for (id in com.headunit.launcher.MapThemes.offered(com.headunit.launcher.MapThemes.ids)) {
                 val name = names[id] ?: id
                 val sel = id == value
-                val locked = com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(id)
+                val locked = !com.headunit.launcher.Plus.looks && com.headunit.launcher.MapThemes.needsPlus(id)
                 val sides = remember(id, tint, strength) {
                     listOf(true, false).map { night -> (if (id == "custom") (if (night) listOf("#26304C", "#2F6FB0", "#3F7A5A", "#8A93AE", "#E0A84A", "#2A7BE4") else listOf("#F3EEE6", "#8CC4F0", "#A8DC9C", "#B0A8C8", "#F0C070", "#2A7BE4"))
                         else com.headunit.launcher.MapThemes.swatch(id, night, tint, strength)).map { Color(android.graphics.Color.parseColor(it)) } }
@@ -2177,7 +2177,7 @@ private fun CarPicker(prefs: Prefs, engine: com.headunit.launcher.NavEngine) {
         "supercar" to L.t("Supercar"), "roadster" to L.t("Convertible"), "city" to L.t("City car"), "offroad" to L.t("Off-roader"), "camper" to L.t("Camper van"), "taxi" to L.t("Taxi"), "lorry" to L.t("Lorry"), "racer" to L.t("Racing car"))
     val pics = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
     LaunchedEffect(colour) {
-        for (id in listOf(cur) + (com.headunit.launcher.MapThemes.cars - cur)) {
+        for (id in listOf(cur) + (com.headunit.launcher.MapThemes.offered(com.headunit.launcher.MapThemes.cars) - cur)) {
             val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { try { engine.map.carPreview(id, colour)?.asImageBitmap() } catch (e: Throwable) { null } }
             if (b != null) pics[id] = b
         }
@@ -2185,10 +2185,10 @@ private fun CarPicker(prefs: Prefs, engine: com.headunit.launcher.NavEngine) {
     SItem(L.t("Car type"), names[cur])
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (id in com.headunit.launcher.MapThemes.cars) {
+        for (id in com.headunit.launcher.MapThemes.offered(com.headunit.launcher.MapThemes.cars)) {
             val name = names[id] ?: id
             val sel = id == cur
-            val locked = com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(id)
+            val locked = !com.headunit.launcher.Plus.looks && com.headunit.launcher.MapThemes.needsPlus(id)
             Box(Modifier.width(96.dp).clip(RoundedCornerShape(16.dp)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)
                 .border(if (sel) 2.dp else 0.dp, if (sel) c.accent else Color.Transparent, RoundedCornerShape(16.dp))
                 .clickable { if (locked) plusAsk = true else prefs.put(PreferenceKeys.CAR_MODEL, id) }.padding(vertical = 6.dp)) {

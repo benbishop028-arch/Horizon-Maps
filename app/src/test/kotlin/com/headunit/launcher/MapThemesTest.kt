@@ -32,6 +32,10 @@ class MapThemesTest {
 
     @Test fun onGooglePlayTheNewOnesNeedPlusAndTheOldOnesDont() {
         assertEquals(6, own.size); assertEquals(8, MapThemes.newCars.size)
+        // (this is the GitHub edition: it doesn't show them, and one kept from a test build becomes the usual one)
+        assertEquals(MapThemes.ids - own.toSet(), MapThemes.offered(MapThemes.ids)); assertEquals(MapThemes.cars.take(7), MapThemes.offered(MapThemes.cars))
+        assertEquals("horizon", MapThemes.theme("gold")); assertEquals("saloon", MapThemes.car("supercar")); assertEquals("horizon", MapThemes.customBase("synth"))
+        assertEquals(MapThemes.ids, MapThemes.offered(MapThemes.ids, true))
         for (t in own) { assertEquals("horizon", MapThemes.theme(t, true)); assertEquals("horizon", MapThemes.customBase(t, true)) }
         for (t in MapThemes.ids - own.toSet()) assertEquals(t, MapThemes.theme(t, true))
         for (c in MapThemes.cars) assertEquals(if (c in MapThemes.newCars) "saloon" else c, MapThemes.car(c, true))

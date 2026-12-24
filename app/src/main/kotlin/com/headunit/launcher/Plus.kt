@@ -9,7 +9,8 @@ import org.json.JSONObject
 /**
  * Horizon Maps Plus (the Google Play edition only). What is free and what Plus adds is in PLUS_PLAN.md: Plus has routes with nothing
  * downloaded, live chargers, live trip sharing and the extra cars and themes. (Until TomTom is taken out of the Play edition, Plus also
- * gets its routes, search and traffic through the key server.) The GitHub edition has it all, with your own keys where one is needed.
+ * gets its routes, search and traffic through the key server.) The GitHub edition has all but the extra cars and themes, with your
+ * own keys where one is needed.
  *
  * Switched on only once the key server's address is in the build (BuildConfig.KEY_SERVER): until then the Play edition works
  * exactly as before, so the subscription can be set up without anything changing for testers.
@@ -33,6 +34,9 @@ object Plus {
 
     /** True on the Play edition without Plus: the OpenStreetMap version. */
     val free: Boolean get() = offered && !active
+
+    /** The extra cars and map themes: only on Google Play, with Plus. (Without Plus they show there with a Plus tag; nowhere else at all.) */
+    val looks: Boolean get() = offered && active
 
     private const val PREF_ACTIVE = "plusactive"
     private const val PREF_TOKEN = "plustoken"

@@ -97,7 +97,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((id, label) in listOf("horizon" to L.t("Horizon"), "twilight" to L.t("Twilight"), "mono" to L.t("Mono"), "ember" to L.t("Ember"), "contrast" to L.t("High Contrast"),
                 "gold" to L.t("Black & Gold"), "synth" to L.t("Synthwave"), "blueprint" to L.t("Blueprint"), "blossom" to L.t("Cherry Blossom"), "carbon" to L.t("Carbon & Ice"), "aurora" to L.t("Aurora"))
-                .filter { !(com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(it.first)) }) {
+                .filter { com.headunit.launcher.Plus.looks || !com.headunit.launcher.MapThemes.needsPlus(it.first) }) {
                 val sel = base == id
                 Box(
                     Modifier.clip(RoundedCornerShape(15.dp)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)
