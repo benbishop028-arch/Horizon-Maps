@@ -30,7 +30,7 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 
 ### 🧭 Navigation
 - Routes with live traffic when you add your own free API key. Without a key you still get routes from your downloaded maps, and search
-- Closures, roadworks and queues in England, the Netherlands, France, Finland, Luxembourg, New Zealand, Western Australia, British Columbia, Quebec and 17 US states, with no key
+- Closures, roadworks and queues in England, the Netherlands, France, Finland, Luxembourg, New Zealand, Western Australia, British Columbia, Quebec, Toronto and 22 US states, with no key
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
 - Lane guidance on the turn card and on the map: the route line moves into the lane you need and turns green there
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings

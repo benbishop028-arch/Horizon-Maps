@@ -54,7 +54,7 @@ chargers. `incidents/countries.json` lists the countries, so a new one needs no 
 
 | Finland: Digitraffic (`abroad.js`) | Roadworks, closures, crashes and warnings, with their lines. CC BY 4.0 |
 | Netherlands: NDW, and Luxembourg: CITA (`abroad.js`) | Closures, roadworks, crashes and breakdowns on motorways, every 3 minutes. A closed carriageway whose traffic is moved over is given as roadworks |
-| US states, British Columbia, Quebec, New Zealand, Western Australia (`world.js`) | Mostly roadworks and closures, every 9 minutes. The credits are in `LANDS` in `roads.js` |
+| US states, British Columbia, Quebec, Toronto, New Zealand, Western Australia (`world.js`) | Mostly roadworks and closures, every 9 minutes. California (Caltrans and the Highway Patrol) every 3, with crashes. Illinois every 3. The credits are in `LANDS` in `roads.js` |
 | France: Bison Futé (`abroad.js`) | The same for the state's roads, with only the two ends of each stretch: the app finds the road between them. Licence Ouverte 2.0 |
 
 - One country is made each minute: `gb.bin`, `fi.bin`, `fr.bin`. To add one, write a reader in `abroad.js` and add it to `LANDS` in `roads.js`.

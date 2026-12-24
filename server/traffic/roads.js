@@ -234,6 +234,9 @@ export const LANDS = [
   { id: "caqc", box: [-79.8, 44.9, -57.0, 62.7], credit: "Quebec: Ministère des Transports et de la Mobilité durable, through Données Québec, CC BY 4.0." },
   { id: "nz", box: [166.2, -47.5, 178.8, -34.2], credit: "New Zealand: NZ Transport Agency Waka Kotahi." },
   { id: "auwa", box: [112.8, -35.3, 129.1, -13.5], credit: "Western Australia: Main Roads Western Australia, CC BY." },
+  { id: "catr", box: [-79.7, 43.5, -79.1, 43.9], credit: "Toronto: City of Toronto. Contains information licensed under the Open Government Licence – Toronto." },
+  { id: "usil", box: [-91.6, 36.9, -87.0, 42.6], credit: "Illinois: Illinois Department of Transportation." },
+  { id: "usca", box: [-124.6, 32.4, -114.0, 42.1], credit: "California: Caltrans and the California Highway Patrol." },
   ...STATES.map(({ id, box, name }) => ({ id, box, credit: `${name}: the state's or county's open work zone feed (WZDx), through the US Department of Transportation.` })),
 ];
 const publish = async (env, id, list, now) => env.FILES.put(`incidents/${id}.bin`, await file(list, now), { httpMetadata: { contentType: "application/octet-stream", cacheControl: "public, max-age=60" } });

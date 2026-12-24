@@ -17,8 +17,9 @@ internal object RoadEvents {
         "Contains public sector information licensed under the Open Government Licence v3.0. Roads © OpenStreetMap contributors (ODbL).\n" +
         "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0.\nFrance: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0.\n" +
         "Netherlands: NDW, open data.\nLuxembourg: CITA, CC0.\nNew Zealand: NZ Transport Agency Waka Kotahi.\nWestern Australia: Main Roads Western Australia, CC BY.\n" +
-        "British Columbia: DriveBC. Contains information licensed under the Open Government Licence – British Columbia.\nQuebec: Ministère des Transports et de la Mobilité durable, CC BY 4.0.\n" +
-        "United States: the states' open work zone feeds (WZDx), through the US Department of Transportation: Arizona, Florida, Idaho, Indiana, Iowa, Kentucky, Maine, Maryland, Minnesota, Mississippi, Missouri, New Hampshire, North Dakota, South Dakota, Vermont, Washington and Wisconsin.\n" +
+        "British Columbia: DriveBC. Contains information licensed under the Open Government Licence – British Columbia.\nQuebec: Ministère des Transports et de la Mobilité durable, CC BY 4.0.\nToronto: City of Toronto. Contains information licensed under the Open Government Licence – Toronto.\n" +
+        "California: Caltrans and the California Highway Patrol.\nIllinois: Illinois Department of Transportation.\n" +
+        "United States: the states' open work zone feeds (WZDx), through the US Department of Transportation: Arizona, Florida, Georgia, Idaho, Indiana, Iowa, Kansas, Kentucky, Maine, Maryland, Minnesota, Mississippi, Missouri, New Hampshire, North Dakota, Oklahoma, South Dakota, Vermont, Washington and Wisconsin.\n" +
         "The data has been put in a shorter form."
     const val ID = "hz-"
     private const val HEADER = 16384

@@ -40,6 +40,12 @@ export function paired(list) {
 
 // ---------------- the United States: WZDx, one format for every state
 
+/** What the words of an entry say is shut, when the entry itself doesn't: "lane", "aside" (only the hard shoulder, a slip road or a turning lane) or "". */
+export function shutWords(text) {
+  const parts = text.split(/[.;]\s/).filter(s => /\bclosed\b/i.test(s)); if (!parts.length) return "";
+  const main = parts.filter(s => !/\b(shoulder|ramps?|merging|turning|hov)\b/i.test(s)); if (!main.length) return "aside";
+  return main.some(s => /\blanes?\b|\b\d of \d\b/i.test(s)) ? "lane" : "";
+}
 const IMPACT = { "all-lanes-closed": "roadClosed", "some-lanes-closed": "laneClosed", "some-lanes-closed-merge-left": "laneClosed", "some-lanes-closed-merge-right": "laneClosed" };
 export function wzdx(j, now) {
   if (!Array.isArray(j.features)) throw new Error("no list");
@@ -52,7 +58,8 @@ export function wzdx(j, now) {
     const names = c.road_names || [], text = String(c.description || c.name || "");
     // (slip roads, rest areas and shoulders aren't for a car going past)
     if (/\b(ramp|rp|weigh station|rest area)\b/i.test(names.join(" ") + " " + text.slice(0, 40)) || (p.lanes || []).some(l => l.status === "closed") && (p.lanes || []).every(l => l.status !== "closed" || /shoulder/.test(l.type || ""))) continue;
-    let kind = IMPACT[p.vehicle_impact] || "roadWorks";
+    const said = !p.vehicle_impact || p.vehicle_impact === "unknown" ? shutWords(text) : ""; if (said === "aside") continue;
+    let kind = IMPACT[p.vehicle_impact] || (said === "lane" && !HOURS.test(text) ? "laneClosed" : "roadWorks");
     if (kind === "roadClosed") kind = PAST.test(text) ? "roadWorks" : HOURS.test(text) ? "mayBeShut" : kind;
     const way = /both directions|both gates|for the (winter|season)/i.test(text) ? -1 : COMPASS[c.direction] ?? -1, road = String(names[0] || "").slice(0, 40);
     for (const l of g.type === "MultiLineString" ? joined(g.coordinates.map(flat)) : [flat(g.type === "Point" ? [g.coordinates] : g.coordinates)]) if (l.length > 1) out.push(entry(kind, to, l, road, way, now));
@@ -122,6 +129,87 @@ export function westAustralia({ closures, incidents, works }, now) {
   for (const f of works.features) {
     const p = f.properties, from = at(p.DateStarte), to = at(p.EstimatedC); if (from > now || (to && to <= now) || /mining/i.test(p.Descriptio || "")) continue;
     for (const l of lines(f.geometry)) out.push(entry("roadWorks", to, l, road(p), -1, now));
+  }
+  return paired(out);
+}
+
+// ---------------- California: Caltrans' lane closures and the Highway Patrol's incidents
+
+/** The rows of a comma-separated file, by the names in its first line. */
+export function table(text) {
+  const rows = []; let head = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) continue;
+    const c = line.includes('"') ? [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map(m => m[1] !== undefined ? m[1].replace(/""/g, '"') : m[2]) : line.split(",");
+    if (!head) head = c; else if (c.length === head.length) rows.push(Object.fromEntries(head.map((h, i) => [h, c[i]])));
+  }
+  return rows;
+}
+/** Only what the crew has reported as set up and not yet as picked up: most of what is planned never happens at the planned time. */
+export function caltrans(rows, now) {
+  const out = [];
+  for (const r of rows) {
+    if (r.isCode1097 !== "true" || r.isCode1098 === "true" || r.isCode1022 === "true" || !/^(Mainline|Conventional Hwy|Expressway|Freeway|Surface Street)$/i.test(r.facility) || /rest area/i.test(r.typeOfWork)) continue;
+    const at = [r.beginLatitude, r.beginLongitude, r.endLatitude, r.endLongitude].map(Number), to = +r.closureEndEpoch; if (!at[0] || !at[1] || (to && to <= now)) continue;
+    const full = /^full$/i.test(r.typeOfClosure), lanes = String(r.lanesClosed || "").split(",").map(s => s.trim()), lane = lanes.some(s => /^(\d+|all)$/i.test(s));
+    // (only the hard shoulder)
+    if (!full && !lane && /^lane$/i.test(r.typeOfClosure)) continue;
+    const p = at.map(v => Math.round(v * 1e5)), line = p[2] && p[3] && (p[2] !== p[0] || p[3] !== p[1]) ? p : p.slice(0, 2);
+    const x = entry(full ? "roadClosed" : /^lane$/i.test(r.typeOfClosure) ? "laneClosed" : "roadWorks", to, line, r.beginRoute, COMPASS[String(r.travelFlowDirection).trim().toLowerCase() + "bound"] ?? -1, now);
+    if (x) { x[5] = Math.min(120, parseInt(r.estimatedDelay) || 0) * 60; out.push(x); }
+  }
+  return paired(out);
+}
+export function patrol(xml, now) {
+  if (!/<State\b/.test(xml)) throw new Error("no list");
+  const out = [];
+  for (const m of xml.matchAll(/<Log ID.*?<\/Log>/gs)) {
+    const is = n => (m[0].match(new RegExp(`<${n}>"?([^"<]*)`)) || [])[1] || "", type = is("LogType"), at = is("LATLON").split(":").map(Number);
+    if (!(at[0] > 3e7 && at[1] > 1e8)) continue;
+    // (its clock is California's own; a crash still listed after six hours has been forgotten)
+    const kind = /^(1179|1180|1181|1182|1183|1144)\b/.test(type) ? "accident" : /^CLOSURE/i.test(type) ? "mayBeShut" : /^1125/.test(type) ? "danger" : null, t = Date.parse(is("LogTime").replace(/\s+/g, " ").replace(/(\d)([AP]M)/, "$1 $2") + " UTC") / 1000 + 8 * HOUR;
+    if (!kind || !t || now - t > (kind === "mayBeShut" ? 7 * DAY : 6 * HOUR)) continue;
+    out.push(entry(kind, now + HOUR, [Math.round(at[0] / 10), -Math.round(at[1] / 10)], (is("Location").match(/\b(?:I|US|SR)-?\d+/i) || [""])[0].toUpperCase(), -1, now));
+  }
+  return out;
+}
+
+// ---------------- Toronto: the city's road restrictions
+
+export function toronto(j, now) {
+  if (!Array.isArray(j.Closure)) throw new Error("no list");
+  const out = [];
+  for (const e of j.Closure) {
+    // (currImpact is "None" outside the hours it is really there)
+    const from = e.startTime / 1000, to = e.endTime / 1000; if (+e.expired || !from || from > now || (to && to <= now) || !e.currImpact || e.currImpact === "None") continue;
+    const line = [...String(e.geoPolyline || "").matchAll(/\[(-?[\d.]+),\s*(-?[\d.]+)\]/g)].map(m => [+m[1], +m[2]]); if (!line.length) continue;
+    const both = e.directionsAffected === "BOTH_DIRECTIONS", shut = e.type === "ROAD_CLOSED";
+    // (a big street "closed" for a few metres, or for staging, is mostly one lane of it)
+    const l = flat(line), sure = both && e.workPeriod === "Continuous" && (!/arterial|expressway|collector/i.test(e.roadClass || "") || e.currImpact === "High" && length(l) > 150 && !/staging|lane (closed|occupied)/i.test(e.description || ""));
+    const x = entry(shut ? sure ? "roadClosed" : "mayBeShut" : /hazard/i.test(e.type) ? "danger" : /accident|collision/i.test(e.type) ? "accident" : "roadWorks", to, l, String(e.road || "").slice(0, 40), -1, now);
+    if (x) { x[4] = both ? 1 : 0; if (/^local/i.test(e.roadClass || "")) x[6] = 1; out.push(x); }
+  }
+  return out;
+}
+
+// ---------------- Illinois: the state's closures, roadworks and crashes
+
+export function illinois({ shut, works, points, lines }, now) {
+  if (![shut, works, points, lines].every(j => Array.isArray(j.features))) throw new Error("no list");
+  const out = [], parts = g => !g || !g.coordinates ? [] : g.type === "MultiLineString" ? joined(g.coordinates.map(flat)) : [flat(g.type === "Point" ? [g.coordinates] : g.coordinates)];
+  const had = new Set(), seen = new Set(), WAYS = { nb: 0, eb: 90, sb: 180, wb: 270 }, name = c => { const m = c.match(/^([IUS])0*(\d+)/); return m ? { I: "I-", U: "US ", S: "IL " }[m[1]] + m[2] : ""; };
+  for (const [list, sure] of [[shut, true], [works, false]]) for (const f of list.features) {
+    const p = f.properties, text = String(p.SuggestionToMotorist || p.Comments || ""), from = p.StartDate / 1000, to = p.EndDate / 1000; if (!from || from > now || (to && to <= now) || /ramp/i.test((p.ConstructionType || "") + text)) continue;
+    // ("Bridge Closed" is also said of a motorway with "expect delays"; and "11-06 MAX WIDTH" alone is for lorries)
+    const what = text.split("-----").pop(), closed = /closed/i.test(what); if (!closed && !sure && !/delay|road ?work|improvement|lane/i.test(what)) continue;
+    const one = text.match(/\b([NESW]B)[ -]ONLY\b/i) || [], road = name(text), big = /^I-/.test(road), kind = !closed || big && !sure ? "roadWorks" : sure && !big ? "roadClosed" : "mayBeShut";
+    // (the closures are in the roadworks list as well)
+    for (const l of parts(f.geometry)) if (sure ? had.add(l.join()) : !had.has(l.join())) out.push(entry(kind, to, l, road, WAYS[(one[1] || "").toLowerCase()] ?? -1, now));
+  }
+  for (const f of [...lines.features, ...points.features]) {
+    const p = f.properties, from = p.StartDate / 1000, to = p.EndDate / 1000; if (/historic/i.test(p.Status || "") || seen.has(p.id) || !from || from > now || now - from > DAY || (to && to <= now) || /\bramp\b/i.test(p.Location || "")) continue;
+    seen.add(p.id); const m = String(p.Location || "").match(/\b([NESW]B)\b\s+((?:I|US|IL)-\d+)?/) || [];
+    for (const l of parts(f.geometry)) out.push(entry(/crash/i.test(p.Description || "") ? "accident" : p.FullClosure === "True" ? "mayBeShut" : "danger", to || now + 2 * HOUR, l, m[2] || "", WAYS[(m[1] || "").toLowerCase()] ?? -1, now));
   }
   return paired(out);
 }

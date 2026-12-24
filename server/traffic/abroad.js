@@ -3,7 +3,7 @@
 // To add a country: a reader here and an entry in ABROAD, and nothing in the app.
 import { joined, simpler, length } from "./roads.js";
 import { STATES } from "./states.js";
-import { wzdx, columbia, quebec, newZealand, westAustralia } from "./world.js";
+import { wzdx, columbia, quebec, newZealand, westAustralia, caltrans, patrol, table, toronto, illinois } from "./world.js";
 
 const HOUR = 3600, DAY = 86400;
 const secs = s => Math.floor(Date.parse(String(s || "")) / 1000) || 0;
@@ -122,6 +122,21 @@ const FINLAND = "https://tie.digitraffic.fi/api/traffic-message/v1/messages?inac
 
 const json = async (get, url) => JSON.parse(await read(get, url));
 const MAIN = "https://services2.arcgis.com/cHGEnmsJ165IBJRM/arcgis/rest/services/WebEoc_", ALL = "/query?where=1%3D1&outFields=*&outSR=4326&geometryPrecision=5&f=geojson";
+/** A state's feed whose address is looked up in the US Department of Transportation's list first. */
+async function listed(get, name) {
+  const url = ((await json(get, "https://data.transportation.gov/resource/69qe-yiui.json?feedname=" + name))[0] || {}).url; if (!url || !/^https:/.test(url.url || "")) throw new Error("not in the list");
+  return json(get, url.url);
+}
+/** All twelve districts (one or two may not answer) and the Highway Patrol. */
+async function california(get, now) {
+  const out = [], got = await Promise.allSettled([read(get, "https://media.chp.ca.gov/sa_xml/sa.xml").then(x => patrol(x, now)),
+    ...Array.from({ length: 12 }, (_, i) => read(get, `https://cwwp2.dot.ca.gov/data/d${i + 1}/lcs/lcsStatusD${String(i + 1).padStart(2, "0")}.csv`).then(t => { const rows = table(t); if (rows.length && !("isCode1097" in rows[0])) throw new Error("not readable"); return caltrans(rows, now); }))]);
+  const bad = got.filter(g => g.status === "rejected"); if (bad.length > 3) throw bad[0].reason;
+  for (const g of got) if (g.status === "fulfilled") out.push(...g.value);
+  return out;
+}
+// (not its "Illinois_Roadway_Incidents": that one looks like a company's data, not the state's own)
+const IDOT = "https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/";
 async function driveBC(get) {
   const l = []; for (let i = 0; i < 6; i++) { const p = (await json(get, `https://api.open511.gov.bc.ca/events?status=ACTIVE&format=json&limit=500&offset=${i * 500}`)).events; l.push(...p); if (p.length < 500) break; }
   return l;
@@ -138,7 +153,13 @@ export const ABROAD = {
   caqc: { turn: 1, every: 9, read: async (now, get) => quebec(await json(get, "https://ws.mapserver.transports.gouv.qc.ca/swtq?service=wfs&version=2.0.0&request=getfeature&typename=ms:chantiers_mtmdet&outfile=Chantiers&srsname=EPSG:4326&outputformat=geojson"), now) },
   nz: { turn: 2, every: 9, read: async (now, get) => newZealand(await json(get, "https://trafficnz.info/service/traffic/rest/4/events/all/10"), now) },
   auwa: { turn: 3, every: 9, read: async (now, get) => westAustralia({ closures: await json(get, MAIN + "RoadClosures/FeatureServer/4" + ALL), incidents: await json(get, MAIN + "RoadIncidents/FeatureServer/1" + ALL), works: await json(get, MAIN + "Roadworks/FeatureServer/2" + ALL) }, now) },
-  ...Object.fromEntries(STATES.map((s, i) => [s.id, { turn: (i + 4) % 9, every: 9, read: async (now, get) => wzdx(await json(get, s.url), now) }])),
+  catr: { turn: 5, every: 9, read: async (now, get) => toronto(await json(get, "https://secure.toronto.ca/opendata/cart/road_restrictions/v3?format=json"), now) },
+  // (crashes too, so as often as the first ones)
+  usil: { turn: 0, read: async (now, get) => { const at = (name, where) => json(get, `${IDOT}${name}/query?where=${encodeURIComponent(where)}&outFields=*&outSR=4326&geometryPrecision=5&f=geojson`), live = "Status<>'Historic'";
+    const [shut, works, points, lines] = await Promise.all([at("ClosureIncidentExtents/FeatureServer/0", "1=1"), at("Road_Construction_Public/FeatureServer/2", "1=1"), at("TravelMidwest_UnplannedEvents/FeatureServer/0", live), at("TravelMidwest_UnplannedEvents/FeatureServer/1", live)]);
+    return illinois({ shut, works, points, lines }, now); } },
+  usca: { turn: 1, read: async (now, get) => california(get, now) },
+  ...Object.fromEntries(STATES.map((s, i) => [s.id, { turn: (i + 4) % 9, every: 9, read: async (now, get) => wzdx(await (s.feed ? listed(get, s.feed) : json(get, s.url)), now) }])),
 };
 /** Those to read in this minute. */
 export const due = minute => Object.entries(ABROAD).filter(([, l]) => minute % (l.every || 3) === l.turn);
