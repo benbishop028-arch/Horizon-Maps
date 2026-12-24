@@ -1935,6 +1935,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             appendLine("Unit: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), screen ${dm.widthPixels}x${dm.heightPixels}")
             appendLine("Country: ${detectedCountry.ifBlank { "unknown" }} · map: ${prefs.mapSource()} · API key: ${if (hasKey) "yes" else "no"} · routes from: ${provider.ifBlank { "offline" }} · online: ${if (online()) "yes" else "no"}")
             appendLine("Offline area: ${installedPackId() ?: "none"}")
+            if (OfflineRouter.lastError.isNotEmpty()) appendLine("Offline route failed: ${OfflineRouter.lastError}")
             appendLine(SharedReportSync.status() + " · showing: ${if (sharedShowOn()) "yes" else "no"} · sharing: ${prefs.s(PreferenceKeys.SHARED_SEND, "not asked")}")
             TomTomRest.lastIncidentError?.let { appendLine("Traffic incidents turned down by TomTom: $it") }
             appendLine("Map view: " + (if (map.isSatellite) "satellite" else "standard") + " · map on screen: " + (if (map.styleShown) map.shownMap else "not yet (${map.shownMap})") +
@@ -3724,6 +3725,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     toast(if (online()) L.t("Weak signal: the route service couldn't be reached. Trying again by itself…") + NetHealth.clockHint()
                         else L.t("No signal: this route will start by itself as soon as there is a connection"), 6000)
                     if (waitingFor !== to) waitForSignal(to, departInMin, keepVia)
+                } else if (m.contains("Valhalla")) {
+                    // (the offline engine's own words mean nothing to anyone: they go in the problem report)
+                    OfflineRouter.lastError = m.take(200)
+                    toast(L.t("Route failed: {0}", L.t("No offline route")), 6000)
                 } else toast(L.t("Route failed: {0}", m), 6000)
             } finally { if (plan == planGen) busy = false }
         }

@@ -228,7 +228,7 @@ jobs:
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
-          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:latest -c '
+          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:3.9.3 -c '
             set -e
             cd /data
             valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/tiles.tar --mjolnir-timezone /data/tz.sqlite --mjolnir-admin /data/admins.sqlite > valhalla.json
@@ -239,6 +239,10 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
+          jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
+          jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
+          mv v.json data/valhalla.json
           ls -l data
 
       # ---------------- map ----------------
@@ -780,7 +784,7 @@ jobs:
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
-          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:latest -c '
+          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:3.9.3 -c '
             set -e
             cd /data
             valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/tiles.tar --mjolnir-timezone /data/tz.sqlite --mjolnir-admin /data/admins.sqlite > valhalla.json
@@ -791,6 +795,10 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
+          jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
+          jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
+          mv v.json data/valhalla.json
           ls -l data
 
       # ---------------- map ----------------
@@ -1332,7 +1340,7 @@ jobs:
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
-          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:latest -c '
+          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:3.9.3 -c '
             set -e
             cd /data
             valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/tiles.tar --mjolnir-timezone /data/tz.sqlite --mjolnir-admin /data/admins.sqlite > valhalla.json
@@ -1343,6 +1351,10 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
+          jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
+          jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
+          mv v.json data/valhalla.json
           ls -l data
 
       # ---------------- map ----------------
@@ -1884,7 +1896,7 @@ jobs:
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
-          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:latest -c '
+          docker run --rm -v "$PWD/data:/data" --entrypoint /bin/bash ghcr.io/valhalla/valhalla:3.9.3 -c '
             set -e
             cd /data
             valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/tiles.tar --mjolnir-timezone /data/tz.sqlite --mjolnir-admin /data/admins.sqlite > valhalla.json
@@ -1895,6 +1907,10 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
+          jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
+          jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
+          mv v.json data/valhalla.json
           ls -l data
 
       # ---------------- map ----------------

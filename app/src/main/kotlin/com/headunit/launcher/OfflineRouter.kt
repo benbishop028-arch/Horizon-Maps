@@ -281,9 +281,29 @@ object OfflineRouter {
         progress(L.t("Download finished"))
     }
 
+    /**
+     * The limits this app's engine knows (valhalla-mobile 0.6.4). It takes any other name for a kind of vehicle and won't start, so files
+     * made by a newer builder stopped every route. Look at this list again when the engine is updated.
+     */
+    private val LIMITS = setOf(
+        "allow_hard_exclusions", "auto", "auto_pedestrian", "bicycle", "bikeshare", "bus", "centroid",
+        "hierarchy_limits", "isochrone", "max_alternates", "max_distance_disable_hierarchy_culling", "max_exclude_locations", "max_exclude_polygons_length", "max_exclude_polygons_vertices",
+        "max_linear_cost_edges", "max_radius", "max_reachability", "max_timedep_distance", "max_timedep_distance_matrix", "min_linear_cost_factor", "motor_scooter",
+        "motorcycle", "multimodal", "pedestrian", "skadi", "status", "taxi", "trace",
+        "transit", "truck")
+
+    internal fun onlyKnown(config: JSONObject) {
+        val l = config.optJSONObject("service_limits") ?: return
+        for (k in l.keys().asSequence().toList()) if (k !in LIMITS) l.remove(k)
+    }
+
+    /** What the engine last said when it couldn't plan a route, for the problem report. */
+    @Volatile var lastError = ""
+
     /** The build machine's valhalla.json points at its own folders: rewrite those paths for this device. */
     private fun deviceConfig(d: File): String {
         val j = JSONObject(File(d, "valhalla.json").readText())
+        onlyKnown(j)
         val m = j.getJSONObject("mjolnir")
         if (File(d, "tiles.tar").exists()) {
             m.put("tile_extract", File(d, "tiles.tar").absolutePath)

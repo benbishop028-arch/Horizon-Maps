@@ -10,6 +10,16 @@ class RoadPiecesTest {
             var a = 50.1; while (a < 53) { var b = -4.9; while (b < 1.5) { out += id(l, a, b); b += s }; a += s }
             out.map { "[$l,$it,1000,3000]" } }).joinToString(",") + "]}")
 
+    // the names in the England & Wales map of 23 December 2026, whose builder was newer than the app's engine: it stopped every route
+    @Test fun leavesOutLimitsTheEngineDoesNotKnow() {
+        val names = "auto bus taxi pedestrian motor_scooter motorcycle bicycle multimodal status tile transit truck skadi isochrone trace bikeshare auto_pedestrian centroid max_exclude_locations max_reachability max_radius max_street_radius max_timedep_distance max_timedep_distance_matrix max_alternates max_exclude_polygons_length max_exclude_polygons_vertices min_linear_cost_factor max_linear_cost_edges max_distance_disable_hierarchy_culling hierarchy_limits allow_hard_exclusions".split(" ")
+        val j = org.json.JSONObject().put("mjolnir", org.json.JSONObject().put("tile", 1)).put("service_limits", org.json.JSONObject().apply { names.forEach { put(it, 1) } })
+        OfflineRouter.onlyKnown(j)
+        assertEquals(names.toSet() - setOf("tile", "max_street_radius"), j.getJSONObject("service_limits").keys().asSequence().toSet())
+        assertEquals(1, j.getJSONObject("mjolnir").getInt("tile"))
+        OfflineRouter.onlyKnown(org.json.JSONObject())
+    }
+
     // (a piece the route builder made for this place: "2/000/818/660.gph" for Utrecht)
     @Test fun namesAndPlaces() {
         val p = RoadPieces.Piece(2, 818660, 1, 1)

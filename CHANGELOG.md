@@ -159,6 +159,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - No road signs in the sky: with the map tilted right back, signs for roads far beyond the horizon no longer hang in the sky
 - Lane advice matches the lane picture: with lanes to use on both sides of the road, the text could say "Use the left three lanes" when the picture showed something else; a lane that is about to end is no longer picked for an exit on the other side (thanks to Dixet, #714)
 - Quickest route: with Prefer simpler routes and Prefer main roads both off, the quickest route is now always the one chosen first (thanks to fm4547379-create, #656)
+- Routes from offline maps: a newly made offline map no longer stops every route with "Route failed: ValhallaError", and when a route can't be planned the message is now in plain words
 
 ## 1.0.1202 — 7 Dec 2026
 

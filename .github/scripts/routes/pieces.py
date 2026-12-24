@@ -17,6 +17,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import roads_test as rt
 
 LOCAL = 2       # km of local roads round each end: the same as RoadPieces.LOCAL_KM
+# the limits the app's engine knows; it won't start with any others (OfflineRouter.kt, LIMITS)
+LIMITS = set("""allow_hard_exclusions auto auto_pedestrian bicycle bikeshare bus centroid
+    hierarchy_limits isochrone max_alternates max_distance_disable_hierarchy_culling max_exclude_locations max_exclude_polygons_length max_exclude_polygons_vertices
+    max_linear_cost_edges max_radius max_reachability max_timedep_distance max_timedep_distance_matrix min_linear_cost_factor motor_scooter
+    motorcycle multimodal pedestrian skadi status taxi trace
+    transit truck""".split())
 ENOUGH = 0.95   # how many of the trips must come out the same
 
 
@@ -58,6 +64,8 @@ def main():
     c = json.loads(json.dumps(cfg))
     for k in ("tile_extract", "traffic_extract", "admin", "timezone", "landmarks", "transit_dir", "transit_feeds_dir", "tile_dir"): c["mjolnir"].pop(k, None)
     c["loki"]["use_connectivity"] = False
+    c["service_limits"] = {k: v for k, v in c["service_limits"].items() if k in LIMITS}
+    if len(c["service_limits"]) != len(LIMITS): sys.exit("The builder's settings have changed: check them against the app's engine")
     json.dump({"format": 1, "region": o.region, "built": o.built, "config": c, **({"inside": box} if box else {}), "pieces": [[lv, t, *size[lv, t]] for lv, t in keys]},
               open(os.path.join(o.out, "index.json"), "w"), separators=(",", ":"))
     mb = lambda ks: sum(size[k][0] for k in ks) / 1e6
