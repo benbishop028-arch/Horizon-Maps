@@ -77,11 +77,15 @@ export function france(xml, now) {
   return worst(out);
 }
 
-const read = async (get, url, head = {}) => { let r; try { r = await get(url, { headers: { "user-agent": "HorizonMaps/1.0 (hrznmaps.com)", "accept-encoding": "gzip", ...head }, signal: AbortSignal.timeout(25000) }); } catch (e) { throw new Error("no answer"); } if (!r.ok) throw new Error("HTTP " + r.status); return r; };
+// (not "HorizonMaps" or our web address: both have "nmap" in them, a hacking tool, and Finland's server turns those away)
+const read = async (get, url, head = {}) => { let r; try { r = await get(url, { headers: { "user-agent": "HorizonNav/1.0", ...head }, signal: AbortSignal.timeout(25000) }); } catch (e) { throw new Error("no answer"); } if (!r.ok) throw new Error("HTTP " + r.status);
+  // (packed or not: asking for it packed by name can leave the unpacking to us)
+  const b = new Uint8Array(await r.arrayBuffer());
+  return b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(b); };
 const FINLAND = "https://tie.digitraffic.fi/api/traffic-message/v1/messages?inactiveHours=0&includeAreaGeometry=false&situationType=";
 
 /** The other countries: which minute of three each is read in, and how. */
 export const ABROAD = {
-  fi: { turn: 0, read: async (now, get) => { const l = []; for (const t of ["TRAFFIC_ANNOUNCEMENT", "ROAD_WORK"]) l.push(await (await read(get, FINLAND + t, { "Digitraffic-User": "HorizonMaps" })).json()); return finland(l, now); } },
-  fr: { turn: 1, read: async (now, get) => france(await (await read(get, "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml")).text(), now) },
+  fi: { turn: 0, read: async (now, get) => { const l = []; for (const t of ["TRAFFIC_ANNOUNCEMENT", "ROAD_WORK"]) l.push(JSON.parse(await read(get, FINLAND + t, { "Digitraffic-User": "HorizonNav" }))); return finland(l, now); } },
+  fr: { turn: 1, read: async (now, get) => france(await read(get, "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml"), now) },
 };

@@ -1,7 +1,7 @@
 // Finland's and France's road events. Run: node --test server/traffic/test/*.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { finland, finnish, france, ABROAD } from "../abroad.js";
 import { abroad, LANDS } from "../roads.js";
 
@@ -52,5 +52,9 @@ test("read on the clock: a country that doesn't answer leaves its old file alone
   assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response(doc(rec("Accident", { point: 1 })))), undefined);
   const b = f["incidents/fr.bin"], o = JSON.parse(gunzipSync(b.subarray(16384))); assert.deepEqual(o.incidents[0].slice(1), ["accident", "A13", 0, 0, [4850000, 250000], 0, 0, 0]);
   const was = f["incidents/fr.bin"]; assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("<html>")), "cut short"); assert.equal(await abroad(env, "fr", ABROAD.fr, NOW, async () => new Response("", { status: 503 })), "HTTP 503"); assert.equal(f["incidents/fr.bin"], was);
-  assert.equal(await abroad(env, "fi", ABROAD.fi, NOW, async () => Response.json({ features: [] })), undefined); assert.ok(f["incidents/fi.bin"]);
+  assert.deepEqual(JSON.parse(f["incidents/fr-problem.json"]), { at: NOW, why: "HTTP 503" });
+  assert.equal(await abroad(env, "fi", ABROAD.fi, NOW, async (u, o) => { assert.doesNotMatch(JSON.stringify(o.headers), /nmap/i); return Response.json({ features: [] }); }), undefined); assert.ok(f["incidents/fi.bin"]);
+  // (still packed when it comes, and not even that)
+  delete f["incidents/fi.bin"]; assert.equal(await abroad(env, "fi", ABROAD.fi, NOW, async () => new Response(gzipSync('{"features":[]}'))), undefined); assert.ok(f["incidents/fi.bin"]);
+  assert.equal(await abroad(env, "fi", ABROAD.fi, NOW, async () => new Response("<html>")), "not readable (SyntaxError)");
 });

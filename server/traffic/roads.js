@@ -232,8 +232,10 @@ const publish = async (env, id, list, now) => env.FILES.put(`incidents/${id}.bin
 
 /** One of the other countries (abroad.js). When it doesn't answer, the old file is left to grow old, and the app then drops it. */
 export async function abroad(env, id, land, now = Math.floor(Date.now() / 1000), get = fetch) {
-  let l; try { l = await land.read(now, get); } catch (e) { const why = /^(HTTP \d+|no answer|cut short)$/.test(e.message) ? e.message : "not readable"; console.log(`incident problem, ${id}: ${why}`); return why; }
-  await publish(env, id, l, now);
+  let why; try { await publish(env, id, await land.read(now, get), now); return; } catch (e) { why = /^(HTTP \d+|no answer|cut short)$/.test(e.message) ? e.message : "not readable (" + e.name + ")"; }
+  // (why, for whoever looks after this: the Worker's own log is only seen while it is being watched)
+  console.log(`incident problem, ${id}: ${why}`); await env.FILES.put(`incidents/${id}-problem.json`, JSON.stringify({ at: now, why }), { httpMetadata: { contentType: "application/json", cacheControl: "no-store" } });
+  return why;
 }
 
 /** Every third minute: reads it all and makes the file. A source that doesn't answer keeps its last answer for a quarter of an hour. */
