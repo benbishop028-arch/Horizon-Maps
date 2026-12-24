@@ -1,0 +1,97 @@
+# Makes the extra 3D buildings OpenStreetMap doesn't have yet, for the whole world, from Overture Maps, and puts them on the storage
+# (Cloudflare R2, folder buildings). See .github/scripts/buildings/buildings.py.
+# Run it by hand: Actions > Build extra buildings > Run workflow. The world is shared between twenty machines, about an hour in all.
+# If a part fails, use "Re-run failed jobs": the rest is there already. The list that offline downloads go by is written last, once all is.
+name: Build extra buildings
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Put the files on the storage (no: only make them)"
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+permissions:
+  contents: read
+concurrency:
+  group: extra-buildings
+env:
+  AWS_DEFAULT_REGION: auto
+  R2_BUCKET: ${{ vars.R2_BUCKET }}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.r.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: python3 .github/scripts/buildings/buildings_test.py
+      # (one release for all the parts, also when some are run again later)
+      - id: r
+        run: echo "release=$(python3 .github/scripts/buildings/buildings.py --release latest)" >> "$GITHUB_OUTPUT"
+  part:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Make the files
+        env:
+          RELEASE: ${{ needs.plan.outputs.release }}
+          N: ${{ matrix.n }}
+        run: |
+          set -eo pipefail
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pyarrow
+          "$RUNNER_TEMP/py/bin/python" .github/scripts/buildings/buildings.py --release "$RELEASE" --part "$N/20" --out out | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir list && mv out/list.txt "list/$N.txt"
+      - name: Put them on the storage
+        if: inputs.upload == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          set -eo pipefail
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::The storage's keys aren't set up in this repository's secrets"; exit 1; }
+          aws s3 cp out "s3://$R2_BUCKET/buildings" --recursive --content-type application/octet-stream --cache-control "public, max-age=86400" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+      - uses: actions/upload-artifact@v4
+        with:
+          name: list-${{ matrix.n }}
+          path: list
+          overwrite: true
+          retention-days: 14
+  finish:
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: lists
+      - name: Write the list of all the files
+        env:
+          UPLOAD: ${{ inputs.upload }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          set -eo pipefail
+          python3 .github/scripts/buildings/buildings.py --index lists --out . | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$UPLOAD" = yes ] || exit 0
+          aws s3 cp index.gz "s3://$R2_BUCKET/buildings/index.gz" --content-type application/gzip --cache-control "public, max-age=3600" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+          echo "On the storage. Open data under the ODbL: Overture Maps Foundation, Microsoft, Google, Esri." >> "$GITHUB_STEP_SUMMARY"

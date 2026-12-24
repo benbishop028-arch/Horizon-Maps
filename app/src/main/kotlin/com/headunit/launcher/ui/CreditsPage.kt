@@ -97,6 +97,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                 SGroup(L.t("Map")) {
                     SItem("OpenStreetMap", "© OpenStreetMap contributors. Map tiles by OpenFreeMap © OpenMapTiles.\nOpen Database License (ODbL) 1.0",
                         onClick = { openLink(ctx, "https://www.openstreetmap.org/copyright") })
+                    if (com.headunit.launcher.ExtraBuildings.base.isNotBlank()) SItem(L.t("3D buildings"), "Extra buildings: Overture Maps Foundation, from Microsoft, Google and Esri building outlines.\nOpen Database License (ODbL) 1.0",
+                        onClick = { openLink(ctx, "https://docs.overturemaps.org/attribution") })
                     SItem(L.t("Satellite photos"), MapLibreEngine.FREE_SAT_CREDIT + if (tomTom) "\n" + MapLibreEngine.TOMTOM_SAT_CREDIT else "",
                         onClick = { openLink(ctx, "https://s2maps.eu") })
                     // (only shown with Settings › Hill shading on, the one time those tiles are used)

@@ -275,6 +275,8 @@ object OfflineRouter {
             if (!fetch(d, extras, name, progress) && (extras == base || !fetch(d, base, name, progress)))
                 progress(L.t("No {0} yet: {1} will be looked up online", name, if (name == "limits.bin") L.t("speed limits") else L.t("speed cameras")))
         }
+        // the extra 3D buildings of the area (the rest is here already, and works without them)
+        ExtraBuildings.download(d, progress)
         invalidate()
         progress(L.t("Download finished"))
     }

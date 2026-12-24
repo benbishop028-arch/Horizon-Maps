@@ -1,0 +1,216 @@
+package com.headunit.launcher
+
+import android.content.Context
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
+
+/**
+ * Buildings OpenStreetMap doesn't have, mostly in the countryside: traced from satellite photos and gathered by Overture Maps. They are in
+ * files on our storage (.github/scripts/buildings), each for a square of the map at zoom 9 (about 50 km) and at most 3 MB; in crowded cities
+ * that one only says "split", and there is one for each zoom 11 square instead. The one you are in is fetched once and kept, so it needs no
+ * signal after that; an offline area's download brings all of its own. Used by [BuildingTiles], on its background threads.
+ */
+object ExtraBuildings {
+    var base = BuildConfig.SEARCH_FILES.trim().trimEnd('/')
+    private const val DAY = 86_400_000L
+    private const val KEEP = 100_000_000L   // bytes in all, for the places driven through
+    private const val MOST = 6000        // in one piece of map
+    private const val SPLIT = 8L         // a file this long: split into smaller ones
+    private const val FOLDER = "extra-buildings"
+
+    private val net = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "extra-buildings").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    private val waiting = HashMap<String, HashSet<(String) -> Unit>>()
+
+    /** The file (of zoom [at]: 9, or 11 where that is split) that has the piece [x], [y] of zoom [z]. */
+    internal fun file(z: Int, x: Int, y: Int, at: Int = 9) = "$at/${x shr (z - at)}/${y shr (z - at)}"
+    /** Pieces of map (zoom 14) along a file. */
+    private fun side(key: String) = if (key.startsWith("9/")) 32 else 8
+    private fun head(key: String) = 8 + 4 * side(key) * side(key)
+    private fun name(key: String) = key.replace('/', '_') + ".bin"
+    private fun dir(ctx: Context) = File(ctx.cacheDir, FOLDER)
+    /** Where [key] is: in a downloaded area, or kept from driving there (or where it will be). */
+    private fun onDisk(ctx: Context, key: String): File {
+        for (id in OfflineRouter.installedIds(ctx)) { val f = File(File(OfflineRouter.packDir(ctx, id), FOLDER), name(key)); if (f.length() > 0) return f }
+        return File(dir(ctx), name(key))
+    }
+
+    /**
+     * The extra buildings on a piece of map, in its own units; null when its file isn't here yet: it is then fetched, and [came] called
+     * with its name once it is.
+     */
+    fun at(ctx: Context, z: Int, x: Int, y: Int, extent: Int, came: (String) -> Unit): List<BuildingMesh.Bld>? {
+        if (base.isBlank()) return emptyList()
+        for (zoom in intArrayOf(9, 11)) {
+            val key = file(z, x, y, zoom); val f = onDisk(ctx, key); val l = one(ctx, key, f, came) ?: return null
+            if (zoom == 9 && f.length() == SPLIT) continue
+            if (l && f.length() > 0L) return try { read(f, key, z, x, y, extent) } catch (e: Exception) { f.delete(); emptyList() }
+            break
+        }
+        return emptyList()
+    }
+
+    /** Whether [f] can be used; null when it is only now being fetched. */
+    private fun one(ctx: Context, key: String, f: File, came: (String) -> Unit): Boolean? {
+        if (!f.exists()) { want(ctx, key, came); return null }
+        if (f.parentFile != dir(ctx)) return true   // (a downloaded area's: renewed with the area)
+        val old = System.currentTimeMillis() - f.lastModified()
+        // (an empty one: there was nothing for here. Asked for again now and then, as more countries get theirs)
+        if (old > (if (f.length() == 0L) 7 else 90) * DAY) want(ctx, key, null)
+        return true
+    }
+
+    internal fun read(f: File, key: String, z: Int, x: Int, y: Int, extent: Int): List<BuildingMesh.Bld> {
+        val out = ArrayList<BuildingMesh.Bld>(); val n = 1 shl (14 - z); val side = side(key); val most = if (n == 1) MOST else MOST / (n * n)
+        RandomAccessFile(f, "r").use { r ->
+            val head = ByteArray(head(key)); r.readFully(head); val h = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
+            if (String(head, 0, 4, Charsets.US_ASCII) != "HZB1") throw IOException("another file")
+            // (further away the map's pieces are bigger: this one is made up of several of the file's, with only the largest buildings,
+            // which come first)
+            for (dy in 0 until n) for (dx in 0 until n) {
+                val i = ((y * n + dy) % side) * side + (x * n + dx) % side; val size = h.getInt(8 + 4 * i); if (size <= 0) continue
+                var at = head.size.toLong(); for (k in 0 until i) at += h.getInt(8 + 4 * k)
+                val b = ByteArray(size); r.seek(at); r.readFully(b)
+                val g = ByteBuffer.wrap(GZIPInputStream(b.inputStream()).use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN); val k = extent / 4096.0 / n
+                var left = most
+                while (g.hasRemaining() && left-- > 0) {
+                    val c = g.get().toInt() and 255; val up = (g.get().toInt() and 255) / 2.0; val ring = IntArray(c * 2); var px = 0; var py = 0
+                    for (q in 0 until c) { px += g.short; py += g.short; ring[2 * q] = Math.round((px + dx * 4096) * k).toInt(); ring[2 * q + 1] = Math.round((py + dy * 4096) * k).toInt() }
+                    // (no height known, or about a house's: as the map's own houses are drawn)
+                    out += BuildingMesh.Bld(listOf(ring), if (up == 0.0 || up in 4.5..6.5) 5.0 else up, 0.0)
+                }
+            }
+        }
+        return out
+    }
+
+    /** Those of [more] that aren't already among the [mapped] ones (someone may have drawn them since). */
+    internal fun missing(mapped: List<BuildingMesh.Bld>, more: List<BuildingMesh.Bld>): List<BuildingMesh.Bld> {
+        val cells = HashMap<Int, ArrayList<IntArray>>()
+        fun box(r: IntArray): IntArray { val b = intArrayOf(r[0], r[1], r[0], r[1]); for (i in 0 until r.size / 2) { b[0] = minOf(b[0], r[2 * i]); b[1] = minOf(b[1], r[2 * i + 1]); b[2] = maxOf(b[2], r[2 * i]); b[3] = maxOf(b[3], r[2 * i + 1]) }; return b }
+        fun cells(b: IntArray, each: (Int) -> Unit) { for (i in (b[0] shr 7)..(b[2] shr 7)) for (j in (b[1] shr 7)..(b[3] shr 7)) each(i * 100_003 + j) }
+        for (m in mapped) { val b = box(m.rings[0]); cells(b) { cells.getOrPut(it) { ArrayList() } += b } }
+        fun mid(a: IntArray, b: IntArray) = (a[0] + a[2]) / 2 in b[0]..b[2] && (a[1] + a[3]) / 2 in b[1]..b[3]
+        return more.filter { m -> val b = box(m.rings[0]); var there = false; cells(b) { c -> if (!there) there = cells[c]?.any { mid(b, it) || mid(it, b) } == true }; !there }
+    }
+
+    private fun want(ctx: Context, key: String, came: ((String) -> Unit)?) {
+        if (Net.offline) return
+        synchronized(waiting) { val first = key !in waiting; val l = waiting.getOrPut(key) { HashSet() }; if (came != null) l += came; if (!first) return }
+        val app = ctx.applicationContext; net.execute { fetch(app, key, 0) }
+    }
+
+    private fun fetch(ctx: Context, key: String, tries: Int) {
+        val ok = try { download(ctx, key); true } catch (e: Throwable) { false }
+        // (a weak signal: again in a minute, then less and less often. After that the next piece of map asks again)
+        if (!ok && tries < 5) { net.schedule({ fetch(ctx, key, tries + 1) }, 60L shl tries, TimeUnit.SECONDS); return }
+        val l = synchronized(waiting) { waiting.remove(key) } ?: return
+        // ([came] is given the zoom 9 file's name, also when it was one of the smaller ones)
+        val k = key.split('/').map { it.toInt() }; val whole = if (k[0] == 9) key else "9/${k[1] shr 2}/${k[2] shr 2}"
+        if (ok) for (c in l) try { c(whole) } catch (e: Throwable) { }
+    }
+
+    private fun download(ctx: Context, key: String) {
+        Net.check()
+        get(key, File(dir(ctx), name(key)))
+        // (the longest unused go first)
+        val l = dir(ctx).listFiles()?.sortedByDescending { it.lastModified() } ?: return
+        var n = 0L; for (o in l) { n += o.length(); if (n > KEEP) o.delete() }
+    }
+
+    private fun get(key: String, f: File) {
+        f.parentFile?.mkdirs(); val part = File(f.path + ".part")
+        val c = URL("$base/buildings/$key.bin").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8000; c.readTimeout = 20_000; c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("Accept-Encoding", "identity")
+            when (c.responseCode) {
+                200 -> { c.inputStream.use { i -> part.outputStream().use { i.copyTo(it, 65536) } }; if (!whole(part, key)) throw IOException("cut short") }
+                // (nothing for here. One had before is kept)
+                404 -> { if (f.length() > 0) { f.setLastModified(System.currentTimeMillis()); return }; part.writeBytes(ByteArray(0)) }
+                else -> throw IOException("HTTP ${c.responseCode}")
+            }
+            if (!part.renameTo(f)) throw IOException("not saved")
+        } finally { c.disconnect(); part.delete() }
+    }
+
+    internal fun whole(f: File, key: String): Boolean {
+        if (f.length() == SPLIT) return key.startsWith("9/") && f.readBytes().copyOf(4).contentEquals("HZB2".toByteArray())
+        val size = head(key); if (f.length() < size) return false
+        val b = ByteArray(size); RandomAccessFile(f, "r").use { it.readFully(b) }; val h = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+        var n = size.toLong(); for (i in 0 until (size - 8) / 4) n += h.getInt(8 + 4 * i)
+        return String(b, 0, 4, Charsets.US_ASCII) == "HZB1" && n == f.length()
+    }
+
+    // ---- with an offline area ----
+
+    /** The squares of the map (zoom [z], "x/y") that an area's local roads are in. [tiles]: the router's own numbers for those (0.25 degrees). */
+    internal fun squares(tiles: Collection<Int>, z: Int): Set<String> {
+        val n = 1 shl z; val out = HashSet<String>()
+        fun y(lat: Double): Int { val r = Math.toRadians(lat.coerceIn(-85.0, 85.0)); return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n).toInt() }
+        for (t in tiles) {
+            val s = t / 1440 * 0.25 - 90; val w = t % 1440 * 0.25; val e = 1e-7
+            for (a in ((w + e) / 360 * n).toInt()..((w + 0.25 - e) / 360 * n).toInt()) for (b in y(s + 0.25 - e)..y(s + e)) out += "$a/$b"
+        }
+        return out
+    }
+
+    /** The local roads' squares in a downloaded area's road file, from the names in it (nothing else of it is read). */
+    internal fun tilesIn(tar: File): List<Int> {
+        val out = ArrayList<Int>(); val h = ByteArray(512)
+        RandomAccessFile(tar, "r").use { r ->
+            var at = 0L
+            while (at + 512 <= r.length()) {
+                r.seek(at); r.readFully(h); if (h[0] == 0.toByte()) break
+                fun text(o: Int, n: Int) = String(h, o, n, Charsets.US_ASCII).substringBefore('\u0000').trim()
+                val m = LOCAL.find(text(0, 100)); if (m != null) out += m.groupValues[1].replace("/", "").toInt()
+                at += 512 + (text(124, 12).toLong(8) + 511) / 512 * 512
+            }
+        }
+        return out
+    }
+    private val LOCAL = Regex("(?:^|/)2/([0-9]{3}/[0-9]{3}/[0-9]{3})\\.gph$")
+
+    /**
+     * Brings the extra buildings for the area in [d] with its download. Only what isn't there yet; the area works without, so what can't
+     * be had is left out (it is then fetched while driving there). Stopped by [progress] throwing, like the rest of the download.
+     */
+    fun download(d: File, progress: (String) -> Unit) {
+        if (base.isBlank()) return
+        val dir = File(d, FOLDER)
+        val (all, size) = try {
+            val tiles = tilesIn(File(d, "tiles.tar")); val here = mapOf("9" to squares(tiles, 9), "11" to squares(tiles, 11)); val l = LinkedHashMap<String, Long>()
+            val c = URL("$base/buildings/index.gz").openConnection() as HttpURLConnection
+            c.connectTimeout = 20_000; c.readTimeout = 30_000; c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("Accept-Encoding", "identity")
+            try {
+                if (c.responseCode != 200) return
+                GZIPInputStream(c.inputStream, 65536).bufferedReader().useLines { lines -> for (q in lines) { val k = q.substringBefore(' '); if (k.substringAfter('/') in here.getValue(k.substringBefore('/'))) l[k] = q.substringAfter(' ').toLong() } }
+            } finally { c.disconnect() }
+            l to l.values.sum()
+        } catch (e: Exception) { return }
+        if (all.isEmpty()) return
+        val names = all.keys.mapTo(HashSet()) { name(it) }; dir.listFiles()?.forEach { if (it.name !in names) it.delete() }
+        val todo = all.entries.filter { (k, n) -> File(dir, name(k)).length() != n }
+        // (never the last of the storage: these are only for looks)
+        if (todo.isEmpty() || d.usableSpace < todo.sumOf { it.value } + 500_000_000L) return
+        val done = java.util.concurrent.atomic.AtomicLong(size - todo.sumOf { it.value }); val lost = java.util.concurrent.atomic.AtomicInteger(); val pool = Executors.newFixedThreadPool(4)
+        try {
+            for ((k, n) in todo) pool.execute {
+                // (many in a row that fail: no signal, the rest is left)
+                if (lost.get() < 12) { for (t in 0..2) try { get(k, File(dir, name(k))); lost.set(0); break } catch (e: Exception) { if (t == 2) lost.incrementAndGet() else Thread.sleep(2000L * (t + 1)) } }
+                done.addAndGet(n)
+            }
+            pool.shutdown()
+            while (true) {
+                progress(L.t("Downloading {0}… {1} MB of {2} MB", L.t("3D buildings"), done.get() / 1_048_576, size / 1_048_576 + 1))
+                if (pool.awaitTermination(1, TimeUnit.SECONDS)) break
+            }
+        } finally { pool.shutdownNow() }
+    }
+}
