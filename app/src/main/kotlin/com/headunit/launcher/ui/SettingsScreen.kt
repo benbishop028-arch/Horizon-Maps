@@ -719,14 +719,17 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
+    // (these choices are for routes from the online service: without a key they'd change nothing, so they say what they need)
+    val needsKey = !engine.hasKey && BuildConfig.STORE != "play"
+    val keyNote = L.t("Online routes need your API key")
     VehicleGroup(prefs, engine.imperial)
     SGroup(L.t("Avoid"), footer = L.t("Changes apply to the next route you plan. \"Avoid this road\" on the map only lasts for that trip.")) {
         SToggle(prefs, L.t("Avoid toll roads"), "avoid_toll", false, if (prefs.b(PreferenceKeys.AVOID_TOLL, false)) L.t("Everywhere") else null)
         // ...or only in some countries: a route that would use a toll road in one of them is planned without toll roads
         if (!prefs.b(PreferenceKeys.AVOID_TOLL, false)) {
-            SToggle(prefs, L.t("Offer a route without tolls"), PreferenceKeys.OFFER_NO_TOLL, true, L.t("When the fastest route uses toll roads, also show one without them, with how much longer it takes"))
+            SToggle(prefs, L.t("Offer a route without tolls"), PreferenceKeys.OFFER_NO_TOLL, true, if (needsKey) keyNote else L.t("When the fastest route uses toll roads, also show one without them, with how much longer it takes"))
             val chosen = prefs.s(PreferenceKeys.AVOID_TOLL_COUNTRIES, "").split(',').filter { it.isNotBlank() }.toSet()
-            SItem(L.t("Avoid tolls only in"), if (chosen.isEmpty()) L.t("Pick countries: a route that would pay a toll in one of them is planned without toll roads") else L.t("A route that would pay a toll in one of these is planned without toll roads"))
+            SItem(L.t("Avoid tolls only in"), if (needsKey) keyNote else if (chosen.isEmpty()) L.t("Pick countries: a route that would pay a toll in one of them is planned without toll roads") else L.t("A route that would pay a toll in one of these is planned without toll roads"))
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((cc, name) in listOf("FR" to L.t("France"), "IT" to L.t("Italy"), "ES" to L.t("Spain"), "PT" to L.t("Portugal"), "AT" to L.t("Austria"), "CH" to L.t("Switzerland"),
@@ -756,11 +759,11 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Avoid Clean Air Zones and ULEZ"), "avoidzones", false, L.t("A zone you start or finish in can't be avoided"))
     }
     SGroup(L.t("Choosing a route")) {
-        SToggle(prefs, L.t("Eco routes"), "route_eco", false, L.t("Fuel-efficient instead of fastest"))
+        SToggle(prefs, L.t("Eco routes"), "route_eco", false, if (needsKey) keyNote else L.t("Fuel-efficient instead of fastest"))
         SToggle(prefs, L.t("Prefer simpler routes"), "prefer_simple", true, L.t("When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest"))
         SToggle(prefs, L.t("Prefer main roads"), PreferenceKeys.PREFER_MAIN_ROADS, false,
             L.t("Keeps to main roads rather than residential streets and lanes, even if it takes a few minutes longer (labelled Main roads). Online, it picks the route with the most main roads from those offered; offline car routes favour bigger roads"))
-        SToggle(prefs, L.t("Offer faster routes"), "fasterroute", true)
+        SToggle(prefs, L.t("Offer faster routes"), "fasterroute", true, if (needsKey) keyNote else null)
         if (prefs.b(PreferenceKeys.FASTER_ROUTE, true)) SToggle(prefs, L.t("Keep other routes on the map"), "livealts", true, L.t("Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead"))
         SToggle(prefs, L.t("Arrive on your side of the road"), PreferenceKeys.ARRIVE_SIDE, true, L.t("The route brings you to the kerb side of where you're going, so you don't have to cross the traffic. Offline routes"))
     }

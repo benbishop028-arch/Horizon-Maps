@@ -35,6 +35,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Day and night", "", "Day and night", 0),
     SettingRef("Night starts at", "", "Day and night", 0),
     SettingRef("Day starts at", "", "Day and night", 0),
+    SettingRef("Lights signal is reversed", "Turn on if it says on with your lights off", "Day and night", 0),
     SettingRef("Night looks like dusk", "The softer evening light at night instead of fully dark", "Day and night", 0),
     SettingRef("Dim the map in tunnels", "", "Day and night", 0),
     SettingRef("Colours", "Horizon, Twilight, Ember, Mono, High Contrast, Match my car, Custom", "Colours and lettering", 0),
