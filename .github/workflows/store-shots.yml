@@ -47,15 +47,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: shots-app }
       - name: Start the emulator
+        timeout-minutes: 20
         run: |
           sudo chmod 666 /dev/kvm
+          # (both tools must look for the pretend phone in the same place, or the emulator stops at once: "unknown AVD")
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-34;google_apis;x86_64"
           yes | "$T/sdkmanager" --licenses > /dev/null || true
           for i in 1 2 3; do "$T/sdkmanager" emulator platform-tools "$I" > /dev/null && break; sleep 20; done
           echo no | "$T/avdmanager" create avd -n shots -k "$I" -d pixel_6 --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 6 -memory 6144 -partition-size 6000 -timezone Europe/London -prop persist.sys.locale=en-GB > emulator.log 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          for i in $(seq 90); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
+          "$ANDROID_HOME/emulator/emulator" -list-avds; nproc; free -m | sed -n 2p; df -h / | tail -1
+          nohup "$ANDROID_HOME/emulator/emulator" -avd shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores "$(nproc)" -memory 4096 -partition-size 6000 -timezone Europe/London -prop persist.sys.locale=en-GB > emulator.log 2>&1 &
+          E=$!
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { kill -0 $E || echo "the emulator has stopped"; tail -40 emulator.log; exit 1; }
+          for i in $(seq 90); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; [ $i = 90 ] && { tail -40 emulator.log; exit 1; }; sleep 4; done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           "$ANDROID_HOME/platform-tools/adb" install -r app.apk || { tail -40 emulator.log; exit 1; }
       - name: Take the pictures
@@ -67,5 +72,6 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
         run: |
+          [ -d out ] || exit 0
           N="${{ matrix.kind }}-${{ matrix.look }}"; ls out | tee "out/$N-list.txt"
           aws s3 cp out "s3://${{ vars.R2_BUCKET }}/shots/${{ github.run_number }}/" --recursive --cache-control "max-age=60" --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" --only-show-errors
