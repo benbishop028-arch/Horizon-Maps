@@ -11,7 +11,8 @@ on the phone. FTS4, not FTS5: FTS4 is built into every Android version the app r
                                    town can be found by its first letters ("tes* sou*"). cell is the 1 degree square the place
                                    is in, as one word ("c50758", see cell()), so a search can ask for nearby squares first:
                                    "high st* cell:c50758". prefix="2" keeps two-letter beginnings ("st*") quick to look up.
-  addr(street, num, pc, lat, lon)  house numbers: street is the place id of the street (kind 5)
+  addr(street, num, pc, lat, lon)  house numbers: street is the place id of the street (kind 5). With "thin" in meta, those the app can
+                                   place to within 25 m from their neighbours are left out (house_numbers.py)
   near(kind, lat, lon, tags)       (OpenStreetMap file only) fuel, chargers, car parks, food and so on, with or without a name, for
                                    "what's near me". kind is NEAR below; tags the few tags the app shows, as JSON.
   postcode(key, label, lat, lon)   key = lower case, no spaces ("so171bj"); label as written ("SO17 1BJ"). Districts too ("so17").
@@ -19,7 +20,10 @@ on the phone. FTS4, not FTS5: FTS4 is built into every Android version the app r
 Two files are never mixed: search-osm.sqlite holds OpenStreetMap data only (ODbL), search-open.sqlite the other open data
 (Ordnance Survey, Overture places and addresses), each with its own sources in meta.
 """
-import json, math, os, re, sqlite3, unicodedata
+import json, math, os, re, sqlite3, sys, unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import house_numbers
 
 FORMAT = 1
 KIND = {"city": 1, "town": 2, "village": 3, "suburb": 4, "hamlet": 4, "street": 5, "place": 6}
@@ -146,6 +150,25 @@ class Writer:
             cur = self.db.execute("INSERT OR IGNORE INTO postcode VALUES (?,?,?,?)", (key, label, e5(lat), e5(lon)))
             n += cur.rowcount
         self.counts["postcodes"] += n
+
+    def thin(self):
+        """Leaves out the house numbers the app can place by itself."""
+        self._flush(); self.db.execute("CREATE TABLE addr2(street INTEGER, num TEXT, pc TEXT, lat INTEGER, lon INTEGER)")
+        rows, of, out, n = [], None, [], 0
+        def done():
+            nonlocal n
+            for r in house_numbers.needed(rows): out.append((of,) + r); n += 1
+        for r in self.db.execute("SELECT street, num, pc, lat, lon FROM addr ORDER BY street, num"):
+            if r[0] != of:
+                if rows: done()
+                of, rows = r[0], []
+                if len(out) >= 100000: self.db.executemany("INSERT INTO addr2 VALUES (?,?,?,?,?)", out); out.clear()
+            rows.append(r[1:])
+        if rows: done()
+        self.db.executemany("INSERT INTO addr2 VALUES (?,?,?,?,?)", out)
+        self.db.execute("DROP TABLE addr"); self.db.execute("ALTER TABLE addr2 RENAME TO addr")
+        print("House numbers: %d, of which %d are stored and the app places the rest" % (self.counts["addresses"], n))
+        self.counts["stored"] = n; self.meta["thin"] = "1"
 
     def finish(self):
         self._flush()

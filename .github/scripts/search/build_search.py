@@ -17,7 +17,7 @@ import argparse, csv, datetime, io, json, os, re, sys, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # gb_postcodes.py
-import searchdb
+import house_numbers, searchdb
 from searchdb import KIND, Towns, Writer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -288,9 +288,9 @@ def build_open(a):
     if a.census_zips: ids.append("us_census_zcta")
     if a.overture_places: ids.append("overture_places")
     if a.overture_addresses:
-        c = (a.address_country or "").lower()
-        if c not in ("nl", "fr", "es"): raise SystemExit("Addresses are only allowed for NL, FR and ES")
-        ids.append("overture_addresses_" + c)
+        ccs = [c.strip().lower() for c in (a.address_country or "").split(",")]
+        if not ccs[0] or {c.upper() for c in ccs} - house_numbers.COUNTRIES: raise SystemExit("Addresses are only allowed for " + ", ".join(sorted(house_numbers.COUNTRIES)))
+        ids += ["overture_addresses_" + c for c in ccs]
     if not ids: print("Nothing for this area's open data file"); return
     w = Writer(a.out, a.region, "open", a.built, ids)
     used = []
@@ -307,7 +307,11 @@ def build_open(a):
         used.append(source("overture_places", credit=SOURCES["overture_places"]["credit"] + lines, release=rel))
     if a.overture_addresses:
         overture_addresses(w, a.overture_addresses)
-        used.append(source("overture_addresses_" + a.address_country.lower(), release=rel))
+        w.thin()
+        for c in ccs:
+            s = source("overture_addresses_" + c, release=rel); states = s.pop("states", {})
+            # (the United States: the nation's own, and the state's counties)
+            used.append(s | {"credit": s["credit"] + states.get(a.region.replace("pack-us-", ""), [])})
     counts = w.finish()
     sidecar(a, "open", counts, used)
 

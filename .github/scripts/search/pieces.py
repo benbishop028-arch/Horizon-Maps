@@ -167,7 +167,7 @@ def main():
             if kind not in KINDS or kind in srcs: raise SystemExit("%s: not one file of each kind" % f)
             srcs[kind] = os.path.join(tmp, kind + ".db")
             c, m = sort_by_place(f, srcs[kind]); cells.update(c)
-            metas[kind] = {k: m[k] for k in ("format", "kind", "built", "sources")} | {"region": o.region}
+            metas[kind] = {k: m[k] for k in ("format", "kind", "built", "sources", "thin") if k in m} | {"region": o.region}
             if kind == "osm": nears = near_files(o.out, f, metas[kind])
         sq = squares(cells, o.limit)
         # the whole area's towns, airports and stations, and the first halves of its postcodes

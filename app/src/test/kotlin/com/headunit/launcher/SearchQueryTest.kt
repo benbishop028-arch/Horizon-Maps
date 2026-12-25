@@ -104,4 +104,17 @@ class SearchQueryTest {
         assertTrue(SearchQuery.score(p, "Wymondley Road", 5, 0, 3.0) < SearchQuery.score(p, "Grimstone Road", 5, 9, 0.5))
         assertEquals(1, SearchQuery.missing(p, SearchQuery.words("Grimstone Road")))
     }
+
+    @Test fun numbersLeftOutOfAFileAreSureBetweenTwo() {
+        val l = listOf(Triple(2, 50.0, 0.0), Triple(30, 50.001, 0.0), Triple(90, 50.004, 0.0), Triple(7, 50.0, 0.0002))
+        org.junit.Assert.assertTrue(SearchQuery.between(16, l)); org.junit.Assert.assertEquals(50.0005, SearchQuery.estimate(16, l)!!.first, 1e-6)
+        org.junit.Assert.assertTrue(SearchQuery.between(30, l))
+        // too far apart, only one side known, past the end
+        org.junit.Assert.assertFalse(SearchQuery.between(50, l)); org.junit.Assert.assertFalse(SearchQuery.between(9, l)); org.junit.Assert.assertFalse(SearchQuery.between(92, l))
+    }
+
+    @Test fun addressesAsTheyAreTypedInColombiaAndJapan() {
+        SearchQuery.parse("Cra 57 # 38C-30")!!.let { org.junit.Assert.assertEquals(listOf("carrera", "57", "38c"), it.words); org.junit.Assert.assertEquals("30", it.house) }
+        SearchQuery.parse("上賀茂西上之段町15")!!.let { org.junit.Assert.assertEquals(listOf("上賀茂西上之段町"), it.words); org.junit.Assert.assertEquals("15", it.house) }
+    }
 }

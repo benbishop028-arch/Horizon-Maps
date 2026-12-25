@@ -5,7 +5,9 @@
     "url": "https://www.openstreetmap.org/copyright",
     "licence": "Open Database License (ODbL) 1.0",
     "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
-    "credit": ["© OpenStreetMap contributors"],
+    "credit": [
+      "© OpenStreetMap contributors"
+    ],
     "note": "This search file is a database made from OpenStreetMap data. It is offered under the ODbL, and anyone can download it."
   },
   "os_open_names": {
@@ -28,7 +30,9 @@
     "url": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html",
     "licence": "Public domain (a work of the U.S. government)",
     "licence_url": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html",
-    "credit": ["Source: U.S. Census Bureau, Gazetteer Files"],
+    "credit": [
+      "Source: U.S. Census Bureau, Gazetteer Files"
+    ],
     "note": "A point inside each ZIP code area, not an exact address."
   },
   "overture_places": {
@@ -36,7 +40,9 @@
     "url": "https://docs.overturemaps.org/attribution/",
     "licence": "CDLA Permissive 2.0 or CC0 1.0, by source (below)",
     "licence_url": "https://cdla.dev/permissive-2-0/",
-    "credit": ["Overture Maps Foundation, overturemaps.org"],
+    "credit": [
+      "Overture Maps Foundation, overturemaps.org"
+    ],
     "datasets": {
       "meta": "Data from Meta. Available under CDLA Permissive 2.0.",
       "microsoft": "Data from Microsoft. Available under CDLA Permissive 2.0.",
@@ -57,20 +63,396 @@
     "url": "https://www.pdok.nl/",
     "licence": "CC0 1.0",
     "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.nl",
-    "credit": ["BAG (Basisregistratie Adressen en Gebouwen) from PDOK (Publieke Dienstverlening Op de Kaart), sourced from Kadaster. Available under CC0 1.0."]
+    "credit": [
+      "BAG (Basisregistratie Adressen en Gebouwen) from PDOK (Publieke Dienstverlening Op de Kaart), sourced from Kadaster. Available under CC0 1.0."
+    ]
   },
   "overture_addresses_fr": {
     "name": "Base Adresse Nationale (France), via Overture Maps",
     "url": "https://adresse.data.gouv.fr/",
     "licence": "Licence Ouverte / Open Licence v2.0 (Etalab 2.0)",
     "licence_url": "https://github.com/etalab/licence-ouverte/blob/master/LO.md",
-    "credit": ["Data from The national address site of the French Republic. Available under LICENCE OUVERTE / OPEN LICENCE V2 - Etalab 2.0. Distributed by OpenAddresses."]
+    "credit": [
+      "Data from The national address site of the French Republic. Available under LICENCE OUVERTE / OPEN LICENCE V2 - Etalab 2.0. Distributed by OpenAddresses."
+    ]
   },
   "overture_addresses_es": {
     "name": "scne.es addresses (Spain), via Overture Maps",
     "url": "https://centrodedescargas.cnig.es/CentroDescargas/buscadorCatalogo.do",
     "licence": "CC BY 4.0",
     "licence_url": "http://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf",
-    "credit": ["scne.es. Available under CC BY 4.0. Distributed by OpenAddresses."]
+    "credit": [
+      "scne.es. Available under CC BY 4.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_au": {
+    "name": "House numbers (Australia), via Overture Maps",
+    "url": "https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf",
+    "licence": "Open Geo-coded National Address File End User Licence Agreement",
+    "licence_url": "https://data.gov.au/data/dataset/19432f89-dc3a-4ef3-b943-5326ef1dbecc/resource/09f74802-08b1-4214-a6ea-3591b2753d30/",
+    "credit": [
+      "G-NAF © Geoscape Australia licensed by the Commonwealth of Australia. Available under the Open Geo-coded National Address File End User Licence Agreement. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_be": {
+    "name": "House numbers (Belgium), via Overture Maps",
+    "url": "https://opendata.bosa.be/index.fr.html",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "Wallonia data from ICAR. Available under CC BY 4.0.",
+      "Flanders data from AR (Adressenregister). Available under CC BY 4.0.",
+      "Brussels data from UrbiS. Available under CC BY 4.0."
+    ]
+  },
+  "overture_addresses_br": {
+    "name": "House numbers (Brazil), via Overture Maps",
+    "url": "https://www.ibge.gov.br/",
+    "licence": "CC0",
+    "licence_url": "https://creativecommons.org/public-domain/cc0/",
+    "credit": [
+      "IBGE (Instituto Brasileiro de Geografia e Estatística). Available under CC0. Distributed by AddressForAll."
+    ]
+  },
+  "overture_addresses_ca": {
+    "name": "House numbers (Canada), via Overture Maps",
+    "url": "https://www150.statcan.gc.ca/n1/pub/46-26-0002/462600022022001-eng.htm",
+    "licence": "OGL - Statistics Canada Open Licence, Open Government Licence - Yukon, CC BY 4.0",
+    "licence_url": "https://www.statcan.gc.ca/en/reference/licence",
+    "credit": [
+      "Statistics Canada, National Address Register, 2024. Reproduced and distributed on an \"as is\" basis with the permission of Statistics Canada. Available under OGL - Statistics Canada Open Licence. Distributed by OpenAddresses.",
+      "Yukon data from Government of Yukon. Available under Open Government Licence - Yukon. Distributed by OpenAddresses.",
+      "Quebec data from Government of Le ministère des Ressources naturelles et des Forêts. Available under CC BY 4.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_cl": {
+    "name": "House numbers (Chile), via Overture Maps",
+    "url": "https://www.ine.gob.cl/",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "© Instituto Nacional de Estadísticas. Available under CC BY 4.0. Distributed by AddressForAll."
+    ]
+  },
+  "overture_addresses_co": {
+    "name": "House numbers (Colombia), via Overture Maps",
+    "url": "https://www.dane.gov.co/",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "Departamento Administrativo Nacional de Estadística (DANE). Available under CC BY 4.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_hr": {
+    "name": "House numbers (Croatia), via Overture Maps",
+    "url": "https://inspire-geoportal.ec.europa.eu/srv/eng/catalog.search#/datasetdetails?resourceId=d3104048-688a-4305-9471-77288cc6e350",
+    "licence": "Open License",
+    "licence_url": "https://data.gov.hr/otvorena-dozvola",
+    "credit": [
+      "Državna geodetska uprava. Available under an Open License. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_ee": {
+    "name": "House numbers (Estonia), via Overture Maps",
+    "url": "https://xgis.maaamet.ee/adsavalik/extracts",
+    "licence": "CC0",
+    "licence_url": "https://creativecommons.org/public-domain/cc0/",
+    "credit": [
+      "Data courtesy of Estonian Land Board (MAA-AMET). Available under CC0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_fi": {
+    "name": "House numbers (Finland), via Overture Maps",
+    "url": "https://www.syke.fi/en/environmental-data/open-web-services/web-map-services#addresses",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "Syke. Available under CC BY 4.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_pf": {
+    "name": "House numbers (French Polynesia), via Overture Maps",
+    "url": "https://www.tefenua.data.gov.pf/datasets/80277e532b6c4628ac9e36e1bbbce28a_0/",
+    "licence": "Licence Ouverte / Open Licence Etalab 2.0",
+    "licence_url": "https://alliance.numerique.gouv.fr/licence-ouverte-open-licence/",
+    "credit": [
+      "Gouvernement de la Polynésie Française. Available under Licence Ouverte / Open Licence Etalab 2.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_hk": {
+    "name": "House numbers (Hong Kong), via Overture Maps",
+    "url": "https://portal.csdi.gov.hk/geoportal/#metadataInfoPanel",
+    "licence": "Terms and Conditions of Use",
+    "licence_url": "https://portal.csdi.gov.hk/csdi-webpage/doc/TNC",
+    "credit": [
+      "Hong Kong Digital Policy Office. Available under Terms and Conditions of Use. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_is": {
+    "name": "House numbers (Iceland), via Overture Maps",
+    "url": "https://hms.is/gogn-og-maelabord/grunngogntilnidurhals/stadfangaskra",
+    "licence": "Guidelines regarding the reuse of public information, Byggðastofnun terms of use",
+    "licence_url": "https://gatt.lmi.is/geonetwork/srv/ice/catalog.search#/metadata/%7BA879D973-CA98-49D7-AA50-7BC35047E461%7D",
+    "credit": [
+      "Staðfangaskrá from Húsnæðis-, mannvirkja- og skipulagsstofnun. Available under Guidelines regarding the reuse of public information.",
+      "Postal city names: Byggt á gögnum frá Byggðastofnun. Available under Byggðastofnun terms of use."
+    ]
+  },
+  "overture_addresses_it": {
+    "name": "House numbers (Italy), via Overture Maps",
+    "url": "https://www.anncsu.gov.it/it/",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "Archivio Nazionale dei Numeri Civici delle Strade Urbane (ANNCSU). Available under CC BY 4.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_jp": {
+    "name": "House numbers (Japan), via Overture Maps",
+    "url": "https://nlftp.mlit.go.jp/isj/index.html",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "Japanese Ministry of Land, Infrastructure and Transport. Available under CC BY 4.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_lv": {
+    "name": "House numbers (Latvia), via Overture Maps",
+    "url": "https://data.gov.lv/dati/eng/dataset/varis-atvertie-dati",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "Valsts zemes dienests. Available under CC BY 4.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_mx": {
+    "name": "House numbers (Mexico), via Overture Maps",
+    "url": "https://en.www.inegi.org.mx/default.html",
+    "licence": "TÉRMINOS DE LIBRE USO DE LA INFORMACIÓN DEL INEGI",
+    "licence_url": "https://www.inegi.org.mx/contenidos/inegi/doc/terminos_info.pdf",
+    "credit": [
+      "INEGI, Censos Económicos. TÉRMINOS DE LIBRE USO DE LA INFORMACIÓN DEL INEGI. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_nc": {
+    "name": "House numbers (New Caledonia), via Overture Maps",
+    "url": "https://data.gouv.nc/explore/dataset/adresses_nouvelle_caledonie/",
+    "licence": "Licence Ouverte / Open Licence Etalab 2.0",
+    "licence_url": "https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf",
+    "credit": [
+      "Gouvernement de la Nouvelle-Calédonie. Available under Licence Ouverte / Open Licence Etalab 2.0. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_sg": {
+    "name": "House numbers (Singapore), via Overture Maps",
+    "url": "https://www.onemap.gov.sg/",
+    "licence": "Singapore Open Data Licence",
+    "licence_url": "https://www.onemap.gov.sg/legal/opendatalicence.html",
+    "credit": [
+      "Singapore data from Singapore Land Authority. Available under Singapore Open Data Licence. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_si": {
+    "name": "House numbers (Slovenia), via Overture Maps",
+    "url": "https://ipi.eprostor.gov.si/jgp/data",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": [
+      "GURS. Available under CC BY 4.0."
+    ]
+  },
+  "overture_addresses_ch": {
+    "name": "House numbers (Switzerland), via Overture Maps",
+    "url": "https://www.swisstopo.admin.ch/de/amtliches-verzeichnis-der-gebaeudeadressen",
+    "licence": "Terms of use for free geodata",
+    "licence_url": "https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste",
+    "credit": [
+      "Bundesamt für Landestopografie swisstopo. Terms of use for free geodata. Distributed by OpenAddresses."
+    ]
+  },
+  "overture_addresses_us": {
+    "name": "House numbers (United States), via Overture Maps",
+    "url": "https://www.transportation.gov/gis/national-address-database",
+    "licence": "National Address Database Access and Usage License; most counties public domain",
+    "licence_url": "https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer",
+    "credit": [
+      "National Address Database (NAD) from the U.S. Department of Transportation and the individual states that contribute to the database. National Address Database (NAD) Disclaimer. The National Address Database is licensed under the National Address Database Access and Usage License."
+    ],
+    "states": {
+      "california": [
+        "Alameda County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Amador County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Butte County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Calaveras County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "City and County of San Francisco. Available under Public Domain Dedication and License (PDDL) v1.0. Distributed by OpenAddresses.",
+        "Colusa County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Contra Costa County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Del Norte County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "El Dorado County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Fresno County. Available under CC0 1.0. Distributed by OpenAddresses.",
+        "Glenn County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Humboldt County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Imperial County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Inyo County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Kern County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Kings County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Lake County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Lassen County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Los Angeles County. Available under CC0. Distributed by OpenAddresses.",
+        "Madera County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Marin County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Mariposa County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Mendocino County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Merced County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Modoc County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Mono County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Monterey County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Napa County. Available under Public Domain Dedication and License (PDDL) v1.0. Distributed by OpenAddresses.",
+        "Nevada County. Available under CC BY 4.0. Distributed by OpenAddresses.",
+        "Orange County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Placer County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Plumas County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Riverside County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Sacramento County. Available under CC BY 4.0. Distributed by OpenAddresses.",
+        "San Benito County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "San Bernardino County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "San Diego County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "San Joaquin County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "San Luis Obispo County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "San Mateo County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Santa Barbara County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Santa Clara County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Shasta County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Sierra County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Siskiyou County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Solano County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Sonoma County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Stanislaus County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Sutter County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Tehama County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Trinity County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Tulare County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Tuolumne County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Ventura County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Yolo County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses.",
+        "Yuba County. Available under Public domain by judicial interpretation of the Public Records Act. Distributed by OpenAddresses."
+      ],
+      "colorado": [
+        "Governor's Office of Information Technology. Available under public data. Distributed by OpenAddresses."
+      ],
+      "florida": [
+        "Alachua County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Baker County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Bay County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Bradford County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Brevard County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Broward County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Calhoun County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Charlotte County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Citrus County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Clay County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Collier County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Columbia County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Desoto County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Dixie County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Duval County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Escambia County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Flagler County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Franklin County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Gadsden County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Gilchrist County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Glades County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Gulf County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Hamilton County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Hardee County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Hendry County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Hernando County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Highlands County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Hillsborough County. Available under CC-BY 4.0. Distributed by OpenAddresses.",
+        "Holmes County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Indian River County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Jackson County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Jefferson County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Lafayette County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Lake County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Lee County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Leon County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Levy County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Liberty County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Madison County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Manatee County. Available under CC-BY 4.0. Distributed by OpenAddresses.",
+        "Marion County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Martin County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Miami-Dade County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Monroe County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Nassau County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Okaloosa County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Okeechobee County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Orange County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Osceola County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Palm Beach County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Pasco County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Pinellas County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Polk County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Putnam County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Santa Rosa County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Sarasota County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Seminole County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "St. Johns County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "St. Lucie County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Sumter County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Suwannee County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Taylor County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Union County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Volusia County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Wakulla County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Walton County. Available under Public domain by judicial decision. Distributed by OpenAddresses.",
+        "Washington County data from Florida Department of Revenue. Available under Public domain by judicial decision. Distributed by OpenAddresses."
+      ],
+      "georgia": [
+        "Clarke County data from Athens-Clarke County GIS. Available under CC BY 4.0. Distributed by OpenAddresses.",
+        "DeKalb County. Available under CC-BY 4.0. Distributed by OpenAddresses."
+      ],
+      "idaho": [
+        "City of Boise. Available under CC BY 4.0. Distributed by OpenAddresses."
+      ],
+      "louisiana": [
+        "City of New Orleans. Available under CC0 1.0. Distributed by OpenAddresses."
+      ],
+      "massachusetts": [
+        "MassGIS. Available under Public Domain. Distributed by OpenAddresses."
+      ],
+      "michigan": [
+        "Oakland County. Available under Open Data. Distributed by OpenAddresses."
+      ],
+      "minnesota": [
+        "MnGeo. Available under the MnGeo disclaimer. Distributed by OpenAddresses."
+      ],
+      "mississippi": [
+        "MARIS. Available under Open Data. Distributed by OpenAddresses.",
+        "Desoto County. Available with no commercial usage restrictions or attribution requirements. Distributed by OpenAddresses."
+      ],
+      "new-york": [
+        "Open Data Terms of Use for NYC Open Data. Address data from the NYC Department of City Planning."
+      ],
+      "oregon": [
+        "Statewide data from Oregon GeoHub. No usage restrictions; credits and caveats are included in the metadata. Distributed by OpenAddresses."
+      ],
+      "pennsylvania": [
+        "Lackawanna County data from City of Scranton GIS. Available under PDDL 1.0. Distributed by OpenAddresses."
+      ],
+      "wisconsin": [
+        "Waupaca County. Available under CC-BY 4.0. Distributed by OpenAddresses."
+      ]
+    }
+  },
+  "overture_addresses_uy": {
+    "name": "House numbers (Uruguay), via Overture Maps",
+    "url": "https://catalogodatos.gub.uy/dataset/ide-direcciones-geograficas-del-uruguay",
+    "licence": "Licencia de Datos Abiertos – Uruguay",
+    "licence_url": "https://www.gub.uy/agencia-gobierno-electronico-sociedad-informacion-conocimiento/sites/agencia-gobierno-electronico-sociedad-informacion-conocimiento/files/documentos/publicaciones/licencia_de_datos_abiertos_0.pdf",
+    "credit": [
+      "Contains data from IDE (Infraestructura de Datos Espaciales – Presidencia de la República de Uruguay), published by department (Artigas, Canelones, Cerro Largo, Colonia, Durazno, Flores, Florida, Lavalleja, Maldonado, Montevideo, Paysandú, Río Negro, Rivera, Rocha, Salto, San José, Soriano, Tacuarembó, Treinta y Tres). Available under the Licencia de Datos Abiertos – Uruguay. Distributed by OpenAddresses."
+    ]
   }
 }

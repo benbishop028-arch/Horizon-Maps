@@ -4,8 +4,8 @@
 # Two files per area, never mixed:
 #   search-osm.sqlite.gz   OpenStreetMap only (towns, streets, house numbers, postcodes, places). ODbL: anyone can download it.
 #   search-open.sqlite.gz  other open data: Ordnance Survey (Great Britain), the Census Bureau's ZIP codes (US states), Overture
-#                          places (businesses and landmarks, no Foursquare), and Overture addresses for France (Base Adresse
-#                          Nationale) and Spain (scne.es) only (the Netherlands' BAG is already in OpenStreetMap). Every source and its exact credit lines are in .github/scripts/search/sources.json.
+#                          places (businesses and landmarks, no Foursquare), and the official house numbers of the countries
+#                          in .github/scripts/search/house_numbers.py, where OpenStreetMap has few. Every source and its exact credit lines are in .github/scripts/search/sources.json.
 #
 # Run it from the Actions tab: Build search files > Run workflow. Areas are typed as in "Build country packs" (Geofabrik paths,
 # comma separated, e.g. europe/netherlands, europe/france), or gb / ew for the UK packs. Each area's files go in a folder named
@@ -56,7 +56,8 @@ jobs:
           python3 -I .github/scripts/search/all_areas.py app/src/main/kotlin/com/headunit/launcher/PackRegions.kt > all_areas.jsonl
           echo "The app offers $(wc -l < all_areas.jsonl) areas (the cut-out ones aside)" >&2
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, os
+          import json, os, sys
+          sys.path.insert(0, ".github/scripts/search"); import house_numbers
           # the country of each area, for Overture places (and addresses where allowed). Areas not listed use their box only.
           CC = {"great-britain": "GB", "united-kingdom": "GB", "netherlands": "NL", "france": "FR", "spain": "ES", "germany": "DE",
                 "belgium": "BE", "ireland-and-northern-ireland": "", "italy": "IT", "austria": "AT", "portugal": "PT",
@@ -93,7 +94,8 @@ jobs:
               # small pieces for the app to fetch as needed: whole countries (and the USA's states and Canada's provinces), so not
               # an area inside another one, nor the UK's parts, which are in Great Britain
               inside = p.startswith("europe/united-kingdom/") or any(p.startswith(a["path"] + "/") for a in known)
-              out.append({"path": p, "tag": tag, "cc": cc, "pieces": not inside})
+              addr = ",".join(([cc] if cc in house_numbers.COUNTRIES else []) + house_numbers.ALSO.get(p, []))
+              out.append({"path": p, "tag": tag, "cc": cc, "addr": addr, "pieces": not inside})
           if len(out) > 256: raise SystemExit("Too many areas in one run (%d): the most is 256" % len(out))
           print("areas=" + json.dumps(out))
           PY
@@ -113,6 +115,7 @@ jobs:
     env:
       TAG: ${{ matrix.area.tag }}
       CC: ${{ matrix.area.cc }}
+      ADDR: ${{ matrix.area.addr }}
     steps:
       - name: Fetch the build scripts from this repo
         uses: actions/checkout@v5
@@ -218,25 +221,28 @@ jobs:
           if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --places data/ov_places.tsv; then
             [ -s data/ov_places.tsv ] && ARGS="$ARGS --overture-places data/ov_places.tsv"
           else echo "::warning::Couldn't read Overture places: this area's open data file is built without them"; fi
-          # addresses, only for the countries cleared for them. Not the Netherlands: OpenStreetMap there already has the whole BAG
-          # (the same ten million addresses), so Overture's copy would only double the download
-          case "$CC" in
-            FR|ES)
-              if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --addresses data/ov_addresses.tsv; then
-                [ -s data/ov_addresses.tsv ] && ARGS="$ARGS --overture-addresses data/ov_addresses.tsv --address-country $CC"
-              else echo "::warning::Couldn't read Overture addresses for $CC"; fi ;;
-          esac
+          # official house numbers, for the countries that have open ones OpenStreetMap lacks
+          WITH=""
+          if [ -n "$ADDR" ]; then
+            if "$RUNNER_TEMP/py/bin/python" -I horizon-src/.github/scripts/search/overture_extract.py --bbox="$BBOX" --country "$CC" --address-countries "$ADDR" --addresses data/ov_addresses.tsv; then
+              [ -s data/ov_addresses.tsv ] && WITH=" --overture-addresses data/ov_addresses.tsv --address-country $ADDR"
+            else echo "::warning::Couldn't read the house numbers for $ADDR"; fi
+          fi
+          # the whole of Brazil in one download would be about a gigabyte larger: there they're in the small pieces and in its five parts
+          if [ "$TAG" = pack-brazil ] && [ -n "$WITH" ]; then echo "WHOLE_ARGS=$ARGS" >> "$GITHUB_ENV"; fi
+          ARGS="$ARGS$WITH"
           echo "OPEN_ARGS=$ARGS" >> "$GITHUB_ENV"
       - name: Build the open data search file
         run: |
           [ -n "$OPEN_ARGS" ] || { echo "No other open data for this area"; exit 0; }
           python3 -I horizon-src/.github/scripts/search/build_search.py open --region "$TAG" --out data/search-open.sqlite $OPEN_ARGS
+          [ -z "$WHOLE_ARGS" ] || python3 -I horizon-src/.github/scripts/search/build_search.py open --region "$TAG" --out data/whole-open.sqlite $WHOLE_ARGS
           rm -f data/*.zip data/ov_*.tsv
 
       - name: Pack the files and note their sizes
         run: |
           for k in osm open; do
-            f="data/search-$k.sqlite"
+            f="data/search-$k.sqlite"; [ ! -s "data/whole-$k.sqlite" ] || f="data/whole-$k.sqlite"
             [ -s "$f" ] || continue
             gzip -6 -c "$f" > "out/$TAG/search-$k.sqlite.gz"
             python3 - "$f.json" "$TAG/search-$k.sqlite.gz" "out/$TAG/search-$k.sqlite.gz" "out/$TAG/search-$k.sqlite.gz.json" <<'PY'

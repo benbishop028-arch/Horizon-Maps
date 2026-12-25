@@ -40,6 +40,8 @@ no turn types, exit numbers or lanes. Not used. Worth another look if it adds st
 
 - **House numbers.** The open map has about 5.2 million for England and Wales, a small part of all homes. For the rest the app goes to the
   right street, or the postcode if one is typed, and says it isn't the exact house. TomTom is better at this.
+  (24 other countries' official house numbers are added from their open data: `.github/scripts/search/house_numbers.py`. The UK has no
+  open list. To try: Ordnance Survey's OS Open UPRN, where every address is but not its number, to place unknown numbers better.)
 - **Satellite.** Not part of this. The free EOX photos stay.
 - **Never down.** One small server will sometimes be off. The app must always have something to fall back on.
 

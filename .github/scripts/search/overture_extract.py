@@ -15,15 +15,18 @@ Places from Foursquare are left out (any record with a Foursquare source): their
 the data, which we haven't been able to read and copy yet. Places Overture marks as closed, or with a low confidence, are left
 out too, so the list stays small and useful.
 """
-import argparse, struct, sys, urllib.request, re
+import argparse, os, struct, sys, urllib.request, re
 import pyarrow.dataset as ds
 import pyarrow.fs as pafs
 import pyarrow.compute as pc
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import house_numbers
+
 BUCKET = "overturemaps-us-west-2"
-# addresses only for the countries the owner has cleared (Netherlands: BAG, CC0; France: Base Adresse Nationale, Etalab 2.0;
-# Spain: scne.es, CC BY 4.0). Anything else is refused here, so a typo in the workflow can't add another country's data.
-ADDRESS_COUNTRIES = {"NL", "FR", "ES"}
+# addresses only for the countries in house_numbers.py, whose licences are in sources.json. Anything else is refused here, so a typo in
+# the workflow can't add another country's data.
+ADDRESS_COUNTRIES = house_numbers.COUNTRIES
 MIN_CONFIDENCE = 0.75
 
 
@@ -86,25 +89,31 @@ def places(release, bbox, country, out):
     print("Overture places kept:", kept, "left out (Foursquare):", skipped_fsq)
 
 
-def addresses(release, bbox, country, out):
-    if country.upper() not in ADDRESS_COUNTRIES:
+def addresses(release, bbox, countries, out):
+    countries = countries.upper().split(",")
+    if set(countries) - ADDRESS_COUNTRIES:
         raise SystemExit("Overture addresses are only used for " + ", ".join(sorted(ADDRESS_COUNTRIES)))
     d, f = dataset("addresses", "address", release, bbox)
-    f = f & (pc.field("country") == country.upper())
-    kept = 0
+    f = f & pc.field("country").isin(countries)
+    kept = left = 0
+    cols = ["country", "geometry", "street", "number", "postcode", "postal_city", "address_levels", "sources"]
     with open(out, "w", encoding="utf-8") as o:
-        for b in d.to_batches(columns=["geometry", "street", "number", "unit", "postcode", "postal_city", "address_levels", "sources"], filter=f, batch_size=100_000):
-            for r in b.to_pylist():
-                street, num = title(clean(r.get("street"))), clean(r.get("number"))
-                if not street or not num: continue
-                p = point(r.get("geometry"))
-                if not p: continue
-                lv = [clean(x.get("value")) for x in (r.get("address_levels") or []) if x and x.get("value")]
-                town = title(clean(r.get("postal_city")) or (lv[-1] if lv else ""))
-                src = ((r.get("sources") or [{}])[0] or {}).get("dataset") or ""
-                o.write("%s\t%s\t%s\t%s\t%.6f\t%.6f\t%s\n" % (street, num, clean(r.get("postcode")).upper(), town, p[0], p[1], clean(src)))
-                kept += 1
-    print("Overture addresses kept:", kept)
+        for b in d.to_batches(columns=cols, filter=f, batch_size=100_000):
+            last = None
+            for cc, geo, street, num, pc_, city, levels, srcs in zip(*(b.column(c).to_pylist() for c in cols)):
+                src = ((srcs or [{}])[0] or {}).get("dataset") or ""
+                if src.startswith(house_numbers.NOT): left += 1; continue
+                t = house_numbers.tidy(cc, clean(street), clean(num)); p = point(geo)
+                if not t or not p: continue
+                lv = [clean(x.get("value")) for x in (levels or []) if x and x.get("value")]
+                # (the United States and Canada: the first is the state or province)
+                if cc in ("US", "CA"): lv = lv[1:]
+                town = house_numbers.title(clean(city) or (lv[-1] if lv else ""))
+                row = (t[0], t[1], clean(pc_).upper(), town, "%.5f" % p[0], "%.5f" % p[1], clean(src))
+                # (flats come one after the other)
+                if row == last: continue
+                last = row; o.write("\t".join(row) + "\n"); kept += 1
+    print("Overture addresses kept:", kept, "left out for their licence:", left)
 
 
 if __name__ == "__main__":
@@ -113,11 +122,12 @@ if __name__ == "__main__":
     ap.add_argument("--country", default="", help="ISO code; empty = the box only")
     ap.add_argument("--places")
     ap.add_argument("--addresses")
+    ap.add_argument("--address-countries", default="", help="whose addresses: ISO codes, comma separated (empty = --country)")
     ap.add_argument("--release")
     a = ap.parse_args()
     bbox = [float(x) for x in a.bbox.split(",")]
     rel = a.release or latest_release()
     print("Overture release", rel)
     if a.places: places(rel, bbox, a.country, a.places)
-    if a.addresses: addresses(rel, bbox, a.country, a.addresses)
+    if a.addresses: addresses(rel, bbox, a.address_countries or a.country, a.addresses)
     with open((a.places or a.addresses) + ".release", "w") as o: o.write(rel)

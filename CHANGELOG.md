@@ -20,6 +20,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Fuel prices in Portugal: every petrol station in mainland Portugal, from the government's price service (DGEG), free and with no key (thanks to andretiagogr, #612)
 - Electric cars, learned from your driving: on Android Auto the app can learn how your car really uses its battery, and shows what it has learned in Settings › Fuel & charging (thanks to notz, #659)
 - Small extras: a Groceries button for the shortcuts, numbered stops on the trip's progress bar, and a Data and credits page in Settings › About
+- House numbers in search for 24 countries, among them the United States, Canada, Australia, Brazil, Mexico, Italy, Japan and Switzerland: millions more addresses can be found with no API key, from each country's official open data (they arrive as the search files are rebuilt)
 
 ### Improved
 - Lighter and smoother: the app uses less memory and moves the map more smoothly, above all on slow head units. Settings › Performance › Map sharpness lowers how much the screen has to draw, and if the app keeps freezing it turns down what slows the map most by itself (thanks to CroniX-Business, #570)

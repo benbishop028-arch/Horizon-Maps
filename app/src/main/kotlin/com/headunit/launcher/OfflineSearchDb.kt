@@ -164,20 +164,24 @@ object OfflineSearchDb {
             val there = r.area == top.area || Geo.dist(r.pos, top.pos) < 3000
             val known = house(db, r, p.house!!, mark)
             if (known != null) out += Hit(known, s - (if (there) 60.0 else 20.0), open = open, exact = there)
-            else if (there) guess(db, r, p.house, mark)?.let { out += Hit(it, s - 40.0, approx = true, open = open, exact = true) }
+            else if (there) guess(db, r, p.house, mark)?.let { (at, sure) -> out += Hit(at, s - (if (sure) 60.0 else 40.0), approx = !sure, open = open, exact = true) }
         }
         return out
     }
 
-    /** About where a house is that isn't in the file, from the numbers that are; null when none is near enough to tell. */
-    private fun guess(db: SQLiteDatabase, street: Row, num: String, mark: String): Place? {
+    /**
+     * About where a house is that isn't in the file, from the numbers that are; null when none is near enough to tell. Some files leave out
+     * the ones that can be worked out to within 25 m ("thin", see house_numbers.py): with those it's sure, not a guess, when it's between two.
+     */
+    private fun guess(db: SQLiteDatabase, street: Row, num: String, mark: String): Pair<Place, Boolean>? {
         val n = num.takeWhile { it.isDigit() }.toIntOrNull() ?: return null
         val known = ArrayList<Triple<Int, Double, Double>>()
         db.rawQuery("SELECT num, lat, lon FROM addr WHERE street = ? LIMIT 2000", arrayOf(street.id.toString())).use { c ->
             while (c.moveToNext()) c.getString(0)?.takeWhile { it.isDigit() }?.toIntOrNull()?.let { known += Triple(it, c.getInt(1) / 1e5, c.getInt(2) / 1e5) }
         }
         val at = SearchQuery.estimate(n, known) ?: return null
-        return Place(num.uppercase() + " " + street.name, listOf(L.t("Approximate"), street.area).filter { it.isNotBlank() }.joinToString(", ") + mark, LL(at.first, at.second))
+        val sure = SearchQuery.between(n, known) && try { db.rawQuery("SELECT 1 FROM meta WHERE k = 'thin'", null).use { it.moveToFirst() } } catch (e: Exception) { false }
+        return Place(num.uppercase() + " " + street.name, listOf(if (sure) "" else L.t("Approximate"), street.area).filter { it.isNotBlank() }.joinToString(", ") + mark, LL(at.first, at.second)) to sure
     }
 
     private fun sub(r: Row, mark: String): String {

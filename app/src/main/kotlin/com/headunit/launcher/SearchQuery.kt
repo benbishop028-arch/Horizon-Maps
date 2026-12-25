@@ -13,6 +13,8 @@ object SearchQuery {
     private val ABBREV = mapOf(
         "rd" to "road", "ln" to "lane", "sq" to "square", "gdns" to "gardens", "mt" to "mount", "pk" to "park",
         "hwy" to "highway", "blvd" to "boulevard", "av" to "avenue", "ave" to "avenue", "cres" to "crescent",
+        // (as they are typed in Colombia: "Cra 57 # 38C-30")
+        "cra" to "carrera", "kra" to "carrera", "kr" to "carrera", "cll" to "calle",
     )
     private val HOUSE = Regex("^[0-9]{1,5}[a-z]?$")
 
@@ -38,8 +40,11 @@ object SearchQuery {
         return n.split(GAPS).filter { it.isNotEmpty() }
     }
 
+    // (in Japanese the number follows the name with no space)
+    private val JOINED = Regex("(?<=[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}])(?=[0-9]{1,5}$)")
+
     fun parse(q: String): Parsed? {
-        var w = words(q)
+        var w = words(q.trim().replace(JOINED, " "))
         if (w.isEmpty()) return null
         val compact = q.lowercase().filter { it.isLetterOrDigit() }
         // (letters first, as in the UK and Canada, or digits first, as in the Netherlands, France, Spain, the US and most places)
@@ -128,6 +133,14 @@ object SearchQuery {
         known.firstOrNull { it.first == num }?.let { return it.second to it.third }
         val side = known.filter { (it.first - num) % 2 == 0 }
         return from(side, 40, 8) ?: from(known, 20, 5)
+    }
+
+    /** Whether house [num] is between two known ones on its own side of the road, close together: where a file leaves out what can be worked out, it's really there. */
+    fun between(num: Int, known: List<Triple<Int, Double, Double>>): Boolean {
+        if (known.any { it.first == num }) return true
+        val side = known.filter { (it.first - num) % 2 == 0 }
+        val lo = side.filter { it.first < num }.maxByOrNull { it.first } ?: return false; val hi = side.filter { it.first > num }.minByOrNull { it.first } ?: return false
+        return hi.first - lo.first <= 40 && km(lo.second, lo.third, hi.second, hi.third) < 0.4
     }
 
     /** The FTS4 match text: whole words, then the last as a beginning, then the square ("high st* cell:c50578"). */
