@@ -259,6 +259,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var faster by mutableStateOf<FasterRoute?>(null)
     var liveAlts by mutableStateOf<List<LiveAlt>>(emptyList())
     var radar by mutableStateOf<List<RadarItem>>(emptyList())
+    /** At town speeds the hazard radar covers a shorter stretch, or the crossings pile up on it (#718). */
+    var radarNear by mutableStateOf(true)
     private var radarSig = 0
     private var bendsFor: Route? = null
     private var bends: List<Pair<Double, Int>> = emptyList()
@@ -8567,13 +8569,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.setTurnArrow(pts)
     }
 
-    /** The hazard radar: everything in the next two miles, nearest first. Only republished when what you would see changes. */
+    /** The hazard radar: everything in the next two miles (1 km or half a mile at town speeds), nearest first. Only republished when what you would see changes. */
     private fun updateRadar(r: Route, progress: Double, pl: Placed) {
         if (bendsFor !== r) {
             bendsFor = r; bends = emptyList()
             scope.launch { val b = withContext(Dispatchers.Default) { try { routeBends(r) } catch (e: Exception) { emptyList() } }; if (bendsFor === r) bends = b }
         }
-        val reach = 3219.0
+        radarNear = RouteExtras.nearRadar(radarNear, fix?.speed ?: 0.0)
+        val reach = RouteExtras.radarReach(radarNear, imperial)
         val out = ArrayList<RadarItem>()
         fun add(kind: String, off: Double, label: String) { val d = off - progress; if (d in -5.0..reach) out += RadarItem(kind, max(0.0, d), label) }
         if (camerasOn()) for ((_, off) in routeCams) add("camera", off, "Speed camera")

@@ -178,7 +178,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 **Trip card**
 - **Route bar on the trip card**: traffic, cameras, services and stops, with your progress.
 - **Next services card**.
-- **Hazard radar**: the next 2 miles (3 km): bends, crossings, schools, bumps, cameras and checks.
+- **Hazard radar**: the next 2 miles (3 km), or half a mile (1 km) at town speeds: bends, crossings, schools, bumps, cameras and checks.
 
 **On an upright screen**
 - The trip sheet along the bottom is slim: pull it up for the rest. **Full-size route bar**, **Always show the next stop**, **Always show services and weather** and **Always show fuel cost** keep that part showing all the time.

@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The hazard radar's shorter stretch at town speeds. */
+internal object I18nRadarNear {
+    private val en = listOf("next 1 km", "next ½ mi", "Shorter at town speeds")
+    private val t = mapOf(
+        "nl" to listOf("komende 1 km", "komende ½ mijl", "Korter bij stadssnelheid"),
+        "de" to listOf("nächster 1 km", "nächste ½ Meile", "Kürzer bei Stadttempo"),
+        "fr" to listOf("prochain km", "prochain ½ mile", "Plus court à vitesse urbaine"),
+        "es" to listOf("próximo 1 km", "próxima ½ mi", "Más corto a velocidad urbana"),
+        "esar" to listOf("próximo 1 km", "próxima ½ mi", "Más corto a velocidad urbana"),
+        "esmx" to listOf("próximo 1 km", "próxima ½ mi", "Más corto a velocidad urbana"),
+        "it" to listOf("prossimo 1 km", "prossimo ½ miglio", "Più corto alle velocità di città"),
+        "pt" to listOf("próximo 1 km", "próxima ½ milha", "Mais curto a velocidade urbana"),
+        "ptbr" to listOf("próximo 1 km", "próxima ½ milha", "Mais curto em velocidade urbana"),
+        "pl" to listOf("następny 1 km", "następne ½ mili", "Krótszy przy prędkości miejskiej"),
+        "th" to listOf("1 กม. ถัดไป", "½ ไมล์ถัดไป", "สั้นลงเมื่อขับด้วยความเร็วในเมือง"),
+        "ja" to listOf("この先1 km", "この先½マイル", "市街地の速度では短くなります"),
+        "id" to listOf("1 km berikutnya", "½ mil berikutnya", "Lebih pendek pada kecepatan kota"),
+        "bg" to listOf("следващия 1 км", "следващата ½ миля", "По-къс при градска скорост"),
+        "sl" to listOf("naslednji 1 km", "naslednje ½ milje", "Krajši pri mestni hitrosti"),
+        "ro" to listOf("următorul 1 km", "următoarea ½ milă", "Mai scurt la viteze din oraș"),
+        "eu" to listOf("hurrengo 1 km", "hurrengo ½ milia", "Laburragoa hiriko abiaduran"),
+        "zh" to listOf("接下來1公里", "接下來½英里", "市區車速時較短"),
+        "zhhk" to listOf("接下來1公里", "接下來½英里", "市區車速時較短"),
+        "zhs" to listOf("接下来1公里", "接下来½英里", "市区车速时较短"),
+        "el" to listOf("επόμενο 1 χλμ", "επόμενο ½ μίλι", "Πιο σύντομο σε ταχύτητες πόλης"),
+        "cs" to listOf("další 1 km", "další ½ míle", "Kratší při městské rychlosti"),
+        "fi" to listOf("seuraava 1 km", "seuraava ½ mailia", "Lyhyempi kaupunkinopeuksissa"),
+        "sk" to listOf("ďalší 1 km", "ďalšia ½ míle", "Kratší pri mestskej rýchlosti"),
+        "da" to listOf("næste 1 km", "næste ½ mile", "Kortere ved byhastighed"),
+        "hr" to listOf("sljedeći 1 km", "sljedećih ½ milje", "Kraće pri gradskoj brzini"),
+        "bs" to listOf("sljedeći 1 km", "sljedećih ½ milje", "Kraće pri gradskoj brzini"),
+        "sr" to listOf("sledeći 1 km", "sledećih ½ milje", "Kraće pri gradskoj brzini"),
+        "ms" to listOf("1 km seterusnya", "½ batu seterusnya", "Lebih pendek pada kelajuan bandar"),
+        "hu" to listOf("következő 1 km", "következő ½ mérföld", "Városi tempónál rövidebb"),
+        "tr" to listOf("sonraki 1 km", "sonraki ½ mil", "Şehir içi hızlarda daha kısa"),
+        "ar" to listOf("الكيلومتر التالي", "نصف الميل التالي", "أقصر عند سرعات المدينة"),
+        "he" to listOf("הק\"מ הבא", "½ המייל הבא", "קצר יותר במהירות עירונית"),
+        "ur" to listOf("اگلا 1 کلومیٹر", "اگلا ½ میل", "شہری رفتار پر مختصر"),
+        "sv" to listOf("nästa 1 km", "nästa ½ mile", "Kortare i stadsfart"),
+        "kn" to listOf("ಮುಂದಿನ 1 ಕಿ.ಮೀ", "ಮುಂದಿನ ½ ಮೈಲಿ", "ನಗರದ ವೇಗದಲ್ಲಿ ಚಿಕ್ಕದು"),
+        "mr" to listOf("पुढील 1 किमी", "पुढील ½ मैल", "शहरातील वेगात कमी अंतर"),
+        "nb" to listOf("neste 1 km", "neste ½ mile", "Kortere i byfart"),
+        "ru" to listOf("следующий 1 км", "следующие ½ мили", "Короче на городской скорости"),
+        "uk" to listOf("наступний 1 км", "наступні ½ милі", "Коротше на міській швидкості"),
+        "vi" to listOf("1 km tới", "½ dặm tới", "Ngắn hơn ở tốc độ trong phố"),
+        "ml" to listOf("അടുത്ത 1 കി.മീ", "അടുത്ത ½ മൈൽ", "നഗരവേഗത്തിൽ ചെറുത്"),
+        "ta" to listOf("அடுத்த 1 கி.மீ", "அடுத்த ½ மைல்", "நகர வேகத்தில் குறுகியது"),
+        "te" to listOf("తదుపరి 1 కి.మీ", "తదుపరి ½ మైలు", "నగర వేగంలో తక్కువ దూరం"),
+        "ko" to listOf("다음 1 km", "다음 ½마일", "시내 속도에서는 더 짧게"),
+        "ca" to listOf("pròxim 1 km", "pròxima ½ milla", "Més curt a velocitat urbana"),
+        "mk" to listOf("следниот 1 км", "следната ½ милја", "Пократко при градска брзина"),
+        "sq" to listOf("1 km i ardhshëm", "½ milja e ardhshme", "Më i shkurtër me shpejtësi qyteti"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

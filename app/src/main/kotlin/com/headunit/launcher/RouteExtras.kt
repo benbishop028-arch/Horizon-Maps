@@ -199,6 +199,11 @@ object RouteExtras {
      * or the older crossing_ref=zebra), and in Britain and Ireland any marked crossing with no signals, which by law is a zebra: a crossing
      * with its stripes drawn but no beacons at it was one of those (karthikeyansr-lgtm, #427).
      */
+    /** Whether the hazard radar covers the short stretch: under about 40 mph, and back to the long one from about 50, so it doesn't flick between them. */
+    fun nearRadar(was: Boolean, speedMps: Double): Boolean = if (was) speedMps < 22.0 else speedMps < 18.0
+    /** How far ahead the hazard radar reaches, in metres. */
+    fun radarReach(near: Boolean, imperial: Boolean): Double = if (!near) 3219.0 else if (imperial) 805.0 else 1000.0
+
     /** Britain and Ireland, where every zebra crossing has Belisha beacons by law. */
     private val BEACON_LANDS = setOf("GB", "IE")
     /** Whether a zebra crossing at [p] has Belisha beacons: only in Britain and Ireland, and only once the country is known
