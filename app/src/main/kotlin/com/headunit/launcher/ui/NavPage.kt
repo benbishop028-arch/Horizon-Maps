@@ -786,6 +786,8 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
             if (hasPrices) Pill(L.t("Cheapest"), engine.nearbySort == "cheap", { engine.changeNearbySort("cheap") })
             if (hasPrices) Text(com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10")), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
+        // (little room, on a short and wide screen: where the prices are from goes at the end of the list, as it was cut in half under it)
+        val tight = listRoom != null && listRoom() < 230.dp
         val listMax = if (sheet && tall) (screenH * 0.5f).coerceAtLeast(230.dp) else listRoom?.invoke()?.coerceIn(96.dp, 230.dp) ?: 230.dp
         LazyColumn(Modifier.heightIn(max = listMax).padding(top = 6.dp), state = listState) {
             itemsIndexed(engine.nearby) { idx, n ->
@@ -832,8 +834,9 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                     }
                 }
             }
+            if (hasPrices && tight) item { Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) }
         }
-        if (hasPrices) Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        if (hasPrices && !tight) Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
