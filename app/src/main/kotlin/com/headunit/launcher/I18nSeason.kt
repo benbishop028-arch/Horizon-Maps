@@ -21,7 +21,7 @@ internal object I18nSeason {
         "sl" to listOf("Sezonski okraski", "Sneg, lučke in darila za božič, buče za noč čarovnic, pirhi za veliko noč, jesensko listje in cvetje", "Letni čas", "Božič", "Valentinovo", "Pomladno cvetje", "Velika noč", "Jesen", "Noč čarovnic"),
         "ro" to listOf("Decorațiuni de sezon", "Zăpadă, luminițe și cadouri de Crăciun, dovleci de Halloween, ouă de Paște, frunze de toamnă și flori", "Sezon", "Crăciun", "Ziua Îndrăgostiților", "Flori de primăvară", "Paște", "Toamnă", "Halloween"),
         "eu" to listOf("Sasoiko apaingarriak", "Elurra, argiak eta opariak Gabonetan, kalabazak Halloweenen, arrautzak Pazkoan, udazkeneko hostoak eta loreak", "Sasoia", "Gabonak", "San Valentin eguna", "Udaberriko loreak", "Pazkoa", "Udazkena", "Halloween"),
-        "zh" to listOf("季节装饰", "圣诞节有雪、彩灯和礼物，万圣节有南瓜，复活节有彩蛋，还有秋叶和春花", "季节", "圣诞节", "情人节", "春天的花", "复活节", "秋天", "万圣节"),
+        "zh" to listOf("季節裝飾", "聖誕節有雪、燈飾和禮物，萬聖節有南瓜，復活節有彩蛋，還有秋葉和春花", "季節", "聖誕節", "情人節", "春天的花", "復活節", "秋天", "萬聖節"),
         "zhhk" to listOf("季節裝飾", "聖誕節有雪、燈飾和禮物，萬聖節有南瓜，復活節有彩蛋，還有秋葉和春花", "季節", "聖誕節", "情人節", "春天的花", "復活節", "秋天", "萬聖節"),
         "zhs" to listOf("季节装饰", "圣诞节有雪、彩灯和礼物，万圣节有南瓜，复活节有彩蛋，还有秋叶和春花", "季节", "圣诞节", "情人节", "春天的花", "复活节", "秋天", "万圣节"),
         "el" to listOf("Εποχιακά στολίδια", "Χιόνι, φωτάκια και δώρα τα Χριστούγεννα, κολοκύθες στο Halloween, αυγά το Πάσχα, φθινοπωρινά φύλλα και άνθη", "Εποχή", "Χριστούγεννα", "Ημέρα του Αγίου Βαλεντίνου", "Ανοιξιάτικα άνθη", "Πάσχα", "Φθινόπωρο", "Halloween"),
