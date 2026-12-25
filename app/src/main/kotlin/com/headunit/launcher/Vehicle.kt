@@ -71,6 +71,7 @@ object Vehicle {
             // (avoiding motorways: Valhalla's strongest "keep off highways"; it still takes one where there's no other way)
             if (avoidMotorways) options.put("use_highways", 0.0)
             else OfflineRoadPreference.useHighways(preferMainRoads)?.let { options.put("use_highways", it) }
+            avoiding(options)
             if (options.length() > 0) req.put("costing_options", JSONObject().put("auto", options))
             return
         }
@@ -81,7 +82,32 @@ object Vehicle {
             .put("length", lengthCm / 100.0)
             .put("weight", weightT10 / 10.0)
             .put("axle_load", axleT10 / 10.0)
-            .put("hazmat", hazmat).also { if (topKmh > 0) it.put("top_speed", topKmh) }))
+            .put("hazmat", hazmat).also { if (topKmh > 0) it.put("top_speed", topKmh); avoiding(it) }))
+    }
+
+    /** What to keep off (Settings › Routes › Avoid), in TomTom's words: tollRoads, ferries, carTrains, unpavedRoads. */
+    @Volatile var avoid: List<String> = emptyList()
+    /** The ones that rule a road out completely: Valhalla's milder "use_…" still takes a toll bridge when it's shorter. */
+    private val STRICT = listOf("exclude_tolls", "exclude_ferries", "exclude_unpaved")
+
+    private fun avoiding(o: JSONObject) {
+        val a = avoid
+        if ("tollRoads" in a) o.put("use_tolls", 0.0).put("exclude_tolls", true)
+        if ("ferries" in a) o.put("use_ferry", 0.0).put("exclude_ferries", true)
+        if ("carTrains" in a) o.put("use_rail_ferry", 0.0)
+        // (a trip may still start and end on one)
+        if ("unpavedRoads" in a) o.put("exclude_unpaved", true)
+    }
+
+    /** Whether keeping to paved roads ([paved] seconds) costs so much over the way with some gravel in it ([other]) that nobody would. */
+    fun worthGravel(paved: Double, other: Double) = other > 0 && paved > other * 1.25 + 240
+
+    /** Takes the strict ones ([which]) back out of [req], for a place there's no other way to (an island, say). False when there were none. */
+    fun loosen(req: JSONObject, which: List<String> = STRICT): Boolean {
+        val all = req.optJSONObject("costing_options") ?: return false
+        var any = false
+        for (k in all.keys()) { val o = all.optJSONObject(k) ?: continue; for (s in which) if (o.remove(s) != null) any = true }
+        return any
     }
 
     /** A height in metres, with feet and inches too when [imperial] ("4.20 m · 13′ 9″"). */

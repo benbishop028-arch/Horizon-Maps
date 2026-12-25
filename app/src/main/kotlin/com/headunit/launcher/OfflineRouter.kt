@@ -1126,7 +1126,21 @@ object OfflineRouter {
             }
             if (polys.length() > 0) req.put("exclude_polygons", polys)
         }
-        var res: JSONObject? = try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) {
+        // keeping off tolls, ferries and unpaved roads altogether, where there is a way that does
+        val strict = JSONObject(req.toString())
+        fun ask(r: JSONObject) = try { JSONObject(engine(pd).routeRaw(r.toString())).takeIf { it.has("trip") } } catch (e: Exception) { null }
+        fun of(j: JSONObject, what: String) = j.optJSONObject("trip")?.optJSONObject("summary")?.optDouble(what, 0.0) ?: 0.0
+        var kept = if (!Vehicle.loosen(req)) null else ask(strict)
+        // (a long way round may only be to miss a short stretch of gravel: then the gravel it is)
+        if (kept != null) {
+            val all = listOf(from) + via + to
+            val straight = (1 until all.size).sumOf { Geo.dist(all[it - 1], all[it]) } / 1000.0
+            if (of(kept, "length") > straight * 1.6 + 3.0 && Vehicle.loosen(strict, listOf("exclude_unpaved"))) {
+                val other = ask(strict)
+                if (other != null && Vehicle.worthGravel(of(kept, "time"), of(other, "time"))) kept = other
+            }
+        }
+        var res: JSONObject? = kept ?: try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) {
             // The native engine can throw ValhallaError 171 before returning a JSON response.
             val message = e.message.orEmpty()
             if ((message.contains("171") || message.contains("No suitable edges", ignoreCase = true)) && !req.has("exclude_polygons")) {
