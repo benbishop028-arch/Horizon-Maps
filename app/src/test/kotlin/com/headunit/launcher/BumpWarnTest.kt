@@ -45,6 +45,11 @@ class BumpWarnTest {
         for (c in listOf("de", "zh", "sq", "ar", "ptbr")) { val r = I18nBumps.rows(c); assertEquals(2, r.size); assertTrue(r[0].second.contains("{0}")) }
     }
 
+    @Test fun `each country's own sign`() {
+        for (c in listOf("us", "IE", "AU", "MX")) assertTrue(c, BumpWarn.diamond(c))
+        for (c in listOf("GB", "FR", "DE", "ZA", "")) assertFalse(c, BumpWarn.diamond(c))
+    }
+
     @Test fun `only no way through asks for a wider look`() {
         assertTrue(OfflineRouter.noPath("No path could be found for input")); assertTrue(OfflineRouter.noPath("{\"code\":442}"))
         assertFalse(OfflineRouter.noPath("No suitable edges near location")); assertFalse(OfflineRouter.noPath(null))

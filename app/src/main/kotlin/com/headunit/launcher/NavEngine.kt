@@ -9394,7 +9394,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (ahead >= -15.0 && ahead <= reach) (near ?: ArrayList<LL>().also { near = it }).add(h.poi.pos)
             }
             val sig = near?.hashCode() ?: 0
-            if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList()) }
+            if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList(), BumpWarn.diamond(countryCode())) }
         }
         // zebra and other marked crossings only once within about 500 m ahead: on Android Auto they showed from 2 km away (#510).
         // Which ones are in range is worked out without making a list; the list is made and sent to the map only when that changes

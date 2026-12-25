@@ -1107,41 +1107,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    /** A blue round badge with a white car, for where you parked. */
-    private fun parkedBitmap(): Bitmap {
-        val n = 112
-        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        p.color = android.graphics.Color.argb(70, 0, 0, 0); c.drawCircle(n / 2f, n / 2f + 3f, n / 2f - 4f, p)
-        p.color = android.graphics.Color.WHITE; c.drawCircle(n / 2f, n / 2f, n / 2f - 6f, p)
-        p.color = android.graphics.Color.parseColor("#2F6BDF"); c.drawCircle(n / 2f, n / 2f, n / 2f - 13f, p)
-        // a simple side-on car: body, cabin and two wheels
-        p.color = android.graphics.Color.WHITE
-        c.drawRoundRect(android.graphics.RectF(28f, 52f, 84f, 70f), 7f, 7f, p)
-        c.drawRoundRect(android.graphics.RectF(38f, 39f, 72f, 58f), 8f, 8f, p)
-        p.color = android.graphics.Color.parseColor("#2F6BDF")
-        c.drawRoundRect(android.graphics.RectF(43f, 44f, 54f, 53f), 3f, 3f, p); c.drawRoundRect(android.graphics.RectF(57f, 44f, 67f, 53f), 3f, 3f, p)
-        p.color = android.graphics.Color.WHITE
-        c.drawCircle(40f, 72f, 7f, p); c.drawCircle(72f, 72f, 7f, p)
-        p.color = android.graphics.Color.parseColor("#2F6BDF")
-        c.drawCircle(40f, 72f, 3f, p); c.drawCircle(72f, 72f, 3f, p)
-        return bmp
-    }
+    /** Where you parked: a pin like the report ones, with a car. */
+    private fun parkedBitmap(): Bitmap = ReportArt.pin(ReportArt.PARKED, 128)
 
-    private fun pinBitmap(): Bitmap {
-        val bmp = Bitmap.createBitmap(96, 128, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val path = Path().apply {
-            addCircle(48f, 44f, 34f, Path.Direction.CW)
-            moveTo(22f, 66f); lineTo(48f, 120f); lineTo(74f, 66f); close()
-        }
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); setShadowLayer(8f, 0f, 4f, 0x66000000) })
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEA4335.toInt(); style = Paint.Style.FILL })
-        c.drawCircle(48f, 44f, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8C1D18.toInt() })
-        c.drawCircle(48f, 44f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-        return bmp
-    }
+    /** The destination's pin, with a chequered flag; [plain]: the spot you tapped or held on the map, with a dot. */
+    private fun pinBitmap(plain: Boolean = false): Bitmap = ReportArt.pin(if (plain) ReportArt.SPOT else ReportArt.FINISH, 116)
 
     private var locatorCache: Pair<String, Bitmap>? = null
 
@@ -1412,6 +1382,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var lightScale = 1.0
     // on the car screen the traffic lights and the faster-route cards are drawn about 30% larger: they were too small to read (GitHub #517)
     private val carBoost: Double get() = if (onCar) 1.3 else 1.0
+    /** How much bigger the 3D traffic lights are drawn than the rest of the street furniture (a little over it at 100%: they were easy to miss). */
+    private val lightK: Double get() = 1.15 * lightScale * carBoost
     fun setLightSize(pct: Int) {
         val v = pct.coerceIn(40, 150) / 100.0
         if (v == lightScale) return
@@ -1421,7 +1393,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         sizeFurniture()
         refreshSigns()
     }
-    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 }) * lightScale * carBoost
+    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 }) * lightK
     private fun lampSize() = Furniture.sizeAt(Furniture.LAMP_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 })
     private var furnZoom = -1.0
 
@@ -1438,7 +1410,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val furnLampIds = arrayOf("dl-lamp-post", "dl-lamp-light")
         val ts = Furniture.sizeAt(treeSize, z)
         val s0 = Furniture.sizeAt(Furniture.SIGNAL_SIZE, z); val cv = Value(listOf(Value(s0), Value(s0), Value(s0)))
-        val s = s0 * lightScale * carBoost; val sv = Value(listOf(Value(s), Value(s), Value(s)))
+        val s = s0 * lightK; val sv = Value(listOf(Value(s), Value(s), Value(s)))
         val l = Furniture.sizeAt(Furniture.LAMP_SIZE, z); val lv = Value(listOf(Value(l), Value(l), Value(l)))
         try {
             for (id in furnSigIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", sv)
@@ -1474,7 +1446,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var crossings: List<Triple<LL, Double, Boolean>> = emptyList()
     /** Speed bumps and raised tables on the active route, from the same OpenStreetMap lookup as route warnings. */
     private var speedBumps: List<LL> = emptyList()
-    private fun speedBumpFeats(): List<Feature> = speedBumps.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    /** The country puts its warning signs on yellow diamonds (the Americas, Ireland, Australia...) rather than red triangles. */
+    private var bumpDiamond = false
+    private fun speedBumpFeats(): List<Feature> = speedBumps.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).also { f -> f.addStringProperty("img", if (bumpDiamond) "dl-bump-d" else "dl-bump") } }
 
     private fun zebraFeats(): List<Feature> = crossings.map { (p, b, _) ->
         Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("r", b) }
@@ -1635,8 +1609,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Speed-bump markers on the route. This reuses the route's existing hazard lookup; it makes no extra network request. */
-    fun setSpeedBumps(list: List<LL>) {
+    fun setSpeedBumps(list: List<LL>, diamond: Boolean = false) {
         main0.post {
+            bumpDiamond = diamond
             speedBumps = list
             try { srcM("dl-bumps")?.featureCollection(FeatureCollection.fromFeatures(speedBumpFeats())) } catch (e: Throwable) { }
         }
@@ -1674,9 +1649,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    /** Yellow warning diamond with a black raised-hump symbol, kept small so it does not clutter the route. */
-    private fun speedBumpBitmap(): Bitmap {
+    /** The country's warning sign for a speed bump, a red triangle or a yellow [diamond], kept small so it does not clutter the route. */
+    private fun speedBumpBitmap(diamond: Boolean): Bitmap {
         val s = 72
+        if (!diamond) return Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888).also { b ->
+            // the red triangle, drawn like the Give Way sign beside it
+            val c = Canvas(b)
+            fun triangle(inset: Float) = Path().apply { moveTo(s / 2f, 4f + inset); lineTo(s - 4f - inset * 0.9f, s - 7f - inset * 0.55f); lineTo(4f + inset * 0.9f, s - 7f - inset * 0.55f); close() }
+            fun p(col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+            c.drawPath(triangle(0f), p(0xFFFFFFFF.toInt()).apply { style = Paint.Style.STROKE; strokeWidth = 5f; strokeJoin = Paint.Join.ROUND })
+            c.drawPath(triangle(0f), p(0xFFD71920.toInt()))
+            c.drawPath(triangle(11.5f), p(0xFFFFFFFF.toInt()))
+            // the hump, solid
+            c.drawPath(Path().apply { moveTo(20f, 55f); cubicTo(28f, 55f, 28f, 39f, 36f, 39f); cubicTo(44f, 39f, 44f, 55f, 52f, 55f); close() }, p(0xFF202124.toInt()))
+        }
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         fun diamond(inset: Float) = Path().apply {
@@ -3324,9 +3310,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Throwable) { beacon3dOn = false; android.util.Log.w("MapBinding", "3D beacons: ${e.message}") }
         mirrorBeacons()
         // speed bumps and raised tables on the active route, from the same OpenStreetMap data as the warnings
-        addImg(st, "dl-bump", speedBumpBitmap())
+        addImg(st, "dl-bump", speedBumpBitmap(false)); addImg(st, "dl-bump-d", speedBumpBitmap(true))
         addS(st, GeoJsonSource.Builder("dl-bumps").featureCollection(keep("dl-bumps", FeatureCollection.fromFeatures(speedBumpFeats()))).build())
-        addL(st, SymbolLayer("dl-bump", "dl-bumps").inSlot(TOP).iconImage("dl-bump").iconAllowOverlap(true).iconIgnorePlacement(true)
+        addL(st, SymbolLayer("dl-bump", "dl-bumps").inSlot(TOP).iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-bump") { signSize("dl-bump", SIGN_SMALL) }).minZoom(14.0))
         // a GPX track you're looking at or driving (GitHub #153): pink, under the routes, with its start (green) and end (red)
@@ -3431,7 +3417,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconImage("dl-signal").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             // (a tall, narrow picture: a bit narrower than the round signs, so it isn't taller than them by much)
-            .iconSize(sized("dl-signals") { signSize("dl-signal", 16.0 * lightScale * carBoost, routeMin = lightScale >= 1.0) })
+            .iconSize(sized("dl-signals") { signSize("dl-signal", 19.5 * lightScale * carBoost, routeMin = lightScale >= 1.0) })
             .iconAnchor(IconAnchor.BOTTOM))
         // speed cameras, roadworks and closures on the route
         for ((kind, nm) in hazardNames.withIndex()) addImg(st, nm, hazardBitmap(kind))
@@ -3485,7 +3471,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, SymbolLayer("dl-lanesign-l", "dl-lanesign").iconImage("dl-lanesign").iconAnchor(IconAnchor.BOTTOM)
             .iconAllowOverlap(true).iconIgnorePlacement(false).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(zoomed(1.0, 13 to 0.45, 16 to 0.7, 18 to 0.9)))
-        addL(st, SymbolLayer("dl-parked-l", "dl-parked").iconImage("dl-car-pin").iconAllowOverlap(true).iconIgnorePlacement(true)
+        addL(st, SymbolLayer("dl-parked-l", "dl-parked").iconImage("dl-car-pin").iconAnchor(IconAnchor.BOTTOM).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 10 to 0.4, 15 to 0.55, 18 to 0.7)))
         // your favourites as stars, with their names from zoom 10
         favImgs.clear()
@@ -3571,7 +3557,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconSize(zoomed(1.0, 9 to 0.75, 13 to 0.9, 16 to 1.0)))
         pushJams()
         // the spot you tapped or held on the map (while its card is open): the destination's red pin, a little smaller
-        addImg(st, "dl-tap-pin", pinBitmap())
+        addImg(st, "dl-tap-pin", pinBitmap(plain = true))
         addL(st, SymbolLayer("dl-tap-l", "dl-tap").iconImage("dl-tap-pin").iconAnchor(IconAnchor.BOTTOM)
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconSize(0.48))
@@ -6267,7 +6253,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (a quick test first: a route can have hundreds of lights, and this runs as the arrow moves)
             if (abs(at.lat - me.lat) > 0.001 || abs(at.lon - me.lon) > 0.002 || Geo.dist(me, at) > 90.0) return false
             val q = try { pxFor(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
-            val half = 18f * dens; val tall = 56f * dens * lightScale.toFloat()
+            val half = 21f * dens; val tall = 66f * dens * lightScale.toFloat()
             return q.x + half >= x && q.x - half <= x + w && q.y + 6f * dens >= y && q.y - tall <= y + h
         }
         if (over(signAt)) return true
@@ -7363,7 +7349,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         "dl-cams-m" to "camera", "dl-avg-cams" to "camera-avg")
     private val mirFurn = HashMap<String, DoubleArray>()
     /** A kind's extra size factor: the traffic lights and cameras follow the size set in Settings (and are larger on the car screen). */
-    private fun furnK(kind: String) = if (kind == "lamp" || kind == "beacon") 1.0 else lightScale * carBoost
+    private fun furnK(kind: String) = if (kind == "lamp" || kind == "beacon") 1.0 else if (kind.startsWith("camera")) lightScale * carBoost else lightK
     /** Whether a kind of street model is switched on (Settings > 3D street furniture). */
     private fun furnShown(kind: String) = when (kind) {
         "lamp" -> lampsOn

@@ -38,6 +38,10 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
   - Later idea: **official speed limits on motorways and main A roads.** National Highways' Road Limits & Features data could check or correct the limits the app already has. Same free account; check the licence and what is in it first.
   - Later, maybe: anonymous speeds from Horizon drivers who agree to it (needs privacy policy and Play form changes), and an "Open in Waze" button. Also check TomTom's terms on the key server sharing one saved incident answer between several users.
 
+- **Speed bumps and average speed checks with no route.** Today both are only warned about on a route, as they are found along it. Without one, the app would look
+  them up around you and match them to the road you're on, as it does for speed cameras. For average speed checks that means knowing which way you'll go, so the
+  end of the check may only be known once you reach it. Do it after the Christmas release, and keep the lookups light for slow head units.
+
 - **What Horizon Plus gives.** **The plan, and which weather and satellite services a paid app may use, are in [PLUS_PLAN.md](PLUS_PLAN.md).** The split between free and Plus was agreed on 24 December 2026: no TomTom in the Play version; the GitHub version keeps its box for your own API key.
 - **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
   - Update the privacy policy: the app now fetches map data from OpenFreeMap and satellite photos from EOX, and no longer contacts Mapbox.

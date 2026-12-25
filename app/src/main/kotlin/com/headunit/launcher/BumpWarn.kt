@@ -23,6 +23,11 @@ object BumpWarn {
         return out
     }
 
+    /** Countries whose warning signs are yellow diamonds, not red triangles. */
+    private val DIAMONDS = setOf("US", "PR", "GU", "VI", "AS", "MP", "CA", "MX", "GT", "BZ", "HN", "SV", "NI", "CR", "PA", "CO", "VE", "EC", "PE", "BO", "BR", "PY", "UY", "AR", "CL",
+        "DO", "IE", "AU", "NZ", "JP", "TH", "MY", "ID", "PG", "LK")
+    fun diamond(country: String): Boolean = country.uppercase() in DIAMONDS
+
     /** How far before the first bump the warning comes, at [speed] metres a second: about 6 seconds, enough to read it and slow down. */
     fun lead(speed: Double): Double = (speed * 6.0).coerceIn(60.0, 150.0)
 

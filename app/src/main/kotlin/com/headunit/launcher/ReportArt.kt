@@ -23,7 +23,11 @@ object ReportArt {
     /** The report menu's kinds, in the menu's order, with the report() name each sends. */
     val MENU = listOf(3 to "police", 4 to "accident", 5 to "hazard", 6 to "breakdown", 7 to "mobilecam", 8 to "traffic", 1 to "roadworks", 2 to "closed")
 
+    /** The app's own pins, drawn the same way: the destination, a spot you tapped, and where you parked. */
+    const val FINISH = 20; const val SPOT = 21; const val PARKED = 22
+
     fun colour(kind: Int): Int = when (kind) {
+        FINISH, SPOT -> 0xFFE5342B; PARKED -> 0xFF0E8A7B
         1 -> 0xFFF2700D; 2 -> 0xFFDB2B39; 3 -> 0xFF2563EB; 4 -> 0xFFDC2F3C; 5 -> 0xFFF7A81B
         6 -> 0xFFEA6A12; 7 -> 0xFF7146E8; 8 -> 0xFFB8245F; else -> 0xFFDC2F3C
     }.toInt()
@@ -88,6 +92,28 @@ object ReportArt {
             val bar = RectF(x - size * 0.42f, y - size * 0.115f, x + size * 0.42f, y + size * 0.115f)
             c.save(); c.translate(0f, 0.7f); c.drawRoundRect(bar, 1.2f, 1.2f, blur(0x40000000, 0.8f * sc)); c.restore()
             c.drawRoundRect(bar, 1.2f, 1.2f, p(0xFFFFFFFF.toInt()))
+            return
+        }
+        val white = p(0xFFFFFFFF.toInt())
+        if (kind == FINISH) {   // a chequered flag on its pole
+            val l = x - 6f; val t = y - 7.5f; val q = 3.4f
+            c.save(); c.translate(0f, 0.7f); c.drawRect(l, t, l + q * 4, t + q * 3, blur(0x40000000, 0.8f * sc)); c.restore()
+            c.drawRoundRect(RectF(l - 1.6f, t - 1.2f, l + 0.4f, y + 8.8f), 1f, 1f, white)
+            c.drawRect(l, t, l + q * 4, t + q * 3, white)
+            for (r in 0..2) for (k in 0..3) if ((r + k) % 2 == 1) c.drawRect(l + k * q, t + r * q, l + (k + 1) * q, t + (r + 1) * q, p(0xFF20242C.toInt()))
+            return
+        }
+        if (kind == SPOT) { c.drawCircle(x, y, 6.2f, white); return }
+        if (kind == PARKED) {   // a car from the front
+            val body = Path().apply {
+                addRoundRect(RectF(x - 10f, y - 1.5f, x + 10f, y + 6f), 2.4f, 2.4f, Path.Direction.CW)
+                moveTo(x - 8.6f, y); lineTo(x - 6.2f, y - 6.4f); quadTo(x - 5.7f, y - 7.6f, x - 4.4f, y - 7.6f); lineTo(x + 4.4f, y - 7.6f); quadTo(x + 5.7f, y - 7.6f, x + 6.2f, y - 6.4f); lineTo(x + 8.6f, y); close()
+                addRoundRect(RectF(x - 9.2f, y + 4f, x - 5.6f, y + 8.6f), 1f, 1f, Path.Direction.CW); addRoundRect(RectF(x + 5.6f, y + 4f, x + 9.2f, y + 8.6f), 1f, 1f, Path.Direction.CW)
+            }
+            c.save(); c.translate(0f, 0.7f); c.drawPath(body, blur(0x40000000, 0.8f * sc)); c.restore()
+            c.drawPath(body, white)
+            c.drawPath(Path().apply { moveTo(x - 6.2f, y - 1.2f); lineTo(x - 4.6f, y - 5.6f); lineTo(x + 4.6f, y - 5.6f); lineTo(x + 6.2f, y - 1.2f); close() }, p(fill))
+            c.drawCircle(x - 6.2f, y + 2.2f, 1.5f, p(fill)); c.drawCircle(x + 6.2f, y + 2.2f, 1.5f, p(fill))
             return
         }
         val (d, box, lift) = GLYPHS[kind] ?: return c.drawCircle(x, y, size * 0.25f, p(0xFFFFFFFF.toInt()))
