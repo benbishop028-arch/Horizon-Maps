@@ -1278,7 +1278,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private var uSun = 0; private var uShade = 0; private var tSun = 0; private var tShade = 0; private var bSun = 0; private var bShade = 0
     private var uWarm = 0; private var uShm = 0; private var uShTex = 0; private var uShs = 0; private var uShTx = 0; private var uShB = 0
     private var bShm = 0; private var bShTex = 0; private var bShs = 0; private var bShTx = 0; private var bShB = 0
-    private var bPal = 0; private var bWin = 0; private var bWinK = 0; private var bWinD = 0; private var bGk = 0; private var bWarm = 0
+    private var bPal = 0; private var bWin = 0; private var bWinK = 0; private var bWinD = 0; private var bGk = 0; private var bWarm = 0; private var bEdge = -1
     /** The building colours ([BuildingMesh.PALETTE]) as the shader takes them. */
     private val palRgb = FloatArray(48).also { a -> for (i in 0 until 16) { val c = BuildingMesh.PALETTE[i]; a[3 * i] = (c shr 16 and 255) / 255f; a[3 * i + 1] = (c shr 8 and 255) / 255f; a[3 * i + 2] = (c and 255) / 255f } }
 
@@ -1395,7 +1395,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           float dz = u_warm * u_night; float nt = (1.0 - u_warm) * u_night;
           // (at night, as Mapbox's, measured: moonlit roofs lighter than the walls, which are darker the more they're turned from the
           // moon; half as bright again was too much)
-          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) - nt * (0.12 - 0.08 * l) : 1.0 - dz * 0.09 + nt * 0.2;
+          float face = wall > 0.5 ? 1.0 + dz * (0.18 + 0.22 * l) + nt * (0.10 + 0.10 * l) : 1.0 - dz * 0.09 + nt * 0.32;
           return clamp(col * mix(u_shade, u_sun, l) * dusk * face, 0.0, 1.0);
         }
         void main() {
@@ -1449,7 +1449,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }""".trimIndent()
     private val bfs = """
         precision highp float;
-        uniform float u_pass; uniform vec4 u_cut[12]; uniform float u_ncut; uniform vec3 u_haze; uniform vec3 u_fog;
+        uniform float u_pass; uniform vec4 u_cut[12]; uniform float u_ncut; uniform vec3 u_haze; uniform vec3 u_fog; uniform float u_edge;
         varying vec3 v_col; varying float v_z; varying float v_wall; varying float v_out; varying vec2 v_xy; varying float v_w;
         varying vec3 v_cs; varying vec4 v_sh; varying vec4 v_win; varying float v_see;
         uniform float u_win; uniform float u_winK; uniform float u_gk; uniform float u_winD;
@@ -1497,6 +1497,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             vec3 byDay = mix(col, dayGlass, mix(0.22, inW, near) * 0.75 * tall);
             col = mix(mix(col, byDay, u_winD), mix(avg, mix(col, pane, inW), near), u_win);
           }
+          // at night, the rounded edge where a wall meets the roof catches the moon: a soft light line round each roof
+          col += col * u_edge * 4.0 * v_wall * (1.0 - v_wall);
           gl_FragColor = vec4(mix(col * ao, u_haze, smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z), 1.0 - v_see);
         }""".trimIndent()
 
@@ -2274,7 +2276,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     bShTx = GLES20.glGetUniformLocation(bp, "u_shtx"); bShB = GLES20.glGetUniformLocation(bp, "u_shb")
                     bAom = GLES20.glGetUniformLocation(bp, "u_aom"); bAoTex = GLES20.glGetUniformLocation(bp, "u_aotex"); bAos = GLES20.glGetUniformLocation(bp, "u_aos")
                     bAox = GLES20.glGetUniformLocation(bp, "u_aox"); bAoy = GLES20.glGetUniformLocation(bp, "u_aoy"); bAot = GLES20.glGetUniformLocation(bp, "u_aot")
-                    bPal = GLES20.glGetUniformLocation(bp, "u_pal"); bWin = GLES20.glGetUniformLocation(bp, "u_win"); bWinK = GLES20.glGetUniformLocation(bp, "u_winK"); bWinD = GLES20.glGetUniformLocation(bp, "u_winD"); bGk = GLES20.glGetUniformLocation(bp, "u_gk")
+                    bPal = GLES20.glGetUniformLocation(bp, "u_pal"); bWin = GLES20.glGetUniformLocation(bp, "u_win"); bWinK = GLES20.glGetUniformLocation(bp, "u_winK"); bEdge = GLES20.glGetUniformLocation(bp, "u_edge"); bWinD = GLES20.glGetUniformLocation(bp, "u_winD"); bGk = GLES20.glGetUniformLocation(bp, "u_gk")
                     bRs = GLES20.glGetUniformLocation(bp, "u_rs"); bRsn = GLES20.glGetUniformLocation(bp, "u_rsn"); bSee = GLES20.glGetUniformLocation(bp, "u_see"); bRsee = GLES20.glGetUniformLocation(bp, "u_rsee")
                     bProg = bp
                 } else { bNote = "buildings: link failed " + (GLES20.glGetProgramInfoLog(bp) ?: "").trim().take(80); GLES20.glDeleteProgram(bp) }
@@ -2942,7 +2944,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val wn = ((night - 0.3f) / 0.4f).coerceIn(0f, 1f)
             val lit = wn * wn * (3f - 2f * wn)
             GLES20.glUniform1f(bWinD, if (showWindows) 1f - lit else 0f)   // (and plain glass by day)
-            GLES20.glUniform1f(bWin, if (showWindows) lit else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night)
+            GLES20.glUniform1f(bWin, if (showWindows) lit else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night); GLES20.glUniform1f(bEdge, 0.34f * night)
             GLES20.glUniform1f(bGk, (1.0 / (ppm0 * pxDens) / Math.max(wc, 1e-6)).toFloat())
             GLES20.glUniform1f(bShs, shs); GLES20.glUniform1i(bShTex, 3); GLES20.glUniform1f(bShTx, if (shSize > 0) 1f / shSize else 0f); GLES20.glUniform1f(bShB, shBias)
             val aos = if (shs > 0f && aoFbo != 0) Math.min(1f, shs * 2.5f) else 0f
@@ -3070,7 +3072,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             // ...then the soft shade on the ground around them (blended, not written to the depth, hidden by buildings in front)
             if (shown.isNotEmpty()) {
-                GLES20.glUniform1f(bPass, if (night > 0.5f) 0.42f else 0.32f)
+                GLES20.glUniform1f(bPass, if (night > 0.5f) 0.30f else 0.32f)
                 GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
                 for (t in shown) {
                     tileMatrix(t)
@@ -3139,6 +3141,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         stFog[0] = (wc * FOG_S).toFloat(); stFog[1] = (wc * FOG_E).toFloat(); stFog[2] = fogMax
         // (only made when there are models: no work each frame without them)
         val stAnchor: ((Double, Double) -> FloatArray)? = if (street.anything) ({ la: Double, lo: Double -> anchor(la, lo); mv }) else null
+        street.viewH = viewHeightPx
         if (stAnchor != null) try { street.draw(stAnchor, zoom - mapZoomShift, ppm0, density, true, false, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
         probe(3)
         GLES20.glUseProgram(prog)

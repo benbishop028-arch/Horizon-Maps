@@ -316,7 +316,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
     // ---- GL (drawing thread) ----
     private var prog = 0; private var tried = false
     private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var aE = 0; private var aInst = 0
-    private var uMvp = 0; private var uLight = 0; private var uScale = 0; private var uSun = 0; private var uShade = 0; private var uNight = 0
+    private var uMvp = 0; private var uLight = 0; private var uScale = 0; private var uThin = 0; private var uSun = 0; private var uShade = 0; private var uNight = 0
     private var uGlow = 0; private var uTint = 0; private var uHaze = 0; private var uFog = 0
     private class GlMesh(val vbo: Int, val ibo: Int, val solidN: Int, val allN: Int, val int32: Boolean = false)
     private val meshes = HashMap<String, GlMesh?>()
@@ -327,7 +327,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
     private val vs = """
         precision highp float;
-        uniform mat4 u_mvp; uniform vec3 u_light; uniform vec3 u_scale;
+        uniform mat4 u_mvp; uniform vec3 u_light; uniform vec3 u_scale; uniform vec2 u_thin;
         attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec4 a_col; attribute vec2 a_e; attribute vec4 a_inst;
         varying vec4 v_c; varying float v_d; varying float v_w; varying vec2 v_e;
         void main() {
@@ -335,10 +335,13 @@ internal class StreetModels(private val ctx: android.content.Context) {
           float c = cos(a_inst.z); float s = sin(a_inst.z);
           float e = a_pos.x * u_scale.x; float n = -a_pos.z * u_scale.y;
           vec3 p = vec3(e * c + n * s, -(-e * s + n * c), a_pos.y * u_scale.z);
-          gl_Position = u_mvp * vec4(p + vec3(a_inst.xy, 0.0), 1.0);
-          v_w = gl_Position.w;
           float ne = a_nrm.x; float nn = -a_nrm.z;
           vec3 nr = vec3(ne * c + nn * s, -(-ne * s + nn * c), a_nrm.y);
+          gl_Position = u_mvp * vec4(p + vec3(a_inst.xy, 0.0), 1.0);
+          // (street lamps: the post never thinner on screen than a line you can see, however far out you are, and the lamp itself wider
+          // than the arm that holds it. u_thin: half that width in metres at one metre away, and half the post's own width)
+          if (u_thin.x > 0.0) gl_Position = u_mvp * vec4(p + nr * max(u_thin.x * (1.0 + 1.1 * a_e.x) * gl_Position.w - u_thin.y, 0.0) + vec3(a_inst.xy, 0.0), 1.0);
+          v_w = gl_Position.w;
           v_d = max(dot(normalize(nr + vec3(0.0, 0.0, 0.0001)), u_light), 0.0);
           v_c = a_col; v_e = a_e;
         }""".trimIndent()
@@ -378,7 +381,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
             if (ok[0] != 0) {
                 aPos = GLES20.glGetAttribLocation(p, "a_pos"); aNrm = GLES20.glGetAttribLocation(p, "a_nrm"); aCol = GLES20.glGetAttribLocation(p, "a_col")
                 aE = GLES20.glGetAttribLocation(p, "a_e"); aInst = GLES20.glGetAttribLocation(p, "a_inst")
-                uMvp = GLES20.glGetUniformLocation(p, "u_mvp"); uLight = GLES20.glGetUniformLocation(p, "u_light"); uScale = GLES20.glGetUniformLocation(p, "u_scale")
+                uMvp = GLES20.glGetUniformLocation(p, "u_mvp"); uLight = GLES20.glGetUniformLocation(p, "u_light"); uScale = GLES20.glGetUniformLocation(p, "u_scale"); uThin = GLES20.glGetUniformLocation(p, "u_thin")
                 uSun = GLES20.glGetUniformLocation(p, "u_sun"); uShade = GLES20.glGetUniformLocation(p, "u_shade"); uNight = GLES20.glGetUniformLocation(p, "u_night")
                 uGlow = GLES20.glGetUniformLocation(p, "u_glow"); uTint = GLES20.glGetUniformLocation(p, "u_tint")
                 uHaze = GLES20.glGetUniformLocation(p, "u_haze"); uFog = GLES20.glGetUniformLocation(p, "u_fog")
@@ -515,6 +518,15 @@ internal class StreetModels(private val ctx: android.content.Context) {
      * Draws the street models and (with [withCar]) the car. [anchor] gives the matrix for metres east, south and up from a place;
      * [mapZoom] is the Mapbox map's zoom (the sizes are worked out from it, as there); [ppm] map points per metre; [density] the screen's.
      */
+    /** How tall the map is, in pixels (set by the 3D layer). */
+    var viewH = 0
+
+    /** Half the least width a lamp post is drawn (1.6 dp in all), in metres, one metre from the eye: it grows with the distance. */
+    private fun thin(m: FloatArray, h: Int, density: Double): Float {
+        val px = Math.sqrt((m[1] * m[1] + m[5] * m[5] + m[9] * m[9]).toDouble()) * h / 2
+        return if (px > 0) (0.8 * density / px).toFloat() else 0f
+    }
+
     fun draw(anchor: (Double, Double) -> FloatArray, mapZoom: Double, ppm: Double, density: Double, withFurniture: Boolean, withCar: Boolean,
              light: FloatArray, sun: FloatArray, shade: FloatArray, night: Float, haze: FloatArray, fog: FloatArray) {
         val c = car; val hasMe = !meLat.isNaN()
@@ -524,7 +536,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
         GLES20.glUniform3f(uLight, light[0], light[1], light[2])
         GLES20.glUniform3f(uSun, sun[0], sun[1], sun[2]); GLES20.glUniform3f(uShade, shade[0], shade[1], shade[2]); GLES20.glUniform1f(uNight, night)
         GLES20.glUniform3f(uHaze, haze[0], haze[1], haze[2]); GLES20.glUniform3f(uFog, fog[0], fog[1], fog[2])
-        GLES20.glUniform4f(uTint, 0f, 0f, 0f, 0f)
+        GLES20.glUniform4f(uTint, 0f, 0f, 0f, 0f); GLES20.glUniform2f(uThin, 0f, 0f)
         GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol); GLES20.glEnableVertexAttribArray(aE)
         GLES20.glEnableVertexAttribArray(aInst); GLES30.glVertexAttribDivisor(aInst, 1)
         val nightLit = night > 0.5f
@@ -553,12 +565,14 @@ internal class StreetModels(private val ctx: android.content.Context) {
                 GLES20.glUniform3f(uScale, s, s, if (k == BEACON) s * 0.55f else s)
                 // (as the Mapbox layers: the lamp heads light up at night, the traffic light lenses always glow)
                 when (k) {
-                    LAMP -> GLES20.glUniform2f(uGlow, if (nightLit) 0.3f else 0f, if (nightLit) 1f else 0.15f)
+                    LAMP -> GLES20.glUniform2f(uGlow, if (nightLit) 0.75f else 0f, if (nightLit) 1f else 0.15f)
                     SIGNAL, SIGNAL_NEAR -> GLES20.glUniform2f(uGlow, 0.35f, 1f)
                     CAMERA, CAMERA_AVG -> GLES20.glUniform2f(uGlow, 0.5f, 0.5f)
                     else -> GLES20.glUniform2f(uGlow, 0.5f, 1f)
                 }
-                GLES20.glUniformMatrix4fv(uMvp, 1, false, anchor(instLat[k], instLon[k]), 0)
+                val m4 = anchor(instLat[k], instLon[k])
+                GLES20.glUniformMatrix4fv(uMvp, 1, false, m4, 0)
+                if (k == LAMP) GLES20.glUniform2f(uThin, thin(m4, viewH, density), 0.085f * s) else GLES20.glUniform2f(uThin, 0f, 0f)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, instVbo[k])
                 GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, if (mapZoom < 16.3) instFar[k] else if (mapZoom < 17.2) instMid[k] else instN[k])

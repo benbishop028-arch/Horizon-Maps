@@ -14,6 +14,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Electric cars, better hills: the battery estimate now uses detailed height maps instead of 100 spot checks, and keeps them on your device so a route you've seen online has its hills offline too (thanks to notz, #715)
 - Setting Home and Work: tap an empty Home or Work button to use where you are now, or search for the address (thanks to rippyblogger)
 - Hazard radar in town: it covers the next half mile (1 km) at town speeds instead of 2 miles, so crossings and bumps no longer pile up on it (thanks to desko1973, #718)
+- 3D buildings at night: roofs and walls stand out more from the ground, with a soft light edge round each roof
+- Street lamps: the posts no longer fade to nothing when you zoom out, and are brighter at night
 
 ### Fixed
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)
