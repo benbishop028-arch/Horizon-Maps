@@ -15,6 +15,9 @@ import android.graphics.RectF
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import androidx.car.app.notification.CarAppExtender
+import androidx.car.app.notification.CarPendingIntent
+import androidx.core.app.NotificationCompat
 
 /**
  * Keeps navigation running while another app is in front (music, phone projection...).
@@ -22,7 +25,8 @@ import android.os.SystemClock
  * guidance going in the background. It runs only while a route is active and shows a notification that opens the map.
  *
  * While navigating, the notification also shows the next turn (arrow, distance and road), marked as a navigation
- * notification, so car launchers, smartwatches and other screens that read navigation notifications can show it.
+ * notification, so car launchers, smartwatches and other screens that read navigation notifications can show it, and Android Auto
+ * keeps it in its bar while another app has the car's screen.
  */
 class NavService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -72,7 +76,7 @@ class NavService : Service() {
 
         /** The notification's Close button: handled by the app's screen, which closes as its own Close Horizon Nav does. */
         const val ACTION_CLOSE = "com.headunit.launcher.CLOSE"
-        private fun closeAction(ctx: Context): Notification.Action = Notification.Action.Builder(null as android.graphics.drawable.Icon?, L.t("Close"),
+        private fun closeAction(ctx: Context): NotificationCompat.Action = NotificationCompat.Action.Builder(0, L.t("Close"),
             PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java).setAction(ACTION_CLOSE)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
@@ -83,14 +87,32 @@ class NavService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        /** A tap on it in the car: back to the app on the car's screen. */
+        private fun openInCar(ctx: Context): PendingIntent? = try {
+            CarPendingIntent.getCarApp(ctx, 2, Intent(Intent.ACTION_VIEW).setComponent(android.content.ComponentName(ctx, com.headunit.launcher.car.CarNavService::class.java)),
+                PendingIntent.FLAG_UPDATE_CURRENT)
+        } catch (e: Throwable) { null }
+
+        /**
+         * What Android Auto shows of it: with this the next turn stays in the car's bar while another app has the screen (#726). Low
+         * importance, so it never drops down over the other app as a message.
+         */
+        private fun forCar(ctx: Context, title: String, text: String, icon: Int, picture: Bitmap?): CarAppExtender {
+            val b = CarAppExtender.Builder().setContentTitle(title).setContentText(text).setSmallIcon(icon)
+                .setImportance(NotificationManager.IMPORTANCE_LOW)
+            picture?.let { b.setLargeIcon(it) }
+            openInCar(ctx)?.let { b.setContentIntent(it) }
+            return b.build()
+        }
+
         private fun notification(ctx: Context, text: String): Notification {
             channel(ctx)
-            return Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_nav)
+            return NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_nav)
                 .setContentTitle(L.appName)
                 .setContentText(text)
                 .setContentIntent(openApp(ctx))
                 .addAction(closeAction(ctx))
-                .setCategory(Notification.CATEGORY_NAVIGATION)
+                .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .build()
@@ -200,19 +222,21 @@ class NavService : Service() {
                 lastSig = sig
                 lastPost = now
                 channel(ctx)
-                val b = Notification.Builder(ctx, CHANNEL)
+                val b = NotificationCompat.Builder(ctx, CHANNEL)
                     .setSmallIcon(res)
                     .setContentTitle("$dist · $doing")
                     .setContentText(road.ifBlank { plainText })
                     .setContentIntent(openApp(ctx))
-                .addAction(closeAction(ctx))
-                    .setCategory(Notification.CATEGORY_NAVIGATION)
+                    .addAction(closeAction(ctx))
+                    .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                     .setColor(GREEN)
                     .setShowWhen(false)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                 if (arrive.isNotBlank()) b.setSubText(L.t("Arrive {0}", arrive))
-                bigArrow(ctx, res)?.let { b.setLargeIcon(it) }
+                val picture = bigArrow(ctx, res)
+                picture?.let { b.setLargeIcon(it) }
+                b.extend(forCar(ctx, "$dist · $doing", road.ifBlank { plainText }, res, picture))
                 nm.notify(ID, b.build())
             } catch (e: Throwable) { /* a notification problem must never stop guidance */ }
         }
