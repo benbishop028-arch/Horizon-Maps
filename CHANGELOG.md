@@ -19,6 +19,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)
 - An old trip coming back: a place you had sent to Horizon Nav from another app could show up again as a new route when you reopened it from the recent apps list. It's now used only once (thanks to ALF32004, #724)
 - Rerouting on newer roads: if the online routes don't know the road you're on, the new route comes from your downloaded map, instead of sending you back to the old route over and over (thanks to rippyblogger)
+- Missing 3D buildings: houses added to our building files since you last opened a place now show straight away, instead of only after restarting the app a day later
 
 ## 1.0.1437 — 25 Dec 2026
 

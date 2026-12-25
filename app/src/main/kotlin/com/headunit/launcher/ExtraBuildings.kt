@@ -26,11 +26,13 @@ object ExtraBuildings {
     private const val MOST = 6000        // in one piece of map
     private const val SPLIT = 8L         // a file this long: split into smaller ones
     private const val FOLDER = "extra-buildings"
-    /** Files made before this (seconds; 25 December 2026) lack the buildings on countries' own maps: looked for again each day until there are newer ones. */
+    /** Files made before this (seconds; 25 December 2026) lack the buildings on countries' own maps: looked for again each time the app starts, and each day, until there are newer ones. */
     private const val SINCE = 1_798_156_800L
 
     private val net = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "extra-buildings").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     private val waiting = HashMap<String, HashSet<(String) -> Unit>>()
+    /** The early files a newer one has been looked for since the app started. */
+    private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** The file (of zoom [at]: 9, or 11 where that is split) that has the piece [x], [y] of zoom [z]. */
     internal fun file(z: Int, x: Int, y: Int, at: Int = 9) = "$at/${x shr (z - at)}/${y shr (z - at)}"
@@ -49,6 +51,9 @@ object ExtraBuildings {
     /** The downloaded area's file, unless a newer one has been fetched since. */
     internal fun newer(area: File, own: File) = if (own.length() > 0 && made(own) > made(area)) own else area
 
+    /** Whether the map is worth drawing again: there was no file before ([was] -1), or the one there now is newer. */
+    internal fun fresh(was: Long, now: Long) = was < 0L || now > was
+
     /** When a file was made (seconds); 0 for an empty one. */
     internal fun made(f: File): Long = try {
         if (f.length() < SPLIT) 0L else RandomAccessFile(f, "r").use { it.seek(4); Integer.reverseBytes(it.readInt()).toLong() and 0xFFFFFFFFL }
@@ -56,7 +61,7 @@ object ExtraBuildings {
 
     /**
      * The extra buildings on a piece of map, in its own units; null when its file isn't here yet: it is then fetched, and [came] called
-     * with its name once it is.
+     * with its name once it is. Also called when a newer one has come in place of the one used here.
      */
     fun at(ctx: Context, z: Int, x: Int, y: Int, extent: Int, came: (String) -> Unit): List<BuildingMesh.Bld>? {
         if (base.isBlank()) return emptyList()
@@ -76,10 +81,10 @@ object ExtraBuildings {
         // (a downloaded area's is renewed with the area; an early one also has a newer one looked for beside it)
         val own = if (mine) f else File(dir(ctx), name(key))
         val old = System.currentTimeMillis() - own.lastModified()
-        if (early && old > DAY) want(ctx, key, null)
+        if (early && !Net.offline && (asked.add(key) || old > DAY)) want(ctx, key, came)
         if (!mine) return true
         // (an empty one: there was nothing for here. Asked for again now and then, as more countries get theirs)
-        if (old > (if (f.length() == 0L) 7 else 90) * DAY) want(ctx, key, null)
+        if (old > (if (f.length() == 0L) 7 else 90) * DAY) want(ctx, key, came)
         return true
     }
 
@@ -128,20 +133,23 @@ object ExtraBuildings {
         return odd
     }
 
-    private fun want(ctx: Context, key: String, came: ((String) -> Unit)?) {
+    private fun want(ctx: Context, key: String, came: (String) -> Unit) {
         if (Net.offline) return
-        synchronized(waiting) { val first = key !in waiting; val l = waiting.getOrPut(key) { HashSet() }; if (came != null) l += came; if (!first) return }
+        synchronized(waiting) { val first = key !in waiting; val l = waiting.getOrPut(key) { HashSet() }; l += came; if (!first) return }
         val app = ctx.applicationContext; net.execute { fetch(app, key, 0) }
     }
 
     private fun fetch(ctx: Context, key: String, tries: Int) {
+        val had = onDisk(ctx, key); val was = if (had.exists()) made(had) else -1L
         val ok = try { download(ctx, key); true } catch (e: Throwable) { false }
         // (a weak signal: again in a minute, then less and less often. After that the next piece of map asks again)
         if (!ok && tries < 5) { net.schedule({ fetch(ctx, key, tries + 1) }, 60L shl tries, TimeUnit.SECONDS); return }
+        if (!ok) asked -= key
         val l = synchronized(waiting) { waiting.remove(key) } ?: return
+        if (!ok || !fresh(was, made(onDisk(ctx, key)))) return
         // ([came] is given the zoom 9 file's name, also when it was one of the smaller ones)
         val k = key.split('/').map { it.toInt() }; val whole = if (k[0] == 9) key else "9/${k[1] shr 2}/${k[2] shr 2}"
-        if (ok) for (c in l) try { c(whole) } catch (e: Throwable) { }
+        for (c in l) try { c(whole) } catch (e: Throwable) { }
     }
 
     private fun download(ctx: Context, key: String) {

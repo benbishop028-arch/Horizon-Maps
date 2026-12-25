@@ -54,6 +54,11 @@ class ExtraBuildingsTest {
         assertEquals(b, ExtraBuildings.newer(a, b)); assertEquals(b, ExtraBuildings.newer(b, a)); assertEquals(a, ExtraBuildings.newer(a, none))
     }
 
+    @Test fun `the map is drawn again only for a first or a newer file`() {
+        assertTrue(ExtraBuildings.fresh(-1L, 0L)); assertTrue(ExtraBuildings.fresh(-1L, 1_798_200_000L)); assertTrue(ExtraBuildings.fresh(0L, 1_798_200_000L))
+        assertTrue(ExtraBuildings.fresh(1_798_000_000L, 1_798_200_000L)); assertFalse(ExtraBuildings.fresh(1_798_200_000L, 1_798_200_000L)); assertFalse(ExtraBuildings.fresh(0L, 0L))
+    }
+
     @Test fun `a crowded square is split`() {
         val f = File.createTempFile("extra", ".bin").apply { deleteOnExit(); writeBytes("HZB2....".toByteArray()) }
         assertTrue(ExtraBuildings.whole(f, K)); assertFalse(ExtraBuildings.whole(f, "11/1013/686"))
