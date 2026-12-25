@@ -360,7 +360,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var avgOverWarned = false
     private val avgAlerted = HashSet<Long>()
     private val hzAlerted = HashSet<String>()
-    private var lastBumpAt = 0L
+    /** The route's speed bumps in runs ([BumpWarn]), worked out once for each time the route's warnings are placed. */
+    private var bumpRuns: List<BumpWarn.Run> = emptyList()
+    private var bumpRunsFor: Any? = null
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
     private var crossShownSig = 0
@@ -895,7 +897,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Puts an alert on screen as a prominent banner. */
     /**
      * Shows a pop-up, one at a time. Only speed cameras, sharp bends and traffic jams pop up unless Settings › Alerts › Other
-     * warnings as pop-ups is on (the rest are still said or chimed as set): with everything popping up there was too much to take
+     * warnings as pop-ups is on (speed bumps and stop signs do too: they only chime, and a chime alone doesn't say what for; the rest are still said or chimed as set): with everything popping up there was too much to take
      * in (by email). One that comes while another is showing waits its turn, and is dropped if it has waited too long to still be
      * true. A camera takes over from the one showing (that one comes back after it: a bend's only if you're not through it yet).
      */
@@ -916,7 +918,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
     private fun popupAllowed(kind: String): Boolean =
-        kind == "camera" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
+        kind == "camera" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
     /** Pop-ups waiting for the one on screen to go, with when they came. */
     private val alertQueue = ArrayDeque<Pair<AlertInfo, Long>>()
     private fun showAlert(a: AlertInfo) {
@@ -939,7 +941,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             while (alertQueue.isNotEmpty()) {
                 val (a, at) = alertQueue.removeFirst()
                 // (a bend's "take it at" stays true until you're through it, which takes it off the list; the rest go stale)
-                if (a.kind.startsWith("bend") || now - at < 12_000L) { showAlert(a); return@launch }
+                if (a.kind.startsWith("bend") || now - at < (if (a.kind == "bump" || a.kind == "stop") 3_000L else 12_000L)) { showAlert(a); return@launch }
             }
         }
     }
@@ -9412,20 +9414,26 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }.map { h -> Triple(h.poi.pos, pointAt(r, h.off).second, h.poi.name == "zebra" && RouteExtras.beaconsAt(h.poi.pos)) })
             }
         }
-        // speed bumps and schools just ahead
+        // speed bumps: one warning for a run of them, before the first
+        if (bumpRunsFor !== pl) { bumpRunsFor = pl; bumpRuns = BumpWarn.runs(pl.hz.filter { it.poi.kind == "bump" }.map { it.off }) }
+        if (sp > 6.7 && bumpRuns.isNotEmpty() && prefs.b(PreferenceKeys.BUMPS, true)) {
+            // (from where your arrow is on the road, not where the last position was measured, which is up to a second behind)
+            val at = max(progress, if (glideOnRoute && glideRoute === r) gProg else 0.0)
+            BumpWarn.due(bumpRuns, at, sp)?.let { run ->
+                if (hzAlerted.add("bumps${Math.round(run.from)}")) {
+                    chime(android.media.ToneGenerator.TONE_PROP_ACK)
+                    raiseAlert("bump", if (run.count == 1) L.t("Speed bump ahead") else L.t("Speed bumps for {0}", Geo.fmtDist(run.to - run.from, imperial)), 6000)
+                }
+            }
+        }
+        // schools just ahead
         for (h in pl.hz) {
             val ahead = h.off - progress
             if (ahead < 0.0 || ahead > 320.0 || h.poi.kind == "crossing" || h.poi.kind == "rail" || h.poi.kind == "ford" || h.poi.kind == "stop") continue
             val key = "${h.poi.kind}${Math.round(h.poi.pos.lat * 1e5)},${Math.round(h.poi.pos.lon * 1e5)}"
-            if (h.poi.kind == "bump") {
-                if (prefs.b(PreferenceKeys.BUMPS, true) && sp > 6.7 && ahead < max(100.0, sp * 6.0) && now - lastBumpAt > 25_000L && hzAlerted.add(key)) {
-                    lastBumpAt = now
-                    chime(android.media.ToneGenerator.TONE_PROP_ACK)
-                    raiseAlert("bump", L.t("Speed bump ahead"), 5000)
-                }
             // (only a school close to the road: one found within 90 m, measured to the middle of its grounds, was warned about too, with
             // the school well away from the street, joel941703-hash #462)
-            } else if (h.poi.kind == "school" && prefs.b(PreferenceKeys.SCHOOLS, true) && ahead < 300.0 && h.side < 60.0 && RouteExtras.schoolTime(now) && hzAlerted.add(key)) {
+            if (h.poi.kind == "school" && prefs.b(PreferenceKeys.SCHOOLS, true) && ahead < 300.0 && h.side < 60.0 && RouteExtras.schoolTime(now) && hzAlerted.add(key)) {
                 raiseAlert("school", L.t("School ahead: {0}", h.poi.name), 5000)
                 speak(L.t("School ahead"), true)
             }

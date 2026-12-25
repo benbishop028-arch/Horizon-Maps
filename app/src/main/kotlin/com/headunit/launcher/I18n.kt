@@ -852,6 +852,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nPlusAdds.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusSplit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSeason.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nBumps.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadEvents.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadNameAt.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPoiIcons.rows(code))

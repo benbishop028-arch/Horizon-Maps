@@ -48,6 +48,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Classic look: the screen has less to work out with each GPS position while you drive
 - Route settings that need an API key (eco routes, a route without tolls, tolls by country, faster routes) now say so when there isn't one
 - Translations: 90 phrases that still showed in English (saved routes, speed limit alerts, voice, turn card and own-arrow settings) are now in all the app's languages
+- Warnings match with no route too: with the Horizon look, speed cameras, driver reports and other warnings are now the same coloured strip whether or not you're on a route (across the top of the search card, or a card of its own on wide screens and Android Auto), and a camera's shows how far away it is
+- Average speed checks easier to read: the limit, your average and the speed to keep to are bigger on the turn card
 
 ### Fixed
 - Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward (thanks to SonicBjork, #530)
@@ -72,6 +74,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto, plugged in and out many times: each connection left some memory in use behind it. It is now given back
 - Landmarks, shadows and seasonal decorations after switching between the phone and Android Auto: the map could stop taking changes to them until the app was restarted
 - Android 8: the app no longer closes when the voice is set to come out of the phone's speaker and to play like the chimes
+- Speed bump warnings: they come about six seconds before the bump, show a speed bump sign instead of only a chime, and a road full of bumps gives one warning ("Speed bumps for 400 yd") instead of one after another. Stop signs now show on screen as well as chime
 - Offline routes to a car-free square or shopping street: the route now goes to the nearest street you can drive to, instead of failing
 
 ## 1.0.1202 — 7 Dec 2026

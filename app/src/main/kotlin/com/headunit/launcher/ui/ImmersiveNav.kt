@@ -308,7 +308,7 @@ private fun AlertPopup(engine: NavEngine, modifier: Modifier, narrow: Boolean, t
             enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(180)) { it / 3 },
             exit = fadeOut(tween(160)) + androidx.compose.animation.slideOutVertically(tween(180)) { it / 3 },
         ) {
-            lastAlert.value?.let { a -> AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }, onVote = { id, still -> engine.voteShared(id, still) }) }
+            lastAlert.value?.let { a -> if (LocalVw.current.dock) DockAlertCard(engine, Modifier.widthIn(max = 460.dp).onSizeChanged { alertPx = it.height }) else AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }, onVote = { id, still -> engine.voteShared(id, still) }) }
         }
     }
 }
@@ -1222,7 +1222,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // (Horizon: how far things in the middle at the bottom go up to clear the speed, or the taller dock, beside them)
         val dockUpSpeed = if (c.dock && narrow) with(dens) { speedHPx.toDp() } + 10.dp else 0.dp
         val dockUpBoth = if (c.dock && narrow) with(dens) { maxOf(speedHPx, railHPx).toDp() } + 10.dp else 0.dp
-        if (c.dock && !previewing && !altFocus && !hudOff && !alertInCard) AlertPopup(engine,
+        // (Horizon, no route, upright: across the top of the card with the search bar, in the same way)
+        val alertOnHome = c.dock && !routing && !nearbySheet && (searchAtBottom || (homeSheetUp && !searchIn))
+        if (c.dock && !previewing && !altFocus && !hudOff && !alertInCard && !alertOnHome) AlertPopup(engine,
             Modifier.align(if (popStart) Alignment.BottomStart else Alignment.BottomEnd).zIndex(9f)
                 .padding(start = 16.dp, end = 16.dp, bottom = if (narrow) tripH + 12.dp + dockUpBoth else if (tripPx > 0) tripH + 12.dp else 98.dp), narrow, tripH, screenH)
         else if (!c.dock && !previewing && !altFocus && !hudOff) AlertPopup(engine,

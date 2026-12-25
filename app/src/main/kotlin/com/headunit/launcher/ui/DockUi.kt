@@ -344,6 +344,13 @@ internal fun DockTripFigures(arrive: String, time: String, dist: String, delayMi
     }
 }
 
+/** How far the camera is, counting down: read here, so only these figures redraw as you drive. */
+@Composable
+private fun AlertDist(engine: NavEngine, ink: Color) {
+    val d = engine.cameraDist ?: return
+    Text(Geo.fmtNear(d.toDouble(), engine.imperial), color = ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+}
+
 /** A warning (camera, limit, hazard...) as a coloured strip across the top of the trip card. Reads the alert itself, so only this redraws. */
 @Composable
 internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boolean = false) {
@@ -361,11 +368,20 @@ internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boole
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
                     Text(a.text, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
                     if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // (under the words on the car screen: the strip beside the search card can be narrow)
+                    if (a.kind == "camera" && car) AlertDist(engine, ink)
                 }
+                if (a.kind == "camera" && !car) Box(Modifier.padding(start = 10.dp)) { AlertDist(engine, ink) }
             }
             if (a.voteId.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF121922))) { VoteButtons(a.voteId, car) { id, still -> engine.voteShared(id, still) } }
         }
     }
+}
+
+/** The same warning strip as a card of its own, for when there is no trip card to put it on (no route). */
+@Composable
+internal fun DockAlertCard(engine: NavEngine, modifier: Modifier = Modifier, car: Boolean = false) {
+    Box(modifier.panel(12.dp, RoundedCornerShape(22.dp), alertColor(engine.alert?.kind ?: "camera"))) { DockAlertStrip(engine, car) }
 }
 
 /**
@@ -666,9 +682,12 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+        ) {
+        // (a warning with no route: across the top of this card, as it is on the trip card)
+        DockAlertStrip(engine)
         // (no animateContentSize: the list slides open by itself, and with both the button row was cut off along the bottom meanwhile)
-        .then(if (imeUp) Modifier.padding(bottom = 12.dp) else Modifier.footRoom(12.dp))
-        .padding(start = 16.dp, end = 16.dp, top = if (bar != null) 0.dp else 12.dp)) {
+        Column(Modifier.fillMaxWidth().then(if (imeUp) Modifier.padding(bottom = 12.dp) else Modifier.footRoom(12.dp))
+            .padding(start = 16.dp, end = 16.dp, top = if (bar != null) 0.dp else 12.dp)) {
         if (bar != null) {
             Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (part.isNotEmpty()) part = "" else if (!cruising) { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.sub.copy(alpha = 0.5f)))
@@ -707,5 +726,5 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
             item(Icons.Rounded.Settings, L.t("Settings"), false, onSettings)
             item(Icons.Rounded.MoreHoriz, L.t("More"), part == "more") { part = if (part == "more") "" else "more" }
         }
-    }
+    } }
 }

@@ -204,7 +204,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Off where they're banned", "France, Germany and Switzerland don't allow camera warnings, so they switch off there by themselves", "Cameras", 7),
     SettingRef("Average speed checks", "Shows your average against the limit", "Cameras", 7),
     SettingRef("How", "Chime and voice, voice only or chime only, for cameras", "Cameras", 7),
-    SettingRef("Other warnings as pop-ups", "Schools, speed bumps, average speed checks, weather and the rest. Off, only speed cameras, sharp bends and traffic jams pop up", "Hazards", 7),
+    SettingRef("Other warnings as pop-ups", "Schools, average speed checks, weather and the rest. Off, only speed cameras, speed bumps, stop signs, sharp bends and traffic jams pop up", "Hazards", 7),
     SettingRef("Roadworks and incidents", "", "Hazards", 7),
     SettingRef("Roadworks warnings", "The warning line and voice for roadworks", "Hazards", 7),
     SettingRef("Police warnings", "The warning line and voice for police directing traffic", "Hazards", 7),

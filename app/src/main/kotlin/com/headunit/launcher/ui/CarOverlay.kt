@@ -779,7 +779,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             // (the speed limit pop-up follows Speed-limit sign size, like the sign itself: it was small on an 8-inch screen, José Antonio Arriaga)
             val ls = if (a.kind == "limit") engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
             val vote = { id: String, still: Boolean -> engine.voteShared(id, still) }
-            if (ls == 1f) AlertBanner(a, car = true, onVote = vote) else CompositionLocalProvider(LocalDensity provides Density(dens.density * ls, dens.fontScale)) { AlertBanner(a, car = true, onVote = vote) }
+            if (c.dock) CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { DockAlertCard(engine, Modifier.widthIn(max = 420.dp), car = true) }
+            else if (ls == 1f) AlertBanner(a, car = true, onVote = vote) else CompositionLocalProvider(LocalDensity provides Density(dens.density * ls, dens.fontScale)) { AlertBanner(a, car = true, onVote = vote) }
         } }
 
         // the first report made on Android Auto: may it be shared with other drivers? (asked once, over the map)

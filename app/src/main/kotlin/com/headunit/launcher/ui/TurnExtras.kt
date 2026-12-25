@@ -85,9 +85,10 @@ private fun ExtraRow(modifier: Modifier = Modifier, content: @Composable android
 
 /** A small round sign (a limit, a lorry's height or weight). */
 @Composable
-private fun MiniSign(text: String) {
-    Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White).border(3.dp, Color(0xFFD93025), CircleShape), contentAlignment = Alignment.Center) {
-        Text(text, color = Color(0xFF202124), fontSize = if (text.length <= 2) 12.sp else 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+private fun MiniSign(text: String, size: androidx.compose.ui.unit.Dp = 28.dp) {
+    val k = size / 28.dp
+    Box(Modifier.size(size).clip(CircleShape).background(Color.White).border(3.dp * k, Color(0xFFD93025), CircleShape), contentAlignment = Alignment.Center) {
+        Text(text, color = Color(0xFF202124), fontSize = (if (text.length <= 2) 12f * k else 9f * k).sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -118,28 +119,28 @@ private fun AvgLine(engine: NavEngine, a: AvgInfo) {
     val lim = a.limitMs?.let { (Math.round(it * k / 5.0) * 5).toInt() }
     Column(Modifier.fillMaxWidth()) {
         ExtraRow {
-            MiniSign(lim?.toString() ?: "?")
+            MiniSign(lim?.toString() ?: "?", 36.dp)
             Column(Modifier.weight(1f)) {
-                Text(if (a.ahead) L.t("AVERAGE SPEED CHECK AHEAD") else L.t("AVERAGE SPEED CHECK"), color = RedOnDark, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                Text(if (a.ahead) L.t("AVERAGE SPEED CHECK AHEAD") else L.t("AVERAGE SPEED CHECK"), color = RedOnDark, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, maxLines = 1)
                 // what you can do from here and still come out under the limit, when it's worth saying; otherwise how far is left
                 val safe = a.safeMs; val lm = a.limitMs
                 val (msg, col) = when {
                     a.ahead -> L.t("Starts in {0} · {1} long", Geo.fmtDist(a.toStartM, engine.imperial), Geo.fmtDist(a.leftM, engine.imperial)) to Color.White
                     safe != null && lm != null && (safe <= 0.5 || Math.floor(safe * k) < Math.round(lm * k) - 25) -> L.t("Slow down to bring your average back under") to RedOnDark
                     safe != null && lm != null && Math.floor(safe * k) < Math.round(lm * k) -> L.t("Keep under {0} {1} for the rest", Math.floor(safe * k).toInt(), unit) to Warn
-                    else -> "${Geo.fmtDist(a.leftM, engine.imperial)} left" to Sub
+                    else -> "${Geo.fmtDist(a.leftM, engine.imperial)} ${L.t("left")}" to Sub
                 }
-                Text(msg, color = col, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(msg, color = col, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!a.ahead) Column(horizontalAlignment = Alignment.End) {
-                Text("${Math.round(a.avgMs * k)}", color = if (a.over) RedOnDark else Good, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(L.t("avg {0}", unit), color = Sub, fontSize = 10.sp, maxLines = 1)
+                Text("${Math.round(a.avgMs * k)}", color = if (a.over) RedOnDark else Good, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(L.t("avg {0}", unit), color = Sub, fontSize = 12.sp, maxLines = 1)
             }
         }
         // how far through the check you are
         if (!a.ahead && a.lenM > 50.0) {
             val done = (1.0 - a.leftM / a.lenM).coerceIn(0.0, 1.0).toFloat()
-            Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.15f))) {
+            Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp).height(6.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.15f))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(done).clip(RoundedCornerShape(2.dp)).background(if (a.over) RedOnDark else Good))
             }
         }

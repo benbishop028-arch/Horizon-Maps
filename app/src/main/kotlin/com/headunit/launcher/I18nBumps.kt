@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The speed bump warning for a run of them, and what now pops up by itself. */
+internal object I18nBumps {
+    private val en = listOf("Speed bumps for {0}", "Schools, average speed checks, weather and the rest. Off, only speed cameras, speed bumps, stop signs, sharp bends and traffic jams pop up")
+    private val t = mapOf(
+        "nl" to listOf("Verkeersdrempels over {0}", "Scholen, trajectcontroles, weer en de rest. Uit: alleen flitsers, verkeersdrempels, stopborden, scherpe bochten en files verschijnen als pop-up"),
+        "de" to listOf("Bodenwellen auf {0}", "Schulen, Abschnittskontrollen, Wetter und alles andere. Aus: Nur Blitzer, Bodenwellen, Stoppschilder, scharfe Kurven und Staus erscheinen als Pop-up"),
+        "fr" to listOf("Ralentisseurs sur {0}", "Écoles, radars tronçons, météo et le reste. Désactivé : seuls les radars, ralentisseurs, stops, virages serrés et bouchons s'affichent"),
+        "es" to listOf("Badenes durante {0}", "Colegios, radares de tramo, tiempo y el resto. Desactivado, solo aparecen radares, badenes, señales de stop, curvas cerradas y atascos"),
+        "esar" to listOf("Lomos de burro durante {0}", "Escuelas, controles de velocidad promedio, clima y el resto. Desactivado, solo aparecen radares, lomos de burro, carteles de pare, curvas cerradas y embotellamientos"),
+        "esmx" to listOf("Topes durante {0}", "Escuelas, controles de velocidad promedio, clima y lo demás. Desactivado, solo aparecen radares, topes, señales de alto, curvas cerradas y embotellamientos"),
+        "it" to listOf("Dossi per {0}", "Scuole, tutor, meteo e il resto. Disattivato, compaiono solo autovelox, dossi, stop, curve strette e code"),
+        "pt" to listOf("Lombas durante {0}", "Escolas, controlos de velocidade média, tempo e o resto. Desligado, só aparecem radares, lombas, sinais de stop, curvas apertadas e congestionamentos"),
+        "ptbr" to listOf("Lombadas por {0}", "Escolas, radares de velocidade média, clima e o resto. Desligado, só aparecem radares, lombadas, placas de pare, curvas fechadas e congestionamentos"),
+        "pl" to listOf("Progi zwalniające przez {0}", "Szkoły, odcinkowe pomiary prędkości, pogoda i reszta. Po wyłączeniu pojawiają się tylko fotoradary, progi zwalniające, znaki stop, ostre zakręty i korki"),
+        "th" to listOf("ลูกระนาดตลอด {0}", "โรงเรียน จุดตรวจความเร็วเฉลี่ย สภาพอากาศ และอื่นๆ หากปิด จะแสดงเฉพาะกล้องจับความเร็ว ลูกระนาด ป้ายหยุด ทางโค้งหักศอก และรถติด"),
+        "ja" to listOf("この先{0}、段差が続きます", "学校、区間速度取締り、天気など。オフにすると、速度取締りカメラ、段差、一時停止、急カーブ、渋滞だけが表示されます"),
+        "id" to listOf("Polisi tidur sepanjang {0}", "Sekolah, pemeriksaan kecepatan rata-rata, cuaca, dan lainnya. Jika mati, hanya kamera kecepatan, polisi tidur, rambu stop, tikungan tajam, dan kemacetan yang muncul"),
+        "bg" to listOf("Легнали полицаи за {0}", "Училища, контрол на средната скорост, време и останалото. Изключено: показват се само камери, легнали полицаи, знаци стоп, остри завои и задръствания"),
+        "sl" to listOf("Hitrostne grbine za {0}", "Šole, merjenje povprečne hitrosti, vreme in ostalo. Izklopljeno: prikažejo se le radarji, hitrostne grbine, znaki stop, ostri ovinki in zastoji"),
+        "ro" to listOf("Denivelări timp de {0}", "Școli, control de viteză medie, vreme și restul. Dezactivat, apar doar radarele, denivelările, semnele stop, curbele strânse și ambuteiajele"),
+        "eu" to listOf("Abiadura-koskak {0} bitartean", "Eskolak, batez besteko abiaduraren kontrolak, eguraldia eta gainerakoak. Desaktibatuta, radarrak, abiadura-koskak, stop seinaleak, bihurgune itxiak eta auto-ilarak bakarrik agertzen dira"),
+        "zh" to listOf("前方{0}有減速丘", "學校、區間測速、天氣等。關閉時，只會彈出測速照相、減速丘、停車標誌、急彎和塞車"),
+        "zhhk" to listOf("前方{0}有減速壆", "學校、平均車速檢測、天氣等。關閉時，只會彈出快相機、減速壆、停車標誌、急彎和塞車"),
+        "zhs" to listOf("前方{0}有减速带", "学校、区间测速、天气等。关闭时，只会弹出测速摄像头、减速带、停车标志、急弯和拥堵"),
+        "el" to listOf("Σαμαράκια για {0}", "Σχολεία, έλεγχοι μέσης ταχύτητας, καιρός και τα υπόλοιπα. Ανενεργό: εμφανίζονται μόνο κάμερες ταχύτητας, σαμαράκια, πινακίδες στοπ, απότομες στροφές και μποτιλιαρίσματα"),
+        "cs" to listOf("Zpomalovací prahy po dobu {0}", "Školy, úseková měření, počasí a ostatní. Vypnuto: zobrazí se jen radary, zpomalovací prahy, značky stop, ostré zatáčky a kolony"),
+        "fi" to listOf("Hidastetöyssyjä {0} matkalla", "Koulut, keskinopeusvalvonta, sää ja muut. Pois päältä: vain nopeuskamerat, hidastetöyssyt, stop-merkit, jyrkät mutkat ja ruuhkat näytetään"),
+        "sk" to listOf("Spomaľovacie prahy na {0}", "Školy, úsekové merania, počasie a ostatné. Vypnuté: zobrazia sa len radary, spomaľovacie prahy, značky stop, ostré zákruty a zápchy"),
+        "da" to listOf("Vejbump de næste {0}", "Skoler, strækningsmåling, vejr og resten. Fra: kun fartkameraer, vejbump, stopskilte, skarpe sving og køer vises"),
+        "hr" to listOf("Ležeći policajci idućih {0}", "Škole, mjerenje prosječne brzine, vrijeme i ostalo. Isključeno: prikazuju se samo kamere, ležeći policajci, znakovi stop, oštri zavoji i gužve"),
+        "bs" to listOf("Ležeći policajci narednih {0}", "Škole, mjerenje prosječne brzine, vrijeme i ostalo. Isključeno: prikazuju se samo kamere, ležeći policajci, znakovi stop, oštre krivine i gužve"),
+        "sr" to listOf("Ležeći policajci narednih {0}", "Škole, kontrola prosečne brzine, vreme i ostalo. Isključeno: prikazuju se samo kamere, ležeći policajci, znakovi stop, oštre krivine i gužve"),
+        "ms" to listOf("Bonggol sepanjang {0}", "Sekolah, kawalan purata laju, cuaca dan lain-lain. Jika dimatikan, hanya kamera laju, bonggol, papan berhenti, selekoh tajam dan kesesakan muncul"),
+        "hu" to listOf("Fekvőrendőrök {0} hosszan", "Iskolák, szakaszos sebességmérés, időjárás és a többi. Kikapcsolva csak a traffipaxok, fekvőrendőrök, stoptáblák, éles kanyarok és dugók jelennek meg"),
+        "tr" to listOf("{0} boyunca hız kesiciler", "Okullar, ortalama hız kontrolleri, hava durumu ve diğerleri. Kapalıyken yalnızca hız kameraları, hız kesiciler, dur levhaları, keskin virajlar ve trafik sıkışıklığı gösterilir"),
+        "ar" to listOf("مطبات لمسافة {0}", "المدارس ومراقبة متوسط السرعة والطقس وغيرها. عند الإيقاف، تظهر فقط كاميرات السرعة والمطبات وإشارات قف والمنعطفات الحادة والازدحام"),
+        "he" to listOf("פסי האטה לאורך {0}", "בתי ספר, אכיפת מהירות ממוצעת, מזג אוויר וכל השאר. כשכבוי, קופצות רק מצלמות מהירות, פסי האטה, תמרורי עצור, עיקולים חדים ופקקים"),
+        "ur" to listOf("{0} تک اسپیڈ بریکر", "اسکول، اوسط رفتار کی جانچ، موسم اور باقی۔ بند ہونے پر صرف اسپیڈ کیمرے، اسپیڈ بریکر، اسٹاپ کے نشان، تیز موڑ اور ٹریفک جام دکھائی دیتے ہیں"),
+        "sv" to listOf("Farthinder i {0}", "Skolor, medelhastighetskontroller, väder och resten. Av: bara fartkameror, farthinder, stoppskyltar, skarpa kurvor och köer visas"),
+        "kn" to listOf("{0} ವರೆಗೆ ವೇಗ ತಡೆಗಳು", "ಶಾಲೆಗಳು, ಸರಾಸರಿ ವೇಗ ತಪಾಸಣೆ, ಹವಾಮಾನ ಮತ್ತು ಉಳಿದವು. ಆಫ್ ಇದ್ದಾಗ, ವೇಗ ಕ್ಯಾಮೆರಾಗಳು, ವೇಗ ತಡೆಗಳು, ನಿಲ್ಲಿ ಫಲಕಗಳು, ತೀವ್ರ ತಿರುವುಗಳು ಮತ್ತು ಸಂಚಾರ ದಟ್ಟಣೆ ಮಾತ್ರ ಕಾಣಿಸುತ್ತವೆ"),
+        "mr" to listOf("{0} पर्यंत गतिरोधक", "शाळा, सरासरी वेग तपासणी, हवामान आणि इतर. बंद असताना फक्त स्पीड कॅमेरे, गतिरोधक, थांबा फलक, तीव्र वळणे आणि वाहतूक कोंडी दिसते"),
+        "nb" to listOf("Fartsdumper i {0}", "Skoler, strekningsmåling, vær og resten. Av: bare fotobokser, fartsdumper, stoppskilt, skarpe svinger og køer vises"),
+        "ru" to listOf("Лежачие полицейские: {0}", "Школы, контроль средней скорости, погода и остальное. Выключено: показываются только камеры, лежачие полицейские, знаки «стоп», крутые повороты и пробки"),
+        "uk" to listOf("Лежачі поліцейські: {0}", "Школи, контроль середньої швидкості, погода та решта. Вимкнено: показуються лише камери, лежачі поліцейські, знаки «стоп», круті повороти та затори"),
+        "vi" to listOf("Gờ giảm tốc trong {0}", "Trường học, kiểm tra tốc độ trung bình, thời tiết và các cảnh báo khác. Khi tắt, chỉ hiện camera tốc độ, gờ giảm tốc, biển dừng, khúc cua gấp và kẹt xe"),
+        "ml" to listOf("{0} ദൂരം സ്പീഡ് ബമ്പുകൾ", "സ്കൂളുകൾ, ശരാശരി വേഗ പരിശോധന, കാലാവസ്ഥ തുടങ്ങിയവ. ഓഫാണെങ്കിൽ സ്പീഡ് ക്യാമറകൾ, സ്പീഡ് ബമ്പുകൾ, സ്റ്റോപ്പ് ബോർഡുകൾ, കൊടും വളവുകൾ, ഗതാഗതക്കുരുക്ക് എന്നിവ മാത്രം കാണിക്കും"),
+        "ta" to listOf("{0} வரை வேகத்தடைகள்", "பள்ளிகள், சராசரி வேக சோதனைகள், வானிலை மற்றும் பிற. அணைத்தால், வேக கேமராக்கள், வேகத்தடைகள், நிறுத்தப் பலகைகள், கூர்மையான வளைவுகள், போக்குவரத்து நெரிசல் மட்டுமே தோன்றும்"),
+        "te" to listOf("{0} వరకు స్పీడ్ బ్రేకర్లు", "పాఠశాలలు, సగటు వేగ తనిఖీలు, వాతావరణం మరియు మిగతావి. ఆఫ్‌లో ఉంటే, స్పీడ్ కెమెరాలు, స్పీడ్ బ్రేకర్లు, స్టాప్ బోర్డులు, పదునైన మలుపులు, ట్రాఫిక్ జామ్‌లు మాత్రమే కనిపిస్తాయి"),
+        "ko" to listOf("{0} 동안 과속방지턱", "학교, 구간 단속, 날씨 등. 끄면 과속 카메라, 과속방지턱, 정지 표지판, 급커브, 교통 정체만 표시됩니다"),
+        "ca" to listOf("Bandes reductores durant {0}", "Escoles, radars de tram, temps i la resta. Desactivat, només apareixen radars, bandes reductores, senyals d'estop, revolts tancats i embussos"),
+        "mk" to listOf("Лежечки полицајци следните {0}", "Училишта, мерење просечна брзина, време и останатото. Исклучено: се појавуваат само камери, лежечки полицајци, знаци стоп, остри кривини и метеж"),
+        "sq" to listOf("Kurrizë rruge për {0}", "Shkollat, kontrollet e shpejtësisë mesatare, moti dhe të tjerat. Çaktivizuar, shfaqen vetëm radarët, kurrizët, shenjat stop, kthesat e forta dhe trafiku"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}
