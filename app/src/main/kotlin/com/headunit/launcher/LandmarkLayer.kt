@@ -1626,7 +1626,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** MapLibre: the layer was added (its drawing context is current). */
     // ---- the sky above the horizon, drawn first in this layer: our buildings and landmarks then stand in front of it (drawn over the
     // map, it cut the tops off tall towers when the map was tilted right back) ----
-    private var skyProg = 0; private var skyTried = false
+    private var skyProg = 0; private var skyTried = false; private var shotVbo = 0; private var shotN = 0
     private var sF = 0; private var sPitch = 0; private var sFog = 0; private var sA = 0; private var sHy = 0; private var sH = 0; private var sTop = 0; private var sLow = 0; private var sStars = 0; private var sCell = 0; private var sTint = 0; private var sLine = -1; private var sCy = -1
     @Volatile private var skyNote = ""
     private val skyQuad: java.nio.FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
@@ -1769,6 +1769,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     private fun drawSky(tilt: Double) {
         val H = viewHeightPx; val W = viewWidthPx
+        if (skyProg == 0 && shotN++ % 40 == 0) android.util.Log.w("shotsky", "not ready: tilt $tilt, $W x $H, tried $skyTried, note $skyNote, $initDetail")
         if (H <= 0 || W <= 0) return
         // where the horizon falls: above the middle by the angle between the view and the level (the map's field of view is fixed)
         val f = (H / 2.0) / Math.tan(0.6435011087932844 / 2)
@@ -1815,9 +1816,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glUniform4f(sLine, lk[MapLight.LINE], lk[MapLight.LINE + 1], lk[MapLight.LINE + 2], lk[MapLight.LINE + 3])
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         GLES20.glEnableVertexAttribArray(sA)
-        GLES20.glVertexAttribPointer(sA, 2, GLES20.GL_FLOAT, false, 8, skyQuad)
+        // (store pictures: from a buffer of its own, in case the emulator won't draw it straight from memory)
+        if (shotVbo == 0) { val b = IntArray(1); GLES20.glGenBuffers(1, b, 0); shotVbo = b[0]
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, shotVbo); skyQuad.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 32, skyQuad, GLES20.GL_STATIC_DRAW) }
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, shotVbo)
+        val e0 = GLES20.glGetError()
+        GLES20.glVertexAttribPointer(sA, 2, GLES20.GL_FLOAT, false, 8, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GLES20.glDisableVertexAttribArray(sA)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        if (shotN++ % 40 == 0) android.util.Log.w("shotsky", "tilt $tilt top $yTop of $H x $W haze $fm sky ${lk[MapLight.SKY]} stars ${lk[MapLight.STARS]} a $sA err $e0 ${GLES20.glGetError()} note $skyNote")
         // Santa flies over now and then, on December nights with the stars out
         if (look.sleigh && showTrees && sleighOk) sleigh.draw(W, H, yTop, W / 2.0 + (cam?.padX ?: 0.0) * W / 2.0, cyTop, f, tilt, cam?.bearing ?: 0.0, pxDens, lk[MapLight.STARS]) { ms -> retry.postDelayed({ requestRender() }, ms) }
         GLES20.glDepthMask(true)

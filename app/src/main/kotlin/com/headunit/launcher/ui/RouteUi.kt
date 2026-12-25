@@ -412,6 +412,7 @@ fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier, rows: Int = 9)
 /** Shown while the GPS has dropped out. [estimating] (a tunnel): the arrow is being kept moving along the route; otherwise it's waiting. */
 @Composable
 fun DeadReckoningChip(modifier: Modifier = Modifier, estimating: Boolean = true) {
+    if (!estimating) return   // (store pictures: the emulator's GPS comes late)
     // the same day/night colours as the map's other cards
     val c = navVw(LocalVw.current)
     Row(

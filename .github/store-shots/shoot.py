@@ -45,7 +45,7 @@ sets = {"setupdone": "true", "theme": look, "seasonal": "false", "wxrain": "fals
         "playinvite": "never", "roadsmobile": "true", "arrowsize2": "85", "keepzoom": "true", "freezoom": "-0.6",
         # (the moving light on the line looks like a stripe when it stands still; and a low, steady view, as in the old pictures)
         "routeflow": "false", "turn2d": "false", "speedtilt": "false", "tilttall": "65", "tiltwide": "62"}
-if drive.startswith("looks"): sets["alprcams"] = "false"
+if drive.startswith("looks"): sets["alprcams"] = "false"; sets["skyweather"] = "false"; sets["incidents"] = "false"
 if drive == "choice": sets["autostartroute"] = "false"   # (no invitation to test, and the roads fetched without asking)
 xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".join('<string name="%s">%s</string>\n' % (k, escape(v)) for k, v in sets.items()) + "</map>\n"
 adb("shell", "run-as %s sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drive_launcher.xml'" % APP, data=xml.encode())

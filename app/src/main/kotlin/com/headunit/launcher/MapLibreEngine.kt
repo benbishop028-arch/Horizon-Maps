@@ -457,11 +457,11 @@ object MapLibreEngine {
         st.addImage("lm-badge", badge())
         setPins(ctx, st)
         val layer = org.maplibre.android.style.layers.SymbolLayer("landmark-pins", "landmark-pins").withProperties(
-            PropertyFactory.iconImage("lm-badge"), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(false), PropertyFactory.iconPadding(3f),
+            PropertyFactory.iconImage("lm-badge"), PropertyFactory.iconAllowOverlap(false), PropertyFactory.iconIgnorePlacement(false), PropertyFactory.iconPadding(3f),
             PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 0.42f), Expression.stop(14, 0.62f), Expression.stop(18, 0.5f))),
             PropertyFactory.textField(Expression.get("name")), PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
             PropertyFactory.textSize(11f), PropertyFactory.textOffset(arrayOf(0f, 1.5f)), PropertyFactory.textAnchor(org.maplibre.android.style.layers.Property.TEXT_ANCHOR_TOP),
-            PropertyFactory.textOptional(true), PropertyFactory.textMaxWidth(7f),
+            PropertyFactory.textOptional(false), PropertyFactory.textMaxWidth(7f),
             PropertyFactory.textColor(if (dark) "#CDD1DE" else "#B2478F"), PropertyFactory.textHaloColor(if (dark) "#212831" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.4f))
         layer.minZoom = 10f
         layer.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none"))

@@ -104,7 +104,7 @@ object MapExtras {
         val rule = a("all", named, when0)
         if (few) rule.put(a("any", a("in", cls, a("literal", JSONArray(QUIET_KEEP))), fuel, ev, a("==", a("get", "subclass"), "supermarket")))
         // (store pictures only: sights, not shops, round the landmarks)
-        if (shotFew) rule.put(a("in", cls, a("literal", JSONArray(listOf("attraction", "museum", "castle", "monument", "park", "garden", "railway")))))
+        if (shotFew) rule.put(a("in", cls, a("literal", JSONArray(listOf("park", "garden")))))
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
     }
     @Volatile var shotFew = false
