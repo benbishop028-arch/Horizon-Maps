@@ -1037,6 +1037,9 @@ object OfflineRouter {
         return Route(pts, cum, steps, cum.last(), time, 0.0)
     }
 
+    /** Whether the engine's [message] says it found the streets but no way between them (its error 442). */
+    internal fun noPath(message: String?): Boolean = message != null && (message.contains("442") || message.contains("No path could be found", ignoreCase = true))
+
     /** The longest outline (in metres) the offline router takes for an area to keep out of (its own limit is 10 km). */
     private const val MAX_RING_M = 9_500.0
 
@@ -1126,6 +1129,16 @@ object OfflineRouter {
             }
             if (polys.length() > 0) req.put("exclude_polygons", polys)
         }
+        /**
+         * The engine's answer. A destination in the middle of a car-free square is matched to the nearest street, which no car can get
+         * to ("No path could be found"): then it's asked again for the best street within 200 m of it.
+         */
+        fun plan(): JSONObject {
+            val first = try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) { if (!noPath(e.message)) throw e; null }
+            if (first != null && (first.has("trip") || !noPath(first.optString("error")))) return first
+            locs.getJSONObject(locs.length() - 1).put("radius", 200)
+            return JSONObject(engine(pd).routeRaw(req.toString()))
+        }
         // keeping off tolls, ferries and unpaved roads altogether, where there is a way that does
         val strict = JSONObject(req.toString())
         fun ask(r: JSONObject) = try { JSONObject(engine(pd).routeRaw(r.toString())).takeIf { it.has("trip") } } catch (e: Exception) { null }
@@ -1140,7 +1153,7 @@ object OfflineRouter {
                 if (other != null && Vehicle.worthGravel(of(kept, "time"), of(other, "time"))) kept = other
             }
         }
-        var res: JSONObject? = kept ?: try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) {
+        var res: JSONObject? = kept ?: try { plan() } catch (e: Exception) {
             // The native engine can throw ValhallaError 171 before returning a JSON response.
             val message = e.message.orEmpty()
             if ((message.contains("171") || message.contains("No suitable edges", ignoreCase = true)) && !req.has("exclude_polygons")) {
@@ -1153,7 +1166,7 @@ object OfflineRouter {
         if (req.has("exclude_polygons") && (res == null || (res.has("error") && !res.has("trip")))) {
             // no way round the areas: route normally instead
             req.remove("exclude_polygons")
-            res = try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) {
+            res = try { plan() } catch (e: Exception) {
                 val message = e.message.orEmpty()
                 if (message.contains("171") || message.contains("No suitable edges", ignoreCase = true)) {
                     throw IllegalStateException(L.t("No road found near the start or the destination in your offline maps"))
