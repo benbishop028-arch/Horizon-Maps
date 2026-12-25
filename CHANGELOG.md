@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1437 — 25 Dec 2026
+
 ### New
 - A new map, free and with no key: the app now draws its own 3D map from OpenStreetMap, with buildings, trees, street lamps and thousands of real 3D landmarks around the world. It works on the phone, head unit, Android Auto and the driver's display, and with no signal in areas you've downloaded. Landmark models by Codriver (CC BY 4.0) and the Landmarks library
 - Used your own Mapbox key? The app no longer uses Mapbox. For online routes, the best address search, live traffic and sharp satellite, add a free TomTom key under API key in Settings › Keys & accounts. Without one, routes come from the area you've downloaded, and search is free. Areas saved with "Mapbox map with no signal" are deleted to free space
