@@ -708,7 +708,7 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
             "#8E44AD" to L.t("Purple"), "#E53935" to L.t("Red"), "#F4C542" to L.t("Yellow"), "#FFFFFF" to L.t("White"),
         ), prefs.s(PreferenceKeys.ROUTE_COLOUR, "").ifBlank { themeRoute ?: "#2A7BE4" }) { prefs.put(PreferenceKeys.ROUTE_COLOUR, if (it == (themeRoute ?: "#2A7BE4")) "" else it) }
         SColours(L.t("Alternative route line colour"), listOf(
-            "#C4D9E6" to L.t("Pale blue-grey (default)"), "#A9D4F0" to L.t("Light blue"), "#5AB7F5" to L.t("Blue"), "#315CBA" to L.t("Dark blue"),
+            "#C4D9E6" to L.t("Automatic"), "#A9D4F0" to L.t("Light blue"), "#5AB7F5" to L.t("Blue"), "#315CBA" to L.t("Dark blue"),
             "#A9B4C2" to L.t("Silver grey"), "#FFFFFF" to L.t("White"), "#42CFA5" to L.t("Mint"), "#F4C542" to L.t("Yellow"),
             "#FF9A4A" to L.t("Orange"), "#F05D6C" to L.t("Red"), "#C58AF9" to L.t("Purple"), "#F08AC5" to L.t("Pink"),
         ), prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")) { prefs.put(PreferenceKeys.ALT_ROUTE_COLOUR, it) }

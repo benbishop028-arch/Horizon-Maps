@@ -17,8 +17,8 @@ interface NavMirror {
     fun routeUnknown(json: String) {}
     /** The flowing light along the route: where its band is now (0..1 along the route). */
     fun flow(phase: Float) {}
-    /** The other routes' colour (Settings › Alternative route line colour). */
-    fun altColour(hex: String) {}
+    /** The other routes' colour (Settings › Alternative route line colour), and whether they have a white edge. */
+    fun altColour(hex: String, edge: Boolean) {}
     /** The rain radar's picture tiles ({z}/{x}/{y}; null: no radar). */
     fun radar(url: String?) {}
     /** A copied layer's opacity changed by a pulse (the lane arrows' blink): set straight on it, without copying the layers again. */
@@ -97,3 +97,14 @@ class RouteLook(
     /** The middle of the line where the traffic isn't known. */
     val hollow: String = "#C4DAF7",
 )
+
+/** How the other routes on offer are coloured. */
+object AltRoutes {
+    /** The pale blue-grey, and what "Automatic" is saved as. */
+    const val PALE = "#C4D9E6"
+    const val DAY = "#707C8C"
+    private fun auto(picked: String) = picked.isBlank() || picked.equals(PALE, true)
+    fun colour(picked: String, day: Boolean): String = if (!auto(picked)) picked else if (day) DAY else PALE
+    /** A white edge, by day only, so it isn't taken for a road; a colour somebody picked is left as it was. */
+    fun edged(picked: String, day: Boolean): Boolean = day && auto(picked)
+}

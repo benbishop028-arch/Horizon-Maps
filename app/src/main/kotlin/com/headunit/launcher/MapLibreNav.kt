@@ -79,8 +79,12 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
             roadTop = under
             fun low(l: Layer) { if (under != null) style.addLayerBelow(l, under) else style.addLayer(l) }
+            low(LineLayer("nav-alts-edge", "nav-alts").withProperties(
+                PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.visibility(if (altEdge) Property.VISIBLE else Property.NONE),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(widths(10.0 to 5.0, 16.0 to 10.0, 19.0 to 23.0))))
             low(LineLayer("nav-alts-line", "nav-alts").withProperties(
-                PropertyFactory.lineColor(altCol), PropertyFactory.lineOpacity(0.85f),
+                PropertyFactory.lineColor(altCol), PropertyFactory.lineOpacity(if (altEdge) 1f else 0.85f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(widths(10.0 to 3.0, 16.0 to 7.0, 19.0 to 18.0))))
             low(LineLayer("nav-track-line", "nav-track").withProperties(
@@ -218,7 +222,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             for ((id, b) in ovImgs) if (id !in ovImgsIn) try { style.addImage(id, b); ovImgsIn += id } catch (e: Throwable) { }
             val arr = org.json.JSONArray(txt)
             // (under the route: just under its lowest line; the rest over the route, under the destination, lane sign and your arrow)
-            val lowAnchor = listOf("nav-alts-line", "nav-track-line", "nav-route-glow").firstOrNull { style.getLayer(it) != null }
+            val lowAnchor = listOf("nav-alts-edge", "nav-alts-line", "nav-track-line", "nav-route-glow").firstOrNull { style.getLayer(it) != null }
             val highAnchor = if (style.getLayer("nav-dest-dot") != null) "nav-dest-dot" else null
             // (painted on the road: just over the route line, but under the map's road numbers and names, which the green lane covered)
             val roadAnchor = roadTop?.takeIf { style.getLayer(it) != null } ?: highAnchor
@@ -397,10 +401,14 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     }
 
     private var altCol = "#8E9AA8"
-    override fun altColour(hex: String) {
-        if (elsewhere { altColour(hex) }) return
-        altCol = hex
-        try { st?.getLayer("nav-alts-line")?.setProperties(PropertyFactory.lineColor(hex)) } catch (e: Throwable) { }
+    private var altEdge = false
+    override fun altColour(hex: String, edge: Boolean) {
+        if (elsewhere { altColour(hex, edge) }) return
+        altCol = hex; altEdge = edge
+        try {
+            st?.getLayer("nav-alts-line")?.setProperties(PropertyFactory.lineColor(hex), PropertyFactory.lineOpacity(if (edge) 1f else 0.85f))
+            st?.getLayer("nav-alts-edge")?.setProperties(PropertyFactory.visibility(if (edge) Property.VISIBLE else Property.NONE))
+        } catch (e: Throwable) { }
     }
     private var radarUrl: String? = null
     override fun radar(url: String?) {
@@ -418,7 +426,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 org.maplibre.android.style.sources.TileSet("2.2.0", u).also { it.setMinZoom(0f); it.setMaxZoom(7f) }, 256))
             val l = org.maplibre.android.style.layers.RasterLayer("nav-radar", "nav-radar").withProperties(
                 PropertyFactory.rasterOpacity(0.55f), PropertyFactory.rasterFadeDuration(0f))
-            if (style.getLayer("nav-alts-line") != null) style.addLayerBelow(l, "nav-alts-line") else style.addLayer(l)
+            if (style.getLayer("nav-alts-edge") != null) style.addLayerBelow(l, "nav-alts-edge") else style.addLayer(l)
         } catch (e: Throwable) { }
     }
 

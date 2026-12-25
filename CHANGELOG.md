@@ -58,6 +58,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Speed cameras: they show straight away everywhere, with no area downloaded and no signal, from a small list of the world's cameras that updates itself
 - Speed cameras on your route: they now show on the route overview and however far you zoom out, like the traffic lights
 - Other routes without a key: a new trip now offers up to two other ways to go, such as a shorter one, next to the fastest. Trips over about 90 miles, or with stops, still show one.
+- Other routes easier to see: in light mode the other ways to go are now dark grey with a white edge, instead of a pale grey that got lost among the roads. Dark mode, and any colour you picked yourself, stay as they were.
 
 ### Fixed
 - Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward (thanks to SonicBjork, #530)
