@@ -37,10 +37,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: phone, look: day, drive: thames }
-          - { kind: phone, look: night, drive: thames }
-          - { kind: unit, look: day, drive: thames }
-          - { kind: unit, look: night, drive: city }
+          - { kind: phone, look: day, drive: thames, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: thames, gpu: swiftshader_indirect }
+          - { kind: unit, look: day, drive: thames, gpu: swiftshader_indirect }
+          - { kind: unit, look: night, drive: city, gpu: swangle_indirect }
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: .github, persist-credentials: false }
@@ -57,7 +57,7 @@ jobs:
           for i in 1 2 3; do "$T/sdkmanager" emulator platform-tools "$I" > /dev/null && break; sleep 20; done
           echo no | "$T/avdmanager" create avd -n shots -k "$I" -d pixel_6 --force
           "$ANDROID_HOME/emulator/emulator" -list-avds; nproc; free -m | sed -n 2p; df -h / | tail -1
-          nohup "$ANDROID_HOME/emulator/emulator" -avd shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores "$(nproc)" -memory 4096 -partition-size 6000 -timezone Europe/London -prop persist.sys.locale=en-GB > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} -cores "$(nproc)" -memory 4096 -partition-size 6000 -timezone Europe/London -prop persist.sys.locale=en-GB > emulator.log 2>&1 &
           E=$!
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { kill -0 $E || echo "the emulator has stopped"; tail -40 emulator.log; exit 1; }
           for i in $(seq 90); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; [ $i = 90 ] && { tail -40 emulator.log; exit 1; }; sleep 4; done

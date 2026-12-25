@@ -37,18 +37,19 @@ def gps():
         time.sleep(max(0.05, 1 - (time.time() - now)))
 
 adb("root"); time.sleep(4); adb("wait-for-device")
-sh("wm size %s; wm density %s; settings put system accelerometer_rotation 0; settings put secure location_mode 3; settings put global auto_time 0" % (("1080x2340", 420) if kind == "phone" else ("1920x1080", 260)))
+sh("wm size %s; wm density %s; settings put system accelerometer_rotation 0; settings put secure location_mode 3; settings put global auto_time 0; settings put secure immersive_mode_confirmations confirmed; settings put system time_12_24 24" % (("1080x2340", 420) if kind == "phone" else ("1920x1080", 260)))
 # (midday today: the sun is up, and the web's certificates still hold)
 sh("date %s; cmd uimode night %s; settings put global heads_up_notifications_enabled 0; settings put system screen_off_timeout 1800000; svc power stayon true" % (time.strftime("%m%d1230%Y", time.gmtime()), "yes" if look == "night" else "no"))
 for p in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"): sh("pm grant %s android.permission.%s" % (APP, p), quiet=True)
-sets = {"setupdone": "true", "theme": look, "seasonal": "false", "wxrain": "false", "wxsnow": "false", "wxfog": "false", "voice": "false"}
+sets = {"setupdone": "true", "theme": look, "seasonal": "false", "wxrain": "false", "wxsnow": "false", "wxfog": "false", "voice": "false",
+        "playinvite": "never", "roadsmobile": "true"}   # (no invitation to test, and the roads fetched without asking)
 xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".join('<string name="%s">%s</string>\n' % (k, escape(v)) for k, v in sets.items()) + "</map>\n"
 adb("shell", "run-as %s sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drive_launcher.xml'" % APP, data=xml.encode())
 threading.Thread(target=gps, daemon=True).start(); time.sleep(3)
 sh("logcat -c; monkey -p %s -c android.intent.category.LAUNCHER 1" % APP)
 for s in (20, 25, 30): time.sleep(s); shot("home")
 sh("am start -a android.intent.action.VIEW -d 'geo:%s,%s?q=%s,%s(Tower%%20of%%20London)' -p %s" % (*D["to"], *D["to"], APP))
-for _ in range(6): time.sleep(4); shot("choose")
+for _ in range(14): time.sleep(4); shot("choose")
 speed = 9.0
 end = time.time() + 420
 while time.time() < end and far(at, D["line"][-1]) > 60: shot("drive"); time.sleep(3)
