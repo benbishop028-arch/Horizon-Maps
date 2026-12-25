@@ -4924,7 +4924,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The other ways to go, in grey, with a bubble on each saying how it compares. Empty lists clear them. */
     fun setLiveAlts(lines: List<List<LL>>, bubbles: List<LL>, diffs: List<Int>, traffic: List<Int> = emptyList()) {
         liveLines = lines; liveBubs = bubbles; liveDiffs = diffs; liveTraffic = traffic; cardSpots = emptyList()
-        main0.post { pushLive(); placeAltCards(true) }
+        cardRouteFor = null; main0.post { pushLive(); placeAltCards(true) }
     }
 
     // where each alternative's card is shown: moved along its line so it's always on screen (null when its line is off screen)
@@ -4938,10 +4938,23 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             else mbMap.pixelsForCoordinates(pts.map { Point.fromLngLat(it.lon, it.lat) })
         } catch (e: Throwable) { emptyList() }
 
+    /** The first part of a line, with a point at least every [step] metres. */
+    private fun fine(l: List<LL>, from: Int, step: Double, most: Int): List<LL> {
+        val out = ArrayList<LL>(most)
+        var i = from
+        while (i < l.size && out.size < most) {
+            if (i > from) {
+                val a = l[i - 1]; val b = l[i]; val n = (Geo.dist(a, b) / step).toInt().coerceAtMost(most)
+                for (k in 1..n) { if (out.size >= most) break; val f = k / (n + 1.0); out += LL(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f) }
+            }
+            out += l[i]; i++
+        }
+        return out
+    }
+
     /**
-     * Keeps every alternative's card on screen: the card goes on the first stretch of its line that's in the clear part of the map
-     * (not under the cards down the side, the buttons or the edges), as near the turn-off as possible. Checked a few times a second
-     * while the map moves and once when it stops.
+     * Puts each other route's card a little way along its own line (see [AltCard.places]). Checked a few times a second while the map
+     * moves and once when it stops.
      */
     private fun placeAltCards(now: Boolean) {
         if (liveLines.isEmpty()) return
@@ -4951,50 +4964,37 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
         if (w < 50 || h < 50) return
         val dp = mapView.resources.displayMetrics.density
-        // the card sits above its point: keep the whole card on screen, clear of the round buttons down the side
-        val halfW = AltCard.W / 2f * cardPx; val cardH = AltCard.H * cardPx; val btn = 84f * dp
-        // first choice: the clear part of the map (not under the cards down the side or the top bar); else anywhere on screen
-        val side = w * 0.40f
-        val strict = floatArrayOf(
-            if (cardsMirrored) btn + halfW else side + halfW, h * 0.14f + cardH,
-            if (cardsMirrored) w - side - halfW else w - btn - halfW, h * 0.84f)
-        val loose = floatArrayOf(halfW + 12f * dp, cardH + 12f * dp, w - halfW - 12f * dp, h - 24f * dp)
-        // Each card sits a little way along its own line, not right at the branch point, so cards of other routes that leave the
-        // same junction in different directions don't pile on top of each other (as Google Maps does). It goes on the first spot 56 dp
-        // along that doesn't overlap a card already placed, moving further along its line when it would; none when the branch is off
-        // the screen.
-        val placed = ArrayList<FloatArray>()
-        val cw = halfW; val ch = cardH; val gap = 4f * dp
-        val spots = liveLines.map { line ->
-            if (line.isEmpty()) return@map null
-            val pts = line.take(220)
-            val px = pixels(pts)
-            if (px.size != pts.size) return@map null
-            fun ok(i: Int) = px[i].x.toFloat() >= loose[0] && px[i].x.toFloat() <= loose[2] && px[i].y.toFloat() >= loose[1] && px[i].y.toFloat() <= loose[3]
-            fun far(i: Int) = Math.hypot(px[i].x - px[0].x, px[i].y - px[0].y).toFloat()
-            if (!ok(0)) return@map null
-            fun rect(i: Int) = floatArrayOf(px[i].x.toFloat() - cw - gap, px[i].y.toFloat() - ch - gap, px[i].x.toFloat() + cw + gap, px[i].y.toFloat() + gap)
-            fun free(i: Int): Boolean { val r = rect(i); return placed.none { o -> r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1] } }
-            var first = -1; var clear = -1
-            for (i in 1 until pts.size) {
-                val d = far(i)
-                if (!ok(i)) { if (d >= 56f * dp) break else continue }
-                if (d < 56f * dp) continue
-                if (first < 0) first = i
-                if (free(i)) { clear = i; break }
-                if (d > 420f * dp) break
-            }
-            val pick = if (clear >= 0) clear else if (first >= 0) first else 0
-            placed += rect(pick)
-            pts[pick]
-        }
         val zoom = try { camState().zoom } catch (e: Throwable) { 15.0 }
+        val at0 = liveLines.firstOrNull { it.isNotEmpty() }?.first() ?: return
+        // (points about 12 dp apart on the screen: a straight road has none of its own for hundreds of metres)
+        val step = (156543.0 / 2 * Math.cos(Math.toRadians(at0.lat)) / Math.pow(2.0, zoom) * 12).coerceIn(1.0, 5000.0)
+        val lines = liveLines.map { fine(it, 0, step, 120) }
+        val m = main
+        if (cardRouteFor !== liveLines) { cardRouteFor = liveLines; cardRouteAt = m.indices.minByOrNull { Geo.dist(m[it], at0) } ?: -1 }
+        val route = if (cardRouteAt < 0) emptyList() else fine(m, (cardRouteAt - 6).coerceIn(0, m.size), step, 120)
+        val px = pixels(lines.flatten() + route)
+        if (px.size != lines.sumOf { it.size } + route.size) return
+        val all = px.map { AltCard.Px(it.x.toFloat(), it.y.toFloat()) }
+        var from = 0
+        val shape = lines.map { l -> all.subList(from, from + l.size).also { from += l.size } }
+        // (the card grows a little when zoomed right in)
+        val grown = cardPx * 1.06f; val btn = 72f * dp; val tallScreen = h > w
+        val area = AltCard.Area(w, h, dp) { x, y, half, tall ->
+            if (tallScreen) y - tall > h * 0.18f && y < h * 0.84f && (y < h * 0.42f || (if (cardsMirrored) x - half > btn else x + half < w - btn))
+            else y - tall > h * 0.06f && y < h * 0.84f && (if (cardsMirrored) x - half > btn && x + half < w * 0.6f else x - half > w * 0.4f && x + half < w - btn)
+        }
+        val before = lines.mapIndexed { k, l -> cardSpots.getOrNull(k)?.let { c -> l.indices.minByOrNull { Geo.dist(l[it], c) } } ?: -1 }
+        val half = lines.indices.map { AltCard.width(liveDiffs.getOrElse(it) { 0 }, liveTraffic.getOrElse(it) { 0 }) / 2f * grown }
+        val spots = AltCard.places(shape, all.subList(from, all.size), half, AltCard.H * grown, area, before).mapIndexed { k, i -> if (i < 0) null else lines[k][i] }
         val moved = spots.size != cardSpots.size || spots.indices.any { k ->
             val a = spots[k]; val b = cardSpots.getOrNull(k)
-            if (a == null || b == null) a != b else Geo.dist(a, b) > (if (zoom > 14) 25.0 else 150.0)
+            if (a == null || b == null) a != b else Geo.dist(a, b) > step
         }
         if (moved) { cardSpots = spots; pushCards() }
     }
+    // where on the route being driven the others leave it, worked out once for each set of them
+    private var cardRouteFor: List<List<LL>>? = null
+    private var cardRouteAt = -1
 
     /** Set by the screen: the cards are on the right (left-hand drive), so the clear part of the map is on the left. */
     var cardsMirrored = false
@@ -5038,9 +5038,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             val fb = ArrayList<Feature>()
             val shown = ArrayList<Pair<Int, LL>>()
-            liveBubs.forEachIndexed { i, p0 ->
-                // the on-screen spot if it's been worked out, else the starting one; nothing when the whole line is off screen
-                val p = if (i < cardSpots.size) (cardSpots[i] ?: return@forEachIndexed) else p0
+            liveBubs.indices.forEach { i ->
+                // (nothing until its place is worked out, or when there's none on the screen)
+                val p = cardSpots.getOrNull(i) ?: return@forEach
                 val diff = liveDiffs.getOrElse(i) { 0 }
                 val tr = liveTraffic.getOrElse(i) { 0 }
                 val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"

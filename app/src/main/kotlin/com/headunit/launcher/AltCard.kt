@@ -14,15 +14,66 @@ internal object AltCard {
     const val W = 168f
     const val H = 57f
 
+    /** Where a card can stand: x and y on the screen. */
+    class Px(val x: Float, val y: Float)
+
+    /** The screen's edges for a card's point, all in pixels: [clear] is for a card of a given half width and height at a point, whether nothing of the app is over it. */
+    class Area(val w: Float, val h: Float, val dp: Float, val clear: (x: Float, y: Float, half: Float, tall: Float) -> Boolean)
+
+    /**
+     * Where each other route's card goes: the number of a point of its line (all close together), or -1 for no card. A little way along
+     * its own line and never at the junction, on a part no other route's line shares, and never over another card: one with no such place
+     * on the screen isn't shown until there is one. Of the places there are, the best is clear of the app's buttons and cards and off the
+     * [route] being driven. [half]: half of each card's width. [before]: where they were, kept while that's as good.
+     */
+    fun places(lines: List<List<Px>>, route: List<Px>, half: List<Float>, tall: Float, area: Area, before: List<Int> = emptyList()): List<Int> {
+        val dp = area.dp; val gap = 4f * dp; val edge = 8f * dp
+        val placed = ArrayList<FloatArray>()
+        fun hits(l: List<Px>, x0: Float, y0: Float, x1: Float, y1: Float) = l.any { it.x > x0 && it.x < x1 && it.y > y0 && it.y < y1 }
+        return lines.mapIndexed { k, l ->
+            val hw = half[k]
+            if (l.size < 2 || l[0].x < 0 || l[0].x > area.w || l[0].y < 0 || l[0].y > area.h) return@mapIndexed -1
+            // how good a place is: 0 best, 9 not one at all
+            fun rank(i: Int): Int {
+                val p = l[i]; val away = Math.hypot((p.x - l[0].x).toDouble(), (p.y - l[0].y).toDouble()).toFloat()
+                if (away < 36f * dp) return 9
+                val x0 = p.x - hw; val x1 = p.x + hw; val y0 = p.y - tall
+                if (x0 < edge || x1 > area.w - edge || y0 < edge || p.y > area.h - edge) return 9
+                if (placed.any { o -> x0 - gap < o[2] && x1 + gap > o[0] && y0 - gap < o[3] && p.y + gap > o[1] }) return 9
+                for (j in 0 until k) if (lines[j].any { q -> Math.abs(q.x - p.x) < 18f * dp && Math.abs(q.y - p.y) < 18f * dp }) return 9
+                val far = if (away > 200f * dp) 4 else 0
+                return far + (if (area.clear(p.x, p.y, hw, tall)) 0 else 2) + (if (hits(route, x0, y0, x1, p.y)) 1 else 0)
+            }
+            var best = -1; var r = 9
+            for (i in 1 until l.size) {
+                val x = rank(i)
+                if (x < r) { r = x; best = i; if (r == 0) break }
+            }
+            val was = before.getOrElse(k) { -1 }
+            if (best >= 0 && was in 1 until l.size && rank(was) <= r) best = was
+            if (best >= 0) placed += floatArrayOf(l[best].x - hw, l[best].y - tall, l[best].x + hw, l[best].y)
+            best
+        }
+    }
+
+    /** How wide a card is, in units. */
+    fun width(diff: Int, traffic: Int): Float {
+        val p = Paint().apply { textSize = 14.5f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        val a = p.measureText(heading(diff)); p.textSize = 11.5f; p.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        return 41f + maxOf(a, p.measureText(under(traffic))) + 21f
+    }
+
+    // (in the app's language: these were always English, so on a Polish unit the card said "1 min slower, Similar traffic", desko1973, #297)
+    private fun heading(diff: Int) = if (diff < 0) L.t("{0} min faster", -diff) else if (diff > 0) L.t("{0} min slower", diff) else L.t("Same time")
+    private fun under(traffic: Int) = when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); else -> L.t("Similar traffic") }
+
     /**
      * The card on another route, in the look of the app's own cards: a round badge (green and pointing down for quicker, amber and up
      * for slower, grey for the same), "4 min slower" beside it and how its traffic compares under that. The one tapped once has a
      * yellow edge, as its line. [d]: pixels per unit.
      */
     fun draw(d: Float, day: Boolean, diff: Int, traffic: Int, picked: Boolean): Bitmap {
-        // (in the app's language: these were always English, so on a Polish unit the card said "1 min slower, Similar traffic", desko1973, #297)
-        val top = if (diff < 0) L.t("{0} min faster", -diff) else if (diff > 0) L.t("{0} min slower", diff) else L.t("Same time")
-        val sub = when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); else -> L.t("Similar traffic") }
+        val top = heading(diff); val sub = under(traffic)
         fun fill(col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
         val tp = fill(if (day) 0xFF14171C.toInt() else 0xFFF3F5F9.toInt()).apply { textSize = 14.5f * d; typeface = android.graphics.Typeface.DEFAULT_BOLD }
         val sp = fill(when (traffic) {
