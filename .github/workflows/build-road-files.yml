@@ -210,11 +210,17 @@ jobs:
           "${LIMIT[@]}" true || { echo "Couldn't limit the build's memory: building without"; LIMIT=(nice -n 10); }
           "${LIMIT[@]}" "$(command -v valhalla_build_tiles)" -j 3 -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; tail -5 use.log; df -h / "$W"; exit 1; }
           kill $USE; sort -k2 -n use.log | head -1; rm -f a.osm.pbf; du -sh roads; df -h / . | tail -2
+      # (its memory limited as the build's is, and stopped after an hour: it takes 20 minutes at most, but central Europe's once went on for an
+      # hour until GitHub lost touch with the machine, with nothing in the log to say why)
       - name: Pack and check them
+        timeout-minutes: 60
         run: |
           set -o pipefail
           BUILT=$(date -u +%F-%H%M)
-          "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/pieces.py --config w/roads.json --trips "src/.github/scripts/routes/trips/${FROM:-$AREA}.json" \
+          MAX=$(( $(free -m | awk 'NR==2{print $2}') - 2000 ))
+          LIMIT=(sudo systemd-run --quiet --scope --uid="$(id -u)" --gid="$(id -g)" -p MemoryMax=${MAX}M -p CPUWeight=50 -p IOWeight=50)
+          "${LIMIT[@]}" true || LIMIT=(nice -n 10)
+          "${LIMIT[@]}" "$RUNNER_TEMP/py/bin/python" -I src/.github/scripts/routes/pieces.py --config w/roads.json --trips "src/.github/scripts/routes/trips/${FROM:-$AREA}.json" \
             --region "$TAG" --inside="$(python3 -I src/.github/scripts/routes/split.py --inside "$AREA")" --built "$BUILT" --out "w/out/$BUILT" 2> check.log | tee report.md || { tail -40 check.log; exit 1; }
           { echo "### Road files"; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
           echo "BUILT=$BUILT" >> "$GITHUB_ENV"

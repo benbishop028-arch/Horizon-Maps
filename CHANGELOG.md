@@ -87,6 +87,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Other routes: the list shows how many minutes faster or slower each route is in full, instead of cutting the words off
 - Weather advice: shown in your language, with a picture that matches the weather
 - Cards on other routes: they now stand a little way along their own line instead of right at the junction, and two never sit on top of each other
+- Trees stay put: 3D trees no longer vanish and come back beside where they were as you move, turn or tilt the map, and their snow, lights and presents line up with them
 
 ## 1.0.1202 — 7 Dec 2026
 

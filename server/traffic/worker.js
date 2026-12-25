@@ -52,7 +52,7 @@ export async function run(env, minute, pause = ms => new Promise(r => setTimeout
   const wrong = {};
   for (const half of [0, 1]) {
     if (half) await pause(30000);
-    try { const b = await buses(env); addBuses(A, st, b, seconds()); st.busesAt = seconds(); st.count = b.length; } catch (e) { wrong.buses = e.message; }
+    try { const b = await buses(env); addBuses(A, st, b, seconds()); st.busesAt = seconds(); st.count = new Set(st.legs.map(l => l[1])).size;   /* (the ones that gave a speed in the last 15 minutes, not those parked) */ } catch (e) { wrong.buses = e.message; }
     if (!half && minute % 3 === 0) try { const g = await roadSigns(env); addSigns(A, st, g, seconds()); st.boards = g.filter(x => signTimes(x[3], x[0]).length).length; st.signsAt = seconds(); } catch (e) { wrong.signs = e.message; }
     // "at" is when something was last really heard, so the app can tell old traffic from new
     const now = seconds(), at = Math.max(st.busesAt || 0, st.signsAt || 0);

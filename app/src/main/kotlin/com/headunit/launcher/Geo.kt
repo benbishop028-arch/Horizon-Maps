@@ -55,6 +55,8 @@ class Route(
     /** Traffic level per route segment (point i to i+1): 0 clear, 1 slow, 2 heavy. */
     val sev: IntArray = IntArray(0),
 ) {
+    /** Where [sev]'s 0 means "not known", not clear (only with Horizon's own traffic; null: not in use). */
+    @Volatile var unknown: BooleanArray? = null
     /** Live delays along the route (from TomTom's traffic data), used to work out the time left. Replaced whenever fresh traffic arrives. */
     @Volatile var delays: List<DelaySeg> = emptyList()
     /** Seconds the whole route takes with no traffic at all. */
@@ -96,7 +98,7 @@ class Route(
     /** The same route taking [secs] (no live traffic), with everything else kept. */
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
-        n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
+        n.unknown = unknown; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
         return n

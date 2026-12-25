@@ -13,6 +13,8 @@ interface NavMirror {
     fun route(main: List<LL>, alts: List<List<LL>>)
     /** The slow and stopped stretches of the route (GeoJSON lines, each with "sev": 1 slow, 2 stopped, in between where blended), drawn over it. */
     fun routeTraffic(json: String) {}
+    /** The stretches of the route whose traffic isn't known (GeoJSON lines; none: all of it is, or the traffic isn't ours): drawn hollow. */
+    fun routeUnknown(json: String) {}
     /** The flowing light along the route: where its band is now (0..1 along the route). */
     fun flow(phase: Float) {}
     /** The other routes' colour (Settings › Alternative route line colour). */
@@ -92,4 +94,6 @@ class RouteLook(
     val glowK: Double, val glowOpacity: Double, val glow: Boolean,
     val chevron: android.graphics.Bitmap?, val chevrons: Boolean,
     val doneCasing: String, val doneLine: String,
+    /** The middle of the line where the traffic isn't known. */
+    val hollow: String = "#C4DAF7",
 )

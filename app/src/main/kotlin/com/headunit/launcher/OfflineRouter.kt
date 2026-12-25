@@ -1034,7 +1034,7 @@ object OfflineRouter {
         for (st in rb.steps) if (st.maneuver != "DEPART") steps += st.copy(off = st.off + base)
         val lenA = ra.cum.last()
         val time = (if (lenA > 0) ra.time * (cut / lenA) else 0.0) + rb.time
-        return Route(pts, cum, steps, cum.last(), time, 0.0)
+        return Route(pts, cum, steps, cum.last(), time, 0.0, sev = HorizonTraffic.room(pts))
     }
 
     /** Whether the engine's [message] says it found the streets but no way between them (its error 442). */
@@ -1231,6 +1231,6 @@ object OfflineRouter {
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
-        return Route(pts, cum, steps, if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0)
+        return Route(pts, cum, steps, if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0, sev = HorizonTraffic.room(pts))
     }
 }

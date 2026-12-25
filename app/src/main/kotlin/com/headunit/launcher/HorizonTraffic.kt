@@ -154,11 +154,30 @@ internal object HorizonTraffic {
         } finally { c.disconnect() }
     }
 
-    /** The route's colours, one for each of its [n] steps: 0 none, 1 slow, 2 very slow. Only where more than one bus, or a sign, says so. */
-    fun levels(pts: List<LL>, n: Int): IntArray {
-        val out = IntArray(n); val (r, l) = current() ?: return out
-        for (i in 0 until min(n, pts.size - 1)) { val p = r.at(pts[i], pts[i + 1]); if (p >= 0) out[i] = when (l.code[p]) { '2' -> 1; '3' -> 2; else -> 0 } }
+    /**
+     * The route's colours, one for each of its [n] steps: 0 none, 1 slow, 2 very slow. Only where more than one bus, or a sign, says so.
+     * [unknown] is set where nothing (or only one bus) says how the road is: that is never the same as clear.
+     */
+    fun levels(pts: List<LL>, n: Int, unknown: BooleanArray? = null): IntArray {
+        val out = IntArray(n); unknown?.fill(true); val (r, l) = current() ?: return out
+        val m = min(n, pts.size - 1)
+        for (i in 0 until m) { val p = r.at(pts[i], pts[i + 1]); if (p >= 0) { val c = l.code[p]; out[i] = when (c) { '2' -> 1; '3' -> 2; else -> 0 }; if (c in '1'..'3') unknown?.set(i, false) } }
+        // (a few metres of junction between two known stretches would only make the line flicker)
+        if (unknown != null) for ((a, b) in runs(m) { unknown[it] }) if (a > 0 && b < m && (a until b).sumOf { Geo.dist(pts[it], pts[it + 1]) } < 80.0) unknown.fill(false, a, b)
         return out
+    }
+    /** The stretches of 0 until [n] where [yes], each as (first, one past the last). */
+    fun runs(n: Int, yes: (Int) -> Boolean): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>(); var from = -1
+        for (i in 0..n) { val y = i < n && yes(i); if (y && from < 0) from = i else if (!y && from >= 0) { out += from to i; from = -1 } }
+        return out
+    }
+    /** Somewhere to put our colours on a route planned on the device (empty when they aren't on offer, as such a route has none of its own). */
+    fun room(pts: List<LL>) = IntArray(if (offered) max(0, pts.size - 1) else 0)
+    /** Puts our colours on a route just planned. */
+    fun colour(r: Route) {
+        if (r.sev.isEmpty()) return
+        val u = BooleanArray(r.sev.size); levels(r.pts, r.sev.size, u).copyInto(r.sev); r.unknown = u
     }
 
     /** The lines for the map, with the same names inside as TomTom's so the same layer draws them. [green]: moving roads too. */

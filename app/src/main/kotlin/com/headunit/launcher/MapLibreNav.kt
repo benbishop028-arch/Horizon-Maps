@@ -73,6 +73,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             // (the route knows how far along it each point is, so the glow can start at the car: see [pushGlow])
             style.addSource(GeoJsonSource("nav-route", GeoJsonOptions().withLineMetrics(true)))
             style.addSource(GeoJsonSource("nav-sev"))
+            style.addSource(GeoJsonSource("nav-unknown"))
             // (your arrow is moved every frame: drawn the same frame it's set, so it never trails the camera)
             style.addSource(GeoJsonSource("nav-me", GeoJsonOptions().withSynchronousUpdate(true)))
             val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
@@ -97,6 +98,10 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             low(LineLayer("nav-route-line", "nav-route").withProperties(
                 PropertyFactory.lineColor(routeCol), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineWidth(routeW(rl.lineK))))
+            // hollow where the traffic isn't known, so it can't be taken for clear (Horizon's own traffic only)
+            low(LineLayer("nav-route-unknown", "nav-unknown").withProperties(
+                PropertyFactory.lineColor(rl.hollow), PropertyFactory.lineCap(Property.LINE_CAP_BUTT), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                PropertyFactory.lineWidth(routeW(rl.lineK * 0.5))))
             // the slow (amber) and stopped (red) stretches of the route, over its blue (as on the Mapbox map)
             low(LineLayer("nav-route-sev", "nav-sev").withProperties(
                 PropertyFactory.lineColor(Expression.raw("[\"interpolate\",[\"linear\"],[\"to-number\",[\"get\",\"sev\"],0],0,\"rgba(255,176,32,0)\",0.5,\"#FFB020\",1,\"#FFB020\",2,\"#FF4D4D\"]")),
@@ -425,6 +430,14 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private fun pushTraffic() {
         try { src("nav-sev")?.setGeoJson(sevJson?.takeIf { route.size >= 2 } ?: "{\"type\":\"FeatureCollection\",\"features\":[]}") } catch (e: Throwable) { }
     }
+    private var unknownJson: String? = null
+    override fun routeUnknown(json: String) {
+        if (elsewhere { routeUnknown(json) }) return
+        unknownJson = json; pushUnknown()
+    }
+    private fun pushUnknown() {
+        try { src("nav-unknown")?.setGeoJson(unknownJson?.takeIf { route.size >= 2 } ?: HorizonTraffic.NONE) } catch (e: Throwable) { }
+    }
     // ---- the road names along the route are left off the map (they sat on top of the route line and hid it) ----
     private var routeNames: Set<String> = emptySet()
     override fun routeNames(names: Set<String>) {
@@ -591,6 +604,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             s.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.iconSize(arrowSize.toFloat()))
             s.getLayer("nav-route-line")?.setProperties(PropertyFactory.lineColor(routeColour), PropertyFactory.lineWidth(routeW(route.lineK)))
             s.getLayer("nav-route-sev")?.setProperties(PropertyFactory.lineWidth(routeW(route.lineK)))
+            s.getLayer("nav-route-unknown")?.setProperties(PropertyFactory.lineColor(route.hollow), PropertyFactory.lineWidth(routeW(route.lineK * 0.5)))
             s.getLayer("nav-route-glow")?.setProperties(PropertyFactory.lineColor(routeColour), glowFrom(glowAt), PropertyFactory.lineWidth(routeW(route.glowK)),
                 PropertyFactory.lineOpacity(route.glowOpacity.toFloat()), PropertyFactory.visibility(if (route.glow) Property.VISIBLE else Property.NONE))
             s.getLayer("nav-route-chev")?.setProperties(PropertyFactory.visibility(if (route.chevrons) Property.VISIBLE else Property.NONE))

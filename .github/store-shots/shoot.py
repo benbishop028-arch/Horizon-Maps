@@ -2,7 +2,7 @@
 
   python3 shoot.py <phone|unit> <day|night> <drive> <out folder>
 """
-import json, math, os, subprocess, sys, threading, time
+import json, math, os, re, subprocess, sys, threading, time
 from xml.sax.saxutils import escape
 kind, look, drive, out = sys.argv[1:5]; os.makedirs(out, exist_ok=True)
 APP = "com.headunit.nav.public.dev"; D = json.load(open(os.path.join(os.path.dirname(__file__), "drives.json")))["in"]; T0 = time.time()
@@ -67,7 +67,10 @@ if drive == "choice":
                      ("hedgeend", "50.9130,-1.3030?q=50.9130,-1.3030(Hedge%20End)"), ("lyndhurst", "50.8725,-1.5760?q=50.8725,-1.5760(Lyndhurst)")):
         sh("am start -a android.intent.action.VIEW -d 'geo:%s' -p %s" % (to, APP))
         for _ in range(7): time.sleep(6); shot(name)
-        sh("input tap %s" % ("220 2064" if kind == "phone" else "135 551"))
+        # (the "Leave" button moves with the number of routes: found by its name, or tapped where it stands with one route)
+        m = re.search(r'text="Leave[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', (sh("uiautomator dump /sdcard/w.xml > /dev/null 2>&1; cat /sdcard/w.xml", quiet=True) or b"").decode(errors="ignore"))
+        print("leave", m and m.groups(), flush=True)
+        sh("input tap %d %d" % ((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else "input tap %s" % ("220 2064" if kind == "phone" else "135 551"))
         for _ in range(3): time.sleep(4); shot(name + "-leave")
         ask("end"); time.sleep(12)
     run = False; open("%s/%s-%s-%s-log.txt" % (out, kind, look, drive), "wb").write(adb("logcat", "-d", "-t", "3000", "*:W")); sys.exit()
