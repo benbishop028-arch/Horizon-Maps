@@ -401,7 +401,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var tripGap = 25.0
 
     val route: Route? get() = routes.getOrNull(active)
-    val imperial: Boolean get() = prefs.s(PreferenceKeys.DISTANCE_UNIT, if (defaultUnits() == "imperial") "mi" else "km") == "mi"
+    val imperial: Boolean get() {
+        val u = prefs.s(PreferenceKeys.DISTANCE_UNIT, if (defaultUnits() == "imperial") "mi" else "km")
+        val yd = u == "yd"
+        if (Geo.yards != yd) Geo.yards = yd
+        return yd || u == "mi"
+    }
     /** 0 = all sound, 1 = alerts only, 2 = off. Falls back to the old on/off voice setting. */
     val soundMode: Int get() = prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 2)
     val voiceOn: Boolean get() = soundMode != 2

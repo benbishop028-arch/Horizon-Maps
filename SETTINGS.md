@@ -18,7 +18,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 *Language and units*
 
 - **Language**: the whole app, directions and Android Auto. *Phone's language* uses English when the phone's isn't one of these. **Missing your language?** asks for it on GitHub.
-- **Distance and speed** (miles or km), **Clock** (12 or 24-hour, or follow the device), **Temperature** (°C or °F).
+- **Distance and speed** (miles, miles and yards, or km), **Clock** (12 or 24-hour, or follow the device), **Temperature** (°C or °F).
 - **Driving side**: right-hand drive (UK, cards on the left) or left-hand drive (US, Europe, screen mirrored), or automatic.
 
 ## Screen & theme

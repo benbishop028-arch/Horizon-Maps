@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Miles and yards (Settings > Units). */
+internal object I18nYards {
+    private val en = listOf("Miles and yards", "{0} yards")
+    private val t = mapOf(
+        "nl" to listOf("Mijlen en yards", "{0} yards"),
+        "de" to listOf("Meilen und Yards", "{0} Yards"),
+        "fr" to listOf("Miles et yards", "{0} yards"),
+        "es" to listOf("Millas y yardas", "{0} yardas"),
+        "esar" to listOf("Millas y yardas", "{0} yardas"),
+        "esmx" to listOf("Millas y yardas", "{0} yardas"),
+        "it" to listOf("Miglia e iarde", "{0} iarde"),
+        "pt" to listOf("Milhas e jardas", "{0} jardas"),
+        "ptbr" to listOf("Milhas e jardas", "{0} jardas"),
+        "pl" to listOf("Mile i jardy", "{0} jardów"),
+        "th" to listOf("ไมล์และหลา", "{0} หลา"),
+        "ja" to listOf("マイルとヤード", "{0}ヤード"),
+        "id" to listOf("Mil dan yard", "{0} yard"),
+        "bg" to listOf("Мили и ярдове", "{0} ярда"),
+        "sl" to listOf("Milje in jardi", "{0} jardov"),
+        "ro" to listOf("Mile și iarzi", "{0} iarzi"),
+        "eu" to listOf("Miliak eta yardak", "{0} yarda"),
+        "zh" to listOf("英里和碼", "{0}碼"),
+        "zhhk" to listOf("英里和碼", "{0}碼"),
+        "zhs" to listOf("英里和码", "{0}码"),
+        "el" to listOf("Μίλια και γιάρδες", "{0} γιάρδες"),
+        "cs" to listOf("Míle a yardy", "{0} yardů"),
+        "fi" to listOf("Mailit ja jaardit", "{0} jaardia"),
+        "sk" to listOf("Míle a yardy", "{0} yardov"),
+        "da" to listOf("Miles og yards", "{0} yards"),
+        "hr" to listOf("Milje i jardi", "{0} jardi"),
+        "bs" to listOf("Milje i jardi", "{0} jardi"),
+        "sr" to listOf("Milje i jardi", "{0} jardi"),
+        "ms" to listOf("Batu dan ela", "{0} ela"),
+        "hu" to listOf("Mérföld és yard", "{0} yard"),
+        "tr" to listOf("Mil ve yarda", "{0} yarda"),
+        "ar" to listOf("الأميال والياردات", "{0} ياردة"),
+        "he" to listOf("מיילים ויארדים", "{0} יארד"),
+        "ur" to listOf("میل اور گز", "{0} گز"),
+        "sv" to listOf("Miles och yards", "{0} yards"),
+        "kn" to listOf("ಮೈಲಿ ಮತ್ತು ಗಜ", "{0} ಗಜ"),
+        "mr" to listOf("मैल आणि यार्ड", "{0} यार्ड"),
+        "nb" to listOf("Miles og yards", "{0} yards"),
+        "ru" to listOf("Мили и ярды", "{0} ярдов"),
+        "uk" to listOf("Милі та ярди", "{0} ярдів"),
+        "vi" to listOf("Dặm và yard", "{0} yard"),
+        "ml" to listOf("മൈലും വാരയും", "{0} വാര"),
+        "ta" to listOf("மைல் மற்றும் யார்டு", "{0} யார்டு"),
+        "te" to listOf("మైళ్లు మరియు గజాలు", "{0} గజాలు"),
+        "ko" to listOf("마일과 야드", "{0}야드"),
+        "ca" to listOf("Milles i iardes", "{0} iardes"),
+        "mk" to listOf("Милји и јарди", "{0} јарди"),
+        "sq" to listOf("Milje dhe jardë", "{0} jardë"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

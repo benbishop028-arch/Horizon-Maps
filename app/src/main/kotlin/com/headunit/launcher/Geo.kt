@@ -141,13 +141,22 @@ object Geo {
     }
 
     /** The distance to a turn or a camera on the screen: "Now" once you're on top of it (within about 50 ft), not "20 ft". */
+    /** Short distances in yards rather than feet, as on UK road signs (Settings > Units, #723). Set from the units setting. */
+    @Volatile var yards = false
+    /** Up to about a quarter of a mile, in yards: tens below 100, then fifties. Null further off, where miles are used. */
+    fun nearYards(m: Double): Int? {
+        val yd = m / 0.9144
+        return if (yd < 100) max(10, (yd / 10).roundToInt() * 10) else if (yd < 425) (yd / 50).roundToInt() * 50 else null
+    }
+
     fun fmtNear(m: Double, imperial: Boolean): String = if (m < 15.0) L.t("Now") else fmtDist(m, imperial)
 
     fun fmtDist(m: Double, imperial: Boolean): String {
         if (imperial) {
+            if (yards) nearYards(m)?.let { return "$it yd" }
             val ft = m * 3.28084
-            if (ft < 100) return "${max(10, ((ft / 10).roundToInt()) * 10)} ft"
-            if (ft < 528) return "${max(100, ((ft / 50).roundToInt()) * 50)} ft"
+            if (!yards && ft < 100) return "${max(10, ((ft / 10).roundToInt()) * 10)} ft"
+            if (!yards && ft < 528) return "${max(100, ((ft / 50).roundToInt()) * 50)} ft"
             val mi = m / 1609.344
             return if (mi < 10) String.format("%.1f mi", mi) else "${mi.roundToInt()} mi"
         }
@@ -166,8 +175,10 @@ object Geo {
 
     fun spoken(m: Double, imperial: Boolean): String {
         if (imperial) {
+            // (spoken distances go in fifties)
+            if (yards) nearYards(m)?.let { return L.t("{0} yards", max(50, (it / 50.0).roundToInt() * 50)) }
             val ft = m * 3.28084
-            return if (ft < 528) L.t("{0} feet", ((ft / 50).roundToInt()) * 50) else L.t("{0} miles", String.format(L.locale, "%.1f", m / 1609.344))
+            return if (!yards && ft < 528) L.t("{0} feet", ((ft / 50).roundToInt()) * 50) else L.t("{0} miles", String.format(L.locale, "%.1f", m / 1609.344))
         }
         return if (m < 1000) L.t("{0} metres", ((m / 50).roundToInt()) * 50) else L.t("{0} kilometres", String.format(L.locale, "%.1f", m / 1000.0))
     }

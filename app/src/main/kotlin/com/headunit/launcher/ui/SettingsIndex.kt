@@ -18,7 +18,7 @@ private val playHidden = setOf("Traffic from", "Not showing in Android Auto?", "
 private val allSettingsIndex = listOf(
     SettingRef("Language", "Spoken directions in English, Dutch, German, French or Spanish (taal, Sprache, langue, idioma)", "Language", 18),
     SettingRef("Missing your language?", "Request a language on GitHub, translation", "Language", 18),
-    SettingRef("Distance and speed", "Miles or kilometres, mph, km/h, mi, km", "Units", 18),
+    SettingRef("Distance and speed", "Miles or kilometres, feet or yards, mph, km/h, mi, km", "Units", 18),
     SettingRef("Clock", "12 or 24-hour times", "Units", 18),
     SettingRef("Temperature", "Celsius or Fahrenheit, °C, °F", "Units", 18),
     SettingRef("Driving side", "Right- or left-hand drive: mirrors the map screen for driving on the right", "Units", 18),

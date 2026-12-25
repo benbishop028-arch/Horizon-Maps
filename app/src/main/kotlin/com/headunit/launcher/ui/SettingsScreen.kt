@@ -1806,7 +1806,7 @@ private fun BasicsSection(prefs: Prefs, engine: NavEngine) {
         if (langReq) LanguageRequestDialog(engine) { langReq = false }
     }
     SGroup(L.t("Units")) {
-        SChoice(L.t("Distance and speed"), listOf("mi" to L.t("Miles"), "km" to L.t("Kilometres")), if (engine.imperial) "mi" else "km") { prefs.put(PreferenceKeys.DISTANCE_UNIT, it) }
+        SChoice(L.t("Distance and speed"), listOf("mi" to L.t("Miles"), "yd" to L.t("Miles and yards"), "km" to L.t("Kilometres")), if (!engine.imperial) "km" else if (Geo.yards) "yd" else "mi") { prefs.put(PreferenceKeys.DISTANCE_UNIT, it) }
         SChoice(L.t("Clock"), listOf("auto" to L.t("Automatic"), "24" to "24-hour", "12" to "12-hour"), prefs.s(PreferenceKeys.CLOCK, "auto"),
             L.t("Automatic follows the phone's or head unit's own 12 / 24-hour setting")) { prefs.put(PreferenceKeys.CLOCK, it) }
         SChoice(L.t("Temperature"), listOf("C" to "°C", "F" to "°F"), if (isImperial(prefs)) "F" else "C") { prefs.put(PreferenceKeys.TEMPERATURE_UNIT, it) }
