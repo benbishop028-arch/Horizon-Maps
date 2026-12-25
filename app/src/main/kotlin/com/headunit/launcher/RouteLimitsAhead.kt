@@ -16,6 +16,32 @@ object RouteLimitsAhead {
     /** Where the sign goes: [at], or [before] when one of [lights] is so near [at] that one would cover the other. */
     fun clearOf(at: LL, before: LL, lights: List<LL>): LL = if (lights.any { Geo.dist(it, at) < 20.0 }) before else at
 
+    /** How close together changes have to be to be shown at once: half a mile. Further apart, each is shown on its own. */
+    const val TOGETHER = 804.0
+
+    /**
+     * The changes that follow soon after the [first] one ahead, each less than half a mile after the one before (at most [most]):
+     * (limit in m/s, metres from [at]). From the route's own limits, and from [osm] where the route has none (#719).
+     */
+    fun following(secs: List<LimitSec>, osm: List<LimitSec>, at: Double, first: Pair<Double, Double>, most: Int = 2): List<Pair<Double, Double>> {
+        var out: ArrayList<Pair<Double, Double>>? = null
+        var last = at + first.second; var ms = first.first
+        while ((out?.size ?: 0) < most) {
+            // (the nearest change past the last one, from either; a stretch of a few metres is a junction blip, not a limit)
+            var next: LimitSec? = null
+            for (k in 0..1) for (sc in if (k == 0) secs else osm) {
+                if (sc.off <= last + 1.0) continue
+                if (sc.off - last >= TOGETHER || (next != null && sc.off >= next.off)) break
+                if (sc.ms < 2.0 || sc.end - sc.off < 45.0 || abs(sc.ms - ms) <= 0.5 || (k == 1 && inside(secs, sc.off))) continue
+                next = sc; break
+            }
+            val n = next ?: break
+            (out ?: ArrayList<Pair<Double, Double>>(most).also { out = it }) += n.ms to (n.off - at)
+            last = n.off; ms = n.ms
+        }
+        return out ?: emptyList()
+    }
+
     /** The point [off] metres along [r]. */
     fun pointAt(r: Route, off: Double): LL? {
         if (r.pts.isEmpty()) return null

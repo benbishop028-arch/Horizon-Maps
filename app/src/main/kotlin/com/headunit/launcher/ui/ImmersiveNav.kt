@@ -2004,9 +2004,13 @@ private fun SpeedWithNext(engine: NavEngine) {
     // (on the car screen the upcoming limit follows Speed-limit sign size, like the main sign: it was small on an 8-inch screen)
     val ls = if (shownCar(engine)) engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
     val dNext = LocalDensity.current
+    // (several close together, #719: a list beside the upright speed capsule on a wide screen, a row above the speed otherwise. A big
+    // sign on the car screen leaves room for two)
+    val later = shownLater(engine).let { if (ls > 1.2f) it.take(1) else it }
+    if (later.isNotEmpty() && c.dock && LocalDockSpeed.current == 0 && !atTop) { LimitsBeside(engine, nx, later, k, ls); return }
     Column(horizontalAlignment = if (LocalDockSpeed.current == 1) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign) 26.dp else 6.dp)) {
         if (atTop) SpeedBlock(engine)
-        CompositionLocalProvider(LocalDensity provides Density(dNext.density * ls, dNext.fontScale)) { Row(
+        CompositionLocalProvider(LocalDensity provides Density(dNext.density * ls, dNext.fontScale)) { if (later.isNotEmpty()) LimitsRow(engine, nx, later, k) else Row(
             Modifier.panel(6.dp, RoundedCornerShape(20.dp), c.surface).padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -2017,6 +2021,45 @@ private fun SpeedWithNext(engine: NavEngine) {
             Text(L.t("in {0}", Geo.fmtDist(nx.second, engine.imperial)), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         } }
         if (!atTop) SpeedBlock(engine)
+    }
+}
+
+/** The coming limits in a row, nearest first, each with how far it is under it. */
+@Composable
+private fun LimitsRow(engine: NavEngine, first: Pair<Double, Double>, later: List<Pair<Double, Double>>, k: Double) {
+    val c = LocalVw.current; val board = engine.limitSignStyle != "round"
+    Row(Modifier.panel(6.dp, RoundedCornerShape(20.dp), c.surface).padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        for (i in 0..later.size) {
+            val n = if (i == 0) first else later[i - 1]
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LimitSignFace((Math.round(n.first * k / 5.0) * 5).toInt(), engine.limitSignStyle, (if (i == 0) 38.dp else 31.dp) + if (board) 4.dp else 0.dp)
+                Text(Geo.fmtDist(n.second, engine.imperial), color = if (i == 0) c.text else c.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/** The coming limits in a list beside the speed, on the side towards the middle of the screen. */
+@Composable
+private fun LimitsBeside(engine: NavEngine, first: Pair<Double, Double>, later: List<Pair<Double, Double>>, k: Double, ls: Float) {
+    val c = LocalVw.current; val board = engine.limitSignStyle != "round"; val d = LocalDensity.current
+    var onLeft by remember { mutableStateOf(engine.mirrored) }
+    Row(Modifier.onGloballyPositioned { lc ->
+        val rootW = lc.findRootCoordinates().size.width
+        if (rootW > 0) { val left = lc.positionInRoot().x + lc.size.width / 2f < rootW / 2f; if (left != onLeft) onLeft = left }
+    }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onLeft) SpeedBlock(engine)
+        CompositionLocalProvider(LocalDensity provides Density(d.density * ls, d.fontScale)) { Column(Modifier.panel(6.dp, RoundedCornerShape(20.dp), c.surface).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (i in 0..later.size) {
+                val n = if (i == 0) first else later[i - 1]
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) { LimitSignFace((Math.round(n.first * k / 5.0) * 5).toInt(), engine.limitSignStyle, (if (i == 0) 36.dp else 31.dp) + if (board) 4.dp else 0.dp) }
+                    Text(Geo.fmtDist(n.second, engine.imperial), color = if (i == 0) c.text else c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                }
+            }
+        } }
+        if (!onLeft) SpeedBlock(engine)
     }
 }
 

@@ -4402,7 +4402,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** A lorry's limits on the map: where, the sign's text ("4.1m", "7.5t"), and whether the lorry is over it (red). */
     @Volatile private var limits: List<Triple<LL, String, Boolean>> = emptyList()
-    @Volatile private var speedChange: Pair<LL, String>? = null
+    @Volatile private var speedChange: List<Pair<LL, String>> = emptyList()
     /** The sign pictures already added to the current map style (they go when the style changes). */
     private val limImgs = HashSet<String>()
 
@@ -4410,12 +4410,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.post { if (list != limits) { limits = list; pushLimits() } }
     }
 
-    /** The next posted speed-limit change, on the route line where it happens; at [before], a little sooner, when a traffic light is there. */
-    fun setSpeedChange(pos: LL?, text: String?, board: String = "round", before: LL? = null) {
-        val at = if (pos != null && before != null && signalsOn) RouteLimitsAhead.clearOf(pos, before, signalPts) else pos
-        val next = if (at != null && !text.isNullOrBlank()) at to text else null
+    /** A speed limit's sign on the route line where it starts; at [before], a little sooner, when a traffic light is there. */
+    class LimitAt(val pos: LL, val text: String, val before: LL?)
+    /** The next posted speed-limit changes on the route: usually one, more when they follow each other closely. */
+    fun setSpeedChanges(signs: List<LimitAt>, board: String) {
+        val next = signs.map { (if (it.before != null && signalsOn) RouteLimitsAhead.clearOf(it.pos, it.before, signalPts) else it.pos) to it.text }
         main0.post { if (next != speedChange || board != limitBoard) { speedChange = next; limitBoard = board; pushLimits() } }
     }
+    fun clearSpeedChanges() { main0.post { if (speedChange.isNotEmpty()) { speedChange = emptyList(); pushLimits() } } }
     /** How speed limit signs look here: "round" (the red ring), "us" or "ca" (the white board), like the main sign. */
     @Volatile private var limitBoard = "round"
 
@@ -4456,7 +4458,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             }
             // the next speed limit change on the route: the main sign's own look, larger, with a white halo (it was too small,
             // and covered by the road names)
-            speedChange?.let { (p, text) ->
+            for ((p, text) in speedChange) {
                 val id = "dl-lim-sp-$limitBoard-$text"
                 if (limImgs.add(id)) addImg(st, id, routeLimitBitmap(text, limitBoard))
                 // (on the line as it's drawn, also where that has moved into your lane)
@@ -4599,7 +4601,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (pts.isEmpty() && routeShift.isEmpty()) return@post
             routeShift = pts
             try { setLine(main) } catch (e: Throwable) { }
-            if (speedChange != null) pushLimits()
+            if (speedChange.isNotEmpty()) pushLimits()
         }
     }
 

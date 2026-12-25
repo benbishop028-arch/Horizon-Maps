@@ -183,6 +183,8 @@ fun shownSpeed(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDem
 @Composable @androidx.compose.runtime.ReadOnlyComposable
 fun shownNext(engine: com.headunit.launcher.NavEngine): Pair<Double, Double>? = if (LocalSpeedDemo.current != null) null else engine.nextLimit
 @Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownLater(engine: com.headunit.launcher.NavEngine): List<Pair<Double, Double>> = if (LocalSpeedDemo.current != null) emptyList() else engine.laterLimits
+@Composable @androidx.compose.runtime.ReadOnlyComposable
 fun shownOver(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current == null && engine.overLimit
 @Composable @androidx.compose.runtime.ReadOnlyComposable
 fun shownEstimated(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current == null && engine.limitEstimated

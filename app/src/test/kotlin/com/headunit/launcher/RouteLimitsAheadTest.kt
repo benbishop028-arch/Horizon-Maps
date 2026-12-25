@@ -72,4 +72,27 @@ class RouteLimitsAheadTest {
         assertEquals(at, RouteLimitsAhead.clearOf(at, before, listOf(LL(50.951, -1.36))))
         assertEquals(before, RouteLimitsAhead.clearOf(at, before, listOf(LL(50.95005, -1.36))))
     }
+
+    @Test fun changesCloseTogetherAreShownTogether() {
+        val secs = listOf(LimitSec(0.0, 300.0, 13.4), LimitSec(300.0, 600.0, 17.9), LimitSec(600.0, 900.0, 22.4), LimitSec(900.0, 1100.0, 13.4), LimitSec(1100.0, 3000.0, 8.9))
+        val at = 100.0; val first = 17.9 to 200.0
+        assertEquals(listOf(22.4 to 500.0, 13.4 to 800.0), RouteLimitsAhead.following(secs, emptyList(), at, first))   // three at most
+    }
+
+    @Test fun changesHalfAMileApartAreNot() {
+        val first = 17.9 to 200.0
+        fun next(gap: Double) = RouteLimitsAhead.following(listOf(LimitSec(300.0, 300.0 + gap, 17.9), LimitSec(300.0 + gap, 5000.0, 22.4)), emptyList(), 100.0, first)
+        assertTrue(next(805.0).isEmpty()); assertEquals(1, next(790.0).size)
+        // the third counts from the second, not from you
+        val far = listOf(LimitSec(300.0, 1000.0, 17.9), LimitSec(1000.0, 1900.0, 22.4), LimitSec(1900.0, 3000.0, 31.3))
+        assertEquals(1, RouteLimitsAhead.following(far, emptyList(), 100.0, first).size)
+    }
+
+    @Test fun blipsAndTheSameLimitDontCount() {
+        val first = 17.9 to 200.0
+        val secs = listOf(LimitSec(300.0, 500.0, 17.9), LimitSec(500.0, 520.0, 8.9), LimitSec(520.0, 700.0, 17.9), LimitSec(700.0, 900.0, 0.0), LimitSec(900.0, 2000.0, 13.4))
+        assertEquals(listOf(13.4 to 800.0), RouteLimitsAhead.following(secs, emptyList(), 100.0, first))
+        // the map's own roads only where the route has nothing
+        assertEquals(listOf(22.4 to 400.0), RouteLimitsAhead.following(listOf(LimitSec(300.0, 500.0, 17.9)), listOf(LimitSec(400.0, 500.0, 8.9), LimitSec(500.0, 900.0, 22.4)), 100.0, first))
+    }
 }
