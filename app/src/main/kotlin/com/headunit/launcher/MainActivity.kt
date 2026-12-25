@@ -313,7 +313,7 @@ class MainActivity : ComponentActivity() {
         val p = s.split(",")
         fun d(n: Int) = p[n].toDouble()
         when (p[0]) {
-            "look" -> { engine.following = false; engine.map.cameraSet(LL(d(1), d(2)), d(4), d(5), d(3), 0.0, 0.0) }
+            "look" -> { engine.following = false; MapLibreEngine.setPoiQuiet(true); engine.map.cameraSet(LL(d(1), d(2)), d(4), d(5), d(3), 0.0, 0.0) }
             "zoom" -> engine.zoom(d(1))
             "slot" -> engine.places.setSlot(p[1], Place(p[4], "", LL(d(2), d(3))))
             "end" -> engine.endRoute()
