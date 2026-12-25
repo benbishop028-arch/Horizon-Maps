@@ -535,7 +535,21 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     val provider: String get() = if (hasKey) "tomtom" else ""
 
     /** Some online service can plan routes and search. */
-    val hasOnline: Boolean get() = provider.isNotEmpty()
+    val hasOnline: Boolean get() = provider.isNotEmpty() || hasMapbox
+
+    /** Fork FR : votre jeton Mapbox (Réglages › Clés et comptes), pour la carte Mapbox et ses itinéraires, en option. */
+    val mbToken: String get() = MapboxRest.clean(prefs.s(ForkKeys.MAPBOX_TOKEN, ""))
+    val hasMapbox: Boolean get() = MapboxRest.looksValid(mbToken)
+    /** Fork FR : la carte Mapbox est choisie (Réglages › Aspect de la carte › Source de la carte) et un jeton est là. */
+    fun mapboxMapOn(): Boolean = hasMapbox && prefs.s(ForkKeys.MAP_SOURCE, "osm") == "mapbox"
+    /** Fork FR : les itinéraires viennent de Mapbox : choisi, ou « Auto » avec la carte Mapbox, ou sans clé TomTom. */
+    private fun mapboxRoutesOn(): Boolean = hasMapbox && when (prefs.s(ForkKeys.ROUTES_WITH, "auto")) {
+        "mapbox" -> true
+        "tomtom" -> !hasKey
+        else -> mapboxMapOn() || !hasKey
+    }
+    @Volatile private var mbStyleGen = 0
+    @Volatile var mbStyleNote = ""
     /** A route was asked for with no TomTom key and nothing downloaded: the app offers the box for the key. (Screen state.) */
     var askTomTomKey by mutableStateOf(false)
 
@@ -550,7 +564,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Routes from TomTom. */
-    private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
+    private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> {
+        // fork FR : Mapbox en option (trafic en direct de Mapbox) ; s'il ne répond pas et qu'il y a une clé TomTom, TomTom prend le relais
+        if (mapboxRoutesOn() && !Vehicle.lorry) {
+            try {
+                return MapboxRest.routes(mbToken, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs -> for (r in rs) r.from = "mapbox" }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException || !hasKey) throw e
+                val m = e.message ?: ""
+                if (m.contains("No route", true) || m.contains("NoRoute", true)) throw e
+                scope.launch { toast("Mapbox ne répond pas pour l'instant, TomTom prend le relais", 4000) }
+            }
+        }
+        return routesFromTomTom(from, to, alternatives, departAtMs, via, headingDeg, quick)
+    }
+
+    private fun routesFromTomTom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
         TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
             for (r in rs) r.from = "tomtom"
             if (Vehicle.lorry) for (r in rs) r.lorry = "full"
@@ -1506,6 +1535,25 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val d = look != "day"
         map.nightStyle = d
         osmLook = look
+        val gen = ++mbStyleGen
+        // fork FR : la carte Mapbox (ses styles classiques, avec votre jeton), lue hors de l'écran puis gardée en mémoire et sur
+        // l'appareil ; si elle ne se charge pas, la carte OpenStreetMap reste
+        if (mapboxMapOn()) {
+            val tok = mbToken
+            val mbLook = prefs.s(ForkKeys.MAPBOX_LOOK, "navigation")
+            val traffic = prefs.b(PreferenceKeys.TRAFFIC, true)
+            scope.launch {
+                val json = withContext(Dispatchers.IO) {
+                    try { MapboxRest.styleJson(ctx, tok, mbLook, d, traffic).also { mbStyleNote = "carte Mapbox $mbLook chargée" } }
+                    catch (e: Exception) { mbStyleNote = "carte Mapbox refusée : ${e.message}"; null }
+                }
+                if (gen != mbStyleGen) return@launch
+                if (json != null) { try { map.setStyleUrl(json); return@launch } catch (e: Exception) { mbStyleNote = "carte Mapbox illisible : ${e.message}" } }
+                toast("La carte Mapbox ne se charge pas (${mbStyleNote.substringAfter(": ").take(60)}) : carte OpenStreetMap affichée", 6000)
+                map.setStyleUrl(OsmStyle.json(d, look == "dusk"))
+            }
+            return
+        }
         map.setStyleUrl(OsmStyle.json(d, look == "dusk"))
     }
 
@@ -2267,6 +2315,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (CarDiag.cluster.isNotBlank()) appendLine("Écran conducteur : ${CarDiag.cluster}")
             if (CarDiag.gps.isNotBlank()) appendLine("Position Android Auto : ${CarDiag.gps}")
             if (mapCheckNote.isNotBlank()) appendLine(mapCheckNote)
+            appendLine("Mapbox : ${if (hasMapbox) "jeton ${mbToken.take(3)}…" else "pas de jeton"} · carte : ${if (mapboxMapOn()) "Mapbox" else "OpenStreetMap"} · itinéraires : ${if (mapboxRoutesOn()) "Mapbox" else "TomTom"}${if (mbStyleNote.isNotBlank()) " · $mbStyleNote" else ""}")
             appendLine("Démo : ×$simMode · ${Math.round(simDist)} m sur ${route?.len?.let { Math.round(it) } ?: 0} · départ choisi : ${demoFrom?.name ?: "non"} · aperçu : $previewing · ${simNote.ifBlank { "-" }}")
             appendLine("Adresses (BAN) : ${BanAddr.lastNote.ifBlank { "-" }}")
             appendLine("Fichier des radars de France : ${RadarsFr.status}")

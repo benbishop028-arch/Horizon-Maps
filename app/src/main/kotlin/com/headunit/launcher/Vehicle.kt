@@ -48,6 +48,14 @@ object Vehicle {
 
     private fun f(v: Double) = String.format(Locale.US, "%.2f", v)
 
+    /** Fork FR : les mesures du poids lourd pour Mapbox (vide pour une voiture). */
+    fun mapbox(): String {
+        if (!lorry) return ""
+        return "&max_height=" + f((heightCm / 100.0).coerceAtMost(10.0)) +
+            "&max_width=" + f((widthCm / 100.0).coerceAtMost(10.0)) +
+            "&max_weight=" + f((weightT10 / 10.0).coerceAtMost(100.0))
+    }
+
     /** TomTom's lorry mode (empty for a car). Weights in kilograms, sizes in metres. */
     fun tomtom(): String {
         if (!lorry) return tomtomTop()

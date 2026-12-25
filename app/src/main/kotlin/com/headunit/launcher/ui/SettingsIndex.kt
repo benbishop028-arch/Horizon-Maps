@@ -17,6 +17,8 @@ private val playHidden = setOf("Traffic from", "Not showing in Android Auto?", "
 
 private val allSettingsIndex = listOf(
     // fork FR : les réglages propres à la version française
+    SettingRef("Source de la carte", "OpenStreetMap 3D ou Mapbox", "Source de la carte", 0),
+    SettingRef("Jeton d'accès Mapbox", "carte et itinéraires Mapbox", "Map accounts", 16),
     SettingRef("Source des limitations", "MG4Dash OpenStreetMap TomTom", "Speed limits", 20),
     SettingRef("Ignorer les hausses sur un petit tronçon", "limitation", "Speed limits", 20),
     SettingRef("50 en agglomération", "limitation ville", "Speed limits", 20),

@@ -242,3 +242,14 @@ object WazeFr {
         }.start()
     }
 }
+
+/** Fork FR : les réglages propres à la version française (Mapbox en option). Les clés d'avant la fusion sont gardées. */
+object ForkKeys {
+    const val MAPBOX_TOKEN = "mbtoken"
+    /** "osm" (OpenStreetMap 3D, par défaut) ou "mapbox". */
+    const val MAP_SOURCE = "fr_mapsrc"
+    /** "navigation" ou "streets". */
+    const val MAPBOX_LOOK = "fr_mblook"
+    /** "auto", "tomtom" ou "mapbox". */
+    const val ROUTES_WITH = "dataprov"
+}

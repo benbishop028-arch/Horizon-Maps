@@ -412,6 +412,18 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
 /** Map look: day and night, the colours, satellite. */
 @Composable
 private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
+    // fork FR : la carte Mapbox en option, à côté de la carte OpenStreetMap 3D de l'original
+    SGroup("Source de la carte", footer = if (engine.hasMapbox) "Mapbox : ses styles classiques avec votre jeton (le trafic en direct de Mapbox est dessiné sur la carte Navigation). Les bâtiments 3D, arbres et lampadaires de l'appli restent ceux d'OpenStreetMap."
+        else "Pour la carte Mapbox, collez votre jeton dans Réglages › Clés et comptes.") {
+        val src = if (engine.hasMapbox) prefs.s(com.headunit.launcher.ForkKeys.MAP_SOURCE, "osm") else "osm"
+        SChoice("Carte", listOf("osm" to "OpenStreetMap 3D", "mapbox" to "Mapbox"), src) {
+            if (it == "mapbox" && !engine.hasMapbox) engine.toast("Ajoutez d'abord un jeton Mapbox dans Réglages › Clés et comptes", 4000)
+            else { prefs.put(com.headunit.launcher.ForkKeys.MAP_SOURCE, it); engine.restyle() }
+        }
+        if (src == "mapbox") SChoice("Style Mapbox", listOf("navigation" to "Navigation", "streets" to "Rues"), prefs.s(com.headunit.launcher.ForkKeys.MAPBOX_LOOK, "navigation")) {
+            prefs.put(com.headunit.launcher.ForkKeys.MAPBOX_LOOK, it); engine.restyle()
+        }
+    }
     SGroup("Jour et nuit") {
         // on a phone: Auto is sunrise and sunset, and "Phone's dark mode" follows the phone's own setting (lukaszsakul, #181);
         // Headlights is only for head units
@@ -949,11 +961,11 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Show estimated limits"), "limitest", false, L.t("Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess"))
         SToggle(prefs, "Ignorer les hausses sur un petit tronçon", "limithold", true, "Une limite plus haute n'est prise qu'après 200 m dessus : un petit tronçon mal renseigné (un 90 entre un 50 et un 70) n'est ni affiché ni annoncé. Les baisses sont prises tout de suite")
         SToggle(prefs, "50 en agglomération", "towncap", true, "Entre les panneaux d'entrée et de sortie d'une agglomération (d'après OpenStreetMap), une limite à 80 ou 90 lue sur la carte est ramenée à 50 : c'est presque toujours une erreur de la carte")
-        SChoice("Source des limitations", listOf("mg4" to "Comme MG4Dash", "mix" to "MG4Dash + TomTom", "auto" to "TomTom et Mapbox"), prefs.s("limitsrc", "mg4"),
+        SChoice("Source des limitations", listOf("mg4" to "Comme MG4Dash", "mix" to "MG4Dash + TomTom", "auto" to "TomTom"), prefs.s("limitsrc", "mg4"),
             when (prefs.s("limitsrc", "mg4")) {
                 "mg4" -> "OpenStreetMap seul, avec les paquets France de MG4Dash (jeton GitHub ayant accès à MG4Dash-SWI68), sinon par petites zones gardées 60 jours"
                 "mix" -> "Les paquets MG4Dash (OpenStreetMap), corrigés par les relevés de TomTom quand il en a (clé TomTom nécessaire, une lecture toutes les 6 s environ). Utile là où OpenStreetMap n'a pas de limitation ou se trompe"
-                else -> "TomTom ou Mapbox d'abord, OpenStreetMap en secours (comme l'appli d'origine)"
+                else -> "TomTom d'abord, OpenStreetMap en secours (comme l'appli d'origine)"
             }) { prefs.put("limitsrc", it) }
 
     }
@@ -1902,6 +1914,14 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         SFieldItem(L.t("API key"), prefs.s(PreferenceKeys.API_KEY, ""), if (BuildConfig.TOMTOM_API_KEY.isNotBlank() && prefs.s(PreferenceKeys.API_KEY, "").isBlank()) L.t("Using the key built into this app unless you paste another")
             else L.t("Needed for online routes, accurate address search, live traffic and sharp satellite"),
             placeholder = L.t("Paste a key")) { prefs.setApiKey(it) }
+        // fork FR : Mapbox en option (carte et itinéraires)
+        SFieldItem("Jeton d'accès Mapbox", prefs.s(com.headunit.launcher.ForkKeys.MAPBOX_TOKEN, ""),
+            "Facultatif : la carte Mapbox (Réglages › Aspect de la carte) et ses itinéraires avec trafic. Jeton public « pk. » de account.mapbox.com",
+            placeholder = "pk.…", password = true) {
+            prefs.put(com.headunit.launcher.ForkKeys.MAPBOX_TOKEN, com.headunit.launcher.MapboxRest.clean(it)); engine.restyle()
+        }
+        if (engine.hasMapbox && engine.hasKey) SChoice("Itinéraires avec", listOf("auto" to "Auto", "tomtom" to "TomTom", "mapbox" to "Mapbox"), prefs.s(com.headunit.launcher.ForkKeys.ROUTES_WITH, "auto"),
+            "Auto : Mapbox avec la carte Mapbox, TomTom sinon. Si l'un ne répond pas, l'autre prend le relais") { prefs.put(com.headunit.launcher.ForkKeys.ROUTES_WITH, it) }
     }
     // fork FR : signalements Waze (police, accidents) par OpenWeb Ninja
     SGroup("Signalements Waze", footer = "Police et accidents signalés sur Waze, ajoutés à vos signalements sur la carte et annoncés de la même façon. Clé gratuite sur openwebninja.com (Waze API, offre Basic : 100 requêtes par mois). Pour tenir le quota, une requête seulement en roulant, pour toute la zone devant vous, puis toutes les 45 min ou 40 km, au plus 4 par jour. Source non officielle : peut cesser de marcher.") {

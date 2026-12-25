@@ -5,6 +5,9 @@ Ajoutez chaque changement visible dans l'appli sous **Non publié**, avant de pu
 ## Non publié
 
 ### Nouveau
+- Carte OpenStreetMap 3D : la grosse mise à jour de l'original, avec sa carte gratuite en 3D (bâtiments, arbres, lampadaires) et ses itinéraires hors ligne.
+- Carte Mapbox en option : Réglages › Aspect de la carte › Source de la carte (styles Navigation ou Rues, avec votre jeton Mapbox).
+- Itinéraires Mapbox en option : avec un jeton Mapbox, « Itinéraires avec » Auto, TomTom ou Mapbox (Réglages › Clés et comptes) ; si l'un ne répond pas, l'autre prend le relais.
 - Réglages › Jour et nuit : « La nuit comme au crépuscule » garde la lumière douce du soir la nuit.
 - Téléchargement des zones hors ligne en arrière-plan, avec la progression dans une notification.
 - Écran conducteur : les vraies flèches de direction et le numéro de sortie au rond-point.
