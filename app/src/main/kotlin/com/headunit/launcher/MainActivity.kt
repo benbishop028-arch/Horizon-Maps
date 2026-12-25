@@ -317,6 +317,8 @@ class MainActivity : ComponentActivity() {
             "zoom" -> engine.zoom(d(1))
             "slot" -> engine.places.setSlot(p[1], Place(p[4], "", LL(d(2), d(3))))
             "end" -> engine.endRoute()
+            "hold" -> engine.shotHold = true
+            "go" -> engine.shotHold = false
         }
     }
 

@@ -37,6 +37,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { kind: phone, look: day, drive: thames, gpu: swangle_indirect }
+          - { kind: phone, look: day, drive: city, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: city, gpu: swangle_indirect }
+          - { kind: unit, look: day, drive: city, gpu: swangle_indirect }
+          - { kind: unit, look: night, drive: thames, gpu: swangle_indirect }
           - { kind: phone, look: day, drive: looks, gpu: swangle_indirect }
           - { kind: phone, look: night, drive: looks, gpu: swangle_indirect }
           - { kind: unit, look: day, drive: looks, gpu: swangle_indirect }

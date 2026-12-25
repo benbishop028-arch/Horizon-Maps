@@ -23,12 +23,12 @@ def shot(name):
     if d[:4] == b"\x89PNG": open(p, "wb").write(d); print("%4d s %s %.5f,%.5f" % (time.time() - T0, os.path.basename(p), *at), flush=True)
 
 # the GPS: once a second, on another thread, so a slow screenshot doesn't stop the car
-at = D["line"][0] if drive in ("thames", "city") else [51.50405, -0.11665]; speed = 0.0; run = True
+at = D["line"][0] if drive in ("thames", "city") else [51.50405, -0.11665]; speed = 0.0; held = False; run = True
 def gps():
     global at
     i, t = 0, time.time()
     while run:
-        now = time.time(); go = speed * (now - t); t = now
+        now = time.time(); go = 0 if held else speed * (now - t); t = now
         while go > 0 and i + 1 < len(D["line"]):
             b = D["line"][i + 1]; d = far(at, b)
             if d <= go: at = b; go -= d; i += 1
@@ -42,7 +42,7 @@ sh("wm size %s; wm density %s; settings put system accelerometer_rotation 0; set
 sh("date %s; cmd uimode night %s; settings put global hide_error_dialogs 1; settings put secure anr_show_background 0; settings put global heads_up_notifications_enabled 0; settings put system screen_off_timeout 1800000; svc power stayon true" % (time.strftime("%m%d1230%Y", time.gmtime()), "yes" if look == "night" else "no"))
 for p in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"): sh("pm grant %s android.permission.%s" % (APP, p), quiet=True)
 sets = {"setupdone": "true", "theme": look, "seasonal": "false", "wxrain": "false", "wxsnow": "false", "wxfog": "false", "voice": "false",
-        "playinvite": "never", "roadsmobile": "true", "arrowsize2": "65", "keepzoom": "true", "freezoom": "-0.6"}
+        "playinvite": "never", "roadsmobile": "true", "arrowsize2": "85", "keepzoom": "true", "freezoom": "-0.6"}
 if drive == "choice": sets["autostartroute"] = "false"   # (no invitation to test, and the roads fetched without asking)
 xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".join('<string name="%s">%s</string>\n' % (k, escape(v)) for k, v in sets.items()) + "</map>\n"
 adb("shell", "run-as %s sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drive_launcher.xml'" % APP, data=xml.encode())
@@ -72,7 +72,9 @@ sh("am start -a android.intent.action.VIEW -d 'geo:%s,%s?q=%s,%s(Tower%%20of%%20
 for _ in range(14): time.sleep(4); shot("choose")
 speed = 8.4
 ask("zoom,-0.7")
-end = time.time() + 420
-while time.time() < end and far(at, D["line"][-1]) > 60: shot("drive"); time.sleep(3)
+end = time.time() + 1100
+while time.time() < end and far(at, D["line"][-1]) > 60:
+    # (the car stands still a moment before each picture, its speed still showing: the emulator draws the map seconds late, and the arrow ran ahead of it)
+    time.sleep(6); held = True; ask("hold"); time.sleep(6); shot("drive"); ask("go"); held = False
 speed = 0.0; time.sleep(5); shot("end"); run = False
 open("%s/%s-%s-%s-log.txt" % (out, kind, look, drive), "wb").write(adb("logcat", "-d", "-t", "3000", "*:W"))

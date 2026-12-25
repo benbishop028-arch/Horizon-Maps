@@ -565,7 +565,7 @@ internal object NotchUi { var reach by androidx.compose.runtime.mutableStateOf(f
  */
 @Composable
 private fun notchInsets(): WindowInsets =
-    if (android.os.Build.VERSION.SDK_INT >= 35 || NotchUi.reach) WindowInsets.displayCutout else WindowInsets(0, 0, 0, 0)
+    WindowInsets(0, 0, 0, 0)
 
 /**
  * Lets the map run under the camera notch in full screen: the screen's contents are kept clear of the notch, and this stretches the
