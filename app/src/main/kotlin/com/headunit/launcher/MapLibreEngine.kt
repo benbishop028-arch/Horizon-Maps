@@ -934,13 +934,15 @@ object MapLibreEngine {
         // (resting: covered by the settings. The map stays open but stops drawing and loading, exactly as when the app is put away)
         val rest = androidx.compose.runtime.rememberUpdatedState(resting)
         val restHook = remember { arrayOfNulls<() -> Unit>(1) }
+        val myGesture = remember { arrayOfNulls<(Boolean) -> Unit>(1) }; val myMap = remember { arrayOfNulls<MapLibreMap>(1) }
         DisposableEffect(lifecycle, view, overlay) {
             // landmarks newly listed or downloaded by the library: the overlay picks them up, and the hidden blocks and badges are redone (after a short wait, once, for a burst)
             // (once for a burst, but not put off by each new one: in a big city the badges waited until everything had been downloaded)
             val waiting = java.util.concurrent.atomic.AtomicBoolean(false)
             fun soon(ms: Long) { if (waiting.compareAndSet(false, true)) main.postDelayed({ waiting.set(false); refresh.run() }, ms) }
-            LandmarkStore.onChanged = { overlay.sync(); soon(300L) }
-            refreshHook = { soon(1500L) }
+            // (the phone's map and the car screen's take turns, and the one closing may do so after the other has opened: each only ever clears its own)
+            val changed: () -> Unit = { overlay.sync(); soon(300L) }; val again: () -> Unit = { soon(1500L) }
+            LandmarkStore.onChanged = changed; refreshHook = again
             // (each step only once, in order, however the screen and the app end up closing)
             var stage = 0
             fun upTo(s: Int) {
@@ -968,7 +970,7 @@ object MapLibreEngine {
                 }
             }
             lifecycle.addObserver(obs)
-            onDispose { restHook[0] = null; nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
+            onDispose { restHook[0] = null; nav?.mirror = null; navLayers[0] = null; if (gestureHook === myGesture[0]) gestureHook = null; if (tiltMap === myMap[0]) tiltMap = null; lifecycle.removeObserver(obs); upTo(0); if (LandmarkStore.onChanged === changed) LandmarkStore.onChanged = null; if (refreshHook === again) refreshHook = null; main.removeCallbacks(refresh) }
         }
         LaunchedEffect(resting) { restHook[0]?.invoke() }
         val tiltDeg = remember { mutableIntStateOf(60) }
@@ -1107,7 +1109,7 @@ object MapLibreEngine {
                 // tilted far enough to see the sky over the horizon, like Mapbox. MapLibre's own setting refuses more than 60 degrees, so the
                 // limit is asked of its native part directly; whether that was accepted is shown in the status box
                 tiltNote = liftTilt(map)
-                tiltMap = map
+                tiltMap = map; myMap[0] = map
                 try { map.uiSettings.isTiltGesturesEnabled = false } catch (t: Throwable) { }
                 // (the app has its own compass, with its buttons; and the map library's name showed through the panel along the bottom,
                 // behind its figures. The map's credits, the round i, stay)
@@ -1240,7 +1242,8 @@ object MapLibreEngine {
                         val cp = map.cameraPosition; val t = cp.target ?: return
                         nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
                     }
-                    gestureHook = { end -> if (end) main.postDelayed({ handDone() }, 300L) else { byHand = true; nav.onUserGesture?.invoke() } }
+                    val byFinger: (Boolean) -> Unit = { end -> if (end) main.postDelayed({ handDone() }, 300L) else { byHand = true; nav.onUserGesture?.invoke() } }
+                    gestureHook = byFinger; myGesture[0] = byFinger
                     map.addOnCameraMoveStartedListener { reason ->
                         if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !nl.byCode) { byHand = true; nav.onUserGesture?.invoke() }
                     }
@@ -1297,7 +1300,7 @@ object MapLibreEngine {
         }
         DisposableEffect(Unit) {
             var marksWere = showLandmarks
-            switchHook = {
+            val mine: () -> Unit = {
                 main.post {
                     val sat = satShown
                     overlay.showTrees = showTrees && !sat; overlay.showLandmarks = showLandmarks && !sat; overlay.showBuildings = showBuildings && !sat; overlay.showShadows = showShadows && !sat
@@ -1312,8 +1315,8 @@ object MapLibreEngine {
                     }
                 }
             }
-            switchHook?.invoke()
-            onDispose { switchHook = null }
+            switchHook = mine; mine()
+            onDispose { if (switchHook === mine) switchHook = null }
         }
         LaunchedEffect(scenery) {
             val data = scenery ?: return@LaunchedEffect
