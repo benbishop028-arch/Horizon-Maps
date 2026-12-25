@@ -316,9 +316,9 @@ class MainActivity : ComponentActivity() {
         when (p[0]) {
             "look" -> {
                 // (held there: on a wide screen the map slid back to the car)
-                engine.following = false; MapLibreEngine.setPoiQuiet(true); val n = ++shotLook; val h = android.os.Handler(mainLooper)
+                engine.following = false; MapLibreEngine.setPoiQuiet(true); MapLibreEngine.shotFew(); val n = ++shotLook; val h = android.os.Handler(mainLooper)
                 fun put(k: Int) { if (n != shotLook || k > 24) return
-                    engine.following = false; engine.map.cameraSet(LL(d(1), d(2)), d(4), d(5), d(3), 0.0, 0.0); h.postDelayed({ put(k + 1) }, 2500) }
+                    engine.following = false; engine.map.cameraSet(LL(d(1), d(2)), d(4), 60.0, d(3), 0.0, 0.0); MapLibreEngine.shotTilt(d(5)); h.postDelayed({ put(k + 1) }, 4000) }
                 put(0)
             }
             "zoom" -> engine.zoom(d(1))

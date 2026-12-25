@@ -106,6 +106,7 @@ object MapLibreEngine {
         poiVersion.intValue++
     }
     /** On a route: fewer places on the map (see MapExtras.quiet). */
+    fun shotFew() { MapExtras.shotFew = true; poiVersion.intValue++ }
     fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
     /** Goes up when the places settings change: every open map (the phone's and the car's) then redoes its places. */
     private val poiVersion = mutableIntStateOf(0)
@@ -120,7 +121,11 @@ object MapLibreEngine {
      * MapLibre's public setting won't allow more than 60 degrees of tilt (Mapbox goes to 85, which is how its sky shows), so the
      * limit is asked of MapLibre's native part directly. It may refuse that too; the result is reported, never assumed.
      */
+    @Volatile private var shotMap: java.lang.ref.WeakReference<MapLibreMap>? = null
+    /** (Store pictures only: what two fingers do, past MapLibre's 60 degrees.) */
+    fun shotTilt(deg: Double) { shotMap?.get()?.let { tiltTo(it, deg) } }
     private fun liftTilt(map: MapLibreMap): String = try {
+        shotMap = java.lang.ref.WeakReference(map)
         val f = MapLibreMap::class.java.getDeclaredField("nativeMapView"); f.isAccessible = true
         val nm = f.get(map) ?: throw IllegalStateException()
         nm.javaClass.getMethod("setMaxPitch", Double::class.javaPrimitiveType).invoke(nm, 80.0)

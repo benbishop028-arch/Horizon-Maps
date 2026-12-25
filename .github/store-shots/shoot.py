@@ -45,6 +45,7 @@ sets = {"setupdone": "true", "theme": look, "seasonal": "false", "wxrain": "fals
         "playinvite": "never", "roadsmobile": "true", "arrowsize2": "85", "keepzoom": "true", "freezoom": "-0.6",
         # (the moving light on the line looks like a stripe when it stands still; and a low, steady view, as in the old pictures)
         "routeflow": "false", "turn2d": "false", "speedtilt": "false", "tilttall": "65", "tiltwide": "62"}
+if drive.startswith("looks"): sets["alprcams"] = "false"
 if drive == "choice": sets["autostartroute"] = "false"   # (no invitation to test, and the roads fetched without asking)
 xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".join('<string name="%s">%s</string>\n' % (k, escape(v)) for k, v in sets.items()) + "</map>\n"
 adb("shell", "run-as %s sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drive_launcher.xml'" % APP, data=xml.encode())
@@ -56,9 +57,11 @@ if drive.startswith("looks"): ask("slot,home,51.5226,-0.1571,Home"); ask("slot,w
 else: ask("slot,home,50.9097,-1.4350,Home"); ask("slot,work,50.8968,-1.3960,Work")
 for s in (20, 20): time.sleep(s); shot("home")
 if drive.startswith("looks"):
-    eye = [("eye%d" % i, v) for i, v in enumerate(("51.5031,-0.1200,16.0,218,72", "51.5030,-0.1203,15.7,214,72", "51.5033,-0.1197,16.3,224,74", "51.5028,-0.1207,15.5,222,70", "51.5034,-0.1193,16.1,238,72", "51.5026,-0.1212,15.9,210,74"))]
-    city = [("city%d" % i, v) for i, v in enumerate(("51.5138,-0.0820,16.0,240,72", "51.5135,-0.0825,15.7,235,71", "51.5140,-0.0812,16.3,246,73", "51.5133,-0.0830,15.9,228,73", "51.5120,-0.0835,15.6,215,72"))]
+    eye = [("eye%d" % i, v) for i, v in enumerate(("51.5032,-0.1200,16.2,238,75", "51.5030,-0.1206,15.9,236,76", "51.5033,-0.1198,16.4,244,75", "51.5030,-0.1204,16.0,228,76", "51.5031,-0.1202,16.2,232,73", "51.5029,-0.1210,15.7,240,77"))]
+    city = [("city%d" % i, v) for i, v in enumerate(("51.5140,-0.0815,16.1,240,75", "51.5138,-0.0820,15.8,235,76", "51.5142,-0.0808,16.4,246,75", "51.5136,-0.0822,16.0,228,76", "51.5130,-0.0830,15.7,215,76"))]
     for name, v in (eye if drive == "looks" else city):
+        # (a slow emulator sometimes ends the app for not answering in time: started again)
+        if APP.encode() not in sh("dumpsys activity activities | grep -i resumedActivity", quiet=True): print("started again", flush=True); sh("monkey -p %s -c android.intent.category.LAUNCHER 1" % APP); time.sleep(45)
         ask("look," + v); time.sleep(25); shot(name); time.sleep(20); shot(name); time.sleep(15); shot(name)
     run = False; open("%s/%s-%s-%s-log.txt" % (out, kind, look, drive), "wb").write(adb("logcat", "-d", "-t", "3000", "*:W")); sys.exit()
 if drive == "choice":
@@ -77,8 +80,8 @@ if drive == "choice":
 sh("am start -a android.intent.action.VIEW -d 'geo:%s,%s?q=%s,%s(West%%20Quay)' -p %s" % (*D["to"], *D["to"], APP))
 for _ in range(14): time.sleep(4); shot("choose")
 speed = 15.5
-ask("zoom,%s" % ("-0.7" if drive == "wide" else "-0.25"))
-end = time.time() + 1100
+ask("zoom,%s" % ("-0.7" if drive == "wide" else "0.15"))
+end = time.time() + 1500
 while time.time() < end and far(at, D["line"][-1]) > 60:
     # (the car stands still a moment before each picture, its speed still showing: the emulator draws the map seconds late, and the arrow ran ahead of it)
     time.sleep(4); held = True; time.sleep(1.5); ask("hold"); time.sleep(7); shot("drive"); ask("go"); held = False
