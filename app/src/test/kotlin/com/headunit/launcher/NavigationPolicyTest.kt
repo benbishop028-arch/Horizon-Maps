@@ -239,4 +239,22 @@ class NavigationPolicyTest {
         assertTrue(NavigationPolicy.clearsNoGps(0.0, true)); assertTrue(NavigationPolicy.clearsNoGps(20.0, false)); assertFalse(NavigationPolicy.clearsNoGps(60.0, false)); assertFalse(NavigationPolicy.clearsNoGps(0.0, false))
         for (code in "nl de fr es esar esmx it pt ptbr pl th ja id bg sl ro eu zh zhhk zhs el cs fi sk da hr bs sr ms hu tr ar he ur sv kn mr nb ru uk vi ml ta te ko ca mk sq".split(" ")) assertEquals(code, 1, I18nNoGps.rows(code).size)
     }
+
+    @Test fun aRoadTheOnlineRoutesDontKnowUsesTheDownloadedMap() {
+        // a real drive on a bypass: 95 to 113 km/h, the new routes beginning 309 m and 93 m from the car
+        for (gap in listOf(309.0, 93.0)) {
+            assertTrue(NavigationPolicy.startsElsewhere(gap, 26.0))
+            assertTrue(NavigationPolicy.knowsTheRoad(gap, 6.0))
+        }
+        // the downloaded map doesn't have the road either, or has no route: the online one is kept
+        assertFalse(NavigationPolicy.knowsTheRoad(93.0, 80.0))
+        assertFalse(NavigationPolicy.knowsTheRoad(93.0, null))
+    }
+
+    @Test fun anOrdinaryRerouteStaysOnline() {
+        // the other side of a dual carriageway, or pulling out of a car park
+        assertFalse(NavigationPolicy.startsElsewhere(18.0, 26.0))
+        assertFalse(NavigationPolicy.startsElsewhere(90.0, 3.0))
+        assertFalse(NavigationPolicy.startsElsewhere(null, 26.0))
+    }
 }

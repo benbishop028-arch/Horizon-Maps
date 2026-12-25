@@ -119,6 +119,12 @@ internal object NavigationPolicy {
     fun shouldCountHeadingAwayStrike(distanceMeters: Double, speedMps: Double, headingDifferenceDegrees: Double): Boolean =
         distanceMeters > 15.0 && speedMps > 4.0 && headingDifferenceDegrees.isFinite() && kotlin.math.abs(headingDifferenceDegrees) > 70.0
 
+    /** Driving along, and the new route begins [gapMeters] away: whoever planned it doesn't know the road you're on. */
+    fun startsElsewhere(gapMeters: Double?, speedMps: Double): Boolean = gapMeters != null && gapMeters > 40.0 && speedMps > 5.0
+
+    /** Whether the downloaded map's route, beginning [ownGap] from the car, is on your road when the online one ([onlineGap]) isn't. */
+    fun knowsTheRoad(onlineGap: Double?, ownGap: Double?): Boolean = ownGap != null && ownGap < 25.0 && (onlineGap == null || ownGap < onlineGap)
+
     /** Reject implausible forward snaps that would skip too much route progress between trusted fixes. */
     fun isProgressJump(candidateProgressMeters: Double, trustedProgressMeters: Double, speedMps: Double, elapsedSeconds: Double): Boolean {
         if (!candidateProgressMeters.isFinite() || !trustedProgressMeters.isFinite() ||

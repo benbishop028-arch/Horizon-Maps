@@ -4044,6 +4044,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         reroute()
     }
 
+    /** How far from [from] the first of [rs] begins, in metres (null: no route). */
+    private fun startGap(from: LL, rs: List<Route>): Double? = rs.firstOrNull()?.pts?.firstOrNull()?.let { Geo.dist(from, it) }
+
     /**
      * A new route from [from] for rerouting. Returns the routes, and whether they came from the downloaded map.
      */
@@ -4054,8 +4057,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         roadReroute(from, to, viaPts, hd)?.let { return@withContext it to true }
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!hasOnline || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
-        try { mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1) to false }
-        catch (e: Exception) {
+        try {
+            val online = mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1)
+            // (on a road the online routes don't know, each new route began on some other road they do know, hundreds of metres from
+            // the car, and it re-planned over and over: the downloaded map's route is used while it has the road you're on)
+            val off = startGap(from, online)
+            if (haveOffline && NavigationPolicy.startsElsewhere(off, fix?.speed ?: 0.0)) {
+                val own = try { offlineRoutes(from, to, viaPts, hd) } catch (e: Exception) { emptyList() }
+                if (NavigationPolicy.knowsTheRoad(off, startGap(from, own))) return@withContext own to true
+            }
+            online to false
+        } catch (e: Exception) {
             if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) offlineRoutes(from, to, viaPts, hd) to true else throw e
         }
     }
@@ -7658,6 +7670,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false) }
                 if (route !== cur) return@launch
                 if (rs.size < 2) return@launch
+                // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
+                if (NavigationPolicy.startsElsewhere(startGap(f.pos, rs), f.speed)) return@launch
                 // how much of each candidate runs along the road we are already following
                 fun overlap(r: Route): Double {
                     val s = r.pts.filterIndexed { i, _ -> i % 10 == 0 }
