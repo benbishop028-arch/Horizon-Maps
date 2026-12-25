@@ -856,20 +856,20 @@ object OfflineRouter {
      */
     @Volatile var endsShort = false
 
-    /** Routes on the device with no network. Blocking: call it off the main thread. */
+    /** Routes on the device with no network ([others]: other ways to choose from too). Blocking: call it off the main thread. */
     @Synchronized
-    fun routes(ctx: Context, from: LL, to: LL, via: List<LL> = emptyList(), headingDeg: Double = -1.0): List<Route> {
+    fun routes(ctx: Context, from: LL, to: LL, via: List<LL> = emptyList(), headingDeg: Double = -1.0, others: Boolean = false): List<Route> {
         // running out of memory on a long route is an Error, not an Exception: it used to go straight past every "route failed" message
         // and close the app. The router is reset and the trip reported as failed instead
-        return guarded { routesTagged(ctx, from, to, via, headingDeg) }
+        return guarded { routesTagged(ctx, from, to, via, headingDeg, others) }
     }
 
     /** The same from the small road files on the device ([RoadPieces]), with nothing downloaded. Blocking. */
     @Synchronized
-    fun pieceRoutes(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double): List<Route> {
+    fun pieceRoutes(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean = false): List<Route> {
         endsShort = false
         val d = RoadPieces.folder(ctx, listOf(from) + via + to) ?: throw IllegalStateException(L.t("No offline route"))
-        return guarded { listOf(routeIn(d, from, to, via, headingDeg)) }
+        return guarded { routesIn(d, from, to, via, headingDeg, others) }
     }
 
     private fun guarded(plan: () -> List<Route>): List<Route> {
@@ -881,9 +881,9 @@ object OfflineRouter {
         return rs
     }
 
-    private fun routesTagged(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double): List<Route> {
+    private fun routesTagged(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
         endsShort = false
-        val rs = routesInner(ctx, from, to, via, headingDeg)
+        val rs = routesInner(ctx, from, to, via, headingDeg, others)
         val r = rs.firstOrNull() ?: return rs
         // A route can be deliberately stopped at the edge of downloaded coverage, or discovered to end
         // well short of the destination. In either case it must not announce arrival.
@@ -895,10 +895,10 @@ object OfflineRouter {
         return rs
     }
 
-    private fun routesInner(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double): List<Route> {
+    private fun routesInner(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
         // Keep the fast path for a journey wholly covered by one pack.
         val whole = areaFor(ctx, *(listOf(from, to) + via).toTypedArray())
-        if (whole != null) return listOf(routeIn(packDir(ctx, whole), from, to, via, headingDeg))
+        if (whole != null) return routesIn(packDir(ctx, whole), from, to, via, headingDeg, others)
 
         // A legacy single pack may not have readable map bounds. Retain its previous behaviour when no
         // separately installed area can be identified; otherwise never send an uncovered start to Valhalla.
@@ -1107,7 +1107,13 @@ object OfflineRouter {
         return WalkRoute(pts, steps, len2, if (secs > 0) secs else len2 / (if (bike) 4.2 else 1.3))
     }
 
-    private fun routeIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double): Route {
+    private fun routeIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double): Route = routesIn(pd, from, to, via, headingDeg, false).first()
+
+    /** Another way that takes [other] seconds is worth offering next to one of [best]: not one that's far longer. */
+    internal fun worthOffering(best: Double, other: Double): Boolean = other > 0.0 && other <= best * 1.4 + 180.0
+
+    /** The best route first, then with [others] up to two other ways (trips without stops, not too long: a slow head unit plans those too). */
+    private fun routesIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
         if (!installedIn(pd) && !File(pd, "valhalla.json").exists()) throw IllegalStateException(L.t("No offline pack installed"))
         val locs = org.json.JSONArray()
         locs.put(JSONObject().put("lat", from.lat).put("lon", from.lon).apply { if (headingDeg >= 0) { put("heading", headingDeg.toInt()); put("heading_tolerance", 60) } })
@@ -1182,7 +1188,20 @@ object OfflineRouter {
             }
             throw IllegalStateException(L.t("No offline route found. Check both places are inside your downloaded maps"))
         }
-        val trip = o.getJSONObject("trip")
+        val best = routeOf(o.getJSONObject("trip"))
+        if (!others || via.isNotEmpty() || best.len > OTHERS_MAX_M) return listOf(best)
+        // (asked for on its own, once the best route is there: nothing that goes wrong here can cost you that one)
+        val more = try {
+            val a = ask(JSONObject((if (kept != null) strict else req).toString()).put("alternates", 2))?.optJSONArray("alternates")
+            (0 until (a?.length() ?: 0)).mapNotNull { i -> try { routeOf(a!!.getJSONObject(i).getJSONObject("trip")) } catch (e: Exception) { null } }
+        } catch (e: Exception) { emptyList() }
+        return listOf(best) + more.filter { worthOffering(best.time, it.time) }
+    }
+
+    private const val OTHERS_MAX_M = 150_000.0
+
+    /** One of the engine's routes as the app's own. */
+    private fun routeOf(trip: JSONObject): Route {
         val legs = trip.getJSONArray("legs")
         val pts = ArrayList<LL>()
         data class M(val base: Int, val m: JSONObject)

@@ -309,15 +309,22 @@ class MainActivity : ComponentActivity() {
     }
 
     // (store pictures only, never on main: what a finger would do. "look,lat,lon,zoom,bearing,tilt", "zoom,by", "slot,home|work,lat,lon,name", "end")
+    private var shotLook = 0
     private fun shotAsk(s: String) {
         val p = s.split(",")
         fun d(n: Int) = p[n].toDouble()
         when (p[0]) {
-            "look" -> { engine.following = false; MapLibreEngine.setPoiQuiet(true); engine.map.cameraSet(LL(d(1), d(2)), d(4), d(5), d(3), 0.0, 0.0) }
+            "look" -> {
+                // (held there: on a wide screen the map slid back to the car)
+                engine.following = false; MapLibreEngine.setPoiQuiet(true); val n = ++shotLook; val h = android.os.Handler(mainLooper)
+                fun put(k: Int) { if (n != shotLook || k > 24) return
+                    engine.following = false; engine.map.cameraSet(LL(d(1), d(2)), d(4), d(5), d(3), 0.0, 0.0); h.postDelayed({ put(k + 1) }, 2500) }
+                put(0)
+            }
             "zoom" -> engine.zoom(d(1))
             "slot" -> engine.places.setSlot(p[1], Place(p[4], "", LL(d(2), d(3))))
             "end" -> engine.endRoute()
-            "hold" -> engine.shotHold = true
+            "hold" -> { engine.shotHold = true; engine.shotCatchUp() }
             "go" -> engine.shotHold = false
         }
     }

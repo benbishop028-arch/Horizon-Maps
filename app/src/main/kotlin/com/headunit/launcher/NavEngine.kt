@@ -3663,7 +3663,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val t1 = android.os.SystemClock.elapsedRealtime()
                 var rs = withContext(Dispatchers.IO) {
                     // no key and not in a downloaded area: the roads this trip needs, from the app's own storage
-                    roadRoutes(from, target, routeVia(), -1.0, to.name) { plan == planGen }?.let { usedOffline = true; return@withContext it }
+                    roadRoutes(from, target, routeVia(), -1.0, to.name, !startNow) { plan == planGen }?.let { usedOffline = true; return@withContext it }
                     val haveOffline = OfflineRouter.installed(ctx)
                     // the free version on Play plans routes from the downloaded country pack (no route service): say what's needed
                     if (Plus.free && !haveOffline) throw IllegalStateException(L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus"))
@@ -3671,10 +3671,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     if (Plus.active && !hasOnline && !haveOffline) throw IllegalStateException(L.t("download your area in Settings › Offline maps first"))
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
                     if (!hasOnline && !haveOffline && !Plus.offered) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your API key")) }
-                    if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia()) }
+                    if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) }
                     else try { netRoutes(from, target, true, departMs, routeVia(), simple = true) }
                     catch (e: Exception) {
-                        if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) { usedOffline = true; offlineRoutes(from, target, routeVia()) } else throw e
+                        if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) } else throw e
                     }
                 }
                 if (plan != planGen) return@launch
@@ -3778,8 +3778,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * Routes from the downloaded pack, with arrival times that allow for the usual traffic at this hour, or for how long the same
      * trip really took you before ([JourneyTimes]): there's no live traffic for them, and the roads' own speeds alone ran early.
      */
-    private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0): List<Route> {
-        return withUsualTimes(OfflineRouter.routes(ctx, from, to, via, hd), to)
+    private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0, others: Boolean = false): List<Route> {
+        // (Settings > Traffic from > Horizon: these have no traffic of their own, so ours goes straight on)
+        return withUsualTimes(OfflineRouter.routes(ctx, from, to, via, hd, others), to).also { rs -> if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.colour(r) } catch (e: Exception) { } }
     }
 
     /** Whether a trip through [stops] can be planned from the small road files: no key, and no downloaded area has all of it. */
@@ -3805,17 +3806,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * Routes from the small road files ([RoadPieces]), fetching what this trip still needs; null when they don't cover it (or don't
      * apply), so the usual ways are tried. A big download on mobile data asks first, or on the car's screen says where to allow it.
      */
-    private suspend fun roadRoutes(from: LL, to: LL, via: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+    private suspend fun roadRoutes(from: LL, to: LL, via: List<LL>, hd: Double, name: String, others: Boolean, alive: () -> Boolean): List<Route>? {
         val stops = listOf(from) + via + to
         if (!roadsFor(stops)) return null
-        return try { roadRoutesNow(stops, hd, name, alive) } catch (e: IllegalStateException) { if (startDownloaded(from)) null else throw e }
+        return try { roadRoutesNow(stops, hd, name, others, alive) } catch (e: IllegalStateException) { if (startDownloaded(from)) null else throw e }
             catch (e: RoadPieces.Stopped) { if (alive() && startDownloaded(from)) null else throw e }
     }
 
     /** A downloaded area has the start of the trip: it can still give a route as far as its edge. */
     private fun startDownloaded(from: LL) = OfflineRouter.installed(ctx) && OfflineRouter.areaFor(ctx, from) != null
 
-    private suspend fun roadRoutesNow(stops: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+    private suspend fun roadRoutesNow(stops: List<LL>, hd: Double, name: String, others: Boolean, alive: () -> Boolean): List<Route>? {
         val from = stops.first(); val to = stops.last(); val via = stops.subList(1, stops.size - 1)
         var why: Exception? = null
         for (wide in listOf(false, true)) {
@@ -3826,7 +3827,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 need = RoadPieces.need(ctx, stops, wide) ?: return null
                 fetchRoads(need, name, alive)
             }
-            try { return withUsualTimes(OfflineRouter.pieceRoutes(ctx, from, to, via, hd), to) } catch (e: Exception) { why = e }
+            try { return withUsualTimes(OfflineRouter.pieceRoutes(ctx, from, to, via, hd, others), to) } catch (e: Exception) { why = e }
         }
         throw why ?: IllegalStateException(L.t("No offline route"))
     }
@@ -5434,6 +5435,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private var glideRunning = false
     @Volatile var shotHold = false
+    /** (Store pictures only: the arrow and the grey, driven part at the same spot, as they are to the eye on a real phone.) */
+    fun shotCatchUp() { val r = glideRoute ?: return; if (!glideOnRoute) return; gPos?.let { map.setMe(it, gHead, 0) }; doneRoute = null; updateDone(r, gProg) }
     /** The app is on screen (set by the activity): in the background the per-frame work drops right down. */
     @Volatile var appVisible = true
         set(v) { field = v; if (!isCar) BgLog.foreground = v; syncCompass() }

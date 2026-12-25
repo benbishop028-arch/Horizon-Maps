@@ -1,4 +1,4 @@
-# Takes pictures of the real app for the store listing: runs it in an Android emulator along a made-up trip through London and puts what was
+# Takes pictures of the real app for the store listing: runs it in an Android emulator along a made-up trip into Southampton and puts what was
 # on its screen on the storage, in "shots". Only for the working branch, never part of an app build.
 name: Store pictures
 on:
@@ -37,16 +37,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: phone, look: day, drive: thames, gpu: swangle_indirect }
-          - { kind: phone, look: day, drive: city, gpu: swangle_indirect }
-          - { kind: phone, look: night, drive: city, gpu: swangle_indirect }
-          - { kind: unit, look: day, drive: city, gpu: swangle_indirect }
-          - { kind: unit, look: night, drive: thames, gpu: swangle_indirect }
+          - { kind: phone, look: day, drive: in, gpu: swangle_indirect }
+          - { kind: phone, look: day, drive: wide, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: in, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: wide, gpu: swangle_indirect }
+          - { kind: unit, look: day, drive: in, gpu: swangle_indirect }
+          - { kind: unit, look: night, drive: in, gpu: swangle_indirect }
           - { kind: phone, look: day, drive: looks, gpu: swangle_indirect }
-          - { kind: phone, look: night, drive: looks, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: looks2, gpu: swangle_indirect }
           - { kind: unit, look: day, drive: looks, gpu: swangle_indirect }
-          - { kind: unit, look: night, drive: looks, gpu: swangle_indirect }
+          - { kind: unit, look: night, drive: looks2, gpu: swangle_indirect }
           - { kind: phone, look: day, drive: choice, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: choice, gpu: swangle_indirect }
           - { kind: unit, look: day, drive: choice, gpu: swangle_indirect }
     steps:
       - uses: actions/checkout@v5
