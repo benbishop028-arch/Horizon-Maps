@@ -3538,9 +3538,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconImage(Expression.get("img")).iconAnchor(IconAnchor.BOTTOM)
             .iconAllowOverlap(true).iconIgnorePlacement(false).iconEmissiveStrength(1.0)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT)
-            // (sized with the screen like the other signs: 46 of the app's own units tall at close zoom, about 30% smaller than it was,
-            // and the picture is 130 units tall at full size; joel941703-hash, #444)
-            .iconSize(sized("dl-live-bub") { zoomed(1.0, 9 to 46.0 * 0.9 * kEff * carBoost / 130.0, 14 to 46.0 * kEff * carBoost / 130.0, 18 to 46.0 * 1.12 * kEff * carBoost / 130.0) }))
+            // (sized with the screen like the other signs, joel941703-hash, #444; the picture is drawn at twice its size)
+            .iconSize(sized("dl-live-bub") { (AltCard.K * kEff * carBoost / 2.0).let { k -> zoomed(1.0, 9 to k * 0.9, 14 to k, 18 to k * 1.12) } }))
         // "See all locations": a dotted line from you to the one picked, and every branch as its logo with the drive time
         addL(st, LineLayer("dl-chain-line", "dl-chain-line").lineColor("#4C8DFF").lineWidth(5.0).lineOpacity(0.9)
             .lineCap(LineCap.ROUND).lineDasharray(listOf(0.1, 2.2)).lineEmissiveStrength(1.0))
@@ -4910,53 +4909,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var liveTraffic: List<Int> = emptyList()
     private val bubImgs = HashSet<String>()
 
-    /** A rounded time bubble with a little tail: green when it is quicker, dark when it is slower. Drawn at 2x and shown at half size. */
-    /**
-     * The card on another route, like Google Maps: "4 min slower" or "3 min faster" in bold, and under it how its traffic compares
-     * with yours. Faster ones are green, the rest dark. A small point underneath sits on the route.
-     */
-    private fun bubbleBitmap(diff: Int, traffic: Int = 0): Bitmap {
-        val d = mapView.resources.displayMetrics.density * 2f
-        // (in the app's language: these were always English, so on a Polish unit the card said "1 min slower, Similar traffic", desko1973, #297)
-        val top = if (diff < 0) L.t("{0} min faster", -diff) else if (diff > 0) L.t("{0} min slower", diff) else L.t("Same time")
-        val sub = when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); else -> L.t("Similar traffic") }
-        // day: a light card with dark writing, like the rest of the day look; night: the dark card. A faster way is green in both
-        val day = !nightStyle
-        val green = diff < 0
-        val lightCard = day && !green
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (lightCard) 0xFF14171C.toInt() else android.graphics.Color.WHITE; textSize = 16f * d; typeface = android.graphics.Typeface.DEFAULT_BOLD }
-        val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (lightCard) 0xFF59616D.toInt() else 0xE6FFFFFF.toInt(); textSize = 12.5f * d }
-        val tw = maxOf(tp.measureText(top), sp.measureText(sub))
-        val w = (tw + 26f * d).toInt(); val bh = 50f * d; val tail = 9f * d
-        val b = Bitmap.createBitmap(w + (6 * d).toInt(), (bh + tail + 6 * d).toInt(), Bitmap.Config.ARGB_8888)
-        // marked with the map's own screen density: left unmarked it took the phone's, so on the car screen (a lower density) the
-        // card came out about a third of its size and couldn't be read (desko1973, #240)
-        b.density = mapView.resources.displayMetrics.densityDpi
-        val c = Canvas(b)
-        val ox = 3f * d; val oy = 3f * d
-        // (the Horizon theme: as Mapbox's demo, a flat card with no edge, the quicker way blue, the others near-black, or white by day)
-        val hz = richRoute
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (green) (if (hz) 0xFF2F6BF6.toInt() else 0xFF1E9E5A.toInt()) else if (day) (if (hz) 0xFFFFFFFF.toInt() else 0xFFF7F8FB.toInt()) else if (hz) 0xFF1D1E23.toInt() else 0xFF2B3142.toInt() }
-        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (lightCard) 0x40141A24 else 0xE6FFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = (if (lightCard) 1.4f else 2.2f) * d }
-        val path = Path().apply {
-            addRoundRect(RectF(ox, oy, ox + w, oy + bh), 14f * d, 14f * d, Path.Direction.CW)
-            moveTo(ox + w / 2f - tail, oy + bh - 1); lineTo(ox + w / 2f, oy + bh + tail); lineTo(ox + w / 2f + tail, oy + bh - 1); close()
+    /** The card on another route ([AltCard]). */
+    private fun bubbleBitmap(diff: Int, traffic: Int, picked: Boolean): Bitmap =
+        AltCard.draw(mapView.resources.displayMetrics.density * 2f, !nightStyle, diff, traffic, picked).also {
+            // marked with the map's own screen density: left unmarked it took the phone's, so on the car screen (a lower density) the
+            // card came out about a third of its size and couldn't be read (desko1973, #240)
+            it.density = mapView.resources.displayMetrics.densityDpi
         }
-        // a soft shadow just under it
-        c.save(); c.translate(0f, 1.5f * d)
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0x30000000 else 0x40000000 })
-        c.restore()
-        c.drawPath(path, fill); if (!hz || lightCard) c.drawPath(path, edge)
-        c.drawText(top, ox + (w - tp.measureText(top)) / 2f, oy + 22f * d, tp)
-        // the traffic line, with a little coloured dot: green less, amber similar, red more
-        val dotCol = if (lightCard) when (traffic) { -1 -> 0xFF1E9E5A.toInt(); 1 -> 0xFFE0453A.toInt(); else -> 0xFFE09A00.toInt() }
-            else when (traffic) { -1 -> 0xFF5BE38F.toInt(); 1 -> 0xFFFF6B5E.toInt(); else -> 0xFFFFC94D.toInt() }
-        val sw = sp.measureText(sub); val dotR = 3.6f * d
-        val sx = ox + (w - (sw + dotR * 2 + 5f * d)) / 2f
-        c.drawCircle(sx + dotR, oy + 38f * d, dotR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotCol })
-        c.drawText(sub, sx + dotR * 2 + 5f * d, oy + 42.5f * d, sp)
-        return b
-    }
+
+    /** How many screen pixels one unit of the card on another route is, as its layer draws it at close zoom. */
+    private val cardPx: Float get() = (AltCard.K * kEff * carBoost * pixelRatioUsed.coerceAtLeast(0.5f)).toFloat()
 
 
     /** The other ways to go, in grey, with a bubble on each saying how it compares. Empty lists clear them. */
@@ -4989,8 +4951,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
         if (w < 50 || h < 50) return
         val dp = mapView.resources.displayMetrics.density
-        // the card sits above its point, about 190 x 65 dp: keep the whole card on screen, clear of the round buttons down the side
-        val halfW = 100f * dp; val cardH = 68f * dp; val btn = 84f * dp
+        // the card sits above its point: keep the whole card on screen, clear of the round buttons down the side
+        val halfW = AltCard.W / 2f * cardPx; val cardH = AltCard.H * cardPx; val btn = 84f * dp
         // first choice: the clear part of the map (not under the cards down the side or the top bar); else anywhere on screen
         val side = w * 0.40f
         val strict = floatArrayOf(
@@ -5002,7 +4964,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // along that doesn't overlap a card already placed, moving further along its line when it would; none when the branch is off
         // the screen.
         val placed = ArrayList<FloatArray>()
-        val cw = 80f * dp; val ch = 52f * dp; val gap = 4f * dp
+        val cw = halfW; val ch = cardH; val gap = 4f * dp
         val spots = liveLines.map { line ->
             if (line.isEmpty()) return@map null
             val pts = line.take(220)
@@ -5052,7 +5014,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var pickedLive = -1
 
     /** Shows which other route has been tapped once ([i] its number; -1 for none). */
-    fun setPickedAlt(i: Int) { main0.post { if (pickedLive != i) { pickedLive = i; stylePicked() } } }
+    fun setPickedAlt(i: Int) { main0.post { if (pickedLive != i) { pickedLive = i; stylePicked(); pushCards() } } }
 
     private fun stylePicked() {
         val ly = layer("dl-live-alts-line") as? LineLayer ?: return
@@ -5081,8 +5043,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val p = if (i < cardSpots.size) (cardSpots[i] ?: return@forEachIndexed) else p0
                 val diff = liveDiffs.getOrElse(i) { 0 }
                 val tr = liveTraffic.getOrElse(i) { 0 }
-                val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}${if (richRoute) "-h" else ""}"
-                if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr))
+                val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"
+                if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr, i == pickedLive))
                 fb += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("i", i); it.addStringProperty("img", nm) }
                 shown += i to p
             }
@@ -7138,12 +7100,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (liveLines.isEmpty()) return false
         return try {
             val dp = mapView.resources.displayMetrics.density
-            // the cards first (about 190 x 65 dp, standing on their point): easy to hit while driving
+            // the cards first (standing on their point), with a little room round them: easy to hit while driving
             val cards = shownCards
             val cpx = pixels(cards.map { it.second })
+            val hw = AltCard.W / 2f * cardPx + 10 * dp; val hh = AltCard.H * cardPx + 10 * dp
             if (cpx.size == cards.size) for (k in cards.indices) {
                 val p = cpx[k]
-                if (sp.x >= p.x - 105 * dp && sp.x <= p.x + 105 * dp && sp.y >= p.y - 80 * dp && sp.y <= p.y + 12 * dp) { onAltTap?.invoke(cards[k].first); return true }
+                if (sp.x >= p.x - hw && sp.x <= p.x + hw && sp.y >= p.y - hh && sp.y <= p.y + 12 * dp) { onAltTap?.invoke(cards[k].first); return true }
             }
             // then the lines: the nearest one within about 30 dp of the tap
             val r = 30.0 * dp

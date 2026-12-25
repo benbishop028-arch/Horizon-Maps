@@ -51,6 +51,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Warnings match with no route too: with the Horizon look, speed cameras, driver reports and other warnings are now the same coloured strip whether or not you're on a route (across the top of the search card, or a card of its own on wide screens and Android Auto), and a camera's shows how far away it is
 - Average speed checks easier to read: the limit, your average and the speed to keep to are bigger on the turn card
 - Clearer map icons: speed bumps use your country's own warning sign (a red triangle or a yellow diamond), traffic lights are a little bigger, and your destination and parked car have new pins to match the report ones
+- Clearer cards on other routes: the cards on the map saying how much quicker or slower another route is have a new look with bigger writing and a coloured badge, and the one you've tapped is outlined in yellow
 
 ### Fixed
 - Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward (thanks to SonicBjork, #530)
