@@ -1728,6 +1728,24 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var speedKnown = true
     fun onCarSpeed(mps: Double?) { carSpeedMs = mps }
 
+    // fork FR : sans vitesse dans la position (GPS de certains autoradios), calculée d'après la distance parcourue (#530)
+    private var noSpeedPos: LL? = null
+    private var noSpeedAt = 0L
+    private var noSpeedV = 0.0
+
+    /** Speed (m/s) from the distance between this position and the last one without a speed, eased a little; 0 standing still. */
+    private fun speedFromFixes(p: LL): Double {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val last = noSpeedPos
+        val dt = (now - noSpeedAt) / 1000.0
+        noSpeedPos = p; noSpeedAt = now
+        if (last == null || dt < 0.3 || dt > 5.0) { noSpeedV = 0.0; return 0.0 }
+        val d = Geo.dist(last, p)
+        val v = if (d < 2.0) 0.0 else (d / dt).coerceAtMost(70.0)
+        noSpeedV = if (v == 0.0) 0.0 else if (noSpeedV == 0.0) v else noSpeedV * 0.6 + v * 0.4
+        return noSpeedV
+    }
+
     override fun onLocationChanged(l: Location) {
         // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix (unless the car's are slow:
         // then the phone's GPS positions are used, never its rough network ones)
@@ -4824,7 +4842,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * Settings › Speed display › Speed limit source: "mapbox" or "tomtom" when picked and its key is there, otherwise "auto"
      * (the route's own limits, then TomTom, Mapbox, OpenStreetMap, as before). Picked, it's used with and without a route (#527, #562).
      */
-    private fun limitPick(): String = when (prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto")) {
+    private fun limitPick(): String = when (prefs.s("limitsource", "auto")) {
         "tomtom" -> if (hasKey) "tomtom" else "auto"
         else -> "auto"
     }
