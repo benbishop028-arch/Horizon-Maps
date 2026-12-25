@@ -207,6 +207,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var tripFrom: LL? = null
     /** A short, quiet piece of advice for the conditions ("Heavy rain · take it steady"), or null. */
     var advice by mutableStateOf<String?>(null)
+    /** What it is about ("fog", "rain", "storm", "ice", "snow"), for its picture. */
+    var adviceKind by mutableStateOf("rain")
     private var adviceAt = 0L
 
     /** Flying over the chosen route in 3D (Fly over route): the start countdown waits while it plays. */
@@ -9345,18 +9347,19 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val code = weather?.code
             val lim = speedLimit
             val what = when (code) {
-                45, 48 -> "Fog"
-                63, 65, 81, 82 -> "Heavy rain"
-                in 95..99 -> "Thunderstorms"
-                56, 57, 66, 67 -> "Freezing rain"
-                in 71..77, 85, 86 -> "Snow"
+                45, 48 -> "fog" to "Fog"
+                63, 65, 81, 82 -> "rain" to "Heavy rain"
+                in 95..99 -> "storm" to "Thunderstorms"
+                56, 57, 66, 67 -> "ice" to "Freezing rain"
+                in 71..77, 85, 86 -> "snow" to "Snow"
                 else -> null
             }
             val nowMs = System.currentTimeMillis()
             if (prefs.b(PreferenceKeys.WXADVICE, true) && what != null && lim != null && sp > lim * 0.85 && nowMs - adviceAt > 600_000L) {
                 adviceAt = nowMs
                 val k = if (imperial) 2.23694 else 3.6
-                advice = "$what · take it steady, ${Math.round(lim * k / 5.0) * 5} limit"
+                adviceKind = what.first
+                advice = L.t("{0} · take it steady, limit {1}", L.t(what.second), Math.round(lim * k / 5.0) * 5)
                 scope.launch { delay(9000); advice = null }
             }
         }

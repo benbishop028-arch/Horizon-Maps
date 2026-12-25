@@ -564,11 +564,16 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                             Text(s.arrive + " · " + Geo.fmtDur(s.secs) + " · " + Geo.fmtDist(s.dist, engine.imperial), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Icon(Icons.Rounded.KeyboardArrowUp, L.t("Earlier"), tint = if (i > 0) c.text else c.sub.copy(alpha = 0.3f),
-                        modifier = Modifier.size(36.dp).clickable(enabled = i > 0) { stops = stops.toMutableList().also { l -> val t = l[i]; l[i] = l[i - 1]; l[i - 1] = t } })
-                    Icon(Icons.Rounded.KeyboardArrowDown, L.t("Later"), tint = if (i < stops.size - 1) c.text else c.sub.copy(alpha = 0.3f),
-                        modifier = Modifier.size(36.dp).clickable(enabled = i < stops.size - 1) { stops = stops.toMutableList().also { l -> val t = l[i]; l[i] = l[i + 1]; l[i + 1] = t } })
-                    Icon(Icons.Rounded.Close, L.t("Remove"), tint = Bad, modifier = Modifier.padding(start = 6.dp).size(30.dp).clickable { stops = stops.filterIndexed { n, _ -> n != i } })
+                    // (big enough to hit in a car; no arrows with only one stop, when there's nothing to move)
+                    @Composable fun btn(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, tint: Color, on: Boolean, act: () -> Unit) =
+                        Box(Modifier.padding(start = 6.dp).size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) c.tile else Color.Transparent).clickable(enabled = on, onClick = act),
+                            contentAlignment = Alignment.Center) { Icon(icon, name, tint = if (on) tint else c.sub.copy(alpha = 0.3f), modifier = Modifier.size(28.dp)) }
+                    fun swap(a: Int, b: Int) { stops = stops.toMutableList().also { l -> val t = l[a]; l[a] = l[b]; l[b] = t } }
+                    if (stops.size > 1) {
+                        btn(Icons.Rounded.KeyboardArrowUp, L.t("Earlier"), c.text, i > 0) { swap(i, i - 1) }
+                        btn(Icons.Rounded.KeyboardArrowDown, L.t("Later"), c.text, i < stops.size - 1) { swap(i, i + 1) }
+                    }
+                    btn(Icons.Rounded.Close, L.t("Remove"), Bad, true) { stops = stops.filterIndexed { n, _ -> n != i } }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

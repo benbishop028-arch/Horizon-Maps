@@ -52,6 +52,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Average speed checks easier to read: the limit, your average and the speed to keep to are bigger on the turn card
 - Clearer map icons: speed bumps use your country's own warning sign (a red triangle or a yellow diamond), traffic lights are a little bigger, and your destination and parked car have new pins to match the report ones
 - Clearer cards on other routes: the cards on the map saying how much quicker or slower another route is have a new look with bigger writing and a coloured badge, and the one you've tapped is outlined in yellow
+- Easier menus and pop-ups: bigger Switch and Keep buttons when a faster route is found, bigger buttons for moving and removing stops, and Map options uses the whole width of a wide screen, with Fuel, Food and Parking beside Toilets
 
 ### Fixed
 - Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward (thanks to SonicBjork, #530)
@@ -78,6 +79,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android 8: the app no longer closes when the voice is set to come out of the phone's speaker and to play like the chimes
 - Speed bump warnings: they come about six seconds before the bump, show a speed bump sign instead of only a chime, and a road full of bumps gives one warning ("Speed bumps for 400 yd") instead of one after another. Stop signs now show on screen as well as chime
 - Offline routes to a car-free square or shopping street: the route now goes to the nearest street you can drive to, instead of failing
+- Other routes: the list shows how many minutes faster or slower each route is in full, instead of cutting the words off
+- Weather advice: shown in your language, with a picture that matches the weather
 
 ## 1.0.1202 — 7 Dec 2026
 

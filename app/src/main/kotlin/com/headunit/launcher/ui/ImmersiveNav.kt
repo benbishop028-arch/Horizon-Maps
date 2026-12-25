@@ -1562,6 +1562,10 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                 // the map's brightness, for whichever of day and night is showing (the same settings as in Light & 3D: set each once and
                 // the map changes with the time of day, mjdshibly #236). Only on Mapbox's own map, whose light the app sets
                 if (!sat && engine.map.lightsAdjustable) MapBrightRow(p, c.dark)
+            }
+        }
+        val shownPart: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetHeading(L.t("On the map"))
                 fun tog(key: String, def: Boolean): Pair<Boolean, () -> Unit> { val on = p.b(key, def); return on to { p.put(key, !on) } }
                 val layers = listOfNotNull(
@@ -1595,15 +1599,14 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
         }
         val restPart: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // with no route the map page already has fuel, charging, food, coffee and parking, so only the rest are here
                 fun find(kind: String): () -> Unit = { engine.loadNearby(kind, false); close() }
                 val finds = listOfNotNull(
-                    if (engine.route != null && !engine.hideFuel) TileSpec(Icons.Rounded.LocalGasStation, L.t("Fuel"), Color(0xFFEA4335), find("fuel")) else null,
-                    if (engine.route != null) TileSpec(Icons.Rounded.EvStation, L.t("Charging"), Color(0xFF34A853), find("charging")) else null,
-                    if (engine.route != null) TileSpec(Icons.Rounded.Restaurant, L.t("Food"), Color(0xFFF29900), find("food")) else null,
+                    if (!engine.hideFuel) TileSpec(Icons.Rounded.LocalGasStation, L.t("Fuel"), Color(0xFFEA4335), find("fuel")) else null,
+                    if (engine.route != null || engine.hideFuel) TileSpec(Icons.Rounded.EvStation, L.t("Charging"), Color(0xFF34A853), find("charging")) else null,
+                    TileSpec(Icons.Rounded.Restaurant, L.t("Food"), Color(0xFFF29900), find("food")),
                     if (engine.route != null) TileSpec(Icons.Rounded.LocalCafe, L.t("Coffee"), Color(0xFFA56BFF), find("coffee")) else null,
                     TileSpec(Icons.Rounded.Wc, L.t("Toilets"), Color(0xFF4C8DFF), find("toilets")),
-                    if (engine.route != null) TileSpec(Icons.Rounded.LocalParking, L.t("Parking"), Color(0xFF4C8DFF), find("parking")) else null,
+                    TileSpec(Icons.Rounded.LocalParking, L.t("Parking"), Color(0xFF4C8DFF), find("parking")),
                     if (engine.route != null) TileSpec(Icons.Rounded.Apartment, L.t("Services"), Color(0xFF12A4B4), find("services")) else null,
                     if (engine.dest != null) TileSpec(Icons.Rounded.Place, L.t("Park at end"), Color(0xFFEA4335), { engine.loadNearby("parking", true); close() }) else null,
                 )
@@ -1629,10 +1632,10 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
         }
         if (wide) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Box(Modifier.weight(1f)) { mapPart() }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { tripPart(); restPart() }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { tripPart(); shownPart(); restPart() }
         } else {
             // while navigating the trip tools come first; otherwise the map
-            tripPart(); mapPart(); restPart()
+            tripPart(); mapPart(); shownPart(); restPart()
         }
     }
 } }
@@ -2622,7 +2625,7 @@ internal fun SheetChips(engine: NavEngine) {
         }
         advice?.let { a ->
             Row(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.tile).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.WaterDrop, null, tint = Color(0xFF7FB2FF), modifier = Modifier.size(18.dp))
+                Icon(adviceIcon(engine.adviceKind), null, tint = Color(0xFF7FB2FF), modifier = Modifier.size(18.dp))
                 Text(a, color = c.text, fontSize = legible(13f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 230.dp))
             }
         }
@@ -3561,8 +3564,8 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
             val traffic = when (a.traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); else -> L.t("Similar traffic") }
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.line))
             RouteRow(
-                title = "${Geo.fmtDur(secs)}  ·  $diff",
-                titleCol = if (a.diffMin < 0) Good else if (a.diffMin > 0) Warn else c.text,
+                title = Geo.fmtDur(secs), titleCol = c.text,
+                diff = diff, diffCol = if (a.diffMin < 0) Good else if (a.diffMin > 0) Warn else c.sub,
                 line2 = L.t("Arrive {0} · {1}", arrive, Geo.fmtDist(dist, engine.imperial)),
                 line3 = (if (via != null) L.t("Via {0} · ", via) else "") + traffic, selected = false,
                 tap = if (car) "alt-$i" else null, picked = picked != null && picked === a,
@@ -3580,7 +3583,7 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
 
 @Composable
 private fun RouteRow(title: String, titleCol: Color, line2: String, line3: String, selected: Boolean, tap: String? = null, picked: Boolean = false,
-                     onSwitch: (() -> Unit)? = null, onClick: () -> Unit) {
+                     onSwitch: (() -> Unit)? = null, diff: String? = null, diffCol: Color = Color.Unspecified, onClick: () -> Unit) {
     val c = LocalVw.current
     Row(
         // (the one look: each route a tile; yours edged in blue, one tapped once tinted yellow as its line on the map, until it's
@@ -3596,6 +3599,8 @@ private fun RouteRow(title: String, titleCol: Color, line2: String, line3: Strin
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = titleCol, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            // (a line of its own: after the time it was cut to "31 min · 6 min" beside the Switch button)
+            if (diff != null) Text(diff, color = diffCol, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(line2, color = c.text, fontSize = 14.sp, maxLines = 1)
             Text(line3, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (picked && onSwitch == null) Text(L.t("Tap again to switch"), color = PickedAlt, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)

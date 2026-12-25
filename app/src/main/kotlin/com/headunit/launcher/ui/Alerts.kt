@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PriorityHigh
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Thunderstorm
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Traffic
@@ -82,19 +84,19 @@ private fun alertLabel(kind: String): String = when (kind) {
     "limit" -> L.t("SPEED LIMIT")
     "incident" -> L.t("HAZARD AHEAD")
     "jam" -> L.t("Traffic jam").uppercase(L.locale)
-    "rain" -> "WEATHER"
+    "rain" -> L.t("Weather").uppercase(L.locale)
     "break" -> L.t("TAKE A BREAK")
     "avg" -> L.t("AVERAGE SPEED CHECK")
     "bump" -> L.t("SPEED BUMP")
     "rail" -> L.t("LEVEL CROSSING")
-    "ford" -> "FORD"
-    "school" -> "SCHOOL"
+    "ford" -> L.t("Ford").uppercase(L.locale)
+    "school" -> L.t("School").uppercase(L.locale)
     "zone" -> L.t("CLEAN AIR ZONE")
     "report" -> L.t("REPORTED AHEAD")
     "wrongway" -> L.t("WRONG WAY")
     "plan" -> L.t("PLANNED TRIP")
     "bend", "bend-l" -> L.t("SHARP BEND")
-    else -> "ALERT"
+    else -> L.t("Alert").uppercase(L.locale)
 }
 
 private fun alertIcon(a: AlertInfo): ImageVector {
@@ -117,6 +119,14 @@ private fun alertIcon(a: AlertInfo): ImageVector {
         "report" -> if (t.startsWith("accident")) Icons.Rounded.CarCrash else if (t.startsWith("police")) Icons.Rounded.LocalPolice else Icons.Rounded.PriorityHigh
         else -> Icons.Rounded.Notifications
     }
+}
+
+/** The picture beside the note about the weather ([NavEngine.adviceKind]). */
+internal fun adviceIcon(kind: String): ImageVector = when (kind) {
+    "fog" -> Icons.Rounded.Cloud
+    "storm" -> Icons.Rounded.Thunderstorm
+    "ice", "snow" -> Icons.Rounded.AcUnit
+    else -> Icons.Rounded.WaterDrop
 }
 
 /** A road-sign style badge for an alert: speed-limit roundel, warning triangle, or a coloured disc. */

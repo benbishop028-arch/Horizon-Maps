@@ -37,9 +37,10 @@ import com.headunit.launcher.NavEngine
 import com.headunit.launcher.TripShare
 
 /** While a trip is shared: a green strip on the trip card, like a warning's. Tap it to send the link again. */
+/** [yields]: gives its place to a warning while one shows (a wide screen is too short for both under the turn card). */
 @Composable
-internal fun TripShareStrip(engine: NavEngine) {
-    AnimatedVisibility(TripShare.on != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+internal fun TripShareStrip(engine: NavEngine, yields: Boolean = false) {
+    AnimatedVisibility(TripShare.on != null && !(yields && (engine.alert != null || engine.faster != null)), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         Row(Modifier.fillMaxWidth().background(Color(0xFF16452A)).clickable { engine.tripShareOpen = true }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(18.dp).clip(CircleShape).background(Color(0x4034C759)), contentAlignment = Alignment.Center) { Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF34C759))) }
             Text(L.t("Sharing your trip"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).weight(1f))

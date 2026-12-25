@@ -403,7 +403,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
         .animateContentSize()) {
         DockAlertStrip(engine)
-        TripShareStrip(engine)
+        TripShareStrip(engine, yields = !portrait)
         FasterStrip(engine, Modifier.fillMaxWidth(), edge = 20.dp, readable = true)
         if (prefs.b(PreferenceKeys.HAZARDRADAR, false)) Box(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp)) { DockInside { HazardRadar(engine) } }
         if (e.dist < 800.0) {

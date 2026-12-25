@@ -70,7 +70,7 @@ internal fun TurnCardExtras(engine: NavEngine, max: Int, advice: Boolean = true,
                 "avg" -> engine.avgInfo?.let { AvgLine(engine, it) }
                 "park" -> { ParkingLines(engine, left); left -= (if (left <= 1) 1 else 1 + minOf(engine.parkingNear.size, left - 1, 3)) - 1 }
                 "services" -> engine.servicesAhead.firstOrNull()?.let { ServicesLine(engine, it) }
-                "advice" -> engine.advice?.let { AdviceLine(it) }
+                "advice" -> engine.advice?.let { AdviceLine(it, engine.adviceKind) }
             }
             left--
         }
@@ -191,36 +191,37 @@ private fun ParkingLines(engine: NavEngine, lines: Int) {
 }
 
 @Composable
-private fun AdviceLine(text: String) {
+private fun AdviceLine(text: String, kind: String) {
     ExtraRow {
-        Icon(Icons.Rounded.WaterDrop, null, tint = Color(0xFF7FB2FF), modifier = Modifier.size(18.dp))
+        Icon(adviceIcon(kind), null, tint = Color(0xFF7FB2FF), modifier = Modifier.size(18.dp))
         Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** "Faster route found" across the top of the trip card, with Switch and Keep; gone once you've picked. */
+/** "Faster route found" across the top of the trip card, with Switch and Keep as big as a report's Still there and Gone; gone once you've picked. */
 @Composable
 internal fun FasterStrip(engine: NavEngine, modifier: Modifier = Modifier, edge: androidx.compose.ui.unit.Dp = 14.dp, readable: Boolean = false) {
     val fr = engine.faster ?: return
     val c = LocalVw.current
-    Row(modifier.background(Good.copy(alpha = 0.16f)).padding(start = edge, end = edge - 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f)) {
-            Text(L.t("Faster route found"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("Saves about {0} min", fr.savedMin), color = Good, fontSize = if (readable) legible(12f) else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.background(Good.copy(alpha = 0.16f)).padding(start = edge, end = edge, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(24.dp))
+            Text(L.t("Faster route found"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text("−" + Geo.fmtDur(fr.savedMin * 60.0), color = Good, fontSize = if (readable) legible(17f) else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
-        StripButton(engine, "faster-yes", L.t("Switch"), true) { engine.acceptFaster() }
-        StripButton(engine, "faster-no", L.t("Keep"), false) { engine.dismissFaster() }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StripButton(engine, "faster-yes", L.t("Switch"), true, Modifier.weight(1f)) { engine.acceptFaster() }
+            StripButton(engine, "faster-no", L.t("Keep"), false, Modifier.weight(1f)) { engine.dismissFaster() }
+        }
     }
 }
 
 @Composable
-private fun StripButton(engine: NavEngine, id: String, text: String, filled: Boolean, act: () -> Unit) {
+private fun StripButton(engine: NavEngine, id: String, text: String, filled: Boolean, modifier: Modifier, act: () -> Unit) {
     val c = LocalVw.current
-    Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (filled) Good else c.line).tapOn(engine, id, act).padding(horizontal = 14.dp),
+    Box(modifier.height(52.dp).clip(RoundedCornerShape(16.dp)).background(if (filled) Good else c.line).tapOn(engine, id, act).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center) {
-        Text(text, color = if (filled) Color.White else c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(text, color = if (filled) Color(0xFF0B1A10) else c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
