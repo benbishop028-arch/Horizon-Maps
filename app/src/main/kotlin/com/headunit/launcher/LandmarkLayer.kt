@@ -303,7 +303,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         const val FOG_S = 2.4; const val FOG_E = 10.0
         fun fogMaxFor(tilt: Double): Float { val t = Math.min(1.0, Math.max(0.0, (tilt - 25.0) / 35.0)); return (0.92 * t * t * (3 - 2 * t)).toFloat() }
         private const val TREE_RANGE = 1000.0; private const val MAX_TREES = 700
-        private const val DRESS_FAR = 320f   // metres: no seasonal decorations further off
+        private const val DRESS_FAR = 320f   // metres: the full seasonal decorations no further off (then the light ones, on every tree)
         // the buildings that hide trees and landmarks: within 1.25 km of where the map last stopped, at most 1500
         private const val AREA_Q = 0.04f; private const val AREA_RANGE = 1250.0; private const val AREA_MAX = 1500
 
@@ -928,9 +928,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile private var seasonSeen = -1
     private var lastDressLat = 999.0; private var lastDressLon = 999.0
     /** What to draw: the shapes, where (x, y, size, shade or turn for each, by shape), how many of each shape, round where and how far out. */
-    private class Dress(val shapes: Triple<FloatArray, ShortArray, IntArray>, val season: Int, val at: java.nio.FloatBuffer, val n: Int, val counts: IntArray, val lat: Double, val lon: Double, val reach: Float)
+    private class Dress(val shapes: Triple<FloatArray, ShortArray, IntArray>, val season: Int, val at: java.nio.FloatBuffer, val n: Int, val counts: IntArray, val lat: Double, val lon: Double, val reach: Float, val far: Triple<FloatArray, ShortArray, IntArray>)
     @Volatile private var dress: Dress? = null
-    private var dressShapes: Pair<Int, Triple<FloatArray, ShortArray, IntArray>>? = null
+    private var dressShapes: Triple<Int, Triple<FloatArray, ShortArray, IntArray>, Triple<FloatArray, ShortArray, IntArray>>? = null
 
     /** Looks again at what the season is. */
     fun seasonChanged() { treeWork.execute { try { seasonSeen = Season.version; gatherDress() } catch (e: Throwable) { treeNote = "season: ${e.javaClass.simpleName}" } } }
@@ -945,7 +945,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val c = cam ?: return
         val l = Season.now(c.lat); val was = look; look = l
         if (l.dress == Season.NONE) { dress = null; if (was != l) requestRender(); return }
-        val shapes = dressShapes?.takeIf { it.first == l.dress }?.second ?: TreeDress.shapes(l.dress).also { dressShapes = l.dress to it }
+        val both = dressShapes?.takeIf { it.first == l.dress } ?: Triple(l.dress, TreeDress.shapes(l.dress), TreeDress.far(l.dress)).also { dressShapes = it }; val shapes = both.second
         // round a point a little ahead when the map is tilted
         val f = 100.0 * Math.min(1.0, Math.max(0.0, (c.tilt - 20.0) / 30.0)); val b = Math.toRadians(c.bearing); val kx = 111320.0 * Math.cos(Math.toRadians(c.lat)); val ky = 110574.0
         val lat = c.lat + Math.cos(b) * f / ky; val lon = c.lon + Math.sin(b) * f / kx
@@ -956,7 +956,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
         got.sortBy { it[5] }
         // (as many as come to so many triangles, so a slower unit has less to draw)
-        var left = if (strong) 45_000 else 20_000; var k = 0
+        var left = if (strong) 45_000 else 12_000; var k = 0
         while (k < got.size && k < 120 && left > 0) { left -= shapes.third[2 * got[k][4].toInt() + 1] / 3; k++ }
         val reach = if (k < got.size) got[k - 1][5] else DRESS_FAR
         val out = ArrayList(got.subList(0, k))
@@ -994,7 +994,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         out.sortBy { it[4] }
         val counts = IntArray(TreeDress.SHAPES); val buf = ByteBuffer.allocateDirect(Math.max(16, out.size * 16)).order(ByteOrder.nativeOrder()).asFloatBuffer()
         for (t in out) { counts[t[4].toInt()]++; buf.put(t, 0, 4) }
-        buf.position(0); dress = Dress(shapes, l.dress, buf, out.size, counts, lat, lon, reach); requestRender()
+        buf.position(0); dress = Dress(shapes, l.dress, buf, out.size, counts, lat, lon, reach, both.third); requestRender()
     }
 
     // the map's buildings in view, as hiding shapes for the trees (looked up by the map when it stops, see [setAreaOccluders])
@@ -1277,9 +1277,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private val tvs = """
         precision highp float;
         uniform mat4 u_mvp; uniform vec3 u_light;
-        // the season: 0 the trees themselves, 1 what they wear, 2 what stands on its own; the leaves (1 autumn, 2 blossom), the snow; and
+        // the season: 0 the trees themselves, 1 what they wear, 2 what stands on its own, 3 what those further off wear (u_px: how big, in
+        // metres for each unit away, a light must be to show); the leaves (1 autumn, 2 blossom), the snow; and
         // where you are, how far out there are decorations
-        uniform float u_part; uniform float u_leaves; uniform float u_snow; uniform vec3 u_near;
+        uniform float u_part; uniform float u_leaves; uniform float u_snow; uniform vec3 u_near; uniform float u_px;
         attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec3 a_col; attribute vec4 a_inst;
         varying vec3 v_c; varying float v_l; varying float v_w; varying float v_g;
         void main() {
@@ -1287,9 +1288,19 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           if (u_part > 0.5) {
             // (they shrink into the tree towards the edge, so none pops up)
             vec3 q = a_pos; vec3 n = a_nrm;
-            if (u_part > 1.5) { float cs = cos(a_inst.w); float sn = sin(a_inst.w); q.xy = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); n.xy = vec2(n.x * cs - n.y * sn, n.x * sn + n.y * cs); }
-            q *= a_inst.z * (1.0 - smoothstep(u_near.z * 0.72, u_near.z * 0.9, length(a_inst.xy - u_near.xy)));
-            if (u_part < 1.5) q.z *= 0.88 + 0.3 * fract(a_inst.w * 7.0);
+            if (u_part > 1.5 && u_part < 2.5) { float cs = cos(a_inst.w); float sn = sin(a_inst.w); q.xy = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); n.xy = vec2(n.x * cs - n.y * sn, n.x * sn + n.y * cs); }
+            float off = smoothstep(u_near.z * 0.72, u_near.z * 0.9, length(a_inst.xy - u_near.xy));
+            // (the light ones are all there before the full ones start to go; light on the ground is always just one of
+            // the two, which look alike: both at once would fight over the same spot)
+            float lit = step(3.9, a_col.r); float far = step(2.5, u_part);
+            float big = a_inst.z * mix(mix(1.0 - off, smoothstep(u_near.z * 0.58, u_near.z * 0.74, length(a_inst.xy - u_near.xy)), far), abs(step(0.5, off) - 1.0 + far), (u_part > 1.5 && u_part < 2.5) ? 0.0 : lit);
+            q *= big;
+            if (u_part < 1.5 || u_part > 2.5) q.z *= 0.88 + 0.3 * fract(a_inst.w * 7.0);
+            // (a far light's corners are at its middle: out from there, wider the further off it is)
+            if (u_part > 2.5 && a_col.r > 1.9 && a_col.r < 3.9) {
+              float w = (u_mvp * vec4(a_inst.xy, 0.0, 1.0)).w;
+              q += n * big * clamp(u_px * w / (length(n) * a_inst.z), 1.0, 3.0); n = vec3(0.0, 0.0, 1.0);
+            }
             gl_Position = u_mvp * vec4(q + vec3(a_inst.xy, 0.0), 1.0);
             v_w = gl_Position.w;
             v_g = step(1.9, a_col.r) + step(3.9, a_col.r);
@@ -1329,8 +1340,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           gl_FragColor = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);
         }""".trimIndent()
     private var tPart = 0; private var tLeaves = 0; private var tSnow = 0; private var tNear = 0
-    // (the decorations on the graphics chip: corners, triangles, places; which season's shapes they are, and which set of places)
-    private val dressGl = IntArray(3); private var dressGlSeason = 0; private var dressOn: Dress? = null
+    // (the decorations on the graphics chip: corners, triangles, places, and the light ones' corners and triangles; which season's shapes they are, and which set of places)
+    private val dressGl = IntArray(5); private var dressGlSeason = 0; private var farRanges = IntArray(0); private var tPx = 0; private var dressOn: Dress? = null
 
     // our own 3D buildings: lit exactly as MapLibre lights its own (the same sun and strength, the same colours by height and the same
     // darkening towards the foot of tall walls), with a soft shade along the foot of every wall, as Mapbox's buildings have
@@ -2232,7 +2243,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     tPos = GLES20.glGetAttribLocation(tp, "a_pos"); tNrm = GLES20.glGetAttribLocation(tp, "a_nrm"); tCol = GLES20.glGetAttribLocation(tp, "a_col"); tInst = GLES20.glGetAttribLocation(tp, "a_inst")
                     tMvp = GLES20.glGetUniformLocation(tp, "u_mvp"); tLight = GLES20.glGetUniformLocation(tp, "u_light"); tNight = GLES20.glGetUniformLocation(tp, "u_night"); tAlpha = GLES20.glGetUniformLocation(tp, "u_alpha")
                     tHaze = GLES20.glGetUniformLocation(tp, "u_haze"); tFog = GLES20.glGetUniformLocation(tp, "u_fog")
-                    tPart = GLES20.glGetUniformLocation(tp, "u_part"); tLeaves = GLES20.glGetUniformLocation(tp, "u_leaves"); tSnow = GLES20.glGetUniformLocation(tp, "u_snow"); tNear = GLES20.glGetUniformLocation(tp, "u_near")
+                    tPart = GLES20.glGetUniformLocation(tp, "u_part"); tLeaves = GLES20.glGetUniformLocation(tp, "u_leaves"); tSnow = GLES20.glGetUniformLocation(tp, "u_snow"); tNear = GLES20.glGetUniformLocation(tp, "u_near"); tPx = GLES20.glGetUniformLocation(tp, "u_px")
                     tSun = GLES20.glGetUniformLocation(tp, "u_sun"); tShade = GLES20.glGetUniformLocation(tp, "u_shade")
                     tProg = tp
                 } else { treeNote = "trees: link failed"; GLES20.glDeleteProgram(tp) }
@@ -2806,15 +2817,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // what they wear in season, and what stands outside a few houses: the same way
         fun drawDress(a: Float) {
             val d = dress ?: return
-            if (d.n == 0) return
-            if (dressGl[0] == 0) GLES20.glGenBuffers(3, dressGl, 0)
+            if (dressGl[0] == 0) GLES20.glGenBuffers(5, dressGl, 0)
             if (dressGlSeason != d.season) {
-                val (v, ix, _) = d.shapes
+                for (o in 0..1) {
+                val (v, ix, _) = if (o == 0) d.shapes else d.far
                 val vb = ByteBuffer.allocateDirect(v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(v); vb.position(0)
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, dressGl[0]); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, v.size * 4, vb, GLES20.GL_STATIC_DRAW)
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, dressGl[3 * o]); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, v.size * 4, vb, GLES20.GL_STATIC_DRAW)
                 val ib = ByteBuffer.allocateDirect(ix.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer(); ib.put(ix); ib.position(0)
-                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, dressGl[1]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, ix.size * 2, ib, GLES20.GL_STATIC_DRAW)
-                dressGlSeason = d.season
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, dressGl[1 + 3 * o]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, ix.size * 2, ib, GLES20.GL_STATIC_DRAW)
+                }
+                farRanges = d.far.third; dressGlSeason = d.season
             }
             if (dressOn !== d) { GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, dressGl[2]); d.at.position(0); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, d.n * 16, d.at, GLES20.GL_DYNAMIC_DRAW); dressOn = d }
             GLES20.glUseProgram(tProg)
@@ -2841,6 +2853,24 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, rg[2 * k + 1], GLES20.GL_UNSIGNED_SHORT, rg[2 * k] * 2, n)
                 }
                 from += n
+            }
+            // every tree further off, straight from the trees' own places: the light ones, coming in where the full ones go
+            if (tiN > 0 && farRanges.size == 2 * TREE_KINDS) {
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, dressGl[3])
+                GLES20.glVertexAttribPointer(tPos, 3, GLES20.GL_FLOAT, false, 36, 0); GLES20.glVertexAttribPointer(tNrm, 3, GLES20.GL_FLOAT, false, 36, 12); GLES20.glVertexAttribPointer(tCol, 3, GLES20.GL_FLOAT, false, 36, 24)
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, dressGl[4])
+                anchor(tiLat, tiLon)
+                GLES20.glUniformMatrix4fv(tMvp, 1, false, mv, 0)
+                val pxm = Math.sqrt((mv[1] * mv[1] + mv[5] * mv[5] + mv[9] * mv[9]).toDouble()) * viewHeightPx / 2
+                GLES20.glUniform1f(tPart, 3f); GLES20.glUniform1f(tPx, if (pxm > 0) (0.95 / pxm).toFloat() else 0f)
+                val ox = ((d.lon - tiLon) * 111320.0 * Math.cos(Math.toRadians(tiLat))).toFloat(); val oy = (-(d.lat - tiLat) * 110574.0).toFloat()
+                GLES20.glUniform3f(tNear, meX + ox, meY + oy, Math.max(70f, d.reach) - 30f)
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo); from = 0
+                for (k in 0 until TREE_KINDS) {
+                    val n = tiCounts[k]
+                    if (n > 0 && from + n <= tiN) { GLES20.glVertexAttribPointer(tInst, 4, GLES20.GL_FLOAT, false, 16, from * 16); GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, farRanges[2 * k + 1], GLES20.GL_UNSIGNED_SHORT, farRanges[2 * k] * 2, n) }
+                    from += n
+                }
             }
             GLES30.glVertexAttribDivisor(tInst, 0); GLES20.glDisableVertexAttribArray(tInst)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)

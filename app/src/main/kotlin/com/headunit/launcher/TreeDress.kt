@@ -2,7 +2,7 @@ package com.headunit.launcher
 
 /**
  * What the 3D trees wear in season (plain Kotlin, no Android): lights and presents at Christmas, pumpkins at Halloween, painted eggs at
- * Easter, hearts for Valentine's. One light shape for each kind of tree, drawn over the trees nearest you, and one ([ITEM]) that stands on
+ * Easter, hearts for Valentine's. One light shape for each kind of tree, drawn over the trees nearest you (those further off wear a far lighter one, [far]), and one ([ITEM]) that stands on
  * its own outside a few houses or on the grass, facing east. A colour of 2 and more glows (its own colour is what is over 2); of 4 and
  * more is light on the ground, only there at night.
  */
@@ -103,6 +103,45 @@ internal object TreeDress {
             val b = seen.maxByOrNull { val x = vs[9 * it] - m[0]; val y = vs[9 * it + 1] - m[1]; val z = vs[9 * it + 2] - m[2]; (x * d[0] + y * d[1] + z * d[2]) / Math.sqrt(x * x + y * y + z * z) }!!
             doubleArrayOf(vs[9 * b] + d[0] * 0.1, vs[9 * b + 1] + d[1] * 0.1, vs[9 * b + 2] + d[2] * 0.1) to d
         }.distinctBy { it.first.map { q -> Math.round(q * 20) } }
+    }
+
+    /** A light seen from afar: a flat diamond facing out. Its corners sit at its middle, with the way out to each where the facing goes, so the shader can keep it big enough to see. */
+    private fun dot(p: DoubleArray, n: DoubleArray, r: Double, c: DoubleArray) {
+        val l = Math.hypot(n[0], n[1]).coerceAtLeast(1e-6); val ux = -n[1] / l * r; val uy = n[0] / l * r; val o = v.size / 9
+        for (e in arrayOf(doubleArrayOf(ux, uy, 0.0), doubleArrayOf(0.0, 0.0, r), doubleArrayOf(-ux, -uy, 0.0), doubleArrayOf(0.0, 0.0, -r)))
+            // (one that doesn't glow is an ordinary shape)
+            if (c[0] < G) put(p[0] + n[0] * 0.3 + e[0], p[1] + n[1] * 0.3 + e[1], p[2] + n[2] * 0.3 + e[2], n[0], n[1], n[2], c) else
+            for (q in doubleArrayOf(p[0] + n[0] * 0.3, p[1] + n[1] * 0.3, p[2] + n[2] * 0.3, e[0], e[1], e[2], c[0], c[1], c[2])) v.add(q.toFloat())
+        tri(o, o + 1, o + 2); tri(o, o + 2, o + 3)
+    }
+    /** What the trees further off wear, which is every one of them: a few dozen triangles each instead of hundreds. As [shapes], without [ITEM]. */
+    @Synchronized
+    fun far(season: Int): Triple<FloatArray, ShortArray, IntArray> {
+        v.clear(); idx.clear(); val rg = IntArray(2 * TreeShapes.KINDS)
+        fun glow(r: Double, c: Int, k: Double) {
+            val m = put(0.0, 0.0, 0.05, 0.0, 0.0, 1.0, DoubleArray(3) { 2 * G + (c shr (16 - 8 * it) and 255) / 255.0 * k }); val o = v.size / 9; val e = doubleArrayOf(2 * G, 2 * G, 2 * G)
+            for (i in 0 until 9) put(Math.cos(i * Math.PI / 4.5) * r, Math.sin(i * Math.PI / 4.5) * r, 0.05, 0.0, 0.0, 1.0, e)
+            for (i in 0 until 9) tri(m, o + i, o + (i + 1) % 9)
+        }
+        for (k in 0 until TreeShapes.KINDS) {
+            val from = idx.size; val small = k == 4; val d = if (small) 0.75 else 1.0; val out = if (k == 3) 2.5 else 1.7 * d
+            when (season) {
+                Season.CHRISTMAS -> {
+                    val c = intArrayOf(0xFFD88A, 0xFF4A3D, 0xFFD88A, 0x53E07A, 0xFFD88A, 0x5AA8FF)
+                    for ((i, p) in spots(k, if (small) 8 else 13, if (k == 2) 4.0 else 3.5).withIndex()) dot(p.first, p.second, 0.22, rgb(c[i % 6], true))
+                    if (k == 3) for (a in 0..1) dot(doubleArrayOf(0.0, 0.0, 8.35), doubleArrayOf(a.toDouble(), 1.0 - a, 0.0), 0.42, rgb(0xFFE27A, true))
+                    glow(5.5 * d, 0xFFC878, 0.42)
+                }
+                Season.HALLOWEEN -> {
+                    glow(5.0 * d, 0xFF8A2A, 0.45); val o = rgb(0xF08A24); val f = rgb(0xFFD24A, true)
+                    for ((x, y, r) in listOf(Triple(out, 0.5, 0.85 * d), Triple(-0.8, out, 0.62 * d), Triple(-out * 0.6, -out, 0.75 * d))) { bulb(x, y, r * 0.75, r, o); val l = Math.hypot(x, y); dot(doubleArrayOf(x + x / l * r * 0.6, y + y / l * r * 0.6, r * 0.8), doubleArrayOf(x / l, y / l, 0.0), r * 0.35, f) }
+                }
+                Season.EASTER -> for ((x, y, c) in listOf(Triple(out, 0.4, 0xF6A5C0), Triple(0.4, out, 0x9CC7F2), Triple(-out * 0.9, 0.7, 0xF7D774), Triple(-0.2, -out, 0xB9A5EC))) bulb(x, y, 0.5 * d, 0.55 * d, rgb(c))
+                Season.VALENTINE -> for (p in spots(k, if (small) 7 else 15, 3.3)) { val i = Math.abs((p.first[2] * 10).toInt()); dot(p.first, p.second, 0.42 * d, rgb(if (i % 3 == 0) 0xF58FB0 else 0xE0344E)) }
+            }
+            rg[2 * k] = from; rg[2 * k + 1] = idx.size - from
+        }
+        return Triple(v.toFloatArray(), idx.toShortArray(), rg).also { v.clear(); idx.clear() }
     }
 
     /** The shapes for [season] (as in [Season]): corners, triangles, and for each kind of tree where its triangles start and how many corners they have. */

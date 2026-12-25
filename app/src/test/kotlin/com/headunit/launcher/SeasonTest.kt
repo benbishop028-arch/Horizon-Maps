@@ -33,6 +33,14 @@ class SeasonTest {
         assertEquals(0, TreeDress.shapes(Season.CHRISTMAS).third[2 * TreeDress.ITEM + 1]); assertTrue(TreeDress.shapes(Season.HALLOWEEN).third[2 * TreeDress.ITEM + 1] > 0)
     }
 
+    @Test fun `trees further off wear something light`() {
+        for (s in listOf(Season.CHRISTMAS, Season.HALLOWEEN, Season.EASTER, Season.VALENTINE)) {
+            val (v, ix, rg) = TreeDress.far(s); val n = v.size / 9; assertTrue(ix.all { (it.toInt() and 0xFFFF) < n }); assertTrue(v.none { it.isNaN() })
+            for (k in 0 until TreeShapes.KINDS) assertTrue("season $s tree $k: ${rg[2 * k + 1] / 3}", rg[2 * k + 1] / 3 in 10..45)
+            System.getenv("SHOTS")?.let { d -> java.io.File(d, "far$s.json").writeText("{\"v\":${v.toList()},\"i\":${ix.toList()},\"r\":${rg.toList()}}") }
+        }
+    }
+
     @Test fun `outside a few houses, on the road's side`() {
         // 300 houses, 10 by 8 metres, in rows
         val houses = (0 until 300).map { i -> val x = i % 20 * 25.0 - 250; val y = i / 20 * 30.0 - 200; doubleArrayOf(x, y, x + 10, y, x + 10, y + 8, x, y + 8) }
