@@ -112,7 +112,7 @@ jobs:
             # (North America, 5.2 GB, only just fits on the disk. The other parts carry on)
             [ "$S" -lt 5500000000 ] || { echo "::error::$P is too big to build: make its box smaller in split.py"; rm -rf "w/cut/$P"; }
           done
-      # (one each, so a build fetches only its own; there are never more than five)
+      # (one each, so a build fetches only its own; there are never more than six)
       - uses: actions/upload-artifact@v6
         if: matrix.parts[0]
         with: { name: "roads-${{ matrix.parts[0] }}", path: "w/cut/${{ matrix.parts[0] }}", compression-level: 0, retention-days: 2 }
@@ -128,6 +128,9 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: matrix.parts[4]
         with: { name: "roads-${{ matrix.parts[4] }}", path: "w/cut/${{ matrix.parts[4] }}", compression-level: 0, retention-days: 2 }
+      - uses: actions/upload-artifact@v6
+        if: matrix.parts[5]
+        with: { name: "roads-${{ matrix.parts[5] }}", path: "w/cut/${{ matrix.parts[5] }}", compression-level: 0, retention-days: 2 }
 
   build:
     needs: [plan, cut]
@@ -199,8 +202,13 @@ jobs:
           "$RUNNER_TEMP/py/bin/valhalla_build_config" --mjolnir-admin "$W/admins.sqlite" --mjolnir-tile-dir "$W/roads" \
             --mjolnir-include-bicycle False --mjolnir-include-pedestrian False > roads.json
           [ -s admins.sqlite ] || valhalla_build_admins -c roads.json a.osm.pbf > admins.log 2>&1 || { tail -30 admins.log; exit 1; }
-          ( while sleep 60; do echo "$(date +%T) $(df --output=avail -BG / "$W" | sort -n | sed -n 2p) free, $(free -g | awk 'NR==2{print $7}') GB of memory left"; done > use.log ) & USE=$!
-          valhalla_build_tiles -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; tail -5 use.log; df -h / "$W"; exit 1; }
+          ( while sleep 60; do echo "$(date +%T) $(df --output=avail -BG / "$W" | sort -n | sed -n 2p) free, $(free -g | awk 'NR==2{print $7}') GB of memory left, $(free -g | awk 'NR==3{print $3}') GB of swap used"; done > use.log ) & USE=$!
+          # (three at a time, and never the machine's last 2 GB of memory: two builds took so much that GitHub lost touch with the machine and
+          # stopped them, with nothing in the log to say why. Now it slows down instead, or fails with a message)
+          MAX=$(( $(free -m | awk 'NR==2{print $2}') - 2000 ))
+          LIMIT=(sudo systemd-run --quiet --scope --uid="$(id -u)" --gid="$(id -g)" -p MemoryMax=${MAX}M -p CPUWeight=50 -p IOWeight=50)
+          "${LIMIT[@]}" true || { echo "Couldn't limit the build's memory: building without"; LIMIT=(nice -n 10); }
+          "${LIMIT[@]}" "$(command -v valhalla_build_tiles)" -j 3 -c roads.json a.osm.pbf > build.log 2>&1 || { tail -30 build.log; tail -5 use.log; df -h / "$W"; exit 1; }
           kill $USE; sort -k2 -n use.log | head -1; rm -f a.osm.pbf; du -sh roads; df -h / . | tail -2
       - name: Pack and check them
         run: |

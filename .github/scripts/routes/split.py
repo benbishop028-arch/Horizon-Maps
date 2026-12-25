@@ -23,7 +23,8 @@ PARTS = {
         "europe-north-west": (-12, 43, 15, 61),     # Britain, Ireland, France, the Low Countries, Germany, the Alps
         "europe-south-west": (-32, 32, 13, 52),     # Spain, Portugal (with Madeira and the Azores), France, Switzerland, Italy down to Rome, southern England
         "europe-central": (5, 43, 25, 59),          # Germany, Poland, Czechia, Austria, Hungary, northern Italy, Denmark
-        "europe-south-east": (8, 34, 52, 53),       # Italy, the Balkans, Greece, Turkey, the Caucasus, Romania, Ukraine, southern Germany
+        "europe-south-east": (6, 34, 30, 50),       # Italy, Austria, the Balkans, Greece, Hungary, Romania, southern Germany, Istanbul
+        "europe-east": (20, 34, 52, 53),            # Turkey, Greece, Bulgaria, Romania, Ukraine, Moldova, the Caucasus
         "europe-north": (-25, 53, 42, 82),          # Scandinavia, Finland, the Baltics, Iceland, Scotland, northern Germany and Poland
     },
 }
