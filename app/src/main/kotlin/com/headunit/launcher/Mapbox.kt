@@ -913,7 +913,7 @@ object MapboxRest {
     /** Branches of a shop or chain named [q] near [near] (Mapbox gives up to 10), for "See all locations". */
     fun chain(token: String, q: String, near: LL): List<Place> {
         val t = token.trim()
-        val arr = JSONObject(get("$API/search/searchbox/v1/forward?q=${enc(q)}&types=poi&limit=10&proximity=${near.lon},${near.lat}&language=${L.mapboxLang}&access_token=${enc(t)}", 8000, 10000))
+        val arr = JSONObject(get("$API/search/searchbox/v1/forward?q=${enc(q)}&types=poi&limit=10&proximity=${near.lon},${near.lat}&language=fr&access_token=${enc(t)}", 8000, 10000))
             .optJSONArray("features") ?: return emptyList()
         return (0 until arr.length()).mapNotNull { feature(arr.optJSONObject(it) ?: return@mapNotNull null, q) }
     }

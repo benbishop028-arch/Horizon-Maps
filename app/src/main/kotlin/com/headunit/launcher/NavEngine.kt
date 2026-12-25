@@ -5379,17 +5379,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Fork FR : votre cap quand le radar a été annoncé (pour l'annoncer de nouveau dans l'autre sens). */
     private val camAlertHead = HashMap<LL, Double>()
     private var aheadCache: List<LL>? = null
-    private var aheadAt = 0L
+    private var aheadAskAt = 0L
     private var aheadFrom: LL? = null
 
     /** Fork FR : la route devant vous (paquets OSM), recalculée toutes les 2 s ou tous les 40 m. */
     private fun roadAheadCached(p: Fix): List<LL>? {
         val now = System.currentTimeMillis(); val f = aheadFrom
-        if (f != null && now - aheadAt < 2000L && Geo.dist(f, p.pos) < 40.0) {
+        if (f != null && now - aheadAskAt < 2000L && Geo.dist(f, p.pos) < 40.0) {
             // on garde la route, en repartant de votre position
             return aheadCache?.let { listOf(p.pos) + it.drop(1) }
         }
-        aheadAt = now; aheadFrom = p.pos
+        aheadAskAt = now; aheadFrom = p.pos
         aheadCache = try { MgSpeedLimit.roadAhead(p.pos.lat, p.pos.lon, p.heading) } catch (e: Exception) { null }
         return aheadCache
     }
@@ -6396,7 +6396,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             var nLon = gp.lon + Math.sin(rad) * gSpeed * dt / kLon
             val eN = (predLat - nLat) * 110574.0; val eE = (predLon - nLon) * kLon
             if (hypot(eN, eE) > 80.0) { nLat = predLat; nLon = predLon }
-            else { val k = 1.0 - Math.exp(-dt / (if (turning) 0.5 else 0.9)); nLat += (predLat - nLat) * k; nLon += (predLon - nLon) * k }
+            else { val k = 1.0 - Math.exp(-dt / (if (abs(angDiff(mHead, gHead)) > 20.0) 0.5 else 0.9)); nLat += (predLat - nLat) * k; nLon += (predLon - nLon) * k }
             gPos = LL(nLat, nLon)
             // (on a walk or ride, slow or standing: the way you face by the compass; the arrow didn't turn below about 5 km/h)
             val fh = faceHead

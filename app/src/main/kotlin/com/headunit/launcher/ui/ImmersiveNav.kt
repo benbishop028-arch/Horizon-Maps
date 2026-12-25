@@ -1780,6 +1780,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 // electric: roughly how much battery you'll arrive with (amber under 20%, red under 10%)
                 val evPct = engine.evCardPct()
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
+                val evStat = evPct != null && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 // fork FR : la batterie maintenant, à côté de celle à l'arrivée (comme ABRP)
                 val evNow = if (evPct != null) engine.evLivePct() else null
                 val nowCol = if (evNow == null) c.text else if (evNow < 10) Bad else if (evNow < 20) Warn else c.text
@@ -3323,9 +3324,10 @@ internal fun ParkedCard(engine: NavEngine) {
     }
     // (not while you're still at the car)
     if (here != null && Geo.dist(here, spot) < 80.0) return
-    val ago = when { ageMin < 1 -> L.t("just now"); ageMin < 60 -> L.t("{0} min ago", ageMin); ageMin < 24 * 60 -> L.t("{0} h ago", ageMin / 60); else -> "yesterday" }
-    Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val ago = when { ageMin < 1 -> L.t("just now"); ageMin < 60 -> L.t("{0} min ago", ageMin); ageMin < 24 * 60 -> L.t("{0} h ago", ageMin / 60); else -> "hier" }
+    Column(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PlaceBadge(Icons.Rounded.DirectionsCar, c.accent, 38.dp, 21.dp, 0.18f)
         Column(Modifier.weight(1f)) {
             Text("Votre voiture", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
