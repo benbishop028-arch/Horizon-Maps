@@ -81,7 +81,7 @@ sh("am start -a android.intent.action.VIEW -d 'geo:%s,%s?q=%s,%s(West%%20Quay)' 
 for _ in range(14): time.sleep(4); shot("choose")
 speed = 15.5
 ask("zoom,%s" % ("-0.7" if drive == "wide" else "0.15"))
-end = time.time() + 1500
+end = time.time() + 540
 while time.time() < end and far(at, D["line"][-1]) > 60:
     # (the car stands still a moment before each picture, its speed still showing: the emulator draws the map seconds late, and the arrow ran ahead of it)
     time.sleep(4); held = True; time.sleep(1.5); ask("hold"); time.sleep(7); shot("drive"); ask("go"); held = False

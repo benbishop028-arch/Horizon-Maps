@@ -1621,7 +1621,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!first && NavigationPolicy.clearsNoGps(accNow, isGps)) gpsGood(isGps, if (l.hasSpeed()) l.speed.toDouble() else 0.0)
         val cur = LL(l.latitude, l.longitude)
         var h = demoGpsFix.latest?.heading ?: fix?.heading ?: 0.0
-        if (l.hasBearing() && l.hasSpeed() && l.speed > 1.0f) h = l.bearing.toDouble()
+        if (false) h = 0.0   // (store pictures: the emulator always says north)
         else lastRaw?.let { if (Geo.dist(it, cur) > 6) h = Geo.bearing(it, cur) }
         val prev = lastRaw
         if (prev == null || Geo.dist(prev, cur) > 6) lastRaw = cur
