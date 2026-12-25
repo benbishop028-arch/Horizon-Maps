@@ -1,7 +1,7 @@
 # Run: python3 .github/scripts/buildings/buildings_test.py
 import gzip, struct, tempfile, unittest
 import buildings
-from buildings import building, ring, split, tile, write
+from buildings import Boxes, areas, bounds, building, corner, extent, near, outlines, ring, split, tile, write
 SQ = [(-1.778, 50.891), (-1.7778, 50.891), (-1.7778, 50.8911), (-1.778, 50.8911)]
 def wkb(p): p = p + p[:1]; return struct.pack("<BIII", 1, 3, 1, len(p)) + b"".join(struct.pack("<dd", *c) for c in p)
 def corners(b): return b[0], b[1], struct.unpack("<%dh" % (2 * b[0]), b[2:])
@@ -35,4 +35,20 @@ class T(unittest.TestCase):
     def test_world_is_shared_out(self):
         l = [(i / 64, 0.3, (i + 1) / 64 - 1e-9, 0.3, 1_000_000, 0, i) for i in range(64)]; u = split(l)
         self.assertTrue(all(n <= buildings.BUSY for _, _, _, n, _ in u)); self.assertEqual({b[6] for x in u for b in x[4]}, set(range(64)))
+    def test_national_grid(self):
+        self.assertEqual([corner(a) for a in ("SU", "TQ", "NT", "HP", "SV", "OV")], [(400000, 100000), (500000, 100000), (300000, 600000), (400000, 1200000), (0, 0), (500000, 500000)])
+        self.assertEqual(areas((10, 50, 11, 51), ["SU"]), [])
+        self.assertTrue(near((24, 55, 25, 56), "Lithuania's GRPK")); self.assertIsNone(near((24, 55, 25, 56), "Ordnance Survey"))
+        w, s, e, n = bounds(9, 253, 171); self.assertTrue(w < -1.8 < e and s < 50.9 < n)
+    def test_shapefile(self):
+        def rec(*rings):
+            p = [c for r in rings for c in r]; at = [sum(map(len, rings[:i])) for i in range(len(rings))]; b = extent(p)
+            d = struct.pack("<i4d2i", 5, *b, len(rings), len(p)) + struct.pack("<%di" % len(at), *at) + b"".join(struct.pack("<dd", *c) for c in p); return struct.pack(">ii", 1, len(d) // 2) + d
+        out = [(0, 0), (0, 10), (10, 10), (10, 0), (0, 0)]; hole = [(3, 3), (6, 3), (6, 6), (3, 6), (3, 3)]; far = [(x + 900, y) for x, y in out]
+        f = b" " * 100 + rec(out, hole) + rec(far); self.assertEqual(outlines(f, (0, 0, 100, 100)), [out[:-1]]); self.assertEqual(len(outlines(f, (0, 0, 1000, 100))), 2)
+    def test_same_place(self):
+        b = Boxes(); b.add(extent(SQ)); m = lambda dx, dy=0: [(x + dx, y + dy) for x, y in SQ]
+        self.assertTrue(b.same(extent(m(0.00005)), m(0.00005))); self.assertFalse(b.same(extent(m(0.00025)), m(0.00025)))
+        # (a terrace askew: a house beside it is in its box, but not in it)
+        t = [(-1.779, 50.890), (-1.77895, 50.88995), (-1.7769, 50.8919), (-1.77695, 50.89195)]; c = Boxes(); c.add(extent(m(0.0006, -0.0008))); self.assertFalse(c.same(extent(t), t)); self.assertTrue(c.same(extent(t)))
 unittest.main()

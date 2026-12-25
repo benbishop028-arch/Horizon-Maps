@@ -43,6 +43,17 @@ class ExtraBuildingsTest {
         assertEquals(listOf(1050, -10), ExtraBuildings.missing(mapped, more).map { it.rings[0][0] }); assertEquals(5, ExtraBuildings.missing(emptyList(), more).size)
     }
 
+    @Test fun `houses beside a slanting terrace don't hide it`() {
+        val t = BuildingMesh.Bld(listOf(intArrayOf(1000, 1000, 1040, 960, 1440, 1360, 1400, 1400)), 5.0, 0.0)
+        assertEquals(1, ExtraBuildings.missing(listOf(sq(1300, 1050)), listOf(t)).size); assertEquals(0, ExtraBuildings.missing(listOf(sq(1200, 1160)), listOf(t)).size)
+    }
+
+    @Test fun `a newer file is used over the downloaded area's`() {
+        fun f(made: Int) = File.createTempFile("extra", ".bin").apply { deleteOnExit(); writeBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).put("HZB2".toByteArray()).putInt(made).array()) }
+        val a = f(1_798_000_000); val b = f(1_798_200_000); val none = File(a.path + ".none"); assertEquals(1_798_000_000L, ExtraBuildings.made(a)); assertEquals(0L, ExtraBuildings.made(none))
+        assertEquals(b, ExtraBuildings.newer(a, b)); assertEquals(b, ExtraBuildings.newer(b, a)); assertEquals(a, ExtraBuildings.newer(a, none))
+    }
+
     @Test fun `a crowded square is split`() {
         val f = File.createTempFile("extra", ".bin").apply { deleteOnExit(); writeBytes("HZB2....".toByteArray()) }
         assertTrue(ExtraBuildings.whole(f, K)); assertFalse(ExtraBuildings.whole(f, "11/1013/686"))

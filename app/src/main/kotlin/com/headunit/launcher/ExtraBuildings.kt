@@ -13,7 +13,8 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
 /**
- * Buildings OpenStreetMap doesn't have, mostly in the countryside: traced from satellite photos and gathered by Overture Maps. They are in
+ * Buildings OpenStreetMap doesn't have, mostly in the countryside: traced from satellite photos and gathered by Overture Maps, and in
+ * Great Britain and Lithuania also those on the country's own open map. They are in
  * files on our storage (.github/scripts/buildings), each for a square of the map at zoom 9 (about 50 km) and at most 3 MB; in crowded cities
  * that one only says "split", and there is one for each zoom 11 square instead. The one you are in is fetched once and kept, so it needs no
  * signal after that; an offline area's download brings all of its own. Used by [BuildingTiles], on its background threads.
@@ -25,6 +26,8 @@ object ExtraBuildings {
     private const val MOST = 6000        // in one piece of map
     private const val SPLIT = 8L         // a file this long: split into smaller ones
     private const val FOLDER = "extra-buildings"
+    /** Files made before this (seconds; 25 December 2026) lack the buildings on countries' own maps: looked for again each day until there are newer ones. */
+    private const val SINCE = 1_798_156_800L
 
     private val net = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "extra-buildings").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     private val waiting = HashMap<String, HashSet<(String) -> Unit>>()
@@ -38,9 +41,18 @@ object ExtraBuildings {
     private fun dir(ctx: Context) = File(ctx.cacheDir, FOLDER)
     /** Where [key] is: in a downloaded area, or kept from driving there (or where it will be). */
     private fun onDisk(ctx: Context, key: String): File {
-        for (id in OfflineRouter.installedIds(ctx)) { val f = File(File(OfflineRouter.packDir(ctx, id), FOLDER), name(key)); if (f.length() > 0) return f }
-        return File(dir(ctx), name(key))
+        val own = File(dir(ctx), name(key))
+        for (id in OfflineRouter.installedIds(ctx)) { val f = File(File(OfflineRouter.packDir(ctx, id), FOLDER), name(key)); if (f.length() > 0) return newer(f, own) }
+        return own
     }
+
+    /** The downloaded area's file, unless a newer one has been fetched since. */
+    internal fun newer(area: File, own: File) = if (own.length() > 0 && made(own) > made(area)) own else area
+
+    /** When a file was made (seconds); 0 for an empty one. */
+    internal fun made(f: File): Long = try {
+        if (f.length() < SPLIT) 0L else RandomAccessFile(f, "r").use { it.seek(4); Integer.reverseBytes(it.readInt()).toLong() and 0xFFFFFFFFL }
+    } catch (e: IOException) { 0L }
 
     /**
      * The extra buildings on a piece of map, in its own units; null when its file isn't here yet: it is then fetched, and [came] called
@@ -60,8 +72,12 @@ object ExtraBuildings {
     /** Whether [f] can be used; null when it is only now being fetched. */
     private fun one(ctx: Context, key: String, f: File, came: (String) -> Unit): Boolean? {
         if (!f.exists()) { want(ctx, key, came); return null }
-        if (f.parentFile != dir(ctx)) return true   // (a downloaded area's: renewed with the area)
-        val old = System.currentTimeMillis() - f.lastModified()
+        val early = f.length() > 0L && made(f) < SINCE; val mine = f.parentFile == dir(ctx)
+        // (a downloaded area's is renewed with the area; an early one also has a newer one looked for beside it)
+        val own = if (mine) f else File(dir(ctx), name(key))
+        val old = System.currentTimeMillis() - own.lastModified()
+        if (early && old > DAY) want(ctx, key, null)
+        if (!mine) return true
         // (an empty one: there was nothing for here. Asked for again now and then, as more countries get theirs)
         if (old > (if (f.length() == 0L) 7 else 90) * DAY) want(ctx, key, null)
         return true
@@ -98,7 +114,18 @@ object ExtraBuildings {
         fun cells(b: IntArray, each: (Int) -> Unit) { for (i in (b[0] shr 7)..(b[2] shr 7)) for (j in (b[1] shr 7)..(b[3] shr 7)) each(i * 100_003 + j) }
         for (m in mapped) { val b = box(m.rings[0]); cells(b) { cells.getOrPut(it) { ArrayList() } += b } }
         fun mid(a: IntArray, b: IntArray) = (a[0] + a[2]) / 2 in b[0]..b[2] && (a[1] + a[3]) / 2 in b[1]..b[3]
-        return more.filter { m -> val b = box(m.rings[0]); var there = false; cells(b) { c -> if (!there) there = cells[c]?.any { mid(b, it) || mid(it, b) } == true }; !there }
+        return more.filter { m -> val b = box(m.rings[0]); var there = false; cells(b) { c -> if (!there) there = cells[c]?.any { mid(b, it) || mid(it, b) && inside((it[0] + it[2]) / 2, (it[1] + it[3]) / 2, m.rings[0]) } == true }; !there }
+    }
+
+    /** Whether a spot is inside an outline: a row of houses at an angle has its neighbours in its box, but not in it. */
+    private fun inside(x: Int, y: Int, r: IntArray): Boolean {
+        var odd = false; val n = r.size / 2; var j = n - 1
+        for (i in 0 until n) {
+            val ay = r[2 * i + 1]; val by = r[2 * j + 1]
+            if ((ay > y) != (by > y) && x < (r[2 * j] - r[2 * i]).toDouble() * (y - ay) / (by - ay) + r[2 * i]) odd = !odd
+            j = i
+        }
+        return odd
     }
 
     private fun want(ctx: Context, key: String, came: ((String) -> Unit)?) {

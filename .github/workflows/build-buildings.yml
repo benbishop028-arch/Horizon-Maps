@@ -1,4 +1,4 @@
-# Makes the extra 3D buildings OpenStreetMap doesn't have yet, for the whole world, from Overture Maps, and puts them on the storage
+# Makes the extra 3D buildings OpenStreetMap doesn't have yet, for the whole world, from Overture Maps (and the open national maps of Great Britain and Lithuania), and puts them on the storage
 # (Cloudflare R2, folder buildings). See .github/scripts/buildings/buildings.py.
 # Run it by hand: Actions > Build extra buildings > Run workflow. The world is shared between twenty machines, about an hour in all.
 # If a part fails, use "Re-run failed jobs": the rest is there already. The list that offline downloads go by is written last, once all is.
@@ -52,7 +52,7 @@ jobs:
           N: ${{ matrix.n }}
         run: |
           set -eo pipefail
-          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pyarrow
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pyarrow convertbng==2.0.0 pyproj
           "$RUNNER_TEMP/py/bin/python" .github/scripts/buildings/buildings.py --release "$RELEASE" --part "$N/20" --out out | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir list && mv out/list.txt "list/$N.txt"
       - name: Put them on the storage
@@ -94,4 +94,4 @@ jobs:
           python3 .github/scripts/buildings/buildings.py --index lists --out . | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$UPLOAD" = yes ] || exit 0
           aws s3 cp index.gz "s3://$R2_BUCKET/buildings/index.gz" --content-type application/gzip --cache-control "public, max-age=3600" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
-          echo "On the storage. Open data under the ODbL: Overture Maps Foundation, Microsoft, Google, Esri." >> "$GITHUB_STEP_SUMMARY"
+          echo "On the storage. Open data under the ODbL: Overture Maps Foundation, Microsoft, Google, Esri. Great Britain: contains OS data © Crown copyright and database right, OGL v3. Lithuania: GRPK, CC BY 4.0." >> "$GITHUB_STEP_SUMMARY"
