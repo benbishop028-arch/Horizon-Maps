@@ -9646,7 +9646,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val mp = android.media.MediaPlayer()
             viaPlayer = mp
             mp.setAudioAttributes(speechAttrs)
-            phoneSpeaker()?.let { d -> try { mp.setPreferredDevice(d) } catch (e: Exception) { } }
+            phoneSpeaker()?.let { d -> try { mp.setPreferredDevice(d) } catch (e: Throwable) { } } // (Android 8 has no such call: an Error, not an Exception)
             mp.setDataSource(item.file.absolutePath)
             mp.setOnCompletionListener { finishVia(it, item.file) }
             mp.setOnErrorListener { m, _, _ -> finishVia(m, item.file); true }

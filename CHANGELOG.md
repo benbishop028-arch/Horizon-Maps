@@ -68,6 +68,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Closures and roadworks after a bad start: if there was no signal when the app first looked for them, they stayed away until the app was restarted. It now keeps trying
 - Android Auto, plugged in and out many times: each connection left some memory in use behind it. It is now given back
 - Landmarks, shadows and seasonal decorations after switching between the phone and Android Auto: the map could stop taking changes to them until the app was restarted
+- Android 8: the app no longer closes when the voice is set to come out of the phone's speaker and to play like the chimes
 
 ## 1.0.1202 — 7 Dec 2026
 
