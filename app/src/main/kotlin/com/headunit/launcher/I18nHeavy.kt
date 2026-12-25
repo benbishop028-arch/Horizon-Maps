@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The setting that leaves light slowing off the traffic colours. */
+internal object I18nHeavy {
+    private val en = listOf("Only show heavier traffic", "Leaves out light slowing on the map, such as waiting at traffic lights. Your route line stays the same")
+    private val t = mapOf(
+        "nl" to listOf("Alleen drukker verkeer tonen", "Laat lichte vertraging op de kaart weg, zoals wachten voor verkeerslichten. Je routelijn blijft hetzelfde"),
+        "de" to listOf("Nur dichteren Verkehr zeigen", "Lässt leichte Verzögerungen auf der Karte weg, etwa das Warten an Ampeln. Deine Routenlinie bleibt gleich"),
+        "fr" to listOf("Afficher seulement le trafic plus dense", "Ignore les légers ralentissements sur la carte, comme l'attente aux feux. La ligne de ton itinéraire ne change pas"),
+        "es" to listOf("Mostrar solo el tráfico más denso", "Omite las retenciones leves en el mapa, como la espera en los semáforos. La línea de tu ruta no cambia"),
+        "esar" to listOf("Mostrar solo el tránsito más pesado", "Omite las demoras leves en el mapa, como la espera en los semáforos. La línea de tu recorrido no cambia"),
+        "esmx" to listOf("Mostrar solo el tráfico más pesado", "Omite las demoras leves en el mapa, como la espera en los semáforos. La línea de tu ruta no cambia"),
+        "it" to listOf("Mostra solo il traffico più intenso", "Tralascia i rallentamenti lievi sulla mappa, come l'attesa ai semafori. La linea del percorso resta uguale"),
+        "pt" to listOf("Mostrar só o trânsito mais intenso", "Ignora os abrandamentos ligeiros no mapa, como a espera nos semáforos. A linha do percurso não muda"),
+        "ptbr" to listOf("Mostrar só o trânsito mais pesado", "Ignora lentidões leves no mapa, como a espera nos semáforos. A linha da rota não muda"),
+        "pl" to listOf("Pokazuj tylko większy ruch", "Pomija na mapie lekkie spowolnienia, np. czekanie na światłach. Linia trasy pozostaje bez zmian"),
+        "th" to listOf("แสดงเฉพาะการจราจรที่หนาแน่นกว่า", "ไม่แสดงการชะลอตัวเล็กน้อยบนแผนที่ เช่น การรอสัญญาณไฟ เส้นทางของคุณยังเหมือนเดิม"),
+        "ja" to listOf("混雑した道路だけを表示", "信号待ちなどの軽い減速は地図に表示しません。ルート線は変わりません"),
+        "id" to listOf("Hanya tampilkan lalu lintas yang lebih padat", "Perlambatan ringan tidak ditampilkan di peta, misalnya menunggu lampu merah. Garis rute Anda tetap sama"),
+        "bg" to listOf("Показвай само по-натоварения трафик", "Пропуска леките забавяния на картата, като чакане на светофар. Линията на маршрута не се променя"),
+        "sl" to listOf("Prikaži le gostejši promet", "Na zemljevidu izpusti manjše upočasnitve, na primer čakanje pri semaforjih. Črta poti ostane enaka"),
+        "ro" to listOf("Arată doar traficul mai aglomerat", "Omite încetinirile ușoare de pe hartă, cum ar fi așteptarea la semafor. Linia traseului rămâne la fel"),
+        "eu" to listOf("Erakutsi trafiko handiagoa soilik", "Mapan atzerapen txikiak kentzen ditu, semaforoetan itxarotea adibidez. Zure ibilbidearen lerroa berdin geratzen da"),
+        "zh" to listOf("只顯示較繁忙的路況", "地圖上不顯示輕微減速，例如等紅綠燈。你的路線不受影響"),
+        "zhhk" to listOf("只顯示較繁忙的路況", "地圖上不顯示輕微減速，例如等紅綠燈。你的路線不受影響"),
+        "zhs" to listOf("只显示较拥堵的路况", "地图上不显示轻微减速，例如等红绿灯。你的路线不受影响"),
+        "el" to listOf("Εμφάνιση μόνο της πιο πυκνής κίνησης", "Παραλείπει τις μικρές καθυστερήσεις στον χάρτη, όπως η αναμονή στα φανάρια. Η γραμμή της διαδρομής μένει ίδια"),
+        "cs" to listOf("Zobrazit jen hustší provoz", "Vynechá na mapě mírná zpomalení, třeba čekání na semaforech. Čára trasy zůstává stejná"),
+        "fi" to listOf("Näytä vain vilkkaampi liikenne", "Jättää kartalta pois lievän hidastumisen, kuten liikennevaloissa odottamisen. Reittiviiva pysyy samana"),
+        "sk" to listOf("Zobraziť len hustejšiu premávku", "Vynechá na mape mierne spomalenia, napríklad čakanie na semaforoch. Čiara trasy zostáva rovnaká"),
+        "da" to listOf("Vis kun tættere trafik", "Udelader let forsinkelse på kortet, f.eks. ventetid ved lyskryds. Din rutelinje er den samme"),
+        "hr" to listOf("Prikaži samo gušći promet", "Izostavlja manja usporenja na karti, primjerice čekanje na semaforima. Linija rute ostaje ista"),
+        "bs" to listOf("Prikaži samo gušći saobraćaj", "Izostavlja manja usporenja na karti, na primjer čekanje na semaforima. Linija rute ostaje ista"),
+        "sr" to listOf("Prikaži samo gušći saobraćaj", "Izostavlja manja usporenja na mapi, na primer čekanje na semaforima. Linija rute ostaje ista"),
+        "ms" to listOf("Tunjukkan trafik yang lebih sesak sahaja", "Tidak menunjukkan kelewatan ringan pada peta, seperti menunggu lampu isyarat. Garis laluan anda kekal sama"),
+        "hu" to listOf("Csak az erősebb forgalom", "Kihagyja a térképről az enyhe lassulást, például a várakozást a lámpáknál. Az útvonal vonala nem változik"),
+        "tr" to listOf("Yalnızca daha yoğun trafiği göster", "Işıklarda bekleme gibi hafif yavaşlamaları haritada göstermez. Rota çizginiz aynı kalır"),
+        "ar" to listOf("إظهار الازدحام الأشد فقط", "لا يعرض التباطؤ الخفيف على الخريطة، مثل الانتظار عند الإشارات. يبقى خط مسارك كما هو"),
+        "he" to listOf("הצגת תנועה כבדה יותר בלבד", "לא מציג במפה האטות קלות, כמו המתנה ברמזורים. קו המסלול שלך נשאר כמו שהוא"),
+        "ur" to listOf("صرف زیادہ ٹریفک دکھائیں", "نقشے پر معمولی سست روی نہیں دکھاتا، جیسے سگنل پر انتظار۔ آپ کے راستے کی لکیر ویسی ہی رہتی ہے"),
+        "sv" to listOf("Visa bara tätare trafik", "Utelämnar lätta fördröjningar på kartan, som väntan vid trafikljus. Din ruttlinje är densamma"),
+        "kn" to listOf("ಹೆಚ್ಚಿನ ಟ್ರಾಫಿಕ್ ಮಾತ್ರ ತೋರಿಸಿ", "ಸಿಗ್ನಲ್‌ನಲ್ಲಿ ಕಾಯುವಂತಹ ಸಣ್ಣ ನಿಧಾನಗತಿಯನ್ನು ನಕ್ಷೆಯಲ್ಲಿ ತೋರಿಸುವುದಿಲ್ಲ. ನಿಮ್ಮ ಮಾರ್ಗದ ಗೆರೆ ಹಾಗೆಯೇ ಇರುತ್ತದೆ"),
+        "mr" to listOf("फक्त जास्त रहदारी दाखवा", "सिग्नलवर थांबण्यासारखा किरकोळ उशीर नकाशावर दाखवत नाही. तुमच्या मार्गाची रेषा तशीच राहते"),
+        "nb" to listOf("Vis bare tettere trafikk", "Utelater lett forsinkelse på kartet, som venting ved trafikklys. Rutelinjen din er den samme"),
+        "ru" to listOf("Показывать только плотное движение", "Не показывает на карте небольшие замедления, например ожидание на светофорах. Линия маршрута остаётся прежней"),
+        "uk" to listOf("Показувати лише щільніший рух", "Не показує на карті незначні сповільнення, наприклад очікування на світлофорах. Лінія маршруту не змінюється"),
+        "vi" to listOf("Chỉ hiện giao thông đông hơn", "Không hiện các đoạn chậm nhẹ trên bản đồ, như khi chờ đèn đỏ. Đường lộ trình của bạn vẫn như cũ"),
+        "ml" to listOf("കൂടുതൽ തിരക്കുള്ള ട്രാഫിക് മാത്രം കാണിക്കുക", "സിഗ്നലിൽ കാത്തുനിൽക്കുന്നതുപോലുള്ള ചെറിയ വേഗക്കുറവ് മാപ്പിൽ കാണിക്കില്ല. നിങ്ങളുടെ റൂട്ട് വര അതുപോലെ തുടരും"),
+        "ta" to listOf("அதிக நெரிசலை மட்டும் காட்டு", "சிக்னலில் காத்திருப்பது போன்ற சிறிய தாமதங்கள் வரைபடத்தில் காட்டப்படாது. உங்கள் பாதைக் கோடு அப்படியே இருக்கும்"),
+        "te" to listOf("ఎక్కువ ట్రాఫిక్‌ను మాత్రమే చూపించు", "సిగ్నల్ వద్ద ఆగడం వంటి చిన్న ఆలస్యాలను మ్యాప్‌లో చూపదు. మీ మార్గం గీత అలాగే ఉంటుంది"),
+        "ko" to listOf("더 혼잡한 교통만 표시", "신호 대기 같은 가벼운 지체는 지도에 표시하지 않습니다. 경로 선은 그대로입니다"),
+        "ca" to listOf("Mostra només el trànsit més dens", "Omet les retencions lleus al mapa, com l'espera als semàfors. La línia de la teva ruta no canvia"),
+        "mk" to listOf("Прикажи само погуст сообраќај", "Ги изоставува малите забавувања на картата, како чекање на семафор. Линијата на рутата останува иста"),
+        "sq" to listOf("Shfaq vetëm trafikun më të rënduar", "Nuk shfaq ngadalësimet e lehta në hartë, si pritja te semaforët. Vija e itinerarit tënd mbetet e njëjtë"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

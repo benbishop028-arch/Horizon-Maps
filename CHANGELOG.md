@@ -6,7 +6,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 - Next turn while another app is open: on Android Auto, the next turn stays in the car's bar when you switch to your music or another app. Tap it to come back (thanks to Brainsie, #726)
-- Miles and yards: short distances in yards instead of feet, on screen and spoken, under Settings > Language & units (thanks to clayts450, #723)
+- Miles and yards: short distances in yards instead of feet, on screen and spoken, under Settings > General > Units (thanks to clayts450, #723)
+- Calmer traffic colours: turn on Only show heavier traffic in Settings to leave out light slowing, such as waiting at traffic lights (thanks to fm4547379-create, #722)
 
 ### Improved
 - Electric cars, better hills: the battery estimate now uses detailed height maps instead of 100 spot checks, and keeps them on your device so a route you've seen online has its hills offline too (thanks to notz, #715)

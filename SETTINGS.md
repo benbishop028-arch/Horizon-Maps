@@ -123,6 +123,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 - **Live traffic**: traffic colours on the roads.
 - **Only show traffic on your route while navigating**: off shows traffic on the roads around you too.
 - **Light traffic in green**: free-flowing main roads shown green, as well as slow traffic in amber and red.
+- **Only show heavier traffic**: leaves out light slowing on the map, such as waiting at traffic lights.
 - **Blend traffic colours**: on the route line and the trip card's route bar, the colours run into each other instead of changing in steps.
 
 **On your route**

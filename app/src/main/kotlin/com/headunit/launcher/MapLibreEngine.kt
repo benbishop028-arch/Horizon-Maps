@@ -215,13 +215,15 @@ object MapLibreEngine {
     const val HILLS_CREDIT = "Terrain Tiles: © Mapzen and others (SRTM, GMTED2010, ETOPO1, NED and other open sources), on AWS Open Data"
 
     /** Footpaths shown or not, light traffic in green or not, and hill shading on or off, on the map [st] as it is. */
-    private fun applyLayerOpts(st: Style, o: Triple<Boolean, Boolean, Boolean>, night: Boolean) {
-        val (paths, green, hills) = o
+    private class LayerOpts(val paths: Boolean, val green: Boolean, val hills: Boolean, val heavy: Boolean)
+    private fun applyLayerOpts(st: Style, o: LayerOpts, night: Boolean) {
+        val paths = o.paths; val green = o.green; val hills = o.hills
         try { st.getLayer("road-path")?.setProperties(PropertyFactory.visibility(if (paths) "visible" else "none")) } catch (e: Throwable) { }
         try {
-            (st.getLayer("traffic") as? org.maplibre.android.style.layers.LineLayer)?.setFilter(
-                if (green) Expression.literal(true)
-                else Expression.raw("[\"any\",[\"==\",[\"get\",\"road_closure\"],true],[\"<\",[\"coalesce\",[\"get\",\"traffic_level\"],1],0.75]]"))
+            (st.getLayer("traffic") as? org.maplibre.android.style.layers.LineLayer)?.let { l ->
+                l.setFilter(if (green) Expression.literal(true) else Expression.raw(MapExtras.trafficShown(o.heavy)))
+                l.setProperties(PropertyFactory.lineColor(Expression.raw(MapExtras.trafficColour(o.heavy).toString())))
+            }
         } catch (e: Throwable) { }
         try {
             val has = st.getLayer("hills") != null
@@ -872,9 +874,9 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
-        val layerOpts = androidx.compose.runtime.rememberUpdatedState(Triple(paths, trafficGreen, hills))
+        val layerOpts = androidx.compose.runtime.rememberUpdatedState(LayerOpts(paths, trafficGreen, hills, trafficHeavy))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
         val trafficHidden = androidx.compose.runtime.rememberUpdatedState(hideTraffic)
         val ctx = LocalContext.current
@@ -1286,8 +1288,8 @@ object MapLibreEngine {
             try { while (true) { kotlinx.coroutines.delay(1000); if (nav == null) onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
         }
         LaunchedEffect(poiVersion.intValue) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st) } } }
-        LaunchedEffect(paths, trafficGreen, hills) {
-            view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, Triple(paths, trafficGreen, hills), dark || dusk) } }
+        LaunchedEffect(paths, trafficGreen, hills, trafficHeavy) {
+            view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, LayerOpts(paths, trafficGreen, hills, trafficHeavy), dark || dusk) } }
         }
         // (Horizon's own traffic: its lines are put in again when there is newer traffic, and whenever the map's style was loaded afresh)
         if (trafficKey == HorizonTraffic.MARK) LaunchedEffect(HorizonTraffic.stamp.intValue, trafficGreen, styleJson, hideTraffic) {

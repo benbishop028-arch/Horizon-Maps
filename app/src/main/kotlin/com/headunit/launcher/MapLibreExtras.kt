@@ -265,19 +265,34 @@ object MapExtras {
     }
 
     /**
+     * A road's colour from how fast it's moving, as a share of its usual clear-road speed. [heavy] (Settings > Only show heavier
+     * traffic): a road counts as slow, and as queuing, at lower speeds, so waiting at lights in a town isn't coloured in (#722).
+     */
+    fun trafficColour(heavy: Boolean): JSONArray {
+        val level = a("coalesce", a("get", "traffic_level"), 1)
+        return a("case", a("==", a("get", "road_closure"), true), "#8E1C1C",
+            if (heavy) a("step", level, "#8E1C1C", 0.1, "#E03A32", 0.25, "#F39A1E", SLOW_HEAVY, "#2FB55A")
+            else a("step", level, "#8E1C1C", 0.15, "#E03A32", 0.4, "#F39A1E", SLOW, "#2FB55A"))
+    }
+    private const val SLOW = 0.75
+    private const val SLOW_HEAVY = 0.5
+
+    /** Which roads are drawn with free-flowing traffic left out: the slow ones and the closed ones. */
+    fun trafficShown(heavy: Boolean): String =
+        a("any", a("==", a("get", "road_closure"), true), a("<", a("coalesce", a("get", "traffic_level"), 1), if (heavy) SLOW_HEAVY else SLOW)).toString()
+
+    /**
      * The traffic colours: a line along each side of the road (on the side traffic drives, where TomTom gives each direction its own
      * line), green flowing, orange slow, red queuing, dark red stopped or closed. From zoom 9; a little see-through.
      */
     fun trafficLayer(): JSONObject {
-        val level = a("coalesce", a("get", "traffic_level"), 1)
         val oneSide = a("==", a("get", "traffic_road_coverage"), "one_side")
         val side = a("case", a("==", a("get", "left_hand_traffic"), true), -1, 1)
         fun off(px: Double) = a("case", oneSide, a("*", side, px), 0)
         return JSONObject().put("id", "traffic").put("type", "line").put("source", TRAFFIC).put("source-layer", "Traffic flow").put("minzoom", 9)
             .put("layout", JSONObject().put("line-join", "round").put("line-cap", "round"))
             .put("paint", JSONObject()
-                .put("line-color", a("case", a("==", a("get", "road_closure"), true), "#8E1C1C",
-                    a("step", level, "#8E1C1C", 0.15, "#E03A32", 0.4, "#F39A1E", 0.75, "#2FB55A")))
+                .put("line-color", trafficColour(false))
                 .put("line-width", a("interpolate", a("exponential", 1.5), a("zoom"), 9, 1.0, 13, 2.2, 16, 4.0, 19, 8.0))
                 .put("line-offset", a("interpolate", a("exponential", 1.5), a("zoom"), 9, off(0.8), 13, off(2.0), 16, off(5.0), 19, off(14.0)))
                 .put("line-opacity", 0.85))

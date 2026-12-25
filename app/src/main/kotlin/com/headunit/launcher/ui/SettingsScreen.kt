@@ -600,6 +600,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))
         // (with our own traffic moving roads are always green: with no colour, a road is one we know nothing about)
         if (!com.headunit.launcher.HorizonTraffic.on(prefs)) SToggle(prefs, L.t("Light traffic in green"), PreferenceKeys.TRAFFIC_GREEN, false, L.t("Free-flowing main roads shown green, as well as slow traffic in amber and red"))
+        if (!com.headunit.launcher.HorizonTraffic.on(prefs)) SToggle(prefs, L.t("Only show heavier traffic"), PreferenceKeys.TRAFFIC_HEAVY, false, L.t("Leaves out light slowing on the map, such as waiting at traffic lights. Your route line stays the same"))
         SToggle(prefs, L.t("Blend traffic colours"), PreferenceKeys.BLEND_TRAFFIC, true, L.t("On your route line and the trip card's route bar, the traffic colours run into each other instead of changing in steps"))
     }
     SGroup(L.t("On your route")) {

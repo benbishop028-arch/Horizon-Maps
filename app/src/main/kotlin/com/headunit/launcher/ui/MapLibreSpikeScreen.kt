@@ -160,6 +160,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), roofs = prefs.b(com.headunit.launcher.PreferenceKeys.ROOFS, true), theme = theme,
             paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = ownTraffic || prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),   // (our own: no colour means not known, so moving roads are always green)
             hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false),
+            trafficHeavy = !ownTraffic && prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_HEAVY, false),
             // (not on the car screen, which sets its own scale)
             sharp = if (pixelRatio > 0f) 100 else prefs.mapSharpness(), resting = resting) { }
         // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)
