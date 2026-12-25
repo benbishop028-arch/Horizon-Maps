@@ -31,6 +31,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         // (graphics side: only touched on the map's drawing thread)
         /** Per part on the graphics chip: corner buffer, triangle buffer, solid triangle numbers, ground-shade triangle numbers. */
         val gl = ArrayList<IntArray>()
+        /** For each of those, its buildings by where they stand. */
+        val blocks = ArrayList<BuildingMesh.Blocks>()
         var bytes = 0L; var shownAt = 0L; var buildings = 0
     }
 
@@ -128,7 +130,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
 
     /** The drawing context was made again (the shapes on the graphics chip went with the old one): make them all again. */
     fun contextReset() {
-        for (t in tiles.values) { t.gl.clear(); t.bytes = 0; t.mesh = null; t.built = false }
+        for (t in tiles.values) { t.gl.clear(); t.blocks.clear(); t.bytes = 0; t.mesh = null; t.built = false }
         covered = null; coveredT = null; onChanged()
         work.execute { refresh() }
     }

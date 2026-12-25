@@ -57,7 +57,14 @@ object BuildingMesh {
     const val Q = 0.05
 
     /** Part of a tile's shapes (at most 65,535 corners, so 16-bit numbers can name them): corners, then the solid triangles and the ground-shade ones. */
-    class Chunk(val verts: ByteArray, val nVerts: Int, val solid: ShortArray, val nSolid: Int, val shade: ShortArray, val nShade: Int, val lines: ShortArray, val nLines: Int)
+    class Chunk(val verts: ByteArray, val nVerts: Int, val solid: ShortArray, val nSolid: Int, val shade: ShortArray, val nShade: Int, val lines: ShortArray, val nLines: Int, val blocks: Blocks)
+    /**
+     * A part's buildings by where they stand, [GRID] by [GRID] blocks to a tile, each block's triangles together, so only the blocks on
+     * the screen are drawn. [at]: per block its first solid number and how many, then its first ground-shade number and how many (counted
+     * from the shade's own start). [box]: per block its west, north, east and south edge and its top, in metres.
+     */
+    class Blocks(val n: Int, val at: IntArray, val box: FloatArray)
+    const val GRID = 8
     /** [homes]: a few of the houses, for seasonal decorations (see [Homes]). */
     class Mesh(val chunks: List<Chunk>, val buildings: Int, val homes: FloatArray = FloatArray(0))
 
@@ -325,11 +332,17 @@ object BuildingMesh {
         val K = if (simple) 3 else 4   // corners stored per outline corner
         val eW = extent * unit / 2 - 0.01
         val chunks = ArrayList<Chunk>()
-        var v = ByteBuf(); var solid = ShortBuf(); var shade = ShortBuf(); var lines = ShortBuf()
-        fun close() { if (v.n > 0) chunks.add(Chunk(v.b, v.n, solid.a, solid.n, shade.a, shade.n, lines.a, lines.n)); v = ByteBuf(); solid = ShortBuf(); shade = ShortBuf(); lines = ShortBuf() }
+        var v = ByteBuf(); var solid = ShortBuf(); var shade = ShortBuf(); var lines = ShortBuf(); var blocks = BlockBuf()
+        fun close() { if (v.n > 0) chunks.add(Chunk(v.b, v.n, solid.a, solid.n, shade.a, shade.n, lines.a, lines.n, blocks.done(solid.n, shade.n))); blocks = BlockBuf(); v = ByteBuf(); solid = ShortBuf(); shade = ShortBuf(); lines = ShortBuf() }
         var nb = 0
         // ([sloped]: ordinary houses get a sloped roof, see [HouseRoofs])
-        class Plot(val b: Bld, val rings: List<DoubleArray>)
+        class Plot(val b: Bld, val rings: List<DoubleArray>, val area: Double, val tone0: Int, eW: Double) {
+            val x0 = low(0); val y0 = low(1); val x1 = -low(0, -1.0); val y1 = -low(1, -1.0)
+            /** The block it stands in, by its middle. */
+            val block = place((y0 + y1) / 2, eW) * GRID + place((x0 + x1) / 2, eW)
+            private fun low(k: Int, by: Double = 1.0): Double { var m = Double.MAX_VALUE; val r = rings[0]; var i = k; while (i < r.size) { m = Math.min(m, r[i] * by); i += 2 }; return m }
+            private fun place(v: Double, eW: Double) = ((v / eW + 1) / 2 * GRID).toInt().coerceIn(0, GRID - 1)
+        }
         val plots = ArrayList<Plot>(blds.size)
         for (b in blds) {
             val rings = ArrayList<DoubleArray>(b.rings.size)
@@ -342,17 +355,31 @@ object BuildingMesh {
             if (rings.isEmpty()) continue
             if (minArea > 0.0 && Math.abs(areaD(rings[0])) < minArea) continue
             if (skip(rings[0])) continue
-            plots.add(Plot(b, rings))
+            val area = Math.abs(areaD(rings[0])); val tone0 = ((rings[0][0] * 7.31 + rings[0][1] * 3.17).let { Math.abs(it * 1000.0).toLong() } % 256).toInt()
+            val whole = Plot(b, rings, area, tone0, eW)
+            // (a distant tile is four of the near ones: a building across the line between two is cut there, so the part a near tile
+            // draws can be left out)
+            if (!simple || (whole.x0 >= 0 || whole.x1 <= 0) && (whole.y0 >= 0 || whole.y1 <= 0)) { plots.add(whole); continue }
+            for (q in 0 until 4) {
+                val dx = (q and 1) * (extent / 2); val dy = (q shr 1) * (extent / 2); val part = ArrayList<DoubleArray>()
+                for ((k, r) in b.rings.withIndex()) {
+                    val c = clip(IntArray(r.size) { r[it] - if (it and 1 == 0) dx else dy }, extent / 2)
+                    if (c != null) for (i in 0 until c.size / 2) { c[2 * i] = (c[2 * i] + dx - half) * unit; c[2 * i + 1] = (c[2 * i + 1] + dy - half) * unit }
+                    part.add(c?.let { dedupe(it) } ?: if (k == 0) break else continue)
+                }
+                if (part.isNotEmpty() && Math.abs(areaD(part[0])) > 1.0) plots.add(Plot(b, part, area, tone0, eW))
+            }
         }
         val homes = if (simple) FloatArray(0) else Homes.pick(plots.filter { it.b.base == 0.0 && it.b.height <= 10.0 && it.rings.size == 1 }.map { it.rings[0] }, eW)
         val beside = if (sloped && !simple) HouseRoofs.Plots(plots.map { it.rings[0] }) else null
+        plots.sortBy { it.block }
         for (pl in plots) {
             val b = pl.b; val rings = pl.rings
             val base = b.base; var top = b.height
             val hc = (Math.min(top, 150.0) / 150.0 * 255).toInt()
-            val tone0 = ((rings[0][0] * 7.31 + rings[0][1] * 3.17).let { Math.abs(it * 1000.0).toLong() } % 256).toInt()
+            val tone0 = pl.tone0
             // (the last byte: the colour (high four bits) and a small shade of its own (low four bits), so a street isn't one flat colour)
-            val tone = (colourIndex(b.colour, top, Math.abs(areaD(rings[0])), tone0) shl 4) or (tone0 and 15)
+            val tone = (colourIndex(b.colour, top, pl.area, tone0) shl 4) or (tone0 and 15)
             val gTop = grad(1.0 + base, top); val gBot = grad(base, top)
             // (a building cut by the tile's edge goes on in the next tile: no rounding or rounded top there, so the two halves meet)
             var cut = false
@@ -373,6 +400,7 @@ object BuildingMesh {
             if (v.n + total * K > 65535) close()
             if (roofs != null) {
                 if (v.n + 400 > 65535) close()
+                blocks.add(pl.block, solid.n, shade.n, pl.x0 - shadeW, pl.y0 - shadeW, pl.x1 + shadeW, pl.y1 + shadeW, top + roofs[0].rise)
                 for (r in roofs) house(v, solid, r, top, bev, hc, gBot, gTop, tone)
                 // (the soft shade on the ground, round the whole outline)
                 val e = ents[0]; val n = e.size / 4; val s0 = v.n
@@ -383,6 +411,7 @@ object BuildingMesh {
                 for (i in 0 until n) { val a = s0 + 2 * i; val c = s0 + 2 * ((i + 1) % n); shade.tri(a, c, c + 1); shade.tri(a, c + 1, a + 1) }
                 nb++; continue
             }
+            blocks.add(pl.block, solid.n, shade.n, pl.x0 - shadeW, pl.y0 - shadeW, pl.x1 + shadeW, pl.y1 + shadeW, top)
             val start = v.n
             // per corner: foot of the wall, top of the wall (below the rounded edge), the roof's edge (set in by the rounding), the shade's outer edge
             for (e in ents) for (i in 0 until e.size / 4) {
@@ -514,6 +543,20 @@ object BuildingMesh {
         return o.toDoubleArray()
     }
 
+    /**
+     * Whether any of a box (as in [Blocks.box], at [o]) can be on the screen, through the matrix [m]: not if all its corners are past the
+     * same edge of it. Cheap: it is asked for every block, every frame.
+     */
+    fun inView(m: FloatArray, box: FloatArray, o: Int): Boolean {
+        var left = 0; var right = 0; var below = 0; var above = 0; var behind = 0
+        for (k in 0 until 8) {
+            val x = box[o + (if (k and 1 == 0) 0 else 2)]; val y = box[o + (if (k and 2 == 0) 1 else 3)]; val z = if (k and 4 == 0) 0f else box[o + 4]
+            val w = m[3] * x + m[7] * y + m[11] * z + m[15]; val cx = m[0] * x + m[4] * y + m[8] * z + m[12]; val cy = m[1] * x + m[5] * y + m[9] * z + m[13]
+            if (cx < -w) left++; if (cx > w) right++; if (cy < -w) below++; if (cy > w) above++; if (w <= 0f) behind++
+        }
+        return left < 8 && right < 8 && below < 8 && above < 8 && behind < 8
+    }
+
     /** MapLibre's darkening towards the foot of tall buildings' walls (as a 0..255 fraction; the drawing keeps it above its floor). */
     private fun grad(t: Double, h: Double): Int = (Math.min(1.0, Math.max(0.0, t * Math.sqrt(h / 150.0))) * 255).toInt()
 
@@ -545,6 +588,22 @@ object BuildingMesh {
             n++
         }
     }
+    /** Collects [Blocks]: a new one each time the buildings, sorted by block, come to another. */
+    private class BlockBuf {
+        private var id = -1; private var n = 0; private var at = IntArray(64); private var box = FloatArray(80)
+        fun add(block: Int, solid: Int, shade: Int, x0: Double, y0: Double, x1: Double, y1: Double, top: Double) {
+            if (block != id) {
+                end(solid, shade); id = block; n++
+                if (n * 4 > at.size) { at = at.copyOf(at.size * 2); box = box.copyOf(box.size * 2) }
+                val o = 5 * (n - 1); at[4 * n - 4] = solid; at[4 * n - 2] = shade; box[o] = 1e9f; box[o + 1] = 1e9f; box[o + 2] = -1e9f; box[o + 3] = -1e9f; box[o + 4] = 0f
+            }
+            val o = 5 * (n - 1)
+            box[o] = Math.min(box[o], x0.toFloat()); box[o + 1] = Math.min(box[o + 1], y0.toFloat()); box[o + 2] = Math.max(box[o + 2], x1.toFloat()); box[o + 3] = Math.max(box[o + 3], y1.toFloat()); box[o + 4] = Math.max(box[o + 4], top.toFloat())
+        }
+        private fun end(solid: Int, shade: Int) { if (n > 0) { at[4 * n - 3] = solid - at[4 * n - 4]; at[4 * n - 1] = shade - at[4 * n - 2] } }
+        fun done(solid: Int, shade: Int): Blocks { end(solid, shade); return Blocks(n, at, box) }
+    }
+
     private class ShortBuf {
         var a = ShortArray(4096); var n = 0
         fun pair(x: Int, y: Int) { if (n + 2 > a.size) a = a.copyOf(a.size * 2); a[n++] = x.toShort(); a[n++] = y.toShort() }

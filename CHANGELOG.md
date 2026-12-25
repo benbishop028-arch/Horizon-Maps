@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Hazard radar in town: it covers the next half mile (1 km) at town speeds instead of 2 miles, so crossings and bumps no longer pile up on it (thanks to desko1973, #718)
 - 3D buildings at night: roofs and walls stand out more from the ground, with a soft light edge round each roof
 - Street lamps: the posts no longer fade to nothing when you zoom out, and are brighter at night
+- Smoother in big cities: with the 3D buildings on, only the buildings on the screen are drawn, so places like central London should move much more freely
 
 ### Fixed
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)
