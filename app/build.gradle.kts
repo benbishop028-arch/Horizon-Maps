@@ -24,6 +24,8 @@ android {
         resValue("string", "app_name", "Horizon Nav")
         // only the chips head units and phones use (the Mapbox map comes with a copy for each, so this keeps the APK much smaller)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // (-Pshots: also for the emulator that takes the store pictures)
+        if (project.hasProperty("shots")) ndk { abiFilters += "x86_64" }
         // the small native bridge that lets the MapLibre test map draw its 3D landmarks inside the map (src/main/cpp)
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"); cppFlags += "-std=c++17" } }
     }

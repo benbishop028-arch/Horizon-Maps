@@ -1,0 +1,71 @@
+# Takes pictures of the real app for the store listing: runs it in an Android emulator along a made-up trip through London and puts what was
+# on its screen on the storage, in "shots". Only for the working branch, never part of an app build.
+name: Store pictures
+on:
+  push:
+    branches: ["claude/happy-wozniak-2toy5s"]
+    paths: [".github/store-shots/**", ".github/workflows/store-shots.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: store-shots
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: 8.14.4, cache-read-only: true }
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Build the app for the emulator
+        # (a high version number, so it doesn't offer an update)
+        run: |
+          for i in 1 2 3; do GITHUB_RUN_NUMBER=99999 gradle :app:assemblePublicDebug -Pshots -Ptryout && break; { [ $i = 3 ] && exit 1; sleep 60; }; done
+          cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" app.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: shots-app, path: app.apk, retention-days: 3 }
+  shoot:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: phone, look: day, drive: thames }
+          - { kind: phone, look: night, drive: thames }
+          - { kind: unit, look: day, drive: thames }
+          - { kind: unit, look: night, drive: city }
+    steps:
+      - uses: actions/checkout@v5
+        with: { sparse-checkout: .github, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: shots-app }
+      - name: Start the emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-34;google_apis;x86_64"
+          yes | "$T/sdkmanager" --licenses > /dev/null || true
+          for i in 1 2 3; do "$T/sdkmanager" emulator platform-tools "$I" > /dev/null && break; sleep 20; done
+          echo no | "$T/avdmanager" create avd -n shots -k "$I" -d pixel_6 --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 6 -memory 6144 -partition-size 6000 -timezone Europe/London -prop persist.sys.locale=en-GB > emulator.log 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          for i in $(seq 90); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/platform-tools/adb" install -r app.apk || { tail -40 emulator.log; exit 1; }
+      - name: Take the pictures
+        run: python3 .github/store-shots/shoot.py ${{ matrix.kind }} ${{ matrix.look }} ${{ matrix.drive }} out
+      - name: Put them on the storage
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          N="${{ matrix.kind }}-${{ matrix.look }}"; ls out | tee "out/$N-list.txt"
+          aws s3 cp out "s3://${{ vars.R2_BUCKET }}/shots/${{ github.run_number }}/" --recursive --cache-control "max-age=60" --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" --only-show-errors
