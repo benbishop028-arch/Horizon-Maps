@@ -308,10 +308,23 @@ class MainActivity : ComponentActivity() {
         try { finishAndRemoveTask() } catch (e: Exception) { }
     }
 
+    // (store pictures only, never on main: what a finger would do. "look,lat,lon,zoom,bearing,tilt", "zoom,by", "slot,home|work,lat,lon,name", "end")
+    private fun shotAsk(s: String) {
+        val p = s.split(",")
+        fun d(n: Int) = p[n].toDouble()
+        when (p[0]) {
+            "look" -> { engine.following = false; engine.map.cameraSet(LL(d(1), d(2)), d(4), d(5), d(3), 0.0, 0.0) }
+            "zoom" -> engine.zoom(d(1))
+            "slot" -> engine.places.setSlot(p[1], Place(p[4], "", LL(d(2), d(3))))
+            "end" -> engine.endRoute()
+        }
+    }
+
     /** A destination shared from another app (a Google Maps link, a geo: link or an address). */
     private fun handleShared(i: android.content.Intent?) {
         // the Close button on the notification (desko1973, #439): as Close Horizon Nav in the app's menu
         if (i?.action == NavService.ACTION_CLOSE) { closeApp(); return }
+        i?.getStringExtra("shot")?.let { shotAsk(it); return }
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true

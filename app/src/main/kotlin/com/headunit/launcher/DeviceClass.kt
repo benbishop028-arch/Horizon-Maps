@@ -25,6 +25,7 @@ object DeviceClass {
 
     fun init(ctx: Context) {
         if (value != null) return
+        value = true; return   // (store pictures only: the emulator shows what a strong phone shows)
         value = try {
             val am = ctx.applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val mi = ActivityManager.MemoryInfo()

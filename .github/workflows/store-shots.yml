@@ -32,15 +32,20 @@ jobs:
   shoot:
     needs: app
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - { kind: phone, look: day, drive: thames, gpu: swangle_indirect }
-          - { kind: phone, look: night, drive: thames, gpu: swangle_indirect }
-          - { kind: unit, look: day, drive: thames, gpu: swangle_indirect }
-          - { kind: unit, look: night, drive: city, gpu: swangle_indirect }
+          - { kind: phone, look: day, drive: city, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: city, gpu: swangle_indirect }
+          - { kind: phone, look: day, drive: looks, gpu: swangle_indirect }
+          - { kind: phone, look: night, drive: looks, gpu: swangle_indirect }
+          - { kind: unit, look: day, drive: city, gpu: swangle_indirect }
+          - { kind: unit, look: night, drive: thames, gpu: swangle_indirect }
+          - { kind: unit, look: day, drive: looks, gpu: swangle_indirect }
+          - { kind: unit, look: night, drive: looks, gpu: swangle_indirect }
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: .github, persist-credentials: false }
@@ -73,5 +78,5 @@ jobs:
           AWS_DEFAULT_REGION: auto
         run: |
           [ -d out ] || exit 0
-          N="${{ matrix.kind }}-${{ matrix.look }}"; ls out | tee "out/$N-list.txt"
+          N="${{ matrix.kind }}-${{ matrix.look }}-${{ matrix.drive }}"; ls out | tee "out/$N-list.txt"
           aws s3 cp out "s3://${{ vars.R2_BUCKET }}/shots/${{ github.run_number }}/" --recursive --cache-control "max-age=60" --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" --only-show-errors
