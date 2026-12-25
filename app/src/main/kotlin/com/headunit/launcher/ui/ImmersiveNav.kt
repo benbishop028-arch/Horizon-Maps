@@ -155,7 +155,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -330,7 +329,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         }
     }
     val typingLocked by remember { derivedStateOf { (engine.fix?.speed ?: 0.0) > 3.0 && engine.prefs.b(PreferenceKeys.DRIVELOCK, false) } }
-    val focus = remember { FocusRequester() }
+    val focus = remember { SearchGate() }
     // the search field has the keyboard: if it loses it just as results arrive while you're still typing, it's given back (#442)
     var searchFocused by remember { mutableStateOf(false) }
     var focusLostAt by remember { mutableStateOf(0L) }
@@ -341,7 +340,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     var searchIn by remember { mutableStateOf(false) }
     LaunchedEffect(engine.results) {
         if (engine.results.isNotEmpty() && q.isNotEmpty() && !searchFocused && !searchLeft && !typingLocked && android.os.SystemClock.uptimeMillis() - focusLostAt < 1200L)
-            try { focus.requestFocus() } catch (_: Exception) { }
+            focus.enter()
     }
     LaunchedEffect(q) {
         if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); engine.search(q, typed = true) } else if (q.isEmpty()) engine.results = emptyList()
@@ -513,7 +512,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // out of the search bar, back to the main screen: the back arrow in the bar, the Back button, a touch on the map with nothing
         // typed, or the keyboard closed (anything typed and its results stay then, so a long list can be read; Back clears them)
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-        val leaveSearch = { searchLeft = true; searchIn = false; focusManager.clearFocus(); if (q.isEmpty()) searchOpen = false }
+        val leaveSearch = { searchLeft = true; searchIn = false; focus.asked = false; focusManager.clearFocus(); if (q.isEmpty()) searchOpen = false }
         val exitSearch: () -> Unit = { q = ""; engine.results = emptyList(); leaveSearch() }
         BackHandler(enabled = searchIn || q.isNotEmpty() && engine.results.isNotEmpty()) { exitSearch() }
         val imeNow = WindowInsets.ime; val imeDens = LocalDensity.current
@@ -548,7 +547,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         }
         LaunchedEffect(searchOpen, searchBusy) { if (searchOpen && !searchBusy) { delay(20_000); searchOpen = false } }
         LaunchedEffect(routing) { if (routing) { searchOpen = false; engine.homeTucked = false } }
-        LaunchedEffect(searchOpen) { if (searchOpen && !typingLocked) { delay(350); try { focus.requestFocus() } catch (_: Exception) {} } }
+        LaunchedEffect(searchOpen) { if (searchOpen && !typingLocked) { delay(350); focus.enter() } }
         // a phone held upright, on a route: the turn card takes the whole width and the map buttons go under it, instead of being
         // squeezed in beside it (the cards that come and go under the turn card still leave room for the buttons)
         var turnBottomPx by remember { mutableStateOf(0f) }
@@ -622,7 +621,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                         // your places (Home, Work...) always stay under the search bar; while you drive with no route, the suggestion and
                         // resume cards stay too and the rest folds away
                         val cruising = engine.cruising
-                        ImmChips(engine, slim = !narrow) { try { focus.requestFocus() } catch (_: Exception) {} }
+                        ImmChips(engine, slim = !narrow) { focus.enter() }
                         if (slimLand) {
                             // A short landscape screen (a phone held sideways): Home, Work and your places, then the two most important notices
                             // and a line saying how many more there are; the recent places are behind "Recent places". Tapping either opens
@@ -1149,7 +1148,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // (the cards across the top and bottom stay a comfortable width on a wide upright screen, a tablet or an opened-out foldable)
             val mediaIn = engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing()
             val offline = { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }
-            val toSearch: () -> Unit = { try { focus.requestFocus() } catch (_: Exception) { } }
+            val toSearch: () -> Unit = { focus.enter() }
             if (c.dock && routing) Box((if (narrow) Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth() else Modifier.align(tripAlign))
                 .onSizeChanged { tripPx = it.height; tripWPx = it.width }.onGloballyPositioned { report(1, it.boundsInParent()) }.padding(if (narrow) 0.dp else 16.dp)) {
                 if (narrow) DockTrip(engine, portrait = true, roomy = false, open = tripOpen, setOpen = { tripOpen = it }, media = mediaIn, tiles = dockTiles)
@@ -1187,7 +1186,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     // (the sheet has the navigation bar's room itself; without it, and with no keyboard, the bar keeps clear of it)
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).then(if (sheetBelow || imeUp) Modifier else Modifier.navigationBarsPadding())) { searchBar() }
                     if (sheetBelow) HomeSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH,
-                        { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { try { focus.requestFocus() } catch (_: Exception) { } }
+                        { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { focus.enter() }
                 }
             } else if (nearbySheet) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
@@ -1196,7 +1195,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
                 // (in the trip card's place: everything that keeps clear of the trip card, the speed, re-centre and your arrow, keeps
                 // clear of the sheet the same way)
-                HomeSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH, { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { try { focus.requestFocus() } catch (_: Exception) {} }
+                HomeSheet(engine, engine.prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing(), screenH, { engine.prefs.put("settingscat", 12); sheet = false; onSettings() }) { focus.enter() }
             } else
             Box(Modifier.align(tripAlign).then(if (narrow) Modifier.fillMaxWidth().sides(end = 16.dp) else Modifier).onSizeChanged { tripPx = it.height; tripWPx = it.width }
                 .onGloballyPositioned { report(1, it.boundsInParent()) }) {
@@ -1305,7 +1304,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     val cv = ((boxH - it.boundsInParent().top + with(dens) { (26.dp * roadK).toPx() }) / boxH).toDouble().coerceIn(0.0, 0.5)
                     if (kotlin.math.abs(cv - engine.idleBottomCover) > 0.005) engine.idleBottomCover = cv
                 }
-            }.padding(16.dp).widthIn(max = screenW * 0.9f)) { PlaceChips(engine, landColW) { try { focus.requestFocus() } catch (_: Exception) {} } }
+            }.padding(16.dp).widthIn(max = screenW * 0.9f)) { PlaceChips(engine, landColW) { focus.enter() } }
         }
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
@@ -2836,7 +2835,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
 }
 
 @Composable
-private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: FocusRequester, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {},
+private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: SearchGate, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {},
     typing: Boolean = false, onEnter: () -> Unit = {}, onExit: () -> Unit = {},
     foldOpen: Boolean? = null, onFold: (() -> Unit)? = null,
     /** Horizon: a bar of its own colour inside a card: 1 the card at the top (with the weather in it), 2 the bottom one. */
@@ -2848,7 +2847,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
     val taps = remember { MutableInteractionSource() }
     val entered by androidx.compose.runtime.rememberUpdatedState(onEnter)
     LaunchedEffect(taps) { taps.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Release) entered() } }
-    Box(Modifier.fillMaxWidth().height(60.dp).then(if (dock == 0) Modifier.panel(10.dp, shape, c.surface) else Modifier.clip(shape))
+    Box(Modifier.fillMaxWidth().height(60.dp).opensSearch(focus).then(if (dock == 0) Modifier.panel(10.dp, shape, c.surface) else Modifier.clip(shape))
         // (see-through cards: a light wash shows the bar, with only a hint of an edge)
         .then(if (dock != 0 && c.surface.alpha < 0.98f) Modifier.border(0.75.dp, c.line.copy(alpha = c.line.alpha * 0.35f), shape) else Modifier)) {
         TextField(
@@ -2892,7 +2891,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
                 focusedPlaceholderColor = c.sub, unfocusedPlaceholderColor = c.sub, disabledPlaceholderColor = c.sub,
                 cursorColor = c.accent,
             ),
-            modifier = Modifier.fillMaxSize().focusRequester(focus).onFocusChanged { if (it.isFocused) engine.homeTucked = false; onFocus(it.isFocused) },
+            modifier = Modifier.fillMaxSize().onlyWhenAsked(focus).focusRequester(focus.focus).onFocusChanged { if (it.isFocused) engine.homeTucked = false; onFocus(it.isFocused) },
         )
     }
 } }
