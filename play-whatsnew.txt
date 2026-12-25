@@ -1,0 +1,8 @@
+• A new 3D map, with over 3,000 landmarks
+• A new look with more of the map showing. The old one is in Settings: App theme
+• The route line moves into your lane before a turn and glows green
+• Better search with no signal
+• Speed cameras worldwide, and closures and roadworks in more countries
+• Satellite view with no key
+• Smoother, and easier to read on Android Auto
+Routes need a key or a downloaded area. Update areas you already have to get the new search.

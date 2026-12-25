@@ -23,7 +23,7 @@ on:
       send_to_play:
         description: "Send the Play version to Google Play (needs the Play access key in Secrets)"
         type: choice
-        options: ["closed testing", "internal testing", "not this time"]
+        options: ["closed testing", "open testing", "internal testing", "not this time"]
         default: "closed testing"
 
 permissions:
@@ -441,6 +441,12 @@ jobs:
               l = re.sub(r"^#+\s*", "", l).replace("**", "").strip()
               if l.startswith("- "): l = "• " + l[2:]
               if l: lines.append(l)
+          # (or play-whatsnew.txt, written for one release: it's left out again 30 days after it was last changed)
+          import subprocess, time
+          own = os.path.join(os.environ["GITHUB_WORKSPACE"], "play-whatsnew.txt")
+          if os.path.isfile(own):
+              at = subprocess.run(["git", "log", "-1", "--format=%ct", "--", own], cwd=os.environ["GITHUB_WORKSPACE"], capture_output=True, text=True).stdout.strip()
+              if at and time.time() - int(at) < 30 * 86400: lines = [l.strip() for l in open(own, encoding="utf-8") if l.strip()]
           out = ("\n".join(lines) or "Fixes and improvements.").replace("Horizon Nav", "Horizon Maps")
           if len(out) > 500: out = out[:497].rsplit(" ", 1)[0] + "…"
           open(sys.argv[1], "w", encoding="utf-8").write(out)
@@ -464,6 +470,7 @@ jobs:
 
       # (Play only accepts uploads like this once the app's first version has been uploaded by hand in Play Console. Until then
       # this step fails without failing the build.)
+      # open testing is Play's "beta" track (anyone can join; Google opens it once the app has production access);
       # closed testing is Play's "alpha" track (the one the testers group is on); internal testing is for you alone
       # The Play access key, tidied into a file the upload can read: when the key is pasted into Secrets, its private key's line
       # breaks can arrive as real line breaks instead of \n, which isn't valid JSON ("Bad control character"). Read loosely and
@@ -516,7 +523,7 @@ jobs:
           serviceAccountJson: ${{ runner.temp }}/play-key.json
           packageName: com.headunit.nav.play
           releaseFiles: ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/playRelease/HorizonNav-play.aab
-          track: ${{ inputs.send_to_play == 'internal testing' && 'internal' || 'alpha' }}
+          track: ${{ inputs.send_to_play == 'internal testing' && 'internal' || inputs.send_to_play == 'open testing' && 'beta' || 'alpha' }}
           status: completed
           whatsNewDirectory: ${{ runner.temp }}/play-whatsnew
 
@@ -532,7 +539,7 @@ jobs:
           serviceAccountJson: ${{ runner.temp }}/play-key.json
           packageName: com.headunit.nav.play
           releaseFiles: ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/playRelease/HorizonNav-play.aab
-          track: ${{ inputs.send_to_play == 'internal testing' && 'internal' || 'alpha' }}
+          track: ${{ inputs.send_to_play == 'internal testing' && 'internal' || inputs.send_to_play == 'open testing' && 'beta' || 'alpha' }}
           status: draft
           whatsNewDirectory: ${{ runner.temp }}/play-whatsnew
 
