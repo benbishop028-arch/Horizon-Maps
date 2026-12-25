@@ -5,7 +5,7 @@ internal object I18nBeacons3d {
     private const val TITLE = "3D Belisha beacons"
     private const val SUB = "Off shows the flat beacon pictures instead"
 
-    private val t: Map<String, Pair<String, String>> = mapOf(
+    private val t: Map<String, Pair<String, String>> get() = mapOf(
         "nl" to ("3D-knipperbollen" to "Uit toont in plaats daarvan de platte afbeeldingen"),
         "de" to ("3D-Blinkleuchten" to "Aus zeigt stattdessen die flachen Bilder"),
         "fr" to ("Feux clignotants en 3D" to "Désactivé, les images plates s'affichent à la place"),

@@ -20,11 +20,49 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 12. **Map options on Android Auto.** Layers such as traffic and satellite, and reports. Android Auto only allows a few buttons of its own, so this needs a different approach there.
 13. **Android Auto voice search.** Pressing Android Auto's own mic and asking for a place says "Sorry, I didn't understand". "Navigate to …" with the app named may already work. Needs testing.
 
+## After the move to MapLibre (come back to these)
+
+- **Routes and search without a TomTom key.** Online routes need the user's own free TomTom key (or Plus). Without one, people get offline routes in downloaded areas, and search through Photon, Nominatim and postcodes.io. Our own online search and routes would replace this: see the plan just below this list.
+
+- **Traffic data plan** (live traffic without TomTom). The idea: our own server collects open traffic data and the app only talks to our server, so no keys go in the app and it can work in the Play version. **The steps, in order, are in [TRAFFIC_PLAN.md](TRAFFIC_PLAN.md).** The eight parts behind it:
+  - **Buses as traffic sensors.** England's Bus Open Data Service shares live bus positions (about every 10 seconds, free, needs an account). Speeds between stops, compared with what's normal for that stretch and time, show jams on town roads. Leave out bus lanes and time at stops. Start with a small test for one city (Southampton suggested), run apart from the app for a week or two and checked against the real roads. The account's key goes in GitHub or Cloudflare secrets, never in the app.
+  - **Buses in other countries.** The same trick with live bus positions elsewhere, found through the Mobility Database (a public list of transport feeds from over 99 countries; only some have live positions). Do this after the English test works. Check each feed's licence and how often it updates before using it.
+  - **Coaches as motorway sensors.** The same trick as the buses, for motorways: National Express, FlixBus and others run on them all day. Coaches are limited to about 62 mph, so only speeds well below that count as slow traffic. Check first that their live positions really are in the Bus Open Data Service (one site says so; the official pages only list coach timetables).
+  - **Motorway signs.** The live text on England's motorway and main A road signs ("Queue ahead", "J8 25 mins"), from National Highways, about every 3 minutes, free with an account. If the minutes are in it, they give a real speed for that stretch. Check that first.
+  - **Lowered motorway speed limits.** Smart motorways drop to 50 or 40 when traffic builds up, so a lowered limit with no roadworks suggests a queue. Same National Highways account, every 5 minutes, but can run about 20 minutes behind. Most useful when it agrees with the coaches or the signs.
+  - **Official road feeds.** National Highways (England: closures, temporary speed limits and motorway signs, no live speeds found), the Netherlands (NDW, real speeds), France and others; Spain's incidents are already in the app. The report server has a place for these (`SOURCES` and `FEEDS`). Check each feed's licence first.
+  - **"Usual traffic" on motorways and main A roads (England).** National Highways' WebTRIS service publishes average speeds from its road sensors, every 15 minutes going back years, with no key. Turn it into a small file of how fast each stretch usually is by day and hour, built now and then like the search files, so it works offline too. It shows typical traffic, not today's. Try the M27 first. Check the licence (listed only as "open").
+  - **Roadworks (England).** The government's Street Manager service says when roadworks and street works start and stop (free, Open Government Licence, needs registering). It sends updates to a server, so the report server would receive them and the app would show them and warn on the route.
+  - **Next step:** a one-day test, separate from the app (Actions > Traffic test: quick check first, then a full normal weekday; then Actions > Traffic map draws it with a time slider): collect buses and coaches around Southampton, the M27 and M3, plus the motorway signs and lowered limits, to see what is really there and how often it updates. The two free accounts' keys (Bus Open Data and National Highways) are in GitHub secrets.
+  - Later idea: **official diversions.** National Highways' Diversion Routes data lists the agreed diversions for closed motorways and main A roads. Together with its closures, the app could show the official diversion. Same free account; check the licence and what is in it first.
+  - Later idea: **official speed limits on motorways and main A roads.** National Highways' Road Limits & Features data could check or correct the limits the app already has. Same free account; check the licence and what is in it first.
+  - Later, maybe: anonymous speeds from Horizon drivers who agree to it (needs privacy policy and Play form changes), and an "Open in Waze" button. Also check TomTom's terms on the key server sharing one saved incident answer between several users.
+
+- **Speed bumps and average speed checks with no route.** Today both are only warned about on a route, as they are found along it. Without one, the app would look
+- **3D buildings still missing in some countries.** Measured on 25 December 2026 in 3,236 random villages and towns: buildings stand along 71% of the streets (40% from OpenStreetMap alone; it never reaches 100%, and scattered villages, as in Lithuania, score low with nothing missing). Emptiest: Oman, Morocco, North and South Korea, Papua New Guinea, Saudi Arabia, Mongolia, the Emirates, parts of Iraq, Iran and Central Asia. Microsoft's own newest files have nothing more there. GlobalBuildingAtlas does, but is non-commercial, so not for Plus. South Korea has a national set (data.go.kr 15029175): check its licence and whether it can be downloaded without a Korean login. A country with an open map of its own is added under COUNTRIES in .github/scripts/buildings/buildings.py.
+  them up around you and match them to the road you're on, as it does for speed cameras. For average speed checks that means knowing which way you'll go, so the
+  end of the check may only be known once you reach it. Do it after the Christmas release, and keep the lookups light for slow head units.
+
+- **What Horizon Plus gives.** **The plan, and which weather and satellite services a paid app may use, are in [PLUS_PLAN.md](PLUS_PLAN.md).** The split between free and Plus was agreed on 24 December 2026: no TomTom in the Play version; the GitHub version keeps its box for your own API key.
+- **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
+  - Update the privacy policy: the app now fetches map data from OpenFreeMap and satellite photos from EOX, and no longer contacts Mapbox.
+    Wording ready in PRIVACY.md: OpenFreeMap (map tiles, fonts and symbols; gets the area of the map you look at and your IP address), EOX (free satellite photos when no TomTom key is set; gets the area of satellite photo and your IP address), TomTom (routes, traffic, search and satellite photos). Key server: done. The MapLibre app no longer gets a Mapbox token, and the free version no longer contacts the key server; the policy wording in PRIVACY.md is updated to match. Later, once nearly everyone has the MapLibre version, remove the Mapbox secrets from the key server (see "Retiring Mapbox" in server/README.md).
+  - Update Play Console's Data safety form to match (add OpenFreeMap and EOX, remove Mapbox).
+  - Check the store listing and screenshots for any mention of Mapbox.
+
+### Plan: search and routes with no key and no download
+
+**The steps, in order, are in [SEARCH_ROUTES_PLAN.md](SEARCH_ROUTES_PLAN.md).** In short: search from small files of our own that the app
+fetches as needed, and routes from a small server of our own running the same engine as offline routes. The earlier idea of fetching
+"route pieces" to the phone was measured at 60 to 150 MB a trip, so it was dropped.
+
+**Later:** a smaller "routes and search only" area download, without the map, a fraction of the full area's size.
+
 ## Can't be fixed in the app
 
 - **The app not showing up in Android Auto on some phones**, especially GrapheneOS and LineageOS, or without installing through AAEnabler. Android Auto only lists unofficial apps under certain conditions; the app shows a note about AAEnabler.
-- **Some speed limits are wrong.** They come from the map data (OpenStreetMap / Mapbox). Wrong limits can be corrected on openstreetmap.org.
-- **Waze-style live police alerts.** These need lots of users reporting nearby. The app's own reports (police, crash, hazard) only show on your own map.
+- **Some speed limits are wrong.** They come from the map data (OpenStreetMap). Wrong limits can be corrected on openstreetmap.org.
+- **Live police alerts from other drivers.** Reports are now shared between Horizon drivers, but they're only as good as the number of people reporting nearby, so expect gaps until more drivers use it.
 
 ## Done (from these requests)
 

@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nWalkAnywhere {
     private val en: List<String> = listOf("Walk", "Finding a walking route…", "No walking route found")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Lopen", "Looproute zoeken…", "Geen looproute gevonden"), "de" to listOf("Zu Fuß", "Fußweg wird gesucht…", "Kein Fußweg gefunden"), "fr" to listOf("À pied", "Recherche d'un itinéraire à pied…", "Aucun itinéraire à pied trouvé"),
         "es" to listOf("A pie", "Buscando una ruta a pie…", "No se encontró una ruta a pie"), "esar" to listOf("A pie", "Buscando una ruta a pie…", "No se encontró una ruta a pie"), "esmx" to listOf("A pie", "Buscando una ruta a pie…", "No se encontró una ruta a pie"),
         "it" to listOf("A piedi", "Ricerca di un percorso a piedi…", "Nessun percorso a piedi trovato"), "pt" to listOf("A pé", "A procurar um percurso a pé…", "Nenhum percurso a pé encontrado"), "ptbr" to listOf("A pé", "Procurando uma rota a pé…", "Nenhuma rota a pé encontrada"),

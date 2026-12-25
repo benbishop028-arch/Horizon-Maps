@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nRecentPlaces {
     private val keys = listOf("Recent places")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Recente plaatsen"),
         "de" to listOf("Zuletzt besucht"),
         "fr" to listOf("Lieux récents"),

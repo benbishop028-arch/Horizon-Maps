@@ -10,7 +10,7 @@ internal object I18nSpeedBg {
         "Keeps the speed alert going while another app is in front, even with no route. Uses more battery and shows a notification"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Snelheidswaarschuwing op de achtergrond", "Houdt de snelheidswaarschuwing actief terwijl een andere app voorop staat, ook zonder route. Gebruikt meer batterij en toont een melding"),
         "de" to listOf("Tempowarnung im Hintergrund", "Hält die Tempowarnung aktiv, während eine andere App vorne ist, auch ohne Route. Verbraucht mehr Akku und zeigt eine Benachrichtigung"),
         "fr" to listOf("Alerte de vitesse en arrière-plan", "Garde l'alerte de vitesse active quand une autre appli est au premier plan, même sans itinéraire. Consomme plus de batterie et affiche une notification"),

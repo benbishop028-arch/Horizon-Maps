@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A traffic cone, for the Roadworks report on Android Auto. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10.6,3h2.8l1.1,4h-5zM9.1,9h5.8l1.1,4H8zM7.5,15h9l1.1,4H6.4zM3,20h18v2H3z" />
+</vector>

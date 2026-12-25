@@ -10,7 +10,7 @@ internal object I18nKeepOn {
         "On a phone the screen stays on only while you navigate. Turn this on to keep it on while you just watch the map and traffic. Uses more battery"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Scherm aan houden zonder route", "Op een telefoon blijft het scherm alleen aan tijdens het navigeren. Zet dit aan om het aan te houden terwijl je alleen de kaart en het verkeer bekijkt. Gebruikt meer batterij"),
         "de" to listOf("Bildschirm ohne Route anlassen", "Auf einem Handy bleibt der Bildschirm nur während der Navigation an. Aktiviere dies, damit er auch beim reinen Ansehen von Karte und Verkehr an bleibt. Verbraucht mehr Akku"),
         "fr" to listOf("Garder l'écran allumé sans itinéraire", "Sur un téléphone, l'écran ne reste allumé que pendant la navigation. Activez cette option pour le garder allumé quand vous regardez juste la carte et le trafic. Consomme plus de batterie"),

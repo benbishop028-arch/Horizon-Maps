@@ -10,7 +10,7 @@ internal object I18nCamWarn {
         "Motorway services", "Arrive {0}"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Alleen scherm", "Flitspaal-pop-up", "De melding op het scherm als je er een nadert. Het flitspaalsymbool op de kaart blijft hoe dan ook zichtbaar", "Snelwegservicestations", "Aankomst {0}"),
         "de" to listOf("Nur Bildschirm", "Blitzer-Einblendung", "Die Einblendung auf dem Bildschirm, wenn du dich einem näherst. Das Blitzersymbol auf der Karte bleibt so oder so sichtbar", "Autobahnraststätten", "Ankunft {0}"),
         "fr" to listOf("Écran seulement", "Fenêtre radar", "Le bandeau à l'écran quand vous en approchez un. L'icône du radar sur la carte reste affichée dans tous les cas", "Aires de service d'autoroute", "Arrivée {0}"),

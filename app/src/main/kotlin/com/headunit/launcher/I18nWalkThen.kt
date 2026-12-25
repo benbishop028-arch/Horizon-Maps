@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nWalkThen {
     private const val EN = "Then {0} in {1}"
 
-    private val t: Map<String, String> = mapOf(
+    private val t: Map<String, String> get() = mapOf(
         "nl" to "Dan {0} over {1}", "de" to "Dann {0} in {1}", "fr" to "Puis {0} dans {1}", "es" to "Luego {0} en {1}",
         "esar" to "Luego {0} en {1}", "esmx" to "Luego {0} en {1}", "it" to "Poi {0} tra {1}", "pt" to "Depois {0} em {1}",
         "ptbr" to "Depois {0} em {1}", "pl" to "Potem {0} za {1}", "th" to "จากนั้น {0} ในอีก {1}", "ja" to "その後 {0} まで {1}",

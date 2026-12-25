@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The quiet note in bad weather, and the Classic look's plain warning title. */
+internal object I18nAdvice {
+    private val en = listOf("Fog", "Heavy rain", "Thunderstorms", "Freezing rain", "Snow", "{0} · take it steady, limit {1}", "Alert")
+    private val t = mapOf(
+        "nl" to listOf("Mist", "Zware regen", "Onweer", "IJzel", "Sneeuw", "{0} · rij rustig, limiet {1}", "Waarschuwing"),
+        "de" to listOf("Nebel", "Starkregen", "Gewitter", "Gefrierender Regen", "Schnee", "{0} · vorsichtig fahren, Limit {1}", "Warnung"),
+        "fr" to listOf("Brouillard", "Forte pluie", "Orages", "Pluie verglaçante", "Neige", "{0} · roulez prudemment, limite {1}", "Alerte"),
+        "es" to listOf("Niebla", "Lluvia intensa", "Tormentas", "Lluvia helada", "Nieve", "{0} · conduce con calma, límite {1}", "Aviso"),
+        "esar" to listOf("Niebla", "Lluvia intensa", "Tormentas", "Lluvia helada", "Nieve", "{0} · manejá con calma, límite {1}", "Aviso"),
+        "esmx" to listOf("Neblina", "Lluvia intensa", "Tormentas", "Lluvia helada", "Nieve", "{0} · maneja con calma, límite {1}", "Aviso"),
+        "it" to listOf("Nebbia", "Pioggia forte", "Temporali", "Pioggia gelata", "Neve", "{0} · guida con prudenza, limite {1}", "Avviso"),
+        "pt" to listOf("Nevoeiro", "Chuva forte", "Trovoada", "Chuva gelada", "Neve", "{0} · conduza com calma, limite {1}", "Aviso"),
+        "ptbr" to listOf("Neblina", "Chuva forte", "Tempestades", "Chuva congelante", "Neve", "{0} · dirija com calma, limite {1}", "Aviso"),
+        "pl" to listOf("Mgła", "Ulewny deszcz", "Burze", "Marznący deszcz", "Śnieg", "{0} · jedź ostrożnie, limit {1}", "Uwaga"),
+        "th" to listOf("หมอก", "ฝนตกหนัก", "พายุฝนฟ้าคะนอง", "ฝนเยือกแข็ง", "หิมะ", "{0} · ขับช้าๆ จำกัดความเร็ว {1}", "คำเตือน"),
+        "ja" to listOf("霧", "大雨", "雷雨", "着氷性の雨", "雪", "{0} · 慎重に運転、制限速度 {1}", "警告"),
+        "id" to listOf("Kabut", "Hujan lebat", "Badai petir", "Hujan beku", "Salju", "{0} · berkendara pelan, batas {1}", "Peringatan"),
+        "bg" to listOf("Мъгла", "Силен дъжд", "Гръмотевични бури", "Леден дъжд", "Сняг", "{0} · карайте внимателно, ограничение {1}", "Внимание"),
+        "sl" to listOf("Megla", "Močan dež", "Nevihte", "Žled", "Sneg", "{0} · vozite previdno, omejitev {1}", "Opozorilo"),
+        "ro" to listOf("Ceață", "Ploaie puternică", "Furtuni", "Ploaie înghețată", "Zăpadă", "{0} · condu cu grijă, limita {1}", "Atenție"),
+        "eu" to listOf("Lainoa", "Euri zaparrada", "Ekaitzak", "Euri izoztua", "Elurra", "{0} · gidatu lasai, muga {1}", "Abisua"),
+        "zh" to listOf("霧", "大雨", "雷雨", "凍雨", "雪", "{0} · 請小心慢行，速限 {1}", "警示"),
+        "zhhk" to listOf("霧", "大雨", "雷暴", "凍雨", "雪", "{0} · 請小心慢駛，限速 {1}", "警示"),
+        "zhs" to listOf("雾", "大雨", "雷雨", "冻雨", "雪", "{0} · 请小心慢行，限速 {1}", "警告"),
+        "el" to listOf("Ομίχλη", "Ισχυρή βροχή", "Καταιγίδες", "Παγωμένη βροχή", "Χιόνι", "{0} · οδηγήστε προσεκτικά, όριο {1}", "Προσοχή"),
+        "cs" to listOf("Mlha", "Silný déšť", "Bouřky", "Mrznoucí déšť", "Sníh", "{0} · jeďte opatrně, limit {1}", "Upozornění"),
+        "fi" to listOf("Sumua", "Rankkasadetta", "Ukkosta", "Jäätävää sadetta", "Lumisadetta", "{0} · aja rauhallisesti, rajoitus {1}", "Varoitus"),
+        "sk" to listOf("Hmla", "Silný dážď", "Búrky", "Mrznúci dážď", "Sneh", "{0} · jazdite opatrne, limit {1}", "Upozornenie"),
+        "da" to listOf("Tåge", "Kraftig regn", "Tordenvejr", "Isslag", "Sne", "{0} · kør forsigtigt, grænse {1}", "Advarsel"),
+        "hr" to listOf("Magla", "Jaka kiša", "Grmljavina", "Ledena kiša", "Snijeg", "{0} · vozite oprezno, ograničenje {1}", "Upozorenje"),
+        "bs" to listOf("Magla", "Jaka kiša", "Grmljavina", "Ledena kiša", "Snijeg", "{0} · vozite oprezno, ograničenje {1}", "Upozorenje"),
+        "sr" to listOf("Magla", "Jaka kiša", "Grmljavina", "Ledena kiša", "Sneg", "{0} · vozite oprezno, ograničenje {1}", "Upozorenje"),
+        "ms" to listOf("Kabus", "Hujan lebat", "Ribut petir", "Hujan beku", "Salji", "{0} · pandu berhati-hati, had {1}", "Amaran"),
+        "hu" to listOf("Köd", "Erős eső", "Zivatarok", "Ónos eső", "Havazás", "{0} · vezess óvatosan, korlát {1}", "Figyelem"),
+        "tr" to listOf("Sis", "Şiddetli yağmur", "Gök gürültülü fırtına", "Dondurucu yağmur", "Kar", "{0} · dikkatli sürün, sınır {1}", "Uyarı"),
+        "ar" to listOf("ضباب", "أمطار غزيرة", "عواصف رعدية", "أمطار متجمدة", "ثلوج", "{0} · قُد بهدوء، الحد {1}", "تنبيه"),
+        "he" to listOf("ערפל", "גשם כבד", "סופות רעמים", "גשם קופא", "שלג", "{0} · סעו בזהירות, מגבלה {1}", "התראה"),
+        "ur" to listOf("دھند", "تیز بارش", "گرج چمک کے ساتھ طوفان", "جمنے والی بارش", "برف باری", "{0} · احتیاط سے چلائیں، حد {1}", "انتباہ"),
+        "sv" to listOf("Dimma", "Kraftigt regn", "Åskväder", "Underkylt regn", "Snö", "{0} · kör lugnt, gräns {1}", "Varning"),
+        "kn" to listOf("ಮಂಜು", "ಭಾರೀ ಮಳೆ", "ಗುಡುಗು ಸಹಿತ ಮಳೆ", "ಹೆಪ್ಪುಗಟ್ಟುವ ಮಳೆ", "ಹಿಮ", "{0} · ನಿಧಾನವಾಗಿ ಚಲಿಸಿ, ಮಿತಿ {1}", "ಎಚ್ಚರಿಕೆ"),
+        "mr" to listOf("धुके", "मुसळधार पाऊस", "गडगडाटी वादळ", "गोठणारा पाऊस", "बर्फ", "{0} · सावकाश चालवा, मर्यादा {1}", "सूचना"),
+        "nb" to listOf("Tåke", "Kraftig regn", "Tordenvær", "Underkjølt regn", "Snø", "{0} · kjør rolig, grense {1}", "Varsel"),
+        "ru" to listOf("Туман", "Сильный дождь", "Грозы", "Ледяной дождь", "Снег", "{0} · ведите осторожно, ограничение {1}", "Внимание"),
+        "uk" to listOf("Туман", "Сильний дощ", "Грози", "Крижаний дощ", "Сніг", "{0} · їдьте обережно, обмеження {1}", "Увага"),
+        "vi" to listOf("Sương mù", "Mưa lớn", "Giông bão", "Mưa băng", "Tuyết", "{0} · lái chậm lại, giới hạn {1}", "Cảnh báo"),
+        "ml" to listOf("മൂടൽമഞ്ഞ്", "കനത്ത മഴ", "ഇടിമിന്നലോടു കൂടിയ മഴ", "തണുത്തുറയുന്ന മഴ", "മഞ്ഞ്", "{0} · ശ്രദ്ധിച്ച് ഓടിക്കുക, പരിധി {1}", "മുന്നറിയിപ്പ്"),
+        "ta" to listOf("மூடுபனி", "கனமழை", "இடியுடன் கூடிய மழை", "உறைபனி மழை", "பனி", "{0} · நிதானமாக ஓட்டுங்கள், வரம்பு {1}", "எச்சரிக்கை"),
+        "te" to listOf("పొగమంచు", "భారీ వర్షం", "ఉరుములతో కూడిన వర్షం", "గడ్డకట్టే వర్షం", "మంచు", "{0} · నెమ్మదిగా నడపండి, పరిమితి {1}", "హెచ్చరిక"),
+        "ko" to listOf("안개", "폭우", "뇌우", "어는 비", "눈", "{0} · 천천히 운전하세요, 제한 {1}", "경고"),
+        "ca" to listOf("Boira", "Pluja intensa", "Tempestes", "Pluja gelada", "Neu", "{0} · condueix amb calma, límit {1}", "Avís"),
+        "mk" to listOf("Магла", "Силен дожд", "Грмотевици", "Леден дожд", "Снег", "{0} · возете внимателно, ограничување {1}", "Внимание"),
+        "sq" to listOf("Mjegull", "Shi i fortë", "Stuhi", "Shi i ngrirë", "Borë", "{0} · ngisni me kujdes, kufiri {1}", "Kujdes"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

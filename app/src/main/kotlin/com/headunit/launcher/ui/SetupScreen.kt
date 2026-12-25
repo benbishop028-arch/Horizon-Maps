@@ -63,18 +63,17 @@ import com.headunit.launcher.OfflineRouter
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.mapSource
-import com.headunit.launcher.setMapboxToken
 import com.headunit.launcher.setApiKey
 import kotlinx.coroutines.delay
 
 private class SetupStep(val title: String, val sub: String, val icon: ImageVector)
 
 private val setupSteps = listOf(
-    SetupStep("Bienvenue dans Horizon Nav", "Quelques étapes rapides et c'est parti", Icons.Rounded.Navigation),
-    SetupStep("Clés de carte", "Mapbox pour la carte et les itinéraires, TomTom pour la recherche", Icons.Rounded.VpnKey),
-    SetupStep("Domicile et travail", "Un seul appui depuis la carte pour y aller", Icons.Rounded.Home),
-    SetupStep("Pack hors ligne", "Itinéraires et recherche sans réseau", Icons.Rounded.CloudDownload),
-    SetupStep("Autorisations", "Votre position et la notification de guidage", Icons.Rounded.Shield),
+    SetupStep(L.t("Welcome to Horizon Nav"), L.t("A few quick steps and you're ready to drive"), Icons.Rounded.Navigation),
+    SetupStep(L.t("Your API key"), L.t("For routes, search, live traffic and satellite"), Icons.Rounded.VpnKey),
+    SetupStep(L.t("Home and work"), L.t("One tap to either from the map"), Icons.Rounded.Home),
+    SetupStep(L.t("Offline pack"), L.t("Routes and search with no signal"), Icons.Rounded.CloudDownload),
+    SetupStep(L.t("Permissions"), L.t("Your position and the guidance notification"), Icons.Rounded.Shield),
 )
 
 /** First-run setup: map key, home and work, the offline pack and permissions, one step at a time. Every step can be skipped. */
@@ -93,8 +92,8 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     fun finish() { engine.results = emptyList(); prefs.put(PreferenceKeys.SETUP_DONE, true); prefs.put(PreferenceKeys.FORCESETUP, false); onDone() }
     Box(Modifier.fillMaxSize().background(c.bg), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(24.dp).shadow(16.dp, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp))
-                .background(c.panel).border(1.dp, c.line, RoundedCornerShape(32.dp)).padding(28.dp),
+            Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(24.dp).shadow(16.dp, Look.PanelShape).clip(Look.PanelShape)
+                .background(c.panel).padding(28.dp),
         ) {
             // progress dots
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,11 +135,11 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (step > 0) SButton("Retour") { engine.results = emptyList(); step-- }
-                Box(Modifier.weight(1f))
-                if (step < last) SButton(if (step == 0) "Commencer" else "Suivant", primary = true) { engine.results = emptyList(); step++ }
-                else SButton("En route", primary = true) { finish() }
+            // (the one look: the way on as a big button across the bottom, Back under it in plain words)
+            Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (step < last) LookPrimaryButton(if (step == 0) L.t("Get started") else L.t("Next")) { engine.results = emptyList(); step++ }
+                else LookPrimaryButton(L.t("Start driving")) { finish() }
+                if (step > 0) LookTextButton(L.t("Back")) { engine.results = emptyList(); step-- }
             }
         }
     }
@@ -158,36 +157,23 @@ private fun SetupPoint(text: String) {
 @Composable
 private fun WelcomeStep() {
     val c = LocalVw.current
-    Text("Horizon Nav est faite pour la voiture : un guidage grand et clair sur la carte 3D de Mapbox, avec trafic en direct, limitations de vitesse et radars, et des itinéraires et une recherche qui marchent même sans réseau.", color = c.text, fontSize = 16.sp)
-    SetupPoint("Trafic en direct et itinéraires plus rapides en route")
-    SetupPoint("Guidage par voie, panneaux de direction et alertes de vitesse")
-    SetupPoint("Itinéraires et recherche hors ligne quand le réseau tombe")
-    Text("Tout peut être modifié plus tard dans Réglages.", color = c.sub, fontSize = 13.sp)
+    Text(L.t("Horizon Nav is built for the car: big, clear guidance on a free 3D map, with live traffic, UK speed limits and cameras, and routes and search that keep working with no signal."), color = c.text, fontSize = 16.sp)
+    SetupPoint(L.t("Live traffic and faster routes as you drive"))
+    SetupPoint(L.t("Lane guidance, junction signs and speed warnings"))
+    SetupPoint(L.t("Offline routes and search for when signal drops"))
+    Text(L.t("Everything here can be changed later in Settings."), color = c.sub, fontSize = 13.sp)
 }
 
 @Composable
 private fun KeyStep(prefs: Prefs, engine: NavEngine) {
     val c = LocalVw.current
-    Text("Horizon Nav utilise Mapbox pour la carte, le trafic en direct, la recherche et les itinéraires. Il faut votre propre jeton d'accès Mapbox gratuit : la carte tourne sur votre compte Mapbox (gratuit pour un usage personnel).", color = c.text, fontSize = 15.sp)
-    Text("1. Allez sur account.mapbox.com et créez un compte ou connectez-vous\n2. Ouvrez Tokens et copiez votre « Default public token » (il commence par pk.)\n3. Collez-le ici", color = c.sub, fontSize = 14.sp)
-    var k by remember { mutableStateOf(prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")) }
-    SField(k, { k = it; prefs.setMapboxToken(it) }, placeholder = "Jeton d'accès Mapbox (pk.…)", width = 560.dp, fill = true)
-    val t = k.trim()
-    when {
-        t.isEmpty() -> Text("Sans jeton la carte reste vide ; les itinéraires peuvent quand même venir du pack hors ligne.", color = c.sub, fontSize = 13.sp)
-        t.startsWith("sk.") -> Text("C'est un jeton secret : utilisez ici le jeton public (pk.).", color = Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        !com.headunit.launcher.MapboxRest.looksValid(t) -> Text("Ce jeton semble incomplet : c'est un long code qui commence par pk.", color = Warn, fontSize = 13.sp)
-        !com.headunit.launcher.MapboxRest.looksWhole(com.headunit.launcher.MapboxRest.clean(t)) -> Text("Une partie de ce jeton semble manquante ou mal saisie. Recopiez-le avec le bouton de copie sur account.mapbox.com › Tokens.", color = Warn, fontSize = 13.sp)
-        else -> SetupPoint("Jeton ajouté : la carte s'affichera à la fin de la configuration")
-    }
-    Spacer(Modifier.height(10.dp))
-    Text("Clé TomTom", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    Text("La recherche d'adresse utilise TomTom : c'est elle qui trouve le plus précisément numéros de rue, codes postaux et commerces. TomTom sert aussi de secours pour les itinéraires et le trafic. La clé est gratuite.", color = c.text, fontSize = 15.sp)
-    Text("1. Allez sur developer.tomtom.com et créez un compte ou connectez-vous\n2. Ouvrez votre Dashboard (Keys) et copiez votre clé API\n3. Collez-la ici", color = c.sub, fontSize = 14.sp)
+    // (the GitHub version: the map is free, so only the TomTom key)
+    Text(L.t("Horizon Nav's map is free and needs no key. For online routes, the most accurate address search, live traffic and sharp satellite photos, add your own API key."), color = c.text, fontSize = 15.sp)
+    Text(L.t("1. Go to developer.tomtom.com and sign up or log in\n2. Open your Dashboard (Keys) and copy your API key\n3. Paste it here"), color = c.sub, fontSize = 14.sp)
     var tk by remember { mutableStateOf(prefs.s(PreferenceKeys.API_KEY, "")) }
-    SField(tk, { tk = it; prefs.setApiKey(it) }, placeholder = "Clé API TomTom", width = 560.dp, fill = true)
-    if (tk.isBlank()) Text("Sans elle, la recherche utilise Mapbox et OpenStreetMap, qui ratent plus de numéros de rue. Vous pourrez l'ajouter plus tard dans Réglages › Clés et comptes.", color = c.sub, fontSize = 13.sp)
-    else SetupPoint("Clé TomTom ajoutée : la recherche utilise TomTom")
+    SField(tk, { tk = it; prefs.setApiKey(it) }, placeholder = L.t("API key"), width = 560.dp, fill = true)
+    if (tk.isBlank()) Text(L.t("Without it, routes come only from your downloaded offline pack, and search uses OpenStreetMap. You can add it later in Settings › Keys & accounts."), color = c.sub, fontSize = 13.sp)
+    else SetupPoint(L.t("API key added"))
 }
 
 /** Horizon Maps on Play: Plus (opens the subscribe screen) or the free OpenStreetMap version (a country pack, next steps). */
@@ -238,7 +224,7 @@ private fun HomeWorkStep(engine: NavEngine) {
                 ) {
                     Column {
                         Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

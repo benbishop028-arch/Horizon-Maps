@@ -9,7 +9,7 @@ internal object I18nCoolRunning {
         "For phones that get hot: 30 frames a second, a flatter map, no rain or lamp effects. Automatic turns it on when the phone reports it's getting hot"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Voor telefoons die heet worden: 30 beelden per seconde, een vlakkere kaart, geen regen- of lantaarneffecten. Automatisch zet het aan zodra de telefoon meldt dat hij warm wordt"),
         "de" to listOf("Für Handys, die heiß werden: 30 Bilder pro Sekunde, eine flachere Karte, keine Regen- oder Laterneneffekte. Automatisch schaltet es ein, sobald das Handy meldet, dass es warm wird"),
         "fr" to listOf("Pour les téléphones qui chauffent : 30 images par seconde, une carte plus à plat, sans effets de pluie ni de lampadaires. Automatique l'active quand le téléphone signale qu'il chauffe"),

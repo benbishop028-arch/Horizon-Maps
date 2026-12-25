@@ -199,4 +199,44 @@ class NavigationPolicyTest {
         // a demo drive arrives on its simulated position
         assertTrue(NavigationPolicy.mayDeclareArrival(isCar = false, carConnected = true, simulating = true, navStartMs = 5_000L, liveFixAtMs = 0L))
     }
+
+    @Test fun derivedSpeedFromTwoFixes() {
+        assertEquals(20.0, NavigationPolicy.derivedSpeedMps(20.0, 1.0)!!, 0.0001)
+        assertEquals(10.0, NavigationPolicy.derivedSpeedMps(20.0, 2.0)!!, 0.0001)
+        // GPS wander while parked counts as still
+        assertEquals(0.0, NavigationPolicy.derivedSpeedMps(2.0, 1.0)!!, 0.0001)
+        // too close together, too far apart, or an impossible jump: unknown
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(5.0, 0.1))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(50.0, 10.0))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(500.0, 1.0))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(Double.NaN, 1.0))
+    }
+
+    @Test fun fixSpeedUsesFixTimesAndFallsBackToArrival() {
+        val f = FixSpeed()
+        assertEquals(null, f.speedTo(51.0, -1.0, 1_000_000_000L, 1_000L))
+        f.note(51.0, -1.0, 1_000_000_000L, 1_000L)
+        // 20 m north, fixes 1 s apart though they arrived 2 s apart: the fix times win
+        val north = 51.0 + 20.0 / 111_195.0
+        assertEquals(20.0, f.speedTo(north, -1.0, 2_000_000_000L, 3_000L)!!, 0.05)
+        // no fix times: the arrival times are used
+        assertEquals(10.0, f.speedTo(north, -1.0, 0L, 3_000L)!!, 0.05)
+        // fix times that make no sense (gap under 0.3 s): the arrival times again
+        assertEquals(10.0, f.speedTo(north, -1.0, 1_100_000_000L, 3_000L)!!, 0.05)
+    }
+
+    @Test
+    fun roughPositionsInACarParkLeaveTheArrowAlone() {
+        fun rough(acc: Double, gps: Boolean = false, speed: Double = 3.0, lost: Long = 20_000, dist: Double = 120.0) = NavigationPolicy.tooRough(acc, gps, speed, lost, dist)
+        // driven in slowly: Wi-Fi good to 25 m is used, a phone mast's guess isn't, however long you're parked
+        assertFalse(rough(25.0)); assertTrue(rough(140.0)); assertTrue(rough(800.0)); assertTrue(rough(800.0, lost = 3_600_000)); assertTrue(rough(0.0))
+        // clearly somewhere else after a minute (a head unit whose GPS never came back): taken, so the arrow isn't left behind
+        assertFalse(rough(140.0, lost = 90_000, dist = 900.0)); assertTrue(rough(140.0, lost = 20_000, dist = 900.0))
+        // lost at speed: as before, up to 150 m
+        assertFalse(rough(140.0, speed = 25.0))
+        // the GPS's own: only the very rough ones, and one with no accuracy is trusted
+        assertFalse(rough(80.0, gps = true)); assertTrue(rough(180.0, gps = true)); assertFalse(rough(0.0, gps = true))
+        assertTrue(NavigationPolicy.clearsNoGps(0.0, true)); assertTrue(NavigationPolicy.clearsNoGps(20.0, false)); assertFalse(NavigationPolicy.clearsNoGps(60.0, false)); assertFalse(NavigationPolicy.clearsNoGps(0.0, false))
+        for (code in "nl de fr es esar esmx it pt ptbr pl th ja id bg sl ro eu zh zhhk zhs el cs fi sk da hr bs sr ms hu tr ar he ur sv kn mr nb ru uk vi ml ta te ko ca mk sq".split(" ")) assertEquals(code, 1, I18nNoGps.rows(code).size)
+    }
 }

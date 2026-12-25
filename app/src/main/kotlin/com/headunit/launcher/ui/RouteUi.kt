@@ -68,6 +68,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Search
@@ -98,7 +101,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,7 +114,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.headunit.launcher.Geo
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Place
-import com.headunit.launcher.setMapboxToken
+import com.headunit.launcher.setApiKey
 import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.min
@@ -148,11 +154,14 @@ private fun barColor(kind: String): Color = when (kind) {
  * average speed checks, stops and zones, and an arrow that moves along it as you drive (start on the left, destination on the right).
  */
 @Composable
-fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = false) {
+fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = false, line: Boolean = false) {
     val r = engine.route ?: return
     val c = LocalVw.current
     val len = max(1.0, r.len)
-    val target = (engine.barProgress / len).coerceIn(0.0, 1.0).toFloat()
+    // after a wrong turn or a faster route, the new route starts at the car: the part of the trip already driven stays grey on
+    // the left and the new route fills the rest, so the arrow carries on instead of going back to the start (yurividal, #638)
+    val base = engine.routeFracBase.coerceIn(0f, 0.99f)
+    val target = (base + (1f - base) * (engine.barProgress / len).coerceIn(0.0, 1.0).toFloat()).coerceIn(0f, 1f)
     // progress arrives about once a second; the arrow glides between updates (only the drawing is redone, nothing is recomposed)
     val frac by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "barArrow")
     val bins = 120
@@ -184,8 +193,47 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     // [thin]: the slimmer bar on the car screen (smaller markers, a thinner track and a smaller arrow)
     // (the locator is drawn large for the map; shrunk to the arrow's size in halves here, once, so its edges stay smooth: shrunk in
     // one go while drawing, from 384 px to about 60, it came out jagged)
+    // [line]: the Horizon theme's, just a thin line with the map's own arrow where you are, and your stops
+    if (line) {
+        val rest = c.tile
+        val px = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.roundToPx() }
+        val me = remember(theme, px, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), px).asImageBitmap() }
+        val stops = remember(engine.barEvents) { engine.barEvents.filter { it.kind == "stop" }.map { it.off }.sorted() }
+        val pen = rememberTextMeasurer()
+        val nums = remember(stops.size, pen) { List(stops.size) { pen.measure("${it + 1}", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)) } }
+        Canvas(modifier.height(28.dp)) {
+            val th = 6.dp.toPx(); val y0 = (size.height - th) / 2f; val bw = size.width / bins
+            val ends = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f))) }
+            clipPath(ends) {
+                drawRect(rest, Offset(0f, y0), Size(size.width, th))
+                drawRect(accent, Offset(0f, y0), Size(size.width * frac, th))
+                for (b in 0 until bins) {
+                    val at = (b + 0.5f) / bins
+                    if (at <= frac || at < base) continue
+                    val v = smooth[(((at - base) / (1f - base)) * bins).toInt().coerceIn(0, bins - 1)]
+                    // (clear road stays the plain colour of the line, so slow traffic stands out)
+                    if (v > 0.35f) drawRect(if (v <= 1f) Warn else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f)), Offset(b * bw, y0), Size(bw + 0.6f, th))
+                }
+            }
+            // your stops, numbered as they are on the map (under the arrow, so it passes over them)
+            for ((i, off) in stops.withIndex()) {
+                val f = base + (1f - base) * (off / len).coerceIn(0.0, 1.0).toFloat()
+                val rr = 9.dp.toPx()
+                val at = Offset((f * size.width).coerceIn(rr, size.width - rr), size.height / 2f)
+                drawCircle(Color.White, rr, at); drawCircle(Color(0xFFF57C00), rr - 1.5.dp.toPx(), at)
+                val t = nums.getOrNull(i) ?: continue
+                drawText(t, topLeft = Offset(at.x - t.size.width / 2f, at.y - t.size.height / 2f))
+            }
+            val x = (frac * size.width).coerceIn(px / 2f, size.width - px / 2f)
+            rotate(90f, Offset(x, size.height / 2f)) {
+                drawImage(me, dstOffset = androidx.compose.ui.unit.IntOffset((x - px / 2f).toInt(), ((size.height - px) / 2f).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(px, px), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+            }
+        }
+        return
+    }
     val arrowPx = with(androidx.compose.ui.platform.LocalDensity.current) { (if (thin) 22.dp else 32.dp).roundToPx() }
-    val locator = remember(theme, arrowPx) { shrinkSmooth(engine.map.locatorBitmap(), arrowPx).asImageBitmap() }
+    val locator = remember(theme, arrowPx, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), arrowPx).asImageBitmap() }
     val dot = if (thin) 16.dp else 20.dp
     BoxWithConstraints(modifier.height(if (thin) 34.dp else 48.dp)) {
         val w = maxWidth
@@ -203,7 +251,9 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
             clipPath(ends) {
                 for (b in 0 until bins) {
                     val done = (b + 1f) / bins <= frac
-                    val v = smooth[b]
+                    // (this bin's place on the current route: the bins are laid out on the route's own length)
+                    val rb = if (base <= 0f) b else ((((b + 0.5f) / bins - base) / (1f - base)) * bins).toInt().coerceIn(0, bins - 1)
+                    val v = if ((b + 0.5f) / bins < base) 0f else smooth[rb]
                     val col = if (v <= 1f) androidx.compose.ui.graphics.lerp(accent, Warn, v) else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f))
                     drawRect(if (done) Color(0xFF8A8F99) else col, Offset(b * bw, y0), Size(bw + 0.6f, th))
                 }
@@ -223,7 +273,7 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
         // markers above the track (ones that would sit on top of each other are left out)
         var lastX = -100f
         for (e in engine.barEvents.sortedBy { it.off }) {
-            val f = (e.off / len).coerceIn(0.0, 1.0).toFloat()
+            val f = base + (1f - base) * (e.off / len).coerceIn(0.0, 1.0).toFloat()
             val x = w.value * f
             if (x - lastX < 22f) continue
             lastX = x
@@ -248,7 +298,7 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
     val c = LocalVw.current
     val k = if (engine.imperial) 2.23694 else 3.6
     val unit = if (engine.imperial) "mph" else "km/h"
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     // (deeper red, amber and green on a light card, so they read in daylight: magnazan, #177)
     val red = delayTint(10, c.surface); val amber = delayTint(5, c.surface); val green = delayTint(0, c.surface)
     Row(
@@ -260,8 +310,8 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
             Text(lim?.toString() ?: "?", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
-            Text(if (a.ahead) "RADAR TRONÇON DEVANT" else "RADAR TRONÇON", color = Bad, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            if (a.ahead) Text("Début dans ${Geo.fmtDist(a.toStartM, engine.imperial)} · sur ${Geo.fmtDist(a.leftM, engine.imperial)}", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(if (a.ahead) L.t("AVERAGE SPEED CHECK AHEAD") else L.t("AVERAGE SPEED CHECK"), color = red, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            if (a.ahead) Text(L.t("Starts in {0} · {1} long", Geo.fmtDist(a.toStartM, engine.imperial), Geo.fmtDist(a.leftM, engine.imperial)), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             else {
                 Text("Encore ${Geo.fmtDist(a.leftM, engine.imperial)}", color = c.sub, fontSize = 13.sp)
                 // how far through the check you are, as a bar (GitHub #268): green, amber once you need to ease off for the rest,
@@ -278,8 +328,8 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(done).clip(RoundedCornerShape(5.dp)).background(barCol))
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-                        Text("Début", color = c.sub, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        Text("Caméra de fin", color = c.sub, fontSize = 11.sp)
+                        Text(L.t("Start"), color = c.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(L.t("End camera"), color = c.sub, fontSize = 13.sp)
                     }
                 }
                 // what you can do from here and still come out under the limit (only worth saying once it differs from the limit)
@@ -299,7 +349,7 @@ fun AvgSpeedCard(engine: NavEngine, modifier: Modifier = Modifier) {
         }
         if (!a.ahead) Column(horizontalAlignment = Alignment.End) {
             Text("${Math.round(a.avgMs * k)}", color = if (a.over) red else green, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("moy. $unit", color = c.sub, fontSize = 11.sp)
+            Text(L.t("avg {0}", unit), color = c.sub, fontSize = 13.sp)
         }
     }
 }
@@ -310,7 +360,7 @@ fun ServicesCard(engine: NavEngine, modifier: Modifier = Modifier) {
     val list = engine.servicesAhead
     if (list.isEmpty() || engine.avgInfo != null || !engine.prefs.b(PreferenceKeys.SERVICESCARD, true)) return
     val c = LocalVw.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.card(20.dp)
     Column(modifier.fillMaxWidth().panel(6.dp, shape, c.surface).padding(horizontal = 14.dp, vertical = 8.dp)) {
         // only the next services (the one after it is shown once you've passed this one)
         list.take(1).forEachIndexed { i, s ->
@@ -321,7 +371,7 @@ fun ServicesCard(engine: NavEngine, modifier: Modifier = Modifier) {
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(s.name, color = c.text, fontSize = if (i == 0) 15.sp else 13.sp, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (s.fuel.isNotBlank()) Text(s.fuel, color = c.sub, fontSize = 11.sp)
+                    if (s.fuel.isNotBlank()) Text(s.fuel, color = c.sub, fontSize = 13.sp)
                 }
                 Text(Geo.fmtDist(s.dist, engine.imperial), color = c.text, fontSize = if (i == 0) 15.sp else 13.sp, fontWeight = FontWeight.Bold)
                 Icon(Icons.Rounded.Add, "Ajouter un arrêt", tint = c.accent, modifier = Modifier.padding(start = 8.dp).size(20.dp))
@@ -331,15 +381,16 @@ fun ServicesCard(engine: NavEngine, modifier: Modifier = Modifier) {
 }
 
 /** About a mile from the end: car parks close to your destination, with how far each is to walk. Tap one to drive there instead. */
+/** [rows]: at most this many of the car parks (the nearest first), where the screen has no room for them all. */
 @Composable
-fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier) {
-    val list = engine.parkingNear
+fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier, rows: Int = 9) {
+    val list = engine.parkingNear.let { if (it.size > rows) it.take(rows) else it }
     if (list.isEmpty()) return
     val c = LocalVw.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.card(20.dp)
     Column(modifier.fillMaxWidth().panel(6.dp, shape, c.surface).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Parking près de ${engine.dest?.name ?: "votre destination"}", color = c.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            Text(L.t("Parking near {0}", engine.dest?.name ?: "your destination"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Box(Modifier.size(32.dp).clip(CircleShape).tapOn(engine, "park-x") { engine.parkingNear = emptyList() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, "Fermer", tint = c.sub, modifier = Modifier.size(16.dp))
@@ -353,18 +404,18 @@ fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier) {
                 // the price, opening hours and spaces under the name, where they're known
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(n.place.name, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (n.extra.isNotBlank()) Text(n.extra, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (n.extra.isNotBlank()) Text(n.extra, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 // a walk at about 80 m a minute
-                Text("${maxOf(1, Math.round(n.dist / 80.0).toInt())} min à pied", color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
+                Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
             }
         }
     }
 }
 
-/** Shown while the GPS has dropped out (a tunnel): the arrow is being kept moving along the route. */
+/** Shown while the GPS has dropped out. [estimating] (a tunnel): the arrow is being kept moving along the route; otherwise it's waiting. */
 @Composable
-fun DeadReckoningChip(modifier: Modifier = Modifier) {
+fun DeadReckoningChip(modifier: Modifier = Modifier, estimating: Boolean = true) {
     // the same day/night colours as the map's other cards
     val c = navVw(LocalVw.current)
     Row(
@@ -372,7 +423,7 @@ fun DeadReckoningChip(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.GpsOff, null, tint = Warn, modifier = Modifier.size(18.dp))
-        Text("Pas de GPS · position estimée", color = c.text, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+        Text(if (estimating) L.t("No GPS · estimating your position") else L.t("No GPS signal"), color = c.text, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -424,21 +475,14 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
     }
     // (the same look as the list of places along the route it opens: the same solid panel, round buttons, tiles and blue)
     val blue = ChainBlue
-    Column(modifier.clip(RoundedCornerShape(28.dp)).background(c.surface.copy(alpha = 1f)).pointerInput(Unit) { detectTapGestures { } }
-        .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // header: as the list's, with a round icon, the title and how many stops there are, and a round ✕
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.clip(Look.PanelShape).background(c.surface.copy(alpha = 1f)).pointerInput(Unit) { detectTapGestures { } }
+        .verticalScroll(rememberScrollState()).padding(Look.PAD), verticalArrangement = Arrangement.spacedBy(Look.GAP)) {
+        // header: the one look's, with a round icon, the title and the destination, and the round ✕
+        LookHeader(if (stops.isEmpty() && engine.via.isEmpty()) L.t("Add a stop") else L.t("Stops on the way"), engine.dest?.name ?: L.t("Destination"), onClose, lead = {
             Box(Modifier.size(46.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.AddLocationAlt, null, tint = Color(0xFFEA4335), modifier = Modifier.size(24.dp))
             }
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(if (stops.isEmpty() && engine.via.isEmpty()) "Ajouter un arrêt" else "Arrêts en chemin", color = c.text, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(engine.dest?.name ?: "Destination", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(c.tile).clickable { onClose() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, "Fermer", tint = c.text)
-            }
-        }
+        })
         // search first: it's what the keyboard comes up for, so it stays in view above it
         TextField(
             value = q, onValueChange = { q = it }, singleLine = true,
@@ -463,8 +507,8 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
         ) {
             Icon(Icons.Rounded.Map, null, tint = blue, modifier = Modifier.size(22.dp))
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                Text("Les voir sur votre itinéraire", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Sur la carte, avec le temps ajouté par chacun", color = c.sub, fontSize = 12.sp)
+                Text(L.t("See them along your route"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(L.t("On the map, with the time each adds"), color = c.sub, fontSize = 13.sp)
             }
         }
         if (results.isNotEmpty()) Column(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile)) {
@@ -473,7 +517,7 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                     Icon(Icons.Rounded.Add, null, tint = blue, modifier = Modifier.size(22.dp))
                     Column(Modifier.padding(start = 10.dp)) {
                         Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -524,11 +568,16 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                             Text(s.arrive + " · " + Geo.fmtDur(s.secs) + " · " + Geo.fmtDist(s.dist, engine.imperial), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Icon(Icons.Rounded.KeyboardArrowUp, "Avant", tint = if (i > 0) c.text else c.sub.copy(alpha = 0.3f),
-                        modifier = Modifier.size(36.dp).clickable(enabled = i > 0) { stops = stops.toMutableList().also { l -> val t = l[i]; l[i] = l[i - 1]; l[i - 1] = t } })
-                    Icon(Icons.Rounded.KeyboardArrowDown, "Après", tint = if (i < stops.size - 1) c.text else c.sub.copy(alpha = 0.3f),
-                        modifier = Modifier.size(36.dp).clickable(enabled = i < stops.size - 1) { stops = stops.toMutableList().also { l -> val t = l[i]; l[i] = l[i + 1]; l[i + 1] = t } })
-                    Icon(Icons.Rounded.Close, "Supprimer", tint = Bad, modifier = Modifier.padding(start = 6.dp).size(30.dp).clickable { stops = stops.filterIndexed { n, _ -> n != i } })
+                    // (big enough to hit in a car; no arrows with only one stop, when there's nothing to move)
+                    @Composable fun btn(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, tint: Color, on: Boolean, act: () -> Unit) =
+                        Box(Modifier.padding(start = 6.dp).size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) c.tile else Color.Transparent).clickable(enabled = on, onClick = act),
+                            contentAlignment = Alignment.Center) { Icon(icon, name, tint = if (on) tint else c.sub.copy(alpha = 0.3f), modifier = Modifier.size(28.dp)) }
+                    fun swap(a: Int, b: Int) { stops = stops.toMutableList().also { l -> val t = l[a]; l[a] = l[b]; l[b] = t } }
+                    if (stops.size > 1) {
+                        btn(Icons.Rounded.KeyboardArrowUp, L.t("Earlier"), c.text, i > 0) { swap(i, i - 1) }
+                        btn(Icons.Rounded.KeyboardArrowDown, L.t("Later"), c.text, i < stops.size - 1) { swap(i, i + 1) }
+                    }
+                    btn(Icons.Rounded.Close, L.t("Remove"), Bad, true) { stops = stops.filterIndexed { n, _ -> n != i } }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -606,9 +655,8 @@ fun ArriveByDialog(engine: NavEngine, onClose: () -> Unit) {
     var ms by remember { mutableStateOf(cal.timeInMillis) }
     val f = com.headunit.launcher.Clock.format("EEE ")
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Arriver avant", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(engine.dest?.name ?: "", color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LookDialogTitle(L.t("Arrive by"), Icons.Rounded.Schedule, sub = engine.dest?.name)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Pill("−15", false, { ms -= 15 * 60_000L })
                 Text(f.format(java.util.Date(ms)), color = c.text, fontSize = 34.sp, fontWeight = FontWeight.Bold)
@@ -621,11 +669,9 @@ fun ArriveByDialog(engine: NavEngine, onClose: () -> Unit) {
                     ms = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 9); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
                 })
             }
-            Text("Horizon Nav calcule l'heure de départ selon le trafic prévu, revérifie une demi-heure avant, et vous prévient 10 minutes avant puis au moment de partir (tant que l'appli est ouverte).", color = c.sub, fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Planifier", true, { if (ms > System.currentTimeMillis()) { engine.planArriveBy(ms); onClose() } })
-                Pill("Annuler", false, onClose)
-            }
+            Text(L.t("Horizon Nav works out when to leave with the traffic expected then, checks again half an hour before, and reminds you 10 minutes before and when it's time to go (while the app is open)."), color = c.sub, fontSize = 13.sp)
+            LookDialogButtons(L.t("Plan it"), { if (ms > System.currentTimeMillis()) { engine.planArriveBy(ms); onClose() } },
+                others = listOf(L.t("Cancel") to onClose))
         }
     }
 }
@@ -639,15 +685,15 @@ fun PlannedCard(engine: NavEngine) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(p) { while (true) { now = System.currentTimeMillis(); delay(30_000) } }
     val mins = ((p.leaveBy - now) / 60_000L).toInt()
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     Row(
         Modifier.fillMaxWidth().panel(8.dp, shape, if (mins <= 10) c.accent else c.surface).clickable { engine.startPlanned() }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val fg = if (mins <= 10) Color.White else c.text
         Column(Modifier.weight(1f)) {
-            Text(if (mins <= 0) "C'est l'heure de partir pour ${p.dest.name}" else "Partez avant ${f.format(java.util.Date(p.leaveBy))} pour ${p.dest.name}", color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Arrivée avant ${f.format(java.util.Date(p.arriveBy))}" + (if (mins in 1..120) " · dans $mins min" else ""), color = if (mins <= 10) Color.White.copy(alpha = 0.85f) else c.sub, fontSize = 12.sp)
+            Text(if (mins <= 0) L.t("Time to leave for {0}", p.dest.name) else L.t("Leave by {0} for {1}", f.format(java.util.Date(p.leaveBy)), p.dest.name), color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Arrive by {0}", f.format(java.util.Date(p.arriveBy))) + (if (mins in 1..120) L.t(" · in {0} min", mins) else ""), color = if (mins <= 10) Color.White.copy(alpha = 0.85f) else c.sub, fontSize = 13.sp)
         }
         Text("Partir", color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp))
         Icon(Icons.Rounded.Close, "Annuler", tint = fg, modifier = Modifier.size(24.dp).clickable { engine.cancelPlanned() })
@@ -828,7 +874,7 @@ fun HazardRadar(engine: NavEngine, modifier: Modifier = Modifier) {
     val c = LocalVw.current
     val reach = 3219.0
     val near = items.first()
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Look.CardShape
     Column(modifier.widthIn(max = 540.dp).fillMaxWidth().panel(8.dp, shape, c.surface).padding(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(radarIcon(near.kind), null, tint = radarColor(near.kind), modifier = Modifier.size(20.dp).graphicsFlip(near.kind == "bend" && near.label.endsWith("gauche")))
@@ -839,7 +885,7 @@ fun HazardRadar(engine: NavEngine, modifier: Modifier = Modifier) {
                 Text(near.label, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp).weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(" · " + (if (near.dist < 20) "maintenant" else "dans ${Geo.fmtDist(near.dist, engine.imperial)}"), color = c.sub, fontSize = 14.sp, maxLines = 1, softWrap = false)
             }
-            Text(if (engine.imperial) "2 mi suivants" else "3 km suivants", color = c.sub, fontSize = 11.sp, maxLines = 1, softWrap = false)
+            Text(if (engine.imperial) L.t("next 2 mi") else L.t("next 3 km"), color = c.sub, fontSize = 13.sp, maxLines = 1, softWrap = false)
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp)) {
             val w = maxWidth
@@ -931,34 +977,96 @@ private object UpdateNotesCache { val notes = HashMap<String, String>() }
 fun AppUpdateCard(engine: NavEngine) {
     val u = engine.appUpdate ?: return
     val c = LocalVw.current
-    val shape = RoundedCornerShape(22.dp)
-    // fork FR : texte en haut, boutons en dessous (en ligne, les boutons français écrasaient le texte sur un téléphone)
-    Column(
-        Modifier.fillMaxWidth().panel(8.dp, shape, c.surface).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text("Mise à jour d'Horizon Nav disponible", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("Installée ${com.headunit.launcher.BuildConfig.VERSION_NAME}  →  Disponible ${u.version}", color = c.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (engine.updateBusy || engine.updateStatus.isNotBlank()) engine.updateStatus else "Mettez à jour : vos réglages et lieux sont conservés",
-                color = c.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (u.releaseNotes.isNotBlank() && !engine.updateBusy) {
-                Text(u.releaseNotes.lines().filter { it.isNotBlank() && !it.trimStart().startsWith("#") }.joinToString("\n"), color = c.sub, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val short = conf.screenHeightDp < 520
+    val headBg = if (c.dark) Color(0xFF203B62) else Color(0xFFDCEBFF)
+    val headTitle = if (c.dark) Color.White else Color(0xFF172B46)
+    val headSub = if (c.dark) Color(0xFFD8E7FA) else Color(0xFF405875)
+    var notes by remember(u.version) { mutableStateOf(UpdateNotesCache.notes[u.version] ?: u.releaseNotes) }
+    LaunchedEffect(u.version) {
+        if (UpdateNotesCache.notes.containsKey(u.version)) return@LaunchedEffect
+        val n = try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.headunit.launcher.Updater.notesUpTo(u.version)
             }
-            // Horizon Nav isn't on Google Play, so "installée par Google Play" means a tool like AAEnabler installed it to get it into
-            // Android Auto. Android Auto drops apps that update themselves, so say so before they find it missing in the car.
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            val viaAaTool = remember { com.headunit.launcher.Updater.installedViaAaTool(ctx) }
-            if (viaAaTool && !engine.updateBusy && engine.updateStatus.isBlank()) Text(
-                if (android.os.Build.VERSION.SDK_INT >= 29) (if (engine.prefs.b("aadirect", true)) "Installée avec AAEnabler : Mettre à jour l'installe comme AAEnabler (source Play Store) pour la garder dans Android Auto. Une copie est aussi enregistrée dans Téléchargements."
-                    else "Installée avec AAEnabler : Mettre à jour enregistre la nouvelle version dans Téléchargements, pour l'installer avec AAEnabler et la garder dans Android Auto.")
-                else "Installée avec AAEnabler (ou similaire) ? Mettre à jour ici la retire d'Android Auto : réinstallez ensuite la nouvelle version avec AAEnabler.",
-                color = Warn, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        } catch (e: Exception) { "" }
+        if (n.isNotBlank()) { UpdateNotesCache.notes[u.version] = n; notes = n }
+    }
+    val items = remember(notes) { try { parseNotes(notes) } catch (e: Exception) { emptyList() } }
+    val summary = remember(items) { if (items.isEmpty()) "" else try { notesSummary(notes) } catch (e: Exception) { "" } }
+    var open by remember { mutableStateOf(false) }
+    val shape = Look.CardShape
+    Column(Modifier.fillMaxWidth().panel(8.dp, shape, c.surface).padding(if (short) 10.dp else 12.dp)) {
+        // the header, as on the What's new card
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(headBg).padding(horizontal = 14.dp, vertical = if (short) 9.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (short) 3.dp else 5.dp)) {
+            if (!short) Text(L.t("HORIZON NAV  /  UPDATE"), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(L.t("Update available"), color = headTitle, fontSize = if (short) 17.sp else 20.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (short) VersionChips(u.version, c, headTitle)
+            }
+            if (!short) VersionChips(u.version, c, headTitle)
+            if (summary.isNotBlank()) Text(summary, color = headSub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (!engine.updateBusy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            Pill("Plus tard", false, { engine.snoozeAppUpdate() })
-            Pill("Mettre à jour", true, { engine.installAppUpdate() })
+        val busy = engine.updateBusy || engine.updateStatus.isNotBlank()
+        // "What's in it": just the headlines, up to three of each kind
+        if (items.isNotEmpty() && !busy) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = !open }.padding(horizontal = 6.dp, vertical = if (short) 7.dp else 9.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(L.t("What's in it"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            }
+            androidx.compose.animation.AnimatedVisibility(open, enter = androidx.compose.animation.expandVertically(tween(220)) + fadeIn(tween(200)),
+                exit = androidx.compose.animation.shrinkVertically(tween(180)) + fadeOut(tween(140))) {
+                val kindTitles = listOf(L.t("New"), L.t("Improved"), L.t("Fixed"))
+                val kindCols = listOf(if (c.dark) Color(0xFF9AF0C9) else Color(0xFF16734D), c.accent, if (c.dark) Color(0xFFFFB27A) else Color(0xFFB3541E))
+                Column(Modifier.fillMaxWidth().heightIn(max = (conf.screenHeightDp * (if (short) 0.34f else 0.38f)).dp).verticalScroll(rememberScrollState())
+                    .padding(start = 6.dp, end = 6.dp, bottom = 4.dp)) {
+                    for (k in 0..2) {
+                        val group = items.filter { it.kind == k }
+                        if (group.isEmpty()) continue
+                        Text(kindTitles[k].uppercase(L.locale), color = kindCols[k], fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                        for (it in group.take(3)) Text("• " + it.title.ifBlank { it.desc }, color = c.text, fontSize = 13.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 2.dp))
+                        if (group.size > 3) Text(L.t("and {0} more", group.size - 3), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp))
+                    }
+                }
+            }
         }
+        Text(if (busy) engine.updateStatus else L.t("Your settings and places are kept"), color = c.sub, fontSize = 13.sp, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = if (items.isNotEmpty() && !busy) 0.dp else 8.dp, bottom = 8.dp))
+        // Horizon Nav isn't on Google Play, so "installed by Google Play" means a tool like AAEnabler installed it to get it into
+        // Android Auto. Android Auto drops apps that update themselves, so say so before they find it missing in the car.
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val viaAaTool = remember { com.headunit.launcher.Updater.installedViaAaTool(ctx) }
+        if (viaAaTool && !busy) Text(
+            if (android.os.Build.VERSION.SDK_INT >= 29) (if (engine.prefs.b("aadirect", true)) "Installée avec AAEnabler : Mettre à jour l'installe comme AAEnabler (source Play Store) pour la garder dans Android Auto. Une copie est aussi enregistrée dans Téléchargements." else L.t("Installed with AAEnabler: Update saves the new version to your Downloads, so you can install it with AAEnabler and keep it in Android Auto."))
+            else L.t("Installed with AAEnabler (or similar)? Updating here takes it out of Android Auto: install the new version with AAEnabler again afterwards."),
+            color = Warn, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
+        if (!engine.updateBusy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.Button(onClick = { engine.installAppUpdate() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = if (c.dark) Color(0xFF102039) else Color.White)) {
+                Text(L.t("Update"), fontWeight = FontWeight.Bold)
+            }
+            androidx.compose.material3.Button(onClick = { engine.snoozeAppUpdate() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = c.tile, contentColor = c.text)) {
+                Text(L.t("Later"), fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** Your version, an arrow, and the new one picked out in the accent colour. */
+@Composable
+private fun VersionChips(newVersion: String, c: Vw, text: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(com.headunit.launcher.BuildConfig.VERSION_NAME, color = text, fontSize = 13.sp, maxLines = 1,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(text.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp))
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = c.accent, modifier = Modifier.size(16.dp))
+        Text(newVersion, color = if (c.dark) Color(0xFF0F1D33) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(c.accent).padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 
@@ -982,16 +1090,17 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
     }
     fun close() { onClose() }
     Dialog(onDismissRequest = { close() }) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).border(1.dp, c.line, RoundedCornerShape(26.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // [slot] "home" or "work": setting Home or Work from Settings (no name to type, it's saved straight into that slot)
-            Text(if (slot == "home") "Définir le domicile" else if (slot == "work") "Définir le travail" else if (preset != null) "Enregistrer ce lieu" else "Ajouter un lieu", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (slot == null) SField(label, { label = it.take(24) }, placeholder = "Nom, ex. Maman, Salle de sport, Bureau 2", width = 476.dp, fill = true)
+            LookDialogTitle(if (slot == "home") L.t("Set Home") else if (slot == "work") L.t("Set Work") else if (preset != null) L.t("Save this place") else L.t("Add a place"),
+                if (slot == "home") Icons.Rounded.Home else if (slot == "work") Icons.Rounded.Work else Icons.Rounded.AddLocationAlt)
+            if (slot == null) SField(label, { label = it.take(24) }, placeholder = L.t("Name, e.g. Mum's, Gym, Office 2"), width = 476.dp, fill = true)
             val pk = picked
             if (pk != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Place, null, tint = c.accent, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp).weight(1f)) {
                     Text(pk.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (pk.sub.isNotBlank()) Text(pk.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (pk.sub.isNotBlank()) Text(pk.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (preset == null) Text("Changer", color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { picked = null; q = "" })
             } else {
@@ -1014,15 +1123,13 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                             picked = hereNow?.takeIf { Geo.dist(it.pos, f.pos) < 100.0 } ?: Place("Votre position", "", f.pos)
                             if (slot == null && label.isBlank()) label = picked?.name.orEmpty().take(24)
                         }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.MyLocation, null, tint = c.accent, modifier = Modifier.size(20.dp))
-                        }
+                        PlaceBadge(Icons.Rounded.MyLocation, c.accent, 36.dp, 20.dp, 0.25f)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Text("Utiliser ma position actuelle", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (subLine.isNotBlank()) Text(subLine, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(L.t("Use where I am now"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (subLine.isNotBlank()) Text(subLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Text("ou", color = c.sub, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text(L.t("or"), color = c.sub, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 SField(q, { q = it }, placeholder = "Cherchez l'adresse ou le code postal", width = 476.dp, fill = true)
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
@@ -1031,52 +1138,33 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                             picked = p; found = emptyList(); if (label.isBlank()) label = p.name.take(24)
                         }.padding(horizontal = 12.dp, vertical = 9.dp)) {
                             Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Enregistrer", pk != null, {
-                    val p = picked
-                    if (p != null && slot != null) { engine.places.setSlot(slot, p); engine.toast(if (slot == "home") "Domicile enregistré" else "Travail enregistré", 2500); close() }
-                    else if (p != null) { engine.places.addCustom(label, p); engine.toast("Enregistré sous ${label.trim().ifBlank { p.name }}", 2500); close() }
-                })
-                Pill("Annuler", false, { close() })
-            }
+            LookDialogButtons(L.t("Save"), {
+                val p = picked
+                if (p != null && slot != null) { engine.places.setSlot(slot, p); engine.toast(if (slot == "home") L.t("Home saved") else L.t("Work saved"), 2500); close() }
+                else if (p != null) { engine.places.addCustom(label, p); engine.toast(L.t("Saved as {0}", label.trim().ifBlank { p.name }), 2500); close() }
+            }, enabled = pk != null, others = listOf(L.t("Cancel") to { close() }))
         }
     }
 }
 
-/**
- * Shown once after updating from a Horizon Nav from before the Mapbox map: what the Mapbox key adds, and a box to paste it in
- * (filled in already if one was saved before). Skipping it is fine: it can be added later in Settings › Keys & accounts.
- */
+/** A route asked for with no TomTom key and nothing downloaded (the GitHub version): what the key gives, and a box to paste it in. */
 @Composable
-fun MapboxKeyDialog(prefs: com.headunit.launcher.Prefs, refused: Boolean = false, why: String = "", onClose: () -> Unit) {
+fun TomTomKeyDialog(prefs: com.headunit.launcher.Prefs, onClose: () -> Unit) {
     val c = LocalVw.current
-    var k by remember { mutableStateOf(prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")) }
-    Dialog(onDismissRequest = {}) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).padding(22.dp)
+    var k by remember { mutableStateOf(prefs.s(PreferenceKeys.API_KEY, "")) }
+    Dialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).padding(22.dp)
             .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (refused) "Mapbox a refusé votre clé" else "Ajoutez votre clé Mapbox", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (refused) Text(why.ifBlank { "Mapbox a répondu « 401 » pour la clé enregistrée, la carte ne peut pas se charger. Créez-en une nouvelle sur account.mapbox.com › Tokens › " +
-                "Create a token : nommez-le Horizon Nav, laissez les « public scopes » cochés et les « secret » décochés, puis collez-le ci-dessous." }, color = Warn, fontSize = 14.sp)
-            Text("Horizon Nav dessine désormais sa carte avec Mapbox. Votre clé Mapbox gratuite apporte la carte 3D avec bâtiments, arbres et marquages au sol, " +
-                "le trafic en direct sur votre itinéraire, et une meilleure recherche et de meilleures limitations.", color = c.text, fontSize = 15.sp)
-            Text("Obtenez-la sur account.mapbox.com › Tokens : copiez le « Default public token » (il commence par pk.).", color = c.sub, fontSize = 13.sp)
-            SField(k, { k = it }, placeholder = "Jeton d'accès Mapbox (pk.…)", width = 500.dp, fill = true)
-            val t = com.headunit.launcher.MapboxRest.clean(k)
-            when {
-                t.startsWith("sk.") -> Text("C'est un jeton secret : utilisez ici le jeton public (pk.).", color = Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                t.isNotEmpty() && !com.headunit.launcher.MapboxRest.looksValid(t) -> Text("Ce jeton semble incomplet : c'est un long code qui commence par pk.", color = Warn, fontSize = 13.sp)
-                t.isNotEmpty() && !com.headunit.launcher.MapboxRest.looksWhole(t) -> Text("Une partie de ce jeton semble manquante ou mal saisie. Recopiez-le avec le bouton de copie sur account.mapbox.com › Tokens.", color = Warn, fontSize = 13.sp)
-                t.isEmpty() -> Text("Sans lui la carte reste vide, mais itinéraires et recherche fonctionnent avec votre pack hors ligne.", color = c.sub, fontSize = 13.sp)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Enregistrer", true, { if (t.isNotEmpty() && !t.startsWith("sk.")) { prefs.setMapboxToken(t); onClose() } })
-                Pill("Plus tard", false, onClose)
-            }
+            LookDialogTitle(L.t("Add your API key"), Icons.Rounded.Map, tint = c.accent)
+            Text(L.t("To plan routes, add an API key in Settings, or download the offline pack"), color = c.text, fontSize = 15.sp)
+            Text(L.t("1. Go to developer.tomtom.com and sign up or log in\n2. Open your Dashboard (Keys) and copy your API key\n3. Paste it here"), color = c.sub, fontSize = 13.sp)
+            SField(k, { k = it }, placeholder = L.t("API key"), width = 500.dp, fill = true)
+            LookDialogButtons(L.t("Save"), { prefs.setApiKey(k.trim()); onClose() }, enabled = k.isNotBlank(), others = listOf(L.t("Later") to onClose))
         }
     }
 }
@@ -1095,7 +1183,7 @@ fun RoundaboutView(engine: NavEngine, t: com.headunit.launcher.TurnInfo, modifie
     fun rel(b: Double) = ((b - t.rbIn) % 360.0 + 360.0) % 360.0
     val exitA = rel(t.rbOut)
     val others = t.rbExits.map { rel(it) }.filter { a -> Math.abs(((a - exitA + 540.0) % 360.0) - 180.0) > 20.0 && Math.abs(((a - 180.0 + 540.0) % 360.0) - 180.0) > 20.0 }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.card(20.dp)
     Box(modifier.size(132.dp).panel(6.dp, shape, c.surface).border(1.dp, c.line, shape).padding(8.dp)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height

@@ -55,7 +55,6 @@ internal object I18nMkExtra {
         "Motorways are avoided when where you're going is less than this far away" to "Автопатите се избегнуваат кога местото каде што одите е поблиску од ова",
         "Short trips: under" to "Кратки патувања: под",
         "Prefer main roads" to "Претпочитај главни патишта",
-        "Keeps to main roads rather than residential streets and lanes, even if it takes a few minutes longer (labelled Main roads). Online, it picks from the routes Mapbox offers; offline car routes favour bigger roads" to "Се држи до главните патишта наместо станбените улици и тесните патишта, дури и ако трае неколку минути подолго (означено Главни патишта). Онлајн избира од рутите што ги нуди Mapbox; офлајн рутите за автомобил ги претпочитаат поголемите патишта",
         "Main roads" to "Главни патишта",
         "Search as I type" to "Пребарувај додека пишувам",
         "Shows results while you type. Off waits until you press the search key on the keyboard, so you can type the whole address first" to "Ги прикажува резултатите додека пишувате. Исклучено чека додека не го притиснете копчето за пребарување на тастатурата, за прво да ја напишете целата адреса",

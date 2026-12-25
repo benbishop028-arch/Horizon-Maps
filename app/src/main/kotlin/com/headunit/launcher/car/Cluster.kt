@@ -24,8 +24,6 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.headunit.launcher.CarDiag
 import com.headunit.launcher.LL
-import com.headunit.launcher.MapBinding
-import com.headunit.launcher.MapboxRest
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.Prefs
@@ -71,7 +69,7 @@ class ClusterScreen(carContext: CarContext) : Screen(carContext) {
 class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
     private var display: VirtualDisplay? = null
     private var presentation: Presentation? = null
-    private var map: MapBinding? = null
+    private var map: ClusterMap? = null
     private val main = Handler(Looper.getMainLooper())
     private var width = 1
     private var height = 1
@@ -93,7 +91,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         if (existing != null) {
             existing.surface = s
             existing.resize(width, height, surfaceContainer.dpi)
-            map?.carResume()
+            map?.start()
             start()
             return
         }
@@ -105,34 +103,16 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             val p = object : Presentation(carContext, vd.display) {
                 override fun cancel() { if (closing) super.cancel() }
             }
-            try {
-                val tok = MapboxRest.clean(Prefs(p.context.applicationContext).s(PreferenceKeys.MAPBOX_TOKEN, ""))
-                if (tok.isNotEmpty() && com.mapbox.common.MapboxOptions.accessToken != tok) com.mapbox.common.MapboxOptions.accessToken = tok
-            } catch (e: Throwable) { }
             val dens = p.context.resources.displayMetrics.density
             // Fork FR : un petit écran conducteur (la carte Android Auto de MG4Dash, 595 × 410) a la carte et la flèche
-            // réduites avec lui ; la densité qu'il annonce compte aussi (elle restait sans effet sous 1,25)
+            // réduites avec lui
             small = (minOf(width, height) / 720f).coerceIn(0.55f, 1f)
-            // (avec lissage des bords, moins sur un téléphone qui chauffe, d'après l'original #566)
-            val m = MapBinding(p.context, true, 1f, (dens * 1.3f * small).coerceIn(0.75f, 2.5f), smoothing = if (com.headunit.launcher.DeviceClass.strong()) 4 else 2)
-            // logo Mapbox et bouton (i) dans le coin choisi (Réglages > Carte), au plus près du bord
-            m.bareBranding = true
-            m.setLogoCorner(prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr"))
-            m.placeBranding(null)
-            // the lightest map: no 3D extras, no lamps (it's a second map for the phone to draw, on top of the main screen's)
-            m.lampsEnabled(false)
-            m.setExtras(false, false, false, false, false, false, false)
-            m.setTheme("immersive")
-            // (flat: with Same look on, it's the main screen's map without its 3D extras; set before any map loads)
-            m.setMapDetail("lite")
+            // the lightest map: flat, with only the route and your arrow (it's a second map for the phone to draw, beside the main one)
+            val m = ClusterMap(p.context)
             // (a new card: its colour, size, arrow and words all set afresh, or it stayed hidden until the words next changed)
             arrowSet = -1; turnColSet = 0; barText = ""; barSize = 0f; barAt = 0L
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            (m.beamView.parent as? android.view.ViewGroup)?.removeView(m.beamView)
-            root.addView(m.beamView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            root.addView(m.roadView, FrameLayout.LayoutParams(1, 1))
-            root.addView(m.locatorView, FrameLayout.LayoutParams(1, 1))
             // the turn card, only with a route: green like the main screen's turn card (the arrow in a darker square, the distance and
             // the road), with time left · distance · arrival under it. Its place from the car's settings (Driver's display card), as the
             // car's own pictures cover different parts of the display in each car (#566). (It began at the bottom with only the trip
@@ -188,7 +168,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             val limPx = (58 * dens * small).toInt().coerceAtLeast((40 * dens).toInt())
             lim.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, limPx * 0.40f)
             root.addView(lim, FrameLayout.LayoutParams(limPx, limPx, android.view.Gravity.BOTTOM or android.view.Gravity.START).apply {
-                leftMargin = (8 * dens).toInt(); bottomMargin = ((if (prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr") == "bl") 34 else 8) * dens).toInt()
+                leftMargin = (8 * dens).toInt(); bottomMargin = (34 * dens).toInt() // (au-dessus du logo MapLibre)
             })
             limitView = lim; limitPx = limPx
                         cardView = card; cardTurn = turnRow; cardArrow = arrow; cardDist = dist; cardStreet = street; cardTrip = trip; barDens = dens
@@ -198,17 +178,15 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             root.setViewTreeViewModelStoreOwner(owner)
             p.setContentView(root)
             p.show()
-            try { m.mapView.onStart() } catch (e: Throwable) { }
+            m.start()
             presentation = p; map = m
-            val tok = MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
-            if (tok.isNotEmpty()) m.setToken(tok)
             start()
         } catch (e: Exception) { android.util.Log.w("CarNav", "couldn't put the map on the driver's display", e) }
     }
 
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
         stop()
-        map?.carPause()
+        map?.pause()
         display?.surface = null
     }
 
@@ -293,42 +271,17 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             "sun" -> sunDark() ?: try { carContext.isDarkMode } catch (x: Exception) { true }
             else -> try { carContext.isDarkMode } catch (x: Exception) { true }
         }
-        // Same look (the car's settings, on by default): the main car screen's own Mapbox map and colours, kept flat, in the same light,
-        // so the two screens match (#566). Otherwise, or while the main screen shows another map (TomTom's, OpenStreetMap's, the
-        // downloaded one), Mapbox's plain driving map, the lightest for the phone to draw
-        val src = e?.map
-        val same = src != null && prefs.b(PreferenceKeys.CLUSTER_SAME_LOOK, true) && src.standardShown
-        // Mapbox's maps can't load on the free Play edition (its token from the key server is for the map engine only, with no
-        // map styles) or with no Mapbox token at all, so the driver's display was left blank: it shows OpenStreetMap's map then, as
-        // the main screen does (Venus1504 #583)
-        val noMapbox = com.headunit.launcher.Plus.free ||
-            (e?.hasMapToken?.not() ?: !com.headunit.launcher.MapboxRest.looksValid(com.headunit.launcher.MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))))
-        val look = if (noMapbox) "osm|$night" else if (same) "std|${src!!.coloursNow}|$night" else "nav|$night"
-        if (look != lookSet || night != dark) {
-            lookSet = look; dark = night
-            // Fork FR (03/12) : la carte elle-même est mise en jour ou en nuit, pas seulement son style (ses propres rechargements
-            // reprenaient le style de nuit, sa valeur de départ)
-            m.nightStyle = night
-            if (noMapbox) { m.onRestyle = { m.setStyleUrl(com.headunit.launcher.OsmStyle.json(dark != false)) }; m.setStyleUrl(com.headunit.launcher.OsmStyle.json(night)) }
-            else if (same) { m.onRestyle = null; m.setColours(src!!.coloursNow); m.setLightPreset(src.lightNow); lightSet = src.lightNow; m.setStyleUrl(m.baseStyle()) }
-            else { m.onRestyle = { m.setStyleUrl(clusterStyle()) }; m.setStyleUrl(clusterStyle()) }
-        }
-        // (the light follows the main screen's as it changes through the day: dawn, day, dusk, night)
-        if (same && !noMapbox) { val lp = src!!.lightNow; if (lp != lightSet) { lightSet = lp; m.setLightPreset(lp) } }
+        // (the free OpenStreetMap map from OpenFreeMap, in the car's day or night colours)
+        m.setNight(night)
         val st = e?.clusterState()
         val pos = st?.first ?: lastKnown() ?: return
         val bearing = st?.second ?: 0.0
         val route = st?.third ?: emptyList()
-        // Fork FR : l'itinéraire avec les couleurs du trafic, le trafic sur les routes et les radars, comme sur l'écran principal
+        // Fork FR : l'itinéraire avec les couleurs du trafic et les radars, comme sur l'écran principal
         val sev = if (route.isNotEmpty()) e?.clusterSev else null
         if (route !== routeShown || sev !== sevSet) {
             routeShown = route; sevSet = sev
-            try { m.setRoute(route, emptyList(), sev) } catch (x: Exception) { }
-        }
-        val trafficOn = prefs.b(PreferenceKeys.TRAFFIC, true) && !com.headunit.launcher.Plus.free
-        if (trafficOn != trafficSet) {
-            trafficSet = trafficOn
-            try { m.setTraffic(trafficOn); m.setTrafficGreen(prefs.b(PreferenceKeys.TRAFFIC_GREEN, false)) } catch (x: Exception) { }
+            try { m.setRoute(route, sev) } catch (x: Exception) { }
         }
         val cams = e?.clusterCams ?: emptyList()
         if (cams != camsSet) { camsSet = cams; try { m.setCameras(cams) } catch (x: Exception) { } }
@@ -354,8 +307,8 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         }
         // the arrow follows the car screen's Arrow size (it used to stay at the map's own, much bigger, size on the driver's display)
         val arrowPct = prefs.i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180)
-        if (arrowPct != arrowSet) { arrowSet = arrowPct; try { m.setArrowScale(0.8f * arrowPct / 100f * small) /* fork FR : plus petite sur l'écran de la MG4 (1,2 avant), Cédric 06/12 */ } catch (x: Exception) { } }
-        m.setMe(pos, bearing, 0)
+        if (arrowPct != arrowSet) { arrowSet = arrowPct; try { m.setArrowScale(0.8f * arrowPct / 100f * small) /* fork FR : plus petite sur l'écran de la MG4 */ } catch (x: Exception) { } }
+        m.setMe(pos, bearing)
         // further out than before (it was too close to be much use, GitHub), a little closer with a route for the next turn, easing out
         // at speed so there's more road ahead, and Closer / Further from the car's settings
         val kmh = (e?.fix?.speed ?: 0.0) * 3.6
@@ -366,7 +319,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         val target = (if (route.isNotEmpty()) 15.1 else 14.7) - speedOut + user + turnIn
         // eased, so the speed part doesn't make the map breathe in and out
         zoomNow = if (zoomNow < 0) target else zoomNow + (target - zoomNow) * 0.05
-        m.cameraSet(pos, bearing, 40.0, zoomNow, 0.35, 0.0)
+        m.cameraSet(pos, bearing, 40.0, zoomNow, 0.35)
         updateTripBar(e, route.isNotEmpty())
     }
 
@@ -403,12 +356,13 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         // the card's colour as on the main screen: Settings › Map look › Turn card colour, or the road signs' colours for the country
         // and the road (GitHub #602)
         val cardCol = try {
-            when (prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs")) {
+            when (prefs.turnCardColour()) {
                 "black" -> 0xFF0A0A0A.toInt()
+                "blue" -> 0xFF2F6BF6.toInt()
                 "grey" -> 0xFF373A40.toInt()
                 "navy" -> 0xFF142864.toInt()
                 "purple" -> 0xFF462870.toInt()
-                else -> (if (e != null && prefs.s(PreferenceKeys.TURN_CARD_COLOUR, "signs") == "signs")
+                else -> (if (e != null && prefs.turnCardColour() == "signs")
                     com.headunit.launcher.SignColours.card(e.detectedCountry, e.onMotorway == true)?.first?.toInt() else null) ?: 0xFF127A6C.toInt()
             }
         } catch (x: Exception) { 0xFF127A6C.toInt() }
@@ -434,10 +388,6 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
     /** Fork FR : 1 sur un écran conducteur d'au moins 720 px de côté, moins sur un plus petit (carte et flèche réduites). */
     private var small = 1f
 
-    /** Le style de Mapbox de l'écran conducteur selon le jour ou la nuit retenus. */
-    private fun clusterStyle(): String =
-        if (dark != false) "mapbox://styles/mapbox/navigation-night-v1" else "mapbox://styles/mapbox/navigation-day-v1"
-
     /** Nuit d'après le lever et le coucher du soleil à la dernière position connue (null sans position). */
     private fun sunDark(): Boolean? {
         val pos = ClusterLink.engine?.fix?.pos
@@ -445,8 +395,6 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         val lon = pos?.lon ?: prefs.s(PreferenceKeys.LASTLON, "").toDoubleOrNull() ?: return null
         return try { !com.headunit.launcher.Sun.isDay(lat, lon, System.currentTimeMillis()) } catch (x: Exception) { null }
     }
-    private var lookSet = ""
-    private var lightSet = ""
 
     /** Where you were last, from the phone's saved start position (for when the main car screen isn't running). */
     private fun lastKnown(): LL? = try {
@@ -458,8 +406,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
     fun release() {
         closing = true
         stop()
-        try { map?.mapView?.onStop() } catch (e: Throwable) { }
-        try { map?.mapView?.onDestroy() } catch (e: Throwable) { }
+        try { map?.destroy() } catch (e: Throwable) { }
         try { presentation?.dismiss() } catch (e: Throwable) { }
         try { display?.release() } catch (e: Throwable) { }
         try { owner.stop() } catch (e: Throwable) { }

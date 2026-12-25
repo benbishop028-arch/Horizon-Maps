@@ -24,6 +24,8 @@ android {
         resValue("string", "app_name", "Horizon Nav FR")
         // only the chips head units and phones use (the Mapbox map comes with a copy for each, so this keeps the APK much smaller)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // the small native bridge that lets the MapLibre test map draw its 3D landmarks inside the map (src/main/cpp)
+        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"); cppFlags += "-std=c++17" } }
     }
 
     // Sign every build with the same key: the signing.keystore the build puts next to the project from GitHub Secrets (found by
@@ -74,7 +76,7 @@ android {
             // No TomTom key is ever built into the app: anyone can pull it out of a shared APK and run up the bill on it.
             // People paste their own in Settings > Data (or the app uses Mapbox).
             buildConfigField("String", "TOMTOM_API_KEY", "\"\"")
-            buildConfigField("String", "DEFAULT_MAP", "\"mapbox\"")
+            buildConfigField("String", "DEFAULT_MAP", "\"maplibre\"")
             // where the build's "publish" option puts new versions (the "app" release); the app checks it for updates
             buildConfigField("String", "UPDATE_REPO", "\"ASSE03/Horizon-Maps\"")
             // the APK file the updater looks for in that release
@@ -82,8 +84,16 @@ android {
             // the GitHub edition updates itself from GitHub
             buildConfigField("Boolean", "SELF_UPDATE", "true")
             buildConfigField("String", "STORE", "\"github\"")
+            // What Plus adds is only on Google Play. Test builds (-Ptryout, every build that isn't published) have it too, so it can be
+            // tried out; a build is never one of those unless it is asked for.
+            buildConfigField("Boolean", "TRYOUT", "${project.hasProperty("tryout")}")
             // (the GitHub edition has no subscription: people use their own keys)
             buildConfigField("String", "KEY_SERVER", "\"\"")
+            // Shared road reports (server/README.md): the same Cloudflare Worker's address. Empty: shared reports are switched off.
+            buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
+            // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
+            // they aren't downloaded and areas keep their older search lists.
+            buildConfigField("String", "SEARCH_FILES", "\"https://files.hrznmaps.com\"")
         }
         // The Google Play edition: the same app as its own package (com.headunit.nav.play), so it installs beside the GitHub one.
         // Play only allows apps to update through Play, so it has no updater (and no permission to install apps), no PayPal
@@ -95,24 +105,31 @@ android {
             // called Horizon Maps on the home screen, in Android Auto and in its own messages, so it's easy to tell from the GitHub one
             resValue("string", "app_name", "Horizon Maps")
             buildConfigField("String", "TOMTOM_API_KEY", "\"\"")
-            buildConfigField("String", "DEFAULT_MAP", "\"mapbox\"")
+            buildConfigField("String", "DEFAULT_MAP", "\"maplibre\"")
             // (kept for the feedback and issue links, which still go to GitHub)
             buildConfigField("String", "UPDATE_REPO", "\"benbishop028-arch/Horizon-Maps\"")
             buildConfigField("String", "UPDATE_APK", "\"\"")
             buildConfigField("Boolean", "SELF_UPDATE", "false")
             buildConfigField("String", "STORE", "\"play\"")
+            buildConfigField("Boolean", "TRYOUT", "false")
             // The Horizon Maps Plus key server (see server/README.md). Until its address is filled in, the Play edition works as it
             // does now (your own keys), so the subscription stays switched off while it's being set up.
             buildConfigField("String", "KEY_SERVER", "\"\"")
+            // Shared road reports: the same server's address (both editions share one set of reports). Empty: switched off.
+            buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
+            // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
+            // they aren't downloaded and areas keep their older search lists.
+            buildConfigField("String", "SEARCH_FILES", "\"https://files.hrznmaps.com\"")
         }
     }
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        // the Mapbox map and the offline router (Valhalla) both bring the C++ runtime: one copy is kept
+        // the map engine and the offline router (Valhalla) may both bring the C++ runtime: one copy is kept
         jniLibs.pickFirsts += "**/libc++_shared.so"
     }
 }
@@ -138,16 +155,23 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // The map: Mapbox Maps SDK (v11, Standard style). Needs OpenGL ES 3.0; the app checks for it at start-up.
-    // (the "-ndk27" build, which Mapbox makes for 16 KB memory pages: Google Play now requires apps to support them, and Play Console
-    // showed this app as not supporting them because the standard build's map libraries are made for 4 KB pages)
-    implementation("com.mapbox.maps:android-ndk27:11.32.1")
+    // The map is drawn with MapLibre (below), in both editions; the Mapbox map library is no longer used. Small stand-ins in
+    // src/main/kotlin/com/mapbox keep the app's layer code the same.
+    // GeoJSON shapes (points, lines, features): Mapbox's small open-source (MIT) GeoJSON library, the one the app's map code is written
+    // against. It is not the map engine and needs no account
+    implementation("com.mapbox.mapboxsdk:mapbox-sdk-geojson:5.8.0")
     // Android Auto: Google's car app library (the navigation layout, search and list screens, and the map surface)
     implementation("androidx.car.app:app:1.4.0")
     implementation("androidx.car.app:app-projected:1.4.0")
     // Offline routing engine (Valhalla) that runs on downloaded road data, with the libraries it needs at run time
     implementation("io.github.rallista:valhalla-mobile:0.6.4")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
+
+    // MapLibre Native: the free, open-source map engine, in both editions. Its 64-bit libraries are made for 16 KB memory pages (as
+    // Google Play requires); it also has 32-bit ones.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
+    // (what MapLibre itself downloads with, at its version: named here so MapNet.kt can step in when a piece of map does not arrive)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Google Play edition only: Google's billing library, for the Horizon Maps subscription. (It also tells Play Console the app
     // sells something, which Play needs to see in an uploaded build before a subscription can be set up there.) The GitHub edition
@@ -156,6 +180,8 @@ dependencies {
 
     // Small, fast JVM tests for camera and GPS decision policies; these don't require a device.
     testImplementation("junit:junit:4.13.2")
+    // (real JSON reading in unit tests: the Android one there is only a stand-in that reads nothing)
+    testImplementation("org.json:json:20240303")
 }
 
 // After a release build, put the APK in one folder with a clear name (HorizonNav-public.apk), where the GitHub build picks it up.

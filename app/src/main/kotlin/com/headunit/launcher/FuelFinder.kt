@@ -5,8 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /**
@@ -51,23 +49,9 @@ object FuelFinder {
     private fun stationsFile(ctx: Context) = File(ctx.filesDir, "ff_stations.tsv")
     private fun pricesFile(ctx: Context) = File(ctx.filesDir, "ff_prices.tsv")
 
-    private fun http(method: String, url: String, body: String?, auth: String?): String {
-        val c = URL(url).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-        c.connectTimeout = 12000; c.readTimeout = 30000
-        c.requestMethod = method
-        c.setRequestProperty("Accept", "application/json")
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        if (auth != null) c.setRequestProperty("Authorization", auth)
-        if (body != null) {
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toByteArray()) }
-        }
-        val code = c.responseCode
-        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-        if (code !in 200..299) throw IOException("HTTP $code ${text.take(160)}")
-        return text
-    }
+    private fun http(method: String, url: String, body: String?, auth: String?): String =
+        Http.text(url, method, body, "application/json", headers = buildMap { put("Accept", "application/json"); if (auth != null) put("Authorization", auth) },
+            connectMs = 12000, readMs = 30000, what = "fuel prices", errors = { code, text -> IOException("HTTP $code ${text.take(160)}") })
 
     private fun ensureToken(prefs: Prefs) {
         if (token != null && System.currentTimeMillis() < tokenUntil) return

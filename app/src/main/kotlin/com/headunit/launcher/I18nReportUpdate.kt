@@ -12,7 +12,7 @@ internal object I18nReportUpdate {
         "Before sending, check Google Play for a newer version and see if the problem is still there."
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Er is een nieuwere versie ({0}) beschikbaar", "Werk eerst bij en kijk of het probleem er nog is voordat je een melding stuurt. Het kan al opgelost zijn.", "Toch versturen", "Controleer voor het versturen of Google Play een nieuwere versie heeft en of het probleem er nog is."),
         "de" to listOf("Eine neuere Version ({0}) ist verfügbar", "Bitte aktualisiere zuerst und prüfe, ob das Problem noch besteht, bevor du eine Meldung sendest. Es ist vielleicht schon behoben.", "Trotzdem senden", "Prüfe vor dem Senden, ob Google Play eine neuere Version hat und ob das Problem noch besteht."),
         "fr" to listOf("Une version plus récente ({0}) est disponible", "Mettez d'abord à jour et vérifiez si le problème existe encore avant d'envoyer un rapport. Il est peut-être déjà corrigé.", "Envoyer quand même", "Avant d'envoyer, vérifiez si Google Play propose une version plus récente et si le problème persiste."),

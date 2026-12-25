@@ -22,6 +22,10 @@ data class Vw(
     val onBg: Color = text, val onBgSub: Color = sub,
     /** Wash laid over the map so it matches non-default looks. */
     val mapTint: Color = Color.Transparent,
+    /** Settings › Screen › App theme › Horizon: flat cards and rounded-square buttons, after Mapbox's navigation demo (see [richVw] and [btnShape]). */
+    val rich: Boolean = false,
+    /** Settings › Screen › App theme › Horizon: the map's own layout with floating capsules (see DockUi.kt). Never on the car screen. */
+    val dock: Boolean = false,
 )
 
 val DarkVw = Vw(true, Color(0xFF08090B), Color(0xFF232326), Color(0xFF303034), Color(0xFFF4F5F7), Color(0xFF9A9AA3), Color(0xFF3FA9F5), Color(0xFF3C3C41), Color(0xFF2A2A2D), Color(0xFF151517))
@@ -54,6 +58,8 @@ fun resolveDark(mode: String, lat: Double?, lon: Double?, nowMs: Long, sysSeen: 
         "night" -> true
         // (dusk: the map in the evening light all the time, with the cards dark to match, #559)
         "dusk" -> true
+        // (dawn: the dark dawn all the time, with the cards dark to match)
+        "dawn" -> true
         // your own times (for a unit with no GPS fix to work out sunset from, or if you just prefer them)
         "times" -> isNightByClock(nowMs, nightFrom, dayFrom)
         "sun" -> if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs) else system
@@ -158,7 +164,8 @@ object NightWatch {
 
 @Composable
 fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
-    var v = if (dark) DarkVw else LightVw
+    // (read here, so every screen under this one is redrawn when the App theme setting changes)
+    var v = (if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock)
     // text that sits directly on the background always takes whichever of white or near-black reads best
     run {
         fun cr(a: Color, b: Color): Float {

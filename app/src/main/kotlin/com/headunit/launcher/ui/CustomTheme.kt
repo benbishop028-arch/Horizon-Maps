@@ -61,7 +61,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
     val c = LocalVw.current
     val night = PreviewLight.mode == "night"
     // what's saved now
-    val savedBase = prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox")
+    val savedBase = com.headunit.launcher.MapThemes.customBase(prefs)
     val savedDay = prefs.s(PreferenceKeys.CUSTOM_DAY, "")
     val savedNight = prefs.s(PreferenceKeys.CUSTOM_NIGHT, "")
     val savedW = prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100)
@@ -82,7 +82,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
         onDispose {
             try {
                 val on = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom"
-                if (on) map.setColours(prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox"))
+                if (on) map.setColours(com.headunit.launcher.MapThemes.customBase(prefs))
                 map.setCustom(on, prefs.s(PreferenceKeys.CUSTOM_DAY, ""), prefs.s(PreferenceKeys.CUSTOM_NIGHT, ""), prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
             } catch (e: Exception) { }
         }
@@ -92,13 +92,16 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
     var open by remember { mutableStateOf<String?>(null) }
     SGroup("Couleurs personnalisées", footer = "Les changements s'affichent dans l'aperçu en haut au fur et à mesure, et ne sont gardés qu'en touchant Enregistrer. Un élément non modifié garde la couleur du thème de départ. La nuit, la lumière assombrit vos couleurs, comme pour tout thème.") {
         // what it starts from
-        SItem("Part de", "Le thème sur lequel vos couleurs s'appliquent")
-        Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((id, label) in listOf("mapbox" to "Mapbox", "horizon" to "Horizon", "twilight" to "Crépuscule", "mono" to "Monochrome", "ember" to "Braise", "arctic" to "Arctique")) {
+        SItem(L.t("Starts from"), L.t("The theme your colours go on top of"))
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((id, label) in listOf("horizon" to L.t("Horizon"), "twilight" to L.t("Twilight"), "mono" to L.t("Mono"), "ember" to L.t("Ember"), "contrast" to L.t("High Contrast"),
+                "gold" to L.t("Black & Gold"), "synth" to L.t("Synthwave"), "blueprint" to L.t("Blueprint"), "blossom" to L.t("Cherry Blossom"), "carbon" to L.t("Carbon & Ice"), "aurora" to L.t("Aurora"))
+                .filter { com.headunit.launcher.Plus.looks || !com.headunit.launcher.MapThemes.needsPlus(it.first) }) {
                 val sel = base == id
                 Box(
-                    Modifier.clip(RoundedCornerShape(50)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)
-                        .border(1.dp, if (sel) c.accent else Color.Transparent, RoundedCornerShape(50))
+                    Modifier.clip(RoundedCornerShape(15.dp)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)
+                        .border(1.dp, if (sel) c.accent else Color.Transparent, RoundedCornerShape(15.dp))
                         .pressClick { base = id }.padding(horizontal = 12.dp, vertical = 7.dp),
                 ) { Text(label, color = c.text, fontSize = 13.sp) }
             }
@@ -108,7 +111,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
             for ((n, label) in listOf(false to "Couleurs de jour", true to "Couleurs de nuit")) {
                 val sel = night == n
                 Box(
-                    Modifier.clip(RoundedCornerShape(50)).background(if (sel) c.accent else c.tile)
+                    Modifier.clip(RoundedCornerShape(15.dp)).background(if (sel) c.accent else c.tile)
                         .pressClick { PreviewLight.mode = if (n) "night" else "day"; open = null }.padding(horizontal = 18.dp, vertical = 9.dp),
                 ) { Text(label, color = if (sel) Color.White else c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
             }
@@ -124,15 +127,14 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
         }
         // route line width (draft too: shown when the slider is let go, as it loads the map again)
         var wv by remember(width) { mutableStateOf(width.toFloat()) }
-        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            SItem("Largeur de la ligne", "Jour et nuit") {
+        SRow(Modifier.padding(bottom = 6.dp)) {
+            SItem(L.t("Route line width"), L.t("Day and night")) {
                 Text("${Math.round(wv)}%", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             Slider(wv, { wv = (it / 10f).let { x -> Math.round(x) * 10f } }, onValueChangeFinished = { width = Math.round(wv).coerceIn(60, 180) },
                 valueRange = 60f..180f, steps = 11,
                 colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.tile))
         }
-        if (night) SPercent("Luminosité de nuit", "Luminosité de toute la carte de nuit (pour chaque thème ; aussi dans Lumière et 3D ; gardée aussitôt)", prefs, PreferenceKeys.NIGHT_BRIGHT, 30, 200, 80, scale = 80)
         // save: keeps the changes, and with a name also adds them to Your themes
         var name by remember { mutableStateOf("") }
         SFieldItem("Nom (facultatif)", name, "Donnez-lui un nom pour le garder aussi dans Vos thèmes", placeholder = "Mon thème") { name = it }

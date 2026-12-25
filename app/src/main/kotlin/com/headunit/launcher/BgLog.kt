@@ -63,7 +63,7 @@ object BgLog {
         try {
             // which part of the app asked: the first caller outside the network helpers
             val src = Throwable().stackTrace.asSequence().map { it.className.substringAfterLast('.').substringBefore('$') }
-                .firstOrNull { it != "Net" && it != "BgLog" && it != "Geo" && it != "MapboxRest" && !it.startsWith("Http") && it.isNotBlank() } ?: "?"
+                .firstOrNull { it != "Net" && it != "BgLog" && it != "Geo" && !it.startsWith("Http") && it.isNotBlank() } ?: "?"
             synchronized(this) { roll(); requests++; bySource[src] = (bySource[src] ?: 0) + 1; maybeSave() }
         } catch (e: Throwable) { }
     }

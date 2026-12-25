@@ -17,7 +17,7 @@ internal object I18nUpright {
         "More"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Op een staand scherm", "Het ritpaneel blijft slank om de kaart vrij te houden: trek het omhoog voor de rest. Hiermee blijven delen ervan altijd zichtbaar.", "Routebalk op volle grootte", "Volgende stop altijd tonen", "Voorzieningen en weer altijd tonen", "Brandstofkosten altijd tonen", "Kaartknoppen binnen bereik", "Rechtsonder, boven de snelheid. Uit houdt ze bovenaan. Op korte schermen zitten de minder gebruikte onder een Meer-knop", "Meer"),
         "de" to listOf("Auf einem Hochformat-Bildschirm", "Die Fahrtenleiste bleibt schlank, damit die Karte frei bleibt: Ziehe sie hoch für den Rest. Mit diesen Schaltern bleiben Teile davon immer sichtbar.", "Routenleiste in voller Größe", "Nächsten Halt immer zeigen", "Raststätten und Wetter immer zeigen", "Kraftstoffkosten immer zeigen", "Kartentasten in Reichweite", "Unten rechts, über der Geschwindigkeit. Aus lässt sie oben. Auf kurzen Bildschirmen sind die seltener genutzten unter einer Mehr-Taste", "Mehr"),
         "fr" to listOf("Sur un écran en hauteur", "La feuille du trajet reste fine pour laisser la carte dégagée : tirez-la vers le haut pour le reste. Ces options gardent des éléments affichés en permanence.", "Barre d'itinéraire en taille normale", "Toujours afficher la prochaine étape", "Toujours afficher les services et la météo", "Toujours afficher le coût du carburant", "Boutons de la carte à portée de main", "En bas à droite, au-dessus de la vitesse. Désactivé, ils restent en haut. Sur les écrans courts, les moins utilisés passent sous un bouton Plus", "Plus"),

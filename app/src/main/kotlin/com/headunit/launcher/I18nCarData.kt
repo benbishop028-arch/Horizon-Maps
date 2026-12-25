@@ -13,7 +13,7 @@ internal object I18nCarData {
         "from car"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Autogegevens", "Laat Android Auto de snelheid, het accuniveau en de positie van de auto doorgeven. Zonder dit gebruikt de app gps en het ingestelde accupercentage.", "Snelheid, accu en positie", "De eigen snelheid, het accuniveau en de positie van de auto via Android Auto", "van auto"),
         "de" to listOf("Fahrzeugdaten", "Lässt Android Auto Geschwindigkeit, Akkustand und Position des Autos weitergeben. Ohne das nutzt die App GPS und den eingestellten Akku-%.", "Geschwindigkeit, Akku und Position", "Geschwindigkeit, Akkustand und Position direkt vom Auto über Android Auto", "vom Auto"),
         "fr" to listOf("Données du véhicule", "Permet à Android Auto de transmettre la vitesse, le niveau de batterie et la position de la voiture. Sinon, l'app utilise le GPS et le % de batterie réglé.", "Vitesse, batterie et position", "La vitesse, le niveau de batterie et la position de la voiture via Android Auto", "de la voiture"),

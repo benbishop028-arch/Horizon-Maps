@@ -1,10 +1,13 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
 import com.headunit.launcher.L
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Monitor
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +50,7 @@ import com.headunit.launcher.MapBinding
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
+import com.headunit.launcher.arrowPercent
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.mapWeather
 import com.headunit.launcher.locatorSpec
@@ -80,35 +84,26 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     var whatsNewVisible by remember { mutableStateOf(false) }
     var whatsNewNotes by remember { mutableStateOf("") }
+    // (opened from Settings: every version, not just what came with the last update)
+    var whatsNewAll by remember { mutableStateOf<List<com.headunit.launcher.ReleaseNotes.Version>>(emptyList()) }
     val installedVersion = com.headunit.launcher.BuildConfig.VERSION_NAME
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(installedVersion) {
-        if (com.headunit.launcher.BuildConfig.UPDATE_REPO.isNotBlank() && prefs.s(PreferenceKeys.WHATS_NEW_SEEN_VERSION, "") != installedVersion) {
-            val previousVersion = prefs.s(PreferenceKeys.WHATS_NEW_SEEN_VERSION, "")
-            val notes0 = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.Updater.installedReleaseNotes(installedVersion, previousVersion, appCtx) } } catch (_: Exception) { "" }
-            // (only what this unit hasn't been shown before: a build's notes are everything since the last published version)
-            val notes = com.headunit.launcher.Updater.unseenNotes(notes0, prefs.s(PreferenceKeys.WHATS_NEW_SHOWN, ""))
-            // (only shown when there's something to say: an update with no new notes showed a card saying just that no notes
-            // were found. It counts as seen, so it isn't looked up again on every start)
-            if (notes.isNotBlank()) {
-                whatsNewNotes = notes
-                prefs.put(PreferenceKeys.WHATS_NEW_LAST_NOTES, notes)
-                whatsNewVisible = true
-            } else prefs.put(PreferenceKeys.WHATS_NEW_SEEN_VERSION, installedVersion)
+        if (prefs.s(PreferenceKeys.WHATS_NEW_SEEN_VERSION, "") != installedVersion) {
+            val notes = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.ReleaseNotes.afterUpdate(appCtx, prefs) } }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { "" }
+            // (nothing to say: it counts as seen, so it isn't looked up again on every start)
+            if (notes.isNotBlank()) { whatsNewAll = emptyList(); whatsNewNotes = notes; whatsNewVisible = true }
+            else prefs.put(PreferenceKeys.WHATS_NEW_SEEN_VERSION, installedVersion)
         }
     }
-    // Settings › Horizon Nav › Version › What's new: the card again, with the notes it showed last (every version since the one before,
-    // after a jump of several), or this version's own notes when it hasn't shown any yet (GitHub #149)
+    // Settings › Horizon Nav › Version › What's new: every version's changes, this one's opened (GitHub #149)
     LaunchedEffect(WhatsNewCard.reopen) {
         if (!WhatsNewCard.reopen) return@LaunchedEffect
         WhatsNewCard.reopen = false
-        val saved = prefs.s(PreferenceKeys.WHATS_NEW_LAST_NOTES, "")
-        whatsNewNotes = saved
+        whatsNewAll = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.ReleaseNotes.bundled(appCtx) }
+        whatsNewNotes = ""
         whatsNewVisible = true
-        if (saved.isBlank()) {
-            val prev = installedVersion.substringAfterLast('.').toIntOrNull()?.let { "1.0.${it - 1}" } ?: ""
-            whatsNewNotes = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.Updater.installedReleaseNotes(installedVersion, prev, appCtx) } } catch (_: Exception) { "" }
-        }
     }
     LaunchedEffect(Unit) { while (true) { delay(60_000); nowMs = System.currentTimeMillis() } }
     // the donate card: once, the first time the app is open a day or more after it was installed. Never while you're moving (it
@@ -202,11 +197,11 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // Settings > Map: how much detail, which colours, and where Mapbox's logo goes
     val mapDetail = prefs.mapDetail()
     LaunchedEffect(mapDetail) { map.setMapDetail(mapDetail) }
-    val mapColours = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
+    val mapColours = com.headunit.launcher.MapThemes.theme(prefs)
     // (anyone who'd picked the short-lived Custom colours keeps the theme it started from)
     // Custom: the theme it starts from, with its own colours on top
     val customOn = mapColours == "custom"
-    val baseColours = if (customOn) prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapColours
+    val baseColours = if (customOn) com.headunit.launcher.MapThemes.customBase(prefs) else mapColours
     LaunchedEffect(baseColours) { map.setColours(baseColours) }
     val mapFont = prefs.s(PreferenceKeys.MAP_FONT, "")
     LaunchedEffect(mapFont) { map.setFont(mapFont) }
@@ -237,47 +232,52 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val carTint = prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0")
     val carTintStr = prefs.i(PreferenceKeys.CAR_TINT_STR, 40)
     LaunchedEffect(carTint, carTintStr) { map.setCarTint(carTint, carTintStr) }
-    val logoCorner = prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr")
+    val logoCorner = prefs.s(PreferenceKeys.MAP_LOGO, "tr")
     LaunchedEffect(logoCorner) { map.setLogoCorner(logoCorner) }
     // (off unless chosen: with it on, traffic on the roads round you vanished as soon as a route started, which looked like a bug)
     val hideTraffic = prefs.b(PreferenceKeys.ROUTETRAFFICONLY, false)
     LaunchedEffect(hideTraffic) { map.setHideOtherTraffic(hideTraffic) }
     val altColour = prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")
     LaunchedEffect(altColour) { map.setAltColour(altColour) }
-    val arrowPct = prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT
-    // the old second slider (Screen & sizes > Navigation arrow size) multiplied this one: it's folded into Arrow size once (also
-    // after restoring an older backup), so the arrow stays the same size, and the car screen's arrow is evened back out
+    val routeColour = prefs.s(PreferenceKeys.ROUTE_COLOUR, "")
+    LaunchedEffect(routeColour) { map.setRouteColour() }
+    // the old second slider (Screen & sizes > Navigation arrow size) multiplied Arrow size: it's folded into it once (also after
+    // restoring an older backup), so the arrow stays the same size, and the car screen's arrow is evened back out. A size from before
+    // 100% meant the bigger arrow is carried over the same way
     val oldMainArrow = prefs.i(PreferenceKeys.MAIN_ARROW_SIZE, 100).coerceIn(60, 180)
-    LaunchedEffect(oldMainArrow) {
+    val oldArrow = prefs.s(PreferenceKeys.ARROW_PERCENT, "")
+    val arrowPct = prefs.arrowPercent() * oldMainArrow / 100
+    LaunchedEffect(oldMainArrow, oldArrow) {
         if (oldMainArrow != 100) {
-            prefs.put(PreferenceKeys.ARROW_PERCENT, (arrowPct * oldMainArrow / 100).coerceIn(60, 500).toString())
             prefs.put(PreferenceKeys.CAR_ARROW_SIZE, (prefs.i(PreferenceKeys.CAR_ARROW_SIZE, 100) * 100 / oldMainArrow).coerceIn(30, 180))
-            prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
-        }
+            // (with no size of its own chosen, it was a share of the usual size then, 180 of today's 250)
+            val base = if (oldArrow.isNotBlank() || prefs.s(PreferenceKeys.ARROW_SIZE, "").isNotBlank()) prefs.arrowPercent() else 72
+            prefs.put(PreferenceKeys.ARROW_SIZE, (base * oldMainArrow / 100).coerceIn(25, 200))
+        } else if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_SIZE, prefs.arrowPercent())
+        if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_PERCENT, "")
+        if (oldMainArrow != 100) prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
     }
-    LaunchedEffect(arrowPct, oldMainArrow) { map.setArrowScale(arrowPct / 100f * oldMainArrow / 100f) }
-    val carModel = prefs.s(PreferenceKeys.CAR_MODEL, "saloon")
+    LaunchedEffect(arrowPct) { map.setArrowScale(arrowPct / 100f * com.headunit.launcher.ARROW_FULL) }
+    val carModel = com.headunit.launcher.MapThemes.car(prefs)
     LaunchedEffect(carModel) { map.setCarModel(carModel) }
     val trafficGreen = prefs.b(PreferenceKeys.TRAFFIC_GREEN, false)
     LaunchedEffect(trafficGreen) { map.setTrafficGreen(trafficGreen) }
     val blendTraffic = prefs.b(PreferenceKeys.BLEND_TRAFFIC, true)
     LaunchedEffect(blendTraffic) { map.setBlendTraffic(blendTraffic) }
+    val richLook = com.headunit.launcher.AppLook.rich
+    LaunchedEffect(richLook) { map.setRichRoute(richLook) }
     val roadNamePct = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200)
     LaunchedEffect(roadNamePct) { map.setRoadNameScale(roadNamePct / 100f) }
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
     LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
-    val mbToken = prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")
-    val mbLook = prefs.s(PreferenceKeys.MBLOOK, "horizon")
-    // (Horizon Maps Plus: the key server's token arriving, or Plus starting or ending, loads the right map)
-    val ksToken = com.headunit.launcher.KeyServer.mapbox
+    // (Horizon Maps Plus: Plus starting or ending, loads the right map)
     val plusOn = com.headunit.launcher.Plus.active
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
-    LaunchedEffect(dark, themeNow, style, traffic, key, mbToken, mbLook, ksToken, plusOn, nightDusk) { engine.applyStyle(dark) }
-    // (satellite is Plus's: the free OpenStreetMap version has none)
-    val sat = prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free
+    LaunchedEffect(dark, themeNow, style, traffic, key, plusOn, nightDusk) { engine.applyStyle(dark) }
+    val sat = prefs.b(PreferenceKeys.SATELLITE, false)
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)
     LaunchedEffect(sat, b3d) { map.setView(sat, b3d) }
     val lampGap = prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0
@@ -286,6 +286,10 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(lampGap) { delay(1200); map.applyLampGap(lampGap) }
     val treesOn = prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong())
     LaunchedEffect(treesOn) { map.treesEnabled(treesOn) }
+    val seasonal = prefs.b(PreferenceKeys.SEASONAL, true)
+    LaunchedEffect(seasonal) { com.headunit.launcher.Season.on = seasonal; com.headunit.launcher.MapLibreEngine.seasonChanged() }
+    val softBuildings = prefs.b(PreferenceKeys.SOFT_BUILDINGS, com.headunit.launcher.DeviceClass.strong())
+    LaunchedEffect(softBuildings) { map.softBuildingsEnabled(softBuildings) }
     // where you parked, on the map (for 2 days)
     val parkedRaw = prefs.s(PreferenceKeys.PARKED_SPOT, "")
     LaunchedEffect(parkedRaw) {
@@ -293,39 +297,11 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         val la = ps.getOrNull(0)?.toDoubleOrNull(); val lo = ps.getOrNull(1)?.toDoubleOrNull(); val at = ps.getOrNull(2)?.toLongOrNull() ?: 0L
         map.setParked(if (la != null && lo != null && System.currentTimeMillis() - at < 48 * 3600_000L) com.headunit.launcher.LL(la, lo) else null)
     }
-    // your favourites as stars on the map (Settings > On the map; Xundey, #249): smaller and without names while navigating,
-    // and a tap on one opens its place card, with Go
-    // ...and Home, Work and the starred places in Your places too, with their own icons, all one size from Settings › On the map ›
-    // Saved places icons (starred places in Your places never showed, so a list moved there looked lost)
-    val favsOn = prefs.b(PreferenceKeys.FAVS_ON_MAP, true)
-    val favsRaw = prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
-    val customsRaw = prefs.s(PreferenceKeys.PLACES_CUSTOM, "")
-    val homeRaw = prefs.s(PreferenceKeys.PLACE_HOME, ""); val workRaw = prefs.s("place_work", "")
-    val savedScale = prefs.i(PreferenceKeys.SAVED_ICON_SIZE, 100).coerceIn(50, 250) / 100f
-    val favsSmall = engine.route != null && !engine.previewing
-    val savedOnMap = remember(favsOn, favsRaw, customsRaw, homeRaw, workRaw) {
-        if (!favsOn) emptyList() else {
-            val out = ArrayList<Triple<com.headunit.launcher.Place, String, String>>()
-            fun near(p: com.headunit.launcher.Place) = out.any { com.headunit.launcher.Geo.dist(it.first.pos, p.pos) < 30.0 }
-            engine.places.slot("home")?.let { out += Triple(it, "Domicile", "home") }
-            engine.places.slot("work")?.let { if (!near(it)) out += Triple(it, "Travail", "work") }
-            for (f in engine.places.favourites()) if (!near(f)) out += Triple(f, f.name, "fav")
-            for (c in engine.places.customs()) if (c.pinned && !near(c.place)) out += Triple(c.place, c.label, "fav")
-            out
-        }
-    }
-    LaunchedEffect(savedOnMap, favsSmall, savedScale) {
-        map.setFavourites(savedOnMap.map { it.first.pos to it.second }, favsSmall, savedOnMap.map { it.third }, savedScale)
-    }
-    val savedNow = androidx.compose.runtime.rememberUpdatedState(savedOnMap)
-    androidx.compose.runtime.DisposableEffect(map) {
-        map.onFavTap = { i -> savedNow.value.getOrNull(i)?.let { engine.showHere(it.first) } }
-        onDispose { map.onFavTap = null }
-    }
+    SavedPlacesOnMap(engine, taps = true)
     // the extra 3D features (Settings > On the map)
     val xFacades = prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()); val xLand = prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()); val xPaths = prefs.b(PreferenceKeys.PATHS, true)
-    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xTap = prefs.b(PreferenceKeys.TAPSELECT, true); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
-    LaunchedEffect(xFacades, xLand, xPaths, xTerrain, xTap, xFurn, xClear) { map.setExtras(xFacades, xLand, xPaths, xTerrain, xTap, xFurn, xClear) }
+    val xTerrain = prefs.b(PreferenceKeys.TERRAIN, false); val xFurn = prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()); val xClear = prefs.b(PreferenceKeys.CLEARVIEW, true)
+    LaunchedEffect(xFacades, xLand, xPaths, xTerrain, xFurn, xClear) { map.setExtras(xFacades, xLand, xPaths, xTerrain, true, xFurn, xClear) }
     // Mapbox's HD roads (on by itself in the UK only: elsewhere they could leave the streets missing)
     val xHd = com.headunit.launcher.hdRoadsWanted(prefs, engine.detectedCountry)
     LaunchedEffect(xHd) { map.setHdRoads(xHd) }
@@ -337,7 +313,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // the haze towards the horizon follows the weather, and the route's ribbon look
     val skyOn = prefs.b(PreferenceKeys.SKYWEATHER, true)
     LaunchedEffect(skyOn, wxNow) { map.setSky(if (skyOn) wxNow else null) }
-    val ribbon = prefs.b(PreferenceKeys.RIBBON, true)
+    val ribbon = prefs.b(PreferenceKeys.RIBBON, com.headunit.launcher.DeviceClass.strong())
     LaunchedEffect(ribbon) { map.setRibbon(ribbon) }
     val signalsOn = prefs.b(PreferenceKeys.SIGNALS, true)
     LaunchedEffect(signalsOn) { map.signalsEnabled(signalsOn) }
@@ -345,7 +321,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val flowOn = prefs.b(PreferenceKeys.ROUTEFLOW, true) && engine.route != null && !engine.previewing
     LaunchedEffect(flowOn) { map.setFlow(flowOn) }
     // live rain radar layer (map options)
-    val radarOn = prefs.b(PreferenceKeys.RAIN_RADAR, false)
+    val radarOn = com.headunit.launcher.Weather.radar && prefs.b(PreferenceKeys.RAIN_RADAR, false)
     LaunchedEffect(radarOn) { engine.setRadarOn(radarOn) }
 
     // Migrate saved manual values from the old absolute-percent scale to the new 85%-based
@@ -384,6 +360,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             // so a route in progress keeps going (and the map is ready straight away when you come back).
             BackHandler(enabled = settings) { settings = false }
             BackHandler(enabled = !settings) { findActivity(hostCtx)?.moveTaskToBack(true) }
+            // (the MapLibre test screen: Back returns to the settings; registered last so it wins)
+            BackHandler(enabled = MapLibreTest.open) { MapLibreTest.open = false }
 
             // while the car screen is connected the phone shows a brief trip screen instead of a second map (unless asked for)
             val carOn = com.headunit.launcher.RouteSync.carOn
@@ -396,19 +374,38 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // first run: a short setup before the map (existing installs that are already set up skip it)
                 LaunchedEffect(Unit) { if (prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank()) prefs.put(PreferenceKeys.SETUP_DONE, true) }
                 val setupDone = !prefs.b(PreferenceKeys.FORCESETUP, false) && (prefs.b(PreferenceKeys.SETUP_DONE, false) || prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank())
+                // The map stays open under the settings, resting (not drawing), so it's there at once when you come back: it used to be
+                // closed and built again each time, a second or two of empty map. Only a settings page with its own live preview closes it
+                // (one map can run at a time); it opens again as you leave that page.
+                // (Android Auto has the MapLibre map: only one can run at a time, and two would cost the phone battery and heat, so the
+                // phone says so in the map's place; the cards and buttons stay)
+                val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
+                val covered = settings && !PipUi.on
+                val mapOpen = setupDone && (!carOn || phoneMap) && MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !carHasMap &&
+                    !(settings && MapLibreTest.open) && MapLibreTest.previews == 0
+                androidx.compose.runtime.SideEffect { engine.mapCovered = covered && mapOpen }
+                if (mapOpen) {
+                    val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
+                    androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.mainMaps++; onDispose { MapLibreTest.mainMaps-- } }
+                    PhoneMapLibreMark()
+                    MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
+                    MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered)
+                }
                 if (!setupDone) {
-                    // (setup asks for the key itself)
-                    LaunchedEffect(Unit) { prefs.put(PreferenceKeys.MAPBOX_PROMPT, false) }
                     SetupScreen(prefs, engine) { settings = false }
                 } else if (!settings && carOn && !phoneMap) {
                     // Android Auto is connected: the car screen has the map, so the phone shows the trip in brief
                     CarConnectedScreen(engine, onShowMap = { phoneMap = true }, onSettings = { settings = true })
+                } else if (settings && MapLibreTest.open && !MapLibreTest.carShowing) {
+                    PhoneMapLibreMark()
+                    MapLibreSpikeScreen(engine)
                 } else if (settings && !PipUi.on) {
-                    // the map is taken off screen while the settings are open, so it is not drawing underneath them.
+                    // (the map under them is resting, see above, so it is not drawing underneath them)
                     // The settings rise and fade in over a moment, so opening them doesn't feel like a jump.
                     val inA = remember { androidx.compose.animation.core.Animatable(0f) }
                     LaunchedEffect(Unit) { inA.animateTo(1f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
+                    // (touches on an empty part of the page stop here rather than reach the map underneath)
+                    Box(Modifier.fillMaxSize().pointerInput(Unit) { }.graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
                         // (full screen: the settings' background runs on up behind the camera notch, their contents stay clear of it, GitHub #519)
                         Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).background(navVw(c).bg))
                         SettingsScreen(prefs, engine, onClose = { settings = false })
@@ -416,22 +413,29 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 } else {
                     // (in full screen the map reaches right up round the camera, while the cards and buttons stay clear of it, GitHub)
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
-                    MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed))
+                    if (carHasMap) {
+                        MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
+                        CarHasMapNote(Modifier.fillMaxSize().bleedCutout(bleed))
+                    } else if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN) {
+                        // (the map itself is above, under everything here)
+                        // (the colour wash for the chosen look, over this map too; touches pass through to the map)
+                        val tint = c.mapTint
+                        if (tint.alpha > 0f) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(tint))
+                    } else MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed))
                     // at night in 3D, stars and the real moon phase in the sky above the horizon
-                    if (c.dark && engine.tilt3d && !sat && !engine.daylightOutside && prefs.b(PreferenceKeys.NIGHTSKY, true))
+                    if (!carHasMap && c.dark && engine.tilt3d && !sat && !engine.daylightOutside && prefs.b(PreferenceKeys.NIGHTSKY, true))
                         // (stretched up behind the camera notch with the map: it used to start under it, a hard edge across the top)
                         Box(Modifier.fillMaxSize().bleedCutout(bleed)) { NightSky(Modifier.fillMaxWidth().fillMaxHeight(0.2f)) }
                     // in a tunnel (no GPS) the map is dimmed a little, as the car's own screen would be
-                    if (engine.deadReckoning && !engine.deadReckoningLong && !c.dark && prefs.b(PreferenceKeys.TUNNELDIM, true)) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(Color.Black.copy(alpha = 0.35f)))
+                    if (!carHasMap && engine.deadReckoning && !engine.deadReckoningLong && !c.dark && prefs.b(PreferenceKeys.TUNNELDIM, true)) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(Color.Black.copy(alpha = 0.35f)))
                     val wxCode = prefs.mapWeather(engine.weather?.code)
                     // rain, snow or fog over the map to match the real weather where you are
                     // (the map draws rain and snow itself now; the screen overlay is kept for fog, and for when the map can't)
-                    if (prefs.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong()) && wxCode != null && (wxCode == 45 || wxCode == 48 || !map.drawsWeather)) WeatherFx(wxCode, Modifier.fillMaxSize())
+                    if (!carHasMap && prefs.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong()) && wxCode != null && (wxCode == 45 || wxCode == 48 || !map.drawsWeather)) WeatherFx(wxCode, Modifier.fillMaxSize())
                     // (in the small picture-in-picture window, #301: just the turn and the time left over the map)
                     if (PipUi.on) PipOverlay(engine) else NavOverlays(engine, onSettings = { settings = true })
                     if (!PipUi.on && prefs.b(PreferenceKeys.PERFORMANCE_METER, false) && engine.perfLine.isNotEmpty()) Text(engine.perfLine, color = Color.White, fontSize = 12.sp,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
-                    if (engine.deadReckoning && !PipUi.on) DeadReckoningChip(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp))
                     // (with the heading switched off and no road name known, there's nothing to show)
                     // it stays up while you slow down or wait at lights (a minute below walking pace), instead of swapping back and
                     // forth with the bubble under your arrow every time you dropped under 9 mph (liamstears)
@@ -449,28 +453,24 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         (prefs.b(PreferenceKeys.CRUISE_HEADING, true) || engine.roadNow.isNotBlank())
                     // (above the media bar when that's showing at the bottom)
                     val mediaUp = prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing()
-                    androidx.compose.runtime.SideEffect { val w = !engine.deadReckoning && cruiseShows; if (engine.cruisePillWanted != w) engine.cruisePillWanted = w }
+                    androidx.compose.runtime.SideEffect { val w = !engine.deadReckoning && !engine.gpsLost && cruiseShows; if (engine.cruisePillWanted != w) engine.cruisePillWanted = w }
                     // (with the portrait sheet up, the pill is the top line of the sheet instead)
-                    if (!engine.deadReckoning && cruiseShows && !engine.portraitSheetOn && !PipUi.on) CruisePill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = if (mediaUp) maxOf(84f, engine.mediaLiftDp + 10f).dp else 18.dp)
+                    if (!engine.deadReckoning && !engine.gpsLost && cruiseShows && !engine.portraitSheetOn && !PipUi.on) CruisePill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = if (mediaUp) maxOf(84f, engine.mediaLiftDp + 10f).dp else 18.dp)
                         // (clear of the speedometer in its bottom corner, on both sides so it stays centred; a long name is cut short, #421)
                         .padding(horizontal = if (mediaUp || engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp))
                     // that pill has the road name, so the one under your arrow steps aside while it's up (they overlapped)
-                    val cruisePillUp = !engine.deadReckoning && cruiseShows
+                    val cruisePillUp = !engine.deadReckoning && !engine.gpsLost && cruiseShows
                     val arrowNameOff = nameAt != "arrow"
                     LaunchedEffect(cruisePillUp, arrowNameOff) { map.setRoadNameHidden(cruisePillUp || arrowNameOff) }
                     // coming back from the settings, the map fades up from the background instead of flashing in
                     val back = remember { androidx.compose.animation.core.Animatable(1f) }
-                    LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(320)) }
+                    LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(180)) }
                     if (back.value > 0.01f) Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).graphicsLayer { alpha = back.value }.background(c.bg))
                 }
-                // once, after updating from the old map: what the Mapbox key adds, and where to paste it
-                // ...and any time the map can't show for want of a working key (missing, half pasted, or turned down by Mapbox): the blank
-                // map with only stars on it looked broken, and the short message about it was easy to miss. "Après" puts it off until the
-                // app is next opened. (Not while the downloaded map is showing: that one needs no key.)
-                var mbLater by remember { mutableStateOf(false) }
-                val noMapKey = !engine.hasMapbox && !mbLater && !engine.useOfflineMap() && !(carOn && !phoneMap)
-                if (setupDone && !settings && !PipUi.on && (prefs.b(PreferenceKeys.MAPBOX_PROMPT, false) || noMapKey))
-                    MapboxKeyDialog(prefs, refused = engine.mbKeyRefused, why = engine.mbRefusedWhy) { prefs.put(PreferenceKeys.MAPBOX_PROMPT, false); mbLater = true }
+                // a route asked for with no key and nothing downloaded: the box for one
+                if (engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
+                // no key and nothing downloaded: the roads a trip needs (asks first on mobile data, then how far it has got)
+                if (!PipUi.on) RoadsDialog(engine)
                 // short messages (saved, sent, no signal...) show over everything
                 val curMsg = engine.message
                 val lastMsg = remember { mutableStateOf(curMsg) }
@@ -523,77 +523,20 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             }
         }
     }
+    // the first report: may it be shared with other drivers? (asked once)
+    if (engine.askShare) ShareReportsDialog(engine)
     if (donateVisible) DonateDialog(dark) { prefs.put(PreferenceKeys.DONATE_SHOWN, true); donateVisible = false }
     if (playInviteVisible) PlayInviteDialog(dark) { how ->
         prefs.put(PreferenceKeys.PLAY_INVITE, if (how == InviteClose.LATER) (System.currentTimeMillis() + 3L * 24 * 3600_000L).toString() else "never")
         playInviteVisible = false
     }
-    if (whatsNewVisible) {
-        // Follow the app's active day/night palette so the update card stays readable in both modes.
-        val updatePalette = if (dark) DarkVw else LightVw
-        val updateHeader = if (updatePalette.dark) Color(0xFF203B62) else Color(0xFFDCEBFF)
-        val updateHeaderTitle = if (updatePalette.dark) Color.White else Color(0xFF172B46)
-        val updateHeaderSub = if (updatePalette.dark) Color(0xFFD8E7FA) else Color(0xFF405875)
-        val updateIconBg = if (updatePalette.dark) Color(0xFF234C43) else Color(0xFFDDF5E9)
-        val updateIcon = if (updatePalette.dark) Color(0xFF9AF0C9) else Color(0xFF16734D)
-        val updateNotesBg = if (updatePalette.dark) Color(0xFF192638) else Color(0xFFF4F7FC)
-        val updateLabel = updatePalette.accent
-        val conf = LocalConfiguration.current
-        // landscape (wide and short, like most head units): a wide card with the title and button on the left and the changes in
-        // two columns on the right, so more of them show at once; portrait keeps the tall single-column card
-        val wideCard = conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 640
-        val dismissWhatsNew = {
+    if (whatsNewVisible) WhatsNewDialog(dark, installedVersion, whatsNewNotes, whatsNewAll) {
+        // (looked at from Settings, nothing is ticked off: a card still waiting to be shown stays waiting)
+        if (whatsNewNotes.isNotBlank()) {
             prefs.put(PreferenceKeys.WHATS_NEW_SEEN_VERSION, installedVersion)
-            prefs.put(PreferenceKeys.WHATS_NEW_SHOWN, com.headunit.launcher.Updater.markNotesShown(whatsNewNotes, prefs.s(PreferenceKeys.WHATS_NEW_SHOWN, "")))
-            whatsNewVisible = false
+            prefs.put(PreferenceKeys.WHATS_NEW_SHOWN, com.headunit.launcher.ReleaseNotes.markShown(whatsNewNotes, prefs.s(PreferenceKeys.WHATS_NEW_SHOWN, "")))
         }
-        androidx.compose.ui.window.Dialog(onDismissRequest = dismissWhatsNew,
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = !wideCard)) {
-            val shape = RoundedCornerShape(28.dp)
-            val maxH = (conf.screenHeightDp.dp - 32.dp).coerceAtLeast(240.dp)
-            val header: @Composable () -> Unit = {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(updateHeader).padding(18.dp)) {
-                    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                        Text("HORIZON NAV  /  MISE À JOUR", color = updatePalette.accent, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text("Nouveautés de la version $installedVersion", color = updateHeaderTitle, fontSize = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 30.sp)
-                        val summary = remember(whatsNewNotes) { notesSummary(whatsNewNotes) }
-                        Text(summary.ifBlank { "Vos réglages et lieux enregistrés sont conservés" }, color = updateHeaderSub, fontSize = 14.sp)
-                    }
-                }
-            }
-            val goButton: @Composable () -> Unit = {
-                androidx.compose.material3.Button(
-                    onClick = dismissWhatsNew,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = updatePalette.accent, contentColor = if (updatePalette.dark) Color(0xFF102039) else Color.White),
-                    shape = RoundedCornerShape(16.dp)
-                ) { Text("C'est parti", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp)) }
-            }
-            if (wideCard) {
-                val cardW = (conf.screenWidthDp.dp * 0.92f).coerceAtMost(1100.dp)
-                // the list's share of the width, less the padding and gap: two columns once there's room for two readable cards
-                val listW = cardW * 0.66f - 58.dp
-                androidx.compose.foundation.layout.Row(
-                    Modifier.width(cardW).heightIn(max = maxH).clip(shape).background(updatePalette.surface).border(1.dp, updatePalette.line, shape).padding(18.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)
-                ) {
-                    androidx.compose.foundation.layout.Column(Modifier.weight(0.34f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
-                        header(); goButton()
-                    }
-                    Box(Modifier.weight(0.66f)) { WhatsNewList(whatsNewNotes, updatePalette.dark, columns = if (listW >= 480.dp) 2 else 1, maxHeight = maxH - 36.dp) }
-                }
-            } else {
-                androidx.compose.foundation.layout.Column(
-                    Modifier.fillMaxWidth().heightIn(max = maxH).clip(shape).background(updatePalette.surface).border(1.dp, updatePalette.line, shape).padding(22.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
-                ) {
-                    header()
-                    // each change on its own card, under New, Improved and Fixed (it used to be one block of text)
-                    WhatsNewList(whatsNewNotes, updatePalette.dark)
-                    goButton()
-                }
-            }
-        }
+        whatsNewVisible = false
     }
 
 } } }
@@ -645,5 +588,63 @@ internal fun Modifier.bleedCutout(on: Boolean): Modifier {
             val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth + l + rr, c.maxHeight + t + b))
             layout(c.maxWidth, c.maxHeight) { p.place(-l, -t) }
         }
+    }
+}
+
+/** In the map's place on the phone while Android Auto shows the map (only one MapLibre map can run at a time). */
+@Composable
+private fun CarHasMapNote(modifier: Modifier) {
+    val c = LocalVw.current
+    Box(modifier.background(c.bg), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Monitor, null, tint = c.accent, modifier = Modifier.size(64.dp))
+            Text(L.t("The map is on the car screen"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+            Text(L.t("Your route and guidance carry on here, and the phone saves its battery"), color = c.sub, fontSize = 14.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** Your saved places on the map (the phone's and the car's), with [taps] opening their place card. */
+@Composable
+internal fun SavedPlacesOnMap(engine: com.headunit.launcher.NavEngine, taps: Boolean) {
+    val prefs = engine.prefs; val map = engine.map
+    // your favourites as stars on the map (Settings > On the map; Xundey, #249): smaller and without names while navigating,
+    // and a tap on one opens its place card, with Go
+    // ...and Home, Work and the starred places in Your places too, with their own icons, all one size from Settings › On the map ›
+    // Saved places icons (starred places in Your places never showed, so a list moved there looked lost)
+    val favsOn = prefs.b(PreferenceKeys.FAVS_ON_MAP, true)
+    val favsRaw = prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
+    val customsRaw = prefs.s(PreferenceKeys.PLACES_CUSTOM, "")
+    val homeRaw = prefs.s(PreferenceKeys.PLACE_HOME, ""); val workRaw = prefs.s("place_work", "")
+    val savedScale = prefs.i(PreferenceKeys.SAVED_ICON_SIZE, 100).coerceIn(50, 250) / 100f
+    val favsSmall = engine.route != null && !engine.previewing
+    val savedOnMap = remember(favsOn, favsRaw, customsRaw, homeRaw, workRaw) {
+        if (!favsOn) emptyList() else {
+            val out = ArrayList<Triple<com.headunit.launcher.Place, String, String>>()
+            fun near(p: com.headunit.launcher.Place) = out.any { com.headunit.launcher.Geo.dist(it.first.pos, p.pos) < 30.0 }
+            engine.places.slot("home")?.let { out += Triple(it, com.headunit.launcher.L.t("Home"), "home") }
+            engine.places.slot("work")?.let { if (!near(it)) out += Triple(it, com.headunit.launcher.L.t("Work"), "work") }
+            for (f in engine.places.favourites()) if (!near(f)) out += Triple(f, f.name, "fav")
+            for (c in engine.places.customs()) if (c.pinned && !near(c.place)) out += Triple(c.place, c.label, "fav")
+            out
+        }
+    }
+    // (a saved place you're at, Home when you're home, is left off the map: its icon and name sat right under your arrow and the
+    // road name. Worked out from your position here, but only a change in which places are that close redraws anything)
+    val savedList = androidx.compose.runtime.rememberUpdatedState(savedOnMap)
+    val atPlaces by remember { androidx.compose.runtime.derivedStateOf {
+        val here = engine.fix?.pos
+        if (here == null) emptySet() else savedList.value.indices.filter { com.headunit.launcher.Geo.dist(savedList.value[it].first.pos, here) < 100.0 }.toSet()
+    } }
+    val savedShown = remember(savedOnMap, atPlaces) { savedOnMap.filterIndexed { i, _ -> i !in atPlaces } }
+    LaunchedEffect(savedShown, favsSmall, savedScale) {
+        map.setFavourites(savedShown.map { it.first.pos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
+    }
+    val savedNow = androidx.compose.runtime.rememberUpdatedState(savedShown)
+    if (taps) androidx.compose.runtime.DisposableEffect(map) {
+        map.onFavTap = { i -> savedNow.value.getOrNull(i)?.let { engine.showHere(it.first) } }
+        onDispose { map.onFavTap = null }
     }
 }

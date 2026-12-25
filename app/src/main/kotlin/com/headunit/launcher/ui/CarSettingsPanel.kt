@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
@@ -80,12 +80,13 @@ internal fun CarSettingsPanel(engine: NavEngine, actions: CarActions, small: Boo
     val guiding = engine.route != null && !engine.previewing
     val reroute = { engine.rerouteForSettings() }
     // (solid even with glass panels on: it's a list to read, over most of the map)
-    Column(modifier.panel(12.dp, RoundedCornerShape(24.dp), c.surface.copy(alpha = 1f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.panel(12.dp, Look.PanelShape, c.surface.copy(alpha = 1f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // the title, and the round ✕ in the corner, as the app's panels
         Row(Modifier.fillMaxWidth().height(if (small) 44.dp else 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(CircleShape).carTap("st-back") { actions.closeSettings() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", tint = c.text, modifier = Modifier.size(26.dp))
+            Text(L.t("Settings"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(btnShape(LocalVw.current.rich, if (small) 42.dp else 48.dp)).background(c.tile).carTap("st-back") { actions.closeSettings() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, L.t("Close"), tint = c.text, modifier = Modifier.size(24.dp))
             }
-            Text("Réglages", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
         }
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(if (small) 112.dp else 140.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -152,7 +153,7 @@ internal fun CarSettingsPanel(engine: NavEngine, actions: CarActions, small: Boo
                     else -> {
                         item {
                             val v = prefs.i(PreferenceKeys.CARSCALE, 100).coerceIn(40, 300)
-                            SetStepper("st-scale", "Taille générale", "$v%" + (prefs.i(PreferenceKeys.CARSCALE_MAX, 0).takeIf { it in 100..299 && v > it }?.let { " (" + "Jusqu'à $it% tient sur l'écran de cette voiture" + ")" } ?: ""), { prefs.put(PreferenceKeys.CARSCALE, (v - 10).coerceAtLeast(40)) }, { prefs.put(PreferenceKeys.CARSCALE, (v + 10).coerceAtMost(300)) })
+                            SetStepper("st-scale", L.t("Overall size"), "$v%" + (prefs.i(PreferenceKeys.CARSCALE_MAX, 0).takeIf { it in 40..299 && v > it }?.let { " (" + L.t("Up to {0}% fits this car's screen", it) + ")" } ?: ""), { prefs.put(PreferenceKeys.CARSCALE, (v - 10).coerceAtLeast(40)) }, { prefs.put(PreferenceKeys.CARSCALE, (v + 10).coerceAtMost(300)) })
                         }
                         item {
                             val opts = listOf("bl" to "En bas à gauche", "br" to "En bas à droite", "middle" to "Sous le virage", "top" to "En haut à droite")
@@ -184,8 +185,6 @@ internal fun CarSettingsPanel(engine: NavEngine, actions: CarActions, small: Boo
                             SetStepper("st-clucard", L.t("Driver's display card"), if (cp == 0) L.t("Top") else if (cp == 100) L.t("Bottom") else "$cp%",
                                 { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, (cp - 10).coerceAtLeast(0)) }, { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, (cp + 10).coerceAtMost(100)) })
                         }
-                        if (cluster) item { SetSwitch("st-clulook", L.t("Same look on the driver's display"), L.t("The main screen's map and colours, kept flat. Off gives Mapbox's plain driving map, lighter for the phone"),
-                            prefs.b(PreferenceKeys.CLUSTER_SAME_LOOK, true)) { prefs.put(PreferenceKeys.CLUSTER_SAME_LOOK, it) } }
                         // how close the map zooms in for turns and junctions (also in the phone's Settings)
                         item {
                             SetChoice("st-jz", "Zoom aux carrefours", listOf("-1" to "Plus loin", "0" to "Habituel", "1" to "Plus proche", "2" to "Au plus près"),
@@ -250,8 +249,8 @@ private fun SetStepper(id: String, title: String, value: String, minus: () -> Un
     val c = LocalVw.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.tile).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Box(Modifier.size(40.dp).clip(CircleShape).background(c.line).carTap("$id-m", minus), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, "Plus petit", tint = c.text, modifier = Modifier.size(22.dp)) }
+        Box(Modifier.size(40.dp).clip(btnShape(LocalVw.current.rich, 40.dp)).background(c.line).carTap("$id-m", minus), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, L.t("Smaller"), tint = c.text, modifier = Modifier.size(22.dp)) }
         Text(value, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(64.dp).padding(horizontal = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Box(Modifier.size(40.dp).clip(CircleShape).background(c.line).carTap("$id-p", plus), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, "Plus grand", tint = c.text, modifier = Modifier.size(22.dp)) }
+        Box(Modifier.size(40.dp).clip(btnShape(LocalVw.current.rich, 40.dp)).background(c.line).carTap("$id-p", plus), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, L.t("Larger"), tint = c.text, modifier = Modifier.size(22.dp)) }
     }
 }

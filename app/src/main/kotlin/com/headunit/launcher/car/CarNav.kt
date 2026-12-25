@@ -10,6 +10,8 @@ import com.headunit.launcher.L
 import com.headunit.launcher.Logos
 import com.headunit.launcher.Geo
 import android.app.Presentation
+import androidx.compose.foundation.layout.fillMaxSize
+import com.headunit.launcher.ui.MapLibreTest
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -68,7 +70,7 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.headunit.launcher.KEEP_LEFT
 import com.headunit.launcher.MapBinding
-import com.headunit.launcher.MapboxRest
+import com.headunit.launcher.arrowScale
 import com.headunit.launcher.carArrowScale
 import com.headunit.launcher.carScreenFit
 import com.headunit.launcher.locatorSpec
@@ -159,6 +161,9 @@ class CarNavSession : Session() {
      * permission for one may be missing (they're asked for in the phone's Settings > Android Auto). Safe to call again: only what
      * isn't listening yet is tried, so a permission allowed during the drive is picked up when the car screen comes back.
      */
+    /** Settings > Android Auto > Car data: off ignores what the car says (the listeners stay on, so switching back on needs no reconnect). */
+    private fun carDataOn() = holder.engine?.prefs?.b(PreferenceKeys.CAR_DATA, true) != false
+
     private fun startCarData() {
         if (carContext.carAppApiLevel < 3) return
         val hw = try { carContext.getCarService(CarHardwareManager::class.java) } catch (e: Exception) { return }
@@ -170,7 +175,7 @@ class CarNavSession : Session() {
         if (carLocationListener == null && granted(android.Manifest.permission.ACCESS_FINE_LOCATION)) try {
             val l = OnCarDataAvailableListener<CarHardwareLocation> { data ->
                 val value = data.location
-                if (value.status == CarValue.STATUS_SUCCESS) value.value?.let { holder.engine?.onCarLocation(it) }
+                if (carDataOn() && value.status == CarValue.STATUS_SUCCESS) value.value?.let { holder.engine?.onCarLocation(it) }
             }
             hw.carSensors.addCarHardwareLocationListener(CarSensors.UPDATE_RATE_NORMAL, exec, l)
             carLocationListener = l
@@ -179,13 +184,14 @@ class CarNavSession : Session() {
             // the dashboard's figure (what the driver compares with the limit), else the raw one
             val l = OnCarDataAvailableListener<Speed> { data ->
                 val v = data.displaySpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS && it.value != null } ?: data.rawSpeedMetersPerSecond
-                pick(v) { holder.engine?.onCarSpeed(it?.toDouble()) }
+                if (carDataOn()) pick(v) { holder.engine?.onCarSpeed(it?.toDouble()) } else holder.engine?.onCarSpeed(null)
             }
             hw.carInfo.addSpeedListener(exec, l)
             carSpeedListener = l
         } catch (e: Exception) { android.util.Log.w("CarNav", "Car speed unavailable; using GPS speed", e) }
         if (carEnergyListener == null && granted(com.headunit.launcher.CarData.CAR_FUEL)) try {
             val l = OnCarDataAvailableListener<EnergyLevel> { data ->
+                if (!carDataOn()) { com.headunit.launcher.CarData.soc = null; return@OnCarDataAvailableListener }
                 pick(data.batteryPercent) { pct ->
                     val first = com.headunit.launcher.CarData.soc == null
                     com.headunit.launcher.CarData.soc = pct?.let { Math.round(it).coerceIn(0, 100) }
@@ -417,7 +423,7 @@ class CarNavSession : Session() {
         val app = carContext.applicationContext
         val prefs = Prefs(app)
         map.setTheme("immersive")
-        map.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f)
+        map.setArrowScale(prefs.arrowScale())
         // the same map look and locator as on the phone, your own picture included (it's read from the same app's files; with
         // none saved the map falls back to the 3D arrow by itself)
         val (loc, locCol) = prefs.locatorSpec()
@@ -429,10 +435,11 @@ class CarNavSession : Session() {
         map.setMapDetail(prefs.mapDetail())
         map.setTrafficGreen(prefs.b(PreferenceKeys.TRAFFIC_GREEN, false))
         map.setBlendTraffic(prefs.b(PreferenceKeys.BLEND_TRAFFIC, true))
-        map.setCarModel(prefs.s(PreferenceKeys.CAR_MODEL, "saloon"))
+        map.setRichRoute(com.headunit.launcher.AppLook.rich)
+        map.setCarModel(com.headunit.launcher.MapThemes.car(prefs))
         map.setRoadNameScale(prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f)
-        val mapCols = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
-        map.setColours(if (mapCols == "custom") prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapCols)
+        val mapCols = com.headunit.launcher.MapThemes.theme(prefs)
+        map.setColours(if (mapCols == "custom") com.headunit.launcher.MapThemes.customBase(prefs) else mapCols)
         map.setFont(prefs.s(PreferenceKeys.MAP_FONT, ""))
         map.setCustom(mapCols == "custom", prefs.s(PreferenceKeys.CUSTOM_DAY, ""), prefs.s(PreferenceKeys.CUSTOM_NIGHT, ""), prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
         map.setCameraSize(prefs.i(PreferenceKeys.CAM_SIZE, 100))
@@ -444,12 +451,13 @@ class CarNavSession : Session() {
         map.setCarTint(prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0"), prefs.i(PreferenceKeys.CAR_TINT_STR, 40))
         map.setLightOpts(com.headunit.launcher.lightOptsFrom(prefs))
         // (3D buildings and trees as set on the phone: the car's map used to keep them on whatever the setting, GitHub)
-        map.setView(prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free, prefs.b(PreferenceKeys.BUILDINGS_3D, true))
+        map.setView(prefs.b(PreferenceKeys.SATELLITE, false), prefs.b(PreferenceKeys.BUILDINGS_3D, true))
         map.treesEnabled(prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong()))
+        com.headunit.launcher.Season.on = prefs.b(PreferenceKeys.SEASONAL, true)
         // fork FR : sur la voiture, seulement si « Lampadaires sur Android Auto » est aussi activé
         map.lampsEnabled(prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong()) && prefs.b(PreferenceKeys.CAR_LAMPS, true))
         map.applyLampGap(prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0)
-        map.setLogoCorner(prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr"))
+        map.setLogoCorner(prefs.s(PreferenceKeys.MAP_LOGO, "tr"))
         map.setExtras(prefs.b(PreferenceKeys.FACADES, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.LANDMARKS3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.PATHS, true), prefs.b(PreferenceKeys.TERRAIN, false),
             false, prefs.b(PreferenceKeys.FURNITURE3D, com.headunit.launcher.DeviceClass.strong()), prefs.b(PreferenceKeys.CLEARVIEW, true))
         // fork FR : la vue satellite choisie dans les réglages vaut aussi pour l'écran de la voiture
@@ -512,6 +520,11 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     private var map: MapBinding? = null
     private var overlay: androidx.compose.ui.platform.ComposeView? = null
     private val owner = CarComposeOwner()
+    /** Holds the MapLibre map, when its test switch is on (empty otherwise), with its own lifecycle so it rests with the car screen. */
+    private var mlView: androidx.compose.ui.platform.ComposeView? = null
+    private val mlOwner = CarComposeOwner()
+    private var mlRoot: FrameLayout? = null
+    private var mlRatio = 1f
     /** The part of the car screen Android Auto leaves free (for the cards), and whether the car wants night colours. */
     val area = androidx.compose.runtime.mutableStateOf<Rect?>(null)
     /** The visible area exactly as Android Auto last reported it (for the feedback report). */
@@ -532,13 +545,19 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             field = v
             if (v != null) {
                 v.setCarViewport(width, height, currentDpi)
-                overlay?.setContent { com.headunit.launcher.ui.CarOverlay(v, area, dark, uiScale, actions) }
+                overlay?.setContent { com.headunit.launcher.ui.CarOverlay(v, area, dark, uiScale, actions, autoScale = autoScale, aaPx = aaPx) }
+                val m = map; val rt = mlRoot; val r = mlRatio
+                if (m != null && rt != null) mlView?.setContent { CarMapLibre(v, m, rt, r) }
             }
         }
     /** What the app's own search bar and "Enregistrés et récents" chip open (set by the map screen). */
     var actions: com.headunit.launcher.ui.CarActions = object : com.headunit.launcher.ui.CarActions { override fun search() {}; override fun places() {}; override fun nearby(kind: String) {}; override fun settings() {} }
     /** How much larger the app's cards are drawn on the car screen than its own pixel density would make them (same as the map). */
     private val uiScale = androidx.compose.runtime.mutableStateOf(1.7f)
+    /** How much bigger than [uiScale] the cards are at Overall size 100%, so they're Android Auto's own size (ScreenFit.carAutoScale, #681). */
+    private val autoScale = androidx.compose.runtime.mutableStateOf(1f)
+    /** Car screen pixels per Android Auto dp (ScreenFit.aaDpPx). */
+    private val aaPx = androidx.compose.runtime.mutableStateOf(0f)
     private var displayDensity = 1f
     private var currentDpi = 160
     private var width = 1; private var height = 1
@@ -554,7 +573,29 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
         val dens = displayDensity.coerceAtLeast(0.5f)
         val short = minOf(width, height).toFloat()
         // (the rule, from the size the car reports kept within the pixel rule, and the screens it's checked against: ScreenFit)
-        uiScale.value = com.headunit.launcher.ScreenFit.carUnitPx(width, height, Math.round(dens * 160f)) / dens
+        val dpi = Math.round(dens * 160f)
+        uiScale.value = com.headunit.launcher.ScreenFit.carUnitPx(width, height, dpi) / dens
+        if (width > 1 && height > 1) {
+            val auto = com.headunit.launcher.ScreenFit.carAutoScale(width, height, dpi)
+            aaPx.value = com.headunit.launcher.ScreenFit.aaDpPx(width, height, dpi)
+            // once: an Overall size raised (or lowered) by hand before the automatic size came in is turned into the setting that looks
+            // the same now, so nobody's screen jumps. Only for people who changed it and have used a car before; everyone else gets
+            // the new 100%
+            try {
+                val prefs = Prefs(carContext.applicationContext)
+                if (!prefs.b(PreferenceKeys.CARSCALE_AA, false)) {
+                    val old = prefs.i(PreferenceKeys.CARSCALE, 100)
+                    if (prefs.i(PreferenceKeys.CARSCALE_MAX, 0) > 0 && old != 100) {
+                        prefs.put(PreferenceKeys.CARSCALE, com.headunit.launcher.CarScalePolicy.convertOldSetting(old, auto))
+                        // (the turn card's own size is compared with Overall size, so it's turned too)
+                        val pin = prefs.i(PreferenceKeys.CAR_TURN_AT_SCALE, 0)
+                        if (pin in 40..300) prefs.put(PreferenceKeys.CAR_TURN_AT_SCALE, com.headunit.launcher.CarScalePolicy.convertOldSetting(pin, auto))
+                    }
+                    prefs.put(PreferenceKeys.CARSCALE_AA, true)
+                }
+            } catch (_: Exception) { }
+            autoScale.value = auto
+        }
         val fit = (short / 900f).coerceIn(0.55f, 1f)
         if (fit != carScreenFit) {
             carScreenFit = fit
@@ -576,6 +617,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
                 ?: (surfaceContainer.dpi / 160f).coerceAtLeast(0.5f)
             fitScale()
             map?.carResume()
+            mlOwner.start()
             // the area reported for the old size may not hold for the new one: checked against it again, and asked for afresh
             lastVisible?.let { applyArea(it) }
             onAreaDoubt()
@@ -598,13 +640,6 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             val ratio = (dens * 1.3f).coerceIn(1.25f, 2.5f)
             displayDensity = dens
             fitScale()
-            // the Mapbox token has to be in place before the map is made. The phone app sets it when it opens, but when Android Auto
-            // starts the app by itself (after an update, or a restart, before the app has been opened on the phone) it wasn't set yet,
-            // so the map couldn't be made and the car screen stayed black
-            try {
-                val tok = MapboxRest.clean(Prefs(p.context.applicationContext).s(PreferenceKeys.MAPBOX_TOKEN, ""))
-                if (tok.isNotEmpty() && com.mapbox.common.MapboxOptions.accessToken != tok) com.mapbox.common.MapboxOptions.accessToken = tok
-            } catch (e: Throwable) { }
             // drawn straight to its own surface (no extra copy each frame, which a texture view would cost)
             val m = MapBinding(p.context, true, 1f, ratio)
             m.onCar = true; m.placeBranding(null)
@@ -617,6 +652,13 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             m.routeBoost = 1.2f
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            // (the MapLibre map: just above the hidden one, under everything else)
+            mlRoot = root; mlRatio = ratio
+            mlOwner.start()
+            mlView = androidx.compose.ui.platform.ComposeView(p.context).also { v ->
+                v.setViewTreeLifecycleOwner(mlOwner); v.setViewTreeSavedStateRegistryOwner(mlOwner); v.setViewTreeViewModelStoreOwner(mlOwner)
+                root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            }
             (m.beamView.parent as? android.view.ViewGroup)?.removeView(m.beamView)
             root.addView(m.beamView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             root.addView(m.roadView, FrameLayout.LayoutParams(1, 1))
@@ -640,6 +682,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
         // nothing to draw on until it comes back: the map rests instead of drawing to nowhere
         map?.carPause()
+        // (the MapLibre map rests too: its lifecycle steps back, which pauses its drawing)
+        mlOwner.rest()
         display?.surface = null
     }
 
@@ -775,6 +819,11 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
 
     fun release() {
         closing = true
+        // the MapLibre map is closed first, while the car map it follows is still there; the phone may then show its own again
+        try { mlView?.disposeComposition() } catch (e: Exception) { }
+        try { mlOwner.stop() } catch (e: Exception) { }
+        MapLibreTest.carWants = false
+        mlView = null; mlRoot = null
         try { owner.stop() } catch (e: Exception) { }
         try { map?.destroy() } catch (e: Exception) { }
         try { presentation?.dismiss() } catch (e: Exception) { }
@@ -793,13 +842,18 @@ class CarComposeOwner : androidx.lifecycle.LifecycleOwner, androidx.savedstate.S
     override val viewModelStore: androidx.lifecycle.ViewModelStore get() = store
     private var on = false
     fun start() {
-        if (on) return
+        if (gone) return
+        if (on) { reg.currentState = androidx.lifecycle.Lifecycle.State.RESUMED; return }
         on = true
         saved.performRestore(null)
         reg.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
     }
+    private var gone = false
+    /** Steps back to started (not resumed) while the car screen is away, which pauses a MapLibre map's drawing. */
+    fun rest() { if (on && !gone) reg.currentState = androidx.lifecycle.Lifecycle.State.STARTED }
     fun stop() {
-        if (!on) return
+        if (!on || gone) return
+        gone = true
         reg.currentState = androidx.lifecycle.Lifecycle.State.DESTROYED
         store.clear()
     }
@@ -1070,13 +1124,14 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             val rb = m.startsWith("ROUNDABOUT")
             val ea = if (rb) com.headunit.launcher.ui.roundaboutTurn(t.rbIn, t.rbOut) else Float.NaN
             val num = if (rb) t.exit else 0
-            val key = "$m|$num|${if (ea.isNaN()) "-" else Math.round(ea / 5f).toString()}|$clockwise|${t.sides?.joinToString(",") { Math.round(it / 10.0).toString() }}"
+            val sides = if (rb) com.headunit.launcher.ui.roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides
+            val key = "$m|$num|${if (ea.isNaN()) "-" else Math.round(ea / 5f).toString()}|$clockwise|${sides?.joinToString(",") { Math.round(it / 10.0).toString() }}"
             arrowCache?.takeIf { it.first == key }?.second ?: run {
                 val px = 144
                 val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
                 androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr,
                     androidx.compose.ui.graphics.Canvas(bmp.asImageBitmap()), androidx.compose.ui.geometry.Size(px.toFloat(), px.toFloat())) {
-                    drawManeuver(t.maneuver, com.headunit.launcher.Geo.maneuverAngle(t.maneuver), androidx.compose.ui.graphics.Color.White, clockwise, ea, num, t.sides)
+                    drawManeuver(t.maneuver, com.headunit.launcher.Geo.maneuverAngle(t.maneuver), androidx.compose.ui.graphics.Color.White, clockwise, ea, num, sides)
                 }
                 arrowCache = key to bmp
                 bmp
@@ -1449,15 +1504,19 @@ class RemoveReportScreen(carContext: CarContext, private val engine: NavEngine, 
 class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val kinds = listOf(
-            Triple("police", "Police", R.drawable.ic_car_police to 0xFF8AB4F8.toInt()),
-            Triple("accident", "Accident", R.drawable.ic_car_crash to 0xFFF28B82.toInt()),
-            Triple("hazard", "Danger", R.drawable.ic_car_report to 0xFFFBBC04.toInt()),
-            Triple("breakdown", "En panne", R.drawable.ic_car_breakdown to 0xFFFCAD70.toInt()),
-            Triple("traffic", "Embouteillage", R.drawable.ic_car_traffic to 0xFFF28B82.toInt()),
-            Triple("mobilecam", "Radar mobile", R.drawable.ic_car_mobilecam to 0xFF8AB4F8.toInt()),
+            Triple("police", L.t("Police"), R.drawable.ic_car_police to 0xFF8AB4F8.toInt()),
+            Triple("accident", L.t("Crash"), R.drawable.ic_car_crash to 0xFFF28B82.toInt()),
+            Triple("hazard", L.t("Hazard"), R.drawable.ic_car_report to 0xFFFBBC04.toInt()),
+            Triple("breakdown", L.t("Broken down"), R.drawable.ic_car_breakdown to 0xFFFCAD70.toInt()),
+            Triple("traffic", L.t("Traffic jam"), R.drawable.ic_car_traffic to 0xFFF28B82.toInt()),
+            Triple("mobilecam", L.t("Mobile camera"), R.drawable.ic_car_mobilecam to 0xFF8AB4F8.toInt()),
+            Triple("roadworks", L.t("Roadworks"), R.drawable.ic_car_roadworks to 0xFFFCAD70.toInt()),
+            Triple("closed", L.t("Road closed"), R.drawable.ic_car_closed to 0xFFF28B82.toInt()),
         )
+        // (a car that allows fewer grid items gets the first ones and Search; nothing is cut off at random)
+        val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID) } catch (x: Exception) { 6 }
         val list = ItemList.Builder()
-        for ((kind, label, ic) in kinds) list.addItem(
+        for ((kind, label, ic) in kinds.take((limit - 1).coerceIn(6, kinds.size))) list.addItem(
             GridItem.Builder().setTitle(label).setImage(rowIcon(carContext, ic.first, ic.second), GridItem.IMAGE_TYPE_LARGE)
                 .setOnClickListener { send(kind) }.build()
         )
@@ -1873,9 +1932,8 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
             rows += Row.Builder().setTitle(L.t("Driver's display card"))
                 .addText(L.t("{0} · tap to move it", if (cp == 0) L.t("Top") else if (cp >= 100) L.t("Bottom") else "$cp%"))
                 .setOnClickListener { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, if (cp >= 100) 0 else (cp + 25).coerceAtMost(100)); invalidate() }.build()
-            rows += toggleRow("Same look on the driver's display", PreferenceKeys.CLUSTER_SAME_LOOK, true, "The main screen's map and colours, kept flat. Off gives Mapbox's plain driving map, lighter for the phone")
-            rows += Row.Builder().setTitle("Zoom de l'écran conducteur")
-                .addText(L.t(when (cz) { 1 -> "Closer"; -1 -> "Further out"; -2 -> "Furthest out"; else -> "Normal" }) + " · touchez pour changer")
+            rows += Row.Builder().setTitle(L.t("Driver's display zoom"))
+                .addText(L.t(when (cz) { 1 -> "Closer"; -1 -> "Further out"; -2 -> "Furthest out"; else -> "Normal" }) + L.t(" · tap to change"))
                 .setOnClickListener { prefs.put(PreferenceKeys.CLUSTER_ZOOM, when (cz) { 0 -> -1; -1 -> -2; -2 -> 1; else -> 0 }); invalidate() }.build()
         }
         val max = limit.coerceIn(2, 12)
@@ -1888,5 +1946,46 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
                 .setBrowsable(true).setOnClickListener { screenManager.push(CarSettingsScreen(carContext, holder, page + 1, onTheme)) }.build())
         } else for (r in rest) list.addItem(r)
         return ListTemplate.Builder().setTitle(if (page == 0) "Réglages" else "Plus de réglages").setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+}
+
+/**
+ * The MapLibre map on the car screen in Mapbox's place (Settings › MapLibre map on the car screen, a test). Mapbox's map stays underneath,
+ * hidden and drawing almost nothing, and keeps working out the camera, as on the phone. Only one MapLibre map can run at a time, so it
+ * waits until the phone has none open (the phone gives its own up while this one is wanted).
+ */
+@androidx.compose.runtime.Composable
+private fun CarMapLibre(engine: NavEngine, m: MapBinding, root: FrameLayout, ratio: Float) {
+    val want = MapLibreTest.car && com.headunit.launcher.MapLibreEngine.COMPILED_IN
+    androidx.compose.runtime.LaunchedEffect(want) { MapLibreTest.carWants = want }
+    val phoneFree = MapLibreTest.phoneMaps == 0
+    val ready = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(want, phoneFree) {
+        ready.value = false
+        // (a moment's wait, so a map the phone has just closed has let everything go)
+        if (want && phoneFree) { kotlinx.coroutines.delay(400L); ready.value = true }
+    }
+    if (ready.value) {
+        // (before the map, so it is undone after the map has closed: Mapbox's map is shown again, with the beam, arrow and road name)
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            MapLibreTest.carShowing = true
+            m.mirrorRatio = ratio
+            m.mapView.visibility = View.INVISIBLE
+            m.hideDrawing(true)
+            onDispose {
+                try {
+                    m.mapView.visibility = View.VISIBLE
+                    m.hideDrawing(false)
+                    val at = root.indexOfChild(m.mapView) + 2
+                    for (v in listOf(m.beamView, m.roadView, m.locatorView)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+                    root.addView(m.beamView, at, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                    root.addView(m.roadView, at + 1, FrameLayout.LayoutParams(1, 1))
+                    root.addView(m.locatorView, at + 2, FrameLayout.LayoutParams(1, 1))
+                    root.post { try { m.placeLocator() } catch (e: Throwable) { } }
+                } catch (e: Throwable) { }
+                MapLibreTest.carShowing = false
+            }
+        }
+        com.headunit.launcher.ui.MapLibreNavMap(engine, androidx.compose.ui.Modifier.fillMaxSize(), ratio)
     }
 }

@@ -1,7 +1,6 @@
 package com.headunit.launcher.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +18,8 @@ import androidx.compose.material.icons.rounded.CarCrash
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,12 +53,12 @@ object CarReportCard {
 internal fun CarReportPanel(engine: NavEngine, modifier: Modifier = Modifier) {
     val c = LocalVw.current
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(8000); CarReportCard.open = false }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = Look.CardShape
     fun send(kind: String) { engine.report(kind); CarReportCard.open = false }
-    Column(modifier.width(280.dp).panel(8.dp, shape, c.surface).border(1.dp, c.line, shape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.width(280.dp).panel(8.dp, shape, c.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Signaler ici", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-            Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.line).carTap("report-x") { CarReportCard.open = false }, contentAlignment = Alignment.Center) {
+            Text(L.t("Report here"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            Box(Modifier.size(38.dp).clip(btnShape(LocalVw.current.rich, 38.dp)).background(c.tile).carTap("report-x") { CarReportCard.open = false }, contentAlignment = Alignment.Center) {
                 Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(20.dp))
             }
         }
@@ -80,6 +81,10 @@ internal fun CarReportPanel(engine: NavEngine, modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tile("traffic", Icons.Rounded.Traffic, "Embouteillage", Color(0xFFB01C2E), Color.White, Modifier.weight(1f))
             tile("mobilecam", Icons.Rounded.CameraAlt, "Radar mobile", Color(0xFF1E66F5), Color.White, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tile("roadworks", Icons.Rounded.Construction, L.t("Roadworks"), Color(0xFFF97316), Color(0xFF2A1600), Modifier.weight(1f))
+            tile("closed", Icons.Rounded.Block, L.t("Road closed"), Color(0xFFD7263D), Color.White, Modifier.weight(1f))
         }
     }
 }

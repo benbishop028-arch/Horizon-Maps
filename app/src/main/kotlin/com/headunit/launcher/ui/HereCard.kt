@@ -94,16 +94,16 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
     Column(
         // (docked where Add a stop's list goes: the full width given, solid like that list, and full height down the side)
         (if (docked) Modifier.fillMaxWidth() else Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp))
-            .then(if (tall) Modifier.fillMaxHeight() else Modifier)
+            .then(if (tall && !c.dock) Modifier.fillMaxHeight() else Modifier)
             .then(if (maxH != androidx.compose.ui.unit.Dp.Unspecified) Modifier.heightIn(max = maxH) else Modifier)
-            .panel(12.dp, RoundedCornerShape(if (docked) 28.dp else 24.dp), if (docked) c.surface.copy(alpha = 1f) else c.surface),
+            .panel(12.dp, Look.PanelShape, if (docked) c.surface.copy(alpha = 1f) else c.surface),
     ) {
         Box(Modifier.fillMaxWidth().height(5.dp).background(Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.25f)))))
         // (scrolls when the screen is too short for all of it, so nothing is cut off)
-        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = Look.PAD, end = 14.dp, top = 14.dp, bottom = Look.PAD)) {
             // the name, what kind of place, and open or closed
             Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(46.dp).clip(Look.TileShape).background(accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(kindIcon ?: landIcon(h.landClass, dropped), null, tint = accent, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.width(12.dp))
@@ -132,9 +132,8 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     MiniLimitSign(Math.round(h.limitMs * if (engine.imperial) 2.23694 else 3.6).toInt())
                     if (h.limitEstimated) Text("habituel", color = c.sub, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
                 }
-                Box(Modifier.size(40.dp).clip(CircleShape).pressClick { engine.here = null }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Fermer", tint = c.sub, modifier = Modifier.size(22.dp))
-                }
+                Spacer(Modifier.width(8.dp))
+                LookRoundButton({ engine.here = null })
             }
             // what the land is, and how far it is
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +171,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                         Icon(if (bike) Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsWalk, null, tint = c.text, modifier = Modifier.size(16.dp))
                         Text(Geo.fmtDur(secs), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 3.dp))
                     }
-                    Text(L.t(if (bike) "Cycle" else "Walk"), color = c.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(L.t(if (bike) "Cycle" else "Walk"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (driving) Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { engine.hereGo(true) }.padding(horizontal = 12.dp, vertical = 12.dp),

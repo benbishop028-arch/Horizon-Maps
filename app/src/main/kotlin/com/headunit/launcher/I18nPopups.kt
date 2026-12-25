@@ -12,7 +12,7 @@ internal object I18nPopups {
         "Off, a new limit is only said when it's lower than the one before"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Andere waarschuwingen als pop-up", "Scholen, drempels, trajectcontroles, weer en de rest. Uit: alleen flitsers, scherpe bochten en files komen als pop-up", "Ook als hij omhooggaat", "Uit: een nieuwe limiet wordt alleen genoemd als die lager is dan de vorige"),
         "de" to listOf("Andere Warnungen als Pop-up", "Schulen, Bodenwellen, Abschnittskontrollen, Wetter und der Rest. Aus: nur Blitzer, scharfe Kurven und Staus erscheinen als Pop-up", "Auch wenn es höher wird", "Aus: Ein neues Tempolimit wird nur angesagt, wenn es niedriger ist als das vorige"),
         "fr" to listOf("Autres alertes en pop-up", "Écoles, ralentisseurs, radars tronçons, météo et le reste. Désactivé : seuls les radars, virages serrés et bouchons s'affichent", "Aussi quand elle augmente", "Désactivé : une nouvelle limite n'est annoncée que si elle est plus basse que la précédente"),

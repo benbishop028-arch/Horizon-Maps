@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nZebras {
     private const val KEY = "Crossings painted on the road, with Belisha beacons at zebras (close in): on your route, and round you in towns when there's no route"
 
-    private val t: Map<String, String> = mapOf(
+    private val t: Map<String, String> get() = mapOf(
         "nl" to "Oversteekplaatsen op de weg getekend, met knipperbollen bij zebrapaden (dichtbij): op je route, en om je heen in de bebouwde kom als er geen route is",
         "de" to "Überwege auf die Straße gemalt, mit Blinkleuchten an Zebrastreifen (aus der Nähe): auf deiner Route und ohne Route rund um dich in Orten",
         "fr" to "Passages piétons peints sur la route, avec feux clignotants aux passages zébrés (de près) : sur votre itinéraire, et autour de vous en ville sans itinéraire",

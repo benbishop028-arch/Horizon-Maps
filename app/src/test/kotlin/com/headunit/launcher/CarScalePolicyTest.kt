@@ -47,4 +47,31 @@ class CarScalePolicyTest {
         val a = CarScalePolicy.shapeFactor(1100, 1000); val b = CarScalePolicy.shapeFactor(1110, 1000)
         assertTrue(a in 0.75f..1f && b >= a && b - a < 0.02f)
     }
+
+    // ---- the automatic size (#681) ----
+
+    @Test fun automaticSizeGoesOnTopOfOverallSize() {
+        assertEquals(200, CarScalePolicy.requestedPercent(100, 2f))
+        assertEquals(100, CarScalePolicy.requestedPercent(100, 1f))
+        assertEquals(300, CarScalePolicy.requestedPercent(200, 2f))
+        assertEquals(140, CarScalePolicy.userMaximum(285, 2f))
+    }
+
+    @Test fun anOldOverallSizeLooksTheSameAfterwards() {
+        assertEquals(100, CarScalePolicy.convertOldSetting(200, 2f))
+        assertEquals(75, CarScalePolicy.convertOldSetting(150, 2f))
+        assertEquals(40, CarScalePolicy.convertOldSetting(40, 2f))
+        assertEquals(150, CarScalePolicy.convertOldSetting(150, 1f))
+    }
+
+    @Test fun sizeChoicesFollowWhatFits() {
+        assertEquals(listOf(80, 100, 135, 175), CarScalePolicy.presets(0))
+        assertEquals(listOf(80, 100), CarScalePolicy.presets(100))
+        assertEquals(listOf(80, 100, 120), CarScalePolicy.presets(120))
+        assertEquals(listOf(80, 100, 200, 300), CarScalePolicy.presets(300))
+        for (most in listOf(0) + (100..300 step 5)) {
+            val p = CarScalePolicy.presets(most)
+            assertTrue("$most: $p", p.size in 2..4 && p == p.sorted() && p.distinct() == p)
+        }
+    }
 }

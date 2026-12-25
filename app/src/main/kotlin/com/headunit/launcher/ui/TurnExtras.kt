@@ -62,7 +62,7 @@ internal fun TurnCardExtras(engine: NavEngine, max: Int, advice: Boolean = true,
     if (advice && engine.advice != null) keys += "advice"
     if (keys.isEmpty()) return
     var left = max
-    Column(Modifier.fillMaxWidth().background(GmGreenDeep)) {
+    Column(Modifier.fillMaxWidth().background(turnCardDeep(engine))) {
         for (k in keys) {
             if (left <= 0) break
             when (k) {
@@ -70,7 +70,7 @@ internal fun TurnCardExtras(engine: NavEngine, max: Int, advice: Boolean = true,
                 "avg" -> engine.avgInfo?.let { AvgLine(engine, it) }
                 "park" -> { ParkingLines(engine, left); left -= (if (left <= 1) 1 else 1 + minOf(engine.parkingNear.size, left - 1, 3)) - 1 }
                 "services" -> engine.servicesAhead.firstOrNull()?.let { ServicesLine(engine, it) }
-                "advice" -> engine.advice?.let { AdviceLine(it) }
+                "advice" -> engine.advice?.let { AdviceLine(it, engine.adviceKind) }
             }
             left--
         }
@@ -85,9 +85,10 @@ private fun ExtraRow(modifier: Modifier = Modifier, content: @Composable android
 
 /** A small round sign (a limit, a lorry's height or weight). */
 @Composable
-private fun MiniSign(text: String) {
-    Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White).border(3.dp, Color(0xFFD93025), CircleShape), contentAlignment = Alignment.Center) {
-        Text(text, color = Color(0xFF202124), fontSize = if (text.length <= 2) 12.sp else 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+private fun MiniSign(text: String, size: androidx.compose.ui.unit.Dp = 28.dp) {
+    val k = size / 28.dp
+    Box(Modifier.size(size).clip(CircleShape).background(Color.White).border(3.dp * k, Color(0xFFD93025), CircleShape), contentAlignment = Alignment.Center) {
+        Text(text, color = Color(0xFF202124), fontSize = (if (text.length <= 2) 12f * k else 9f * k).sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -118,28 +119,28 @@ private fun AvgLine(engine: NavEngine, a: AvgInfo) {
     val lim = a.limitMs?.let { (Math.round(it * k / 5.0) * 5).toInt() }
     Column(Modifier.fillMaxWidth()) {
         ExtraRow {
-            MiniSign(lim?.toString() ?: "?")
+            MiniSign(lim?.toString() ?: "?", 36.dp)
             Column(Modifier.weight(1f)) {
-                Text(if (a.ahead) "RADAR TRONÇON À L'APPROCHE" else "RADAR TRONÇON", color = RedOnDark, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                Text(if (a.ahead) L.t("AVERAGE SPEED CHECK AHEAD") else L.t("AVERAGE SPEED CHECK"), color = RedOnDark, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, maxLines = 1)
                 // what you can do from here and still come out under the limit, when it's worth saying; otherwise how far is left
                 val safe = a.safeMs; val lm = a.limitMs
                 val (msg, col) = when {
-                    a.ahead -> "Commence dans ${Geo.fmtDist(a.toStartM, engine.imperial)} · sur ${Geo.fmtDist(a.leftM, engine.imperial)}" to Color.White
-                    safe != null && lm != null && (safe <= 0.5 || Math.floor(safe * k) < Math.round(lm * k) - 25) -> "Ralentissez pour repasser sous la moyenne" to RedOnDark
-                    safe != null && lm != null && Math.floor(safe * k) < Math.round(lm * k) -> "Restez sous ${Math.floor(safe * k).toInt()} $unit jusqu'au bout" to Warn
-                    else -> "${Geo.fmtDist(a.leftM, engine.imperial)} left" to Sub
+                    a.ahead -> L.t("Starts in {0} · {1} long", Geo.fmtDist(a.toStartM, engine.imperial), Geo.fmtDist(a.leftM, engine.imperial)) to Color.White
+                    safe != null && lm != null && (safe <= 0.5 || Math.floor(safe * k) < Math.round(lm * k) - 25) -> L.t("Slow down to bring your average back under") to RedOnDark
+                    safe != null && lm != null && Math.floor(safe * k) < Math.round(lm * k) -> L.t("Keep under {0} {1} for the rest", Math.floor(safe * k).toInt(), unit) to Warn
+                    else -> "${Geo.fmtDist(a.leftM, engine.imperial)} ${L.t("left")}" to Sub
                 }
-                Text(msg, color = col, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(msg, color = col, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!a.ahead) Column(horizontalAlignment = Alignment.End) {
-                Text("${Math.round(a.avgMs * k)}", color = if (a.over) RedOnDark else Good, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("moy. $unit", color = Sub, fontSize = 10.sp, maxLines = 1)
+                Text("${Math.round(a.avgMs * k)}", color = if (a.over) RedOnDark else Good, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(L.t("avg {0}", unit), color = Sub, fontSize = 12.sp, maxLines = 1)
             }
         }
         // how far through the check you are
         if (!a.ahead && a.lenM > 50.0) {
             val done = (1.0 - a.leftM / a.lenM).coerceIn(0.0, 1.0).toFloat()
-            Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.15f))) {
+            Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp).height(6.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.15f))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(done).clip(RoundedCornerShape(2.dp)).background(if (a.over) RedOnDark else Good))
             }
         }
@@ -190,36 +191,37 @@ private fun ParkingLines(engine: NavEngine, lines: Int) {
 }
 
 @Composable
-private fun AdviceLine(text: String) {
+private fun AdviceLine(text: String, kind: String) {
     ExtraRow {
-        Icon(Icons.Rounded.WaterDrop, null, tint = Color(0xFF7FB2FF), modifier = Modifier.size(18.dp))
+        Icon(adviceIcon(kind), null, tint = Color(0xFF7FB2FF), modifier = Modifier.size(18.dp))
         Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** "Faster route found" across the top of the trip card, with Switch and Keep; gone once you've picked. */
+/** "Faster route found" across the top of the trip card, with Switch and Keep as big as a report's Still there and Gone; gone once you've picked. */
 @Composable
 internal fun FasterStrip(engine: NavEngine, modifier: Modifier = Modifier, edge: androidx.compose.ui.unit.Dp = 14.dp, readable: Boolean = false) {
     val fr = engine.faster ?: return
     val c = LocalVw.current
-    Row(modifier.background(Good.copy(alpha = 0.16f)).padding(start = edge, end = edge - 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Itinéraire plus rapide trouvé", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Gain d'environ ${fr.savedMin} min", color = Good, fontSize = if (readable) legible(12f) else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.background(Good.copy(alpha = 0.16f)).padding(start = edge, end = edge, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(24.dp))
+            Text(L.t("Faster route found"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text("−" + Geo.fmtDur(fr.savedMin * 60.0), color = Good, fontSize = if (readable) legible(17f) else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
-        StripButton(engine, "faster-yes", "Changer", true) { engine.acceptFaster() }
-        StripButton(engine, "faster-no", "Garder", false) { engine.dismissFaster() }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StripButton(engine, "faster-yes", L.t("Switch"), true, Modifier.weight(1f)) { engine.acceptFaster() }
+            StripButton(engine, "faster-no", L.t("Keep"), false, Modifier.weight(1f)) { engine.dismissFaster() }
+        }
     }
 }
 
 @Composable
-private fun StripButton(engine: NavEngine, id: String, text: String, filled: Boolean, act: () -> Unit) {
+private fun StripButton(engine: NavEngine, id: String, text: String, filled: Boolean, modifier: Modifier, act: () -> Unit) {
     val c = LocalVw.current
-    Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (filled) Good else c.line).tapOn(engine, id, act).padding(horizontal = 14.dp),
+    Box(modifier.height(52.dp).clip(RoundedCornerShape(16.dp)).background(if (filled) Good else c.line).tapOn(engine, id, act).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center) {
-        Text(text, color = if (filled) Color.White else c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(text, color = if (filled) Color(0xFF0B1A10) else c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -234,9 +236,9 @@ internal fun RouteHazardLines(engine: NavEngine) {
     val incShown = inc != null && alert?.kind != "incident" && alert?.kind != "jam"
     val camShown = cam != null && alert?.kind != "camera" && engine.avgInfo == null
     if (!incShown && !camShown) return
-    Column(Modifier.fillMaxWidth().background(GmGreenDeep).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().background(turnCardDeep(engine)).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (incShown && inc != null) HazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
-        if (camShown && cam != null) HazardLine("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtDist(cam.toDouble(), engine.imperial))
+        if (camShown && cam != null) HazardLine("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
     }
 }
 
@@ -244,7 +246,7 @@ internal fun RouteHazardLines(engine: NavEngine) {
 private fun HazardLine(kind: String, label: String, dist: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         AlertSign(com.headunit.launcher.AlertInfo(kind, label), 22.dp)
-        Text("$label " + "dans $dist", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Text("$label " + (if (dist == L.t("Now")) L.t("now") else L.t("in {0}", dist)), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
 }

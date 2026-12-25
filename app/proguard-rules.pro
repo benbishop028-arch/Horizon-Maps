@@ -28,3 +28,34 @@
 # back in full screen when the rotary knob was turned or the map was tapped (#521, #455).
 -keep class androidx.car.app.** { *; }
 -dontwarn androidx.car.app.**
+
+-keep class org.maplibre.** { *; }
+-dontwarn org.maplibre.**
+
+# The MapLibre test map's landmark layer: called from native code (src/main/cpp/landmark_layer.cpp) by name
+-keep class com.headunit.launcher.LandmarkLayer {
+    public void nativeInit();
+    public void nativeRender(double[]);
+    public void nativeContextLost();
+    public void nativeDeinit();
+    native <methods>;
+}
+# (and its top layer, for your 3D car or arrow over the route's arrows: the same calls)
+-keep class com.headunit.launcher.LandmarkLayer$CarOnTop {
+    public void nativeInit();
+    public void nativeRender(double[]);
+    public void nativeContextLost();
+    public void nativeDeinit();
+}
+
+# MapLibre test map: the tilt limit is set on MapLibre's native part directly (MapLibreEngine.liftTilt), found by name
+-keepclassmembers class org.maplibre.android.maps.MapLibreMap { private final org.maplibre.android.maps.NativeMap nativeMapView; }
+-keepclassmembers class org.maplibre.android.maps.NativeMapView { public void setMaxPitch(double); }
+-keepclassmembers class org.maplibre.android.maps.NativeMapView { public void setPitch(double, long); }
+
+# GeoJSON shapes (the GitHub edition's small open-source GeoJSON library, read and written with Gson by reflection)
+-keep class com.mapbox.geojson.** { *; }
+-dontwarn com.mapbox.geojson.**
+-keep class com.google.gson.** { *; }
+-dontwarn com.google.gson.**
+-dontwarn com.google.auto.value.**

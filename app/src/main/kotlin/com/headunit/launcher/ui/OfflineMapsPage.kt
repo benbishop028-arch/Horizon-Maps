@@ -18,58 +18,11 @@ import com.headunit.launcher.OfflineRouter
 import com.headunit.launcher.PackRegions
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.headunit.launcher.Prefs
 import java.io.File
 import com.headunit.launcher.PreferenceKeys
-
-/**
- * The Mapbox map with no signal: a circle round Home, the current route's strip, and (optionally) every route's strip as it starts.
- * Mapbox keeps these on the device itself; the map uses them automatically when there's no signal.
- */
-@Composable
-private fun MapboxOfflineGroup(prefs: Prefs, engine: NavEngine) {
-    val ctx = LocalContext.current
-    LaunchedEffect(Unit) { com.headunit.launcher.MapboxOffline.refresh(ctx) }
-    val off = com.headunit.launcher.MapboxOffline
-    var confirm by remember { mutableStateOf<String?>(null) }
-    SGroup("Carte Mapbox sans réseau", footer = "Mapbox ne laisse chaque appareil garder qu'une surface hors ligne limitée : un rayon autour du domicile et plusieurs itinéraires tiennent, pas un pays entier. Les zones parcourues récemment sont aussi gardées automatiquement.") {
-        if (!engine.hasMapbox) SNote("Ajoutez d'abord votre jeton d'accès Mapbox dans Réglages > Clés et comptes.")
-        val km = prefs.s(PreferenceKeys.MBHOMEKM, "30").toIntOrNull() ?: 30
-        val home = engine.places.slot("home")
-        SItem("Autour du domicile", if (home == null) "Définissez d'abord le domicile (cherchez, puis enregistrez un lieu comme domicile)" else "La carte 3D dans un rayon de $km km du domicile · environ ${off.homeMb(km)} Mo")
-        // (the distance choice and Save go on a line of their own: beside the title they squeezed it into a narrow column)
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Segmented(listOf("15" to "15 km", "30" to "30 km", "50" to "50 km"), km.toString()) { prefs.put(PreferenceKeys.MBHOMEKM, it) }
-        }
-        // fork FR : « Enregistrer » sur sa propre ligne (à côté du choix de distance, il était coupé : « Enregi »)
-        if (home != null && engine.hasMapbox) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-            SButton(if (off.busy?.startsWith("Autour du domicile") == true) "Enregistrement…" else "Enregistrer", primary = true) { off.saveHome(ctx, home.pos, km) }
-        }
-        val r = engine.route
-        SItem("Enregistrer la carte de cet itinéraire", if (r == null) "Calculez d'abord un itinéraire" else engine.offlineRouteName() + " · une bande le long de l'itinéraire · environ ${off.routeMb(r.len)} Mo") {
-            if (r != null && engine.hasMapbox) SButton("Enregistrer", primary = true) { off.saveRoute(ctx, engine.offlineRouteName(), r.pts) }
-        }
-        SToggle(prefs, "Enregistrer la carte de chaque itinéraire", "mbautoroute", false, "Au démarrage d'un itinéraire, sa bande de carte est enregistrée en arrière-plan")
-        if (prefs.b(PreferenceKeys.MBAUTOROUTE, false)) SChoice("Enregistrer les itinéraires", listOf("wifi" to "En Wi-Fi seulement", "always" to "Toujours (utilise les données mobiles)"), prefs.s(PreferenceKeys.MAPBOX_AUTO_NETWORK, "wifi")) { prefs.put(PreferenceKeys.MAPBOX_AUTO_NETWORK, it) }
-        if (off.saved.isNotEmpty() || off.busy != null) {
-            SItem("Enregistré", null)
-            for (a in off.saved) {
-                SItem(a.name, "%.0f MB".format(a.mb) + if (a.complete) " · enregistré" else " · partiellement enregistré") {
-                    if (confirm == a.id) {
-                        SButton("Oui, supprimer", danger = true) { confirm = null; off.delete(ctx, a.id) }
-                        SButton("Garder") { confirm = null }
-                    } else SButton("Supprimer", danger = true) { confirm = a.id }
-                }
-            }
-        }
-        if (off.busy != null) {
-            SItem(off.busy ?: "", off.status) { SButton("Arrêter") { off.stop() } }
-            LinearProgressIndicator(progress = { off.progress }, color = LocalVw.current.accent, trackColor = LocalVw.current.tile, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-        } else if (off.status.isNotBlank()) SNote(off.status)
-    }
-}
 
 private fun fmtSize(b: Long): String = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1e9) else "%.0f MB".format(b / 1e6)
 
@@ -98,13 +51,18 @@ internal fun OfflineMapsContent(prefs: Prefs, engine: NavEngine) {
             have.filter { !File(OfflineRouter.packDir(ctx, it), "limits.bin").exists() && PackRegions.hasExtras(PackRegions.byId(it)) == true }.toSet()
         }
     }
+    // which downloaded areas have newer data published (checked online in the background; no answer yet or no signal: Update stays)
+    val stale by androidx.compose.runtime.produceState<Map<String, Boolean>>(emptyMap(), have, rev, engine.packBusy) {
+        value = withContext(Dispatchers.IO) {
+            have.mapNotNull { id -> PackRegions.newerOnline(PackRegions.byId(id), OfflineRouter.packDir(ctx, id))?.let { id to it } }.toMap()
+        }
+    }
     val free by androidx.compose.runtime.produceState(-1L, rev) {
         value = withContext(Dispatchers.IO) { try { android.os.StatFs(OfflineRouter.packsRoot(ctx).path).availableBytes } catch (e: Exception) { -1L } }
     }
 
-    MapboxOfflineGroup(prefs, engine)
-    SGroup("Zones téléchargées", footer = "Gardez autant de zones que vous voulez : celle où vous êtes est utilisée automatiquement (les itinéraires hors ligne fonctionnent à l'intérieur d'une zone). Chacune est une photo des routes au jour de sa création, mettez-la à jour de temps en temps." + if (free >= 0) " ${fmtSize(free)} libres." else "") {
-        if (have.isEmpty()) SNote("Rien de téléchargé. Choisissez une zone ci-dessous et téléchargez-la en Wi-Fi.")
+    SGroup(L.t("Downloaded areas"), footer = L.t("Keep as many areas as you like: the one you're in is used automatically (routes work offline within one area). Each is a snapshot of the roads on the day it was built, so update now and then.") + if (free >= 0) " " + L.t("Free space: {0}", fmtSize(free)) else "") {
+        if (have.isEmpty()) SNote(L.t("Nothing downloaded yet. Pick an area below and download it on Wi-Fi."))
         for (id in have) {
             val r = PackRegions.byId(id)
             val d = OfflineRouter.packDir(ctx, id)
@@ -118,9 +76,10 @@ internal fun OfflineMapsContent(prefs: Prefs, engine: NavEngine) {
                     SButton("Oui, supprimer", danger = true) { confirmDelete = null; engine.deletePack(id) }
                     SButton("Garder") { confirmDelete = null }
                 } else {
-                    if (!inUse && have.size > 1) SButton("Utiliser") { engine.useArea(id) }
-                    SButton(if (engine.packDownloading == id) "Mise à jour…" else "Mettre à jour") { engine.downloadRegion(r) }
-                    SButton("Supprimer", danger = true) { confirmDelete = id }
+                    if (!inUse && have.size > 1) SButton(L.t("Use")) { engine.useArea(id) }
+                    if (stale[id] == false && engine.packDownloading != id) SNote(L.t("Up to date"))
+                    else SButton(if (engine.packDownloading == id) L.t("Updating…") else L.t("Update")) { engine.downloadRegion(r) }
+                    SButton(L.t("Delete"), danger = true) { confirmDelete = id }
                 }
             }
         }
@@ -142,13 +101,24 @@ internal fun OfflineMapsContent(prefs: Prefs, engine: NavEngine) {
         if (engine.packBusy) LinearProgressIndicator(color = c.accent, trackColor = c.tile, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
         if (engine.packStatus.isNotBlank()) SNote((engine.packDownloading?.let { PackRegions.byId(it).name + ": " } ?: "") + engine.packStatus + if (engine.packBusy) " · vous pouvez quitter cette page" else "")
     }
-    SGroup("Sans réseau") {
-        SToggle(prefs, "Mode hors ligne", PreferenceKeys.OFFLINE_MODE, false,
-            "Rien ne passe en ligne : ni trafic, ni météo, ni recherche en ligne, et l'appli ne cherche plus de réseau. Itinéraires, recherche, limitations et radars viennent de votre pack téléchargé. Les téléchargements que vous lancez fonctionnent toujours")
+    // no key: the roads for each trip come by themselves where the app has them
+    if (engine.roadsHere()) SGroup(L.t("Roads for your trips"), footer = L.t("With nothing downloaded, the app gets just the roads each trip needs and keeps them for next time.")) {
+        SToggle(prefs, L.t("Always download on mobile data"), PreferenceKeys.ROADS_MOBILE, false, L.t("Off asks first when a trip needs more than 10 MB"))
+        var gone by remember { mutableStateOf(0) }
+        val used by androidx.compose.runtime.produceState(0L, gone) { value = withContext(Dispatchers.IO) { com.headunit.launcher.RoadPieces.size(ctx) } }
+        val sc = androidx.compose.runtime.rememberCoroutineScope()
+        if (used > 1_000_000L) SItem(L.t("Kept on this device"), fmtSize(used)) {
+            SButton(L.t("Delete"), danger = true) { sc.launch(Dispatchers.IO) { com.headunit.launcher.RoadPieces.clear(ctx); gone++ } }
+        }
+    }
+    SGroup(L.t("Without signal")) {
+        SToggle(prefs, L.t("Offline mode"), PreferenceKeys.OFFLINE_MODE, false,
+            L.t("Nothing goes online: no traffic, weather or online search, and the app stops looking for a signal. Routes, search, limits and cameras come from your downloaded pack. Downloads you start still work"))
         val offlineOn = prefs.b(PreferenceKeys.OFFLINE_MODE, false)
         androidx.compose.runtime.LaunchedEffect(offlineOn) { engine.setOfflineMode(offlineOn) }
-        SChoice("Carte à afficher", listOf("auto" to "Auto", "always" to "Téléchargée", "never" to "En ligne"), prefs.s(PreferenceKeys.OFF_MAP, "auto"),
-            "Auto : sans réseau, la carte Mapbox continue avec les zones en mémoire (là où vous êtes passé récemment, et les zones Mapbox enregistrées) ; la carte du pack téléchargé ne prend le relais que là où Mapbox n'a rien, et la carte en ligne revient avec le réseau") { prefs.put(PreferenceKeys.OFF_MAP, it); engine.restyle() }
+        SChoice(L.t("Which map to draw"), listOf("auto" to L.t("Auto"), "always" to L.t("Downloaded"), "never" to L.t("Online")), prefs.s(PreferenceKeys.OFF_MAP, "auto"),
+            L.t("Auto: the online map while there's signal. With no signal, the map keeps what you've seen recently and the downloaded pack's map takes over; the online map comes back with signal")
+) { prefs.put(PreferenceKeys.OFF_MAP, it); engine.restyle() }
     }
     if (picking) PackPickerDialog(region, { prefs.put(PreferenceKeys.PACK_REGION, it.id) }, engine.fix?.pos ?: engine.map.center()) { picking = false }
 }

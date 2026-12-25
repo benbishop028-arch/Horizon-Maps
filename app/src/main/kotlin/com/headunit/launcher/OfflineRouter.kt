@@ -152,16 +152,31 @@ object OfflineRouter {
 
     /** Fetches one file of the pack. Returns false if the server does not have it. A file already here with the same size is kept, so an interrupted download can be repeated cheaply. */
     private fun fetch(d: File, base: String, name: String, progress: (String) -> Unit): Boolean {
-        val c = URL("$base/$name").openConnection() as HttpURLConnection
+        var c = URL("$base/$name").openConnection() as HttpURLConnection
         c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
+        // (a busy server is not the same as a file it doesn't have: taken that way, a big area's last pieces were left out and it was
+        // joined short, a broken map. It's asked again twice, then the download stops with an error and can be repeated)
+        var tries = 0
+        while (c.responseCode == 429 || c.responseCode >= 500) {
+            val code = c.responseCode
+            c.disconnect()
+            if (++tries > 2) throw java.io.IOException("$name: server busy ($code)")
+            Thread.sleep(3000L * tries)
+            c = URL("$base/$name").openConnection() as HttpURLConnection
+            c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
+        }
         if (c.responseCode !in 200..299) { c.disconnect(); return false }
         val total = c.contentLengthLong
         val dst = File(d, name)
+        // (every part but the last is the same size in every build, so one left from an interrupted download counts only if it's from this build)
+        val part = PART.containsMatchIn(name); val published = c.lastModified
+        if (part) partDate = published
         // already here (same size): kept, and marked as checked now, so the "new map data" check doesn't keep offering it
-        if (total > 0 && dst.exists() && dst.length() == total) { c.disconnect(); dst.setLastModified(System.currentTimeMillis()); progress("Déjà présent : $name"); return true }
-        progress("Téléchargement de $name…")
+        if (total > 0 && dst.exists() && dst.length() == total && (!part || published in 1L..dst.lastModified())) { c.disconnect(); dst.setLastModified(System.currentTimeMillis()); progress(L.t("Already have {0}", name)); return true }
+        progress(L.t("Downloading {0}…", name))
         val tmp = File(d, "$name.part")
-        c.inputStream.use { i ->
+        // (one that stops half-way starts again next time, so what's here of it is only taking up space)
+        try { c.inputStream.use { i ->
             tmp.outputStream().use { o ->
                 val buf = ByteArray(64 * 1024)
                 var done = 0L; var lastMb = -1L
@@ -173,10 +188,17 @@ object OfflineRouter {
                     if (mb != lastMb) { lastMb = mb; progress("Téléchargement de $name… ${done / 1_048_576} Mo" + if (total > 0) " sur ${total / 1_048_576} Mo" else "") }
                 }
             }
-        }
-        dst.delete(); tmp.renameTo(dst)
+        } } catch (e: Exception) { tmp.delete(); throw e }
+        dst.delete()
+        if (!tmp.renameTo(dst)) throw java.io.IOException("$name: could not be saved")
         return true
     }
+
+    private val PART = Regex("\\.part[0-9]+$")
+    /** When the part [fetch] last asked for was published (0: the server didn't say). Downloads run one at a time. */
+    @Volatile private var partDate = 0L
+
+    internal fun sameBuild(a: Long, b: Long) = a <= 0L || b <= 0L || kotlin.math.abs(a - b) < 6 * 3_600_000L
 
     /** A file that is either whole on the server or (when too big for one release file) in parts name.part00, .part01 … that are joined here. */
     private fun fetchJoined(d: File, base: String, name: String, progress: (String) -> Unit): Boolean {
@@ -196,8 +218,16 @@ object OfflineRouter {
             }
             if (k > 0 && sum == have.length()) { have.setLastModified(System.currentTimeMillis()); progress("Déjà présent : $name"); return true }
         }
-        var n = 0
-        while (fetch(d, base, "$name.part%02d".format(n), progress)) n++
+        var n = 0; var first = 0L
+        while (fetch(d, base, "$name.part%02d".format(n), progress)) {
+            // parts are published within minutes of each other: far apart, a new build is just going up, and joining them would break the map
+            if (n == 0) first = partDate
+            else if (!sameBuild(first, partDate)) {
+                for (i in 0..n) File(d, "$name.part%02d".format(i)).delete()
+                throw java.io.IOException("$name: a newer build is being published")
+            }
+            n++
+        }
         if (n == 0) return false
         progress("Assemblage de $name…")
         val joined = File(d, "$name.joining")
@@ -220,33 +250,71 @@ object OfflineRouter {
         val d = packDir(ctx, id).also { it.mkdirs() }
         // updating the area in use: let go of its routing file while it's replaced
         if (d.path == dir(ctx).path) closeEngine()
+        OfflineSearchDb.closeAll()
         File(d, "bounds.txt").delete(); boundsCache.remove(id); invalidate()
-        for (name in listOf("valhalla.json", "admins.sqlite")) if (!fetch(d, base, name, progress)) throw java.io.IOException("$name introuvable à cette adresse")
-        if (!fetchJoined(d, base, "tiles.tar", progress)) throw java.io.IOException("tiles.tar introuvable à cette adresse")
-        if (!fetchJoined(d, base, "places.tsv", progress)) progress("Pas de places.tsv : rues et commerces introuvables hors ligne")
+        for (name in listOf("valhalla.json", "admins.sqlite")) if (!fetch(d, base, name, progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", name))
+        if (!fetchJoined(d, base, "tiles.tar", progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", "tiles.tar"))
+        // the offline search files, from the app's own storage, for the same area (named like its pack: "pack-france"). When they all
+        // arrive, the older search lists aren't downloaded, and any from before are removed: they would only take up space
+        val searchFiles = SearchFiles.download(d, base.substringAfterLast('/'), progress)
+        if (searchFiles) SearchFiles.removeOldLists(d)
+        else if (!fetchJoined(d, base, "places.tsv", progress)) progress(L.t("No places.tsv: streets and shops will not be searchable offline"))
         if (fetchJoined(d, base, "fonts.zip", progress)) OfflineMap.unpackFonts(File(d, "fonts.zip"), File(d, "fonts"))
-        if (!fetchJoined(d, base, "map.pmtiles", progress)) progress("Pas de map.pmtiles dans ce pack")
-        if (!fetchJoined(d, base, "postcodes.tsv", progress)) progress("Pas de postcodes.tsv dans ce pack")
-        if (!fetchJoined(d, base, "addresses.tsv", progress)) progress("Pas d'addresses.tsv : numéros de rue introuvables hors ligne")
-        if (fetchJoined(d, base, "names.idx", progress)) progress("Index de recherche prêt")
-        if (!fetchJoined(d, base, "lamps.tsv", progress)) progress("Pas de lamps.tsv : la carte de nuit utilisera des lampadaires estimés")
-        if (!fetchJoined(d, base, "signals.tsv", progress)) progress("Pas de signals.tsv : les feux seront cherchés en ligne")
+        if (!fetchJoined(d, base, "map.pmtiles", progress)) progress(L.t("No map.pmtiles in this pack"))
+        if (!searchFiles) {
+            // (the England & Wales pack's postcodes from Ordnance Survey are built in the same separate release as its speed limits)
+            if (!(extras != base && fetchJoined(d, extras, "postcodes.tsv", progress)) && !fetchJoined(d, base, "postcodes.tsv", progress))
+                progress(L.t("No postcodes.tsv in this pack"))
+            if (!fetchJoined(d, base, "addresses.tsv", progress)) progress(L.t("No addresses.tsv: house numbers will not be searchable offline"))
+            if (fetchJoined(d, base, "names.idx", progress)) progress(L.t("Search index ready"))
+        }
+        if (!fetchJoined(d, base, "lamps.tsv", progress)) progress(L.t("No lamps.tsv: night map will use estimated lamps"))
+        if (!fetchJoined(d, base, "signals.tsv", progress)) progress(L.t("No signals.tsv: traffic lights will be fetched online instead"))
         // speed limits and cameras (added to packs later, so they may live in a separate release for the older UK packs)
         for (name in listOf("limits.bin", "cameras.tsv")) {
             if (!fetch(d, extras, name, progress) && (extras == base || !fetch(d, base, name, progress)))
                 progress("Pas encore de $name : ${if (name == "limits.bin") "les limitations" else "les radars"} seront cherchés en ligne")
         }
+        // the extra 3D buildings of the area (the rest is here already, and works without them)
+        ExtraBuildings.download(d, progress)
         invalidate()
         progress("Téléchargement terminé")
     }
 
+    /**
+     * The limits this app's engine knows (valhalla-mobile 0.6.4). It takes any other name for a kind of vehicle and won't start, so files
+     * made by a newer builder stopped every route. Look at this list again when the engine is updated.
+     */
+    private val LIMITS = setOf(
+        "allow_hard_exclusions", "auto", "auto_pedestrian", "bicycle", "bikeshare", "bus", "centroid",
+        "hierarchy_limits", "isochrone", "max_alternates", "max_distance_disable_hierarchy_culling", "max_exclude_locations", "max_exclude_polygons_length", "max_exclude_polygons_vertices",
+        "max_linear_cost_edges", "max_radius", "max_reachability", "max_timedep_distance", "max_timedep_distance_matrix", "min_linear_cost_factor", "motor_scooter",
+        "motorcycle", "multimodal", "pedestrian", "skadi", "status", "taxi", "trace",
+        "transit", "truck")
+
+    internal fun onlyKnown(config: JSONObject) {
+        val l = config.optJSONObject("service_limits") ?: return
+        for (k in l.keys().asSequence().toList()) if (k !in LIMITS) l.remove(k)
+    }
+
+    /** What the engine last said when it couldn't plan a route, for the problem report. */
+    @Volatile var lastError = ""
+
     /** The build machine's valhalla.json points at its own folders: rewrite those paths for this device. */
     private fun deviceConfig(d: File): String {
         val j = JSONObject(File(d, "valhalla.json").readText())
+        onlyKnown(j)
         val m = j.getJSONObject("mjolnir")
-        m.put("tile_extract", File(d, "tiles.tar").absolutePath)
-        m.put("tile_dir", File(d, "tiles").absolutePath)
-        m.put("admin", File(d, "admins.sqlite").absolutePath)
+        if (File(d, "tiles.tar").exists()) {
+            m.put("tile_extract", File(d, "tiles.tar").absolutePath)
+            m.put("tile_dir", File(d, "tiles").absolutePath)
+            m.put("admin", File(d, "admins.sqlite").absolutePath)
+        } else {
+            // a folder of pieces ([RoadPieces]): read one by one. Its own check that two places are joined gives up at the gaps between them
+            m.remove("tile_extract"); m.remove("admin")
+            m.put("tile_dir", d.absolutePath)
+            j.optJSONObject("loki")?.put("use_connectivity", false)
+        }
         m.remove("timezone")
         // a big pack (all of England is 3.8 GB) mustn't be allowed to fill the phone's memory while it plans a longer route
         if (m.optLong("max_cache_size", 1L shl 30) > (192L shl 20)) m.put("max_cache_size", 192L shl 20)
@@ -330,17 +398,21 @@ object OfflineRouter {
     /** Removes the whole pack (routing data, map, search list, fonts) and frees the space. */
     @Synchronized
     fun deleteAll(ctx: Context) {
-        closeEngine()
+        closeEngine(); OfflineSearchDb.closeAll()
         dir(ctx).deleteRecursively(); invalidate()
     }
 
     /** Removes one downloaded area and frees its space; another area (if any) takes over. */
     @Synchronized
     fun deleteArea(ctx: Context, id: String) {
-        closeEngine()
+        closeEngine(); OfflineSearchDb.closeAll()
         packDir(ctx, id).deleteRecursively(); boundsCache.remove(id); invalidate()
         if (active == id) setActive(ctx, installedIds(ctx).firstOrNull())
     }
+
+    /** Runs [f] with the router stopped and no route being planned: for files it may have open. */
+    @Synchronized
+    fun <T> idle(f: () -> T): T { closeEngine(); return f() }
 
     @Synchronized
     fun closeEngine() {
@@ -608,11 +680,6 @@ object OfflineRouter {
         }
     }
 
-    /** Where the pack is published by the build workflow, so the Download button works without typing anything. */
-    const val DEFAULT_PACK = "https://github.com/benbishop028-arch/HeadUnitOrbis/releases/download/pack-ew"
-    /** The Great Britain pack (England, Wales and Scotland), built by the same workflow with the "pack-gb" release name. */
-    const val DEFAULT_PACK_GB = "https://github.com/benbishop028-arch/HeadUnitOrbis/releases/download/pack-gb"
-
     fun hasSignals(ctx: Context): Boolean = hasFile(dir(ctx), "signals.tsv", 20)
 
     fun hasLamps(ctx: Context): Boolean = hasFile(dir(ctx), "lamps.tsv", 100)
@@ -674,30 +741,24 @@ object OfflineRouter {
     }
 
     private val numRe = Regex("^\\d{1,4}[a-zA-Z]?$")
-    private val pcRe = Regex("^[a-zA-Z]{1,2}\\d[a-zA-Z\\d]?\\d?[a-zA-Z]{0,2}$")
 
     /** "12 high street" style searches: the number plus the start of a street name. Also finds postcodes like "SO14 2AB". */
     fun searchAddresses(ctx: Context, q: String, near: LL?, alive: () -> Boolean = { true }, d: File = dir(ctx)): List<Place> {
         val out = ArrayList<Place>()
         try {
             val toks = q.trim().split(Regex("[ ,]+")).filter { it.isNotEmpty() }
-            // postcode
-            val pc = q.replace(" ", "")
+            // postcode: whole ("so17 1bj", "SO171BJ"), begun ("SO17 1"), or a district ("SO17"); see OfflinePostcodes
             val pf = File(d, "postcodes.tsv")
-            if (pc.length >= 3 && pc.any { it.isDigit() } && pcRe.matches(pc) && pf.exists()) {
-                val hits = ArrayList<Pair<Double, Place>>()
-                java.io.RandomAccessFile(pf, "r").use { raf ->
-                    val t = pc.lowercase().toByteArray(Charsets.UTF_8)
-                    scanBlock(raf, lowerBound(raf, t), t, 3000) { p ->
-                        val la = p.getOrNull(2)?.toDoubleOrNull(); val lo = p.getOrNull(3)?.toDoubleOrNull()
-                        if (la != null && lo != null) {
-                            val pos = LL(la, lo)
-                            hits += (if (near != null) Geo.dist(near, pos) else 0.0) to Place(p[1], "Code postal · hors ligne", pos)
-                        }
-                    }
-                }
-                out += hits.sortedBy { it.first }.take(5).map { it.second }
+            // a house number and a postcode ("12 SO17 1BJ"): the house itself when the address list has it, otherwise the postcode
+            val hp = OfflinePostcodes.houseAndPostcode(q)
+            if (hp != null) {
+                val house = OfflinePostcodes.findHouse(File(d, "addresses.tsv"), hp.first, hp.second, alive)
+                if (house != null) return listOf(house)
+                val pc = OfflinePostcodes.lookup(pf, hp.second)
+                if (pc != null) return listOf(Place(pc.name, L.t("Postcode") + L.t(" · offline") + " · " +
+                    L.t("House {0} isn't in the offline list: the pin is the middle of the postcode", hp.first), pc.pos))
             }
+            out += OfflinePostcodes.search(pf, q, near, 6, alive)
             // house number + street
             val ni = toks.indexOfFirst { numRe.matches(it) }
             val af = File(d, "addresses.tsv")
@@ -742,7 +803,8 @@ object OfflineRouter {
     /** One engine, kept open and reused. It is rebuilt only if the pack file changes. */
     @Synchronized
     private fun engine(d: File): com.valhalla.valhalla.Valhalla {
-        val tf = File(d, "tiles.tar")
+        // (for a folder of pieces, the settings file is touched whenever pieces arrive)
+        val tf = File(d, "tiles.tar").takeIf { it.exists() } ?: File(d, "valhalla.json")
         val stamp = tf.path + "@" + tf.lastModified()
         val cur = engine
         if (cur != null && stamp == engineStamp) return cur
@@ -784,6 +846,8 @@ object OfflineRouter {
     }
 
     /** Areas the offline route must keep out of, as closed rings (clean air zones, a road you asked to avoid). */
+    /** Settings › Routes › Arrive on your side of the road. */
+    @Volatile var curbSide = true
     @Volatile var exclude: List<List<LL>> = emptyList()
 
     /**
@@ -792,12 +856,24 @@ object OfflineRouter {
      */
     @Volatile var endsShort = false
 
-    /** Routes on the device with no network. Blocking: call it off the main thread. */
+    /** Routes on the device with no network ([others]: other ways to choose from too). Blocking: call it off the main thread. */
     @Synchronized
-    fun routes(ctx: Context, from: LL, to: LL, via: List<LL> = emptyList(), headingDeg: Double = -1.0): List<Route> {
+    fun routes(ctx: Context, from: LL, to: LL, via: List<LL> = emptyList(), headingDeg: Double = -1.0, others: Boolean = false): List<Route> {
         // running out of memory on a long route is an Error, not an Exception: it used to go straight past every "route failed" message
         // and close the app. The router is reset and the trip reported as failed instead
-        val rs = try { routesTagged(ctx, from, to, via, headingDeg) } catch (e: OutOfMemoryError) {
+        return guarded { routesTagged(ctx, from, to, via, headingDeg, others) }
+    }
+
+    /** The same from the small road files on the device ([RoadPieces]), with nothing downloaded. Blocking. */
+    @Synchronized
+    fun pieceRoutes(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean = false): List<Route> {
+        endsShort = false
+        val d = RoadPieces.folder(ctx, listOf(from) + via + to) ?: throw IllegalStateException(L.t("No offline route"))
+        return guarded { routesIn(d, from, to, via, headingDeg, others) }
+    }
+
+    private fun guarded(plan: () -> List<Route>): List<Route> {
+        val rs = try { plan() } catch (e: OutOfMemoryError) {
             try { closeEngine() } catch (x: Throwable) { }
             throw IllegalStateException("Mémoire du téléphone insuffisante pour calculer cet itinéraire hors ligne", e)
         }
@@ -805,9 +881,9 @@ object OfflineRouter {
         return rs
     }
 
-    private fun routesTagged(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double): List<Route> {
+    private fun routesTagged(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
         endsShort = false
-        val rs = routesInner(ctx, from, to, via, headingDeg)
+        val rs = routesInner(ctx, from, to, via, headingDeg, others)
         val r = rs.firstOrNull() ?: return rs
         // A route can be deliberately stopped at the edge of downloaded coverage, or discovered to end
         // well short of the destination. In either case it must not announce arrival.
@@ -819,10 +895,10 @@ object OfflineRouter {
         return rs
     }
 
-    private fun routesInner(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double): List<Route> {
+    private fun routesInner(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
         // Keep the fast path for a journey wholly covered by one pack.
         val whole = areaFor(ctx, *(listOf(from, to) + via).toTypedArray())
-        if (whole != null) return listOf(routeIn(packDir(ctx, whole), from, to, via, headingDeg))
+        if (whole != null) return routesIn(packDir(ctx, whole), from, to, via, headingDeg, others)
 
         // A legacy single pack may not have readable map bounds. Retain its previous behaviour when no
         // separately installed area can be identified; otherwise never send an uncovered start to Valhalla.
@@ -958,8 +1034,11 @@ object OfflineRouter {
         for (st in rb.steps) if (st.maneuver != "DEPART") steps += st.copy(off = st.off + base)
         val lenA = ra.cum.last()
         val time = (if (lenA > 0) ra.time * (cut / lenA) else 0.0) + rb.time
-        return Route(pts, cum, steps, cum.last(), time, 0.0)
+        return Route(pts, cum, steps, cum.last(), time, 0.0, sev = HorizonTraffic.room(pts))
     }
+
+    /** Whether the engine's [message] says it found the streets but no way between them (its error 442). */
+    internal fun noPath(message: String?): Boolean = message != null && (message.contains("442") || message.contains("No path could be found", ignoreCase = true))
 
     /** The longest outline (in metres) the offline router takes for an area to keep out of (its own limit is 10 km). */
     private const val MAX_RING_M = 9_500.0
@@ -1028,13 +1107,19 @@ object OfflineRouter {
         return WalkRoute(pts, steps, len2, if (secs > 0) secs else len2 / (if (bike) 4.2 else 1.3))
     }
 
-    private fun routeIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double): Route {
-        if (!installedIn(pd)) throw IllegalStateException("Aucun pack hors ligne installé")
+    private fun routeIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double): Route = routesIn(pd, from, to, via, headingDeg, false).first()
+
+    /** Another way that takes [other] seconds is worth offering next to one of [best]: not one that's far longer. */
+    internal fun worthOffering(best: Double, other: Double): Boolean = other > 0.0 && other <= best * 1.4 + 180.0
+
+    /** The best route first, then with [others] up to two other ways (trips without stops, not too long: a slow head unit plans those too). */
+    private fun routesIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
+        if (!installedIn(pd) && !File(pd, "valhalla.json").exists()) throw IllegalStateException(L.t("No offline pack installed"))
         val locs = org.json.JSONArray()
         locs.put(JSONObject().put("lat", from.lat).put("lon", from.lon).apply { if (headingDeg >= 0) { put("heading", headingDeg.toInt()); put("heading_tolerance", 60) } })
         for (v in via) locs.put(JSONObject().put("lat", v.lat).put("lon", v.lon).put("type", "through"))
         // arrive on your side of the road (Settings > Routes)
-        locs.put(JSONObject().put("lat", to.lat).put("lon", to.lon).apply { if (MapboxRest.curbSide) put("preferred_side", "same") })
+        locs.put(JSONObject().put("lat", to.lat).put("lon", to.lon).apply { if (curbSide) put("preferred_side", "same") })
         val req = JSONObject().put("locations", locs)
             .put("directions_options", JSONObject().put("units", "kilometers").put("language", "fr-FR"))
         // a car, or a lorry with its size and weight (Valhalla's truck mode)
@@ -1050,7 +1135,31 @@ object OfflineRouter {
             }
             if (polys.length() > 0) req.put("exclude_polygons", polys)
         }
-        var res: JSONObject? = try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) {
+        /**
+         * The engine's answer. A destination in the middle of a car-free square is matched to the nearest street, which no car can get
+         * to ("No path could be found"): then it's asked again for the best street within 200 m of it.
+         */
+        fun plan(): JSONObject {
+            val first = try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) { if (!noPath(e.message)) throw e; null }
+            if (first != null && (first.has("trip") || !noPath(first.optString("error")))) return first
+            locs.getJSONObject(locs.length() - 1).put("radius", 200)
+            return JSONObject(engine(pd).routeRaw(req.toString()))
+        }
+        // keeping off tolls, ferries and unpaved roads altogether, where there is a way that does
+        val strict = JSONObject(req.toString())
+        fun ask(r: JSONObject) = try { JSONObject(engine(pd).routeRaw(r.toString())).takeIf { it.has("trip") } } catch (e: Exception) { null }
+        fun of(j: JSONObject, what: String) = j.optJSONObject("trip")?.optJSONObject("summary")?.optDouble(what, 0.0) ?: 0.0
+        var kept = if (!Vehicle.loosen(req)) null else ask(strict)
+        // (a long way round may only be to miss a short stretch of gravel: then the gravel it is)
+        if (kept != null) {
+            val all = listOf(from) + via + to
+            val straight = (1 until all.size).sumOf { Geo.dist(all[it - 1], all[it]) } / 1000.0
+            if (of(kept, "length") > straight * 1.6 + 3.0 && Vehicle.loosen(strict, listOf("exclude_unpaved"))) {
+                val other = ask(strict)
+                if (other != null && Vehicle.worthGravel(of(kept, "time"), of(other, "time"))) kept = other
+            }
+        }
+        var res: JSONObject? = kept ?: try { plan() } catch (e: Exception) {
             // The native engine can throw ValhallaError 171 before returning a JSON response.
             val message = e.message.orEmpty()
             if ((message.contains("171") || message.contains("No suitable edges", ignoreCase = true)) && !req.has("exclude_polygons")) {
@@ -1063,7 +1172,7 @@ object OfflineRouter {
         if (req.has("exclude_polygons") && (res == null || (res.has("error") && !res.has("trip")))) {
             // no way round the areas: route normally instead
             req.remove("exclude_polygons")
-            res = try { JSONObject(engine(pd).routeRaw(req.toString())) } catch (e: Exception) {
+            res = try { plan() } catch (e: Exception) {
                 val message = e.message.orEmpty()
                 if (message.contains("171") || message.contains("No suitable edges", ignoreCase = true)) {
                     throw IllegalStateException("Aucune route près du départ ou de l'arrivée dans vos cartes hors ligne")
@@ -1079,7 +1188,20 @@ object OfflineRouter {
             }
             throw IllegalStateException("Aucun itinéraire hors ligne trouvé. Vérifiez que les deux lieux sont dans vos cartes téléchargées")
         }
-        val trip = o.getJSONObject("trip")
+        val best = routeOf(o.getJSONObject("trip"))
+        if (!others || via.isNotEmpty() || best.len > OTHERS_MAX_M) return listOf(best)
+        // (asked for on its own, once the best route is there: nothing that goes wrong here can cost you that one)
+        val more = try {
+            val a = ask(JSONObject((if (kept != null) strict else req).toString()).put("alternates", 2))?.optJSONArray("alternates")
+            (0 until (a?.length() ?: 0)).mapNotNull { i -> try { routeOf(a!!.getJSONObject(i).getJSONObject("trip")) } catch (e: Exception) { null } }
+        } catch (e: Exception) { emptyList() }
+        return listOf(best) + more.filter { worthOffering(best.time, it.time) }
+    }
+
+    private const val OTHERS_MAX_M = 150_000.0
+
+    /** One of the engine's routes as the app's own. */
+    private fun routeOf(trip: JSONObject): Route {
         val legs = trip.getJSONArray("legs")
         val pts = ArrayList<LL>()
         data class M(val base: Int, val m: JSONObject)
@@ -1109,6 +1231,6 @@ object OfflineRouter {
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
-        return Route(pts, cum, steps, if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0)
+        return Route(pts, cum, steps, if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0, sev = HorizonTraffic.room(pts))
     }
 }

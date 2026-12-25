@@ -15,6 +15,14 @@ object DeviceClass {
     /** True for a strong device (before it has been worked out, true: the settings read it only once the app has started). */
     fun strong(): Boolean = value ?: true
 
+    /** A fast phone or tablet (8 GB or more and a 90 Hz screen or better, which head units don't have): its map can move at 60 a second. */
+    fun quick(): Boolean = quick && strong()
+    @Volatile private var quick = false
+    private fun maxHz(ctx: Context): Float = try {
+        val d = (ctx.applicationContext.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        d.supportedModes.maxOf { it.refreshRate }
+    } catch (e: Throwable) { 60f }
+
     fun init(ctx: Context) {
         if (value != null) return
         value = try {
@@ -23,12 +31,25 @@ object DeviceClass {
             am.getMemoryInfo(mi)
             // (a "4 GB" unit reports a little under: 3.5 GiB counts)
             mi.totalMem >= 3_758_096_384L && !am.isLowRamDevice && Runtime.getRuntime().availableProcessors() >= 6 &&
-                !ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(HOT, false)
+                !hot(ctx).also { h -> quick = !h && mi.totalMem >= 7_000_000_000L && maxHz(ctx) >= 89f }
         } catch (e: Throwable) { false }
     }
 
     private const val FILE = "device_class"
     private const val HOT = "hot"
+    private const val HOT_DAY = "hotDay"
+    private const val COOL_AFTER = 14   // days
+    private fun today() = (System.currentTimeMillis() / 86_400_000L).toInt()
+
+    /** It has run hot lately (once hot it used to count as a weaker device for ever, a warm afternoon months ago included). */
+    private fun hot(ctx: Context): Boolean {
+        val p = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (!p.getBoolean(HOT, false)) return false
+        if (stillHot(p.getInt(HOT_DAY, -1), today())) return true
+        p.edit().clear().apply()
+        return false
+    }
+    internal fun stillHot(day: Int, now: Int) = day >= 0 && now - day in 0..COOL_AFTER
 
     /**
      * Remembers that this device has run hot ([level] is Android's thermal status: 2 moderate, 3 severe or more): once it has reached
@@ -40,12 +61,14 @@ object DeviceClass {
         if (level < 2) return
         try {
             val p = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            if (p.getBoolean(HOT, false)) return
-            if (level >= 3) { p.edit().putBoolean(HOT, true).apply(); return }
-            val day = (System.currentTimeMillis() / 86_400_000L).toInt()
-            if (p.getInt("day", -1) == day) return
-            val n = p.getInt("days", 0) + 1
-            p.edit().putInt("day", day).putInt("days", n).apply { if (n >= 3) putBoolean(HOT, true) }.apply()
+            val day = today()
+            if (level >= 3) { p.edit().putBoolean(HOT, true).putInt(HOT_DAY, day).apply(); return }
+            if (p.getBoolean(HOT, false)) { if (p.getInt(HOT_DAY, -1) != day) p.edit().putInt(HOT_DAY, day).apply(); return }
+            val last = p.getInt("day", -1)
+            if (last == day) return
+            // (three warm days close together, not three in the phone's whole life)
+            val n = (if (stillHot(last, day)) p.getInt("days", 0) else 0) + 1
+            p.edit().putInt("day", day).putInt("days", n).apply { if (n >= 3) putBoolean(HOT, true).putInt(HOT_DAY, day) }.apply()
         } catch (e: Throwable) { }
     }
 }

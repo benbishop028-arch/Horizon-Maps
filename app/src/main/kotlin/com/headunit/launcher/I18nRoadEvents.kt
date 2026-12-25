@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Closures nobody has said have really begun (see [RoadEvents]). */
+internal object I18nRoadEvents {
+    private const val EN = "Road may be closed"
+    private val t = mapOf(
+        "nl" to "Weg mogelijk afgesloten",
+        "de" to "Straße evtl. gesperrt",
+        "fr" to "Route peut-être fermée",
+        "es" to "Posible carretera cortada",
+        "esar" to "Posible ruta cortada",
+        "esmx" to "Posible camino cerrado",
+        "it" to "Strada forse chiusa",
+        "pt" to "Estrada possivelmente cortada",
+        "ptbr" to "Via possivelmente interditada",
+        "pl" to "Droga może być zamknięta",
+        "th" to "ถนนอาจปิด",
+        "ja" to "通行止めの可能性",
+        "id" to "Jalan mungkin ditutup",
+        "bg" to "Пътят може да е затворен",
+        "sl" to "Cesta je morda zaprta",
+        "ro" to "Drum posibil închis",
+        "eu" to "Errepidea itxita egon daiteke",
+        "zh" to "道路可能封閉",
+        "zhhk" to "道路可能封閉",
+        "zhs" to "道路可能封闭",
+        "el" to "Ο δρόμος ίσως είναι κλειστός",
+        "cs" to "Silnice může být uzavřena",
+        "fi" to "Tie voi olla suljettu",
+        "sk" to "Cesta môže byť uzavretá",
+        "da" to "Vejen kan være spærret",
+        "hr" to "Cesta je možda zatvorena",
+        "bs" to "Cesta je možda zatvorena",
+        "sr" to "Пут је можда затворен",
+        "ms" to "Jalan mungkin ditutup",
+        "hu" to "Az út le lehet zárva",
+        "tr" to "Yol kapalı olabilir",
+        "ar" to "قد يكون الطريق مغلقًا",
+        "he" to "ייתכן שהכביש חסום",
+        "ur" to "سڑک بند ہو سکتی ہے",
+        "sv" to "Vägen kan vara avstängd",
+        "kn" to "ರಸ್ತೆ ಮುಚ್ಚಿರಬಹುದು",
+        "mr" to "रस्ता बंद असू शकतो",
+        "nb" to "Veien kan være stengt",
+        "ru" to "Дорога может быть закрыта",
+        "uk" to "Дорога може бути закрита",
+        "vi" to "Đường có thể bị đóng",
+        "ml" to "റോഡ് അടച്ചിരിക്കാം",
+        "ta" to "சாலை மூடப்பட்டிருக்கலாம்",
+        "te" to "రోడ్డు మూసి ఉండవచ్చు",
+        "ko" to "도로가 통제 중일 수 있음",
+        "ca" to "Carretera possiblement tallada",
+        "mk" to "Патот може да е затворен",
+        "sq" to "Rruga mund të jetë e mbyllur",
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { listOf(EN to it) } ?: emptyList()
+}

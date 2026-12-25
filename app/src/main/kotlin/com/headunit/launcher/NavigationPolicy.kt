@@ -83,6 +83,23 @@ internal object NavigationPolicy {
         return accuracyMeters > limit
     }
 
+    /**
+     * A rough position to leave alone once the GPS has been good: in a car park or a garage, a guess from the Wi-Fi and phone masts (or a GPS
+     * one bounced about by the concrete) threw the arrow streets away. [lostSpeed]: the speed when the GPS was last good. Going slowly then
+     * (into a car park) only a position good to 60 m is taken, otherwise one good to 150 m. A rougher one is taken once the GPS has been gone
+     * a minute and it puts you clearly somewhere else, so the arrow is never left behind for good. [accuracyMeters] 0 or less: not known.
+     */
+    fun tooRough(accuracyMeters: Double, fromGps: Boolean, lostSpeed: Double, lostMs: Long, distanceMeters: Double): Boolean {
+        if (fromGps && accuracyMeters <= 0.0) return false
+        val acc = if (accuracyMeters.isFinite() && accuracyMeters > 0.0) accuracyMeters else 1000.0
+        if (acc <= (if (fromGps) 100.0 else if (lostSpeed < 7.0) 60.0 else 150.0)) return false
+        return lostMs < 60_000L || distanceMeters < maxOf(300.0, acc * 2.0)
+    }
+
+    /** A position good enough for the "No GPS signal" label to go (0 or less: accuracy not known). */
+    fun clearsNoGps(accuracyMeters: Double, fromGps: Boolean): Boolean =
+        if (fromGps) accuracyMeters <= 100.0 else accuracyMeters > 0.0 && accuracyMeters <= 35.0
+
     /** Distance from the route tolerated before a credible GPS fix counts as off-route. */
     fun offRouteLimit(accuracyMeters: Double): Double {
         val usableAccuracy = if (accuracyMeters.isFinite() && accuracyMeters > 0.0) accuracyMeters else 8.0
@@ -171,5 +188,52 @@ internal object NavigationPolicy {
         if (!current.isFinite() || current <= 0.0) return target
         val step = maxStep.coerceAtLeast(0.0)
         return current + (target - current).coerceIn(-step, step)
+    }
+
+    /**
+     * A speed worked out from two GPS fixes, for fixes that come without one (the car's own GPS over Android Auto often has no
+     * speed). Null when the two fixes are too close together or too far apart in time to say. Moves of under 3 m count as
+     * standing still, so GPS wander while parked doesn't read as driving off.
+     */
+    fun derivedSpeedMps(distanceMeters: Double, elapsedSeconds: Double): Double? {
+        if (!distanceMeters.isFinite() || !elapsedSeconds.isFinite()) return null
+        if (elapsedSeconds < 0.3 || elapsedSeconds > 5.0) return null
+        if (distanceMeters < 3.0) return 0.0
+        val v = distanceMeters / elapsedSeconds
+        return if (v > 70.0) null else v
+    }
+}
+
+/**
+ * Works out a speed for GPS positions that come without one, from the previous position of the same feed (one for the car's
+ * GPS, one for the phone's). Keeps only three numbers, so nothing is allocated per position. The time between the two is taken
+ * from the positions' own fix times when both have one and the gap is sensible: the time they reach the app jitters (Android Auto
+ * passes them on in bursts), which made the worked-out speed jump about. Otherwise the arrival times are used.
+ */
+internal class FixSpeed {
+    private var lat = Double.NaN
+    private var lon = Double.NaN
+    private var fixNs = 0L
+    private var arrivedMs = 0L
+
+    /** Speed (m/s) from the last position to this one, or null when it can't be told. Doesn't remember this one: call [note]. */
+    fun speedTo(lat: Double, lon: Double, fixNs: Long, arrivedMs: Long): Double? {
+        if (this.lat.isNaN()) return null
+        val byFix = if (fixNs > 0L && this.fixNs > 0L) (fixNs - this.fixNs) / 1e9 else Double.NaN
+        val secs = if (byFix in 0.3..5.0) byFix else (arrivedMs - this.arrivedMs) / 1000.0
+        return NavigationPolicy.derivedSpeedMps(metres(this.lat, this.lon, lat, lon), secs)
+    }
+
+    fun note(lat: Double, lon: Double, fixNs: Long, arrivedMs: Long) {
+        this.lat = lat; this.lon = lon; this.fixNs = fixNs; this.arrivedMs = arrivedMs
+    }
+
+    private companion object {
+        /** Flat-earth distance: exact enough over the few hundred metres between two positions, and cheaper than great-circle. */
+        fun metres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+            val dN = (lat2 - lat1) * 111_195.0
+            val dE = (lon2 - lon1) * 111_195.0 * Math.cos(Math.toRadians((lat1 + lat2) / 2.0))
+            return Math.sqrt(dN * dN + dE * dE)
+        }
     }
 }

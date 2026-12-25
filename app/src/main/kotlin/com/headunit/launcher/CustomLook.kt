@@ -9,16 +9,16 @@ import org.json.JSONObject
  * exactly like the theme you had. Themes can be saved under a name and picked again later.
  */
 object CustomLook {
-    /** A part of the map that can have its own colour: key, name, what it covers, and Mapbox's settings for it. */
+    /** A part of the map that can have its own colour: key, name, what it covers, and the map's settings for it. */
     class Part(val key: String, val name: String, val sub: String, val config: List<String>)
 
     val parts = listOf(
-        Part("land", "Sol", "Le terrain, entre tout le reste", listOf("colorLand")),
-        Part("water", "Eau", "Mer, rivières, lacs", listOf("colorWater")),
-        Part("green", "Parcs et verdure", "Parcs, bois, champs", listOf("colorGreenspace")),
-        Part("roads", "Routes", "Routes ordinaires", listOf("colorRoads")),
-        Part("main", "Grands axes et autoroutes", "Nationales, voies rapides, autoroutes", listOf("colorTrunks", "colorMotorways")),
-        Part("buildings", "Bâtiments", "Les bâtiments de Mapbox, façades détaillées comprises", listOf("colorBuildings")),
+        Part("land", "Ground", "Land, between everything", listOf("colorLand")),
+        Part("water", "Water", "Sea, rivers, lakes", listOf("colorWater")),
+        Part("green", "Parks and grass", "Parks, woods, fields", listOf("colorGreenspace")),
+        Part("roads", "Roads", "Ordinary roads", listOf("colorRoads")),
+        Part("main", "Main roads and motorways", "A roads, dual carriageways, motorways", listOf("colorTrunks", "colorMotorways")),
+        Part("buildings", "Buildings", "Houses, shops and offices", listOf("colorBuildings")),
     )
 
     /** One of day or night: part key to "#RRGGBB" (a part not here keeps the theme's colour), and the route line's colour. */

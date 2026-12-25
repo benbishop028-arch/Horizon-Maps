@@ -22,6 +22,36 @@ internal object CarScalePolicy {
     }
 
     /**
+     * The size asked for: Overall size (Settings) times the automatic size ([ScreenFit.carAutoScale]), so 100% is Android Auto's
+     * own size. Put on top of Overall size rather than into the unit, so the layout picked at 100% is kept and the size is held to
+     * what fits, as a bigger Overall size always was (#242, #681).
+     */
+    fun requestedPercent(userPercent: Int, auto: Float): Int =
+        Math.round(userPercent.coerceIn(40, 300) * auto.coerceIn(1f, ScreenFit.AUTO_MAX)).coerceIn(40, 300)
+
+    /** "Up to …% fits", as an Overall size setting (without the automatic size), in steps of 5. */
+    fun userMaximum(maximumPercent: Int, auto: Float): Int =
+        (floor(maximumPercent / auto.coerceIn(1f, ScreenFit.AUTO_MAX) / 5.0).toInt() * 5).coerceIn(40, 300)
+
+    /** An Overall size set before the automatic size came in, as the setting that looks the same now. */
+    fun convertOldSetting(oldPercent: Int, auto: Float): Int =
+        (Math.round(oldPercent.coerceIn(40, 300) / auto.coerceIn(1f, ScreenFit.AUTO_MAX) / 5f) * 5).coerceIn(40, 300)
+
+    /**
+     * The car screen size choices (Compact, Standard, Large, Extra large) for a screen where up to [maximumPercent] fits: the fixed
+     * 135% and 175% were often more than fits, so they did nothing. 0: no car connected yet.
+     */
+    fun presets(maximumPercent: Int): List<Int> {
+        val most = maximumPercent.coerceAtMost(300)
+        return when {
+            most <= 0 -> listOf(80, 100, 135, 175)
+            most < 110 -> listOf(80, 100)
+            most < 130 -> listOf(80, 100, most)
+            else -> listOf(80, 100, ((100 + most) / 2 + 2) / 5 * 5, most)
+        }
+    }
+
+    /**
      * How much smaller the app's cards are drawn on a car screen of this shape (1 = no change). The automatic size goes by the
      * screen's short edge, which suits a widescreen or a tall 9:16 screen; but a squarer screen (Renault's upright ones, about
      * 5:6) has a short edge nearly as long as its long one, so the cards came out as big as on a widescreen of far more area and

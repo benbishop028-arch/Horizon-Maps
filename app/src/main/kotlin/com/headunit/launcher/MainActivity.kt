@@ -94,17 +94,15 @@ class MainActivity : ComponentActivity() {
         val safeLevel = try { safeStart(boot, prefs) } catch (e: Throwable) { 0 }
         // the whole head unit restarting while the app was open (which nothing above can see): after two, safer drawing
         val sessionStep = try { SessionWatch.onStartup(applicationContext, prefs) } catch (e: Throwable) { 0 }
-        // the Mapbox token from Settings, before the map is made
-        val tok = MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
-        try { prefs.migrateToMapbox() } catch (e: Throwable) { }
         // the media controls are off on a new install, but stay as they were for anyone who already had the app (it used to
         // be on unless switched off): set once, the first time this version starts
         try {
             if (prefs.s(PreferenceKeys.MEDIA_BAR, "").isBlank())
                 prefs.put(PreferenceKeys.MEDIA_BAR, prefs.b(PreferenceKeys.SETUP_DONE, false) || prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank())
         } catch (e: Throwable) { }
-        if (tok.isNotEmpty()) try { com.mapbox.common.MapboxOptions.accessToken = tok } catch (e: Throwable) { }
-        map = MapBinding(this, prefs.b(PreferenceKeys.MAPFAST, true), (prefs.s(PreferenceKeys.MAP_RESOLUTION, "80").toIntOrNull() ?: 80) / 100f).also { it.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, PreferenceKeys.ARROW_PERCENT_DEFAULT.toString()).toIntOrNull() ?: PreferenceKeys.ARROW_PERCENT_DEFAULT) / 100f) }
+        // (this one draws nothing itself: its scale is fixed, as the route's width is worked out from it. Settings' Map sharpness is the
+        // visible map's, in MapLibreEngine)
+        map = MapBinding(this, true, 0.8f).also { it.setArrowScale(prefs.arrowScale()) }
         lifecycle.addObserver(map)
         // open where you were last time (the GPS takes over as soon as it answers)
         try {
@@ -118,7 +116,7 @@ class MainActivity : ComponentActivity() {
         SessionWatch.resumed(applicationContext)
         if (sessionStep > 0) window.decorView.postDelayed({ try { engine.toast(L.t(SessionWatch.message(sessionStep)), 12_000) } catch (e: Throwable) { } }, 5000L)
         if (safeLevel > 0) window.decorView.postDelayed({
-            try { engine.toast(if (safeLevel >= 2) "Horizon Nav a eu du mal à démarrer, la carte est donc en mode Minimale. Modifiable dans Réglages › Style de la carte" else "Horizon Nav a eu du mal à démarrer, les fonctions 3D les plus lourdes sont donc désactivées. Réactivables dans Réglages › Lumière et 3D et Sur la carte", 10_000) } catch (e: Throwable) { }
+            try { engine.toast(L.t("Horizon Nav had trouble starting, so the heaviest 3D map features are off. You can turn them back on in Settings > Light & 3D and On the map").replace(L.t("Light & 3D"), L.t("3D & light")).replace(L.t("On the map"), L.t("Shown on the map")), 10_000) } catch (e: Throwable) { }
         }, 4000L)
 
         setContent { App(prefs, engine, map) }
@@ -350,7 +348,7 @@ class MainActivity : ComponentActivity() {
         // back in front: look for a new version and new map data
         engine.onOpened()
         // after the permission dialog closes, wait a beat so the UI is settled before starting GPS
-        if (hasLocation()) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) engine.startLocation() }, 400)
+        if (hasLocation()) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed && engine.appVisible) engine.cameBack() }, 400)
         if (idleStopped) {
             idleStopped = false
             if (hasLocation()) {
@@ -400,6 +398,7 @@ class MainActivity : ComponentActivity() {
         try { getSharedPreferences(CrashGuardPrefs.FILE, android.content.Context.MODE_PRIVATE).edit().putBoolean(CrashGuardPrefs.STARTING, false).apply() } catch (e: Throwable) { }
         if (!::engine.isInitialized) return
         engine.appVisible = false
+        engine.wentAway()
         // with no route there is nothing to guide, so GPS is switched off while the app is in the background
         if (!guiding() && !engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) engine.stopLocation()
     }
@@ -428,15 +427,14 @@ private fun NoGlesPage(gl: Int) {
         androidx.compose.ui.Modifier.fillMaxSize().background(bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(32.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
     ) {
-        androidx.compose.material3.Text("Cet autoradio ne peut pas afficher la carte Mapbox", color = fg, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        androidx.compose.material3.Text("Horizon Nav nécessite OpenGL ES 3.0, et cet appareil a la version ${gl shr 16}.${gl and 0xFFFF}. " +
-            "Les versions d'Horizon Nav antérieures à la carte Mapbox fonctionnent avec des puces graphiques plus anciennes, si vous en avez encore une.", color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
+        androidx.compose.material3.Text(L.t("This head unit can't draw the map"), color = fg, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        androidx.compose.material3.Text(L.t("Horizon Nav needs OpenGL ES 3.0 graphics, and this unit has version {0}.", "${gl shr 16}.${gl and 0xFFFF}"), color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
     }
 }
 
 /**
  * Notes this start and, if the last start never got going (see onCreate), turns the map down. Returns 0 (normal), 1 (heavy
- * features off) or 2 (map on Lightest as well). Only ever turns things down, and only after repeated failures.
+ * features off) or 2 (flat buildings and the lowest sharpness as well). Only ever turns things down, and only after repeated failures.
  */
 private fun safeStart(boot: android.content.SharedPreferences, prefs: Prefs): Int {
     val bad = if (boot.getBoolean(CrashGuardPrefs.STARTING, false)) boot.getInt(CrashGuardPrefs.BAD_STARTS, 0) + 1 else 0
@@ -444,14 +442,9 @@ private fun safeStart(boot: android.content.SharedPreferences, prefs: Prefs): In
     // (three in a row before anything changes: a head unit losing power within 25 seconds of starting looks the same, and that
     // happening once or twice shouldn't turn anyone's map down)
     if (bad < 3) return 0
-    // the heaviest drawing: 3D street furniture and lamps, real terrain, rain and snow on the map, the 3D model locator, facades
-    // and landmarks, and an uncapped frame rate
-    for (k in listOf(PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.TERRAIN, PreferenceKeys.RAIN_EFFECTS,
-        PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D)) prefs.put(k, false)
-    if (prefs.locatorStyle() == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
-    prefs.put(PreferenceKeys.MAP_FPS, "30")
-    if (bad >= 4) { prefs.put(PreferenceKeys.MAP_DETAIL, "lightest"); return 2 }
-    if (prefs.s(PreferenceKeys.MAP_DETAIL, "full") == "full") prefs.put(PreferenceKeys.MAP_DETAIL, "lite")
+    // (only things the map really draws: see SessionWatch)
+    SessionWatch.gentler(prefs)
+    if (bad >= 4) { prefs.put(PreferenceKeys.MAP_RESOLUTION, "50"); prefs.put(PreferenceKeys.BUILDINGS_3D, false); return 2 }
     return 1
 }
 

@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nPhoneBattery {
     private val keys = listOf("Phone battery", "Phone battery on the car screen", "The phone's battery level beside the speedometer")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Telefoonbatterij", "Telefoonbatterij op het autoscherm", "Het batterijniveau van de telefoon naast de snelheidsmeter"),
         "de" to listOf("Handy-Akku", "Handy-Akku auf dem Autobildschirm", "Der Akkustand des Handys neben dem Tacho"),
         "fr" to listOf("Batterie du téléphone", "Batterie du téléphone sur l'écran de la voiture", "Le niveau de batterie du téléphone à côté du compteur"),

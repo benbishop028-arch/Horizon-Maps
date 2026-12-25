@@ -10,7 +10,7 @@ internal object I18nCarGps {
         "Off uses only the phone's GPS for your position and direction. Try off if the arrow turns sideways or lags behind"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("GPS van de auto gebruiken", "Uit gebruikt alleen de GPS van de telefoon voor je positie en richting. Probeer uit als de pijl zijwaarts draait of achterloopt"),
         "de" to listOf("GPS des Autos verwenden", "Aus nutzt nur das GPS des Handys für Position und Richtung. Probiere Aus, wenn sich der Pfeil seitwärts dreht oder hinterherhinkt"),
         "fr" to listOf("Utiliser le GPS de la voiture", "Désactivé : seul le GPS du téléphone donne la position et la direction. À essayer si la flèche tourne de travers ou prend du retard"),

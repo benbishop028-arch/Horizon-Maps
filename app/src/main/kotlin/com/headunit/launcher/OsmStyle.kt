@@ -47,11 +47,11 @@ object OsmStyle {
         path = "#D8D6D0", rail = "#D2D0CB", text = "#5F6368", sub = "#7A7F87", halo = "#FFFFFF", num = "#9A9DA3",
     )
     private val night = Pal(
-        land = "#212831", res = "#232A34", industrial = "#2C3445", park = "#33463B", wood = "#2B3D33", grass = "#304238",
+        land = "#232A3A", res = "#242B3B", industrial = "#2C3445", park = "#3A4B44", wood = "#30423A", grass = "#384A42",
         school = "#3E4256", hospital = "#463D52",
         water = "#2A6682", waterText = "#7FA6C4", bld = "#33384A", ext = arrayOf("#303544", "#353A4A", "#3B4051", "#424759"),
         road = "#4B5163", roadCase = "#3A3F4E", major = "#575D70", majorCase = "#40455A", motor = "#76829C", motorCase = "#4C566C",
-        path = "#3A3F4E", rail = "#48566D", text = "#CBD5E6", sub = "#A3A9C6", halo = "#212831", num = "#8F96BC",
+        path = "#3A3F4E", rail = "#48566D", text = "#CBD5E6", sub = "#A3A9C6", halo = "#232A3A", num = "#8F96BC",
     )
     private val dusk = Pal(
         land = "#262E44", res = "#283048", industrial = "#30384F", park = "#3E5048", wood = "#36483F", grass = "#3A4C44",
@@ -74,7 +74,35 @@ object OsmStyle {
 
     private val round get() = JSONObject().put("line-cap", "round").put("line-join", "round")
 
+    /** The colour landmarks are drawn in: the same as the other 3D buildings (the colour of a tall one), so they fit in. */
+    fun landmarkColour(dark: Boolean): String = (if (!dark) day else night).ext[2]
+
+    /** The 3D building colour by height, as an expression on the feature's "h" (the same blend the map's own buildings use). */
+    fun extrusionColourJson(dark: Boolean): String {
+        val p = if (!dark) day else night
+        return arr("interpolate", arr("linear"), get("h"), 0, p.ext[0], 20, p.ext[1], 60, p.ext[2], 150, p.ext[3]).toString()
+    }
+
+    /** A building's height: as mapped, except the tiles' flat 5 m and 6 m (no height mapped, or 2 storeys), which are drawn as 9 m. */
+    private fun heightExpr(): JSONArray {
+        val h0 = arr("coalesce", get("render_height"), 5)
+        return arr("case", arr("all", arr(">=", h0, 4.5), arr("<=", h0, 6.5), arr("==", arr("coalesce", get("render_min_height"), 0), 0)), 9, h0)
+    }
+
+    /** The 3D building height setting: rising out of the ground between zoom 14.5 and 15.5, at [factor] (0 to 1) of full height. */
+    fun buildingHeight(factor: Double): JSONArray =
+        arr("interpolate", arr("linear"), arr("zoom"), 14.5, 0, 15.5, if (factor >= 1.0) heightExpr() else arr("*", factor, heightExpr()))
+
     /** [dusk]: the evening look (at dusk and dawn, or all night with "Night looks like dusk"), only with [dark]. */
+    /** The palette's colours by the parts Custom colours can change (see [CustomLook.parts]). */
+    fun roles(dark: Boolean, dusk: Boolean): Map<String, List<String>> {
+        val p = if (!dark) day else if (dusk) this.dusk else night
+        return mapOf(
+            "land" to listOf(p.land, p.res), "water" to listOf(p.water), "green" to listOf(p.park, p.wood, p.grass),
+            "buildings" to listOf(p.bld) + p.ext.toList(), "roads" to listOf(p.road), "main" to listOf(p.major, p.motor),
+        )
+    }
+
     fun json(dark: Boolean, dusk: Boolean = false): String {
         val p = if (!dark) day else if (dusk) this.dusk else night
         val L = JSONArray()
@@ -124,13 +152,19 @@ object OsmStyle {
                 JSONObject().put("line-color", r.fill).put("line-width", scaled(r.k, 6 to 0.6, 10 to 1.2, 12 to 2.4, 14 to 4.6, 16 to 9.5, 18 to 19.0, 20 to 45.0)).apply { if (path) put("line-dasharray", arr(1.5, 1.2)) },
                 filt, if (path) null else round, r.z))
         }
+        // the borders between countries (not the ones out at sea), fading away close in
+        L.put(layer("border", "line", "boundary", JSONObject().put("line-color", p.sub).put("line-opacity", lin(8 to 0.75, 12 to 0.35))
+            .put("line-width", lin(1 to 0.6, 5 to 1.2, 10 to 2.0)).put("line-dasharray", arr(4, 2)),
+            arr("all", arr("==", get("admin_level"), 2), arr("!=", get("maritime"), 1)), round))
         // buildings: flat footprints (kept for when 3D buildings are turned off), solid 3D blocks from close in, day and night
         L.put(layer("building", "fill", "building", JSONObject().put("fill-color", p.bld).put("fill-opacity", lin(13 to 0.0, 14 to 1.0)), minz = 13))
-        val h = arr("coalesce", get("render_height"), 6)
+        // (buildings with no mapped height come from the tiles as a flat 5 m, and 2-storey ones as 6 m: both drawn at 9 m, as most
+        // real houses and shops are; taller and lower-block parts are left as mapped)
+        val h = heightExpr()
         L.put(layer("building-3d", "fill-extrusion", "building",
             JSONObject().put("fill-extrusion-color", arr("interpolate", arr("linear"), h, 0, p.ext[0], 20, p.ext[1], 60, p.ext[2], 150, p.ext[3]))
                 .put("fill-extrusion-opacity", if (dark) 0.9 else 0.96).put("fill-extrusion-vertical-gradient", true)
-                .put("fill-extrusion-height", arr("interpolate", arr("linear"), arr("zoom"), 14.5, 0, 15.5, h))
+                .put("fill-extrusion-height", buildingHeight(1.0))
                 .put("fill-extrusion-base", arr("coalesce", get("render_min_height"), 0)), minz = 14.5))
         // labels
         val reg = arr("Noto Sans Regular")
@@ -155,7 +189,12 @@ object OsmStyle {
         // points of interest (shops, cafés, stations...) with the OpenFreeMap icons, only close in
         val icon = arr("match", get("subclass"), arr("florist", "furniture"), get("subclass"), get("class"))
         fun poi(id: String, lo: Int, hi: Int?, z: Int) {
-            val f = arr("all", arr("match", arr("geometry-type"), arr("MultiPoint", "Point"), true, false), arr(">=", get("rank"), lo)).apply { if (hi != null) put(arr("<", get("rank"), hi)) }
+            // (car parks, petrol stations and chargers always with the first group, which shows on the tilted driving view too; the
+            // second group is hidden then)
+            val ranked = arr("all", arr(">=", get("rank"), lo)).apply { if (hi != null) put(arr("<", get("rank"), hi)) }
+            val park = arr("any", arr("==", get("class"), "parking"), arr("match", get("subclass"), arr("fuel", "charging_station"), true, false))
+            val f = arr("all", arr("match", arr("geometry-type"), arr("MultiPoint", "Point"), true, false),
+                if (lo <= 1) arr("any", park, ranked) else arr("all", arr("!", park), ranked))
             L.put(layer(id, "symbol", "poi", halo(p.sub, 1.4), f,
                 JSONObject().put("icon-image", icon).put("text-field", name).put("text-font", reg).put("text-size", 11).put("text-max-width", 8)
                     .put("text-anchor", "top").put("text-offset", arr(0, 0.7)).put("text-optional", true), z))
@@ -172,6 +211,8 @@ object OsmStyle {
         place("place-town", arrayOf("town"), lin(7 to 12, 13 to 18), bold, 7, 15, p.text, false)
         place("place-village", arrayOf("village", "suburb"), lin(10 to 11, 15 to 16), reg, 10, 17, p.text, true)
         place("place-small", arrayOf("hamlet", "neighbourhood", "quarter"), lin(12 to 10, 17 to 14), reg, 12, 18, p.sub, true)
+        // (last, so a country's name wins over its cities' where there is only room for one)
+        place("place-country", arrayOf("country"), lin(1 to 10, 6 to 17), bold, 1, 7, p.text, true)
         val src = JSONObject().put("type", "vector").put("url", "https://$HOST/planet")
         return JSONObject().put("version", 8).put("name", if (!dark) "Horizon OSM day" else if (dusk) "Horizon OSM dusk" else "Horizon OSM dark")
             .put("sprite", "https://$HOST/sprites/ofm_f384/ofm")

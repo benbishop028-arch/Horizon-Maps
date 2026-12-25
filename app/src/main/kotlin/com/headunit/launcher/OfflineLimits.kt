@@ -41,13 +41,8 @@ object OfflineLimits {
         val dLat = 250.0 / 111320.0
         val dLon = 250.0 / (111320.0 * Math.cos(Math.toRadians(p.lat)).coerceAtLeast(0.2))
         val z = 1 shl idx.zoom
-        fun tx(lon: Double) = Math.floor((lon + 180.0) / 360.0 * z).toInt().coerceIn(0, z - 1)
-        fun ty(lat: Double): Int {
-            val r = Math.toRadians(lat.coerceIn(-85.0, 85.0))
-            return Math.floor((1.0 - Math.log(Math.tan(r) + 1.0 / Math.cos(r)) / Math.PI) / 2.0 * z).toInt().coerceIn(0, z - 1)
-        }
-        val x0 = tx(p.lon - dLon); val x1 = tx(p.lon + dLon)
-        val y0 = ty(p.lat + dLat); val y1 = ty(p.lat - dLat)
+        val x0 = tileX(p.lon - dLon, z); val x1 = tileX(p.lon + dLon, z)
+        val y0 = tileY(p.lat + dLat, z); val y1 = tileY(p.lat - dLat, z)
         val seen = HashSet<Long>()
         val out = ArrayList<Overpass.Way>()
         // only the roads that actually come within the box round you: a whole tile in a city holds thousands, and the wrong-way
@@ -62,6 +57,15 @@ object OfflineLimits {
         }
         return out
     }
+
+    internal fun tileX(lon: Double, z: Int) = Math.floor((lon + 180.0) / 360.0 * z).toInt().coerceIn(0, z - 1)
+    internal fun tileY(lat: Double, z: Int): Int {
+        val r = Math.toRadians(lat.coerceIn(-85.0, 85.0))
+        return Math.floor((1.0 - Math.log(Math.tan(r) + 1.0 / Math.cos(r)) / Math.PI) / 2.0 * z).toInt().coerceIn(0, z - 1)
+    }
+
+    /** The roads of one square, as it is in the file ([LimitFiles] fetches single squares). */
+    internal fun unpack(z: ByteArray): List<Overpass.Way> = parse(java.util.zip.InflaterInputStream(z.inputStream()).readBytes())
 
     private fun index(f: File): Index? {
         if (!f.exists()) return null
@@ -91,7 +95,7 @@ object OfflineLimits {
         val list = if (i < 0) emptyList() else try {
             val raw = ByteArray(idx.lens[i])
             RandomAccessFile(f, "r").use { raf -> raf.seek(idx.dataStart + (idx.offs[i].toLong() and 0xffffffffL)); raf.readFully(raw) }
-            parse(java.util.zip.InflaterInputStream(raw.inputStream()).readBytes())
+            unpack(raw)
         } catch (e: Exception) { emptyList() }
         tiles[ck] = list
         return list

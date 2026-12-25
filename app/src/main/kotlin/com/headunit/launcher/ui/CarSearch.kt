@@ -155,11 +155,11 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
     }
     LaunchedEffect(query) { listState.scrollToItem(0) }
     // (solid even with glass panels on: it's a list to read, over most of the map)
-    Column(modifier.panel(12.dp, RoundedCornerShape(24.dp), c.surface.copy(alpha = 1f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.panel(12.dp, Look.PanelShape, c.surface.copy(alpha = 1f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // back, the search bar (opens Android Auto's keyboard search) and the microphone
         Row(Modifier.fillMaxWidth().height(if (small) 46.dp else 54.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // back: from the results to the lists, then out of the card
-            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(CircleShape).carTap("sp-back") {
+            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(btnShape(LocalVw.current.rich, if (small) 42.dp else 48.dp)).background(c.tile).carTap("sp-back") {
                 if (CarSearch.query.isNotEmpty()) CarSearch.query = "" else actions.closeSearch()
             }, contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", tint = c.text, modifier = Modifier.size(26.dp))
@@ -183,7 +183,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
                 }
             }
             // (red while it's listening: tap again to stop)
-            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(CircleShape).background(if (CarSearch.listening) Bad else c.accent).carTap("sp-mic") { actions.voiceSearch() },
+            Box(Modifier.size(if (small) 42.dp else 48.dp).clip(btnShape(LocalVw.current.rich, if (small) 42.dp else 48.dp)).background(if (CarSearch.listening) Bad else c.accent).carTap("sp-mic") { actions.voiceSearch() },
                 contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Mic, "Recherche vocale", tint = Color.White, modifier = Modifier.size(24.dp))
             }
@@ -198,7 +198,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
                 } else LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     itemsIndexed(found) { i, p ->
                         val d = if (here != null) Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial) else ""
-                        CarSearchLine(p.name, p.sub, d, Icons.Rounded.Place, Color(0xFFEA4335), rowH, Modifier.carTap("sp-f$i") { pick(p) })
+                        CarSearchLine(p.name, p.sub, d, Icons.Rounded.Place, Color(0xFFEA4335), rowH, Modifier.carTap("sp-f$i") { pick(p) }, go = true)
                     }
                 }
             }
@@ -231,7 +231,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
             } else LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = listState) {
                 itemsIndexed(rows) { i, r ->
                     val d = if (here != null) Geo.fmtDist(Geo.dist(here, r.place.pos), engine.imperial) else ""
-                    CarSearchLine(r.title, r.sub, d, r.icon, r.tint, rowH, Modifier.carTap("sp-r$tab-$i") { pick(r.place) })
+                    CarSearchLine(r.title, r.sub, d, r.icon, r.tint, rowH, Modifier.carTap("sp-r$tab-$i") { pick(r.place) }, go = true)
                 }
             }
         }
@@ -239,17 +239,20 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
 }
 
 @Composable
-private fun CarSearchLine(title: String, sub: String, trail: String, icon: ImageVector, tint: Color, h: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun CarSearchLine(title: String, sub: String, trail: String, icon: ImageVector, tint: Color, h: androidx.compose.ui.unit.Dp, modifier: Modifier, go: Boolean = false) {
     val c = LocalVw.current
-    Row(modifier.fillMaxWidth().heightIn(min = h).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(23.dp))
-        }
+    // a tile, as the rows in the app's panels (the 2 dp under each keeps them apart; the row's tap is the whole tile, Go included)
+    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(RoundedCornerShape(Look.TILE)).background(c.tile).then(modifier).heightIn(min = h).padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        PlaceBadge(icon, tint, 40.dp, 23.dp, 0.22f)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             // (a long name goes onto a second line before it is cut short: on a small screen "Johnsonville Fish…" twice looked the same, pc4096)
             Text(title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (trail.isNotBlank()) Text(trail, color = Good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+        if (go) Box(Modifier.padding(start = 10.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.accent).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            Text(L.t("Go"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }

@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nPoiIcons {
     private val en: List<String> = listOf("Places on the map", "Petrol stations", "Chargers", "Car parks", "Clear icons that stay on while you drive, on every screen")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Plaatsen op de kaart", "Tankstations", "Laadpalen", "Parkeerplaatsen", "Duidelijke pictogrammen die tijdens het rijden blijven staan, op elk scherm"),
         "de" to listOf("Orte auf der Karte", "Tankstellen", "Ladestationen", "Parkplätze", "Klare Symbole, die beim Fahren sichtbar bleiben, auf jedem Bildschirm"),
         "fr" to listOf("Lieux sur la carte", "Stations-service", "Bornes de recharge", "Parkings", "Des icônes claires qui restent affichées pendant la conduite, sur chaque écran"),

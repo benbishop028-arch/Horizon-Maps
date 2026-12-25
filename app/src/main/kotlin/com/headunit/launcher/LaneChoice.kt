@@ -1,0 +1,43 @@
+package com.headunit.launcher
+
+/** Which lane list the turn card and the map show: the turn's own, one from the map's road data, or a junction you go straight on through. */
+internal object LaneChoice {
+    /**
+     * The lanes of the next junction before the turn that you drive straight on through (a motorway where the left lane leaves), within
+     * [reach] metres and well before the turn at [turnOff]. Only where some of the lanes carry on along the route and some don't.
+     */
+    fun through(lanes: List<LaneSec>, progress: Double, turnOff: Double, reach: Double): LaneSec? = lanes
+        .filter { s ->
+            s.end > progress + 5.0 && s.end - progress < reach && s.end < turnOff - 150.0 && s.lanes.size >= 2 &&
+                s.lanes.any { it.follow != null } && s.lanes.any { it.follow == null }
+        }
+        .minByOrNull { it.end }
+
+    /**
+     * [sec] with only the lanes on the turn's own side marked to use, when the marked ones aren't side by side: a lane that ends and
+     * merges over to the right counts as going right in some data, so it was lit on the far left for an exit on the right (GitHub #714).
+     */
+    fun oneSide(sec: LaneSec, maneuver: String): LaneSec {
+        val use = sec.lanes.indices.filter { sec.lanes[it].follow != null }
+        if (use.isEmpty() || use.last() - use.first() == use.size - 1) return sec
+        val m = maneuver.uppercase()
+        if (m.contains("UTURN") || m.contains("U_TURN")) return sec
+        val keep = when {
+            m.contains("LEFT") -> { var i = use.first(); while (i + 1 in use) i++; use.first()..i }
+            m.contains("RIGHT") -> { var i = use.last(); while (i - 1 in use) i--; i..use.last() }
+            else -> return sec
+        }
+        return LaneSec(sec.off, sec.end, sec.lanes.mapIndexed { i, l -> if (l.follow == null || i in keep) l else Lane(l.dirs, null) })
+    }
+
+    /** The lane list for a turn at [turnOff] from the arrows painted on the road ([turns], left to right), or null when none of them fits it. */
+    fun fromPainted(turns: List<List<String>>, maneuver: String, turnOff: Double): LaneSec? {
+        val m = maneuver.uppercase()
+        if (turns.size < 2 || m.startsWith("ARRIVE") || m.contains("UTURN") || m.contains("U_TURN") || m == "ROUNDABOUT_BACK") return null
+        val side = if (m.contains("LEFT")) "LEFT" else if (m.contains("RIGHT")) "RIGHT" else "STRAIGHT"
+        // (keep left where only the right-hand lanes peel off: the lanes going straight on are the ones to be in)
+        val want = if ((m.startsWith("KEEP") || m.startsWith("BEAR")) && turns.none { l -> l.any { it.contains(side) && !it.endsWith("U_TURN") } }) "STRAIGHT" else side
+        val out = turns.map { dirs -> Lane(dirs, dirs.firstOrNull { it.contains(want) && !it.endsWith("U_TURN") }) }
+        return if (out.none { it.follow != null }) null else LaneSec(maxOf(0.0, turnOff - 120.0), turnOff, out)
+    }
+}

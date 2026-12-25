@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** What green, no colour and a hollow route line mean with Horizon's own traffic. */
+internal object I18nHollow {
+    private const val EN = "Green roads are moving. Roads with no colour, and a hollow route line, mean the traffic there isn't known"
+    private val t = mapOf(
+        "nl" to "Op groene wegen rijdt het verkeer door. Bij wegen zonder kleur en bij een holle routelijn is het verkeer niet bekend",
+        "de" to "Auf grünen Straßen fließt der Verkehr. Bei Straßen ohne Farbe und einer hohlen Routenlinie ist die Verkehrslage nicht bekannt",
+        "fr" to "Sur les routes vertes, ça roule. Sans couleur, ou quand la ligne de l'itinéraire est creuse, le trafic n'est pas connu",
+        "es" to "En las carreteras verdes el tráfico fluye. Sin color, o con la línea de la ruta hueca, el tráfico no se conoce",
+        "esar" to "En las rutas verdes el tránsito fluye. Sin color, o con la línea del recorrido hueca, el tránsito no se conoce",
+        "esmx" to "En las vías verdes el tráfico fluye. Sin color, o con la línea de la ruta hueca, el tráfico no se conoce",
+        "it" to "Sulle strade verdi il traffico scorre. Senza colore, o con la linea del percorso vuota, il traffico non è noto",
+        "pt" to "Nas estradas verdes o trânsito flui. Sem cor, ou com a linha do percurso oca, o trânsito não é conhecido",
+        "ptbr" to "Nas vias verdes o trânsito flui. Sem cor, ou com a linha da rota vazada, o trânsito não é conhecido",
+        "pl" to "Na zielonych drogach ruch jest płynny. Drogi bez koloru i pusta w środku linia trasy oznaczają, że ruch nie jest znany",
+        "th" to "ถนนสีเขียวรถเคลื่อนตัวได้ ถนนที่ไม่มีสีและเส้นทางที่เป็นเส้นกลวงหมายถึงไม่ทราบสภาพจราจร",
+        "ja" to "緑の道路は流れています。色のない道路と、中が抜けたルート線は、交通状況が不明という意味です",
+        "id" to "Jalan hijau berarti lancar. Jalan tanpa warna dan garis rute yang berongga berarti lalu lintasnya tidak diketahui",
+        "bg" to "По зелените пътища движението върви. Път без цвят и куха линия на маршрута означават, че трафикът не е известен",
+        "sl" to "Na zelenih cestah promet teče. Cesta brez barve in votla črta poti pomenita, da promet ni znan",
+        "ro" to "Pe drumurile verzi traficul merge. Drumurile fără culoare și linia de traseu goală la mijloc înseamnă că traficul nu este cunoscut",
+        "eu" to "Errepide berdeetan trafikoa badoa. Kolorerik gabeko errepideek eta ibilbidearen lerro hutsak trafikoa ezezaguna dela esan nahi dute",
+        "zh" to "綠色道路表示行車順暢。沒有顏色的道路和空心的路線，表示路況不明",
+        "zhhk" to "綠色道路表示行車暢順。沒有顏色的道路和空心的路線，表示路況不明",
+        "zhs" to "绿色道路表示行驶畅通。没有颜色的道路和空心的路线，表示路况未知",
+        "el" to "Στους πράσινους δρόμους η κίνηση ρέει. Δρόμοι χωρίς χρώμα και κούφια γραμμή διαδρομής σημαίνουν ότι η κίνηση δεν είναι γνωστή",
+        "cs" to "Na zelených silnicích provoz plyne. Silnice bez barvy a dutá čára trasy znamenají, že provoz není známý",
+        "fi" to "Vihreillä teillä liikenne sujuu. Väritön tie ja ontto reittiviiva tarkoittavat, ettei liikennetilannetta tiedetä",
+        "sk" to "Na zelených cestách premávka plynie. Cesty bez farby a dutá čiara trasy znamenajú, že premávka nie je známa",
+        "da" to "På grønne veje glider trafikken. Veje uden farve og en hul rutelinje betyder, at trafikken ikke er kendt",
+        "hr" to "Na zelenim cestama promet teče. Ceste bez boje i šuplja linija rute znače da promet nije poznat",
+        "bs" to "Na zelenim cestama saobraćaj teče. Ceste bez boje i šuplja linija rute znače da saobraćaj nije poznat",
+        "sr" to "На зеленим путевима саобраћај тече. Путеви без боје и шупља линија руте значе да саобраћај није познат",
+        "ms" to "Jalan hijau bermaksud trafik lancar. Jalan tanpa warna dan garisan laluan berongga bermaksud trafiknya tidak diketahui",
+        "hu" to "A zöld utakon halad a forgalom. A szín nélküli út és az üreges útvonal azt jelenti, hogy a forgalom nem ismert",
+        "tr" to "Yeşil yollarda trafik akıyor. Renksiz yollar ve içi boş rota çizgisi, trafiğin bilinmediğini gösterir",
+        "ar" to "الطرق الخضراء حركتها سالكة. الطرق بلا لون وخط المسار المجوّف يعنيان أن حركة المرور غير معروفة",
+        "he" to "בכבישים הירוקים התנועה זורמת. כביש ללא צבע וקו מסלול חלול פירושם שמצב התנועה אינו ידוע",
+        "ur" to "سبز سڑکوں پر ٹریفک رواں ہے۔ بے رنگ سڑکوں اور کھوکھلی روٹ لائن کا مطلب ہے کہ وہاں کی ٹریفک معلوم نہیں",
+        "sv" to "På gröna vägar flyter trafiken. Vägar utan färg och en ihålig ruttlinje betyder att trafiken inte är känd",
+        "kn" to "ಹಸಿರು ರಸ್ತೆಗಳಲ್ಲಿ ಸಂಚಾರ ಸರಾಗವಾಗಿದೆ. ಬಣ್ಣವಿಲ್ಲದ ರಸ್ತೆಗಳು ಮತ್ತು ಟೊಳ್ಳಾದ ಮಾರ್ಗದ ಗೆರೆ ಎಂದರೆ ಅಲ್ಲಿನ ಸಂಚಾರ ತಿಳಿದಿಲ್ಲ",
+        "mr" to "हिरव्या रस्त्यांवर वाहतूक सुरळीत आहे. रंग नसलेले रस्ते आणि पोकळ मार्गरेषा म्हणजे तिथली वाहतूक माहीत नाही",
+        "nb" to "På grønne veier flyter trafikken. Veier uten farge og en hul rutelinje betyr at trafikken ikke er kjent",
+        "ru" to "На зелёных дорогах движение свободное. Дороги без цвета и полая линия маршрута означают, что обстановка неизвестна",
+        "uk" to "На зелених дорогах рух вільний. Дороги без кольору та порожниста лінія маршруту означають, що ситуація невідома",
+        "vi" to "Đường màu xanh lá là đang thông thoáng. Đường không màu và đường lộ trình rỗng nghĩa là không rõ tình hình giao thông",
+        "ml" to "പച്ച റോഡുകളിൽ ഗതാഗതം സുഗമമാണ്. നിറമില്ലാത്ത റോഡുകളും പൊള്ളയായ റൂട്ട് വരയും അവിടത്തെ ഗതാഗതം അറിയില്ല എന്നാണ് അർത്ഥമാക്കുന്നത്",
+        "ta" to "பச்சை சாலைகளில் போக்குவரத்து சீராக உள்ளது. நிறமில்லாத சாலைகளும் உள்ளீடற்ற பாதைக் கோடும் அங்குள்ள போக்குவரத்து தெரியவில்லை என்று பொருள்",
+        "te" to "ఆకుపచ్చ రోడ్లపై ట్రాఫిక్ సాఫీగా ఉంది. రంగు లేని రోడ్లు, బోలుగా ఉన్న రూట్ గీత అంటే అక్కడి ట్రాఫిక్ తెలియదు",
+        "ko" to "초록색 도로는 원활합니다. 색이 없는 도로와 속이 빈 경로선은 교통 상황을 알 수 없다는 뜻입니다",
+        "ca" to "A les carreteres verdes el trànsit flueix. Sense color, o amb la línia de la ruta buida, el trànsit no es coneix",
+        "mk" to "На зелените патишта сообраќајот тече. Патишта без боја и шуплива линија на маршрутата значат дека сообраќајот не е познат",
+        "sq" to "Në rrugët e gjelbra trafiku ecën. Rrugët pa ngjyrë dhe vija bosh e itinerarit do të thonë se trafiku nuk dihet",
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { listOf(EN to it) } ?: emptyList()
+}

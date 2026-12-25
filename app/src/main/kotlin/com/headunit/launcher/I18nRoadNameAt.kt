@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nRoadNameAt {
     private val en: List<String> = listOf("Where the road name goes", "Under the arrow", "At the bottom", "A steady pill at the bottom of the screen")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Waar de straatnaam staat", "Onder de pijl", "Onderaan", "Een vast label onderaan het scherm"),
         "de" to listOf("Wo der Straßenname steht", "Unter dem Pfeil", "Unten", "Ein festes Feld unten am Bildschirm"),
         "fr" to listOf("Emplacement du nom de la rue", "Sous la flèche", "En bas", "Une étiquette fixe en bas de l'écran"),

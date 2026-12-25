@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nDataAuto {
     private val keys = listOf("Update automatically", "Newer map data, speed limits, cameras and town names download by themselves when you're not driving. Off asks first")
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Automatisch bijwerken", "Nieuwere kaartgegevens, snelheidslimieten, flitspalen en plaatsnamen worden vanzelf gedownload als je niet rijdt. Uit vraagt het eerst"),
         "de" to listOf("Automatisch aktualisieren", "Neuere Kartendaten, Tempolimits, Blitzer und Ortsnamen werden von selbst geladen, wenn du nicht fährst. Aus fragt vorher"),
         "fr" to listOf("Mettre à jour automatiquement", "Les nouvelles données de carte, limitations, radars et noms de lieux se téléchargent seuls quand vous ne roulez pas. Désactivé demande d'abord"),

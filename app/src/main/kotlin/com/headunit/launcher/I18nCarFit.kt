@@ -16,7 +16,7 @@ internal object I18nCarFit {
         "It's fine"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Grootte autoscherm", "Snelkeuzes voor de totale grootte; de schuif hieronder stelt elke grootte in", "Is de tekst op het autoscherm goed van grootte?", "Je auto meldt een schermformaat dat niet bij de resolutie past, dus de tekst kan te klein of te groot uitvallen. Zeg welke en ik pas het aan.", "Te klein", "Te groot", "Het is goed"),
         "de" to listOf("Größe des Auto-Bildschirms", "Schnellauswahl für die Gesamtgröße; mit dem Regler unten stellst du jede Größe ein", "Ist die Schrift auf dem Auto-Bildschirm richtig groß?", "Dein Auto meldet eine Bildschirmgröße, die nicht zur Auflösung passt, deshalb kann die Schrift zu klein oder zu groß sein. Sag mir, welches, und ich passe es an.", "Zu klein", "Zu groß", "Passt so"),
         "fr" to listOf("Taille de l'écran de la voiture", "Choix rapides pour la taille globale ; le curseur ci-dessous règle n'importe quelle taille", "Le texte de l'écran de la voiture a-t-il la bonne taille ?", "Votre voiture indique une taille d'écran qui ne correspond pas à sa résolution, donc le texte peut sortir trop petit ou trop grand. Dites-moi lequel et je l'ajuste.", "Trop petit", "Trop grand", "C'est bien"),

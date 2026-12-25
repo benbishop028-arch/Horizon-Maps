@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,8 @@ import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PriorityHigh
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Thunderstorm
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Traffic
@@ -69,7 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.headunit.launcher.AlertInfo
 import com.headunit.launcher.NavEngine
 
-private fun alertColor(kind: String): Color = when (kind) {
+internal fun alertColor(kind: String): Color = when (kind) {
     "camera", "limit", "avg", "wrongway" -> Bad
     "plan" -> NavBlue
     "rain" -> NavBlue
@@ -79,23 +82,23 @@ private fun alertColor(kind: String): Color = when (kind) {
 }
 
 private fun alertLabel(kind: String): String = when (kind) {
-    "camera" -> "RADAR"
-    "limit" -> "LIMITATION"
-    "incident" -> "DANGER DEVANT"
-    "jam" -> "EMBOUTEILLAGE"
-    "rain" -> "MÉTÉO"
-    "break" -> "FAITES UNE PAUSE"
-    "avg" -> "RADAR TRONÇON"
-    "bump" -> "RALENTISSEUR"
-    "rail" -> "PASSAGE À NIVEAU"
-    "ford" -> "GUÉ"
-    "school" -> "ÉCOLE"
-    "zone" -> "ZONE À FAIBLES ÉMISSIONS"
-    "report" -> "SIGNALÉ DEVANT"
-    "wrongway" -> "CONTRESENS"
-    "plan" -> "TRAJET PRÉVU"
-    "bend", "bend-l" -> "VIRAGE DANGEREUX"
-    else -> "ALERTE"
+    "camera" -> L.t("SPEED CAMERA")
+    "limit" -> L.t("SPEED LIMIT")
+    "incident" -> L.t("HAZARD AHEAD")
+    "jam" -> L.t("Traffic jam").uppercase(L.locale)
+    "rain" -> L.t("Weather").uppercase(L.locale)
+    "break" -> L.t("TAKE A BREAK")
+    "avg" -> L.t("AVERAGE SPEED CHECK")
+    "bump" -> L.t("SPEED BUMP")
+    "rail" -> L.t("LEVEL CROSSING")
+    "ford" -> L.t("Ford").uppercase(L.locale)
+    "school" -> L.t("School").uppercase(L.locale)
+    "zone" -> L.t("CLEAN AIR ZONE")
+    "report" -> L.t("REPORTED AHEAD")
+    "wrongway" -> L.t("WRONG WAY")
+    "plan" -> L.t("PLANNED TRIP")
+    "bend", "bend-l" -> L.t("SHARP BEND")
+    else -> L.t("Alert").uppercase(L.locale)
 }
 
 private fun alertIcon(a: AlertInfo): ImageVector {
@@ -120,9 +123,17 @@ private fun alertIcon(a: AlertInfo): ImageVector {
     }
 }
 
+/** The picture beside the note about the weather ([NavEngine.adviceKind]). */
+internal fun adviceIcon(kind: String): ImageVector = when (kind) {
+    "fog" -> Icons.Rounded.Cloud
+    "storm" -> Icons.Rounded.Thunderstorm
+    "ice", "snow" -> Icons.Rounded.AcUnit
+    else -> Icons.Rounded.WaterDrop
+}
+
 /** A road-sign style badge for an alert: speed-limit roundel, warning triangle, or a coloured disc. */
 @Composable
-fun AlertSign(a: AlertInfo, size: Dp) {
+fun AlertSign(a: AlertInfo, size: Dp, onStrip: Boolean = false) {
     val col = alertColor(a.kind)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         when (a.kind) {
@@ -201,7 +212,30 @@ fun AlertSign(a: AlertInfo, size: Dp) {
                     }
                 }
             }
-            "camera", "incident", "jam", "bump", "school", "report", "avg" -> {
+            // the school sign (two children) and the speed-bump sign (a hump), drawn in full like the level crossing (#621)
+            "school", "bump" -> {
+                val school = a.kind == "school"
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val p = Path().apply { moveTo(w * 0.5f, h * 0.08f); lineTo(w * 0.95f, h * 0.90f); lineTo(w * 0.05f, h * 0.90f); close() }
+                    drawPath(p, Color.White)
+                    drawPath(p, Bad, style = Stroke(w * 0.09f, join = StrokeJoin.Round))
+                    val sw = w * 0.06f
+                    if (school) {
+                        // a grown-up and a child, holding hands
+                        drawCircle(Color.Black, w * 0.055f, Offset(w * 0.40f, h * 0.45f))
+                        drawLine(Color.Black, Offset(w * 0.40f, h * 0.53f), Offset(w * 0.40f, h * 0.80f), sw)
+                        drawCircle(Color.Black, w * 0.045f, Offset(w * 0.60f, h * 0.55f))
+                        drawLine(Color.Black, Offset(w * 0.60f, h * 0.62f), Offset(w * 0.60f, h * 0.80f), sw)
+                        drawLine(Color.Black, Offset(w * 0.40f, h * 0.64f), Offset(w * 0.60f, h * 0.67f), sw * 0.7f)
+                    } else {
+                        val hump = Path().apply { moveTo(w * 0.24f, h * 0.80f); quadraticTo(w * 0.5f, h * 0.44f, w * 0.76f, h * 0.80f); close() }
+                        drawPath(hump, Color.Black)
+                    }
+                }
+            }
+            "camera", "incident", "jam", "report", "avg" -> {
                 Canvas(Modifier.fillMaxSize()) {
                     val w = this.size.width
                     val h = this.size.height
@@ -217,7 +251,8 @@ fun AlertSign(a: AlertInfo, size: Dp) {
                 Icon(alertIcon(a), null, tint = Color.Black, modifier = Modifier.size(size * 0.40f).offset(y = size * 0.10f))
             }
             else -> {
-                Box(Modifier.fillMaxSize().clip(CircleShape).background(col.copy(alpha = 0.18f)).border(2.dp, col, CircleShape), contentAlignment = Alignment.Center) {
+                // ([onStrip]: on a strip of the warning's own colour, where a picture in that colour couldn't be seen)
+                Box(Modifier.fillMaxSize().clip(CircleShape).background(if (onStrip) Color(0xFF14161D) else col.copy(alpha = 0.18f)).border(2.dp, if (onStrip) Color(0xFF14161D) else col, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(alertIcon(a), null, tint = col, modifier = Modifier.size(size * 0.54f))
                 }
             }
@@ -227,14 +262,15 @@ fun AlertSign(a: AlertInfo, size: Dp) {
 
 /** Large alert banner with a road-sign badge and a countdown bar. */
 @Composable
-fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = false, car: Boolean = false, onVote: ((String, Boolean) -> Unit)? = null) {
     val col = alertColor(a.kind)
     val prog = remember(a) { Animatable(1f) }
     LaunchedEffect(a) { prog.animateTo(0f, tween(a.ms.toInt().coerceAtLeast(500), easing = LinearEasing)) }
-    val shape = RoundedCornerShape(if (compact) 18.dp else 24.dp)
+    val dock = LocalVw.current.dock
+    val shape = RoundedCornerShape(if (compact) 18.dp else if (dock) 30.dp else 24.dp)
     Column(
         modifier.widthIn(max = if (compact) 330.dp else 420.dp).width(IntrinsicSize.Max).shadow(if (compact) 8.dp else 14.dp, shape).clip(shape)
-            .background(Color(0xF2121922)).border(if (compact) 1.dp else 1.5.dp, col.copy(alpha = 0.7f), shape),
+            .background(if (dock) Color(0xFF14161D) else Color(0xF2121922)).then(if (dock) Modifier else Modifier.border(if (compact) 1.dp else 1.5.dp, col.copy(alpha = 0.7f), shape)),
     ) {
         Row(Modifier.padding(start = if (compact) 8.dp else 12.dp, end = if (compact) 12.dp else 18.dp,
             top = if (compact) 6.dp else 10.dp, bottom = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -243,8 +279,11 @@ fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = 
                 Text(alertLabel(a.kind), color = col, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
                 Text(a.text, color = Color.White, fontSize = if (compact) 14.sp else 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis, lineHeight = if (compact) 17.sp else 22.sp)
+                if (a.sub.isNotBlank()) Text(a.sub, color = Color(0xFF9FB0C2), fontSize = if (compact) 11.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        // another driver's report: big Still there / Gone buttons, easy to hit on a head unit (64 dp; 56 on Android Auto)
+        if (a.voteId.isNotBlank() && onVote != null) VoteButtons(a.voteId, car, onVote)
         Box(Modifier.fillMaxWidth().height(if (compact) 3.dp else 4.dp).background(Color.White.copy(alpha = 0.08f))) {
             Box(Modifier.fillMaxWidth(prog.value).fillMaxHeight().background(col))
         }
@@ -270,20 +309,24 @@ fun HazardBadge(kind: String, label: String, dist: String) {
 /** UK-style speed limit roundel for the current road; pulses when the limit changes and tints when you're over it. */
 @Composable
 fun SpeedLimitSign(engine: NavEngine, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val l = engine.speedLimit ?: return
+    val l = shownLimit(engine) ?: return
     val k = if (engine.imperial) 2.23694 else 3.6
     val n = (Math.round(l * k / 5.0) * 5).toInt()
-    val pulse by rememberPulse(engine.limitPulse, 450, 1f, 1.18f)
-    val sc = if (engine.limitPulse) pulse else 1f
-    val over = engine.overLimit
+    // (the Settings preview's example sign never pulses or flashes)
+    val demo = LocalSpeedDemo.current != null
+    val pulsing = engine.limitPulse && !demo
+    val pulse by rememberPulse(pulsing, 450, 1f, 1.18f)
+    val sc = if (pulsing) pulse else 1f
+    val over = shownOver(engine)
+    val est = shownEstimated(engine)
     val board = engine.limitSignStyle
     // fork FR : signaler une limitation fausse : appui long sur le téléphone, deux touches sur l'écran de la voiture
-    val flash = rememberPulse(engine.flashOver, 420, 1f, 0.25f)
+    val flash = rememberPulse(engine.flashOver && !demo, 420, 1f, 0.25f)
     val fm0 = modifier.graphicsLayer { alpha = flash.value }
-    val modifier = if (engine.isCar) fm0.carTap("limit-sign") { engine.reportLimitTap() }
+    val fm = if (engine.isCar) fm0.carTap("limit-sign") { engine.reportLimitTap() }
         else fm0.pointerInput(onClick) { detectTapGestures(onLongPress = { engine.reportLimit() }, onTap = { onClick?.invoke() }) }
-    if (board != "round") { LimitBoard(n, board == "ca", over, engine.limitEstimated, size, sc, modifier, null); return }
-    Roundel(n, size, over, engine.limitEstimated, modifier.graphicsLayer { scaleX = sc; scaleY = sc }, null)
+    if (board != "round") { LimitBoard(n, board == "ca", over, est, size, sc, fm, null); return }
+    Roundel(n, size, over, est, fm.graphicsLayer { scaleX = sc; scaleY = sc }, null)
 }
 
 /**
@@ -373,6 +416,25 @@ private fun LimitBoard(n: Int, canada: Boolean, over: Boolean, estimated: Boolea
             }
             Text("$n", color = Color(0xFF111111), fontSize = sz(if (n >= 100) 0.3f else 0.38f),
                 fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, lineHeight = sz(0.4f), style = tight)
+        }
+    }
+}
+
+/** The two buttons on another driver's report: Still there (green) and Gone. */
+@Composable
+internal fun VoteButtons(id: String, car: Boolean, onVote: (String, Boolean) -> Unit) {
+    val h = if (car) 56.dp else 64.dp
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (still in listOf(true, false)) {
+            val shape = RoundedCornerShape(16.dp)
+            val tap: () -> Unit = { onVote(id, still) }
+            Box(Modifier.weight(1f).height(h).clip(shape).background(if (still) Good else Color(0xFF243140))
+                .then(if (still) Modifier else Modifier.border(1.5.dp, Color(0xFF5B6B7C), shape))
+                .then(if (car) Modifier.carTap("vote-" + (if (still) "still" else "gone")) { tap() } else Modifier.clickable(onClick = tap)),
+                contentAlignment = Alignment.Center) {
+                Text(L.t(if (still) "Still there" else "Gone"), color = if (still) Color(0xFF0B1A10) else Color.White,
+                    fontSize = if (car) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

@@ -10,7 +10,7 @@ internal object I18nClusterText {
         "Largest"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Tekstgrootte op het display van de bestuurder", "Grootst"),
         "de" to listOf("Textgröße im Fahrerdisplay", "Am größten"),
         "fr" to listOf("Taille du texte sur l'écran conducteur", "Le plus grand"),

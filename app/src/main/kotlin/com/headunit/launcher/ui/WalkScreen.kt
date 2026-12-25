@@ -96,7 +96,7 @@ private fun WalkTurnCard(engine: NavEngine, modifier: Modifier) {
     val n = engine.walkNow ?: return
     val c = LocalVw.current
     // (green with white writing, like the driving turn card: a pale card was lost against the map)
-    Row(modifier.statusBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(20.dp), GmGreen)
+    Row(modifier.statusBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, Look.card(20.dp), GmGreen)
         .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(GmGreenDeep), contentAlignment = Alignment.Center) {
             Text(walkArrow(n.turn), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -120,7 +120,7 @@ private fun WalkBar(engine: NavEngine, modifier: Modifier) {
     val mins = Math.round(secs / 60.0).toInt().coerceAtLeast(1)
     // (the card's height, so the Re-centre button sits above it; the outer 12 dp above it is its margin)
     val topMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
-    Row(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(22.dp), c.surface)
+    Row(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().panel(10.dp, Look.card(22.dp), c.surface)
         .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(if (w.bike) Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsWalk, null, tint = c.accent, modifier = Modifier.size(26.dp))
         Column(Modifier.weight(1f)) {
@@ -145,7 +145,7 @@ private fun WalkDoneCard(engine: NavEngine, d: NavEngine.WalkDone, modifier: Mod
     val c = LocalVw.current
     val back = if (d.car) null else carSpot(engine)
     val topMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
-    Column(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 460.dp).fillMaxWidth().panel(10.dp, RoundedCornerShape(26.dp), c.surface).padding(18.dp),
+    Column(modifier.onSizeChanged { engine.walkBarPx = (it.height - topMarginPx).coerceAtLeast(0) }.navigationBarsPadding().padding(12.dp).widthIn(max = 460.dp).fillMaxWidth().panel(10.dp, Look.card(26.dp), c.surface).padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (d.car) "Vous êtes à votre voiture" else "Vous êtes arrivé : ${d.name}", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
             maxLines = 2, overflow = TextOverflow.Ellipsis)

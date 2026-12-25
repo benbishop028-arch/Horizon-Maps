@@ -3,8 +3,6 @@ package com.headunit.launcher
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /** A place found nearby or along the route. [price] is pence per litre (fuel), [detourMin] the rough extra time to call there (-1 when not known). */
@@ -12,7 +10,7 @@ import java.net.URLEncoder
 data class Nearby(val place: Place, val dist: Double, val extra: String, val price: Double? = null, val detourMin: Int = -1, val ahead: Boolean = false, val unit: String = "p",
                   /** A charger's id for TomTom's live availability (empty when not known). */
                   val chargeId: String = "",
-                  /** Live availability for a charger: "8 of 12 free", "No live info", or empty while not asked. */
+                  /** Live availability for a charger ([LiveChargers.shown] puts it in the app's language): "8 of 12 free", "No live info", or empty while not asked. */
                   val free: String = "")
 
 /** A fuel price the local way: "139.9p" in the UK, "€1.789" in the euro countries. [price] is in pence or cents a litre. */
@@ -44,6 +42,58 @@ object Overpass {
     /** Runs a query for other parts of the app (route extras, zones). */
     fun query(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size): JSONArray = run(q, connectMs, readMs, tries)
 
+    /** Big background area queries (the test map's lanes and trees) go one at a time: the servers turn away a phone asking for two at once. */
+    private val heavyLock = java.util.concurrent.Semaphore(1)
+
+    /** Held while an [urgent] big query runs: the others wait for it before starting. */
+    private val urgentLock = java.util.concurrent.Semaphore(1)
+
+    /**
+     * Like [query], for a big background area query: one at a time. An [urgent] one (what the user is looking at, like the lanes) doesn't
+     * wait behind the others, which can take minutes when the servers are slow; the others wait for it.
+     */
+    fun heavyQuery(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size, urgent: Boolean = false): JSONArray {
+        if (urgent) {
+            urgentLock.acquire()
+            // (not held back by the pause after the others failed: a busy spell for the trees kept the lanes away for up to ten minutes.
+            // The lanes wait longer between tries by themselves)
+            try { return run(q, connectMs, readMs, tries) } finally { urgentLock.release() }
+        }
+        heavyLock.acquire()
+        try {
+            urgentLock.acquire(); urgentLock.release()
+            return heavyRun(q, connectMs, readMs, tries)
+        } finally { heavyLock.release() }
+    }
+
+    /** No big background query before this (elapsedRealtime ms): after every server turned one away, so they aren't asked again and again. */
+    @Volatile private var heavyPauseUntil = 0L
+    @Volatile private var heavyFails = 0
+
+    private fun heavyRun(q: String, connectMs: Int, readMs: Int, tries: Int): JSONArray {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now < heavyPauseUntil) throw IOException("servers busy, waiting ${(heavyPauseUntil - now + 999) / 1000} s (" + lastNote.take(120) + ")")
+        try {
+            val r = run(q, connectMs, readMs, tries)
+            heavyFails = 0
+            return r
+        } catch (e: IOException) {
+            // (1, 2, 4, 8 minutes, then 10)
+            heavyFails++
+            heavyPauseUntil = android.os.SystemClock.elapsedRealtime() + Math.min(10 * 60_000L, 60_000L shl Math.min(heavyFails - 1, 4))
+            throw e
+        }
+    }
+
+    /** A few words on why a server failed, so every server's reason fits on the status line. */
+    internal fun brief(e: Throwable): String = when (e) {
+        is java.net.UnknownHostException -> "name not found"
+        is java.net.SocketTimeoutException -> "no answer in time"
+        is java.net.ConnectException -> "refused (too many requests?)"
+        is javax.net.ssl.SSLException -> "secure link failed"
+        else -> (e.message ?: e.javaClass.simpleName).take(40)
+    }
+
     /** When each server last failed (elapsedRealtime ms, 0 = not lately). */
     private val failedAt = java.util.concurrent.atomic.AtomicLongArray(endpoints.size)
     /** A server that has just failed is tried after the others for this long. */
@@ -54,7 +104,6 @@ object Overpass {
         host.startsWith("overpass-api.") -> "overpass-api"
         host.endsWith("kumi.systems") -> "kumi"
         host.endsWith("private.coffee") -> "private.coffee"
-        host.endsWith("mail.ru") -> "mail.ru"
         else -> host.removePrefix("www.").substringBefore('.')
     }
 
@@ -76,17 +125,17 @@ object Overpass {
             val ep = endpoints[idx]
             val host = ep.removePrefix("https://").substringBefore('/')
             try {
-                val c = URL(ep).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
-                c.connectTimeout = connectMs
-                c.readTimeout = readMs
-                c.requestMethod = "POST"
-                c.doOutput = true
-                c.setRequestProperty("User-Agent", "HorizonNav/1.0 (Android navigation app)")
-                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                c.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray()) }
-                val code = c.responseCode
-                if (code !in 200..299) throw IOException("HTTP $code")
-                val body = c.inputStream.bufferedReader().use { it.readText() }
+                val body = Http.text(ep, "POST", "data=" + URLEncoder.encode(query, "UTF-8"), "application/x-www-form-urlencoded",
+                    connectMs = connectMs, readMs = readMs, what = "Overpass " + label(host))
+                // (a server that turns a query away answers with a page instead of data: say why in plain words)
+                if (body.trimStart().startsWith("<")) {
+                    if (body.contains("rate_limited", true) || body.contains("Too Many Requests", true)) {
+                        // (asking it again soon only makes it worse: left alone for ten minutes)
+                        failedAt.set(idx, android.os.SystemClock.elapsedRealtime() + 7 * 60_000L)
+                        throw IOException("too many requests")
+                    }
+                    throw IOException(if (body.contains("timeout", true) || body.contains("timed out", true)) "too busy" else "error page")
+                }
                 val j = JSONObject(body)
                 // a busy server often answers "OK" with no results and a note saying it gave up: that's a failure, not "nothing here"
                 val remark = j.optString("remark")
@@ -98,8 +147,8 @@ object Overpass {
                 lastNote = label(host) + " ok"
                 return els
             } catch (e: Exception) {
-                failedAt.set(idx, android.os.SystemClock.elapsedRealtime())
-                errors += label(host) + ": " + (e.message ?: e.javaClass.simpleName)
+                if (failedAt.get(idx) <= android.os.SystemClock.elapsedRealtime()) failedAt.set(idx, android.os.SystemClock.elapsedRealtime())
+                errors += label(host) + ": " + brief(e)
             }
         }
         lastNote = errors.joinToString("; ")
@@ -258,6 +307,10 @@ object Overpass {
 
     /** Roads from a downloaded area (set by the engine): null when no downloaded area covers the spot, so the online search is used. */
     @Volatile var localWays: ((LL) -> List<Way>?)? = null
+    /** The same roads fetched a small square at a time (set by the engine, see [LimitFiles]): null when they aren't known just now. */
+    @Volatile var fileWays: ((LL, Double) -> List<Way>?)? = null
+    /** The last speed-limit lookup was answered from those squares, for the problem report. */
+    @Volatile var lastFile = false
     private var cacheAt: LL? = null
     @Volatile private var cacheWays: List<Way> = emptyList()
 
@@ -290,8 +343,11 @@ object Overpass {
      */
     fun speedLimit(p: LL, heading: Double = -1.0, country: String = countryAt(p)): Limit? = try {
         // a downloaded area with speed limits covers this spot: its roads, straight from the file (no network)
-        val local = try { localWays?.invoke(p) } catch (e: Throwable) { null }
-        lastLocal = local != null
+        // (an area is a box: just over its border it covers the spot but has no roads there, so the squares are tried then too)
+        val down = try { localWays?.invoke(p) } catch (e: Throwable) { null }
+        val filed = if (down.isNullOrEmpty()) (try { fileWays?.invoke(p, heading) } catch (e: Throwable) { null }) else null
+        val local = filed ?: down
+        lastLocal = filed == null && down != null; lastFile = filed != null
         if (local != null) { cacheWays = local; cacheAt = null }
         val c0 = cacheAt
         if (local == null && (c0 == null || Geo.dist(c0, p) > 150.0)) {
@@ -301,11 +357,20 @@ object Overpass {
             try { cacheWays = loadWays(ahead); cacheAt = ahead }
             catch (e: Exception) { if (c0 == null || Geo.dist(c0, p) > 210.0) throw e }
         }
+        lastError = null
+        matchLimit(cacheWays, p, heading, country)
+    } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
+
+    /**
+     * The limit of the road among [ways] that [p] is on, heading [heading] (degrees, or negative when unknown): the posted one when
+     * OpenStreetMap has it, otherwise the usual limit for that kind of road. Null when no road is close enough.
+     */
+    fun matchLimit(ways: List<Way>, p: LL, heading: Double, country: String): Limit? {
         var best: Way? = null
         var bd = 1e9; var bDist = 1e9; var bDiff = 90.0; var bAligned = false
         val mLat = 111320.0
         val mLon = 111320.0 * Math.cos(Math.toRadians(p.lat))
-        for (w in cacheWays) {
+        for (w in ways) {
             var d = 1e9; var brg = 0.0
             for (n in 0 until w.g.size - 1) {
                 val a = w.g[n]; val b = w.g[n + 1]
@@ -335,11 +400,8 @@ object Overpass {
             }
             if (d + pen < bd) { bd = d + pen; best = w; bDist = d; bDiff = diff; bAligned = aligned }
         }
-        lastError = null
-        val w = if (bd <= 30.0) best else null
-        if (w == null) null
-        else {
-            val t = w.tags
+        val w = (if (bd <= 30.0) best else null) ?: return null
+        return w.tags.let { t ->
             // a limit that differs by direction: forward is the way the road is drawn
             val dirKey = if (heading >= 0 && bDiff > 90.0) "maxspeed:backward" else "maxspeed:forward"
             // heading not known: if the two directions differ, the lower is the safer one to show
@@ -355,16 +417,63 @@ object Overpass {
             val road = if (major && ref.isNotBlank()) ref else nm.ifBlank { ref }
             val names = (listOf(nm) + t.optString("ref").split(";").map { it.trim() }).filter { it.isNotBlank() }
             val sure = bDist <= 18.0 && bAligned
+            // a stretch nobody has put a limit on (a bridge, a few metres by a junction) between two of the same road with the same
+            // limit: that limit. The sign went away for a moment on them. (Checked on roads whose limit is known: right 99 times in 100)
+            val between = if (posted == null && t.optString("maxspeed").isBlank() && t.optString(dirKey).isBlank()) bothSides(ways, w, country) else null
             // Germany: "no limit" (maxspeed=none) on a road that isn't a motorway is the 100 km/h of the open road, not "no limit": without
             // this the 70 before the sign stayed up, or nothing showed (TheHairforce, GitHub #351)
             val deOpen = if (posted == null && country == "DE" && t.optString("maxspeed").trim().lowercase() == "none" &&
                 t.optString("highway") !in setOf("motorway", "motorway_link", "trunk", "trunk_link")) 100.0 / 3.6 else null
             if (posted != null) Limit(posted, false, road, w.id, names, sure)
+            else if (between != null) Limit(between, false, road, w.id, names, sure)
             else if (deOpen != null) Limit(deOpen, false, road, w.id, names, sure)
             else estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure) }
                 ?: Limit(-1.0, true, road, w.id, names, sure)
         }
-    } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
+    }
+
+    /** The one limit of the same road (its name, or its number) at both ends of [w], or null. */
+    private fun bothSides(ways: List<Way>, w: Way, country: String): Double? {
+        val name = w.tags.optString("name"); val ref = w.tags.optString("ref"); val hw = w.tags.optString("highway")
+        if ((name.isBlank() && ref.isBlank()) || w.g.first() == w.g.last()) return null
+        fun at(end: LL): Double? {
+            var got: Double? = null
+            for (o in ways) {
+                if (o === w || o.id == w.id || o.tags.optString("highway") != hw) continue
+                if (if (name.isNotBlank()) o.tags.optString("name") != name else o.tags.optString("ref") != ref) continue
+                if (o.g.first() != end && o.g.last() != end) continue
+                if (o.tags.optString("maxspeed:forward").isNotBlank() || o.tags.optString("maxspeed:backward").isNotBlank()) return null
+                val v = parseSpeed(o.tags.optString("maxspeed"), country) ?: continue
+                if (got != null && Math.abs(got - v) > 0.1) return null
+                got = v
+            }
+            return got
+        }
+        val a = at(w.g.first()) ?: return null
+        val b = at(w.g.last()) ?: return null
+        return if (Math.abs(a - b) < 0.1) a else null
+    }
+
+    /**
+     * The roads along [line] (a stretch of route ahead), in one small request, so the limits on the way can be read before you get
+     * there (for the sign on the map where the limit changes, when the route itself came without limits). Only roads cars use are asked
+     * for: footpaths and cycleways took up most of the answer in a town.
+     */
+    fun waysAlong(line: List<LL>): List<Way> {
+        if (line.size < 2) return emptyList()
+        val coords = line.joinToString(",") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) }
+        val els = run("[out:json][timeout:15];way(around:25,$coords)[\"highway\"~\"^(${driveable.joinToString("|")})$\"];out tags geom 1200;", 10000, 20000, 2)
+        val out = ArrayList<Way>()
+        for (i in 0 until els.length()) {
+            val e = els.getJSONObject(i)
+            val tags = e.optJSONObject("tags") ?: continue
+            if (tags.optString("highway") !in driveable) continue
+            val g = e.optJSONArray("geometry") ?: continue
+            val pts = (0 until g.length()).mapNotNull { n -> g.optJSONObject(n)?.let { o -> LL(o.getDouble("lat"), o.getDouble("lon")) } }
+            if (pts.size >= 2) out += Way(e.optLong("id", 0L), tags, pts)
+        }
+        return out
+    }
 
     /** Limits given as a zone ("DE:urban", "FR:rural", "DE:zone30"): the usual urban limit is 50 km/h almost everywhere in Europe. */
     private fun zoneSpeed(v: String, country: String): Double? {
@@ -429,6 +538,18 @@ object Overpass {
             if (!againstNear) return null
         }
         return best
+    }
+
+    /** The next [metres] of the road at [p] (already on it), heading [heading], from the same roads; null when that isn't known. */
+    internal fun roadAhead(p: LL, heading: Double, metres: Double): RoadAhead.Path? {
+        val ways = cacheWays
+        if (ways.isEmpty()) return null
+        val d = (metres + 60.0) / 111320.0; val dx = d / Math.max(0.05, Math.cos(Math.toRadians(p.lat)))
+        val lines = ways.filter { w -> val b = w.box; p.lat > b[0] - d && p.lat < b[2] + d && p.lon > b[1] - dx && p.lon < b[3] + dx }.map { w ->
+            val ow = w.tags.optString("oneway"); val g = if (ow == "-1") w.g.asReversed() else w.g
+            RoadAhead.Line(DoubleArray(g.size * 2) { i -> g[i / 2].let { if (i % 2 == 0) it.lat else it.lon } }, ow == "yes" || ow == "true" || ow == "1" || ow == "-1" || w.tags.optString("highway") == "motorway")
+        }
+        return RoadAhead.path(p.lat, p.lon, heading, metres, lines)
     }
 
     /**
@@ -637,23 +758,25 @@ object Overpass {
         "charging" -> "[\"amenity\"=\"charging_station\"]"
         "food" -> "[\"amenity\"~\"^(restaurant|fast_food)$\"]"
         "coffee" -> "[\"amenity\"=\"cafe\"]"
+        "groceries" -> "[\"shop\"~\"^(supermarket|convenience|grocery)$\"]"
         "toilets" -> "[\"amenity\"=\"toilets\"]"
         "services" -> "[\"highway\"~\"^(services|rest_area)$\"]"
         // motorway service areas only, without rest areas and lay-bys (the Motorway services filter, #446)
         "services_mw" -> "[\"highway\"=\"services\"]"
-        else -> "[\"amenity\"=\"parking\"]"
+        // (only the ones anyone can use: see PublicParking)
+        else -> "[\"amenity\"=\"parking\"][\"access\"!~\"${PublicParking.SHUT}\"][\"parking\"!~\"${PublicParking.OWN}\"]"
     }
 
     fun kindLabel(kind: String): String = when (kind) {
-        "fuel" -> "Station-service"; "fuel_e85" -> "Station E85"; "fuel_lpg" -> "Station GPL"; "charging" -> "Borne de recharge"; "food" -> "Restauration"; "coffee" -> "Café"
-        "toilets" -> "Toilettes"; "services", "services_mw" -> "Aires"; "lorrypark" -> "Parking poids lourds"; else -> "Parking"
+        "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"; "groceries" -> "Supermarket"
+        "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"; else -> "Car park"
     }
 
     /** kind: "fuel", "charging", "parking", "food", "coffee", "toilets" or "services". */
     fun nearby(kind: String, c: LL, radius: Int): List<Nearby> {
         val parts = filtersOf(kind).joinToString("") { f -> "node(around:$radius,${c.lat},${c.lon})$f;way(around:$radius,${c.lat},${c.lon})$f;" }
-        val q = "[out:json][timeout:20];($parts);out center tags 80;"
-        return parseNearby(run(q, 5000, 9000), kind, c).sortedBy { it.dist }.take(40)
+        val q = "[out:json][timeout:20];($parts);out center tags ${if (kind == "parking") 300 else 80};"
+        return parseNearby(run(q, 6000, 12000, 2), kind, c).sortedBy { it.dist }.take(40)
     }
 
     /** Places within [radius] metres of a line (the route ahead), in no particular order. */
@@ -684,13 +807,15 @@ object Overpass {
         return if (v.length <= 22) v else null
     }
 
-    private fun parseNearby(els: JSONArray, kind: String, c: LL): List<Nearby> {
+    /** The server's list (or [NearFiles]') as places, with the details worth showing for each kind. */
+    internal fun parseNearby(els: JSONArray, kind: String, c: LL): List<Nearby> {
         val out = ArrayList<Nearby>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)
             val tags = e.optJSONObject("tags") ?: JSONObject()
             val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon"))
             else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
+            if (kind == "parking" && !PublicParking.isPublic { tags.optString(it) }) continue
             val label = kindLabel(kind)
             val name = if (kind == "toilets" && tags.optString("amenity") != "toilets")
                     "Toilettes" + (tags.optString("name").ifBlank { tags.optString("brand") }.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")

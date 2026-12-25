@@ -58,7 +58,7 @@ internal fun MediaBar(modifier: Modifier = Modifier) {
     // (back from Android's settings page with access given: pick it up straight away)
     LaunchedEffect(Unit) { if (!MediaNow.hasAccess && MediaNow.accessGranted(ctx)) MediaNow.recheck() }
     Row(
-        modifier.panel(6.dp, RoundedCornerShape(26.dp), c.surface).padding(start = 6.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+        modifier.panel(if (c.dock) 10.dp else 6.dp, RoundedCornerShape(if (c.dock) 30.dp else 26.dp), c.surface).padding(start = if (c.dock) 10.dp else 6.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(

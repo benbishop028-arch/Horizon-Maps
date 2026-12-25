@@ -14,7 +14,7 @@ internal object I18nUpright2 {
         "Just above the home sheet, within reach, with the results above it and the keyboard under it. Off keeps it at the top"
     )
 
-    private val t: Map<String, List<String>> = mapOf(
+    private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("{0} meer", "{0} meldingen", "Alle meldingen tonen", "Op het opgevouwen startpaneel: de geplande rit, geparkeerde auto, wanneer te vertrekken, weer en brandstof, offline kaart en updates, in plaats van de twee belangrijkste en een regel met hoeveel er nog zijn", "Zoekbalk onderaan", "Net boven het startpaneel, binnen bereik, met de resultaten erboven en het toetsenbord eronder. Uit houdt hem bovenaan"),
         "de" to listOf("{0} weitere", "{0} Hinweise", "Alle Hinweise zeigen", "Auf der eingeklappten Startleiste: geplante Fahrt, geparktes Auto, wann losfahren, Wetter und Sprit, Offline-Karte und Updates, statt der zwei wichtigsten und einer Zeile mit der Anzahl weiterer", "Suchleiste unten", "Direkt über der Startleiste, in Reichweite, mit den Ergebnissen darüber und der Tastatur darunter. Aus lässt sie oben"),
         "fr" to listOf("{0} de plus", "{0} notifications", "Afficher toutes les notifications", "Sur la feuille d'accueil repliée : trajet prévu, voiture garée, heure de départ, météo et carburant, carte hors ligne et mises à jour, au lieu des deux plus importantes et d'une ligne indiquant combien il y en a d'autres", "Barre de recherche en bas", "Juste au-dessus de la feuille d'accueil, à portée de main, avec les résultats au-dessus et le clavier en dessous. Désactivé, elle reste en haut"),

@@ -40,4 +40,10 @@ class MainRoadPolicyTest {
         assertFalse(NavigationPolicy.avoidMotorways(always = false, shortTrips = true, underM = 32187, tripM = null))
         assertFalse(NavigationPolicy.avoidMotorways(always = false, shortTrips = false, underM = 32187, tripM = 1_000.0))
     }
+
+    @Test fun theQuickestGoesFirstAndTheRestKeepTheirOrder() {
+        assertEquals(listOf(5.0, 9.0, 7.0), MainRoadPolicy.quickestFirst(listOf(9.0, 5.0, 7.0)) { it })
+        assertEquals(listOf("a1", "b1"), MainRoadPolicy.quickestFirst(listOf("a1", "b1")) { it.drop(1).toDouble() })
+        assertTrue(MainRoadPolicy.quickestFirst(emptyList<Double>()) { it }.isEmpty())
+    }
 }

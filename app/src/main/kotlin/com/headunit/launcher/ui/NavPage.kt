@@ -82,6 +82,7 @@ import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Wc
+import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.rounded.Close
@@ -186,9 +187,12 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     // a phone held sideways: too short for the panel across the bottom (it covered nearly all the map, GitHub), so it becomes a
     // column down the left with the route fitted beside it. (Head units are wider than 1000, so they keep the usual layout.)
-    val sideways = conf.screenHeightDp < 480 && conf.screenWidthDp < 1000 && conf.screenWidthDp > conf.screenHeightDp
-    val sideW = minOf(400, conf.screenWidthDp / 2)
+    // (Horizon: every wide screen, as a card at the top left with the map beside it)
+    val sideways = if (c.dock) conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 600
+        else conf.screenHeightDp < 480 && conf.screenWidthDp < 1000 && conf.screenWidthDp > conf.screenHeightDp
+    val sideW = if (c.dock) minOf(430, (conf.screenWidthDp * 0.55f).toInt()) else minOf(400, conf.screenWidthDp / 2)
     LaunchedEffect(sideways, sideW, conf.screenWidthDp) {
+        engine.map.previewRight = c.dock && engine.layoutMirrored
         val f = if (sideways) sideW.toDouble() / conf.screenWidthDp.coerceAtLeast(1) else 0.0
         if (f != engine.map.previewSide) { engine.map.previewSide = f; engine.refitPreview() }
     }
@@ -207,7 +211,9 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val fmt = com.headunit.launcher.Clock.format()
     val baseMs = if (engine.departAtMs > 0) engine.departAtMs else System.currentTimeMillis()
     Column(
-        (if (sideways) Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).width(sideW.dp)
+        (if (sideways && c.dock) Modifier.align(if (engine.layoutMirrored) Alignment.TopEnd else Alignment.TopStart).padding(16.dp).width(sideW.dp).verticalScroll(rememberScrollState())
+        else if (c.dock) Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth()
+        else if (sideways) Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).width(sideW.dp)
             .verticalScroll(rememberScrollState(), reverseScrolling = true)
         else Modifier.align(Alignment.BottomCenter).fillMaxWidth().verticalScroll(rememberScrollState(), reverseScrolling = true).padding(horizontal = 10.dp, vertical = 4.dp)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -236,7 +242,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                     Icon(wxIcon(w.code), null, tint = wxTint(w.code), modifier = Modifier.size(24.dp))
                     Column(Modifier.padding(start = 6.dp)) {
                         Text((if (fahr) Math.round(w.temp * 9 / 5 + 32) else Math.round(w.temp)).toString() + "°", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("dans ${if (w.minutes >= 60) "${w.minutes / 60} h ${w.minutes % 60} min" else "${w.minutes} min"}" + (if (w.rain >= 40) " · ${w.rain}%" else ""), color = if (w.rain >= 60) Warn else c.sub, fontSize = 11.sp)
+                        Text(L.t("in {0}", if (w.minutes >= 60) "${w.minutes / 60} h ${w.minutes % 60} min" else "${w.minutes} min") + (if (w.rain >= 40) " · ${w.rain}%" else ""), color = if (w.rain >= 60) Warn else c.sub, fontSize = 13.sp)
                     }
                 }
             }
@@ -279,7 +285,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             PanelChip(Icons.Rounded.Schedule, L.t("Leave") + " · " + leaveNow, openPart == "leave") {
                 openPart = if (openPart == "leave") "" else "leave"
             }
-            PanelChip(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("+ Stop") else engine.via.joinToString(" › ") { it.name }, openPart == "stops") {
+            // (Horizon: the button beside Start does this, so the chip is only there to name the stops you have)
+            if (!c.dock || engine.via.isNotEmpty()) PanelChip(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("+ Stop") else engine.via.joinToString(" › ") { it.name }, openPart == "stops") {
                 openPart = if (openPart == "stops") "" else "stops"
             }
             engine.destRain?.let { Text(it, color = Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
@@ -327,7 +334,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val narrowP = conf.screenWidthDp < 720 || sideways
     val destPart: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            Text("Destination", color = c.sub, fontSize = 12.sp)
+            Text(L.t("Destination"), color = c.sub, fontSize = 13.sp)
             Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -376,41 +383,41 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val routeBody: @Composable (Int, Boolean) -> Unit = { i, compact ->
         val r = rs[i]
         val sel = i == engine.active
-        Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
+        Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))
         if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(Geo.fmtDur(r.time), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(distLine, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+            Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
         } else {
             Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(distLine, color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Show each intermediate stop's own distance and arrival time for this route option (#405).
         val stopEtas = remember(r, engine.via, baseMs) { engine.previewStopEtas(r, baseMs) }
         stopEtas.forEach { stop ->
-            Text(L.t("Stop: {0}", stop.place.name), color = c.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("{0} · arrive {1}", Geo.fmtDist(stop.dist, engine.imperial), stop.arrive), color = c.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Stop: {0}", stop.place.name), color = c.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("{0} · arrive {1}", Geo.fmtDist(stop.dist, engine.imperial), stop.arrive), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val via = viaOf(r)
         val delayMin = Math.round(r.delay / 60.0).toInt()
         val mine = mineLine(rs, r)
         Text(
             mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays"),
-            color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         // toll roads: which routes have them, and how much longer the toll-free one takes (Luís Pedro Antunes)
         if (r.noToll) {
             val extra = Math.round((r.time - rs[fastest].time) / 60.0).toInt()
-            Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = Good, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else if (r.toll && rs.any { it.noToll }) Text(L.t("Tolls"), color = Warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = delayTint(0, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else if (r.toll && rs.any { it.noToll }) Text(L.t("Tolls"), color = delayTint(1, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         // roughly what this route costs in fuel (or charging), from Settings › Fuel (pc4096)
         if (mpg != null && ppl != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(13.dp))
             // (≈ in place of "Fuel about": the pump or plug icon already says what it is, GitHub #272)
             Text("≈ " + formatMoney(engine.prefs,
                 if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
-                color = c.text.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+                color = c.text.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
         }
         LorryBadge(r)
         if (i == engine.active) LorryCheck(engine, r)
@@ -418,7 +425,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     // upright: the routes as rows, one under another, the chosen one outlined
     val routeRows: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().heightIn(max = (conf.screenHeightDp * 0.34f).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (i in shown) Column(Modifier.fillMaxWidth().inset(16.dp, if (i == engine.active) c.accent else null)
+            for (i in shown) Column(Modifier.fillMaxWidth().inset(if (c.dock) 20.dp else 16.dp, if (i == engine.active) c.accent else null)
+                .then(if (c.dock && i == engine.active) Modifier.border(2.dp, c.accent, RoundedCornerShape(20.dp)) else Modifier)
                 .clickable { engine.selectRoute(i) }.padding(horizontal = 14.dp, vertical = 7.dp)) { routeBody(i, true) }
         }
     }
@@ -433,7 +441,9 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     }
     val startBtn: @Composable (Modifier) -> Unit = { m ->
         Box(
-            m.height(72.dp).clip(RoundedCornerShape(36.dp)).background(c.accent.copy(alpha = 0.30f))
+            m.height(if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp))
+                // (by day the part still to fill is a darker blue: a pale one left the white writing unreadable)
+                .background(if (c.dock && (hold || !autoStart || browsing)) c.accent else if (c.dock && !c.dark) androidx.compose.ui.graphics.lerp(c.accent, Color.Black, 0.38f) else c.accent.copy(alpha = 0.30f))
                 .clickable { engine.beginNavigation() },
             contentAlignment = Alignment.Center,
         ) {
@@ -441,7 +451,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // always on one line (in Dutch it wrapped and was cut off, smikkelvriend): a long wording shortens with "…"
                 Text(L.t(if (engine.demoNext) "Start demo drive" else "Start navigation"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold) L.t("Planned for later") else if (autoStart && !engine.voiceHold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                Text(if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold) L.t("Planned for later") else if (autoStart && !engine.voiceHold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
             }
         }
     }
@@ -462,16 +472,16 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val bike = mode == "cycle"
         val r = engine.modeRoute
         Column(Modifier.weight(1f).inset(18.dp, c.accent).padding(horizontal = 14.dp, vertical = 9.dp)) {
-            Text(L.t(if (bike) "Cycle" else "Walk").uppercase(), color = c.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
+            Text(L.t(if (bike) "Cycle" else "Walk").uppercase(), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             if (r == null) {
                 Text("…", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(L.t(if (bike) "Finding a cycling route…" else "Finding a walking route…"), color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t(if (bike) "Finding a cycling route…" else "Finding a walking route…"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 // (timed at the same easy pace the walk or ride screen starts with, so the time doesn't jump when it starts)
                 val secs = r.len / engine.modeSpeed(bike)
                 Text(Geo.fmtDur(secs), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("${Geo.fmtDist(r.len, engine.imperial)} · arrivée ${fmt.format(java.util.Date(System.currentTimeMillis() + (secs * 1000).toLong()))}", color = c.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(System.currentTimeMillis() + (secs * 1000).toLong()))), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -480,7 +490,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val bike = mode == "cycle"
         val r = engine.modeRoute
         Box(
-            m.height(72.dp).clip(RoundedCornerShape(36.dp)).background(if (r != null) c.accent else c.accent.copy(alpha = 0.30f))
+            m.height(if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp)).background(if (r != null) c.accent else c.accent.copy(alpha = 0.30f))
                 .clickable(enabled = r != null) { engine.startMode() },
             contentAlignment = Alignment.Center,
         ) {
@@ -499,7 +509,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (showBike) { if (mode == "cycle") modeStart(sel) else ModeBtn(Icons.Rounded.DirectionsBike, "Vélo") { engine.pickMode("cycle") } }
     }
     // one solid panel (not see-through: the map's names showed through it), with nothing floating over the map above it
-    val solid = Modifier.fillMaxWidth().panel(12.dp, RoundedCornerShape(28.dp), c.surface.copy(alpha = 1f)).padding(12.dp)
+    val solid = Modifier.fillMaxWidth().panel(12.dp, Look.card(28.dp), c.surface.copy(alpha = 1f)).padding(if (c.dock) 16.dp else 12.dp)
     if (!narrowP) Column(solid, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             destPart(Modifier.width(150.dp))
@@ -523,7 +533,12 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (driving) routeRows() else Row(Modifier.fillMaxWidth()) { modeCard() }
         if (driving) chipsPart()
         // Start, with Walk and Cycle as round buttons beside it (#199: never squeezed together)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { modeItems(Modifier.weight(1f)) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (c.dock && driving) Box(Modifier.size(60.dp).clip(RoundedCornerShape(20.dp)).background(if (openPart == "stops") c.accent.copy(alpha = 0.22f) else c.tile).clickable { openPart = if (openPart == "stops") "" else "stops" }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(28.dp))
+            }
+            modeItems(Modifier.weight(1f))
+        }
     }
     }
 }
@@ -556,7 +571,7 @@ internal fun LorryBadge(r: com.headunit.launcher.Route) {
     Row(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.LocalShipping, null, tint = fg, modifier = Modifier.size(14.dp))
-        Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+        Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -570,7 +585,7 @@ internal fun LorryCheck(engine: NavEngine, r: com.headunit.launcher.Route) {
     val ok = res.contains("aucune limite"); val bad = res.contains(" sur cet itinéraire")
     val fg = if (ok) Color(0xFF9BE3B0) else if (bad) Color(0xFFF2C2BF) else Color(0xFFBDC1C6)
     val bg = if (ok) Color(0xFF1E3A28) else if (bad) Color(0xFF3A2224) else Color(0xFF2C313A)
-    Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 7.dp, vertical = 3.dp))
 }
 
@@ -608,7 +623,7 @@ private fun PanelChip(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 private fun ModeBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     val c = LocalVw.current
     Box(
-        Modifier.width(64.dp).height(72.dp).clip(RoundedCornerShape(32.dp)).background(c.accent.copy(alpha = 0.14f)).clickable { onClick() },
+        Modifier.width(if (c.dock) 60.dp else 64.dp).height(if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 32.dp)).background(c.accent.copy(alpha = 0.14f)).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = c.accent, modifier = Modifier.size(28.dp)) }
 }
@@ -618,7 +633,7 @@ private fun ArrivalStat(value: String, label: String) {
     val c = LocalVw.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = c.sub, fontSize = 12.sp)
+        Text(label, color = c.sub, fontSize = 13.sp)
     }
 }
 
@@ -664,7 +679,7 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
             ) {
                 Icon(Icons.Rounded.LocalParking, null, tint = Color(0xFF4C8DFF), modifier = Modifier.size(26.dp))
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text("Parking le plus proche", color = c.sub, fontSize = 12.sp)
+                    Text(L.t("Nearest parking"), color = c.sub, fontSize = 13.sp)
                     Text(pk.place.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(Geo.fmtDist(pk.dist, imp), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
@@ -719,15 +734,12 @@ internal fun SaveMyRouteDialog(suggested: String, onSave: (String) -> Unit, onCl
     val c = LocalVw.current
     var name by remember { mutableStateOf(suggested) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel)
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Enregistrer cet itinéraire", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            SField(name, { name = it.take(60) }, placeholder = "ex. : Trajet de l'école", width = 436.dp, fill = true)
-            Text("Proposé la prochaine fois que vous partez de près d'ici vers la même destination. Réglages › Lieux et trajets › Mes itinéraires pour le renommer ou le supprimer.", color = c.sub, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                SButton("Annuler") { onClose() }
-                SButton("Enregistrer", primary = true) { onSave(name.ifBlank { suggested }) }
-            }
+            LookDialogTitle(L.t("Save this route"), Icons.Rounded.Route)
+            SField(name, { name = it.take(60) }, placeholder = L.t("e.g. School run"), width = 436.dp, fill = true)
+            Text(L.t("Offered next time you go from near here to the same place. Settings › Places & trips › My routes to rename or delete it."), color = c.sub, fontSize = 13.sp)
+            LookDialogButtons(L.t("Save"), { onSave(name.ifBlank { suggested }) }, others = listOf(L.t("Cancel") to onClose))
         }
     }
 }
@@ -737,6 +749,7 @@ private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.Image
     "charging" -> Icons.Rounded.EvStation
     "food" -> Icons.Rounded.Restaurant
     "coffee", "services" -> Icons.Rounded.LocalCafe
+    "groceries" -> Icons.Rounded.ShoppingCart
     "toilets" -> Icons.Rounded.Wc
     "lorrypark" -> Icons.Rounded.LocalShipping
     "places" -> Icons.Rounded.Bookmarks
@@ -745,9 +758,9 @@ private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.Image
 }
 
 private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contains(':')) kind.substringAfter(':') else when (kind) {
-    "fuel" -> "Stations-service"; "charging" -> "Bornes de recharge"; "food" -> "Restauration"; "coffee" -> "Café"
-    "toilets" -> "Toilettes"; "services" -> "Aires"; "lorrypark" -> "Parkings poids lourds"
-    "places" -> "Vos lieux"; "tracks" -> "Vos traces"; else -> "Parkings"
+    "fuel" -> L.t("Fuel stations"); "charging" -> L.t("Charging points"); "food" -> L.t("Food"); "coffee" -> L.t("Coffee")
+    "groceries" -> L.t("Groceries"); "toilets" -> L.t("Toilets"); "services" -> L.t("Services"); "lorrypark" -> L.t("Lorry parks")
+    "places" -> L.t("Your places"); "tracks" -> L.t("Your tracks"); else -> L.t("Car parks")
 }
 
 /**
@@ -755,7 +768,9 @@ private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contai
  * upright phone (in place of Home, Work and the buttons), which a swipe up or a tap on its handle makes taller.
  */
 @Composable
-internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: androidx.compose.ui.unit.Dp = 0.dp) {
+internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: androidx.compose.ui.unit.Dp = 0.dp,
+    /** The tallest the list itself may be (Horizon on a route: what fits between the turn card and the trip card). */
+    listRoom: (() -> androidx.compose.ui.unit.Dp)? = null) {
     val c = LocalVw.current
     val adding = engine.stopMode || engine.route != null
     val along = engine.nearby.any { it.ahead }
@@ -767,28 +782,29 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
     val sel = engine.nearbySel
     LaunchedEffect(sel) { if (sel >= 0) try { listState.animateScrollToItem(sel) } catch (_: Exception) { } }
     val box = if (sheet) Modifier.fillMaxWidth()
-        .panel(12.dp, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), c.surface)
+        .panel(12.dp, Look.SheetShape, c.surface)
         .pointerInput(Unit) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
                 if (dragged < -40f) tall = true else if (dragged > 40f) tall = false
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
-        .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-        else Modifier.floating(24.dp).padding(14.dp)
+        .then(if (c.dock) Modifier.footRoom(14.dp) else Modifier.navigationBarsPadding().padding(bottom = 14.dp)).padding(start = Look.PAD, end = Look.PAD)
+        else Modifier.floating(Look.PANEL).padding(Look.PAD)
     Column(box) {
         if (sheet) Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = !tall }, contentAlignment = Alignment.Center) {
-            Box(Modifier.width(40.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.line))
+            LookHandle()
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // in one of your folders: ‹ goes back to the folders
-            val nk = engine.nearbyKind
-            if (nk != null && nk.contains(':')) Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", tint = c.accent,
-                modifier = Modifier.padding(end = 8.dp).size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { engine.loadNearby(nk.substringBefore(':'), false) }.padding(6.dp))
-            IconBadge(if (nk != null && nk.contains(':')) Icons.Rounded.FolderOpen else nearbyIcon(nk), c.accent, Modifier.padding(end = 12.dp), 36.dp)
-            Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        // in one of your folders: ‹ goes back to the folders
+        val nk = engine.nearbyKind
+        LookHeader(title, null, { engine.clearNearby(back = true) }, lead = {
+            if (nk != null && nk.contains(':')) LookRoundButton({ engine.loadNearby(nk.substringBefore(':'), false) }, L.t("Back")) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t("Back"), tint = c.text, modifier = Modifier.size(22.dp))
+            }
+            IconBadge(if (nk != null && nk.contains(':')) Icons.Rounded.FolderOpen else nearbyIcon(nk),
+                (if (c.dock) allShortcuts(engine).firstOrNull { it.kind == nk }?.color else null) ?: c.accent, Modifier, 36.dp)
+        }) {
             if (engine.nearbyBusy) CircularProgressIndicator(Modifier.size(18.dp), color = c.accent, strokeWidth = 2.dp)
-            Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.padding(start = 12.dp).size(22.dp).clickable { engine.clearNearby(back = true) })
         }
         if (engine.nearbyKind == "charging") engine.chargerFilterText().takeIf { it.isNotEmpty() }?.let { ft ->
             Text("Filter: $ft", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -799,12 +815,17 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
             Pill("Tout", !engine.servicesMotorwayOnly, { engine.setServicesFilter(false) })
             Pill("Aires d'autoroute", engine.servicesMotorwayOnly, { engine.setServicesFilter(true) })
         }
-        if (hasPrices) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill(if (along) "Les plus proches sur le trajet" else "Les plus proches", engine.nearbySort != "cheap", { engine.changeNearbySort("near") })
-            Pill("Les moins chers", engine.nearbySort == "cheap", { engine.changeNearbySort("cheap") })
-            Text(com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10")), color = c.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+        // on a route: Least detour too (the time each adds), as well as Soonest and Cheapest
+        val hasDetours = along && engine.nearby.any { it.detourMin >= 0 }
+        if (hasPrices || hasDetours) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (hasDetours) Pill(L.t("Least detour"), engine.nearbySort == "detour", { engine.changeNearbySort("detour") })
+            Pill(if (along) L.t("Soonest") else L.t("Nearest"), engine.nearbySort == "near" || (engine.nearbySort == "detour" && !hasDetours) || (engine.nearbySort == "cheap" && !hasPrices), { engine.changeNearbySort("near") })
+            if (hasPrices) Pill(L.t("Cheapest"), engine.nearbySort == "cheap", { engine.changeNearbySort("cheap") })
+            if (hasPrices) Text(com.headunit.launcher.FuelFinder.fuelName(engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10")), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
-        val listMax = if (sheet && tall) (screenH * 0.5f).coerceAtLeast(230.dp) else 230.dp
+        // (little room, on a short and wide screen: where the prices are from goes at the end of the list, as it was cut in half under it)
+        val tight = listRoom != null && listRoom() < 230.dp
+        val listMax = if (sheet && tall) (screenH * 0.5f).coerceAtLeast(230.dp) else listRoom?.invoke()?.coerceIn(96.dp, 230.dp) ?: 230.dp
         LazyColumn(Modifier.heightIn(max = listMax).padding(top = 6.dp), state = listState) {
             itemsIndexed(engine.nearby) { idx, n ->
                 val pinNo = engine.nearbyPinNo(idx)
@@ -826,35 +847,35 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                         Text(n.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // fork FR : l'adresse (avec la ville) pour tous les types de lieux, pas seulement les stations-service, et en premier
                         val sub = listOfNotNull(n.place.sub.takeIf { it.isNotBlank() }, n.extra.takeIf { it.isNotBlank() }).joinToString(" · ")
-                        if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         // a charger's live availability: green with some free, red with none, grey without live data
                         // (fork FR : sous le nom, pour ne plus le réduire à « … »)
                         if (n.free.isNotBlank()) {
                             val none = n.free.startsWith("0 sur"); val unknown = n.free.startsWith("Pas")
                             val fg = if (unknown) c.sub else if (none) Color(0xFFF2C2BF) else Color(0xFF9BE3B0)
                             val bg = if (unknown) c.tile else if (none) Color(0xFF3A2224) else Color(0xFF1E3A28)
-                            Text(n.free, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            Text(com.headunit.launcher.LiveChargers.shown(n.free), color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                                 modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 8.dp, vertical = 2.dp))
                         }
                     }
                     if (n.price != null) Text(com.headunit.launcher.fmtFuelPrice(n.price, n.unit), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
-                    // a charger's live availability: green with some free, red with none, grey without live data
-                    if (n.free.isNotBlank()) {
-                        val none = n.free.startsWith("0 sur"); val unknown = n.free.startsWith("Pas")
-                        val fg = if (unknown) c.sub else if (none) Color(0xFFF2C2BF) else Color(0xFF9BE3B0)
-                        val bg = if (unknown) c.tile else if (none) Color(0xFF3A2224) else Color(0xFF1E3A28)
-                        Text(n.free, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                            modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
-                    }
                     if (n.place.web.startsWith("folder:")) Icon(Icons.Rounded.ChevronRight, null, tint = c.sub, modifier = Modifier.padding(start = 10.dp).size(22.dp))
                     else Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 10.dp)) {
                         Text(Geo.fmtDist(n.dist, engine.imperial), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp))
-                        if (n.detourMin >= 0) Text("+${n.detourMin} min", color = c.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+                        // (the time it adds: green when it's barely out of the way)
+                        if (n.detourMin >= 0) Text(L.t("+{0} min", n.detourMin), color = if (n.detourMin <= 2) Color(0xFF34A853) else c.sub, fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    // on a route: Add, in one tap (tapping the row still shows which pin it is first)
+                    if (adding && !n.place.web.startsWith("folder:") && !n.place.web.startsWith("gpx:")) Box(Modifier.padding(start = 10.dp).height(44.dp)
+                        .clip(RoundedCornerShape(22.dp)).background(c.accent).pressClick { engine.addStop(n.place) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(L.t("Add"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
+            if (hasPrices && tight) item { Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) }
         }
-        if (hasPrices) Text("Prix : Fuel Finder (gov.uk)", color = c.sub, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        if (hasPrices && !tight) Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -910,14 +931,10 @@ internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false) {
                 val baseY = size.height - 13.dp.toPx()
                 val midY = size.height * 0.52f
                 val len = (14.dp.toPx() + 2.dp.toPx() * grow)
-                drawLine(col, o(cx, baseY), o(cx, midY), stroke, round)
-                rotate(laneAngle(d), o(cx, midY)) {
-                    val tip = o(cx, midY - len)
-                    drawLine(col, o(cx, midY), tip, stroke, round)
-                    val hd = 6.5.dp.toPx()
-                    drawLine(col, tip, o(cx - hd, tip.y + hd), stroke, round)
-                    drawLine(col, tip, o(cx + hd, tip.y + hd), stroke, round)
-                }
+                val ar = com.headunit.launcher.LaneArrow.of(laneAngle(d), cx, baseY, midY, len, 6.5.dp.toPx())
+                val path = androidx.compose.ui.graphics.Path()
+                for (l in arrayOf(ar.shaft, ar.head)) for (i in l.indices step 2) if (i == 0) path.moveTo(l[0], l[1]) else path.lineTo(l[i], l[i + 1])
+                drawPath(path, col, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
         }
     }
@@ -926,10 +943,7 @@ internal fun LaneRow(sec: LaneSec, maneuver: String, near: Boolean = false) {
 
 /** The lane picture of the "close-up" lane style is wanted now (Settings > Turn card & lanes): the turn card then leaves its own lanes out on a wide screen, so there aren't two lane pictures one after the other (GitHub #597). */
 internal fun laneCloseupUp(engine: NavEngine): Boolean {
-    if (!laneCloseupWanted(engine)) return false
-    val t = engine.turn ?: return false
-    // (Mapbox's own junction picture, when it shows, is drawn instead of the lane picture)
-    return !(t.junctionPic.isNotEmpty() && t.dist in 5.0..1000.0 && engine.prefs.b(PreferenceKeys.JUNCTION_PICS, false))
+    return laneCloseupWanted(engine)
 }
 
 /** The close-up lane picture's own conditions: the style chosen, on a route, 5 to 400 m before a junction with two or more lanes. */
@@ -951,34 +965,18 @@ internal fun JunctionCloseup(engine: NavEngine, modifier: Modifier = Modifier, m
     // [maxH]: the room there is for it (on the car screen, the gap between the turn card and the trip card): the picture is made
     // smaller to fit, and left out when even a small one wouldn't (the turn card's own lane strip still shows the lanes)
     val limited = maxH != androidx.compose.ui.unit.Dp.Unspecified
-    // Mapbox's own picture of a motorway junction, when it has one (Settings > Turn card & lanes > Junction pictures)
-    run {
-        val t = engine.turn
-        if (t != null && t.junctionPic.isNotEmpty() && engine.route != null && !engine.previewing && t.dist in 5.0..1000.0 && engine.prefs.b(PreferenceKeys.JUNCTION_PICS, false)) {
-            var bmp by remember(t.junctionPic) { mutableStateOf(JunctionPics.cached(t.junctionPic)) }
-            if (bmp == null) LaunchedEffect(t.junctionPic) { bmp = JunctionPics.load(t.junctionPic, engine.mbToken) }
-            val b = bmp
-            if (b != null && (!limited || maxH >= 90.dp)) {
-                val shape = RoundedCornerShape(18.dp)
-                Box(modifier.widthIn(max = 420.dp).fillMaxWidth().shadow(8.dp, shape).clip(shape).background(Color.Black)) {
-                    androidx.compose.foundation.Image(b.asImageBitmap(), "Échangeur", if (limited) Modifier.fillMaxWidth().heightIn(max = maxH) else Modifier.fillMaxWidth(),
-                        contentScale = if (limited) androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.FillWidth)
-                    Text(Geo.fmtDist(t.dist, engine.imperial), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(10.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 4.dp))
-                }
-                return
-            }
-        }
-    }
     if (!laneCloseupWanted(engine)) return
     val t = engine.turn ?: return
     val sec = t.lanes ?: return
     // (the distance line and padding take about 56 dp; the road picture fits what's left, and is left out under 50)
     if (limited && maxH - 56.dp < 50.dp) return
     val shape = RoundedCornerShape(18.dp)
-    Column(modifier.widthIn(max = 420.dp).fillMaxWidth().shadow(8.dp, shape).clip(shape).background(Color(0xFF0E2A30))) {
+    val dockLook = LocalVw.current.dock
+    val pair = turnCardPair(engine)
+    Column(modifier.widthIn(max = 420.dp).fillMaxWidth().shadow(8.dp, shape).clip(shape).background(if (dockLook) pair.first else Color(0xFF0E2A30))) {
         Text(Geo.fmtDist(t.dist, engine.imperial), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 10.dp))
-        LaneRoad(sec, t.maneuver, null, maxH = if (limited) maxH - 56.dp else androidx.compose.ui.unit.Dp.Unspecified)
+        if (dockLook) Box(Modifier.padding(top = 8.dp, bottom = 8.dp)) { LaneGlow(sec, t.maneuver, null, pair.first, pair.second, maxH = if (limited) maxH - 72.dp else androidx.compose.ui.unit.Dp.Unspecified) }
+        else LaneRoad(sec, t.maneuver, null, maxH = if (limited) maxH - 56.dp else androidx.compose.ui.unit.Dp.Unspecified)
     }
 }
 
@@ -990,8 +988,7 @@ private class RoadArrow(val xs: FloatArray, val zs: FloatArray, val hs: FloatArr
     val maxX: Float get() = maxOf(0f, tipX, xs.maxOrNull() ?: 0f) + headW * kotlin.math.abs(kotlin.math.cos(th))
 
     /** The outline as x, z pairs: up the right of the stem, round the head, back down the left. */
-    fun outline(): FloatArray {
-        val half = 0.07f
+    fun outline(half: Float = 0.07f): FloatArray {
         val out = ArrayList<Float>(xs.size * 4 + 6)
         fun add(x: Float, z: Float) { out += x; out += z }
         // (the right-hand side of the line, going the way it heads: 0 straight on, positive to the right)
@@ -1007,10 +1004,10 @@ private class RoadArrow(val xs: FloatArray, val zs: FloatArray, val hs: FloatArr
 }
 
 /** A stem that bends smoothly into the lane's direction ([deg], 0 straight on, negative left), then a short straight before the head. */
-private fun roadArrow(deg: Float, alpha: Float): RoadArrow {
+private fun roadArrow(deg: Float, alpha: Float, bend: Float = 0.95f): RoadArrow {
     val th = Math.toRadians(deg.coerceIn(-150f, 150f).toDouble()).toFloat()
     val turned = kotlin.math.abs(th) > 0.05f
-    val zBend = if (turned) 0.95f else 1.6f
+    val zBend = if (turned) bend else 1.6f
     val xs = arrayListOf(0f, 0f); val zs = arrayListOf(0.4f, zBend); val hs = arrayListOf(0f, 0f)
     if (turned) {
         val radius = 0.22f
@@ -1134,30 +1131,97 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, k: Float 
     }
 }
 
-/** Mapbox's junction pictures, fetched once each and kept (a few) for the drive. */
-internal object JunctionPics {
-    private val cache = object : LinkedHashMap<String, android.graphics.Bitmap>(8, 0.75f, true) {
-        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.graphics.Bitmap>?) = size > 6
+/**
+ * The Horizon theme's lanes: a panel inside the turn card, in a deep shade of the card's own colour, by day too. The lanes run gently away
+ * from you; yours is a beam of light with glowing edges and a solid arrow, the others are faint. [card] and [deep]: the turn card's colours.
+ */
+@Composable
+internal fun LaneGlow(sec: LaneSec, maneuver: String, advice: String?, card: Color, deep: Color, k: Float = 1f,
+    maxH: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
+    val anyFollow = sec.lanes.any { it.follow != null }
+    val appear by androidx.compose.animation.core.animateFloatAsState(1f, androidx.compose.animation.core.tween(380), label = "lanesIn")
+    val n = sec.lanes.size
+    val ground = androidx.compose.ui.graphics.lerp(deep, Color.Black, 0.42f)
+    val glow = androidx.compose.ui.graphics.lerp(card, Color(0xFFB8FFF0), 0.62f)
+    val lit = Color.White; val faint = Color.White
+    // the arrows' outlines are only worked out when the lanes change, not each time the distance does
+    val actives = remember(sec, maneuver) { sec.lanes.map { lane -> if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) } } }
+    val arrows = remember(sec, maneuver) {
+        sec.lanes.mapIndexed { i, lane ->
+            val list = lane.dirs.map { d ->
+                val hit = actives[i] && (if (anyFollow) d == lane.follow else laneMatches(d, maneuver))
+                hit to roadArrow(laneAngle(d), 1f, 1.25f)
+            }.sortedBy { it.first }
+            val mid = if (list.isEmpty()) 0f else (list.minOf { it.second.minX } + list.maxOf { it.second.maxX }) / 2f
+            list.map { (hit, ar) -> hit to ar.outline(0.095f).also { p -> var q = 0; while (q < p.size) { p[q] -= mid; q += 2 } } }
+        }
     }
-    private val failed = HashSet<String>()
-
-    fun cached(url: String): android.graphics.Bitmap? = synchronized(cache) { cache[url] }
-
-    suspend fun load(url: String, token: String): android.graphics.Bitmap? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        synchronized(cache) { cache[url] }?.let { return@withContext it }
-        if (url in failed || token.isBlank()) return@withContext null
-        try {
-            val full = url + (if ('?' in url) "&" else "?") + "access_token=" + java.net.URLEncoder.encode(token, "UTF-8")
-            val c = java.net.URL(full).also { com.headunit.launcher.Net.check() }.openConnection() as java.net.HttpURLConnection
-            c.connectTimeout = 8000; c.readTimeout = 10000
-            if (c.responseCode !in 200..299) { failed += url; return@withContext null }
-            val b = c.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) } ?: run { failed += url; return@withContext null }
-            synchronized(cache) { cache[url] = b }
-            b
-        } catch (e: Exception) { null }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp).clip(RoundedCornerShape(20.dp)).background(ground), horizontalAlignment = Alignment.CenterHorizontally) {
+        var ch = 88.dp * k
+        if (maxH != androidx.compose.ui.unit.Dp.Unspecified) ch = ch.coerceAtMost(maxH)
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(ch)) {
+            val a = appear.coerceIn(0f, 1f)
+            val w = size.width; val h = size.height
+            val cell = minOf(w * 0.94f / n, 124.dp.toPx())
+            val far = 0.8f
+            fun x(lane: Float, y: Float) = w / 2f + (lane - n / 2f) * cell * (far + (1f - far) * (y / h))
+            fun at(lane: Float, y: Float) = androidx.compose.ui.geometry.Offset(x(lane, y), y)
+            fun fade(col: Color, al: Float) = androidx.compose.ui.graphics.Brush.verticalGradient(0f to col.copy(alpha = 0f), 0.45f to col.copy(alpha = al * 0.7f * a), 1f to col.copy(alpha = al * a))
+            // the beams: one for each run of lit lanes side by side
+            val edgeLit = BooleanArray(n + 1)
+            var from = -1
+            for (i in 0..n) {
+                val on = i < n && actives[i]
+                if (on && from < 0) from = i
+                if (!on && from >= 0) {
+                    edgeLit[from] = true; edgeLit[i] = true
+                    val p = androidx.compose.ui.graphics.Path().apply { moveTo(x(from.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), h), h); lineTo(x(from.toFloat(), h), h); close() }
+                    drawPath(p, fade(glow, 0.42f))
+                    from = -1
+                }
+            }
+            for (i in 0..n) {
+                val f = i.toFloat()
+                if (edgeLit[i]) {
+                    drawLine(fade(glow, 0.16f), at(f, 0f), at(f, h), 12.dp.toPx())
+                    drawLine(fade(glow, 0.28f), at(f, 0f), at(f, h), 6.dp.toPx())
+                    drawLine(fade(glow, 1f), at(f, 0f), at(f, h), 2.2.dp.toPx())
+                } else if (i == 0 || i == n) drawLine(fade(faint, 0.4f), at(f, 0f), at(f, h), 2.dp.toPx())
+                else for (d in 0..3) {
+                    val y0 = h * (0.1f + d * 0.25f)
+                    drawLine(faint.copy(alpha = (0.12f + 0.09f * d) * a), at(f, y0), at(f, y0 + h * 0.13f), 2.dp.toPx())
+                }
+            }
+            // the arrows, standing on the lanes
+            val unit = minOf(h * 0.78f / 1.6f, cell * 0.9f)
+            val base = h * 0.89f
+            for (i in 0 until n) {
+                val quiet = androidx.compose.ui.graphics.Path(); val hot = androidx.compose.ui.graphics.Path()
+                for ((hit, pts) in arrows[i]) {
+                    val p = if (hit) hot else quiet
+                    var q = 0
+                    while (q < pts.size) {
+                        val y = base - (pts[q + 1] - 0.4f) * unit
+                        val px = x(i + 0.5f, y) + pts[q] * unit
+                        if (q == 0) p.moveTo(px, y) else p.lineTo(px, y)
+                        q += 2
+                    }
+                    p.close()
+                }
+                if (!quiet.isEmpty) drawPath(quiet, faint.copy(alpha = (if (actives[i]) 0.42f else 0.34f) * a))
+                if (!hot.isEmpty) {
+                    for ((sw, al) in LANE_HALO) drawPath(hot, glow.copy(alpha = al * a), style = androidx.compose.ui.graphics.drawscope.Stroke(sw.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    drawPath(hot, lit.copy(alpha = a))
+                }
+            }
+        }
+        if (advice != null) Text(advice, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 7.dp))
     }
 }
 
+/** The glow round your lane's arrow: line widths in dp and how strong each is. */
+private val LANE_HALO = listOf(13f to 0.10f, 8f to 0.16f, 4f to 0.28f)
 
 /**
  * "Demo" on the route choice (with Settings > Performance > Demo drive button on): lit, the countdown or Start begins this trip as
