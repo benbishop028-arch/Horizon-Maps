@@ -38,8 +38,8 @@ jobs:
       matrix:
         include:
           - { kind: phone, look: day, drive: thames, gpu: swangle_indirect }
-          - { kind: phone, look: night, drive: thames, gpu: swiftshader_indirect }
-          - { kind: unit, look: day, drive: thames, gpu: swiftshader_indirect }
+          - { kind: phone, look: night, drive: thames, gpu: swangle_indirect }
+          - { kind: unit, look: day, drive: thames, gpu: swangle_indirect }
           - { kind: unit, look: night, drive: city, gpu: swangle_indirect }
     steps:
       - uses: actions/checkout@v5

@@ -47,7 +47,7 @@ xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".j
 adb("shell", "run-as %s sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drive_launcher.xml'" % APP, data=xml.encode())
 threading.Thread(target=gps, daemon=True).start(); time.sleep(3)
 sh("logcat -c; monkey -p %s -c android.intent.category.LAUNCHER 1" % APP)
-for s in (20, 25, 30): time.sleep(s); shot("home")
+for s in (45, 30, 30): time.sleep(s); shot("home")
 sh("am start -a android.intent.action.VIEW -d 'geo:%s,%s?q=%s,%s(Tower%%20of%%20London)' -p %s" % (*D["to"], *D["to"], APP))
 for _ in range(14): time.sleep(4); shot("choose")
 speed = 9.0
