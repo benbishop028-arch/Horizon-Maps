@@ -111,7 +111,7 @@ No account, no ads and no tracking. Horizon has one small server, for reports fr
 |---|---|---|
 | OpenFreeMap | The area of the map you're looking at (and your IP address, as with any website) | Map tiles, fonts and symbols |
 | EOX | The area of satellite photo you're looking at | Free satellite photos (when no API key is set) |
-| Horizon file storage (Cloudflare) | Which files are downloaded, so roughly which area the map is showing | Lanes, 3D landmarks, extra buildings, search files, closures and roadworks, low emission zones |
+| Horizon file storage (Cloudflare) | Which files are downloaded, so roughly which area the map is showing | Lanes, 3D landmarks, extra buildings, search files, closures and roadworks, low emission zones, speed cameras |
 | TomTom (with your API key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
 | OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
 | Open-Meteo (in the Google Play version, our own server instead, which asks MET Norway without saying who for), RainViewer | Your rough position (for electric cars also about 100 points along your route) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |

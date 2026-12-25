@@ -3012,6 +3012,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         sigRoute = route
         val token = ++signalToken
         signalBusy = true; signalErr = ""; signalStage = "finding lights along the route…"
+        // the cameras are known already with the world list: shown now, not when the first stretch has been searched
+        if (SpeedCams.ready) { val c = synchronized(sigLock) { ArrayList(camAll.values) }; main0.post { try { onRouteCameras?.invoke(c) } catch (e: Throwable) { } } }
         Thread {
             try {
                 // points every ~50 m along the route
@@ -3068,7 +3070,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         }
                     }
                     val packLights = fromPack("signals.tsv")
-                    val packCams = fromPack("cameras.tsv")
+                    // (the world list has the route's cameras already, newer than a downloaded area's)
+                    val packCams = if (SpeedCams.ready) emptyList() else fromPack("cameras.tsv")
                     if (whole != null && (packLights != null || packCams != null)) usedPack = true
                     if (whole != null && packLights != null && packCams != null) { found = packLights; foundCams = packCams }
                     else for (attempt in 0 until 5) {
@@ -3450,6 +3453,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-cams") { camsSize() }).minZoom(12.0))
+        // zoomed further out, and on the route overview: only the cameras on your route, a little smaller the further out it is
+        addL(st, SymbolLayer("dl-cams-far", "dl-cams").filter(Expression.has("way"))
+            .iconImage(Expression.switchCase(Expression.eq(Expression.get("rl"), lit(1)), Expression.literal("dl-hz-camrl"), Expression.literal("dl-hz-cam")))
+            .iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-cams-far") { camsFarSize() }).maxZoom(12.0))
         // (the report pins stand on their tail's tip; the fixed camera's round sign sits on its middle as before)
         addL(st, SymbolLayer("dl-hazards", "dl-hazards")
             .iconAnchor(Expression.switchCase(Expression.eq(Expression.get("img"), Expression.literal("dl-hz-cam")), Expression.literal("center"), Expression.literal("bottom")))
@@ -4554,13 +4563,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    fun setCameras(list: List<LL>) {
-        main0.post { if (list != cams) { cams = list; pushCams() } }
+    /** The cameras to show; the first [far] are on your route, and show however far out the map is. */
+    fun setCameras(list: List<LL>, far: Int = 0) {
+        main0.post { if (list != cams || far != camsFar) { cams = list; camsFar = far; pushCams() } }
     }
+    private var camsFar = 0
 
     private fun pushCams() {
         val s = srcM("dl-cams") ?: return
-        try { s.featureCollection(FeatureCollection.fromFeatures(cams.map { c -> Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).also { f -> if (Overpass.isRedLight(c)) f.addNumberProperty("rl", 1) } })) } catch (e: Exception) { }
+        try { s.featureCollection(FeatureCollection.fromFeatures(cams.mapIndexed { i, c -> Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).also { f ->
+            if (Overpass.isRedLight(c)) f.addNumberProperty("rl", 1); if (i < camsFar) f.addNumberProperty("way", 1) } })) } catch (e: Exception) { }
         // the 3D cameras face you (turned towards where you are now), standing at your own side's kerb
         val m = srcM("dl-cams-m") ?: return
         try {
@@ -4671,6 +4683,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val st = style ?: return
         if (camDetail() != before) { addImg(st, "dl-hz-cam", cameraBitmap()); addImg(st, "dl-hz-camrl", cameraBitmap(true)) }
         try { if (st.styleLayerExists("dl-cams")) (layer("dl-cams") as? SymbolLayer)?.iconSize(camsSize()) } catch (e: Throwable) { }
+        try { if (st.styleLayerExists("dl-cams-far")) (layer("dl-cams-far") as? SymbolLayer)?.iconSize(camsFarSize()) } catch (e: Throwable) { }
         pushHazards()
     }
     /** How many times over the camera badge is drawn: twice over (for sharpness) once it's set above 150%. */
@@ -4678,6 +4691,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Every camera around you: the badge's size by zoom, times the setting. */
     // (the camera badge a little bigger than the other signs, as it always was, times its size setting)
     private fun camsSize(): Expression = signSize("dl-hz-cam", SIGN_CAM * camScale)
+    /** The same size where that layer takes over, down to two thirds of it. */
+    private fun camsFarSize(): Expression {
+        val full = signWidth(SIGN_CAM * camScale, 12.0, 1.0) / (imgW["dl-hz-cam"] ?: 48f).coerceAtLeast(4f)
+        return Expression.interpolate(Expression.linear(), Expression.zoom(), lit(7.0), lit(full * 0.66), lit(12.0), lit(full))
+    }
 
     // ---- the other signs on the route (roadworks, closures, hazards and reports): Settings > On the map > Hazard sign size ----
     // (sized with the screen at 100%, see signSize)

@@ -55,6 +55,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Clearer cards on other routes: the cards on the map saying how much quicker or slower another route is have a new look with bigger writing and a coloured badge, and the one you've tapped is outlined in yellow
 - Easier menus and pop-ups: bigger Switch and Keep buttons when a faster route is found, bigger buttons for moving and removing stops, and Map options uses the whole width of a wide screen, with Fuel, Food and Parking beside Toilets
 - More 3D buildings in Great Britain and Lithuania: villages and estates in Britain that were mostly empty now have their houses, and Lithuania has more farms and houses, from each country's own open map (they arrive over a day or so)
+- Speed cameras: they show straight away everywhere, with no area downloaded and no signal, from a small list of the world's cameras that updates itself
+- Speed cameras on your route: they now show on the route overview and however far you zoom out, like the traffic lights
 
 ### Fixed
 - Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward (thanks to SonicBjork, #530)

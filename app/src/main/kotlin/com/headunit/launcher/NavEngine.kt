@@ -777,6 +777,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 planned = PlannedTrip(Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo"))), o.getLong("a"), o.getLong("l"))
         } catch (e: Exception) { }
         if (planned != null) watchPlanned()
+        // the world's speed cameras: read straight away, downloaded once and refreshed every two weeks (tried again while there's no signal)
+        scope.launch {
+            withContext(Dispatchers.IO) { SpeedCams.load(ctx) }
+            delay(5_000)
+            while (true) {
+                val got = SpeedCams.version
+                if (online()) withContext(Dispatchers.IO) { try { SpeedCams.fetch(ctx) } catch (e: Exception) { } }
+                if (SpeedCams.version != got) { camAt = 0L; camPos = null }
+                if (!SpeedCams.needsRefresh(ctx)) break
+                delay(600_000)
+            }
+        }
         // clean air zones are downloaded once and refreshed monthly
         scope.launch {
             delay(15_000)
@@ -4665,13 +4677,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         noteCameraBan()
-        if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty()) { cameras = emptyList(); map.setCameras(emptyList()) }; camPos = null; return }
+        if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
         val cp = camPos
         if (now - camAt > 120000 && (cp == null || Geo.dist(cp, p.pos) > 2500)) {
             camAt = now; camPos = p.pos
             // the cameras within 6 km: warned about as you approach, and drawn on the map (route or not)
             scope.launch {
-                val found = withContext(Dispatchers.IO) { localCameras(p.pos, 6000.0) ?: Overpass.cameras(p.pos, 6000) }
+                val found = withContext(Dispatchers.IO) { SpeedCams.near(p.pos, 6000.0) ?: localCameras(p.pos, 6000.0) ?: Overpass.cameras(p.pos, 6000) }
                 // a failed lookup (weak signal, busy server) keeps the ones already shown and tries again in about half a minute
                 if (found == null) { camAt = System.currentTimeMillis() - 90_000L; camPos = null }
                 else { aroundCams = found; mergeCams() }
@@ -6509,7 +6521,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         cameras = out
         // the cameras along a route are matched as soon as it's planned (the route choice and demo drives too), not only once
         // you're driving it: a camera far along the route used to show only when you got within 10 km of it
-        route?.let { r -> if (camsRoute !== r || camsCount != System.identityHashCode(knownCams) * 31 + System.identityHashCode(aroundCams)) updateRouteCams(r, curProg) }
+        route?.let { r -> if (camsRoute !== r || camsCount != camsSig()) updateRouteCams(r, curProg) }
         // on a route only the cameras on it are drawn (the ones still ahead); choosing a route, just the whole route's (not the ones
         // round you, which cluttered the overview); otherwise every camera around you
         val shown = when {
@@ -6518,9 +6530,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             route != null && camsRoute === route -> (routeCams.map { it.first } + out).distinct()
             else -> out
         }
-        if (shown != camsShown) { camsShown = shown; map.setCameras(shown) }
+        // (the route's own come first: those show however far you zoom out)
+        val far = when { navigatingNow() || (previewing && route != null) -> shown.size; route != null && camsRoute === route -> routeCams.distinctBy { it.first }.size; else -> 0 }
+        if (shown != camsShown || far != camsShownFar) { camsShown = shown; camsShownFar = far; map.setCameras(shown, far) }
     }
     private var camsShown: List<LL>? = null
+    private var camsShownFar = 0
+    /** Changes when any of the lists the route's cameras come from does. */
+    private fun camsSig() = (System.identityHashCode(knownCams) * 31 + System.identityHashCode(aroundCams)) * 31 + SpeedCams.version
     private var camsMergedAt = 0L
     /** How far along the route you are (updated with every GPS fix while on it). */
     @Volatile private var curProg = 0.0
@@ -6532,7 +6549,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Every speed camera found along routes so far (by the map's search along the route, together with the traffic lights). */
     @Volatile private var knownCams: List<LL> = emptyList()
     private var camsCount = -1
-    init { map.onRouteCameras = { c -> knownCams = c; if (camerasOn()) mergeCams() } }
+    init { map.onRouteCameras = { c -> if (c != knownCams) knownCams = c; if (camerasOn()) mergeCams() } }
 
     /** How far along the route each traffic light on it is (metres, in order), for zooming in as you come up to one. */
     @Volatile private var lightOffs = DoubleArray(0)
@@ -6604,10 +6621,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val cams = knownCams + aroundCams
         // (redone when either list is replaced, not just when the count changes: a fresh search round you can have as many
         // cameras as the last one but different ones)
-        val sig = System.identityHashCode(knownCams) * 31 + System.identityHashCode(aroundCams)
+        val sig = camsSig()
         if (camsRoute === r && camsCount == sig) return
         camsRoute = r; camsCount = sig
-        if (cams.isEmpty()) { routeCams = emptyList(); return }
+        if (cams.isEmpty() && !SpeedCams.ready) { routeCams = emptyList(); return }
         scope.launch {
             val found = withContext(Dispatchers.Default) {
                 // points every ~50 m along the route, in a coarse grid so each camera only checks the route nearby
@@ -6619,9 +6636,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     grid.getOrPut(key(r.pts[n].lat, r.pts[n].lon)) { ArrayList() }.add(pts.size)
                     pts += r.pts[n]; offs += r.cum[n]; last = r.cum[n]
                 }
+                // the world list's cameras near the route, from one end of it to the other
+                val listed = if (pts.isEmpty()) emptyList() else SpeedCams.box(pts.minOf { it.lat } - 0.002, pts.minOf { it.lon } - 0.003, pts.maxOf { it.lat } + 0.002, pts.maxOf { it.lon } + 0.003) { y, x ->
+                    val k = key(y, x); (-1..1).any { dy -> (-1..1).any { dx -> grid.containsKey(k + dy * 1000003L + dx) } }
+                }.orEmpty()
                 val out = ArrayList<Pair<LL, Double>>()
                 val kx = 111_320.0 * cos(Math.toRadians(c0Lat(r))); val ky = 110_540.0
-                for (c in cams) {
+                for (c in listed + cams) {
                     // the distance from the camera to the route's line itself (not just its nearest point, which could be 25 m
                     // away along the road): within 30 m it's on the route. It used to be 45 m from a point, which took in
                     // cameras on a road alongside and gave alerts with no camera coming up
