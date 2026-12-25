@@ -926,9 +926,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 hClass == com.headunit.launcher.ScreenFit.HeightClass.SHORT && narrow -> listOf(moreBtn)
                 else -> railPrimary + moreBtn
             }
-            var stopped by remember { mutableStateOf(true) }
-            val spNow = engine.fix?.speed ?: 0.0
-            androidx.compose.runtime.SideEffect { if (spNow > 3.0) stopped = false else if (spNow < 1.0) stopped = true }
+            // (worked out apart: the speed read here itself had the whole screen gone through again with every GPS position)
+            val stopped by remember { var was = true; derivedStateOf { val v = engine.fix?.speed ?: 0.0; was = if (v > 3.0) false else if (v < 1.0) true else was; was } }
             val showZoom = (stopped || !engine.following || away || kotlin.math.abs(engine.zoomOffset) > 0.01) && !railFolded
             recentreWithZoom = !railFolded
             val showSettings = !routing && !sheetMode

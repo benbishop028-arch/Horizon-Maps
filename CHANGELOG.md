@@ -45,6 +45,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - More private on Google Play: the free version no longer contacts the Horizon key server when it starts
 - Clearer Horizon Maps Plus screen (Google Play version): it shows what Plus adds and what's always free, and the prices fit on screen in landscape
 - Speed limits with no API key: the limit now changes as you pass the sign, and stays the same each time you drive a road. The app fetches just the roads around you and ahead, a few KB at a time, and keeps them, instead of asking a busy server as you go
+- Classic look: the screen has less to work out with each GPS position while you drive
 
 ### Fixed
 - Android Auto arrow keeping up: on a route, the arrow no longer falls behind the car and then jumps forward (thanks to SonicBjork, #530)
