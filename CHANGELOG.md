@@ -65,6 +65,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Avoid tolls only in: choosing countries to avoid tolls in now works with online routes
 - Smaller fixes: slow, older search answers no longer pop up after you've moved on, closing the keyboard takes you back to the map, busy servers no longer leave gaps in a downloaded area, and messages are clearer when a route can't be planned
 - Avoiding tolls, ferries, car trains and unpaved roads: these choices now also work on routes made without an API key or without signal, where they did nothing before
+- Closures and roadworks after a bad start: if there was no signal when the app first looked for them, they stayed away until the app was restarted. It now keeps trying
 
 ## 1.0.1202 — 7 Dec 2026
 

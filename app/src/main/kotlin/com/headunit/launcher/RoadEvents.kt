@@ -42,8 +42,11 @@ internal object RoadEvents {
     private val got = HashMap<String, Got>()
     private val asked = HashMap<String, Long>()
 
-    /** Whether [p] may be in one of the places this has (until the list has been asked for once, it may be anywhere: asking is what reads it). */
-    fun covers(p: LL): Boolean = base.isNotBlank() && (lands?.any { it.has(p) } ?: (landsAt == 0L))
+    /**
+     * Whether [p] may be in one of the places this has. Until the list has been read it may be anywhere, as asking is what reads it: also a
+     * while after a try that failed (no signal in a garage when the app started, say), or it would never be asked for again.
+     */
+    fun covers(p: LL): Boolean = base.isNotBlank() && (lands?.any { it.has(p) } ?: (landsAt == 0L || SystemClock.elapsedRealtime() - landsAt > KEEP))
 
     /**
      * What is in the box. For the warnings along a route ([route]) something that is for both ways along a road is in it twice, once each
