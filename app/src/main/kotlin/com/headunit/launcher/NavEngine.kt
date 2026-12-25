@@ -958,6 +958,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // engine each time the phone is plugged in, and the old one must not keep going in the background
         try { scope.coroutineContext[Job]?.cancel() } catch (e: Exception) { }
         try { toneGen?.release() } catch (e: Exception) { }; toneGen = null
+        // (Android holds on to it, and with it this whole engine and its map, for as long as the app runs)
+        netCallback?.let { try { (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(it) } catch (e: Exception) { } }; netCallback = null
     }
 
     fun toast(msg: String, ms: Long = 4000) {
@@ -1241,16 +1243,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     private var netWatching = false
+    private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
     /** Switches between the online and downloaded map by itself when the connection comes or goes. */
     fun watchNetwork() {
         if (netWatching) return
         netWatching = true
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+            val c = object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: android.net.Network) { mapGaps = false; scope.launch { delay(2000); applyStyle(lastDark); checkForUpdate(); checkDataUpdates(); completeShortRoute() } }
                 override fun onLost(network: android.net.Network) { scope.launch { delay(800); applyStyle(lastDark) } }
-            })
+            }
+            cm.registerDefaultNetworkCallback(c); netCallback = c
         } catch (e: Exception) { }
     }
 
