@@ -551,7 +551,7 @@ internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () ->
 
 /** Home or Work on the upright home card: its picture, name and the drive time in the traffic's colour. */
 @Composable
-private fun DockPlace(engine: NavEngine, id: String, modifier: Modifier, focusSearch: () -> Unit) {
+private fun DockPlace(engine: NavEngine, id: String, modifier: Modifier) {
     val c = LocalVw.current
     val home = id == "home"
     val place = engine.places.slot(id)
@@ -564,9 +564,12 @@ private fun DockPlace(engine: NavEngine, id: String, modifier: Modifier, focusSe
         else -> here?.let { Geo.fmtDist(Geo.dist(it, place.pos), engine.imperial) } ?: ""
     }
     val col = when { place == null || mins == null || mins <= 0 -> c.sub; late == null -> c.accent; else -> delayTint(late, c.surface) }
+    // (not set yet: the same box as in Settings, with "Use where I am now" above the address search)
+    var setting by remember { mutableStateOf(false) }
+    if (setting) AddPlaceDialog(engine, null, slot = id) { setting = false }
     Row(modifier.height(58.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).pressClick {
         if (place != null) engine.startRoute(place)
-        else { engine.pendingSave = id; engine.toast(L.t(if (home) "Search for your home address" else "Search for your work address"), 3500); focusSearch() }
+        else setting = true
     }.padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (home) Icons.Rounded.Home else Icons.Rounded.Work, null, tint = if (home) Color(0xFF4C8DFF) else Color(0xFFF29900), modifier = Modifier.size(26.dp))
         Text(L.t(if (home) "Home" else "Work"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -588,7 +591,7 @@ private fun DockPlaceTile(icon: ImageVector, tint: Color, name: String, end: Str
 
 /** Home and Work on the upright home card, then your other places and saved routes: slide the row to the left for those (the next one peeks in). */
 @Composable
-private fun DockPlacesRow(engine: NavEngine, modifier: Modifier, home: Boolean, work: Boolean, focusSearch: () -> Unit) {
+private fun DockPlacesRow(engine: NavEngine, modifier: Modifier, home: Boolean, work: Boolean) {
     val c = LocalVw.current
     val extra = rowPlaces(engine)
     val rawRoutes = engine.prefs.s(PreferenceKeys.PLACES_ROUTES, "[]")
@@ -600,8 +603,8 @@ private fun DockPlacesRow(engine: NavEngine, modifier: Modifier, home: Boolean, 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val w = if (n == 1) maxWidth else if (n == 2) (maxWidth - 9.dp) / 2 else (maxWidth - 18.dp - 24.dp) / 2
         Row(Modifier.clip(RoundedCornerShape(20.dp)).horizontalScroll(rememberScrollState(), enabled = n > 2), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (home) DockPlace(engine, "home", Modifier.width(w), focusSearch)
-            if (work) DockPlace(engine, "work", Modifier.width(w), focusSearch)
+            if (home) DockPlace(engine, "home", Modifier.width(w))
+            if (work) DockPlace(engine, "work", Modifier.width(w))
             for ((name, p) in extra) {
                 val k = engine.placeTimeKey(p.pos); val mins = engine.placeMins[k]; val late = engine.placeDelay[k]
                 val end = when { mins == 0 -> L.t("You're here"); mins != null && mins > 0 -> Geo.fmtDur(mins * 60.0); else -> engine.fix?.pos?.let { Geo.fmtDist(Geo.dist(it, p.pos), engine.imperial) } ?: "" }
@@ -706,7 +709,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
             Box(Modifier.padding(top = 6.dp).nestedScroll(folds)) { DockRecents(engine, screenH * 0.36f, onOffline) }
         }
         val home = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val work = engine.prefs.b(PreferenceKeys.WORK_BTN, true)
-        DockPlacesRow(engine, gap, home, work, focusSearch)
+        DockPlacesRow(engine, gap, home, work)
         AnimatedVisibility(part.isNotEmpty(), enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
             Box(Modifier.padding(top = 9.dp)) {
                 if (part == "saved") DockSaved(engine, screenH * 0.36f)

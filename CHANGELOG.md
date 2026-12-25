@@ -9,6 +9,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Improved
 - Electric cars, better hills: the battery estimate now uses detailed height maps instead of 100 spot checks, and keeps them on your device so a route you've seen online has its hills offline too (thanks to notz, #715)
+- Setting Home and Work: tap an empty Home or Work button to use where you are now, or search for the address (thanks to rippyblogger)
 
 ### Fixed
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)

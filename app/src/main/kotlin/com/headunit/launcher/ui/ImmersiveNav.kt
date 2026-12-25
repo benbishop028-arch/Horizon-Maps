@@ -2977,6 +2977,8 @@ private fun ImmChips(engine: NavEngine, slim: Boolean = false, focusSearch: () -
         }
         var adding by remember { mutableStateOf(false) }
         if (adding) AddPlaceDialog(engine, null) { adding = false }
+        var setting by remember { mutableStateOf<String?>(null) }
+        setting?.let { s -> AddPlaceDialog(engine, null, slot = s) { setting = null } }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val half = (maxWidth - 8.dp) / 2
             val fixed = (if (showHome) 1 else 0) + (if (showWork) 1 else 0)
@@ -2986,10 +2988,10 @@ private fun ImmChips(engine: NavEngine, slim: Boolean = false, focusSearch: () -
             val tileW = if (fixed + extra.size + routes.size + 1 <= 2) half else half - 22.dp
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showHome) PlaceTile(engine, Modifier.width(tileW).height(tileH), Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, engine.slotMins["home"]) {
-                    if (home != null) engine.startRoute(home) else { engine.pendingSave = "home"; engine.toast(L.t("Search for your home address"), 3500); focusSearch() }
+                    if (home != null) engine.startRoute(home) else setting = "home"
                 }
                 if (showWork) PlaceTile(engine, Modifier.width(tileW).height(tileH), Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work, engine.slotMins["work"]) {
-                    if (work != null) engine.startRoute(work) else { engine.pendingSave = "work"; engine.toast(L.t("Search for your work address"), 3500); focusSearch() }
+                    if (work != null) engine.startRoute(work) else setting = "work"
                 }
                 for ((label, pl) in extra) PlaceTile(engine, Modifier.width(tileW).height(tileH), Icons.Rounded.Star, Color(0xFF12A4B4), label, pl, null) { engine.startRoute(pl) }
                 for (sr in routes) RouteTile(engine, Modifier.width(tileW).height(tileH), sr)
@@ -3055,6 +3057,8 @@ private fun PlaceChips(engine: NavEngine, lineW: Dp, focusSearch: () -> Unit) {
     LaunchedEffect(extra) { val pts = extra.map { it.second.pos }; while (true) { engine.refreshPlaceTimes(pts); delay(if (engine.fix == null) 5_000 else 60_000) } }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }
+    var setting by remember { mutableStateOf<String?>(null) }
+    setting?.let { s -> AddPlaceDialog(engine, null, slot = s) { setting = null } }
     val c = LocalVw.current
     val here = engine.fix?.pos
     // (a soft fade where the row runs on past its edge, rather than a hard cut; on the other edge too once it's been slid along.
@@ -3102,7 +3106,7 @@ private fun PlaceChips(engine: NavEngine, lineW: Dp, focusSearch: () -> Unit) {
             }
             PlaceChip(icon, tint, label, sub, col, m) {
                 if (place != null) engine.startRoute(place)
-                else { engine.pendingSave = id; engine.toast(L.t(if (id == "home") "Search for your home address" else "Search for your work address"), 3500); focusSearch() }
+                else setting = id
             }
         }
         if (showHome) slot("home", Icons.Rounded.Home, Color(0xFF4C8DFF), L.t("Home"), home, mark())
