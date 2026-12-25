@@ -63,7 +63,6 @@ internal object PreferenceKeys {
     const val THEN_STYLE = "thenstyle"
     const val MAIN_CARD_SIZE = "maincardsize"
     const val MAIN_TEXT_SIZE = "maintextsize"
-    const val MAIN_SPEED_SIZE = "mainspeedsize"
     const val MAIN_BUTTON_SIZE = "mainbuttonsize"
     const val MAIN_ARROW_SIZE = "mainarrowsize"
     const val CAR_CARD_SIZE = "carcardsize"
@@ -292,7 +291,6 @@ internal object PreferenceKeys {
     const val SHOW_LIMITS = "showlimits"
     const val LIVECARD = "livecard"
     const val MAPSPEED = "mapspeed"
-    const val MBREGIONS = "mbregions"
     const val NIGHTSKY = "nightsky"
     const val PACKINSTALLED = "packinstalled"
     const val PACKNAG = "packnag"
@@ -390,7 +388,6 @@ internal object PreferenceKeys {
     /** Where the turn card sits on the driver's display: 0 (top, as it always was) to 100 (bottom) percent of the part the car shows. */
     const val CLUSTER_CARD_POS = "clustercardpos"
     /** The driver's display shows the main car screen's map and colours, kept flat (on by default); off: Mapbox's plain driving map. */
-    const val CLUSTER_SAME_LOOK = "clustersamelook"
     /** The speed camera badge's size on the map, in percent (50 to 350, 100 as it always was). */
     const val CAM_SIZE = "camsize"
     /** Roadworks, closures and hazard signs on the map (50 to 300%; Strong_Force1302, Reddit). */
@@ -510,7 +507,6 @@ internal object PreferenceKeys {
     const val ROUTETRAFFICONLY = "routetrafficonly"
     const val ROUTEWX = "routewx"
     const val SCHOOLS = "schools"
-    const val SEARCHWITH = "searchwith"
     const val SERVICESCARD = "servicescard"
     const val SKYWEATHER = "skyweather"
     const val SMARTFUEL = "smartfuel"
