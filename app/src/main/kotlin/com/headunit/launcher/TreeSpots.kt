@@ -15,6 +15,24 @@ internal object TreeSpots {
 
     fun crown(kind: Int, size: Double) = CROWN[kind] * size
 
+    /** How far ([x], [y]) is from the line between (0, 0) and ([mx], [my]). */
+    fun fromLine(x: Double, y: Double, mx: Double, my: Double): Double {
+        val l2 = mx * mx + my * my
+        val t = if (l2 > 0.0) ((x * mx + y * my) / l2).coerceIn(0.0, 1.0) else 0.0
+        return Math.hypot(x - t * mx, y - t * my)
+    }
+
+    /** Every tree within this many metres; further off fewer and fewer. */
+    const val ALL = 200.0
+    /** Whether a tree shows from [dist] metres: [thin] (0 to 65535, always the same for the same tree) says how soon it is left out. */
+    fun shown(thin: Int, dist: Double): Boolean = dist <= ALL || thin / 65535.0 <= Math.pow(ALL / dist, 1.5)
+
+    /**
+     * Which of two trees gives way (the higher), by [thin] first: the one that shows from further off stays. By chance alone, a tree that
+     * only came in closer by took the place of its neighbour, so trees went and others came beside them as the map moved.
+     */
+    fun rank(thin: Int, own: Long): Long = (thin.toLong() shl 40) or (own ushr 24)
+
     /**
      * Settles the trees at [x] east, [y] south (metres) with [kinds] and [sizes] among the [lamps] (x, y, and the way the arm points in
      * degrees, for each): changes [kinds] to a young tree where only that fits, and to -1 where nothing does. [rank]: which of two

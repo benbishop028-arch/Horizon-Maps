@@ -302,6 +302,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // the map is tilted (the same everywhere: the ground, our buildings, the landmarks and the trees)
         const val FOG_S = 2.4; const val FOG_E = 10.0
         fun fogMaxFor(tilt: Double): Float { val t = Math.min(1.0, Math.max(0.0, (tilt - 25.0) / 35.0)); return (0.92 * t * t * (3 - 2 * t)).toFloat() }
+        // (metres in a degree of latitude as the map is drawn: the same as across. At 110,574, the real ground's, everything placed by it was
+        // drawn 0.7% short north to south, so the snow and lights, placed round another point than their trees, stood metres beside them)
+        private const val M_DEG = 111320.0
+        private const val GRID_DEG = 110574.0   // (only how far apart the spots for trees are)
         private const val TREE_RANGE = 1000.0; private const val MAX_TREES = 700
         private const val DRESS_FAR = 320f   // metres: the full seasonal decorations no further off (then the light ones, on every tree)
         // the buildings that hide trees and landmarks: within 1.25 km of where the map last stopped, at most 1500
@@ -672,7 +676,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * across a motorway): each piece of road in the squares (30 m) it passes, with how far a tree's trunk must stay from its middle.
      */
     private class RoadGrid(val lat0: Double, val lon0: Double) {
-        val kx = 111320.0 * Math.cos(Math.toRadians(lat0)); val ky = 110574.0
+        val kx = 111320.0 * Math.cos(Math.toRadians(lat0)); val ky = M_DEG
         val cells = HashMap<Long, ArrayList<FloatArray>>()
         private fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) xor (cy.toLong() and 0xFFFFFFFFL)
         fun add(lon1: Double, lat1: Double, lon2: Double, lat2: Double, clear: Double) {
@@ -770,7 +774,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     val kx = 111320.0 * Math.cos(Math.toRadians(c.lat))
                     for (g in greens) {
                         val cx = (g.box[0] + g.box[2]) / 2; val cy = (g.box[1] + g.box[3]) / 2
-                        if (Math.hypot((cx - c.lon) * kx, (cy - c.lat) * 110574.0) > 3000.0) continue
+                        if (Math.hypot((cx - c.lon) * kx, (cy - c.lat) * M_DEG) > 3000.0) continue
                         if (have.add(key(g))) out.add(g)
                         if (out.size > 4000) break
                     }
@@ -811,19 +815,23 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private fun treeCentre(c: Cam): DoubleArray {
         val ahead = 400.0 * Math.min(1.0, Math.max(0.0, (c.tilt - 20.0) / 30.0))
         val b = Math.toRadians(c.bearing)
-        return doubleArrayOf(c.lat + Math.cos(b) * ahead / 110574.0, c.lon + Math.sin(b) * ahead / (111320.0 * Math.cos(Math.toRadians(c.lat))))
+        return doubleArrayOf(c.lat + Math.cos(b) * ahead / M_DEG, c.lon + Math.sin(b) * ahead / (111320.0 * Math.cos(Math.toRadians(c.lat))))
     }
 
     private fun gatherTrees(lat: Double, lon: Double) {
         try {
             val r = TREE_RANGE
-            val dLat = r / 110574.0; val dLon = r / (111320.0 * Math.cos(Math.toRadians(lat)))
+            val dLat = r / M_DEG; val dLon = r / (111320.0 * Math.cos(Math.toRadians(lat)))
             // (a square still being fetched calls back when it arrives: the trees are gathered again round wherever the map is then)
             val areas = OsmScenery.around(context, lat - dLat, lon - dLon, lat + dLat, lon + dLon) {
                 if (!treeAsk) { treeAsk = true; treeWork.execute { treeAsk = false; cam?.let { c -> if (c.zoom >= 14.2) treeCentre(c).let { a -> gatherTrees(a[0], a[1]) } } } }
             }
-            val kx = 111320.0 * Math.cos(Math.toRadians(lat)); val ky = 110574.0
+            val kx = 111320.0 * Math.cos(Math.toRadians(lat)); val ky = M_DEG
             val near = ArrayList<DoubleArray>()
+            // (how near a tree counts as: from the line between the map's middle and the point ahead that they're gathered round. From that
+            // point alone, half the trees at the map's middle were left out, and others each time it turned or tilted)
+            val mid = cam; var mx = if (mid == null) 0.0 else (mid.lon - lon) * kx; var my = if (mid == null) 0.0 else -(mid.lat - lat) * ky
+            if (Math.hypot(mx, my) > 600.0) { mx = 0.0; my = 0.0 }
             // trees people have mapped one by one, or in rows (from the tree data, when it has arrived)
             for (a in areas) {
                 val t = a.trees
@@ -832,7 +840,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     val x = (t[i + 1] - lon) * kx; val y = -(t[i] - lat) * ky
                     val d = x * x + y * y
                     // (trees people have mapped are mostly along streets: mostly the tall street tree)
-                    if (d <= r * r) near.add(doubleArrayOf(d, x, y, t[i], t[i + 1], -1.0))
+                    if (d <= r * r) near.add(doubleArrayOf(TreeSpots.fromLine(x, y, mx, my), x, y, t[i], t[i + 1], -1.0, 0.0))
                     i += 2
                 }
             }
@@ -846,7 +854,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val bx = g.box
                 val w = Math.max(bx[0], w0); val e = Math.min(bx[2], e0); val so = Math.max(bx[1], s0); val no = Math.min(bx[3], n0)
                 if (w >= e || so >= no) continue
-                val sLat = g.spacing / 110574.0; val sLon = g.spacing / kx0
+                val sLat = g.spacing / GRID_DEG; val sLon = g.spacing / kx0
                 val i0 = Math.floor(so / sLat).toLong(); val i1 = Math.floor(no / sLat).toLong()
                 val j0 = Math.floor(w / sLon).toLong(); val j1 = Math.floor(e / sLon).toLong()
                 if ((i1 - i0 + 1) * (j1 - j0 + 1) > 90_000) continue
@@ -867,9 +875,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     val d = x * x + y * y
                     if (d > r * r) continue
                     // near the map's centre every tree; further out fewer (they're small there), so the limit isn't all used up close by
-                    val dm = Math.sqrt(d)
-                    if (dm > 250.0 && ((h ushr 40) and 0xFFFF).toDouble() / 0xFFFF > Math.pow(250.0 / dm, 1.5)) continue
-                    near.add(doubleArrayOf(d, x, y, plat, plon, 0.0))
+                    val dm = TreeSpots.fromLine(x, y, mx, my); val thin = ((h ushr 40) and 0xFFFF).toInt()
+                    if (!TreeSpots.shown(thin, dm)) continue
+                    near.add(doubleArrayOf(dm, x, y, plat, plon, 0.0, thin.toDouble()))
                 }
             }
             // nearest first, and never more than MAX_TREES (a slow head unit)
@@ -892,7 +900,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 var g = java.lang.Double.doubleToLongBits(e[3] * 1000.0 + e[4]) * -7046029254386353131L
                 g = g xor (g ushr 29)
                 sizes[k] = 0.78 + 0.5 * (((g ushr 11) and 0xFFFFF).toDouble() / 0xFFFFF); shades[k] = ((g ushr 33) and 0xFFFFF).toFloat() / 0xFFFFF
-                rank[k] = g
+                rank[k] = TreeSpots.rank(e[6].toInt(), g)
             }
             // no tree in a lamp post or in another tree
             val ls = street.lamps
@@ -947,7 +955,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         if (l.dress == Season.NONE) { dress = null; if (was != l) requestRender(); return }
         val both = dressShapes?.takeIf { it.first == l.dress } ?: Triple(l.dress, TreeDress.shapes(l.dress), TreeDress.far(l.dress)).also { dressShapes = it }; val shapes = both.second
         // round a point a little ahead when the map is tilted
-        val f = 100.0 * Math.min(1.0, Math.max(0.0, (c.tilt - 20.0) / 30.0)); val b = Math.toRadians(c.bearing); val kx = 111320.0 * Math.cos(Math.toRadians(c.lat)); val ky = 110574.0
+        val f = 100.0 * Math.min(1.0, Math.max(0.0, (c.tilt - 20.0) / 30.0)); val b = Math.toRadians(c.bearing); val kx = 111320.0 * Math.cos(Math.toRadians(c.lat)); val ky = M_DEG
         val lat = c.lat + Math.cos(b) * f / ky; val lon = c.lon + Math.sin(b) * f / kx
         val strong = DeviceClass.strong(); val got = ArrayList<FloatArray>()   // x, y, size, shade, kind, distance
         treeSet?.let { s ->
@@ -1045,7 +1053,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                         if (fp0 != null && (0 until fp0.length()).any { k -> fp0.optJSONArray(k)?.let { inRing(it, cx, cy) } == true }) { mine = true; break }
                         if (m.rx > 0f) {
                             val kx = 111320.0 * Math.cos(Math.toRadians(m.lat))
-                            val ex = (cx - m.lon) * kx - m.bx; val ny = -(cy - m.lat) * 110574.0 - m.by
+                            val ex = (cx - m.lon) * kx - m.bx; val ny = -(cy - m.lat) * M_DEG - m.by
                             if (Math.abs(ex) < m.rx + 3f && Math.abs(ny) < m.ry + 3f) { mine = true; break }
                         }
                         val fp = outlines[m.id]
@@ -1137,7 +1145,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** Simple walls and roofs (for the depth buffer only) of the map's building blocks [feats] around [alat], [alon], within [range] metres, nearest first, at most [max]. */
     private fun occBuffer(alat: Double, alon: Double, zoom: Double, feats: List<Feature>, q: Float, range: Double, max: Int, skip: (List<org.maplibre.geojson.Point>) -> Boolean): Pair<ByteBuffer?, Int> {
         val t = Math.min(1.0, Math.max(0.0, zoom - 14.1))
-        val kx = 111320.0 * Math.cos(Math.toRadians(alat)); val ky = 110574.0
+        val kx = 111320.0 * Math.cos(Math.toRadians(alat)); val ky = M_DEG
         val out = java.io.ByteArrayOutputStream()
         val rec = ByteBuffer.allocate(12).order(ByteOrder.nativeOrder())
         var verts = 0; var buildings = 0
@@ -2842,7 +2850,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glEnableVertexAttribArray(tInst); GLES30.glVertexAttribDivisor(tInst, 1); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, dressGl[2])
             // (measured from where the map is now, so they come and go smoothly between one gathering and the next)
             val cs = cam; val fw = if (cs == null) 0.0 else 100.0 * Math.min(1.0, Math.max(0.0, (cs.tilt - 20.0) / 30.0)); val br = Math.toRadians(cs?.bearing ?: 0.0)
-            val meX = if (cs == null) 0f else ((cs.lon - d.lon) * 111320.0 * Math.cos(Math.toRadians(d.lat)) + Math.sin(br) * fw).toFloat(); val meY = if (cs == null) 0f else (-(cs.lat - d.lat) * 110574.0 - Math.cos(br) * fw).toFloat()
+            val meX = if (cs == null) 0f else ((cs.lon - d.lon) * 111320.0 * Math.cos(Math.toRadians(d.lat)) + Math.sin(br) * fw).toFloat(); val meY = if (cs == null) 0f else (-(cs.lat - d.lat) * M_DEG - Math.cos(br) * fw).toFloat()
             var from = 0; val rg = d.shapes.third
             for (k in 0 until TreeDress.SHAPES) {
                 val n = d.counts[k]
@@ -2863,7 +2871,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 GLES20.glUniformMatrix4fv(tMvp, 1, false, mv, 0)
                 val pxm = Math.sqrt((mv[1] * mv[1] + mv[5] * mv[5] + mv[9] * mv[9]).toDouble()) * viewHeightPx / 2
                 GLES20.glUniform1f(tPart, 3f); GLES20.glUniform1f(tPx, if (pxm > 0) (0.95 / pxm).toFloat() else 0f)
-                val ox = ((d.lon - tiLon) * 111320.0 * Math.cos(Math.toRadians(tiLat))).toFloat(); val oy = (-(d.lat - tiLat) * 110574.0).toFloat()
+                val ox = ((d.lon - tiLon) * 111320.0 * Math.cos(Math.toRadians(tiLat))).toFloat(); val oy = (-(d.lat - tiLat) * M_DEG).toFloat()
                 GLES20.glUniform3f(tNear, meX + ox, meY + oy, Math.max(70f, d.reach) - 30f)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeInstVbo); from = 0
                 for (k in 0 until TREE_KINDS) {
