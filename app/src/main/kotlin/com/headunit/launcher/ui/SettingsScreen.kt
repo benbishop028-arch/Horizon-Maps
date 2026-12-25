@@ -587,6 +587,7 @@ private fun TrafficFrom(prefs: Prefs, engine: NavEngine) {
     if (own && com.headunit.launcher.HorizonTraffic.on(prefs)) {
         HorizonTrafficPoll(engine)
         SNote(com.headunit.launcher.HorizonTraffic.status())
+        SNote(L.t("Green roads are moving. Roads with no colour, and a hollow route line, mean the traffic there isn't known"))
     }
 }
 
@@ -597,7 +598,8 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Live traffic"), "traffic", true)
         if (com.headunit.launcher.HorizonTraffic.offered) TrafficFrom(prefs, engine)
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))
-        SToggle(prefs, L.t("Light traffic in green"), PreferenceKeys.TRAFFIC_GREEN, false, L.t("Free-flowing main roads shown green, as well as slow traffic in amber and red"))
+        // (with our own traffic moving roads are always green: with no colour, a road is one we know nothing about)
+        if (!com.headunit.launcher.HorizonTraffic.on(prefs)) SToggle(prefs, L.t("Light traffic in green"), PreferenceKeys.TRAFFIC_GREEN, false, L.t("Free-flowing main roads shown green, as well as slow traffic in amber and red"))
         SToggle(prefs, L.t("Blend traffic colours"), PreferenceKeys.BLEND_TRAFFIC, true, L.t("On your route line and the trip card's route bar, the traffic colours run into each other instead of changing in steps"))
     }
     SGroup(L.t("On your route")) {

@@ -34,6 +34,15 @@ class HorizonTrafficTest {
         assertTrue(HorizonTraffic.levels(listOf(LL(50.9, -1.4), LL(50.901, -1.4)), 1).all { it == 0 })
     }
 
+    @Test fun nothingHeardIsUnknown() {
+        val u = BooleanArray(1); HorizonTraffic.levels(listOf(LL(50.9, -1.4), LL(50.901, -1.4)), 1, u); assertTrue(u[0])
+    }
+
+    @Test fun stretches() {
+        assertEquals(listOf(0 to 2, 3 to 4), HorizonTraffic.runs(4) { it != 2 }); assertEquals(emptyList<Pair<Int, Int>>(), HorizonTraffic.runs(3) { false })
+        assertEquals("#C3DAF7", MapRouteGeometry.mix("#2A7BE4", "#FFFFFF", 0.72)); assertEquals("#808080", MapRouteGeometry.mix("#80FFFFFF", "#000000", 0.498)); assertEquals("#04101C", MapRouteGeometry.mix("blue", "#04101C", 0.5))
+    }
+
     /** The whole way: from the files on a pretend server to the route's colours and the map's lines. */
     @Test fun fromTheServerToTheRoute() {
         val asked = ArrayList<String>(); var code = "340"; val now = System.currentTimeMillis() / 1000
@@ -60,6 +69,10 @@ class HorizonTrafficTest {
             HorizonTraffic.read(dir, LL(50.9, -1.4), null)
             assertEquals(listOf(2, 2), HorizonTraffic.levels(north, 2).toList())
             assertEquals("one bus isn't enough", listOf(0, 0), HorizonTraffic.levels(north.reversed(), 2).toList())
+            // where nothing, or only one bus, says how the road is, it is unknown, never clear
+            val u = BooleanArray(2); HorizonTraffic.levels(north, 2, u); assertEquals(listOf(false, false), u.toList())
+            HorizonTraffic.levels(north.reversed(), 2, u); assertEquals("one bus isn't enough", listOf(true, true), u.toList())
+            HorizonTraffic.levels(listOf(LL(50.95, -1.3), LL(50.951, -1.3)), 1, u); assertTrue("no such road", u[0])
             // (moving roads only with "Light traffic in green" on)
             val f = org.json.JSONObject(HorizonTraffic.geoJson(false)).getJSONArray("features"); assertEquals(1, f.length())
             assertEquals(-1.4, f.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(0).getDouble(0), 1e-9)

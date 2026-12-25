@@ -5,6 +5,12 @@ import kotlin.math.hypot
 
 /** Pure geometry used to splice lane guidance and turn-arrow gaps into the rendered route line. */
 internal object MapRouteGeometry {
+    /** Colour [a] ("#RRGGBB" or "#AARRGGBB") with [k] (0..1) of [b] mixed in. */
+    fun mix(a: String, b: String, k: Double): String {
+        fun part(c: String, i: Int) = c.trim().removePrefix("#").takeLast(6).substring(i * 2, i * 2 + 2).toInt(16)
+        return try { "#" + (0..2).joinToString("") { i -> String.format(java.util.Locale.US, "%02X", Math.round(part(a, i) * (1 - k) + part(b, i) * k).toInt().coerceIn(0, 255)) } } catch (e: Exception) { b }
+    }
+
 
     /** Move a route-related point onto the nearby lane-shift polyline, using the existing 10 m tolerance. */
     fun shiftPoint(point: LL, shift: List<LL>): LL {

@@ -23,8 +23,8 @@ Everything after them is under "Later". The ideas behind it are in [ROADMAP.md](
 | Built and working | Still missing |
 |---|---|
 | The live collector: buses twice a minute, signs every third minute, one small file for Southampton, the M27 and the M3 | A normal weekday to judge it by: the full day so far was 23 to 24 December, in the school holidays |
-| The app draws it on the roads and the route line, behind "Traffic from" in Settings: off by default, test builds only | **Unknown and clear roads look the same** unless "Light traffic in green" is on, and always do on the route line |
-| Traffic over 10 minutes old is not shown | The setting counts every bus in the feed, parked ones too, so it can say "from 356 buses" at 3 in the morning |
+| The app draws it on the roads and the route line, behind "Traffic from" in Settings: off by default, test builds only | Unknown and clear still look the same on the trip card's route bar |
+| Traffic over 10 minutes old is not shown | |
 | Usual town speeds, from that one full day | Usual speeds by day and hour |
 
 ## Part 1. Buses and motorway signs (live)
@@ -39,8 +39,10 @@ Everything after them is under "Later". The ideas behind it are in [ROADMAP.md](
 
 **1b. Finish step 2: Southampton in the app**
 - [x] Collector, the file, the colours on the roads and the route line, the temporary switch (off, not in the Play version)
-- [ ] Show unknown roads as unknown, on the map and the route line. Mockup first
-- [ ] Count only buses heard from in the last few minutes
+- [x] Show unknown roads as unknown: a hollow route line, and on the map moving roads always green (option A, chosen by the owner on 25 December). Built, not yet tried on a device
+- [x] Routes planned with no key get the colours too (they had none)
+- [ ] The same on the trip card's route bar, where not known is still plain blue. Mockup first
+- [x] Count only buses that gave a speed in the last 15 minutes
 - [ ] Try it with the collector stopped, one source missing, and no signal: the colours must go, not freeze
 - [ ] Measure the time and memory it takes on the DuDu7, with the switch on and off
 
@@ -127,8 +129,8 @@ the codes and leaving out trip ends all have to be in place first.
 
 ## The order
 
-1. **Now:** the timetable test tool (2a), and the mockup for unknown roads (1b).
-2. **Early January:** the small fixes in 1b. Privacy wording and the design for part 3, for the owner to approve.
+1. **Done 25 December:** the timetable test tool (2a), and unknown roads shown hollow (1b).
+2. **Early January:** what is left of 1b. Privacy wording and the design for part 3, for the owner to approve.
 3. **From 12 January:** the normal weekday (1a). Then judge the live map and the timetables against it.
 4. **After that:** the owner's week of driving (1b), usual traffic in the app if it passed (2b), and driver speeds in test builds (3).
 
@@ -223,7 +225,7 @@ The earlier numbers are kept. Steps 1 and 2 are now part 1, and step 7 is part 3
 
 | When | What |
 |---|---|
-| Now | Say yes to the timetable test, and look at the mockup for unknown roads |
+| Now | Run "Deploy traffic collector", and try the hollow line in a test build |
 | From 12 January | Start the full day on a normal weekday, and note real jams once parked |
 | Part 2 | Read the result with me: carry on, or stop |
 | Part 3 | Approve the privacy wording and the in-app wording, and fill in the Data safety form |

@@ -4287,6 +4287,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     private var mainSev: IntArray? = null
+    private var mainUnknown: BooleanArray? = null
     private var mainOff = 0
 
     /** Route colour: blue (a deeper blue by day, like the progress bar), amber where traffic is slow, red where it's heavy. */
@@ -4643,9 +4644,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val slow = feats.filter { (it.getNumberProperty("sev")?.toDouble() ?: 0.0) > 0.0 }
             val json = FeatureCollection.fromFeatures(slow).toJson()
             if (json != mirTrafficSent) { mirTrafficSent = json; m.routeTraffic(json) }
+            // (and with Horizon's own traffic, where it isn't known)
+            val un = mainUnknown
+            val hollow = if (un == null) HorizonTraffic.NONE else FeatureCollection.fromFeatures(
+                HorizonTraffic.runs(pts.size - 1) { j0 -> un.getOrElse(mainOff + (origIdx?.getOrNull(j0) ?: j0)) { false } && level(j0) == 0 }.map { (a, b) -> line(pts.subList(a, b + 1)) }).toJson()
+            if (hollow != mirUnknownSent) { mirUnknownSent = hollow; m.routeUnknown(hollow) }
         }
     }
     private var mirTrafficSent: String? = null
+    private var mirUnknownSent: String = HorizonTraffic.NONE
 
 
     private fun pushRoute() {
@@ -4910,8 +4917,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     // ---- data from the engine ----
-    fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null) {
-        main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
+    fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null, unknown: BooleanArray? = null) {
+        main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainUnknown = unknown; mainOff = 0; pushRoute(); pushSignals()
         if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
@@ -6301,8 +6308,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         s.feature(line(pts))
     }
 
-    fun setMainOnly(mainPts: List<LL>, sev: IntArray? = null, firstSeg: Int = 0) {
-        main = mainPts; mainSev = sev; mainOff = firstSeg; setLine(main)
+    fun setMainOnly(mainPts: List<LL>, sev: IntArray? = null, firstSeg: Int = 0, unknown: BooleanArray? = null) {
+        main = mainPts; mainSev = sev; mainUnknown = unknown; mainOff = firstSeg; setLine(main)
         // the lights are picked against the route: as the drawn stretch of route moves on, pick them again (they used to stay as
         // they were for the first stretch, so lights further along never appeared)
         pushSignals()
@@ -7235,7 +7242,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 lineK = if (im) 1.0 else 0.85, casingK = if (im) 1.5 else 1.25, casingOpacity = if (day) 1.0 else if (im) 0.95 else 0.92,
                 glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite && ribbonOn,
                 chevron = mirrorChev?.takeIf { mirrorChevDark == MapThemes.pale(route) } ?: chevronBitmap(MapThemes.pale(route)).also { mirrorChev = it; mirrorChevDark = MapThemes.pale(route) }, chevrons = chevOn,
-                doneCasing = if (im) "#B4B9CE" else "#C3C8D8", doneLine = if (im) "#7E849F" else "#8C92AC")
+                doneCasing = if (im) "#B4B9CE" else "#C3C8D8", doneLine = if (im) "#7E849F" else "#8C92AC",
+                // (a pale middle by day, a dark one at night, in the route's own colour)
+                hollow = MapRouteGeometry.mix(route, if (day) "#FFFFFF" else "#04101C", if (day) 0.72 else 0.75))
             m.look(arrow, (if (im) 0.25 else 0.625) * arrowScale, route, case, look)
         } catch (e: Throwable) { }
     }
@@ -7273,7 +7282,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mirrorFlat?.let { m.arrowShown(it) }
             altColourNow?.let { m.altColour(it) }; m.radar(radarUrl)
             // (with the stretch moved into your lane: a map shown again, or changing between day and night, drew it back on the road's middle)
-            m.route(drawn(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
+            m.route(drawn(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.routeUnknown(mirUnknownSent); m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam(first = true)
             for ((id, b) in mirImgs) m.image(id, b)

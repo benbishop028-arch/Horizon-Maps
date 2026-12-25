@@ -462,7 +462,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                           simple: Boolean = false): List<Route> {
         val rs = routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick)
         // (Settings > Traffic from > Horizon: the routes get our own colours instead of TomTom's)
-        if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.levels(r.pts, r.sev.size).copyInto(r.sev) } catch (e: Exception) { }
+        if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.colour(r) } catch (e: Exception) { }
         if (!simple || rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
         var out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs)
             // (with both of these off the quickest always goes first: the order they came in isn't always by time, #656)
@@ -3779,7 +3779,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * trip really took you before ([JourneyTimes]): there's no live traffic for them, and the roads' own speeds alone ran early.
      */
     private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0): List<Route> {
-        return withUsualTimes(OfflineRouter.routes(ctx, from, to, via, hd), to)
+        // (Settings > Traffic from > Horizon: these have no traffic of their own, so ours goes straight on)
+        return withUsualTimes(OfflineRouter.routes(ctx, from, to, via, hd), to).also { rs -> if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.colour(r) } catch (e: Exception) { } }
     }
 
     /** Whether a trip through [stops] can be planned from the small road files: no key, and no downloaded area has all of it. */
@@ -3948,7 +3949,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (walking or cycling chosen on the route choice: its own line shows, not the driving ones)
         if (tripMode != "drive") { hideDriveLines(); return }
         try { pushJams() } catch (e: Exception) { }
-        map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev)
+        map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev, r.unknown)
         map.setRouteNames(routeNamesOf(r))
         map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
         map.setTunnels(r.tunnels.map { (a, b) -> slice(r, a, b) })
@@ -6028,7 +6029,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val ahead = if (wantWhole) r.len else if (p.speed > 25.0) 25_000.0 else 12_000.0
             val i0 = idxAt(r, s.progress - 900.0)
             val i1 = min(r.pts.size - 1, idxAt(r, s.progress + ahead) + 1)
-            if (i1 > i0) map.setMainOnly(r.pts.subList(i0, i1 + 1), r.sev, i0)
+            if (i1 > i0) map.setMainOnly(r.pts.subList(i0, i1 + 1), r.sev, i0, r.unknown)
         }
         // off the route, the distance along it stays where you left it (until the new route comes) instead of following the nearest bit
         val guideProg = if (onR) gProg else if (!jump && s.dist <= offLim) s.progress else if (trustProg >= 0.0) trustProg else s.progress
@@ -7750,16 +7751,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var ownTrafficStamp = -1
     private fun ownTraffic(cur: Route) {
         val on = HorizonTraffic.on(prefs)
-        if (on != ownTrafficOn) { ownTrafficOn = on; ownTrafficStamp = -1; if (!on) lastTrafficAt = 1L }
+        if (on != ownTrafficOn) { ownTrafficOn = on; ownTrafficStamp = -1; if (!on) { lastTrafficAt = 1L; if (cur.unknown != null) { cur.unknown = null; lastDraw = 0L } } }
         val stamp = HorizonTraffic.stamp.intValue
         if (!on || stamp == ownTrafficStamp || cur.sev.isEmpty()) return
         ownTrafficStamp = stamp
         scope.launch {
-            val now = withContext(Dispatchers.Default) { try { HorizonTraffic.levels(cur.pts, cur.sev.size) } catch (e: Exception) { null } } ?: return@launch
+            val u = BooleanArray(cur.sev.size)
+            val now = withContext(Dispatchers.Default) { try { HorizonTraffic.levels(cur.pts, cur.sev.size, u) } catch (e: Exception) { null } } ?: return@launch
             if (route !== cur) { ownTrafficStamp = -1; return@launch }
             ownSev = now.copyOf(); ownSevRoute = cur
             sevBase = now.copyOf(); sevBaseRoute = cur
-            now.copyInto(cur.sev)
+            now.copyInto(cur.sev); cur.unknown = u
             try { applyIncidentSev(cur, incMatches) } catch (e: Exception) { }
             lastDraw = 0L
         }
@@ -7942,7 +7944,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (route !== cur || previewing || list.isEmpty()) return@launch
             liveAlts = list
             // the plain grey lines make way for the ones with cards
-            map.setRoute(cur.pts, emptyList(), cur.sev)
+            map.setRoute(cur.pts, emptyList(), cur.sev, cur.unknown)
             map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
             map.setTunnels(cur.tunnels.map { (a, b) -> slice(r = cur, a = a, b = b) })
             map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
