@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)
+- An old trip coming back: a place you had sent to Horizon Nav from another app could show up again as a new route when you reopened it from the recent apps list. It's now used only once (thanks to ALF32004, #724)
 
 ## 1.0.1437 — 25 Dec 2026
 

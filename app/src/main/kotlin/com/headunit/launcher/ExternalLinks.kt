@@ -19,6 +19,9 @@ object ExternalLinks {
     private val atRe = Regex("@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)")
     private val urlRe = Regex("https?://\\S+")
 
+    /** The app was opened from the list of recent apps: the intent is an old one, already dealt with. */
+    fun fromRecents(flags: Int): Boolean = flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
     /** Text or link carried by an intent, or null when it is not a destination. */
     fun textOf(i: Intent?): String? {
         if (i == null) return null

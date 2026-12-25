@@ -171,7 +171,9 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        if (savedInstanceState == null) handleShared(intent)
+        // (opened again from the list of recent apps: Android hands over whatever first opened it, so a place shared a week ago came
+        // back as a new route every time, GitHub #724)
+        if (savedInstanceState == null && !ExternalLinks.fromRecents(intent?.flags ?: 0)) handleShared(intent)
 
         val wanted = arrayListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS

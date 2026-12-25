@@ -33,4 +33,12 @@ class ExternalLinksTest {
         assertEquals(51.5007, t.pos!!.lat, 1e-6)
         assertEquals("Big Ben", t.name)
     }
+
+    @Test
+    fun aPlaceSharedBeforeIsNotTakenAgainFromTheRecentApps() {
+        val old = android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY
+        org.junit.Assert.assertTrue(ExternalLinks.fromRecents(old or android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        org.junit.Assert.assertFalse(ExternalLinks.fromRecents(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        org.junit.Assert.assertFalse(ExternalLinks.fromRecents(0))
+    }
 }
