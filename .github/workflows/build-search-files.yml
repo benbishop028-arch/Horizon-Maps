@@ -140,7 +140,8 @@ jobs:
           P="${{ matrix.area.path }}"
           ok=""
           for U in "https://download.geofabrik.de/$P-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$P.osm.pbf"; do
-            for try in 1 2 3 4 5 6; do
+            # (Geofabrik turns some of GitHub's machines away for hours: no use asking long from this one, "Retry failed map builds" gets another)
+            for try in 1 2 3; do
               echo "Downloading $U (try $try)"
               if curl -fL --retry 3 --retry-all-errors --retry-delay 30 --connect-timeout 30 -A "HorizonNav-search-builder" -o data/region.osm.pbf "$U" \
                  && [ "$(stat -c%s data/region.osm.pbf)" -gt 10000 ]; then ok=1; break; fi

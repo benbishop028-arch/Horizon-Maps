@@ -1,0 +1,22 @@
+# When some areas of a map build fail, runs just those again, once. Mostly it's the map data's download: Geofabrik turns some of GitHub's
+# machines away, and a second try gets another machine. What still fails after that needs looking at.
+name: Retry failed map builds
+on:
+  workflow_run:
+    workflows: ["Build search files", "Build road files", "Build lane files", "Build country packs"]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run the failed areas again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          # (after a while: a download that was refused may be let through by then)
+          sleep 1200
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/rerun-failed-jobs"
