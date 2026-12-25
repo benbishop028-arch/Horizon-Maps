@@ -1,0 +1,64 @@
+# Usual traffic from bus timetables: the test for Southampton (part 2a of TRAFFIC_PLAN.md). It has nothing to do with the app or its builds.
+#
+# Actions > Timetable test > Run workflow. Leave "live run" empty to see what the timetables say by themselves. To judge them against the
+# real buses, give it the number in the address of a finished full-day "Traffic test" run (kept for 14 days), and that same day.
+# The report is on the run's page. No keys are needed.
+#
+# Timetables: Bus Open Data Service, Open Government Licence v3.0. Bus lanes: © OpenStreetMap contributors, ODbL.
+name: Timetable test
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "Which day's buses (a normal weekday, like 2027-01-13)"
+        default: "2027-01-13"
+      live_run:
+        description: "Number of the full-day Traffic test run to compare with (or empty)"
+        default: ""
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: timetable-test
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check the sums
+        run: cd .github/scripts/timetables && python3 -m unittest timetables_test.py
+      - name: Get the timetables   # (Southampton is in the South West file)
+        run: |
+          mkdir -p work
+          curl -sSf -L --retry 4 --retry-all-errors --max-time 900 -A timetable-test/1.0 -o work/timetables.zip https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/south_west/
+          ls -la work
+      - name: Get the bus lanes
+        run: |
+          q='[out:json][timeout:120];(way[highway]["busway"~"lane"](50.80,-1.65,51.27,-1.00);way[highway][~"^busway:(left|right|both)$"~"lane"](50.80,-1.65,51.27,-1.00);way[highway]["lanes:psv"](50.80,-1.65,51.27,-1.00);way[highway]["lanes:bus"](50.80,-1.65,51.27,-1.00);way[highway][~"^(bus|psv):lanes"~"designated|yes"](50.80,-1.65,51.27,-1.00););out geom;'
+          for s in https://overpass-api.de https://overpass.private.coffee; do
+            for i in 1 2 3; do curl -sSf --max-time 180 -A timetable-test/1.0 -o work/lanes.json --data-urlencode "data=$q" "$s/api/interpreter" && exit 0; sleep 20; done
+          done
+          rm -f work/lanes.json; echo "::warning::The bus lanes couldn't be fetched, so they are not left out this time"
+      - name: Get the live run
+        if: inputs.live_run != ''
+        uses: actions/download-artifact@v7
+        with:
+          pattern: traffic-part-*
+          path: work/live
+          run-id: ${{ inputs.live_run }}
+          github-token: ${{ github.token }}
+      - name: Report
+        env:
+          DAY: ${{ inputs.day }}
+        run: |
+          set -o pipefail
+          live=(); [ -d work/live ] && live=(--live work/live)
+          python3 .github/scripts/timetables/timetables.py work/timetables.zip --day "$DAY" --lanes work/lanes.json "${live[@]}" --out work/stretches.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: stretches
+          path: work/stretches.json
+          retention-days: 30
