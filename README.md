@@ -114,7 +114,8 @@ No account, no ads and no tracking. Horizon has one small server, for reports fr
 | Horizon file storage (Cloudflare) | Which files are downloaded, so roughly which area the map is showing | Lanes, 3D landmarks, extra buildings, search files, closures and roadworks, low emission zones, speed cameras |
 | TomTom (with your API key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
 | OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
-| Open-Meteo (in the Google Play version, our own server instead, which asks MET Norway without saying who for), RainViewer | Your rough position (for electric cars also about 100 points along your route) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |
+| Open-Meteo (in the Google Play version, our own server instead, which asks MET Norway without saying who for), RainViewer | Your rough position | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature for the battery estimate |
+| Amazon Open Data (Terrain Tiles) | Which map areas you look at (hill shading) or your route crosses (electric cars) | Elevation pictures for the hill shading and the hills in the battery estimate; the route's are kept on the device for offline use |
 | Fuel price services (each country has its own) | The area you're searching | Fuel prices |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |

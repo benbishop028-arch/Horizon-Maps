@@ -3,7 +3,6 @@ package com.headunit.launcher
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
-import org.json.JSONObject
 
 /**
  * How much battery an electric car uses, in the same terms TomTom's routing uses (use at 50, 90 and 130 km/h, heating power,
@@ -17,8 +16,8 @@ object EvModel {
     const val DOWN_EFF = 0.6
     private const val AUX_BASE_KW = 0.3
     private const val COLD_FROM_C = 18.0
-    /** The route is cut in this many stretches (100 height points: the most Open-Meteo answers in one request). */
-    const val STEPS = 99
+    /** The route is cut in this many stretches (1000 height points: 100 m apart on a 100 km route). */
+    const val STEPS = 999
     private const val KEEP = 50
     /** The start figures count as this much driving (km) / cold (°C·hours), so a speed or a cold never driven keeps its start figure. */
     private const val PRIOR_KM = 30.0
@@ -54,7 +53,7 @@ object EvModel {
     /**
      * The battery use of a route: cumulative kWh at [STEPS] + 1 evenly spaced points along it. [cum] and [segSecs] are the route's
      * distances and per-segment times (an empty [segSecs] spreads [secs] evenly); [heights] are metres at those points, or null for flat.
-     * shortcut: the climb is only the net rise between points about len/99 apart, so small hills in between are missed; upgrade with more points.
+     * shortcut: the climb is only the net rise between points len/[STEPS] apart (300 m on a 300 km route), so hills smaller than that are missed.
      */
     fun plan(cum: DoubleArray, segSecs: DoubleArray, len: Double, secs: Double, heights: DoubleArray?, tempC: Double?, p: Params): DoubleArray {
         val n = STEPS
@@ -131,15 +130,19 @@ object EvModel {
         return out
     }
 
-    /** Heights in metres at [pts] (up to 100) from Open-Meteo's free elevation service, or null when it can't be had. */
-    fun heights(pts: List<LL>): DoubleArray? = try {
-        if (pts.size < 2 || pts.size > 100) null else {
-            val lat = pts.joinToString(",") { String.format(Locale.US, "%.4f", it.lat) }
-            val lon = pts.joinToString(",") { String.format(Locale.US, "%.4f", it.lon) }
-            val arr = JSONObject(Http.text("https://api.open-meteo.com/v1/elevation?latitude=$lat&longitude=$lon", connectMs = 10000, readMs = 10000, what = "open-meteo elevation")).getJSONArray("elevation")
-            if (arr.length() != pts.size) null else DoubleArray(arr.length()) { arr.getDouble(it) }
-        }
-    } catch (e: Exception) { null }
+    /** Heights in metres at [pts] (from [samplePoints]) along a route, or null when they can't be had. [fetch] false: only what is already kept on the device. */
+    fun heights(pts: List<LL>, fetch: Boolean): DoubleArray? = Elevation.heights(pts, fetch)?.let { settle(it) }
+
+    /**
+     * Heights without the small ups and downs of the elevation data (a bridge, a tree, a rounding step): a height only changes once it has
+     * moved [minM] metres from the last one counted, the way [EvLearner] counts the car's own climbs. Real climbs and descents stay whole.
+     */
+    fun settle(h: DoubleArray, minM: Double = 3.0): DoubleArray {
+        val out = DoubleArray(h.size)
+        var last = 0.0
+        for (i in h.indices) { if (i == 0 || kotlin.math.abs(h[i] - last) >= minM) last = h[i]; out[i] = last }
+        return out
+    }
 
     // ---- learning from your own drives ----
 

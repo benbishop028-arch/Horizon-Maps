@@ -131,7 +131,7 @@ class EvModelTest {
 
     @Test fun aLongSegmentIsSharedOverTheStretchesItCrosses() {
         val len = 99_000.0
-        val heights = DoubleArray(100) { 300.0 - it * 3.0 }       // a steady descent of 297 m
+        val heights = DoubleArray(EvModel.STEPS + 1) { 300.0 - it * 297.0 / EvModel.STEPS }       // a steady descent of 297 m
         val sparse = EvModel.plan(doubleArrayOf(0.0, len), DoubleArray(0), len, 99_000.0 / 25.0, heights, null, start)
         val dense = EvModel.plan(DoubleArray(100) { it * 1000.0 }, DoubleArray(0), len, 99_000.0 / 25.0, heights, null, start)
         assertEquals(dense.last(), sparse.last(), 1e-6)
@@ -150,5 +150,14 @@ class EvModelTest {
         assertEquals(2, l.pieces)
         assertEquals(20.0, l.km50, 1e-9); assertEquals(50.0, l.km90, 1e-9); assertEquals(5.0, l.km130, 1e-9)
         assertEquals(75.0, l.km, 1e-9)
+    }
+
+    @Test fun settleKeepsRealClimbsAndDropsSmallWobbles() {
+        // a 1 m wobble on the flat is dropped; a steady 30 m climb in 0.3 m steps stays (about 30 m, the last <3 m may be lost)
+        val flat = EvModel.settle(doubleArrayOf(100.0, 100.8, 99.5, 100.4, 100.0))
+        assertEquals(0.0, flat.max() - flat.min(), 1e-9)
+        val climb = EvModel.settle(DoubleArray(101) { 100.0 + it * 0.3 })
+        assertEquals(30.0, climb.last() - climb.first(), 3.0)
+        assertEquals(climb.size, 101)
     }
 }

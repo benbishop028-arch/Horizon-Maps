@@ -81,7 +81,7 @@ Not chosen: phone and head unit in sync, best time to leave, mileage report.
 - [ ] Fuel prices in Portugal: check that the government's price service (DGEG) may be used in a paid app. One source says its prices can't be reused commercially
 - [ ] The rain radar goes from the Play version by itself once Plus is switched on (`Weather.radar`). A replacement: EUMETNET's OPERA radar (Europe, CC BY 4.0) may do; how to get
       access isn't clear yet. Rain on the map comes from the weather, so it isn't affected.
-- [ ] Hill heights for electric cars need another source too.
+- [x] Hill heights for electric cars come from free elevation tiles on Amazon Open Data instead (notz, #715).
 - [ ] The privacy policy on hold should also say that the Play version sends your rough position to our server for the weather, and it isn't kept.
 - [ ] Open-Meteo's and RainViewer's own pages couldn't be opened from here, only search results quoting them: read them in full first.
 

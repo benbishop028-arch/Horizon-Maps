@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Electric cars, better hills: the battery estimate now uses detailed height maps instead of 100 spot checks, and keeps them on your device so a route you've seen online has its hills offline too (thanks to notz, #715)
+
 ### Fixed
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)
 - An old trip coming back: a place you had sent to Horizon Nav from another app could show up again as a new route when you reopened it from the recent apps list. It's now used only once (thanks to ALF32004, #724)
