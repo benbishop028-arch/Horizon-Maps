@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1465 — 26 Dec 2026
+
 ### New
 - Dutch Caribbean download: Aruba, Bonaire, Curaçao, Sint Maarten, Saba and Statia now have a small offline area of their own, so you no longer need all of Central America
 - One-way arrows: zoom in close and one-way streets show which way the traffic goes (thanks to desko1973, #716)
