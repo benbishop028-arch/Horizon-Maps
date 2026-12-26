@@ -1246,17 +1246,29 @@ object MapLibreEngine {
                         if (ms > 0L) { if (!DeviceClass.quick()) { sweepUntil = android.os.SystemClock.uptimeMillis() + ms + 400L; try { view.setMaximumFps(30) } catch (e: Throwable) { } } }
                         else if (sweepUntil != 0L) { sweepUntil = 0L; try { view.setMaximumFps(120) } catch (e: Throwable) { } }
                     }
-                    // rain or snow: drawn by the 3D layer; while it falls the map is redrawn about 25 times a second (20 on a slower device)
-                    val wxTick = object : Runnable {
+                    // rain or snow: drawn by the 3D layer; while it falls the map is redrawn all the time: about 60 times a second on a fast
+                    // phone, 30 on another good one and 20 on a slower device
+                    val gap = if (DeviceClass.quick()) 15L else if (DeviceClass.strong()) 31L else 50L
+                    val wxTick = object : Runnable, android.view.Choreographer.FrameCallback {
+                        private var on = false; private var last = 0L
+                        fun wake() { if (!on && overlay.weatherOn) { on = true; next() } }
+                        // (in step with the screen where it is quick enough, so the drops move evenly)
+                        private fun next() { if (gap < 50L) android.view.Choreographer.getInstance().postFrameCallback(this) else main.postDelayed(this, gap) }
+                        override fun doFrame(t: Long) { if (t / 1_000_000L - last >= gap - 3L) { last = t / 1_000_000L; run() } else next() }
                         override fun run() {
-                            if (!overlay.weatherOn || !view.isAttachedToWindow || !view.isShown) return
-                            map.triggerRepaint(); main.postDelayed(this, if (DeviceClass.strong()) 40L else 50L)
+                            // (out of sight, it stops. Any picture the map draws starts it again: it used to stay stopped, and the rain then only
+                            // moved when something else moved the map)
+                            if (!overlay.weatherOn || !view.isAttachedToWindow || !view.isShown) { on = false; return }
+                            map.triggerRepaint(); next()
                         }
                     }
+                    view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
+                        override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { wxTick.wake() }
+                    })
                     // (the route you follow: the 3D buildings right beside it are drawn see-through, so it shows through them)
                     nl.onRoute = { pts -> overlay.seeRoute = pts; map.triggerRepaint() }
                     nl.onRouteWide = { w -> overlay.routeWide = w }
-                    nl.onWeather = { code -> overlay.setWeather(code); main.removeCallbacks(wxTick); if (overlay.weatherOn) main.post(wxTick) }
+                    nl.onWeather = { code -> overlay.setWeather(code); wxTick.wake(); if (!overlay.weatherOn) map.triggerRepaint() }
                     // a finger on the map (drag, pinch, twist, tilt) stops the follow camera, as on the Mapbox map; once it lets go, the
                     // Mapbox map is moved to the same place, so the app's next move (the zoom buttons, back to you) starts from there
                     var byHand = false
