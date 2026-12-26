@@ -110,6 +110,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 
 - **Live weather**: checks the weather where you are every 10 minutes. Everything below needs it.
 - **Rain on the map**, **Snow on the map**: heavier in a downpour or storm.
+- **Glassy raindrops**: each drop bends the map behind it, like real water. It starts on for fast phones and off for head units and slower phones, where it could make the map jerky. You can switch it either way.
 - **Fog and mist on the map**: a pale wash and a thick haze in fog or mist. Off shows them as a plain overcast day.
 - **Haze towards the horizon**: the sky matches the weather (grey when overcast, thicker in rain).
 - **Weather advice**: a quiet note in heavy rain, snow, fog or ice when you're near the limit.

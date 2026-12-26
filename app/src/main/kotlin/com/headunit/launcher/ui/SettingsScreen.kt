@@ -562,6 +562,7 @@ private fun WeatherSection(prefs: Prefs) {
         SToggle(prefs, L.t("Live weather"), PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong(), L.t("Checks the weather where you are every 10 minutes, for everything below"))
         if (live) {
             SToggle(prefs, L.t("Rain on the map"), PreferenceKeys.WX_RAIN, true, L.t("Rain falling on the map, heavier in a downpour or storm"))
+            if (prefs.b(PreferenceKeys.WX_RAIN, true)) SToggle(prefs, L.t("Glassy raindrops"), PreferenceKeys.GLASS_RAIN, com.headunit.launcher.DeviceClass.quick(), L.t("Each drop bends the map behind it, like real water. More work to draw: turn it off if the map gets jerky in the rain"))
             SToggle(prefs, L.t("Snow on the map"), PreferenceKeys.WX_SNOW, true, L.t("Snow falling on the map"))
             SToggle(prefs, L.t("Fog and mist on the map"), PreferenceKeys.WX_FOG, true, L.t("A pale wash over the map and a thick haze in fog or mist. Off shows those as a plain overcast day"))
             SToggle(prefs, L.t("Haze towards the horizon"), PreferenceKeys.SKYWEATHER, true, L.t("The sky to match the weather: grey when overcast, thicker in rain"))

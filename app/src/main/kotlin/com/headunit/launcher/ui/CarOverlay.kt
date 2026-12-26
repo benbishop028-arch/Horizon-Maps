@@ -255,6 +255,8 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     OnChange(b3d, satOn) { map.setView(satOn, b3d) }
     val treesOn = prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong())
     OnChange(treesOn) { map.treesEnabled(treesOn) }
+    val glassRain = prefs.b(PreferenceKeys.GLASS_RAIN, com.headunit.launcher.DeviceClass.quick())
+    OnChange(glassRain) { com.headunit.launcher.LandmarkLayer.glassRain = glassRain }
     val seasonal = prefs.b(PreferenceKeys.SEASONAL, true)
     OnChange(seasonal) { com.headunit.launcher.Season.on = seasonal }
     val signalsOn = prefs.b(PreferenceKeys.SIGNALS, true)

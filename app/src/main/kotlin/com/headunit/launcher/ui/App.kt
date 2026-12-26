@@ -286,6 +286,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(lampGap) { delay(1200); map.applyLampGap(lampGap) }
     val treesOn = prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong())
     LaunchedEffect(treesOn) { map.treesEnabled(treesOn) }
+    val glassRain = prefs.b(PreferenceKeys.GLASS_RAIN, com.headunit.launcher.DeviceClass.quick())
+    LaunchedEffect(glassRain) { com.headunit.launcher.LandmarkLayer.glassRain = glassRain }
     val seasonal = prefs.b(PreferenceKeys.SEASONAL, true)
     LaunchedEffect(seasonal) { com.headunit.launcher.Season.on = seasonal; com.headunit.launcher.MapLibreEngine.seasonChanged() }
     val softBuildings = prefs.b(PreferenceKeys.SOFT_BUILDINGS, com.headunit.launcher.DeviceClass.strong())

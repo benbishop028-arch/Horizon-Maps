@@ -43,6 +43,7 @@ internal object PreferenceKeys {
     const val RAIN_EFFECTS = "rainfx"
     /** Settings > Weather: which kinds of weather are shown on the map (with live weather on). */
     const val WX_RAIN = "wxrain"
+    const val GLASS_RAIN = "glassrain"
     const val WX_SNOW = "wxsnow"
     const val WX_FOG = "wxfog"
     const val MAP_FPS = "mapfps"
