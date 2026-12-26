@@ -53,6 +53,12 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" android:host="www.google.com" android:pathPrefix="/maps" />
         </intent>
+        <!-- whether there is a web browser (for "Fix map") -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
         <!-- Android Auto, for the shortcuts to its settings -->
         <package android:name="com.google.android.projection.gearhead" />
     </queries>

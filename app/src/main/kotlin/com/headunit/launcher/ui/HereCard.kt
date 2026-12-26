@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Storefront
@@ -91,6 +92,8 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
     val accent = if (kindIcon != null) c.accent else landColour(h.landClass, h.roadClass)
     val moving = (engine.fix?.speed ?: 0.0) > 3.0
     val driving = engine.route != null && engine.dest != null
+    var fixing by remember(h.place.pos) { mutableStateOf(false) }
+    val canFix = remember { hasBrowser(ctx) }
     Column(
         // (docked where Add a stop's list goes: the full width given, solid like that list, and full height down the side)
         (if (docked) Modifier.fillMaxWidth() else Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp))
@@ -202,7 +205,10 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     try { ctx.startActivity(android.content.Intent.createChooser(i, L.t("Share")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                 }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
+                // (not on a head unit with no web browser, where it couldn't open)
+                if (!moving && !engine.isCar && canFix) RoundAction(Icons.Rounded.Edit, L.t("Fix map"), c.text) { fixing = true }
             }
+            if (fixing && !moving) FixMapDialog(engine, h.place.pos) { fixing = false }
             naming?.let { cur ->
                 fun keep() {
                     engine.places.favourites().firstOrNull { Geo.dist(it.pos, h.place.pos) < 60.0 }?.let { engine.places.renameFavourite(it, cur) }

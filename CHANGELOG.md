@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 - Dutch Caribbean download: Aruba, Bonaire, Curaçao, Sint Maarten, Saba and Statia now have a small offline area of their own, so you no longer need all of Central America
+- Fix map: spotted a mistake on the map? Tap the place, then "Fix map" to tell the people who make it (thanks to desko1973, #716)
 
 ### Improved
 - Rain on the map looks more like rain: bigger drops that start close to you and shrink as they fall into the map. On fast phones each drop also gently bends the map behind it, like real water. Head units and slower phones can turn that on too, in Settings › Weather › Glassy raindrops
