@@ -233,9 +233,14 @@ object MapLibreEngine {
                     org.maplibre.android.style.sources.TileSet("2.2.0", HILLS_URL).also { it.encoding = "terrarium"; it.setMaxZoom(11f) }, 256))
                 // (soft, over the ground and parks but under the water, so lakes and the sea stay flat, in darker shades at night. Zoom 11 at
                 // most, about 49 m a pixel, is plenty for shading and far fewer pictures to fetch; not drawn right up close)
+                // (soft on gentle hills, clear on mountains, and stronger the closer in. The colours go in as lists: the map turns a
+                // colour expression down here, and shaded in plain black instead)
                 val l = org.maplibre.android.style.layers.HillshadeLayer("hills", "hills-dem").withProperties(
-                    PropertyFactory.hillshadeExaggeration(if (night) 0.35f else 0.45f), PropertyFactory.hillshadeShadowColor(Expression.color(android.graphics.Color.parseColor(if (night) "#05070F" else "#3A4A5C"))),
-                    PropertyFactory.hillshadeHighlightColor(Expression.color(android.graphics.Color.parseColor(if (night) "#2A3354" else "#FFFFFF"))), PropertyFactory.hillshadeAccentColor(if (night) "#0B1020" else "#5A6B7A"))
+                    PropertyFactory.hillshadeMethod(org.maplibre.android.style.layers.Property.HILLSHADE_METHOD_IGOR),
+                    PropertyFactory.hillshadeExaggeration(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                        Expression.stop(6, 0.25f), Expression.stop(9, 0.4f), Expression.stop(11, 0.62f), Expression.stop(13, 0.72f))),
+                    PropertyFactory.hillshadeShadowColor(arrayOf(if (night) "#070A16" else "#5E6E82")),
+                    PropertyFactory.hillshadeHighlightColor(arrayOf(if (night) "#55628C" else "#FFFFFF")))
                 l.maxZoom = 17f
                 // (satellite has no footpaths or buildings: its first roads instead, or the shading covered the route and the names)
                 val below = listOf("water-edge-soft", "water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
