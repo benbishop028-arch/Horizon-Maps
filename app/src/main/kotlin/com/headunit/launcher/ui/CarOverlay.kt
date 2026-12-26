@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -546,7 +547,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val slimHold = remember { booleanArrayOf(false) }
         val slimNow by remember { derivedStateOf {
             engine.turn?.let { t -> slimHold[0] = if (t.dist > 2100.0) true else if (t.dist < 1900.0) false else slimHold[0] }
-            slimHold[0]
+            // (off unless chosen: the card shrinking to one line was hard to read from the driver's seat, fahadfadi #743)
+            slimHold[0] && !engine.prefs.b(PreferenceKeys.CAR_TURN_FULL_FAR, true)
         } }
         // Speed position (Settings > Android Auto, and the car's own settings). Every place is anchored to a card or a corner:
         // floating half-way up the right-hand side, beside Android Auto's zoom buttons, it looked lost and sat in from the edge.
@@ -1154,32 +1156,39 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
         // any other buttons picked for the card in a row under them
         if (dock) {
             val sz = 50.dp * (when (engine.prefs.s(PreferenceKeys.CAR_TRIP_BTN_SIZE, "normal")) { "large" -> 1.25f; "xl" -> 1.5f; else -> 1f }) * carButtonScale(engine)
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = if (barShown) 5.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.weight(1f).clipToBounds().carTap("trip-figs") { actions.stops() }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the other buttons go beside End while they fit, and only then in a row of their own under it (just Search on its own line made
+            // the card a third taller, fahadfadi #743). The room is worked out from the figures' own width, which doesn't depend on the buttons
+            val rest = on - "stop" - "end"
+            var topW by remember { mutableStateOf(0) }; var figsW by remember { mutableStateOf(0) }; var endW by remember { mutableStateOf(0) }
+            val inTop = rest.isNotEmpty() && topW > 0 && figsW > 0 && with(dens) {
+                topW - 30.dp.toPx() - figsW - (if ("end" in on) endW + 8.dp.toPx() else 0f) - (rest.size + (if ("stop" in on) 1 else 0)) * (sz + 8.dp).toPx() >= 0f }
+            val restButtons: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { s2 ->
+                if ("overview" in rest) small(androidx.compose.material.icons.Icons.Rounded.ZoomOutMap, "overview", { engine.overview() }, s2)
+                if ("routes" in rest) small(androidx.compose.material.icons.Icons.Rounded.AltRoute, "altroutes", { engine.findAlternatives() }, s2)
+                if ("sound" in rest) sound(s2)
+                if ("search" in rest) small(androidx.compose.material.icons.Icons.Rounded.Search, "tripsearch", { actions.search() }, s2)
+                if ("report" in rest) small(androidx.compose.material.icons.Icons.Rounded.Campaign, "tripreport", { if (carDrivingOnly) actions.report() else CarReportCard.open = !CarReportCard.open }, s2)
+            }
+            Row(Modifier.fillMaxWidth().onSizeChanged { if (it.width != topW) topW = it.width }.padding(start = 18.dp, end = 12.dp, top = if (barShown) 5.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.weight(1f).clipToBounds().carTap("trip-figs") { actions.stops() }.wrapContentWidth(Alignment.Start, unbounded = true).onSizeChanged { if (it.width != figsW) figsW = it.width }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     DockFigures(e.arrive, Geo.fmtDur(e.secs), Geo.fmtDist(e.dist, engine.imperial), e.delayMin, e.noLive)
                     engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival"), if (p < 10) Bad else if (p < 20) Warn else Good) }
                 }
                 if ("stop" in on) Box(Modifier.size(sz).clip(carShape(sz)).background(c.tile).carTap("tripstop") { actions.stops() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(sz * 0.52f))
                 }
+                if (inTop) restButtons(sz)
                 if ("end" in on) {
                     val word = L.t("End")
-                    Box(Modifier.height(sz).widthIn(min = sz).clip(carShape(sz)).background(DockRed).carTap("end") { engine.endRoute() }.padding(horizontal = if (word.length > 7) 0.dp else 14.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.onSizeChanged { if (it.width != endW) endW = it.width }.height(sz).widthIn(min = sz).clip(carShape(sz)).background(DockRed).carTap("end") { engine.endRoute() }.padding(horizontal = if (word.length > 7) 0.dp else 14.dp), contentAlignment = Alignment.Center) {
                         if (word.length > 7) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(sz * 0.48f))
                         else Text(word, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
-            val rest = on - "stop" - "end"
-            if (rest.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 9.dp)) {
+            if (rest.isNotEmpty() && !inTop) BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 9.dp)) {
                 val s2 = minOf(sz * 0.88f, (maxWidth - 8.dp * (rest.size - 1)) / rest.size)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    if ("overview" in rest) small(androidx.compose.material.icons.Icons.Rounded.ZoomOutMap, "overview", { engine.overview() }, s2)
-                    if ("routes" in rest) small(androidx.compose.material.icons.Icons.Rounded.AltRoute, "altroutes", { engine.findAlternatives() }, s2)
-                    if ("sound" in rest) sound(s2)
-                    if ("search" in rest) small(androidx.compose.material.icons.Icons.Rounded.Search, "tripsearch", { actions.search() }, s2)
-                    if ("report" in rest) small(androidx.compose.material.icons.Icons.Rounded.Campaign, "tripreport", { if (carDrivingOnly) actions.report() else CarReportCard.open = !CarReportCard.open }, s2)
-                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { restButtons(s2) }
             }
             if (!carDrivingOnly) LiveFuelLine(engine, Modifier.padding(start = 18.dp, end = 12.dp, top = 6.dp))
             androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))

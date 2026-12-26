@@ -339,6 +339,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Overall size on the car screen", "", "Sizes on the car screen", 14),
     SettingRef("Speedometer and speed-limit sign size", "", "Sizes on the car screen", 14),
     SettingRef("Speed-limit sign size", "The limit sign, the upcoming limit and the limit pop-up on the car screen", "Sizes on the car screen", 14),
+    SettingRef("Full turn card when the turn is far off", "Off: one slim line while the turn is still far off, so more map shows", "Sizes on the car screen", 14),
     SettingRef("Advanced car-screen sizes", "", "Sizes on the car screen", 14),
     SettingRef("Car screen size", "Compact, Standard, Large or Extra large: quick choices for the overall size", "Sizes on the car screen", 14),
     SettingRef("Card size", "", "Sizes on the car screen", 14),

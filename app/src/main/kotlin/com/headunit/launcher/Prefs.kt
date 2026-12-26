@@ -72,6 +72,8 @@ internal object PreferenceKeys {
     /** The full turn card (distance and exit on top, road under it) however far off the turn is, not one slim line beyond about 2 km (desko1973 #574). */
     const val TURN_FULL_FAR = "turnfullfar"
     const val TURN_WIDTH = "turnwidth"
+    /** The same on Android Auto, where it's on unless turned off (fahadfadi #743). */
+    const val CAR_TURN_FULL_FAR = "carturnfullfar"
     const val CAR_TURN_ARROW = "carturnarrow"
     const val CAR_TURN_HEIGHT = "carturnheight"
     const val CAR_TURN_WIDTH = "carturnwidth"

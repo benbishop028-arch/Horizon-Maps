@@ -401,6 +401,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 **Sizes on the car screen**
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the overall size.
 - **Overall size on the car screen**, **Speedometer and speed-limit sign size** and **Speed-limit sign size**.
+- **Full turn card when the turn is far off** (on): the turn card stays the same size; off shows one slim line while the turn is still far off.
 - **Advanced car-screen sizes**: **Card size**, **Turn arrow size**, **Turn card width**, **Turn card height**, **Button size**, **Bar height** (the search bar), **Text size**, **Navigation arrow size** and **Road name size**.
 
 ## Performance
