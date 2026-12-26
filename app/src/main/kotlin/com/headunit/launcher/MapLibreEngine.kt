@@ -800,10 +800,10 @@ object MapLibreEngine {
                 if (far is String) pt.put("line-color", JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom"))
                     .put(14.8).put(far).put(15.6).put(LaneShapes.surface(dark)))
             }
-            // fewer labels, as Mapbox's 3D view has: street names only close in, spaced out; district names only from further out
+            // fewer labels, as Mapbox's 3D view has: street names from town zoom in, spaced out (#733); district names only from further out
             when (l.optString("id")) {
                 // street names in spaced capitals, as on the Mapbox map
-                "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
+                "road-label" -> { l.put("minzoom", 14.3); l.getJSONObject("layout").put("symbol-spacing", 300).put("text-padding", 8).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
                 // (petrol stations and chargers from zoom 13, the rest closer in, the most useful first: see MapExtras.poiFilter)
                 "poi-r1" -> { for (x in MapExtras.poiLayers(l, dark)) out.put(x); continue }
@@ -862,8 +862,10 @@ object MapLibreEngine {
         val edged = if (satellite) out else shoreline(out, dark)
         if (dark && !satellite) farOut(edged)
         // road number badges, just over the street names
-        val withBadges = JSONArray()
-        for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
+        val withBadges = JSONArray(); var names: JSONObject? = null
+        for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") { names = l; withBadges.put(MapExtras.shieldLayer("omt")) } }
+        // (last, so the road you're following gets its name before the shops along it take the room)
+        names?.let { withBadges.put(MapExtras.routeNameLayer(it)) }
         j.put("layers", withBadges)
         if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, if (trafficKey == HorizonTraffic.MARK) MapExtras.horizonSource() else MapExtras.trafficSource(trafficKey))
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)

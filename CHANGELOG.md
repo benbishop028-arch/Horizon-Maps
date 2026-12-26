@@ -40,6 +40,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto: when you drag the map, your car and its road name now stay at your real position instead of moving along with your finger (thanks to CroniX-Business, #742)
 - Android Auto: with the lanes set to Close-up picture, they no longer show twice. They're now only on the turn card (thanks to desko1973, #732)
 - Routes from a downloaded map: when the map's roads stop before your destination, just over a border say, it no longer says you've arrived there. It plans the rest of the route as soon as it can (thanks to toas-koas, #731)
+- Street names and road numbers: road numbers were left off most roads, and street names only showed close in. Both now show much more, and the name of the road you're following is back, beside the route line instead of on it (thanks to desko1973, #733)
 
 ## 1.0.1445 — 26 Dec 2026
 

@@ -458,7 +458,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private fun pushUnknown() {
         try { src("nav-unknown")?.setGeoJson(unknownJson?.takeIf { route.size >= 2 } ?: HorizonTraffic.NONE) } catch (e: Throwable) { }
     }
-    // ---- the road names along the route are left off the map (they sat on top of the route line and hid it) ----
+    // ---- the road names along the route go beside the line (they sat on top of it and hid it) ----
     private var routeNames: Set<String> = emptySet()
     override fun routeNames(names: Set<String>) {
         if (elsewhere { routeNames(names) }) return
@@ -469,13 +469,16 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         val l = st?.getLayer("road-label") as? SymbolLayer ?: return
         try {
             val has = org.json.JSONArray().put("has").put("name")
+            var beside = org.json.JSONArray().put("==").put(org.json.JSONArray().put("get").put("name")).put(MapExtras.NO_NAME)
             val f = if (routeNames.isEmpty()) has else {
                 val name = org.json.JSONArray("[\"coalesce\",[\"get\",\"name:en\"],[\"get\",\"name:latin\"],[\"get\",\"name\"]]")
                 val list = org.json.JSONArray(); for (n in routeNames) list.put(n)
                 // (shown unless the name is one of the route's)
+                beside = org.json.JSONArray().put("all").put(has).put(org.json.JSONArray().put("match").put(name).put(list).put(true).put(false))
                 org.json.JSONArray().put("all").put(has).put(org.json.JSONArray().put("match").put(name).put(list).put(false).put(true))
             }
             l.setFilter(Expression.raw(f.toString()))
+            (st?.getLayer(MapExtras.ROUTE_NAMES) as? SymbolLayer)?.setFilter(Expression.raw(beside.toString()))
         } catch (e: Throwable) { }
     }
 
