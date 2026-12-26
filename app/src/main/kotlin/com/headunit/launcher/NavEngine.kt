@@ -983,9 +983,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     fun shutdown() {
+        // (first: the glide runs on the screen's own refresh, not in the scope cancelled below, so it has to be told, #734)
+        closed = true
         RouteSync.unregister(this)
         stopLocation(); simJob?.cancel(); tts?.shutdown(); try { clearVia() } catch (e: Exception) { }
-        // everything this engine had running (its timers, lookups and the map glide) stops with it: the car screen makes a new
+        // everything this engine had running (its timers and lookups) stops with it: the car screen makes a new
         // engine each time the phone is plugged in, and the old one must not keep going in the background
         try { scope.coroutineContext[Job]?.cancel() } catch (e: Exception) { }
         try { toneGen?.release() } catch (e: Exception) { }; toneGen = null
@@ -5516,6 +5518,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         ((cur + angDiff(tgt, cur) * (1.0 - Math.exp(-dt / tau))) % 360.0 + 360.0) % 360.0
 
     private var glideRunning = false
+    /** This engine has been shut down (Android Auto unplugged): its glide ends, and isn't started again. */
+    @Volatile private var closed = false
     /** The app is on screen (set by the activity): in the background the per-frame work drops right down. */
     @Volatile var appVisible = true
         set(v) { field = v; if (!isCar) BgLog.foreground = v; syncCompass() }
@@ -5527,7 +5531,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Runs the glide once per screen refresh (vsync), so the arrow and camera advance in step with what is actually drawn. */
     private fun ensureGlide() {
-        if (glideRunning) return
+        if (closed || glideRunning) return
         glideRunning = true
         gLastNs = 0L
         val ch = android.view.Choreographer.getInstance()
@@ -5536,7 +5540,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             override fun doFrame(frameTimeNanos: Long) {
                 // another app in front and no route to follow: nothing to move, so the loop stops instead of waking the phone at
                 // every screen refresh while you use other apps (battery). The next GPS fix starts it again
-                if (!appVisible && !isCar && route == null && simMode == 0) { glideRunning = false; return }
+                if (closed || (!appVisible && !isCar && route == null && simMode == 0)) { glideRunning = false; return }
                 val before = PerfStats.ticks
                 val t0 = System.nanoTime()
                 try { glideTick(frameTimeNanos) } catch (e: Exception) { android.util.Log.w("NavEngine", "glide failed", e) }
