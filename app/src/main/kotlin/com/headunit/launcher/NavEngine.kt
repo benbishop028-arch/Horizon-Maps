@@ -3743,7 +3743,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (plan != planGen) return@launch
                 val rsAll = if (mineRs.isEmpty()) rs else mineRs + rs.take(if (mineRs.size >= 2) 1 else 2)
                 rs = rsAll
-                shortRoute = usedOffline && OfflineRouter.endsShort
+                shortRoute = usedOffline && OfflineRouter.endsShort; shortTries = 0; shortStopAt = 0L
                 if (shortRoute) toast(L.t("Your downloaded map ends before {0}: the route goes to the edge of it for now, and the rest is planned as soon as there's signal", to.name), 8000)
                 // (with no key and a connection every route is planned on the device, so there's nothing to warn about: only with no signal, or
                 // when the online routes should have answered and didn't)
@@ -4093,13 +4093,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     @Volatile private var shortRoute = false
     private var shortRetryAt = 0L
+    /** Times the rest was planned and it still ended short, so it asks less and less often. */
+    private var shortTries = 0
+    private var shortStopAt = 0L
 
     /** With a route that stops short: once there's signal (checked every 30 seconds at most), plan the whole route again. */
     private fun completeShortRoute() {
         if (!shortRoute || route == null || previewing || rerouting) return
         val now = System.currentTimeMillis()
-        if (now - shortRetryAt < 30_000L || !hasOnline || !online()) return
-        shortRetryAt = now
+        if (now - shortRetryAt < OfflineRouteCoveragePolicy.retryMs(shortTries) || !hasOnline || !online()) return
+        shortRetryAt = now; shortTries++
         reroute()
     }
 
@@ -4235,7 +4238,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (which kind of place only: the report never carries places)
             when { places.slot("home")?.let { Geo.dist(it.pos, d.pos) < 60.0 } == true -> "home"; places.slot("work")?.let { Geo.dist(it.pos, d.pos) < 60.0 } == true -> "work"; else -> "other" } }.orEmpty(), arrivedWhy); arrivedWhy = "" } catch (e: Throwable) { }
         stopTrackDrive()
-        shortRoute = false
+        shortRoute = false; shortTries = 0; shortStopAt = 0L
         demoNext = false
         // (only a trip under way: cancelling a route choice leaves the other screen's trip alone)
         if (route != null && !previewing && simMode == 0) try { TripShare.stop(prefs, closeToEnd()) } catch (e: Exception) { }
@@ -8331,11 +8334,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // a route that stops short of the destination (the downloaded map ran out): at its end, plan on from here instead
         if (shortRoute && rem < 200) {
             val f = fix
-            if (f != null && Geo.dist(f.pos, dest?.pos ?: f.pos) > 1000.0) {
-                // (every 30 seconds at most: with still no signal it would only find the same short route again)
+            val away = if (f != null) Geo.dist(f.pos, dest?.pos ?: f.pos) else 0.0
+            if (f != null && away > OfflineRouteCoveragePolicy.SHORT_M) {
+                // (every 30 seconds at most, then less often: with still no signal it would only find the same short route again)
                 val now = System.currentTimeMillis()
-                if (rem < 25 && now - shortRetryAt > 30_000L) { shortRetryAt = now; reroute() }
-                return
+                // (a beach or a hut a walk from the last road: parked at the end for a minute is an arrival all the same)
+                if (rem >= 25 || f.speed > 1.5 || away > 1500.0) shortStopAt = 0L else if (shortStopAt == 0L) shortStopAt = now
+                if (shortStopAt == 0L || now - shortStopAt < 60_000L) {
+                    if (rem < 25 && now - shortRetryAt > OfflineRouteCoveragePolicy.retryMs(shortTries)) { shortRetryAt = now; shortTries++; reroute() }
+                    return
+                }
             }
         }
         // arrived: at the end of the route and really there (not just level with the end of the route on another road)

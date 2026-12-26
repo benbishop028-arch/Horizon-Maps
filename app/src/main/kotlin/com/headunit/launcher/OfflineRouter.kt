@@ -889,7 +889,7 @@ object OfflineRouter {
         val r = rs.firstOrNull() ?: return rs
         // A route can be deliberately stopped at the edge of downloaded coverage, or discovered to end
         // well short of the destination. In either case it must not announce arrival.
-        if (r.pts.isNotEmpty() && Geo.dist(r.pts.last(), to) > 1500.0) endsShort = true
+        if (r.pts.isNotEmpty() && Geo.dist(r.pts.last(), to) > OfflineRouteCoveragePolicy.SHORT_M) endsShort = true
         if (endsShort) {
             val steps = r.steps.filterNot { it.maneuver.startsWith("ARRIVE") }
             return listOf(Route(r.pts, r.cum, steps, r.len, r.time, r.delay, r.lanes, r.sev))
