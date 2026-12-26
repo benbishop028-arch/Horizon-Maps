@@ -89,7 +89,7 @@ Nothing below is started.
 
 ## Part 3. Driver speeds (alongside 1b)
 
-Buses miss quiet roads, nights and Sundays. Drivers fill those gaps.
+Buses miss quiet roads, nights and Sundays. Drivers fill those gaps. The full design, and the wording to approve, are in [DRIVER_SPEEDS.md](DRIVER_SPEEDS.md).
 
 **What the driver agrees to**
 - Google Play version only. Off unless switched on, asked for on its own, and never a condition of subscribing
@@ -116,7 +116,7 @@ the same code, so it counts once. On any other piece or day the code is differen
 **The minimum: 3 different drivers** (owner, 25 December 2026), with the published speed rounded to 5 mph. It is on the low side, so the rounding,
 the codes and leaving out trip ends all have to be in place first.
 - Live: 3 in the last 15 minutes. Until many people use it, this will rarely happen, and that is the price of being safe
-- Usual: 3 over at least 3 different days. This will be useful much sooner
+- Usual: 3 on the same day, on at least 3 different days. (Three days alone isn't enough: the codes change daily, so one person's drive to work would count as three)
 - Below that nothing is published, not even that somebody was there
 
 **Before it is switched on for anyone**
