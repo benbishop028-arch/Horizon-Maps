@@ -99,6 +99,13 @@ object LaneLines {
         return LaneShapes.turnsAt(ways, lat, lon, heading)
     }
 
+    /** The lanes for a slip road just ahead, worked out from the roads' lane counts (see [LaneShapes.exitLanesAt]). Not for the main thread. */
+    internal fun exitLanesAt(lat: Double, lon: Double, heading: Double, shared: Boolean): LaneShapes.ExitLanes? {
+        val s = sq(lat, lon)
+        val ways = synchronized(squares) { squares[name(s[0], s[1])] } ?: return null
+        return LaneShapes.exitLanesAt(ways, lat, lon, heading, shared)
+    }
+
     private fun round(ctx: Context, lat: Double, lon: Double, dir: Int, onReady: (String) -> Unit) {
         val s = sq(lat, lon)
         // the middle square first, then the eight round it, then (tilted) two rows of three further on the way the map faces

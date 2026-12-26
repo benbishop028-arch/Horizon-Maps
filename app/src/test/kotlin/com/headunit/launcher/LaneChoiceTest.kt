@@ -44,6 +44,40 @@ class LaneChoiceTest {
         assertEquals("Use the right two lanes", Geo.laneAdvice(LaneChoice.fromPainted(t, "KEEP_RIGHT", 500.0)!!, "KEEP_RIGHT"))
     }
 
+    /** A motorway going north that splits at 50.902: [n] lanes before, [m] after, [k] on the slip road, off to the [right] or left. */
+    private fun split(n: Int?, m: Int?, k: Int?, right: Boolean) = listOf(
+        LaneShapes.Way(1, "motorway", n, true, doubleArrayOf(-1.4, 50.9, -1.4, 50.9018)),
+        LaneShapes.Way(2, "motorway", n, true, doubleArrayOf(-1.4, 50.9018, -1.4, 50.902)),      // (a short piece on the way)
+        LaneShapes.Way(3, "motorway", m, true, doubleArrayOf(-1.4, 50.902, -1.4, 50.904)),
+        LaneShapes.Way(4, "motorway_link", k, true, doubleArrayOf(-1.4, 50.902, if (right) -1.3995 else -1.4005, 50.904)))
+    private fun use(ways: List<LaneShapes.Way>, man: String, shared: Boolean = false, lat: Double = 50.9017) =
+        LaneShapes.exitLanesAt(ways, lat, -1.4, 1.0, shared)?.let { LaneChoice.fromCounts(it, man, 500.0) }?.lanes?.map { it.follow != null }
+
+    @Test fun exitLanesComeFromTheLaneCounts() {
+        assertEquals(listOf(true, false, false), use(split(3, 2, 1, false), "MOTORWAY_EXIT_LEFT"))
+        assertEquals(listOf(false, false, false, true), use(split(4, 3, null, true), "KEEP_RIGHT"))
+        assertEquals(listOf(true, true, false), use(split(3, 2, 1, true), "KEEP_LEFT"))              // staying on
+        // (out of any lane that may leave: a slip road of two, or the same number of lanes after it)
+        assertEquals(listOf(true, false, false), use(split(3, 2, 2, true), "KEEP_LEFT"))
+        assertEquals(listOf(true, true, false), use(split(3, 3, 1, true), "KEEP_LEFT"))
+        assertEquals(listOf(true, true, false, false, false), use(split(5, 3, 2, false), "MOTORWAY_EXIT_LEFT"))
+        // the same number of lanes after it: the outside lane goes both ways
+        assertEquals(listOf(true, false, false), use(split(3, 3, 1, false), "MOTORWAY_EXIT_LEFT"))
+        // one lane leaves for a slip road of two: only that one is sure, except where the next one goes both ways
+        assertEquals(listOf(false, false, true), use(split(3, 2, 2, true), "MOTORWAY_EXIT_RIGHT"))
+        assertEquals(listOf(false, true, true), use(split(3, 2, 2, true), "MOTORWAY_EXIT_RIGHT", shared = true))
+    }
+
+    @Test fun noExitLanesWhenTheCountsAreNotClear() {
+        assertNull(use(split(null, 2, 1, false), "MOTORWAY_EXIT_LEFT"))
+        assertNull(use(split(3, null, 1, false), "MOTORWAY_EXIT_LEFT"))
+        assertNull(use(split(5, 2, 1, false), "MOTORWAY_EXIT_LEFT"))        // two lanes gone, a slip road of one
+        assertNull(use(split(2, 3, 1, false), "MOTORWAY_EXIT_LEFT"))        // more lanes after it
+        assertNull(use(split(3, 2, 1, true), "MOTORWAY_EXIT_LEFT"))         // it leaves on the other side
+        assertNull(use(split(3, 2, 1, false), "MOTORWAY_EXIT_LEFT", lat = 50.9005))   // not near enough
+        assertNull(LaneShapes.exitLanesAt(split(3, 2, 1, false), 50.9017, -1.4, 181.0, false))   // going the other way
+    }
+
     @Test fun arrowsAreReadTheWayYouDrive() {
         // a two-way road running north
         val w = LaneShapes.Way(1, "primary", 5, false, doubleArrayOf(-1.4, 50.9, -1.4, 50.902), turn = "left|through|through;right", turnB = "left|none")

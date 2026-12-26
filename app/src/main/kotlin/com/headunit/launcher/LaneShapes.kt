@@ -65,6 +65,63 @@ object LaneShapes {
     }
 
     /**
+     * A road's [n] lanes where a slip road leaves on the [right] (or left): from that side, [only] lanes just for it, then [both] that lead
+     * there and on, all within [unsure] lanes that may leave (the ones to keep out of when staying on).
+     */
+    class ExitLanes(val n: Int, val right: Boolean, val only: Int, val both: Int, val unsure: Int)
+
+    /**
+     * The lanes for a slip road leaving just after [lat], [lon], worked out from how many lanes each road has, for a motorway or main road
+     * whose arrows aren't mapped: three lanes that become two and a slip road, so the outside one leaves. Null when no slip road leaves
+     * within [reach] metres, or the counts don't add up. Where the slip road is wider than what the main road loses, the lane next to those
+     * may go both ways ([shared]: it does, as in North America), or the slip road may just widen after it has left ([ExitLanes.unsure]).
+     */
+    fun exitLanesAt(ways: List<Way>, lat: Double, lon: Double, heading: Double, shared: Boolean, reach: Double = 90.0): ExitLanes? {
+        val kx = 111_320.0 * Math.cos(Math.toRadians(lat)); val ky = 110_540.0
+        fun big(w: Way) = !w.point && w.oneway && !w.round && w.pts.size >= 4
+        // the road you are on
+        var on: Way? = null; var bestD = 12.0
+        for (w in ways) {
+            if (!big(w)) continue
+            val p = w.pts
+            var i = 0
+            while (i + 3 < p.size) {
+                val ax = (p[i] - lon) * kx; val ay = (p[i + 1] - lat) * ky
+                val bx = (p[i + 2] - lon) * kx; val by = (p[i + 3] - lat) * ky
+                i += 2
+                if (Math.min(ax, bx) > bestD || Math.max(ax, bx) < -bestD || Math.min(ay, by) > bestD || Math.max(ay, by) < -bestD) continue
+                val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
+                if (l2 < 0.01) continue
+                val t = (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
+                val d = Math.hypot(ax + dx * t, ay + dy * t)
+                if (d < bestD && Math.abs((Math.toDegrees(Math.atan2(dx, dy)) - heading + 900.0) % 360.0 - 180.0) < 30.0) { bestD = d; on = w }
+            }
+        }
+        var w = on ?: return null
+        // on to where it splits (a road is often cut into short pieces on the way)
+        repeat(4) {
+            if (w.highway != "motorway" && w.highway != "trunk") return null
+            val p = w.pts; val ex = p[p.size - 2]; val ey = p[p.size - 1]
+            if (Math.hypot((ex - lon) * kx, (ey - lat) * ky) > reach) return null
+            val next = ways.filter { it.id != w.id && !it.point && it.pts.size >= 4 && it.pts[0] == ex && it.pts[1] == ey }.distinctBy { it.id }
+            if (next.size == 1 && big(next[0])) { w = next[0]; return@repeat }
+            if (next.size != 2 || !next.all { big(it) }) return null
+            val slip = next.singleOrNull { it.highway.endsWith("_link") } ?: return null
+            val main = next.first { it !== slip }
+            val n = w.lanes ?: return null; val m = main.lanes ?: return null; val k = slip.lanes ?: 1
+            if (n !in 2..8 || n < m || n - m > 2 || n > m + k || n < m + k - 1 && n != m) return null
+            fun way(q: DoubleArray): Double { val j = if (q.size > 4) 4 else 2; return Math.atan2((q[j] - q[0]) * kx, (q[j + 1] - q[1]) * ky) }
+            var turn = way(slip.pts) - way(main.pts)
+            while (turn > Math.PI) turn -= 2 * Math.PI
+            while (turn < -Math.PI) turn += 2 * Math.PI
+            if (Math.abs(turn) < 0.01 || Math.abs(turn) > 1.6) return null
+            val only = n - m
+            return ExitLanes(n, turn > 0, only, if (only == 0 || (shared && only == k - 1)) 1 else 0, maxOf(k, 1) - only)
+        }
+        return null
+    }
+
+    /**
      * The lanes drawn at [lat], [lon] on the road going the way [heading] points: every line across it, in metres from that place (+ right),
      * left to right, and the piece they are on. Null off the drawn roads. Where two overlap (a slip road leaving), the one whose middle is nearer.
      */

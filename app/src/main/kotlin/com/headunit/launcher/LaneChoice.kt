@@ -40,4 +40,27 @@ internal object LaneChoice {
         val out = turns.map { dirs -> Lane(dirs, dirs.firstOrNull { it.contains(want) && !it.endsWith("U_TURN") }) }
         return if (out.none { it.follow != null }) null else LaneSec(maxOf(0.0, turnOff - 120.0), turnOff, out)
     }
+
+    /**
+     * The lane list for a turn at [turnOff] where a slip road leaves, worked out from the roads' lane counts ([x]): the lanes that lead onto
+     * it, or for staying on the ones that surely do. Null when the turn goes to the side with no slip road.
+     */
+    fun fromCounts(x: LaneShapes.ExitLanes, maneuver: String, turnOff: Double): LaneSec? {
+        val m = maneuver.uppercase()
+        if (m.startsWith("ARRIVE") || m.startsWith("ROUNDABOUT") || m.contains("UTURN") || m.contains("U_TURN")) return null
+        val side = if (x.right) "RIGHT" else "LEFT"
+        val leaving = m.contains(side)
+        if (!leaving && !m.startsWith("KEEP") && !m.startsWith("BEAR") && m != "STRAIGHT") return null
+        val off = "SLIGHT_$side"
+        val lanes = List(x.n) { i ->
+            val k = if (x.right) x.n - 1 - i else i
+            when {
+                k < x.only -> Lane(listOf(off), if (leaving) off else null)
+                k < x.only + x.both -> Lane(listOf("STRAIGHT", off), if (leaving) off else null)
+                !leaving && k < x.only + x.unsure -> Lane(listOf("STRAIGHT", off), null)
+                else -> Lane(listOf("STRAIGHT"), if (leaving) null else "STRAIGHT")
+            }
+        }
+        return if (lanes.none { it.follow != null }) null else LaneSec(maxOf(0.0, turnOff - 120.0), turnOff, lanes)
+    }
 }
