@@ -6,11 +6,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Rain falling over the map, to look as it did on the Mapbox map. Our own drawing, from the settings Mapbox publishes for its rain (its
- * colour, slant and drop shape), the ones this app used with it, and a recording of its own example, measured drop by drop: every drop is
- * the same size, spread evenly through the air in front of you, so how close it is decides how big it looks and how fast it passes. Sizes go
- * by the height of the screen, as they would seen through a camera. A drop is a soft smudge with no edge and no shine: it bends the map
- * behind it and tints it the blue of water, most in the middle, with a long faint tail.
+ * Rain falling over the map: many thin, faint streaks, near and far. Every drop is the same size, spread evenly through the air in front of
+ * you, so how close it is decides how big it looks and how fast it passes (as in Mapbox's rain, which this began from; but the few, wide
+ * drops of its example looked like solid things on an upright phone, so ours are thinner, more, and quicker). Sizes go by the height of the
+ * screen. A streak has no edge: it bends the map behind it a little and tints it the blue of water, with a long faint tail, and the closer
+ * it is the more you see through it.
  *
  * Seeing the map through the drops needs a copy of the picture. A fast phone takes one each frame; other devices about ten a second, which
  * can't be told apart inside a falling drop and is far less work. The slowest devices get plain grey drops, with no copy at all.
@@ -121,14 +121,14 @@ internal class RainLook {
         GLES20.glUniform1f(uAsp, asp)
         GLES20.glUniform1f(uDown, Math.tan(t).toFloat() * 3f * Math.max(1f, asp))
         // (half screens a second for an ordinary drop, and its half width and half length in half screens; never thinner than the screen shows)
-        GLES20.glUniform1f(uFall, ((android.os.SystemClock.uptimeMillis() % 600_000L) / 1000.0 * (if (heavy) 1.65 else 1.05)).toFloat())
-        GLES20.glUniform2f(uSize, Math.max(0.0046f, 2.2f / H), 0.0240f)
+        GLES20.glUniform1f(uFall, ((android.os.SystemClock.uptimeMillis() % 600_000L) / 1000.0 * (if (heavy) 2.1 else 1.45)).toFloat())
+        GLES20.glUniform2f(uSize, Math.max(0.0027f, 1.7f / H), 0.0300f)
         // (the colour of water: a pale blue by day, a deep one at night. Mapbox's grey looked black over a green field, and a pale grey at night like snow)
         val k = ((night - 0.3f) / 0.3f).coerceIn(0f, 1f)
         fun mix(a: Float, b: Float) = a + (b - a) * k
         val o = if (heavy) 1.15f else 1f
-        GLES20.glUniform4f(uCol, mix(0.62f, 0.34f), mix(0.71f, 0.46f), mix(0.83f, 0.68f), o * mix(0.55f, 0.50f))
-        GLES20.glUniform1f(uEdge, mix(0.65f, 0.9f))
+        GLES20.glUniform4f(uCol, mix(0.62f, 0.34f), mix(0.71f, 0.46f), mix(0.83f, 0.68f), o * mix(0.36f, 0.32f))
+        GLES20.glUniform1f(uEdge, mix(0.40f, 0.50f))
         GLES20.glUniform4f(uVig, 0.27f * d, 0.03f + 0.24f * d, 0.08f + 0.19f * d, if (heavy) 0.24f else 0.14f)
         if (g) GLES20.glUniform1i(uMap, 0)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
@@ -143,13 +143,13 @@ internal class RainLook {
     }
 
     companion object {
-        const val MAX = 1_200
+        const val MAX = 2_100
         private const val COPY_MS = 95L
-        /** How many drops: as many to the same piece of screen whatever its shape ([asp]: its width over its height); a few less on a slower device. */
+        /** How many drops: more on a wider screen ([asp]: its width over its height), though an upright phone isn't left with only a few; less on a slower device. */
         fun count(heavy: Boolean, strong: Boolean, asp: Float): Int =
-            (asp * (if (heavy) 510f else 300f) * (if (strong) 1f else 0.75f)).toInt().coerceIn(40, MAX)
+            (Math.sqrt(asp.toDouble()).toFloat() * (if (heavy) 1360f else 850f) * (if (strong) 1f else 0.75f)).toInt().coerceIn(40, MAX)
         /** How big a drop looks for how close it is ([r]: 0 to 1, evenly spread): 1 for the middle one. More air further off, so most are small. */
-        fun near(r: Float): Float = (0.747 / Math.pow(r.toDouble().coerceAtLeast(0.008), 0.42)).toFloat()
+        fun near(r: Float): Float = (0.747 / Math.pow(r.toDouble().coerceAtLeast(0.03), 0.42)).toFloat()
 
         const val VS = """
         attribute vec4 a_p; attribute vec2 a_c;
@@ -159,7 +159,9 @@ internal class RainLook {
           v_n = vec4(0.0);
           if (a_p.w < 0.0) { vec2 q = vec2(a_c.x, a_c.y * 2.0 - 1.0); v = vec3(q, -1.0); v_uv = q * 0.5 + 0.5; gl_Position = vec4(q, 0.0, 1.0); return; }
           float big = a_p.z; float odd = fract(a_p.w * 7.31);
-          float w = u_size.x * big; float len = u_size.y * big;
+          // (about one in four is thicker, up to two and a half times: all as thin as each other looked like scratches)
+          float fat = 1.0 + 1.5 * smoothstep(0.7, 0.95, fract(a_p.w * 13.7));
+          float w = u_size.x * big * fat; float len = u_size.y * big;
           // falling: from just above the screen to just below it, closer ones faster, each time at another place across
           float room = 1.0 + len * 1.2;
           highp float n = a_p.y + u_fall * big * (0.6 + 0.8 * odd) / (2.0 * room);
@@ -170,7 +172,8 @@ internal class RainLook {
           vec2 s = normalize(vec2(-(lean * c + x / u_down), -1.0)); vec2 m = vec2(-s.y, s.x);
           float g = a_c.y * 2.0 - 1.0;
           vec2 p = vec2(x * c, y) + m * a_c.x * w + s * g * len;
-          v = vec3(a_c.x, g, 1.0);
+          // (the closer, the more see-through: a big drop as strong as a small one looked like a solid thing falling)
+          v = vec3(a_c.x, g, 1.0 / (0.55 + 0.45 * big));
           vec2 o = vec2(p.x / u_asp, p.y); v_uv = o * 0.5 + 0.5;
           v_n = vec4(m.x / u_asp * w, m.y * w, s.x / u_asp * len, s.y * len);
           gl_Position = vec4(o, 0.0, 1.0);
@@ -181,7 +184,7 @@ internal class RainLook {
           // how thick the water is here: a soft bump across, a long faint tail behind, fullest towards the front, no edge anywhere
           float x = v.x / mix(0.55, 1.0, smoothstep(-1.0, 0.2, v.y));
           float b = max(1.0 - x * x, 0.0);
-          float a = b * b * smoothstep(-1.0, 0.4, v.y) * (1.0 - smoothstep(0.5, 1.0, v.y));
+          float a = b * b * smoothstep(-1.0, 0.4, v.y) * (1.0 - smoothstep(0.5, 1.0, v.y)) * min(v.z, 1.0);
         """
         /** Plain drops: a soft blue. */
         const val FS = """
@@ -196,11 +199,11 @@ internal class RainLook {
         precision mediump float;
         varying vec3 v; varying highp vec2 v_uv; varying vec4 v_n; uniform sampler2D u_map; uniform vec4 u_col; uniform vec4 u_vig; uniform float u_edge;
         void main() {""" + TOP + """
-          vec3 c = texture2D(u_map, v_uv - (v_n.xy * x * 4.5 + v_n.zw * 0.22) * a).rgb;
+          vec3 c = texture2D(u_map, v_uv - (v_n.xy * x * 3.0 + v_n.zw * 0.15) * a).rgb;
           float o = smoothstep(0.0, 0.22, a);
           // (one side a little lighter than the map behind and the other a little darker, as light through water is: over a plain field
           // there's nothing to bend, and the drop was only its own colour, black by day and like snow at night)
-          c = mix(c, u_col.rgb, u_col.a * a) * (1.0 + u_edge * x * b * b);
+          c = mix(c, u_col.rgb, u_col.a * a) * (1.0 + u_edge * x * b * b * min(v.z, 1.0));
           gl_FragColor = vec4(c * o, o);
         }
         """
