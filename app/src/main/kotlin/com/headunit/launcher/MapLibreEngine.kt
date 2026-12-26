@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1312,7 +1313,8 @@ object MapLibreEngine {
         }, modifier = modifier, update = { })
         // (the sky and the haze towards the horizon are drawn inside the map, by distance, behind nearer buildings: see LandmarkLayer)
         // the status box is refreshed every second (the speed numbers), and the screen's own frames are watched for stalls
-        LaunchedEffect(Unit) {
+        // (only while the map is on screen: it kept waking the phone at every screen refresh behind other apps, #737)
+        LaunchedEffect(lifecycle, resting) { if (!resting) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val cho = android.view.Choreographer.getInstance()
             var last = 0L
             val cb = object : android.view.Choreographer.FrameCallback {
@@ -1324,7 +1326,7 @@ object MapLibreEngine {
             }
             cho.postFrameCallback(cb)
             try { while (true) { kotlinx.coroutines.delay(1000); if (nav == null) onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
-        }
+        } }
         LaunchedEffect(poiVersion.intValue) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st) } } }
         LaunchedEffect(paths, trafficGreen, hills, trafficHeavy) {
             view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, LayerOpts(paths, trafficGreen, hills, trafficHeavy), dark || dusk) } }
