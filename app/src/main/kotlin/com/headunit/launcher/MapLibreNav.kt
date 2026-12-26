@@ -358,7 +358,15 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
 
     override fun scrollBy(dx: Float, dy: Float) {
         if (elsewhere { scrollBy(dx, dy) }) return
-        try { map.cancelTransitions(); map.scrollBy(dx, dy) } catch (e: Throwable) { }
+        // (through moveTo, not the map's own scrollBy: that one never says the camera moved, so while the map was dragged on Android Auto
+        // the car picture and the road name stayed where they were on the screen, CroniX-Business #742)
+        try {
+            val at = map.cameraPosition.target ?: return
+            val px = map.projection.toScreenLocation(at)
+            val to = map.projection.fromScreenLocation(android.graphics.PointF(px.x - dx, px.y - dy))
+            if (to.latitude.isNaN() || to.longitude.isNaN()) return
+            moveTo(to.latitude, to.longitude, null, null, null, null, Float.NaN, Float.NaN, 0L, null)
+        } catch (e: Throwable) { }
     }
 
     override fun visibleBounds(): DoubleArray? {

@@ -37,6 +37,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Long trips: looking for a faster route no longer freezes the screen for a moment every couple of minutes (thanks to CroniX-Business, #735)
 - Android Auto: after unplugging, the car screen's part of the app now stops completely. It used to carry on in the background, using battery and memory, and each reconnect added another (thanks to CroniX-Business, #734)
 - Roundabouts on offline routes: the arrow now points the way you really leave. Where people drive on the right, the first exit was shown going left
+- Android Auto: when you drag the map, your car and its road name now stay at your real position instead of moving along with your finger (thanks to CroniX-Business, #742)
 
 ## 1.0.1445 — 26 Dec 2026
 
