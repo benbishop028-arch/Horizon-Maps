@@ -35,4 +35,24 @@ class UpdaterPolicyTest {
         assertFalse(UpdaterPolicy.isHttpsUrl("not a url"))
         assertFalse(UpdaterPolicy.isHttpsUrl("https:///missing-host"))
     }
+
+    @Test fun looksAgainSoonerAfterACheckThatFailed() {
+        assertFalse(UpdaterPolicy.due(29 * 60_000L, true)); assertTrue(UpdaterPolicy.due(30 * 60_000L, true))
+        assertFalse(UpdaterPolicy.due(4 * 60_000L, false)); assertTrue(UpdaterPolicy.due(5 * 60_000L, false))
+    }
+
+    @Test fun laterIsForThatVersionOnly() {
+        val now = 1_800_000_000_000L; val s = UpdaterPolicy.later(now, 1450)
+        assertTrue(UpdaterPolicy.putOff(s, now + 1000, 1450))
+        assertFalse(UpdaterPolicy.putOff(s, now + 1000, 1451))
+        assertFalse(UpdaterPolicy.putOff(s, now + UpdaterPolicy.LATER_MS, 1450))
+    }
+
+    @Test fun laterSurvivesOldSettingsAndAWrongClock() {
+        val now = 1_800_000_000_000L
+        assertTrue(UpdaterPolicy.putOff("${now + 60_000}", now, 1450))
+        assertFalse(UpdaterPolicy.putOff("0", now, 1450)); assertFalse(UpdaterPolicy.putOff("", now, 1450))
+        // (the unit started up thinking it's years ago)
+        assertFalse(UpdaterPolicy.putOff(UpdaterPolicy.later(now, 1450), now - 86_400_000L * 900, 1450))
+    }
 }

@@ -29,15 +29,37 @@ object Updater {
     /** The build number of this app (each GitHub build counts up; versionCode is 100 + build). */
     val thisBuild: Int get() = BuildConfig.VERSION_CODE - 100
 
-    /** Asks GitHub for the published app. Returns it when it's newer than this one, null when it isn't (or can't be checked). */
+    /**
+     * Asks GitHub for the published app. Returns it when it's newer than this one, null when this is the newest. Throws when it couldn't
+     * find out (no connection, or GitHub said no), so that is never taken for "you have the latest version".
+     * The release's own small files are read first: they can be asked for as often as needed, while GitHub's API only answers 60 times an
+     * hour for everyone behind the same address (on mobile data, that's many people). The API is the second try.
+     */
     fun check(): Update? {
         if (!enabled) return null
+        try { return checkFiles() } catch (e: java.io.IOException) { } catch (e: org.json.JSONException) { }
+        return checkApi()
+    }
+
+    private fun checkFiles(): Update? {
+        com.headunit.launcher.Net.check()
+        val base = "https://github.com/${BuildConfig.UPDATE_REPO}/releases/download/app/"
+        val m = JSONObject(readSmallText(base + "version.json"))
+        val version = m.optString("version"); val build = m.optInt("build", -1)
+        if (!UpdaterPolicy.isValidReleaseMetadata(version, build, m.optInt("versionCode", -1))) throw java.io.IOException("Release details can't be read")
+        if (build <= thisBuild) return null
+        val checksum = UpdaterPolicy.parseSha256(readSmallText(base + BuildConfig.UPDATE_APK + ".sha256")) ?: throw java.io.IOException("No checksum")
+        // (what's in it comes from the changelog, see notesUpTo)
+        return Update(version, build, base + BuildConfig.UPDATE_APK, checksum)
+    }
+
+    private fun checkApi(): Update? {
         val c = URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/tags/app").also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 15000; c.readTimeout = 20000
         c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME}")
         c.setRequestProperty("Accept", "application/vnd.github+json")
         try {
-            if (c.responseCode !in 200..299) return null
+            if (c.responseCode !in 200..299) throw java.io.IOException("GitHub answered ${c.responseCode}")
             // GitHub release metadata should be small; cap it to avoid unbounded memory use on malformed responses.
             val bytes = c.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()

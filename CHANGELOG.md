@@ -14,6 +14,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 - Routes go to the road your address is on: a route to a house could end on the road behind it, with no way through. It now ends on the street in the address, and so do any stops. A route from your home, work, a saved place or somewhere you've just been starts on its street too. Works with or without an API key
+- Update prompt: it could miss a new version, or say you were up to date when it hadn't been able to check. It now checks more reliably, tries again soon if it can't, and keeps looking while the app is open
 
 ## 1.0.1445 — 26 Dec 2026
 

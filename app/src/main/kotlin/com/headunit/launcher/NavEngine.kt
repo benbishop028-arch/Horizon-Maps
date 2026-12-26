@@ -659,6 +659,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             delay(3_000)
             // (the phone's app does the update checks; the car screen's engine doesn't repeat them)
             if (!isCar) onOpened()
+            // (a head unit can leave the app open for days: look again now and then while it's on the screen. checkForUpdate decides how often)
+            if (!isCar && Updater.enabled) while (true) { delay(5 * 60_000L); if (appVisible && online()) checkForUpdate() }
         }
         try {
             val o = org.json.JSONObject(prefs.s(PreferenceKeys.RESUME, "{}"))
@@ -2509,6 +2511,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** When the last automatic app / map-data checks ran (opening the app, or the connection coming back). */
     private var lastAutoUpdateCheck = 0L
+    private var lastUpdateWorked = true
     private var lastAutoDataCheck = 0L
     /** Automatic checks run at most this often: the head unit opens and resumes the app, and drops and regains its
      *  connection, many times a drive, and each check is network work (GitHub also limits how often it can be asked). */
@@ -2528,23 +2531,26 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!manual) {
             // "Look for updates by itself" switched off in Settings: only the Check button looks
             if (!prefs.b(PreferenceKeys.UPDCHECK, true)) return
-            if (now - lastAutoUpdateCheck < autoCheckGapMs) return
-            lastAutoUpdateCheck = now
+            // (the phone or head unit looks; the car screen, the same app, doesn't look twice)
+            if (isCar) return
+            val up = android.os.SystemClock.elapsedRealtime()
+            if (lastAutoUpdateCheck > 0L && !UpdaterPolicy.due(up - lastAutoUpdateCheck, lastUpdateWorked)) return
+            lastAutoUpdateCheck = up
         }
         updateCheckInFlight = true
         if (manual) updateStatus = L.t("Checking…")
         scope.launch {
-            val u = try { withContext(Dispatchers.IO) { Updater.check() } } catch (e: Exception) { if (manual) updateStatus = L.t("Couldn't check: no connection"); return@launch } finally { updateCheckInFlight = false }
+            val u = try { withContext(Dispatchers.IO) { Updater.check() }.also { lastUpdateWorked = true } } catch (e: Exception) { lastUpdateWorked = false; if (manual) updateStatus = L.t("Couldn't check: no connection"); return@launch } finally { updateCheckInFlight = false }
             prefs.put(PreferenceKeys.UPDATE_LAST_CHECK, now.toString())
             if (u == null) { if (manual) updateStatus = L.t("You have the latest version"); return@launch }
             if (manual) updateStatus = L.t("Version {0} is available", u.version)
-            // "later" keeps the card away for a few days, unless you check by hand
-            val snoozed = (prefs.s(PreferenceKeys.UPDSNOOZE, "0").toLongOrNull() ?: 0L) > now
+            // "later" keeps the card away for 12 hours, unless you check by hand or a newer one comes out
+            val snoozed = UpdaterPolicy.putOff(prefs.s(PreferenceKeys.UPDSNOOZE, "0"), System.currentTimeMillis(), u.build)
             if (manual || !snoozed) appUpdate = u
         }
     }
 
-    fun snoozeAppUpdate() { prefs.put(PreferenceKeys.UPDSNOOZE, (System.currentTimeMillis() + 12 * 3600_000L).toString()); appUpdate = null }
+    fun snoozeAppUpdate() { prefs.put(PreferenceKeys.UPDSNOOZE, UpdaterPolicy.later(System.currentTimeMillis(), appUpdate?.build ?: 0)); appUpdate = null }
 
     // ---- newer map data for the downloaded areas ----
     /** Downloaded areas with newer data published (a rebuilt pack, or new speed limit / camera files). */
