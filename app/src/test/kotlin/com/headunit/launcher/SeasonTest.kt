@@ -15,9 +15,12 @@ class SeasonTest {
     }
 
     @Test fun `the year round`() {
-        assertEquals(Season.Look(Season.CHRISTMAS, snow = true, sleigh = true), l("2026-12-24")); assertEquals(Season.Look(Season.CHRISTMAS, snow = true), l("2027-01-06")); assertEquals(Season.Look(), l("2027-01-07"))
+        assertEquals(Season.Look(Season.CHRISTMAS, snow = true, sleigh = true), l("2026-12-24")); assertEquals(Season.CHRISTMAS, l("2026-12-01").dress); assertEquals(Season.NONE, l("2026-11-30").dress); assertEquals(Season.Look(Season.CHRISTMAS, snow = true), l("2026-12-31")); assertEquals(Season.Look(), l("2027-01-01"))
         assertEquals(Season.Look(Season.VALENTINE), l("2027-02-14")); assertEquals(Season.Look(Season.EASTER, Season.BLOSSOM), l("2027-03-29")); assertEquals(Season.Look(leaves = Season.BLOSSOM), l("2027-03-30"))
-        assertEquals(Season.Look(), l("2027-07-01")); assertEquals(Season.Look(Season.HALLOWEEN, Season.AUTUMN), l("2026-10-31")); assertEquals(Season.Look(leaves = Season.AUTUMN), l("2026-11-01"))
+        assertEquals(Season.Look(), l("2027-07-01")); assertEquals(Season.Look(Season.HALLOWEEN, Season.AUTUMN), l("2026-10-31")); assertEquals(Season.HALLOWEEN, l("2026-11-01").dress); assertEquals(Season.Look(leaves = Season.AUTUMN), l("2026-11-02"))
+        assertEquals(Season.NONE, l("2026-10-15").dress); assertEquals(Season.HALLOWEEN, l("2026-10-16").dress)
+        // Easter Sunday 28 March 2027: from the Monday before Good Friday
+        assertEquals(Season.NONE, l("2027-03-21").dress); assertEquals(Season.EASTER, l("2027-03-22").dress)
     }
 
     @Test fun `the other half of the world, and the equator`() {

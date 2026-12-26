@@ -37,10 +37,11 @@ object Season {
     fun look(d: LocalDate, lat: Double): Look {
         val md = d.monthValue * 100 + d.dayOfMonth; val easter = easter(d.year)
         val dress = when {
-            md >= 1201 || md <= 106 -> CHRISTMAS
+            md >= 1201 -> CHRISTMAS
             md in 210..214 -> VALENTINE
+            // (the Monday before Good Friday, to Easter Monday)
             !d.isBefore(easter.minusDays(6)) && !d.isAfter(easter.plusDays(1)) -> EASTER
-            md in 1018..1031 -> HALLOWEEN
+            md in 1016..1101 -> HALLOWEEN
             else -> NONE
         }
         // (the leaves turn with the hemisphere; near the equator they don't)
