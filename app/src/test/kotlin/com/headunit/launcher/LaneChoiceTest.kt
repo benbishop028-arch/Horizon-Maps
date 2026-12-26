@@ -92,6 +92,49 @@ class LaneChoiceTest {
         assertNull(LaneShapes.exitLanesAt(split(3, 2, 1, false), 50.9017, -1.4, 181.0, false))   // going the other way
     }
 
+    @Test fun eachWaysLanesAndBusLanesAreReadFromTheTags() {
+        fun more(tags: String, lanes: Int?, one: Boolean = false, rev: Boolean = false) =
+            LaneShapes.moreOf(org.json.JSONObject(tags), lanes, one, rev)
+        assertEquals("x2,2,0,0", more("{}", 4))
+        assertEquals("x0,0,0,0", more("{}", 3))
+        assertEquals("x2,1,0,0", more("""{"lanes:forward":"2"}""", 3))
+        assertEquals("x2,1,0,0", more("""{"lanes:backward":"1"}""", 3))
+        assertEquals("x0,0,4,4", more("""{"centre_turn_lane":"yes"}""", 4))
+        assertEquals("x3,0,0,0", more("{}", 3, one = true))
+        assertEquals("x3,0,1,0", more("""{"bus:lanes":"designated|yes|yes"}""", 3, one = true))
+        assertEquals("x3,0,2,0", more("""{"bus:lanes":"designated|yes|yes"}""", 3, one = true, rev = true))
+        assertEquals("x2,0,3,0", more("""{"busway:left":"lane"}""", 2, one = true))
+        assertEquals("x2,2,0,1", more("""{"psv:lanes:forward":"yes|yes","psv:lanes:backward":"designated|","lanes:psv:backward":"1"}""", 4))
+    }
+
+    @Test fun aTurnUsesTheOutsideLane() {
+        fun road(more: String, one: Boolean = false, lat: Double = 50.9) = listOf(LaneShapes.Way(1, "primary", 4, one, doubleArrayOf(-1.4, lat, -1.4, lat + 0.002), more = more))
+        fun use(ways: List<LaneShapes.Way>, man: String, round: Double = 0.0, head: Double = 0.0, lat: Double = 50.901) =
+            LaneShapes.sideLanesAt(ways, lat, -1.4, head)?.let { LaneChoice.fromSide(it, man, round, 500.0) }
+        val l = use(road("x3,2,0,0"), "TURN_LEFT")!!
+        assertEquals(listOf("LEFT", null, null), l.lanes.map { it.follow })
+        assertEquals(listOf(listOf("LEFT"), emptyList(), emptyList()), l.lanes.map { it.dirs })     // (where the others lead isn't known)
+        assertEquals("Use the left lane", Geo.laneAdvice(l, "TURN_LEFT"))
+        assertEquals(listOf(null, "SHARP_RIGHT"), use(road("x3,2,0,0"), "SHARP_RIGHT", head = 180.0)!!.lanes.map { it.follow })
+        // not for a bus lane, a single lane, an unknown number, or a turn with no side
+        assertNull(use(road("x3,2,1,0"), "TURN_LEFT")); assertNotNull(use(road("x3,2,1,0"), "TURN_RIGHT"))
+        assertNull(use(road("x1,1,0,0"), "TURN_LEFT")); assertNull(use(road("x0,0,0,0"), "TURN_LEFT")); assertNull(use(road(""), "TURN_LEFT"))
+        assertNull(use(road("x3,2,0,0"), "STRAIGHT")); assertNull(use(road("x3,2,0,0"), "KEEP_LEFT"))
+        // a middle lane both ways turn from: on the right in Britain, on the left in France
+        assertNull(use(road("x2,2,4,4"), "TURN_RIGHT")); assertNotNull(use(road("x2,2,4,4"), "TURN_LEFT"))
+        assertNull(use(road("x2,2,4,4", lat = 44.0), "TURN_LEFT", lat = 44.001)); assertNotNull(use(road("x2,2,4,4", lat = 44.0), "TURN_RIGHT", lat = 44.001))
+        // roundabouts: a clear left or right only
+        assertNotNull(use(road("x2,2,0,0"), "ROUNDABOUT_RIGHT", 90.0)); assertNotNull(use(road("x2,2,0,0"), "ROUNDABOUT_LEFT", -90.0))
+        assertNull(use(road("x2,2,0,0"), "ROUNDABOUT_RIGHT", 35.0)); assertNull(use(road("x2,2,0,0"), "ROUNDABOUT_RIGHT")); assertNull(use(road("x2,2,0,0"), "ROUNDABOUT_CROSS", 5.0))
+    }
+
+    @Test fun lanesEachWayAreSavedAndReadBack() {
+        val a = LaneShapes.Way(1, "primary", 3, false, doubleArrayOf(-1.4, 50.9, -1.4, 50.902), more = "x2,1,0,3"); val b = LaneShapes.Way(2, "primary", 2, true, a.pts, round = true)
+        val got = LaneShapes.load(LaneShapes.save(listOf(a, b)))
+        assertEquals(listOf("x2,1,0,3", ""), got.map { it.more }); assertEquals(listOf(false, true), got.map { it.round })
+        assertEquals("", LaneShapes.load("1|primary|3|0|5.1,52.1;5.1,52.2|0|||||0|0")[0].more)
+    }
+
     @Test fun arrowsAreReadTheWayYouDrive() {
         // a two-way road running north
         val w = LaneShapes.Way(1, "primary", 5, false, doubleArrayOf(-1.4, 50.9, -1.4, 50.902), turn = "left|through|through;right", turnB = "left|none")

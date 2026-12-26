@@ -42,6 +42,27 @@ internal object LaneChoice {
     }
 
     /**
+     * The lane list for a turn at [turnOff] onto another road, where no arrows are mapped: the outside lane of the [x] on the side you turn to
+     * (right at 98 of 100 junctions where the arrows are mapped). Where the others lead isn't known: they have no arrow. At a roundabout
+     * ([rbTurn]: how far round, right above 0) only for a clear left or right, as the lanes for straight on differ too much.
+     */
+    fun fromSide(x: LaneShapes.SideLanes, maneuver: String, rbTurn: Double, turnOff: Double): LaneSec? {
+        val m = maneuver.uppercase()
+        val right = m.endsWith("RIGHT")
+        if (!right && !m.endsWith("LEFT")) return null
+        val dir = (when {
+            m.startsWith("TURN_") -> ""
+            m.startsWith("SHARP_") -> "SHARP_"
+            m.startsWith("MOTORWAY_EXIT_") -> "SLIGHT_"
+            m.startsWith("ROUNDABOUT_") && Math.abs(rbTurn) in 50.0..135.0 && right == rbTurn > 0 -> ""
+            else -> return null
+        }) + if (right) "RIGHT" else "LEFT"
+        if (!(if (right) x.right else x.left)) return null
+        val i = if (right) x.n - 1 else 0
+        return LaneSec(maxOf(0.0, turnOff - 120.0), turnOff, List(x.n) { if (it == i) Lane(listOf(dir), dir) else Lane(emptyList(), null) })
+    }
+
+    /**
      * The lane list for a turn at [turnOff] where a slip road leaves, worked out from the roads' lane counts ([x]): the lanes that lead onto
      * it, or for staying on the ones that surely do. Null when the turn goes to the side with no slip road.
      */

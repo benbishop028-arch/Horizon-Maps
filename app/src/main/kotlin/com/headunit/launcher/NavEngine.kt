@@ -10137,7 +10137,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (d > (if (laneFast) 1500.0 else 800.0) || d < 30.0 || paintTries >= 15 || now - paintAskAt < 3000L) return null
         paintAskAt = now; paintTries++
         val at = listOf(20.0, 40.0).filter { cur.off - it > 0.0 }.map { pointAt(r, cur.off - it) }
-        val off = cur.off; val man = cur.maneuver
+        val off = cur.off; val man = cur.maneuver; val rbTurn = cur.rbTurn
         // (where the lane beside the ones leaving usually goes both ways)
         val shared = detectedCountry.uppercase() in setOf("US", "CA", "PR")
         var how = ""
@@ -10147,14 +10147,19 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // (no arrows mapped there: on a motorway or main road, from how many lanes go on and how many the slip road has)
                     val arrows = at.firstNotNullOfOrNull { (p, b) -> LaneLines.turnsAt(p.lat, p.lon, b) }
                     if (arrows != null) { how = "arrows"; LaneChoice.fromPainted(arrows, man, off) }
-                    else { how = "lane counts"; at.firstNotNullOfOrNull { (p, b) -> LaneLines.exitLanesAt(p.lat, p.lon, b, shared) }?.let { LaneChoice.fromCounts(it, man, off) } }
+                    else {
+                        how = "lane counts"
+                        at.firstNotNullOfOrNull { (p, b) -> LaneLines.exitLanesAt(p.lat, p.lon, b, shared) }?.let { LaneChoice.fromCounts(it, man, off) }
+                            // (any other junction: the outside lane on the side you turn to)
+                            ?: at.firstNotNullOfOrNull { (p, b) -> LaneLines.sideLanesAt(p.lat, p.lon, b) }?.let { how = "outside lane"; LaneChoice.fromSide(it, man, rbTurn, off) }
+                    }
                 } catch (e: Exception) { null }
             }
             if (found != null && paintFor?.first === r && paintFor?.second == off) {
                 paintSec = found
                 // (for the feedback report, as for the route's own lanes)
                 laneNote = "Lanes for the next turn (OpenStreetMap's $how): " +
-                    found.lanes.joinToString(" | ") { ln -> ln.dirs.joinToString("+") { it.lowercase() } + (ln.follow?.let { f -> " (use: ${f.lowercase()})" } ?: "") }
+                    found.lanes.joinToString(" | ") { ln -> ln.dirs.joinToString("+") { it.lowercase() }.ifEmpty { "-" } + (ln.follow?.let { f -> " (use: ${f.lowercase()})" } ?: "") }
             }
         }
         return null

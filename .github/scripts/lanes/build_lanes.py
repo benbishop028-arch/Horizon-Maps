@@ -40,6 +40,38 @@ def point(i, t, c):
     return "-%d|%s|-1|0|%.6f,%.6f|0|%s||||0|-1" % (i, k, c[0], c[1], d if d in ("forward", "backward") else "")
 
 
+SHUT = {"bus:lanes": ("designated",), "psv:lanes": ("designated",), "access:lanes": ("no", "private"), "vehicle:lanes": ("no",), "motor_vehicle:lanes": ("no",)}
+
+
+def more(t, n, one, rev):
+    """
+    "x", the lanes each way (0 not known) and what the outside ones are, as LaneShapes.moreOf in the app. In the place that says 1 for a
+    roundabout, where the app's older versions take anything else for "no roundabout".
+    """
+    middle = not one and ((num(t.get("lanes:both_ways")) or 0) > 0 or t.get("centre_turn_lane") == "yes" or "turn:lanes:both_ways" in t)
+
+    def shut(way):
+        f, listed = 4 if middle else 0, False
+        for k, bad in SHUT.items():
+            l = [x.strip() for x in t.get(k + way, "").split("|")]
+            if len(l) < 2: continue
+            listed |= k in ("bus:lanes", "psv:lanes")
+            f |= (l[0] in bad) | (l[-1] in bad) << 1
+        if not listed and (any((num(t.get(k + w)) or 0) > 0 for k in ("lanes:bus", "lanes:psv") for w in ("", way)) or
+                           any(t.get(k) == "lane" for k in ("busway", "busway:left", "busway:right", "busway:both"))): f |= 3
+        return f
+    n = n if n and n > 0 else 0
+    if one:
+        f = shut("")
+        return "x%d,0,%d,0" % (n, f & 4 | (f & 1) << 1 | f >> 1 & 1 if rev else f)
+    a, b = max(num(t.get("lanes:forward")) or 0, 0), max(num(t.get("lanes:backward")) or 0, 0)
+    if not middle:
+        if not a and not b and n % 2 == 0: a = b = n // 2
+        elif not a and 0 < b < n: a = n - b
+        elif not b and 0 < a < n: b = n - a
+    return "x%d,%d,%d,%d" % (a, b, shut(":forward"), shut(":backward"))
+
+
 def road(i, t, pts, on_point):
     hw = t.get("highway", "")
     if t.get("tunnel", "no") != "no" or len(pts) < 2: return None
@@ -54,8 +86,8 @@ def road(i, t, pts, on_point):
         pts = pts[::-1]
         if turn: turn = "|".join(turn.split("|")[::-1])
     n = num(t.get("lanes"))
-    return "%d|%s|%d|%d|%s|%d|%s|%s|%s|%s|%d|%d" % (i, hw, n if n and n > 0 else -1, one, ";".join("%.6f,%.6f" % tuple(p) for p in pts),
-        t.get("bridge", "no") != "no", clean(t.get("ref")), clean(t.get("name")), clean(turn.replace("|", "/")), clean(back.replace("|", "/")), rnd, fast(t.get("maxspeed")))
+    return "%d|%s|%d|%d|%s|%d|%s|%s|%s|%s|%s|%d" % (i, hw, n if n and n > 0 else -1, one, ";".join("%.6f,%.6f" % tuple(p) for p in pts),
+        t.get("bridge", "no") != "no", clean(t.get("ref")), clean(t.get("name")), clean(turn.replace("|", "/")), clean(back.replace("|", "/")), "1" if rnd else more(t, n, one, rev), fast(t.get("maxspeed")))
 
 
 def rows(path):
