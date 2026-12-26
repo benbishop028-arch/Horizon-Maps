@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -846,7 +847,7 @@ fun AppUpdateCard(engine: NavEngine) {
     val u = engine.appUpdate ?: return
     val c = LocalVw.current
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
-    val short = conf.screenHeightDp < 520
+    val short = conf.screenHeightDp < 520 || (c.dock && conf.screenWidthDp > conf.screenHeightDp)
     val headBg = if (c.dark) Color(0xFF203B62) else Color(0xFFDCEBFF)
     val headTitle = if (c.dark) Color.White else Color(0xFF172B46)
     val headSub = if (c.dark) Color(0xFFD8E7FA) else Color(0xFF405875)
@@ -865,30 +866,40 @@ fun AppUpdateCard(engine: NavEngine) {
     var open by remember { mutableStateOf(false) }
     val shape = Look.CardShape
     Column(Modifier.fillMaxWidth().panel(8.dp, shape, c.surface).padding(if (short) 10.dp else 12.dp)) {
+        val kindCols = listOf(if (c.dark) Color(0xFF9AF0C9) else Color(0xFF16734D), c.accent, if (c.dark) Color(0xFFFFB27A) else Color(0xFFB3541E))
         // the header, as on the What's new card
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(headBg).padding(horizontal = 14.dp, vertical = if (short) 9.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (short) 3.dp else 5.dp)) {
-            if (!short) Text(L.t("HORIZON NAV  /  UPDATE"), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(L.t("Update available"), color = headTitle, fontSize = if (short) 17.sp else 20.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (short) VersionChips(u.version, c, headTitle)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(headBg).padding(horizontal = 14.dp, vertical = if (short) 9.dp else 13.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(if (short) 40.dp else 48.dp).clip(RoundedCornerShape(14.dp)).background(c.accent), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.SystemUpdate, null, tint = if (c.dark) Color(0xFF102039) else Color.White, modifier = Modifier.size(if (short) 23.dp else 28.dp))
             }
-            if (!short) VersionChips(u.version, c, headTitle)
-            if (summary.isNotBlank()) Text(summary, color = headSub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (short) 3.dp else 5.dp)) {
+                if (!short) Text(L.t("HORIZON NAV  /  UPDATE"), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t("Update available"), color = headTitle, fontSize = if (short) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                VersionChips(u.version, c, headTitle)
+            }
         }
         val busy = engine.updateBusy || engine.updateStatus.isNotBlank()
         // "What's in it": just the headlines, up to three of each kind
         if (items.isNotEmpty() && !busy) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = !open }.padding(horizontal = 6.dp, vertical = if (short) 7.dp else 9.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(L.t("What's in it"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(L.t("What's in it"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    // how many are new, improved and fixed, each with its colour
+                    if (summary.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        val kinds = (0..2).filter { k -> items.any { it.kind == k } }
+                        for ((i, part) in summary.split(" · ").withIndex()) {
+                            Box(Modifier.padding(start = if (i == 0) 0.dp else 10.dp, end = 5.dp).size(7.dp).clip(CircleShape).background(kindCols[kinds.getOrElse(i) { 1 }]))
+                            Text(part, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
                 Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = c.accent, modifier = Modifier.size(22.dp))
             }
             androidx.compose.animation.AnimatedVisibility(open, enter = androidx.compose.animation.expandVertically(tween(220)) + fadeIn(tween(200)),
                 exit = androidx.compose.animation.shrinkVertically(tween(180)) + fadeOut(tween(140))) {
                 val kindTitles = listOf(L.t("New"), L.t("Improved"), L.t("Fixed"))
-                val kindCols = listOf(if (c.dark) Color(0xFF9AF0C9) else Color(0xFF16734D), c.accent, if (c.dark) Color(0xFFFFB27A) else Color(0xFFB3541E))
                 Column(Modifier.fillMaxWidth().heightIn(max = (conf.screenHeightDp * (if (short) 0.34f else 0.38f)).dp).verticalScroll(rememberScrollState())
                     .padding(start = 6.dp, end = 6.dp, bottom = 4.dp)) {
                     for (k in 0..2) {
@@ -903,7 +914,8 @@ fun AppUpdateCard(engine: NavEngine) {
                 }
             }
         }
-        Text(if (busy) engine.updateStatus else L.t("Your settings and places are kept"), color = c.sub, fontSize = 13.sp, maxLines = 2,
+        if (short && !busy) androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+        else Text(if (busy) engine.updateStatus else L.t("Your settings and places are kept"), color = c.sub, fontSize = 13.sp, maxLines = 2,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = if (items.isNotEmpty() && !busy) 0.dp else 8.dp, bottom = 8.dp))
         // Horizon Nav isn't on Google Play, so "installed by Google Play" means a tool like AAEnabler installed it to get it into
         // Android Auto. Android Auto drops apps that update themselves, so say so before they find it missing in the car.
@@ -914,7 +926,7 @@ fun AppUpdateCard(engine: NavEngine) {
             else L.t("Installed with AAEnabler (or similar)? Updating here takes it out of Android Auto: install the new version with AAEnabler again afterwards."),
             color = Warn, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
         if (!engine.updateBusy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.Button(onClick = { engine.installAppUpdate() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+            androidx.compose.material3.Button(onClick = { engine.installAppUpdate() }, modifier = Modifier.weight(1.7f), shape = RoundedCornerShape(14.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = if (c.dark) Color(0xFF102039) else Color.White)) {
                 Text(L.t("Update"), fontWeight = FontWeight.Bold)
             }
