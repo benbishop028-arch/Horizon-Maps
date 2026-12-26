@@ -34,6 +34,8 @@ import com.headunit.launcher.Prefs
  */
 object ClusterLink {
     @Volatile var engine: NavEngine? = null
+    /** The driver's display is showing its map. */
+    @Volatile var showing = false
     /** Day or night as the main car screen has it now (its Day / Night / phone / sun setting included); null while that screen isn't running. */
     @Volatile var dark: Boolean? = null
 }
@@ -228,8 +230,8 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         }
     }
 
-    private fun start() { if (!running) { running = true; main.post(tick) } }
-    private fun stop() { running = false; main.removeCallbacks(tick) }
+    private fun start() { ClusterLink.showing = true; if (!running) { running = true; main.post(tick) } }
+    private fun stop() { ClusterLink.showing = false; running = false; main.removeCallbacks(tick) }
 
     private fun follow() {
         val m = map ?: return

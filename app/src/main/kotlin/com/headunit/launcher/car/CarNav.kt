@@ -566,6 +566,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
 
     override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
         val s = surfaceContainer.surface ?: return
+        engine?.carMapGone = false
         width = surfaceContainer.width.coerceAtLeast(1); height = surfaceContainer.height.coerceAtLeast(1)
         currentDpi = surfaceContainer.dpi.coerceAtLeast(80)
         engine?.setCarViewport(width, height, currentDpi)
@@ -640,6 +641,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
         // nothing to draw on until it comes back: the map rests instead of drawing to nowhere
         map?.carPause()
+        // (and nothing works out where to move it, which kept the phone warm and made the map choppy for a while afterwards, #738)
+        engine?.carMapGone = true
         // (the MapLibre map rests too: its lifecycle steps back, which pauses its drawing)
         mlOwner.rest()
         display?.surface = null
