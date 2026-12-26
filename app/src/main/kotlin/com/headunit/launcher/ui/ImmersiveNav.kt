@@ -160,6 +160,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -2330,11 +2332,26 @@ internal fun ImmTurnCard(
             // (grows from its top middle, evenly both ways: grown from its left edge, a card the full width of an upright phone went off
             // the right of the screen as the turn came up)
             .then(if (dock) Modifier else growing)
-            .shadow((if (compact) 5f else 12f + 14f * glow).dp, shape, ambientColor = glowCol, spotColor = glowCol)
+            // (the glow's shadow, colour and edge: each read only while drawing, or the whole card was put together again at every step of it,
+            // all the way through the last 300 m, #740)
+            .graphicsLayer {
+                shadowElevation = (if (compact) 5f else 12f + 14f * glow).dp.toPx()
+                this.shape = shape; clip = true
+                ambientShadowColor = glowCol; spotShadowColor = glowCol
+            }
             .clip(shape)
-            .background(androidx.compose.ui.graphics.lerp(Teal, Color(0xFF14C9A6), 0.35f * glow))
+            .drawBehind { drawRect(androidx.compose.ui.graphics.lerp(Teal, Color(0xFF14C9A6), 0.35f * glow)) }
             // (Horizon: a flat card, as Mapbox's navigation demo has it; the edge only shows as the turn comes up)
-            .border(if (rich || dock) 1.dp else 1.5.dp, Color.White.copy(alpha = (if (rich || dock) 0f else 0.18f) + 0.25f * glow), shape)
+            .drawWithCache {
+                // (twice as wide along the very edge: the half outside the card is cut off by the clip above. Whole pixels, as a border is)
+                val edge = shape.createOutline(size, layoutDirection, this)
+                val pen = androidx.compose.ui.graphics.drawscope.Stroke(2f * kotlin.math.ceil((if (rich || dock) 1.dp else 1.5.dp).toPx()))
+                onDrawWithContent {
+                    drawContent()
+                    val a = (if (rich || dock) 0f else 0.18f) + 0.25f * glow
+                    if (a > 0f) drawOutline(edge, Color.White.copy(alpha = a), style = pen)
+                }
+            }
             .drawWithContent {
                 drawContent()
                 val pv = pulse.value

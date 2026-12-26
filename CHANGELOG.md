@@ -24,6 +24,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Battery: the app no longer wakes the phone at every screen refresh while you use another app (thanks to CroniX-Business, #737)
 - Driving: the map does much less needless work as it moves, which helps slower head units most (thanks to CroniX-Business, #736)
 - Route bar: it is only drawn again when its arrow has really moved, instead of all the time, which saves battery (thanks to CroniX-Business, #739)
+- Turn card: smoother over the last stretch before a turn, on the phone, head units and Android Auto. It looks the same (thanks to CroniX-Business, #740)
 
 ### Fixed
 - Routes go to the road your address is on: a route to a house could end on the road behind it, with no way through. It now ends on the street in the address, and so do any stops. A route from your home, work, a saved place or somewhere you've just been starts on its street too. Works with or without an API key
