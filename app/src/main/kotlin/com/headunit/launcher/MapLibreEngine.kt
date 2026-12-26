@@ -174,6 +174,8 @@ object MapLibreEngine {
     // (dusk keeps the colours it had before the bluer night ones: with those its roofs came out darker)
     // (then measured against Mapbox's dusk: a lighter, greyer mauve with a warm rose in it, not blue-grey)
     private val DUSK_BUILDING = arrayOf("#625F72", "#686578", "#6F6C7F", "#777487")
+    // (dawn: the first light on them, a pale lilac-grey that the sun turns pink, clearly lighter than night's slate: see OsmStyle's dawn)
+    private val DAWN_BUILDING = arrayOf("#928F9E", "#9895A4", "#9E9BAA", "#A5A2B0")
     /** The colour theme the map is painted in (Settings › Map colours): [key] changes whenever it does; [fn] gives a colour as it shows. */
     class MapTheme(val key: String, val look: MapThemes.Look? = null, private val f: (String) -> String) {
         private val done = HashMap<String, String>()
@@ -187,24 +189,24 @@ object MapLibreEngine {
      * The theme [id] (Horizon, Twilight, Ember...; for Custom the theme it starts from) with [own] colours by part (Custom colours,
      * see [CustomLook.parts]) for the map's day, dusk or night colours. Null: the map's own colours.
      */
-    fun themeFor(id: String, dark: Boolean, dusk: Boolean, own: Map<String, String>, tint: String, str: Int): MapTheme? {
+    fun themeFor(id: String, dark: Boolean, dusk: Boolean, own: Map<String, String>, tint: String, str: Int, dawn: Boolean = false): MapTheme? {
         // (the themes with their own colours: the buildings and landmarks here, the rest of the map by layer, see withScenery)
         MapThemes.look(id, dark, own)?.let { l ->
-            val b = MapThemes.buildings(l); val set = buildingSet(dark, dusk); val mark = landmarkTint(dark)
-            return MapTheme(listOf(id, dark, dusk, own.toSortedMap().toString()).joinToString("|"), l) { hex -> val i = set.indexOf(hex); if (i >= 0) b[i] else if (hex == mark) b[2] else hex }
+            val b = MapThemes.buildings(l); val set = buildingSet(dark, dusk, dawn); val mark = landmarkTint(dark, dawn)
+            return MapTheme(listOf(id, dark, dusk, dawn, own.toSortedMap().toString()).joinToString("|"), l) { hex -> val i = set.indexOf(hex); if (i >= 0) b[i] else if (hex == mark) b[2] else hex }
         }
         // (Twilight: Horizon by day, and a deeper purple-blue night, as it is on the other maps)
-        val twi = if (id == "twilight" && dark && !dusk) mapOf("land" to "#2D3358", "buildings" to "#454C78", "roads" to "#464E7C", "main" to "#5E67A0") else emptyMap()
+        val twi = if (id == "twilight" && dark && !dusk && !dawn) mapOf("land" to "#2D3358", "buildings" to "#454C78", "roads" to "#464E7C", "main" to "#5E67A0") else emptyMap()
         val want = twi + own
         if (want.isEmpty() && id !in ThemeLut.classicIds) return null
-        val roles = OsmStyle.roles(dark, dusk).toMutableMap()
-        roles["buildings"] = (roles["buildings"] ?: emptyList()) + buildingSet(dark, dusk).toList()
+        val roles = OsmStyle.roles(dark, dusk, dawn).toMutableMap()
+        roles["buildings"] = (roles["buildings"] ?: emptyList()) + buildingSet(dark, dusk, dawn).toList()
         // (the water and park colours withScenery puts in place of the palette's)
         roles["water"] = (roles["water"] ?: emptyList()) + listOf("#1E3455", "#182B49", "#9CCCF0")
         roles["green"] = (roles["green"] ?: emptyList()) + listOf("#3B4C46", "#304039", "#394A44", "#2D3D37", "#B2DDA8")
         val over = HashMap<String, String>()
         for ((role, hexes) in roles) { val to = want[role] ?: continue; for (h in hexes) over[h.uppercase()] = to }
-        val key = listOf(id, tint, str, dark, dusk, want.toSortedMap().toString()).joinToString("|")
+        val key = listOf(id, tint, str, dark, dusk, dawn, want.toSortedMap().toString()).joinToString("|")
         return MapTheme(key) { hex -> ThemeLut.recolour(id, over[hex.uppercase()] ?: hex, tint, str) }
     }
 
@@ -249,8 +251,8 @@ object MapLibreEngine {
         } catch (e: Throwable) { lastStatus += "; hills: ${e.javaClass.simpleName}" }
     }
 
-    private fun buildingSet(dark: Boolean, dusk: Boolean) = if (!dark) DAY_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
-    fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else "#E5E2DE"
+    private fun buildingSet(dark: Boolean, dusk: Boolean, dawn: Boolean) = if (!dark) DAY_BUILDING else if (dawn) DAWN_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
+    fun landmarkTint(dark: Boolean, dawn: Boolean = false): String = if (dark) OsmStyle.landmarkColour(true, dawn) else "#E5E2DE"
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
     // the main layer and the shading skip those blocks). Only the landmarks near the map are in the filters, and they
@@ -731,7 +733,7 @@ object MapLibreEngine {
         return out
     }
 
-    internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0): String {
+    internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0, dawn: Boolean = false): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
@@ -751,7 +753,7 @@ object MapLibreEngine {
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) swap[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's night ground, measured: a slate a touch lighter than ours, with lighter, greyer streets)
-            if (dark && !dusk) l.optJSONObject("paint")?.let { pt ->
+            if (dark && !dusk && !dawn) l.optJSONObject("paint")?.let { pt ->
                 // (then darker: that ground was measured from a map seen by day, and glared in a dark car)
                 val night = mapOf("#232A3A" to "#222737", "#242B3B" to "#232838", "#4B5163" to "#4B5162", "#3A3F4E" to "#363B4A", "#575D70" to "#585E70", "#40455A" to "#3D4254")
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) night[v.uppercase()]?.let { pt.put(key, it) } }
@@ -762,14 +764,14 @@ object MapLibreEngine {
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) ev[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's water at night is a deep navy)
-            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", tc(if (dusk) "#1E3455" else "#182B49"))
+            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", tc(if (dawn) "#355680" else if (dusk) "#1E3455" else "#182B49"))
             // (rivers' and streams' lines the same colour as the water, so no lighter line runs up the middle of a river)
-            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", tc(if (dusk) "#1E3455" else "#182B49"))
+            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", tc(if (dawn) "#355680" else if (dusk) "#1E3455" else "#182B49"))
             // (Mapbox's night greens, measured: parks, grass and woods all one soft grey-green)
             if (dark) when (l.optString("id")) {
                 // (measured again: a little lighter and greener than they were)
-                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#3B4C46" else "#304039"))
-                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#394A44" else "#2D3D37"))
+                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", tc(if (dawn) "#4A655F" else if (dusk) "#3B4C46" else "#304039"))
+                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", tc(if (dawn) "#445E58" else if (dusk) "#394A44" else "#2D3D37"))
             }
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", tc("#9CCCF0"))
@@ -838,7 +840,7 @@ object MapLibreEngine {
                 // (houses with the default height at a low two storeys, as ours and Mapbox's are)
                 fun six(a: JSONArray) { for (k in 0 until a.length()) { val x = a.opt(k); if (x is JSONArray) six(x) else if (x is Number && x.toDouble() == 9.0) a.put(k, 5.0) } }
                 six(l.getJSONObject("paint").getJSONArray("fill-extrusion-height"))
-                run { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); val set = themed(buildingSet(dark, dusk), theme); for (k in 0 until 4) col.put(4 + 2 * k, set[k]) }
+                run { val col = l.getJSONObject("paint").getJSONArray("fill-extrusion-color"); val set = themed(buildingSet(dark, dusk, dawn), theme); for (k in 0 until 4) col.put(4 + 2 * k, set[k]) }
                 // soft shading at the foot of every building (a faint blurred outline on the ground, under the 3D shapes; it only shows once the buildings have grown)
                 val ao = JSONObject().put("id", "building-ao").put("type", "line").put("source", l.optString("source")).put("source-layer", l.optString("source-layer"))
                     .put("minzoom", 15.3)
@@ -875,6 +877,8 @@ object MapLibreEngine {
         // landmark pins: a round badge and the name at each landmark (they show from far out, like Mapbox's landmark icons)
         j.getJSONObject("sources").put("landmark-pins", JSONObject().put("type", "geojson").put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         if (satellite) withSatellite(j, satKey)
+        // (the lanes' road surface: at dawn the same lighter grey as the rest of its roads)
+        if (dawn && !satellite && theme == null) return j.toString().replace(LaneShapes.surface(true), "#969CB1").replace("107,113,132", "150,156,177")
         return j.toString()
     }
 
@@ -895,7 +899,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, dawnLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(LayerOpts(paths, trafficGreen, hills, trafficHeavy))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
@@ -905,7 +909,7 @@ object MapLibreEngine {
         val navLayers = remember { arrayOfNulls<MapLibreNav>(1) }
         // (told by the screen, not worked out from the light: that only arrives a moment after the map opens, and the night colours were
         // then kept at dusk)
-        val dusk = dark && duskLook
+        val dusk = dark && duskLook; val dawn = dark && dawnLook
         val view = remember {
             MapLibre.getInstance(ctx.applicationContext)
             keepMore(ctx)
@@ -938,7 +942,7 @@ object MapLibreEngine {
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows; it.pxRatio = pixelRatio } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
-        LaunchedEffect(dark, dusk, theme?.key) { overlay.setLook(dark, theme?.fn(landmarkTint(dark)) ?: landmarkTint(dark)); overlay.setBuildingColours(themed(buildingSet(dark, dusk), theme)) }
+        LaunchedEffect(dark, dusk, dawn, theme?.key) { overlay.setLook(dark, theme?.fn(landmarkTint(dark, dawn)) ?: landmarkTint(dark, dawn)); overlay.setBuildingColours(themed(buildingSet(dark, dusk, dawn), theme)) }
         // (Settings > Light & 3D: how see-through the 3D buildings are)
         LaunchedEffect(buildingSee) { overlay.buildingSee = buildingSee.coerceIn(0, 85) / 100f; view.getMapAsync { m -> try { m.triggerRepaint() } catch (e: Throwable) { } } }
         LaunchedEffect(roofs) { overlay.buildings.setSloped(roofs) }
@@ -997,7 +1001,7 @@ object MapLibreEngine {
         }
         LaunchedEffect(resting) { restHook[0]?.invoke() }
         val tiltDeg = remember { mutableIntStateOf(60) }
-        val styleJson = remember(style, trafficKey, dusk, satellite, satKey, theme?.key) { withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme, lat, lon) }
+        val styleJson = remember(style, trafficKey, dusk, dawn, satellite, satKey, theme?.key) { withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme, lat, lon, dawn) }
         // (read by the 3D drawing's switches, which the new style sets again once it has loaded)
         satShown = satellite
         // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing
@@ -1125,8 +1129,8 @@ object MapLibreEngine {
                 box.addView(nav.locatorView, FrameLayout.LayoutParams(1, 1))
                 box.post { try { nav.placeLocator() } catch (e: Throwable) { } }
             } catch (e: Throwable) { lastStatus = "locator: ${e.javaClass.simpleName}" }
-            overlay.setLook(dark, theme?.fn(landmarkTint(dark)) ?: landmarkTint(dark))
-            overlay.setBuildingColours(themed(buildingSet(dark, dusk), theme))
+            overlay.setLook(dark, theme?.fn(landmarkTint(dark, dawn)) ?: landmarkTint(dark, dawn))
+            overlay.setBuildingColours(themed(buildingSet(dark, dusk, dawn), theme))
             overlay.load(c.applicationContext.assets)
             view.getMapAsync { map ->
                 // tilted far enough to see the sky over the horizon, like Mapbox. MapLibre's own setting refuses more than 60 degrees, so the

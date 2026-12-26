@@ -30,8 +30,11 @@ object MapLight {
     // peach on the walls facing east; cool, so it is never mistaken for dusk's warm glow and mauve buildings)
     // (made much stronger after the first try looked just like night: a clearly lighter blue sky fading to a pale teal at the horizon with
     // a wide peach band, a cool blue lift over the ground, hardly any stars, and a strong peach first light on the sunny walls)
-    private val dawnLook = look(0.75f, floatArrayOf(1.32f, 1.10f, 1.00f), floatArrayOf(0.66f, 0.74f, 0.92f), 76f, 95f, c(0x86A7B8), c(0x1F3A66), 0.12f, c(0x4F7393), 0.14f, 0f, 0.20f,
-        c(0xF0B898) + floatArrayOf(0.95f))
+    // (and stronger again: it still looked like night. The map itself now has dawn colours of its own (OsmStyle), a dim cool morning
+    // between night and day; the light turns the walls facing the low sun pink and leaves the rest cool, under a blue sky with a pink
+    // horizon and no stars)
+    private val dawnLook = look(0.6f, floatArrayOf(1.40f, 1.10f, 1.02f), floatArrayOf(0.68f, 0.77f, 0.98f), 72f, 95f, c(0xEDBDC2), c(0x4A5F92), 0f, c(0xB2A3C2), 0.04f, 0f, 0.24f,
+        c(0xF4B9AC) + floatArrayOf(0.95f))
     // dusk, as Mapbox's: the night map under a dark starry sky with a soft warm glow at the horizon, buildings a light mauve-grey (only a
     // little warmer on the lit side: more red made them brown), landmarks a warm tan with their floodlights coming on, and a very faint
     // mauve wash over the ground

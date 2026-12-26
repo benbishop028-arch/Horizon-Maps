@@ -23,6 +23,20 @@ class FarOutColoursTest {
         }
     }
 
+    @Test fun dawnIsClearlyNotNightButStillDarkEnoughForDarkCards() {
+        fun land(style: String) = org.json.JSONObject(style).getJSONArray("layers").getJSONObject(0).getJSONObject("paint").getJSONArray("background-color")
+        val dawn = MapLibreEngine.withScenery(OsmStyle.json(true, false, true), true, dawn = true)
+        val night = MapLibreEngine.withScenery(OsmStyle.json(true), true)
+        val d = land(dawn).getString(6); val n = land(night).getString(6)
+        assertTrue(contrast(d, n) > 1.4)
+        // (white street names stay easy to read on it, and on its roads)
+        assertTrue(contrast(d, "#F1F2F8") > 7.0)
+        // (none of night's own colours left in it: they were, and dawn came out looking like night)
+        for (c in listOf("#222737", "#182B49", "#304039", "#2D3D37", "#6B7184")) { assertTrue(c, c in night); assertTrue(c, c !in dawn) }
+        // (and its buildings are lighter than its ground)
+        assertTrue("#928F9E" in dawn && contrast("#928F9E", d) > 1.8)
+    }
+
     @Test fun mixing() {
         assertEquals("#000000", MapLibreEngine.mix("#123456", "#000000", 1.0))
         assertEquals("#123456", MapLibreEngine.mix("#123456", "#FFFFFF", 0.0))

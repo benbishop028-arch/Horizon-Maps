@@ -61,6 +61,17 @@ object OsmStyle {
         path = "#464A5E", rail = "#525A75", text = "#D3D8EE", sub = "#AAB0CC", halo = "#262E44", num = "#959CC0",
     )
 
+    // dawn: between night and day, so it is never taken for night: a cool blue-grey ground and lighter roads, with pale lilac-grey buildings
+    // that the low sun turns pink where it hits them (the owner's choice: a rose ground with pink-brown buildings just looked brown, and
+    // Mapbox's own dawn is as bright as day and glared beside the dark cards). White street names stay readable on it
+    private val dawn = Pal(
+        land = "#464C64", res = "#484E66", industrial = "#4C536D", park = "#4A655F", wood = "#445E58", grass = "#4B665F",
+        school = "#565973", hospital = "#625A75",
+        water = "#355680", waterText = "#B9D3EA", bld = "#928F9E", ext = arrayOf("#96939F", "#9C99A5", "#A29FAB", "#A9A6B2"),
+        road = "#7B839B", roadCase = "#5C637A", major = "#8E95AB", majorCase = "#697087", motor = "#969CB1", motorCase = "#70778E",
+        path = "#646B82", rail = "#6B728A", text = "#F1F2F8", sub = "#CACFDE", halo = "#262B3D", num = "#C2C8DA",
+    )
+
     private fun layer(id: String, type: String, src: String?, paint: JSONObject, filter: JSONArray? = null, layout: JSONObject? = null, minz: Number? = null, maxz: Number? = null): JSONObject {
         val o = JSONObject().put("id", id).put("type", type)
         if (src != null) o.put("source", "omt").put("source-layer", src)
@@ -75,7 +86,7 @@ object OsmStyle {
     private val round get() = JSONObject().put("line-cap", "round").put("line-join", "round")
 
     /** The colour landmarks are drawn in: the same as the other 3D buildings (the colour of a tall one), so they fit in. */
-    fun landmarkColour(dark: Boolean): String = (if (!dark) day else night).ext[2]
+    fun landmarkColour(dark: Boolean, dawn: Boolean = false): String = (if (!dark) day else if (dawn) this.dawn else night).ext[2]
 
     /** The 3D building colour by height, as an expression on the feature's "h" (the same blend the map's own buildings use). */
     fun extrusionColourJson(dark: Boolean): String {
@@ -93,18 +104,18 @@ object OsmStyle {
     fun buildingHeight(factor: Double): JSONArray =
         arr("interpolate", arr("linear"), arr("zoom"), 14.5, 0, 15.5, if (factor >= 1.0) heightExpr() else arr("*", factor, heightExpr()))
 
-    /** [dusk]: the evening look (at dusk and dawn, or all night with "Night looks like dusk"), only with [dark]. */
+    /** [dawn]: the early morning look, only with [dark]. [dusk]: the evening look (at dusk, or all night with "Night looks like dusk"), only with [dark]. */
     /** The palette's colours by the parts Custom colours can change (see [CustomLook.parts]). */
-    fun roles(dark: Boolean, dusk: Boolean): Map<String, List<String>> {
-        val p = if (!dark) day else if (dusk) this.dusk else night
+    fun roles(dark: Boolean, dusk: Boolean, dawn: Boolean = false): Map<String, List<String>> {
+        val p = if (!dark) day else if (dawn) this.dawn else if (dusk) this.dusk else night
         return mapOf(
             "land" to listOf(p.land, p.res), "water" to listOf(p.water), "green" to listOf(p.park, p.wood, p.grass),
             "buildings" to listOf(p.bld) + p.ext.toList(), "roads" to listOf(p.road), "main" to listOf(p.major, p.motor),
         )
     }
 
-    fun json(dark: Boolean, dusk: Boolean = false): String {
-        val p = if (!dark) day else if (dusk) this.dusk else night
+    fun json(dark: Boolean, dusk: Boolean = false, dawn: Boolean = false): String {
+        val p = if (!dark) day else if (dawn) this.dawn else if (dusk) this.dusk else night
         val L = JSONArray()
         L.put(JSONObject().put("id", "background").put("type", "background").put("paint", JSONObject().put("background-color", p.land)))
         // land use: built-up areas a touch off the land colour, then the greens (parks, woods, grass, pitches...)
@@ -214,7 +225,7 @@ object OsmStyle {
         // (last, so a country's name wins over its cities' where there is only room for one)
         place("place-country", arrayOf("country"), lin(1 to 10, 6 to 17), bold, 1, 7, p.text, true)
         val src = JSONObject().put("type", "vector").put("url", "https://$HOST/planet")
-        return JSONObject().put("version", 8).put("name", if (!dark) "Horizon OSM day" else if (dusk) "Horizon OSM dusk" else "Horizon OSM dark")
+        return JSONObject().put("version", 8).put("name", if (!dark) "Horizon OSM day" else if (dawn) "Horizon OSM dawn" else if (dusk) "Horizon OSM dusk" else "Horizon OSM dark")
             .put("sprite", "https://$HOST/sprites/ofm_f384/ofm")
             .put("glyphs", "https://$HOST/fonts/{fontstack}/{range}.pbf")
             // the same soft, even lighting as the TomTom map gets

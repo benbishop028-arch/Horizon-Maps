@@ -12,6 +12,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Improved
 - Rain on the map now falls as it did on the old map: soft, see-through drops that bend the map behind them, small and slow far off, big and quick close to you. The slowest devices get simpler grey drops, and you can switch rain off in Settings › Weather › Rain on the map
+- Dawn: the map now has its own soft early-morning colours, with pink sunlight on the buildings. It used to look almost the same as night. The cards stay dark, so it never glares
 - Update prompt: a fresher look, and it now shows straight away under the search bar instead of being tucked away in the list of recent places
 - Seasonal decorations: Christmas now runs from 1 to 31 December, and Halloween from 16 October to 1 November
 - Hill shading: softer and clearer, so ridges and valleys look like hills, and you can see them at night. The shadows no longer come out nearly black (thanks to Boring_Floor9741 on Reddit)
