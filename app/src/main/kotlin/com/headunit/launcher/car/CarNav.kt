@@ -273,7 +273,7 @@ class CarNavSession : Session() {
                 } else last = null
                 // whatever the setting: if the map's day / night doesn't match what it should be now, put it right (a run of quick
                 // switches, through tunnels and underpasses, could leave it on night for good, GitHub #292)
-                if (appliedDark != null && appliedDark != carDark()) applyThemeNow()
+                if (appliedDark != null && appliedDark != carDark()) applyTheme()
             } catch (e: Exception) { }
             sunHandler.postDelayed(this, 20_000L)
         }
@@ -302,7 +302,10 @@ class CarNavSession : Session() {
     private val themeSettle = Runnable { try { applyThemeNow() } catch (e: Exception) { } }
     private fun applyTheme() {
         sunHandler.removeCallbacks(themeSettle)
-        if (appliedDark == null) applyThemeNow() else sunHandler.postDelayed(themeSettle, 1200L)
+        // (going dark while the sun is up is usually a bridge: it's left a few seconds longer, so a short one doesn't turn the map over
+        // twice, joebGer19 #745. A tunnel still goes dark, and coming back to day is as quick as ever)
+        if (appliedDark == null) applyThemeNow()
+        else sunHandler.postDelayed(themeSettle, if (appliedDark == false && carDark() && sunDark() == false) 4000L else 1200L)
     }
     @Volatile private var appliedDark: Boolean? = null
     private fun applyThemeNow() {

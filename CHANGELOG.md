@@ -43,6 +43,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Routes from a downloaded map: when the map's roads stop before your destination, just over a border say, it no longer says you've arrived there. It plans the rest of the route as soon as it can (thanks to toas-koas, #731)
 - Street names and road numbers: road numbers were left off most roads, and street names only showed close in. Both now show much more, and the name of the road you're following is back, beside the route line instead of on it (thanks to desko1973, #733)
 - Home and Work on an upright screen: on some phones the keyboard still opened by itself, and Home and Work stayed hidden after you closed it. They now come back whenever the keyboard isn't up, and the small bar at the top of the card brings them back too (thanks to desko1973, #717)
+- Android Auto switching to dark: the 3D buildings no longer go dark before the map does, and a short bridge in daylight no longer turns the map dark and back again (thanks to joebGer19, #745)
 
 ## 1.0.1445 — 26 Dec 2026
 

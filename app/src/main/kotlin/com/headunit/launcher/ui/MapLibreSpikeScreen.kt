@@ -59,6 +59,9 @@ fun PhoneMapLibreMark() {
     androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.phoneMaps++; onDispose { MapLibreTest.phoneMaps-- } }
 }
 
+/** Everything about the map that changes with day and night, kept together so it changes together. */
+private class MapLook(val style: String, val dark: Boolean, val dusk: Boolean, val dawn: Boolean, val theme: com.headunit.launcher.MapLibreEngine.MapTheme?, val light: FloatArray?)
+
 /**
  * The MapLibre map on the main screen, in Mapbox's place: it shows the camera, your arrow, the route, the destination and the lane
  * sign the app gives the Mapbox map (which keeps working out the camera underneath, without drawing). The light follows the app's own
@@ -117,7 +120,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     // with no signal (or in Offline mode, or with "Downloaded" chosen) the map comes from the downloaded area instead, where it covers
     // the map: checked every 10 seconds on a work thread, and the style only changes when the answer does
     val ctx = LocalContext.current
-    val packStyle by androidx.compose.runtime.produceState<String?>(null, online) {
+    val packMade by androidx.compose.runtime.produceState<Pair<String, String>?>(null, online) {
         var on: Boolean? = null
         try {
             while (true) {
@@ -131,7 +134,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
                     // (MapLibre must be told it is connected before the downloaded map's style is set, or it waits for signal)
                     if (now) MapLibreEngine.packInUse(ctx, true)
                     value = if (now) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        try { com.headunit.launcher.OfflineServer.forMapLibre(ctx, online) } catch (e: Throwable) { null }
+                        try { com.headunit.launcher.OfflineServer.forMapLibre(ctx, online)?.let { online to it } } catch (e: Throwable) { null }
                     } else null
                     if (!now) { com.headunit.launcher.OfflineServer.mapLibreDone(); MapLibreEngine.packInUse(ctx, false) }
                 }
@@ -139,7 +142,13 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             }
         } finally { if (on == true) { com.headunit.launcher.OfflineServer.mapLibreDone(); MapLibreEngine.packInUse(ctx, false) } }
     }
-    val style = packStyle ?: online
+    val packStyle = packMade?.second
+    // (day turning to night, or back: until the downloaded map has its new colours the map waits, rather than half of it going first)
+    val waiting = packMade != null && packMade?.first != online
+    val now = MapLook(packStyle ?: online, dark, dusk, dawn, theme, light)
+    val held = remember { arrayOf(now) }
+    if (!waiting) held[0] = now
+    val look = held[0]
     // (the user's own TomTom key, if there is one: for traffic colours and sharp satellite photos)
     val tomTomKey = engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") }
     // (no traffic on the downloaded map: there's no signal for it, or Offline mode is on)
@@ -151,13 +160,13 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     // Not on the downloaded map, which is shown when there's no signal for the photos
     val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && packStyle == null
     Box(modifier) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, dawnLook = dawn, pixelRatio = pixelRatio,
+        MapLibreEngine.Map(Modifier.fillMaxSize(), look.style, lat, lon, 16.0, null, look.dark, look.light, trafficKey, nav = engine.map, duskLook = look.dusk, dawnLook = look.dawn, pixelRatio = pixelRatio,
             satellite = satellite, satKey = tomTomKey,
             // (also off with Settings › Live traffic off, and while navigating with "Only show traffic on your route", where the route
             // line itself shows the slow and stopped stretches)
             hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive") || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||
                 (prefs.b(com.headunit.launcher.PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing),
-            buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), roofs = prefs.b(com.headunit.launcher.PreferenceKeys.ROOFS, true), theme = theme,
+            buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), roofs = prefs.b(com.headunit.launcher.PreferenceKeys.ROOFS, true), theme = look.theme,
             paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = ownTraffic || prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),   // (our own: no colour means not known, so moving roads are always green)
             hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false),
             trafficHeavy = !ownTraffic && prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_HEAVY, false),
