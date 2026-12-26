@@ -45,7 +45,7 @@ def look(repo, path):
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     out = subprocess.run([sys.executable, "-I", os.path.join(here, "search", "all_areas.py"), sys.argv[1]], capture_output=True, text=True, check=True).stdout
-    paths = ["ew", "cut/singapore", "cut/brunei"] + [json.loads(l)["path"] for l in out.splitlines()]
+    paths = ["ew", "cut/singapore", "cut/brunei", "cut/dutch-caribbean"] + [json.loads(l)["path"] for l in out.splitlines()]
     with ThreadPoolExecutor(8) as ex: got = dict(ex.map(lambda p: look(sys.argv[2], p), paths))
     dates = {p: d for p, d in got.items() if d is not None}
     if len(dates) < 0.9 * len(paths): sys.exit("Couldn't look up enough areas (%d of %d)" % (len(dates), len(paths)))

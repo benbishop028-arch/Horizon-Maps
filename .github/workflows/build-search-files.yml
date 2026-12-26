@@ -65,6 +65,10 @@ jobs:
                 "czech-republic": "CZ", "greece": "GR", "hungary": "HU", "romania": "RO", "luxembourg": "LU", "slovakia": "SK",
                 "slovenia": "SI", "croatia": "HR", "bulgaria": "BG", "serbia": "RS", "turkey": "TR", "us": "US", "canada": "CA",
                 "australia": "AU", "new-zealand": "NZ", "brazil": "BR", "mexico": "MX", "japan": "JP"}
+          # areas cut out of a bigger one (as in "Build country packs"): the bigger one, the boxes, and the countries they are for Overture
+          CUTS = {"cut/singapore": ("asia/malaysia-singapore-brunei", "103.55,1.13,104.13,1.50", "SG"),
+                  "cut/brunei": ("asia/malaysia-singapore-brunei", "113.95,3.95,115.40,5.10", "BN"),
+                  "cut/dutch-caribbean": ("central-america", "-70.15,11.95,-68.10,12.70 -63.30,17.42,-62.75,18.15", "AW,CW,BQ,SX,MF,BL")}
           known = [json.loads(l) for l in open("all_areas.jsonl", encoding="utf-8")]
           CC.update({a["path"].split("/")[-1]: a["cc"] for a in known if a["cc"]})
           regions = os.environ["REGIONS"].strip().lower()
@@ -73,7 +77,7 @@ jobs:
               regions = "all 1/2" if datetime.date.today().day < 8 else "all 2/2"
           if regions == "all": raise SystemExit("There are too many areas for one run: type all 1/2, then all 2/2 in another run")
           if regions in ("all 1/2", "all 2/2"):
-              paths = ["ew"] + [a["path"] for a in known]
+              paths = ["ew"] + [a["path"] for a in known] + list(CUTS)
               half = (len(paths) + 1) // 2
               paths = paths[:half] if regions == "all 1/2" else paths[half:]
               regions = ",".join(paths)
@@ -87,7 +91,10 @@ jobs:
               if p.lower() == "ew":
                   out.append({"path": "europe/great-britain", "tag": "pack-ew", "cc": "GB"}); continue
               if p.lower() == "gb": p = "europe/great-britain"
-              if p.startswith("cut/"): raise SystemExit("Cut-out areas (" + p + ") aren't supported here yet")
+              if p in CUTS:
+                  big, box, cc = CUTS[p]
+                  out.append({"path": big, "tag": "pack-" + p[4:], "cc": cc, "cut": box, "addr": cc if cc in house_numbers.COUNTRIES else "", "pieces": False}); continue
+              if p.startswith("cut/"): raise SystemExit("Unknown cut-out area: " + p)
               parts = p.split("/")
               tag = "pack-" + "-".join(parts[1:] if len(parts) > 1 else parts)
               cc = next((a["cc"] for a in known if a["path"] == p), "") or next((CC[x] for x in reversed(parts) if x in CC), "")
@@ -151,6 +158,15 @@ jobs:
             [ -n "$ok" ] && break
           done
           [ -n "$ok" ] || { echo "::error::Couldn't download $P from Geofabrik (it may be turning away downloads for a while). Use Re-run failed jobs on this run later"; exit 1; }
+          CUT="${{ matrix.area.cut }}"
+          if [ -n "$CUT" ]; then
+            python3 -c "
+          import json, sys
+          r = [[float(x) for x in b.split(',')] for b in sys.argv[1].split()]
+          json.dump({'type': 'Feature', 'properties': {}, 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[w, s], [e, s], [e, n], [w, n], [w, s]]] for w, s, e, n in r]}}, open('data/cut.geojson', 'w'))" "$CUT"
+            osmium extract -p data/cut.geojson --set-bounds --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
+            mv data/cut.osm.pbf data/region.osm.pbf
+          fi
           B=$(osmium fileinfo -g header.boxes data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
           [ "$(echo "$B" | tr ',' '\n' | grep -c .)" = 4 ] || B=$(osmium fileinfo -e -g data.bbox data/region.osm.pbf | head -1 | grep -oE -- '-?[0-9]+(\.[0-9]+)?' | head -4 | paste -sd, -)
           echo "Area box: $B"

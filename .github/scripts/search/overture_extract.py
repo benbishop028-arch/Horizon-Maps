@@ -80,7 +80,7 @@ def places(release, bbox, country, out):
                 # consultant), not places anyone drives to: left out, which also keeps the file small
                 if {x.lower() for x in srcs} - {"overture"} <= {"brightquery"}: continue
                 adr = (r.get("addresses") or [None])[0] or {}
-                if country and adr.get("country") and adr["country"].upper() != country.upper(): continue
+                if country and adr.get("country") and adr["country"].upper() not in country.upper().split(","): continue
                 p = point(r.get("geometry"))
                 if not p: continue
                 cat = clean(r.get("basic_category")).replace("_", " ")
@@ -119,7 +119,7 @@ def addresses(release, bbox, countries, out):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--bbox", required=True)
-    ap.add_argument("--country", default="", help="ISO code; empty = the box only")
+    ap.add_argument("--country", default="", help="ISO code, or several with commas between; empty = the box only")
     ap.add_argument("--places")
     ap.add_argument("--addresses")
     ap.add_argument("--address-countries", default="", help="whose addresses: ISO codes, comma separated (empty = --country)")

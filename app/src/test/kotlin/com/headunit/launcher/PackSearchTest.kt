@@ -8,8 +8,10 @@ class PackSearchTest {
     private fun ids(q: String, l: String = "en") = PackRegions.find(q, java.util.Locale(l)).map { it.first.id }
 
     @Test fun anIslandLeadsToTheAreaThatHasIt() {
-        for (q in listOf("Curaçao", "curacao", "Aruba", "Bonaire", "Barbados", "Saint Lucia", "st lucia", "Trinidad", "Sint Maarten", "cayman", "caribbean")) assertEquals(q, listOf("central-america"), ids(q))
-        assertEquals("Curaçao", PackRegions.find("curac").single().second)
+        for (q in listOf("Barbados", "Saint Lucia", "st lucia", "Trinidad", "cayman")) assertEquals(q, listOf("central-america"), ids(q))
+        // the Dutch islands have a small area of their own, offered first
+        for (q in listOf("Curaçao", "curacao", "Aruba", "Bonaire", "Sint Maarten", "saba", "Statia", "caribbean")) assertEquals(q, "dutch-caribbean", ids(q).first())
+        assertEquals("Curaçao", PackRegions.find("curac").first { it.first.id == "central-america" }.second)
         for ((q, id) in listOf("Qatar" to "gcc-states", "Kuwait" to "gcc-states", "Gambia" to "senegal-and-gambia", "Hong Kong" to "china", "Haiti" to "haiti-and-domrep", "Jersey" to "guernsey-jersey"))
             assertTrue(q, id in ids(q))
     }
@@ -23,7 +25,11 @@ class PackSearchTest {
     }
     @Test fun countriesAreFoundInTheAppsOwnLanguage() { assertEquals(listOf("germany"), ids("Duitsland", "nl")); assertTrue("spain" in ids("Espagne", "fr")) }
     @Test fun whereYouAreSuggestsTheAreaThatHasIt() {
-        assertEquals("central-america", PackRegions.suggestFor("CW")!!.id); assertEquals("gcc-states", PackRegions.suggestFor("qa")!!.id)
+        assertEquals("dutch-caribbean", PackRegions.suggestFor("CW")!!.id); assertEquals("central-america", PackRegions.suggestFor("BB")!!.id)
+        for ((la, lo) in listOf(12.52 to -69.98, 12.11 to -68.93, 12.15 to -68.27, 18.03 to -63.05, 17.63 to -63.24, 17.48 to -62.98)) assertTrue("$la", PackRegions.inDutchCaribbean(LL(la, lo)))
+        for ((la, lo) in listOf(12.0 to -70.0, 18.0 to -66.6, 13.1 to -59.6, 52.1 to 5.1)) assertFalse("$la", PackRegions.inDutchCaribbean(LL(la, lo)))
+        assertEquals("cut/dutch-caribbean", PackRegions.byId("dutch-caribbean").path)
+        assertEquals("gcc-states", PackRegions.suggestFor("qa")!!.id)
         assertEquals("singapore", PackRegions.suggestFor("SG")!!.id); assertEquals("ew", PackRegions.suggestFor("GB")!!.id); assertNull(PackRegions.suggestFor("US")); assertNull(PackRegions.suggestFor("ZZ"))
     }
 }

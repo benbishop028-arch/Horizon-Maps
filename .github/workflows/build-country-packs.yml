@@ -14,8 +14,9 @@
 # from Ordnance Survey's Code-Point Open, in full builds and in "extras only". It's updated in February, May, August and November:
 # an "extras only" run for ew, great-britain and the UK areas after that brings their postcodes up to date.
 # US states get every ZIP code area from the Census Bureau's Gazetteer files the same way (renewed once a year).
-# Smaller areas cut out of a bigger extract (Geofabrik has none of their own) are typed as cut/<name>: cut/singapore, cut/brunei.
-# They become pack-singapore and pack-brunei. To add another, add a line for it in each "Download the OpenStreetMap extract" step.
+# Smaller areas cut out of a bigger extract (Geofabrik has none of their own) are typed as cut/<name>: cut/singapore, cut/brunei,
+# cut/dutch-caribbean. They become pack-singapore and so on. To add another, add a line for it in each "Download the OpenStreetMap extract" step,
+# in build-search-files.yml (CUTS) and in .github/scripts/oldest_packs.py.
 # Up to 320 areas can go in one run. Every area is built as three jobs side by side (routing, map, search lists), so even big countries stay under GitHub's 6-hour limit.
 #
 # It also runs by itself every Tuesday night, from 19 January 2027: about 34 areas a week, the oldest first, so each one is redone about every
@@ -195,6 +196,8 @@ jobs:
           case "$P" in
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
+            # (two groups of islands 900 km apart: Aruba, Curaçao and Bonaire; Sint Maarten, Saba and Statia, with St Martin and St Barts)
+            cut/dutch-caribbean) P="central-america"; BBOX="-70.15,11.95,-68.10,12.70 -63.30,17.42,-62.75,18.15" ;;
           esac
           fetch() {   # area, file
             for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
@@ -219,7 +222,12 @@ jobs:
           else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
-            osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
+            # (boxes as one outline: a cut with several keeps them all, and only them)
+            python3 -c "
+          import json, sys
+          r = [[float(x) for x in b.split(',')] for b in sys.argv[1].split()]
+          json.dump({'type': 'Feature', 'properties': {}, 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[w, s], [e, s], [e, n], [w, n], [w, s]]] for w, s, e, n in r]}}, open('data/cut.geojson', 'w'))" "$BBOX"
+            osmium extract -p data/cut.geojson --set-bounds --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
             mv data/cut.osm.pbf data/region.osm.pbf
           fi
           ls -l data
@@ -751,6 +759,8 @@ jobs:
           case "$P" in
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
+            # (two groups of islands 900 km apart: Aruba, Curaçao and Bonaire; Sint Maarten, Saba and Statia, with St Martin and St Barts)
+            cut/dutch-caribbean) P="central-america"; BBOX="-70.15,11.95,-68.10,12.70 -63.30,17.42,-62.75,18.15" ;;
           esac
           fetch() {   # area, file
             for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
@@ -775,7 +785,12 @@ jobs:
           else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
-            osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
+            # (boxes as one outline: a cut with several keeps them all, and only them)
+            python3 -c "
+          import json, sys
+          r = [[float(x) for x in b.split(',')] for b in sys.argv[1].split()]
+          json.dump({'type': 'Feature', 'properties': {}, 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[w, s], [e, s], [e, n], [w, n], [w, s]]] for w, s, e, n in r]}}, open('data/cut.geojson', 'w'))" "$BBOX"
+            osmium extract -p data/cut.geojson --set-bounds --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
             mv data/cut.osm.pbf data/region.osm.pbf
           fi
           ls -l data
@@ -1307,6 +1322,8 @@ jobs:
           case "$P" in
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
+            # (two groups of islands 900 km apart: Aruba, Curaçao and Bonaire; Sint Maarten, Saba and Statia, with St Martin and St Barts)
+            cut/dutch-caribbean) P="central-america"; BBOX="-70.15,11.95,-68.10,12.70 -63.30,17.42,-62.75,18.15" ;;
           esac
           fetch() {   # area, file
             for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
@@ -1331,7 +1348,12 @@ jobs:
           else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
-            osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
+            # (boxes as one outline: a cut with several keeps them all, and only them)
+            python3 -c "
+          import json, sys
+          r = [[float(x) for x in b.split(',')] for b in sys.argv[1].split()]
+          json.dump({'type': 'Feature', 'properties': {}, 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[w, s], [e, s], [e, n], [w, n], [w, s]]] for w, s, e, n in r]}}, open('data/cut.geojson', 'w'))" "$BBOX"
+            osmium extract -p data/cut.geojson --set-bounds --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
             mv data/cut.osm.pbf data/region.osm.pbf
           fi
           ls -l data
@@ -1863,6 +1885,8 @@ jobs:
           case "$P" in
             cut/singapore) P="asia/malaysia-singapore-brunei"; BBOX="103.55,1.13,104.13,1.50" ;;
             cut/brunei)    P="asia/malaysia-singapore-brunei"; BBOX="113.95,3.95,115.40,5.10" ;;
+            # (two groups of islands 900 km apart: Aruba, Curaçao and Bonaire; Sint Maarten, Saba and Statia, with St Martin and St Barts)
+            cut/dutch-caribbean) P="central-america"; BBOX="-70.15,11.95,-68.10,12.70 -63.30,17.42,-62.75,18.15" ;;
           esac
           fetch() {   # area, file
             for U in "https://download.geofabrik.de/$1-latest.osm.pbf" "https://download.openstreetmap.fr/extracts/$1.osm.pbf"; do
@@ -1887,7 +1911,12 @@ jobs:
           else fetch "$P" data/region.osm.pbf || exit 1; fi
           if [ -n "$BBOX" ]; then
             echo "Cutting out $BBOX"
-            osmium extract -b "$BBOX" --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
+            # (boxes as one outline: a cut with several keeps them all, and only them)
+            python3 -c "
+          import json, sys
+          r = [[float(x) for x in b.split(',')] for b in sys.argv[1].split()]
+          json.dump({'type': 'Feature', 'properties': {}, 'geometry': {'type': 'MultiPolygon', 'coordinates': [[[[w, s], [e, s], [e, n], [w, n], [w, s]]] for w, s, e, n in r]}}, open('data/cut.geojson', 'w'))" "$BBOX"
+            osmium extract -p data/cut.geojson --set-bounds --strategy=complete_ways data/region.osm.pbf -o data/cut.osm.pbf --overwrite
             mv data/cut.osm.pbf data/region.osm.pbf
           fi
           ls -l data
