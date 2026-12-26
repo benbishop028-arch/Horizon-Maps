@@ -131,6 +131,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     /** The route you're following (empty: none): the buildings right beside it are drawn see-through, so it shows through them. */
     @Volatile var seeRoute: List<LL> = emptyList()
         set(v) { if (v !== field) { field = v; seeCache.clear() } }
+    /** How wide the route is drawn, edge and all, zoom by zoom (as [MapLibreNav] draws it): no shadow falls on it. */
+    @Volatile var routeWide: List<Pair<Double, Double>> = emptyList()
+    private val strip = RouteStrip()
+    private var rpProg = 0; private var rpPos = 0; private var rpDir = 0; private var rpMvp = 0; private var rpW = 0
     private val seeCache = java.util.concurrent.ConcurrentHashMap<String, Pair<FloatArray, Int>>()
     /** The route's pieces in and just round tile [t], in the tile's own metres (as the shaders' positions), at most 24. */
     private fun seeSegs(t: BuildingTiles.Tile): Pair<FloatArray, Int> = seeCache.getOrPut(t.key) {
@@ -1944,6 +1948,28 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         }
     """
 
+    // the route's strip (into the depth only, see [RouteStrip]): each corner is moved out from the middle of the line by half its width
+    private val rpvs = """
+        uniform mat4 u_mvp; uniform float u_w;
+        attribute vec2 a_pos; attribute vec2 a_dir;
+        void main() { gl_Position = u_mvp * vec4(a_pos + a_dir * u_w, 0.0, 1.0); }
+    """
+    /** Keeps the ground's shadows off the route line, [halfM] metres either side of it: call with the matrix in [mv] and the depth not hidden by it. */
+    private fun drawStrip(halfM: Float) {
+        val n = strip.points(seeRoute, shMx, shMy, shR.toDouble())
+        if (n == 0 || rpProg == 0) return
+        GLES20.glUseProgram(rpProg)
+        GLES20.glColorMask(false, false, false, false); GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS)
+        GLES20.glUniformMatrix4fv(rpMvp, 1, false, mv, 0); GLES20.glUniform1f(rpW, halfM)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        GLES20.glEnableVertexAttribArray(rpPos); GLES20.glEnableVertexAttribArray(rpDir)
+        strip.buf.position(0); GLES20.glVertexAttribPointer(rpPos, 2, GLES20.GL_FLOAT, false, 16, strip.buf)
+        strip.buf.position(2); GLES20.glVertexAttribPointer(rpDir, 2, GLES20.GL_FLOAT, false, 16, strip.buf)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, n)
+        GLES20.glDisableVertexAttribArray(rpPos); GLES20.glDisableVertexAttribArray(rpDir)
+        GLES20.glColorMask(true, true, true, true); GLES20.glDepthMask(false); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+    }
+
     private fun program(vsrc: String, fsrc: String): Int {
         val v = shader(GLES20.GL_VERTEX_SHADER, vsrc); val f = shader(GLES20.GL_FRAGMENT_SHADER, fsrc)
         var p = 0
@@ -1967,6 +1993,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             gTx = GLES20.glGetUniformLocation(gp, "u_shtx"); gB = GLES20.glGetUniformLocation(gp, "u_shb")
             gAom = GLES20.glGetUniformLocation(gp, "u_aom"); gAoTex = GLES20.glGetUniformLocation(gp, "u_aotex"); gAos = GLES20.glGetUniformLocation(gp, "u_aos")
             gAox = GLES20.glGetUniformLocation(gp, "u_aox"); gAoy = GLES20.glGetUniformLocation(gp, "u_aoy"); gAot = GLES20.glGetUniformLocation(gp, "u_aot")
+            // (the route's strip: if this one can't be made, shadows fall on the route as before)
+            val rp = program(rpvs, dfs)
+            rpProg = rp
+            if (rp != 0) { rpPos = GLES20.glGetAttribLocation(rp, "a_pos"); rpDir = GLES20.glGetAttribLocation(rp, "a_dir"); rpMvp = GLES20.glGetUniformLocation(rp, "u_mvp"); rpW = GLES20.glGetUniformLocation(rp, "u_w") }
             // (the trees' shadows: if this one can't be made, the buildings still cast theirs)
             val dtp = program(dtvs, dfs)
             if (dtp != 0) { dtProg = dtp; dtPos = GLES20.glGetAttribLocation(dtp, "a_pos"); dtInst = GLES20.glGetAttribLocation(dtp, "a_inst"); dtMvp = GLES20.glGetUniformLocation(dtp, "u_mvp") }
@@ -3158,8 +3188,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // the real shadows on the ground (hidden by buildings in front, not written to the depth)
         chip.start(ChipTimer.GROUND)
         if (shs > 0f && gProg != 0) {
-            GLES20.glUseProgram(gProg)
             anchor(Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1.0 - 2.0 * shMy)))), shMx * 360.0 - 180.0)
+            val onRoute = seeRoute.size >= 2 && routeWide.isNotEmpty()
+            if (onRoute) drawStrip((RouteStrip.width(routeWide, zoom) / 2.0 / ppm0).toFloat())
+            GLES20.glUseProgram(gProg)
             GLES20.glUniformMatrix4fv(gMvp, 1, false, mv, 0)
             GLES20.glUniformMatrix4fv(gShm, 1, false, shBL, 0)
             GLES20.glUniform1f(gR, shR.toFloat()); GLES20.glUniform1f(gShs, shs); GLES20.glUniform1f(gDay, (1f - 2f * night).coerceIn(0f, 1f)); GLES20.glUniform1i(gTex, 3)
@@ -3170,7 +3202,10 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
             GLES20.glEnableVertexAttribArray(gPos)
             GLES20.glVertexAttribPointer(gPos, 2, GLES20.GL_FLOAT, false, 8, skyQuad)
+            // (a hair behind the route's strip, which lies at the same height)
+            if (onRoute) { GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glPolygonOffset(2f, 16f) }
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            if (onRoute) { GLES20.glPolygonOffset(0f, 0f); GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL) }
             GLES20.glDisableVertexAttribArray(gPos)
             GLES20.glUseProgram(prog)
             GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNrm); GLES20.glEnableVertexAttribArray(aCol)

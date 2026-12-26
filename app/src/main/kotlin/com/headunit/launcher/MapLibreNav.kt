@@ -180,6 +180,10 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     var onWeather: ((Int?) -> Unit)? = null
     /** The route changed (empty: none). */
     var onRoute: ((List<LL>) -> Unit)? = null
+    /** Told how wide the route is drawn, edge and all, zoom by zoom. */
+    var onRouteWide: ((List<Pair<Double, Double>>) -> Unit)? = null
+        set(v) { field = v; v?.invoke(wide()) }
+    private fun wide() = rl.stops.map { it.first to it.second * Math.max(rl.casingK, rl.lineK) }
     override fun weather(code: Int?) { if (elsewhere { weather(code) }) return; onWeather?.invoke(code) }
     override fun furniture(kind: String, pts: DoubleArray, k: Double) {
         if (elsewhere { furniture(kind, pts, k) }) return
@@ -604,7 +608,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun look(arrow: Bitmap?, arrowSize: Double, routeColour: String, casingColour: String, route: RouteLook) {
         if (elsewhere { look(arrow, arrowSize, routeColour, casingColour, route) }) return
         if (route.chevron != null && route.chevron !== rl.chevron) try { st?.addImage("nav-chev", route.chevron) } catch (e: Throwable) { }
-        rl = route
+        rl = route; onRouteWide?.invoke(wide())
         if (arrow != null && arrow !== this.arrow) { this.arrow = arrow; try { st?.addImage("nav-arrow", arrow) } catch (e: Throwable) { } }
         this.arrowSize = arrowSize; routeCol = routeColour; caseCol = casingColour
         val s = st ?: return
