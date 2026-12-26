@@ -76,7 +76,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             style.addSource(GeoJsonSource("nav-unknown"))
             // (your arrow is moved every frame: drawn the same frame it's set, so it never trails the camera)
             style.addSource(GeoJsonSource("nav-me", GeoJsonOptions().withSynchronousUpdate(true)))
-            val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer }?.id
+            val under = if (style.getLayer("landmarks-3d") != null) "landmarks-3d" else style.layers.firstOrNull { it is SymbolLayer && it.id != MapExtras.ONEWAY }?.id
             roadTop = under
             fun low(l: Layer) { if (under != null) style.addLayerBelow(l, under) else style.addLayer(l) }
             low(LineLayer("nav-alts-edge", "nav-alts").withProperties(

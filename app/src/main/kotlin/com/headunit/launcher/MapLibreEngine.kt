@@ -431,6 +431,19 @@ object MapLibreEngine {
         st.getSourceAs<GeoJsonSource>("landmark-pins")?.setGeoJson(j)
     }
 
+    /** The one-way street arrow, pointing along the road: white with a thin grey edge (softer at night). */
+    private fun onewayArrow(d: Float, night: Boolean): android.graphics.Bitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(Math.round(26 * d), Math.round(14 * d), android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp); c.scale(d, d)
+        val a = android.graphics.Path().apply { moveTo(3f, 7f); lineTo(21f, 7f); moveTo(16f, 3f); lineTo(22f, 7f); lineTo(16f, 11f) }
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+        p.color = if (night) 0xFF2E3444.toInt() else 0xFF7F8CA3.toInt(); p.strokeWidth = 4.2f; c.drawPath(a, p)
+        p.color = if (night) 0xFFC9D3E8.toInt() else 0xFFFFFFFF.toInt(); p.strokeWidth = 2.2f; c.drawPath(a, p)
+        return bmp
+    }
+
     /** The road number badges' pictures: a rounded box with a thin edge, stretched round the number (only its middle stretches, so the corners stay round). */
     private fun addShields(ctx: Context, st: Style) {
         val d = ctx.resources.displayMetrics.density
@@ -445,6 +458,7 @@ object MapLibreEngine {
         val w = 20 * d; val h = 16 * d; val k = 5f * d
         val sx = listOf(org.maplibre.android.maps.ImageStretches(k, w - k)); val sy = listOf(org.maplibre.android.maps.ImageStretches(k, h - k))
         val content = org.maplibre.android.maps.ImageContent(2f * d, 2f * d, w - 2f * d, h - 2f * d)
+        for (night in listOf(false, true)) st.addImage(MapExtras.onewayIcon(night), onewayArrow(d, night))
         st.addImage(MapExtras.SHIELD_BLUE, shield(0xFF2D6FD0.toInt(), 0xFFFFFFFF.toInt()), sx, sy, content)
         st.addImage(MapExtras.SHIELD_GREEN, shield(0xFF1F7A3C.toInt(), 0xFFFFFFFF.toInt()), sx, sy, content)
         st.addImage(MapExtras.SHIELD_WHITE, shield(0xFFFFFFFF.toInt(), 0xFF111111.toInt()), sx, sy, content)
@@ -833,6 +847,8 @@ object MapLibreEngine {
                 out.put(l); continue
             }
             out.put(l)
+            // arrows on one-way streets: on the road, under the 3D buildings and the route line
+            if (l.optString("id") == "building") out.put(MapExtras.onewayLayer("omt", dark))
         }
         if (!satellite) theme?.look?.let { MapThemes.paint(out, it, dark) }
         val edged = if (satellite) out else shoreline(out, dark)
@@ -1023,7 +1039,7 @@ object MapLibreEngine {
                 try {
                     if (!LandmarkLayer.available) { lastStatus += "; landmark layer missing"; overlay.layerState = "missing (native part not loaded)" }
                     else {
-                        val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
+                        val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer && it.id != MapExtras.ONEWAY }?.id
                         val cl = org.maplibre.android.style.layers.CustomLayer("landmarks-3d", LandmarkLayer.createHost(overlay))
                         if (below != null) st.addLayerBelow(cl, below) else st.addLayer(cl)
                         lastStatus += "; landmarks in the map"; overlay.layerState = "added"

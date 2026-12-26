@@ -14,6 +14,22 @@ object MapExtras {
     /** The badge pictures the map is given ([MapLibreEngine] draws them): blue for motorways, green for main roads, white for the rest. */
     const val SHIELD_BLUE = "hn-shield-blue"; const val SHIELD_GREEN = "hn-shield-green"; const val SHIELD_WHITE = "hn-shield-white"
 
+    const val ONEWAY = "oneway"
+    fun onewayIcon(dark: Boolean) = if (dark) "oneway-night" else "oneway-day"
+
+    /**
+     * Arrows along one-way streets, close in only. Not on motorways and trunk roads (always one-way there), slip roads, tunnels or
+     * service roads. They give way to names and icons, and never push one out.
+     */
+    fun onewayLayer(source: String, dark: Boolean): JSONObject = JSONObject("""{"id":"$ONEWAY","type":"symbol","source":"$source",
+        "source-layer":"transportation","minzoom":15.7,
+        "filter":["all",["match",["get","oneway"],[1,-1],true,false],["match",["get","class"],["minor","tertiary","secondary","primary"],true,false],
+          ["!=",["get","ramp"],1],["!=",["get","brunnel"],"tunnel"]],
+        "layout":{"symbol-placement":"line","symbol-spacing":["interpolate",["linear"],["zoom"],16,90,18,150],
+          "icon-image":"${onewayIcon(dark)}","icon-size":["interpolate",["linear"],["zoom"],15.7,0.55,18,1.15],
+          "icon-rotate":["case",["==",["get","oneway"],-1],180,0],"icon-rotation-alignment":"map","icon-pitch-alignment":"map",
+          "icon-allow-overlap":false,"icon-ignore-placement":true,"icon-padding":0},"paint":{}}""")
+
     private fun a(vararg v: Any): JSONArray = JSONArray().apply { v.forEach { put(it) } }
 
     /**
