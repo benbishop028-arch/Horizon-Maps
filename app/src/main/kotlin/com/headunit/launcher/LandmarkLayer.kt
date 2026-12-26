@@ -313,7 +313,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // drawn 0.7% short north to south, so the snow and lights, placed round another point than their trees, stood metres beside them)
         private const val M_DEG = 111320.0
         private const val GRID_DEG = 110574.0   // (only how far apart the spots for trees are)
-        private const val TREE_RANGE = 1000.0; private const val MAX_TREES = 700
+        private const val TREE_RANGE = 1000.0
+        /** The most trees drawn at once: more on a fast phone. */
+        private val MAX_TREES: Int get() = if (DeviceClass.quick()) 1600 else 700
         /** Settings › Weather › Glassy raindrops (see [RainLook]). */
         @Volatile var glassRain = false
         private const val DRESS_FAR = 320f   // metres: the full seasonal decorations no further off (then the light ones, on every tree)
@@ -889,8 +891,16 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     near.add(doubleArrayOf(dm, x, y, plat, plon, 0.0, thin.toDouble()))
                 }
             }
-            // nearest first, and never more than MAX_TREES (a slow head unit)
-            near.sortBy { it[0] }
+            // never more than MAX_TREES (a slow head unit): fewer and fewer further off, not all of the nearest and then none
+            if (near.size > MAX_TREES) {
+                val place = java.util.IdentityHashMap<DoubleArray, Double>(near.size * 2)
+                for (e in near) {
+                    // (the trees people have mapped have no number of their own for this: from where they stand)
+                    var h = java.lang.Double.doubleToLongBits(e[3] * 1000.0 + e[4]) * -4658895280553007687L; h = h xor (h ushr 31)
+                    place[e] = TreeSpots.place(if (e[5] < 0.0) ((h ushr 24) and 0xFFFF).toInt() else e[6].toInt(), e[0])
+                }
+                near.sortBy { place[it] }
+            }
             var n = Math.min(near.size, MAX_TREES)
             // each tree's shape, the same for the same spot every time: in woods and parks mostly round clumps and forked trees, with some
             // conifers and young trees; trees people have mapped (mostly along streets) mostly the tall street tree. Then grouped by

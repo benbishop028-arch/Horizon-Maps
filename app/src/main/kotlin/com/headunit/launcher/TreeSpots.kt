@@ -25,7 +25,13 @@ internal object TreeSpots {
     /** Every tree within this many metres; further off fewer and fewer. */
     const val ALL = 200.0
     /** Whether a tree shows from [dist] metres: [thin] (0 to 65535, always the same for the same tree) says how soon it is left out. */
-    fun shown(thin: Int, dist: Double): Boolean = dist <= ALL || thin / 65535.0 <= Math.pow(ALL / dist, 1.5)
+    fun shown(thin: Int, dist: Double): Boolean = place(thin, dist) <= ALL
+
+    /**
+     * A tree's place in the queue when there are more than can be drawn, lowest first. The nearest alone filled the lot in a wood, which
+     * ended in a sharp circle of trees round you: this way they thin out evenly the further off they are, all the way to the edge.
+     */
+    fun place(thin: Int, dist: Double): Double = dist * Math.pow(thin / 65535.0, 2.0 / 3.0)
 
     /**
      * Which of two trees gives way (the higher), by [thin] first: the one that shows from further off stays. By chance alone, a tree that

@@ -34,4 +34,21 @@ class TreeSpotsTest {
         val far = seen(wood, 0.0, 600.0, 0.0).filter(::closeBy).toSet()
         assertEquals(emptySet<Int>(), far - was)
     }
+
+    @Test fun aWoodThinsOutInsteadOfEndingInACircle() {
+        val rnd = java.util.Random(3)
+        // a wood in every direction, as far as trees are gathered
+        val all = ArrayList<DoubleArray>()
+        var x = -1000.0
+        while (x <= 1000.0) { var y = -1000.0; while (y <= 1000.0) { val d = Math.hypot(x, y); val t = rnd.nextInt(65536); if (d <= 1000.0) all += doubleArrayOf(d, t.toDouble()); y += 21.0 }; x += 21.0 }
+        for (most in listOf(700, 1600)) {
+            val drawn = all.sortedBy { TreeSpots.place(it[1].toInt(), it[0]) }.take(most)
+            fun share(a: Double, b: Double) = drawn.count { it[0] >= a && it[0] < b }.toDouble() / all.count { it[0] >= a && it[0] < b }
+            val rings = (0 until 10).map { share(it * 100.0, it * 100.0 + 100.0) }
+            org.junit.Assert.assertTrue("$most: $rings", rings.last() > 0.01)
+            // no ring of the wood has less than two fifths of the trees of the one inside it
+            for (i in 1 until 10) org.junit.Assert.assertTrue("$most: $rings", rings[i] > rings[i - 1] * 0.4)
+            println("$most: " + rings.map { Math.round(it * 100) })
+        }
+    }
 }
