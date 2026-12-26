@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Rain on the map looks more like rain: more of it, in shorter, softer grey drops. On fast phones each drop also bends the map behind it, like real water. Head units and slower phones can turn that on too, in Settings › Weather › Glassy raindrops
+
 ## 1.0.1445 — 26 Dec 2026
 
 ### New
@@ -21,7 +24,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Smoother in big cities: with the 3D buildings on, only the buildings on the screen are drawn, so places like central London should move much more freely
 - Smoother with lots of places in view: shops, cafés and other places on the map are drawn in one go rather than one by one, which was the main cause of the stutter in busy city centres, most of all with the map tilted
 - Easier to find the area to download: searching for an island or small country (Curaçao, Aruba, Barbados, Qatar, Hong Kong...) now shows the bigger area that has it, and country names can be typed in your own language
-- Rain on the map looks more like rain: more of it, in shorter, softer grey drops. On fast phones each drop also bends the map behind it, like real water. Head units and slower phones can turn that on too, in Settings › Weather › Glassy raindrops
 
 ### Fixed
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)
