@@ -86,6 +86,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -161,8 +162,10 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     // the left and the new route fills the rest, so the arrow carries on instead of going back to the start (yurividal, #638)
     val base = engine.routeFracBase.coerceIn(0f, 0.99f)
     val target = (base + (1f - base) * (engine.barProgress / len).coerceIn(0.0, 1.0).toFloat()).coerceIn(0f, 1f)
-    // progress arrives about once a second; the arrow glides between updates (only the drawing is redone, nothing is recomposed)
-    val frac by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "barArrow")
+    // progress arrives about once a second; the arrow moves on between updates (only the drawing is redone, nothing is recomposed)
+    var wide by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val barPx = rememberBarPx(target, wide)
+    fun place(): Float = if (wide > 0) barPx.intValue / wide.toFloat() else target
     val bins = 120
     val levels = remember(r, r.sev.size, engine.barEvents) {
         val out = IntArray(bins)
@@ -200,7 +203,8 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
         val stops = remember(engine.barEvents) { engine.barEvents.filter { it.kind == "stop" }.map { it.off }.sorted() }
         val pen = rememberTextMeasurer()
         val nums = remember(stops.size, pen) { List(stops.size) { pen.measure("${it + 1}", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)) } }
-        Canvas(modifier.height(28.dp)) {
+        Canvas(modifier.height(28.dp).onSizeChanged { wide = it.width }) {
+            val frac = place()
             val th = 6.dp.toPx(); val y0 = (size.height - th) / 2f; val bw = size.width / bins
             val ends = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f))) }
             clipPath(ends) {
@@ -225,7 +229,7 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
             }
             val x = (frac * size.width).coerceIn(px / 2f, size.width - px / 2f)
             rotate(90f, Offset(x, size.height / 2f)) {
-                drawImage(me, dstOffset = androidx.compose.ui.unit.IntOffset((x - px / 2f).toInt(), ((size.height - px) / 2f).toInt()),
+                drawImage(me, dstOffset = androidx.compose.ui.unit.IntOffset((x - px / 2f + 0.25f).toInt(), ((size.height - px) / 2f).toInt()),
                     dstSize = androidx.compose.ui.unit.IntSize(px, px), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
             }
         }
@@ -237,7 +241,8 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     BoxWithConstraints(modifier.height(if (thin) 34.dp else 48.dp)) {
         val w = maxWidth
         // the track, with the part already driven greyed out, and the arrow
-        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (thin) 18.dp else 26.dp)) {
+        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (thin) 18.dp else 26.dp).onSizeChanged { wide = it.width }) {
+            val frac = place()
             // (thicker, so the traffic colours can be told apart: the thin bar was hard to read, GitHub #336)
             val th = (if (thin) 6.dp else 11.dp).toPx()
             val y0 = (size.height - th) / 2f
@@ -263,7 +268,7 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
             val cy = size.height / 2f
             rotate(90f, Offset(ax, cy)) {
                 drawImage(
-                    locator, dstOffset = androidx.compose.ui.unit.IntOffset((ax - sz / 2f).toInt(), (cy - sz / 2f).toInt()),
+                    locator, dstOffset = androidx.compose.ui.unit.IntOffset((ax - sz / 2f + 0.25f).toInt(), (cy - sz / 2f).toInt()),
                     dstSize = androidx.compose.ui.unit.IntSize(arrowPx, arrowPx),
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 )
@@ -286,6 +291,23 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.Flag, null, tint = Color(0xFFEA4335), modifier = Modifier.size(dot * 0.65f)) }
     }
+}
+
+/**
+ * How far along the bar the arrow is, in whole pixels: it steps from one to the next over the second until the next update, so the bar is
+ * drawn again only when the arrow really moves (on a long trip that's less than once a second; gliding, it was at every screen refresh, #739).
+ * A long jump, after a new route say, still glides, in 30 steps. To be read only while drawing.
+ */
+@Composable
+private fun rememberBarPx(target: Float, width: Int): androidx.compose.runtime.IntState {
+    val to = Math.round(target * width)
+    val px = remember(width) { androidx.compose.runtime.mutableIntStateOf(to) }
+    LaunchedEffect(px, to) {
+        val from = px.intValue
+        val moves = min(kotlin.math.abs(to - from), 30)
+        for (k in 1..moves) { px.intValue = from + (to - from) * k / moves; if (k < moves) delay(1000L / moves) }
+    }
+    return px
 }
 
 /** Card for an average speed check: your average so far against the limit, and how much is left. */
