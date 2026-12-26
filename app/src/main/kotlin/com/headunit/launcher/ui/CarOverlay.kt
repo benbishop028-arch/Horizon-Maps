@@ -583,7 +583,6 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         var speedUnderH by remember { mutableStateOf(0) }
         // (worked out here: the screen's height can't be read from inside the column below)
         val optionalRoom = (maxHeight - top - bottom - with(dens) { (aboveH + bottomColH + (if (tripCol) tripColH else 0) + (if (speedUnderTurn) speedUnderH else 0)).toDp() } - 28.dp - (if (speedUnderTurn) 8.dp else 0.dp)).coerceAtLeast(0.dp)
-        val laneRoom = (optionalRoom - with(dens) { (if (tripCol) optionalColH else 0).toDp() }).coerceAtLeast(0.dp)
         // the lines along the bottom of the turn card (average speed check, services, parking...: they were cards of their own
         // under it): as many as leave the turn card clear of what's at the bottom of the screen (the trip card, the speed), one
         // taken away when it would reach them and one given back when there's room again (with a margin, so it can't flicker)
@@ -659,8 +658,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ServicesCard(engine); ParkingCard(engine) }
                     }
                 }
-                // Leave the remaining space to the close-up, after the trip card and its controls.
-                if (!small) JunctionCloseup(engine, maxH = laneRoom)
+                // (no close-up lane picture of its own here: the turn card always has the lanes, so they showed twice, desko1973 #732)
             }
         }
 
