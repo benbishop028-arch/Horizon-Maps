@@ -74,6 +74,8 @@ class Route(
     @Volatile var lorry: String = ""
     /** Which service planned it ("mapbox", "tomtom"; "" offline). */
     @Volatile var from: String = ""
+    /** Planned from the device's own roads, with no live traffic in it: the trip card says so. (False once fresh traffic is copied on.) */
+    @Volatile var noLive: Boolean = false
     /** One of your own saved routes (Settings › Places & trips › My routes, #321): its name ("" for a normal route), its id, and the
      *  points along it the route goes through. */
     @Volatile var mine: String = ""
@@ -98,7 +100,7 @@ class Route(
     /** The same route taking [secs] (no live traffic), with everything else kept. */
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
-        n.unknown = unknown; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
+        n.unknown = unknown; n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
         return n

@@ -3927,7 +3927,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun withUsualTimes(rs: List<Route>, to: LL): List<Route> {
         val at = if (departAtMs > System.currentTimeMillis()) departAtMs else System.currentTimeMillis()
-        return rs.map { r -> try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r } }
+        val own = HorizonTraffic.on(prefs)
+        return rs.map { r -> (try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r }).also { it.noLive = !own } }
     }
 
     /** The route's own time when this trip set off (offline routes), so the real time can be learnt on arrival; 0: not learnt. */
@@ -7889,6 +7890,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // fresh offsets count from where you were when it was asked, so shift them onto the full route
         if (fresh.len > 0) {
             cur.freeFlow = max(0.0, fresh.time - fresh.delay) / fresh.len * cur.len
+            if (!fresh.noLive) cur.noLive = false
             cur.delays = fresh.delays.map { DelaySeg(it.off + at, it.end + at, it.secs) }
         }
         ownSev = base.copyOf(); ownSevRoute = cur
@@ -8151,7 +8153,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             etaSmoothSecs = secs; etaSmoothAt = nowMs; etaSmoothFor = r
             val arrive = Clock.hm(nowMs + (secs * 1000).toLong())
             if (isEv) evPlanStart(r)
-            eta = EtaInfo(arrive, rem, secs, delayMin)
+            eta = EtaInfo(arrive, rem, secs, delayMin, r.noLive && delayMin < 1)
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
             if (via.isEmpty()) { if (stopEtas.isNotEmpty()) stopEtas = emptyList() }

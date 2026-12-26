@@ -1758,7 +1758,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
             if (cam != null && engine.alert?.kind != "camera") HazardBadge("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
         }
         eta?.let { e ->
-            val dc = delayTint(e.delayMin, c.surface)
+            val dc = if (e.noLive) c.text else delayTint(e.delayMin, c.surface)
             val shape = Look.CardShape
             // landscape: the card is only as wide as its contents (figures, then the buttons close by), and the route bar matches that width.
             // portrait: full width, with the buttons under the figures.
@@ -1785,7 +1785,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 val evStat = evPct != null && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
-                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, compact = slim, readable = slim)
+                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = slim, readable = slim)
                     ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim)
                     ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim)
                     if (evStat) ImmStat("$evPct%", L.t("battery at arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = slim, readable = slim)
@@ -2513,7 +2513,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
     val showChips = open || tall || prefs.b(PreferenceKeys.SHEET_CHIPS, false)
     val showFuel = open || tall || prefs.b(PreferenceKeys.SHEET_FUEL, false)
     val shape = Look.SheetShape
-    val dc = delayTint(e.delayMin, c.surface)
+    val dc = if (e.noLive) c.text else delayTint(e.delayMin, c.surface)
     val shareCtx = androidx.compose.ui.platform.LocalContext.current
     val canShare = (engine.fix?.speed ?: 0.0) < 2.0
     val arriving = e.dist < 800.0

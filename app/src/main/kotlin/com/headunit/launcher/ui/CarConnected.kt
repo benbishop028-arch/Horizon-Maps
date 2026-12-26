@@ -48,12 +48,12 @@ internal fun CarConnectedScreen(engine: NavEngine, onShowMap: () -> Unit, onSett
             Text(if (guiding) L.t("Navigating on your car screen") else L.t("Horizon Nav is on your car screen"), color = c.text, fontSize = 24.sp,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             if (guiding && e != null) {
-                val dc = delayTint(e.delayMin, c.surface)
+                val dc = if (e.noLive) c.text else delayTint(e.delayMin, c.surface)
                 Column(Modifier.panel(10.dp, RoundedCornerShape(24.dp), c.surface).padding(horizontal = 22.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(engine.dest?.name ?: L.t("Your destination"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc)
+                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc)
                         ImmStat(e.arrive, L.t("arrival"), c.text)
                         ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text)
                     }

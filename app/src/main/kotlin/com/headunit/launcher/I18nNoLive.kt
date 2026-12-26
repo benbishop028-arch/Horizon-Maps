@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The trip card, for a route with no live traffic in it. */
+internal object I18nNoLive {
+    private const val EN = "No live traffic"
+    private val t = mapOf(
+        "nl" to "Geen live verkeer",
+        "de" to "Kein Live-Verkehr",
+        "fr" to "Sans trafic en direct",
+        "es" to "Sin tráfico en vivo",
+        "esar" to "Sin tránsito en vivo",
+        "esmx" to "Sin tráfico en vivo",
+        "it" to "No traffico live",
+        "pt" to "Sem trânsito ao vivo",
+        "ptbr" to "Sem trânsito ao vivo",
+        "pl" to "Brak ruchu na żywo",
+        "th" to "ไม่มีจราจรสด",
+        "ja" to "渋滞情報なし",
+        "id" to "Tanpa lalin live",
+        "bg" to "Неизвестен трафик",
+        "sl" to "Promet ni znan",
+        "ro" to "Fără trafic live",
+        "eu" to "Trafiko ezezaguna",
+        "zh" to "無即時路況",
+        "zhhk" to "無實時路況",
+        "zhs" to "无实时路况",
+        "el" to "Κίνηση άγνωστη",
+        "cs" to "Bez živé dopravy",
+        "fi" to "Ei livetietoja",
+        "sk" to "Bez živej dopravy",
+        "da" to "Ingen live trafik",
+        "hr" to "Bez prometa uživo",
+        "bs" to "Bez saobraćaja uživo",
+        "sr" to "Bez saobraćaja uživo",
+        "ms" to "Tiada trafik langsung",
+        "hu" to "Nincs élő forgalom",
+        "tr" to "Canlı trafik yok",
+        "ar" to "لا حركة مرور مباشرة",
+        "he" to "אין תנועה בזמן אמת",
+        "ur" to "لائیو ٹریفک نہیں",
+        "sv" to "Ingen livetrafik",
+        "kn" to "ಲೈವ್ ಟ್ರಾಫಿಕ್ ಇಲ್ಲ",
+        "mr" to "लाइव्ह ट्रॅफिक नाही",
+        "nb" to "Ingen livetrafikk",
+        "ru" to "Трафик неясен",
+        "uk" to "Без даних про рух",
+        "vi" to "Không rõ giao thông",
+        "ml" to "ലൈവ് ട്രാഫിക് ഇല്ല",
+        "ta" to "நேரலை டிராஃபிக் இல்லை",
+        "te" to "లైవ్ ట్రాఫిక్ లేదు",
+        "ko" to "실시간 교통 없음",
+        "ca" to "Trànsit desconegut",
+        "mk" to "Сообраќај непознат",
+        "sq" to "Pa trafik live",
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { listOf(EN to it) } ?: emptyList()
+}

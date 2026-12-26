@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.AltRoute
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Home
@@ -303,7 +304,7 @@ internal fun DockSpeed(engine: NavEngine) {
 
 /** The figures alone (Android Auto's trip card has them too, with its own buttons). */
 @Composable
-internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int) {
+internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int, noLive: Boolean = false) {
     val c = LocalVw.current
     Column {
         // (the numbers big and their units small, "1 h 25 min", so a long trip fits too)
@@ -312,8 +313,13 @@ internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: I
             for (m in Regex("\\d+|\\D+").findAll(time)) if (m.value[0].isDigit()) append(m.value)
                 else { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = big * 0.56f, fontWeight = FontWeight.Bold)); append(m.value); pop() }
         } }
-        Text(left, color = delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp)
-        Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 14.sp,
+        Text(left, color = if (noLive) c.text else delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp)
+        // (no green when nothing knows how the roads are. Kept to a width, so a long wording never pushes the arrival time off)
+        if (noLive) Row(Modifier.widthIn(max = 121.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CloudOff, null, tint = c.sub, modifier = Modifier.size(14.dp))
+            val words = L.t("No live traffic")
+            Text(words, color = c.sub, fontSize = if (words.length > 15) 11.sp else 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+        } else Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 14.sp,
             fontWeight = if (delayMin >= 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false)
     }
     Column {
@@ -325,11 +331,11 @@ internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: I
 
 /** The time left big, when you arrive and the distance beside it, then Add stop and End. (Plain figures, so Settings' preview shows it too.) */
 @Composable
-internal fun DockTripFigures(arrive: String, time: String, dist: String, delayMin: Int, stops: Boolean, onAdd: () -> Unit, onEnd: () -> Unit) {
+internal fun DockTripFigures(arrive: String, time: String, dist: String, delayMin: Int, stops: Boolean, onAdd: () -> Unit, noLive: Boolean = false, onEnd: () -> Unit) {
     val c = LocalVw.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         // (the figures take what room is left and are clipped if it isn't enough, so the buttons are never pushed off)
-        Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) { DockFigures(arrive, time, dist, delayMin) }
+        Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) { DockFigures(arrive, time, dist, delayMin, noLive) }
         val shape = RoundedCornerShape(19.dp)
         Box(Modifier.size(56.dp).clip(shape).background(c.tile).pressClick(onAdd), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.AddLocationAlt, L.t(if (stops) "Stops" else "Add stop"), tint = c.accent, modifier = Modifier.size(28.dp))
@@ -424,7 +430,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
             else RouteBar(engine, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (portrait) 0.dp else 9.dp), line = true)
         }
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = if (engine.showRouteBar) 5.dp else if (portrait) 0.dp else 14.dp)) {
-            DockTripFigures(e.arrive, Geo.fmtDur(e.secs), Geo.fmtDist(e.dist, engine.imperial), e.delayMin, engine.via.isNotEmpty(), { setOpen(false); engine.stopsEditor = true }) { engine.endRoute() }
+            DockTripFigures(e.arrive, Geo.fmtDur(e.secs), Geo.fmtDist(e.dist, engine.imperial), e.delayMin, engine.via.isNotEmpty(), { setOpen(false); engine.stopsEditor = true }, e.noLive) { engine.endRoute() }
         }
         val more = roomy || open
         if (more || prefs.b(PreferenceKeys.SHEET_NEXT_STOP, false)) NextStopLine(engine, Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp))
