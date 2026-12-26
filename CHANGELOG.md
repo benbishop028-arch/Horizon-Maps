@@ -26,6 +26,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Route bar: it is only drawn again when its arrow has really moved, instead of all the time, which saves battery (thanks to CroniX-Business, #739)
 - Turn card: smoother over the last stretch before a turn, on the phone, head units and Android Auto. It looks the same (thanks to CroniX-Business, #740)
 - Lane guidance: more motorway and dual carriageway exits now show which lane to be in, even where nobody has mapped the arrows. The app works it out from how many lanes carry on and how many leave
+- Offline areas: downloads now include the lanes, so lane guidance and the lanes on the map work there without a signal. Download your area again to add them
 
 ### Fixed
 - Routes go to the road your address is on: a route to a house could end on the road behind it, with no way through. It now ends on the street in the address, and so do any stops. A route from your home, work, a saved place or somewhere you've just been starts on its street too. Works with or without an API key

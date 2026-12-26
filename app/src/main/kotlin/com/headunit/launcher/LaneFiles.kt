@@ -12,7 +12,7 @@ import java.util.zip.GZIPInputStream
  * The lane data from the app's own storage (Cloudflare R2: BuildConfig.SEARCH_FILES, folder "lanes"), made by the "Build lane files"
  * workflow from OpenStreetMap: one file per country, in blocks about 11 km across, each packed on its own. Only the blocks round the map
  * are fetched (a part of the file), usually some tens of KB. Where it has nothing, [LaneLines] asks the free Overpass servers as before.
- * Called on the lanes thread only.
+ * A downloaded area has its own ([LanePack]), used first and without a signal. Called on the lanes thread only.
  */
 internal object LaneFiles {
     /** Lane squares along each side of a block. */
@@ -35,7 +35,7 @@ internal object LaneFiles {
     }
 
     fun blockOf(sq: IntArray) = intArrayOf(Math.floorDiv(sq[0], N), Math.floorDiv(sq[1], N))
-    private fun key(a: Int, b: Int) = a.toLong() * 100_000L + b
+    internal fun key(a: Int, b: Int) = a.toLong() * 100_000L + b
 
     fun parseIndex(text: String): Index {
         val j = JSONObject(text)
@@ -58,7 +58,19 @@ internal object LaneFiles {
      * have is left out, unless every country is there (then it really has no such roads). Throws when it can't be reached.
      */
     fun fetch(ctx: Context, need: List<IntArray>): Pair<List<LaneShapes.Way>, Set<Pair<Int, Int>>> {
-        if (base.isBlank()) return emptyList<LaneShapes.Way>() to emptySet()
+        val blocks = need.map { blockOf(it).let { b -> b[0] to b[1] } }.toSet()
+        val own = LanePack.read(ctx, blocks, Net.offline)
+        val left = need.filter { val b = blockOf(it); (b[0] to b[1]) !in own.second }
+        if (left.isEmpty() || base.isBlank()) return own
+        fun and(more: Pair<List<LaneShapes.Way>, Set<Pair<Int, Int>>>) =
+            if (own.second.isEmpty()) more else (own.first + more.first).distinctBy { it.id } to (own.second + more.second)
+        return try { and(online(ctx, left)) } catch (e: Exception) {
+            // (no signal: an area downloaded long ago still does)
+            and(LanePack.read(ctx, blocks - own.second, true)).also { if (it.second.isEmpty()) throw e }
+        }
+    }
+
+    private fun online(ctx: Context, need: List<IntArray>): Pair<List<LaneShapes.Way>, Set<Pair<Int, Int>>> {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now < retryAt) throw IOException("lane files: waiting")
         return try { read(ctx, need, false) }
@@ -128,7 +140,7 @@ internal object LaneFiles {
     private fun unzip(z: ByteArray) = GZIPInputStream(z.inputStream()).bufferedReader().use { it.readText() }
 
     /** A file from the "lanes" folder, or [len] bytes of it from [from] ([len] below 0: all of it). */
-    private fun get(name: String, from: Long, len: Long): ByteArray {
+    internal fun get(name: String, from: Long, len: Long): ByteArray {
         Net.check()
         if (len > 12_000_000L) throw IOException("too large")
         val c = URL("$base/lanes/$name").openConnection() as HttpURLConnection

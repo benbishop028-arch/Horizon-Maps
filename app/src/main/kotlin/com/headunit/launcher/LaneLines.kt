@@ -180,6 +180,8 @@ object LaneLines {
                 show()
                 note = "lanes: ready, $counts, from $from"
             } catch (e: Exception) {
+                // (those that did come, from a downloaded area, are shown all the same)
+                try { show() } catch (e2: Exception) { }
                 failures++
                 val wait = 30_000L * Math.min(failures, 3)
                 nextTry = android.os.SystemClock.elapsedRealtime() + wait
@@ -218,7 +220,7 @@ object LaneLines {
         // the app's own storage first: quick, and it doesn't depend on the free servers
         try {
             val got = LaneFiles.fetch(ctx, g)
-            if (got.second.isNotEmpty()) { keepBlocks(ctx, g, got.first, got.second); from = "Horizon's files" }
+            if (got.second.isNotEmpty()) { keepBlocks(ctx, g, got.first, got.second); from = "Horizon's files or a downloaded area" }
             // (only the squares it has nothing for are asked elsewhere)
             g = g.filter { val b = LaneFiles.blockOf(it); (b[0] to b[1]) !in got.second }
             if (g.isEmpty()) return
