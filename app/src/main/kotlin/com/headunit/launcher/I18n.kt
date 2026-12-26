@@ -853,7 +853,6 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nPlusSplit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSeason.rows(code))
         for (code in m.keys) addOwn(m, code, I18nBumps.rows(code))
-        for (code in m.keys) addOwn(m, code, I18nGlassRain.rows(code))
         for (code in m.keys) addOwn(m, code, I18nFixMap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNoLive.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNextLimit.rows(code))

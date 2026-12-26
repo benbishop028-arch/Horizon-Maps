@@ -80,7 +80,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Street lamp spacing", "", "3D street furniture", 1),
     SettingRef("Live weather", "Checks the weather where you are, for rain, snow and fog on the map", "Live weather", 2),
     SettingRef("Rain on the map", "Rain falling on the map", "Live weather", 2),
-    SettingRef("Glassy raindrops", "Each drop bends the map behind it, like real water. More work to draw: turn it off if the map gets jerky in the rain", "Live weather", 2),
     SettingRef("Snow on the map", "Snow falling on the map", "Live weather", 2),
     SettingRef("Fog and mist on the map", "Pale wash and thick haze in fog or mist", "Live weather", 2),
     SettingRef("Haze towards the horizon", "Horizon haze to match the weather", "Live weather", 2),

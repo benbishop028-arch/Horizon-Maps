@@ -316,8 +316,6 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         private const val TREE_RANGE = 1000.0
         /** The most trees drawn at once: more on a fast phone. */
         private val MAX_TREES: Int get() = if (DeviceClass.quick()) 1600 else 700
-        /** Settings › Weather › Glassy raindrops (see [RainLook]). */
-        @Volatile var glassRain = false
         private const val DRESS_FAR = 320f   // metres: the full seasonal decorations no further off (then the light ones, on every tree)
         // the buildings that hide trees and landmarks: within 1.25 km of where the map last stopped, at most 1500
         private const val AREA_Q = 0.04f; private const val AREA_RANGE = 1250.0; private const val AREA_MAX = 1500
@@ -1739,7 +1737,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val kind = wxKind; if (kind == 0) return
         val H = viewHeightPx; val W = viewWidthPx
         if (H <= 0 || W <= 0) return
-        if (kind == 1) { rainLook.draw(W, H, pxDens, cam?.tilt ?: 50.0, wxHeavy, lk[MapLight.NIGHTNESS], DeviceClass.strong(), glassRain); if (rainLook.note.isNotEmpty()) skyNote = rainLook.note; return }
+        if (kind == 1) { rainLook.draw(W, H, cam?.tilt ?: 50.0, wxHeavy, lk[MapLight.NIGHTNESS], DeviceClass.strong(), DeviceClass.strong()); if (rainLook.note.isNotEmpty()) skyNote = rainLook.note; return }
         if (wxProg == 0) {
             if (wxTried) return
             wxTried = true

@@ -424,7 +424,6 @@ class CarNavSession : Session() {
         map.setView(prefs.b(PreferenceKeys.SATELLITE, false), prefs.b(PreferenceKeys.BUILDINGS_3D, true))
         map.treesEnabled(prefs.b(PreferenceKeys.TREES, com.headunit.launcher.DeviceClass.strong()))
         com.headunit.launcher.Season.on = prefs.b(PreferenceKeys.SEASONAL, true)
-        com.headunit.launcher.LandmarkLayer.glassRain = prefs.b(PreferenceKeys.GLASS_RAIN, com.headunit.launcher.DeviceClass.quick())
         map.lampsEnabled(prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong()))
         map.applyLampGap(prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0)
         map.setLogoCorner(prefs.s(PreferenceKeys.MAP_LOGO, "tr"))
