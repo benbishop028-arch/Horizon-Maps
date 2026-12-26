@@ -47,6 +47,10 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 - **Hills in 3D** (asked for in #725). The ground itself rising and falling on the tilted map, not just shaded. Free height tiles exist (the ones the electric
   car battery estimate uses). A big job: roads, the route line, the arrow, buildings and trees would all have to sit on the slopes, and it could slow a head unit.
   If built, off by default. Hill shading is already in Settings.
+  Asked for again on Reddit after the Christmas release. Checked on 26 December 2026: MapLibre is building real 3D terrain itself (maplibre-native #4190, still a
+  draft, no release date; not in 13.8.1). It lifts the ground, roads, route line, labels and the map's own buildings. Still to do by us once it's released: stand
+  our own buildings, landmarks, trees, lamps, shadows and the arrow on the slopes, then measure it on the head unit. Known gaps there: a Vulkan memory crash when
+  zooming at full tilt (we use OpenGL), and no speed figures for slow devices. Wait for the release rather than draw the hills ourselves.
 
 - **What Horizon Plus gives.** **The plan, and which weather and satellite services a paid app may use, are in [PLUS_PLAN.md](PLUS_PLAN.md).** The split between free and Plus was agreed on 24 December 2026: no TomTom in the Play version; the GitHub version keeps its box for your own API key.
 - **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
