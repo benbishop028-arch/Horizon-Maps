@@ -10,7 +10,7 @@ import java.nio.ByteOrder
  * colour, slant and drop shape), the ones this app used with it, and a recording of its own example, measured drop by drop: every drop is
  * the same size, spread evenly through the air in front of you, so how close it is decides how big it looks and how fast it passes. Sizes go
  * by the height of the screen, as they would seen through a camera. A drop is a soft smudge with no edge and no shine: it bends the map
- * behind it and tints it a light grey, most in the middle, with a long faint tail.
+ * behind it and tints it the blue of water, most in the middle, with a long faint tail.
  *
  * Seeing the map through the drops needs a copy of the picture. A fast phone takes one each frame; other devices about ten a second, which
  * can't be told apart inside a falling drop and is far less work. The slowest devices get plain grey drops, with no copy at all.
@@ -19,7 +19,7 @@ import java.nio.ByteOrder
 internal class RainLook {
     private var prog = 0; private var progGlass = false; private var tried = 0; private var vbo = 0
     private var aP = 0; private var aC = 0; private var uFall = 0; private var uDown = 0; private var uSize = 0; private var uAsp = 0
-    private var uCol = 0; private var uVig = 0; private var uMap = 0
+    private var uCol = 0; private var uVig = 0; private var uEdge = -1; private var uMap = 0
     // the picture behind the drops
     private var tex = 0; private var texW = 0; private var texH = 0; private var noCopy = false; private var copiedAt = 0L
     var note = ""; private set
@@ -83,7 +83,7 @@ internal class RainLook {
         aP = GLES20.glGetAttribLocation(prog, "a_p"); aC = GLES20.glGetAttribLocation(prog, "a_c")
         uFall = GLES20.glGetUniformLocation(prog, "u_fall"); uDown = GLES20.glGetUniformLocation(prog, "u_down")
         uSize = GLES20.glGetUniformLocation(prog, "u_size"); uAsp = GLES20.glGetUniformLocation(prog, "u_asp")
-        uCol = GLES20.glGetUniformLocation(prog, "u_col"); uVig = GLES20.glGetUniformLocation(prog, "u_vig"); uMap = GLES20.glGetUniformLocation(prog, "u_map")
+        uCol = GLES20.glGetUniformLocation(prog, "u_col"); uVig = GLES20.glGetUniformLocation(prog, "u_vig"); uEdge = GLES20.glGetUniformLocation(prog, "u_edge"); uMap = GLES20.glGetUniformLocation(prog, "u_map")
         if (vbo != 0) return true
         // (six corners a drop; the first six are the whole screen, for the darker corners)
         val r = java.util.Random(7)
@@ -123,11 +123,12 @@ internal class RainLook {
         // (half screens a second for an ordinary drop, and its half width and half length in half screens; never thinner than the screen shows)
         GLES20.glUniform1f(uFall, ((android.os.SystemClock.uptimeMillis() % 600_000L) / 1000.0 * (if (heavy) 1.65 else 1.05)).toFloat())
         GLES20.glUniform2f(uSize, Math.max(0.0046f, 2.2f / H), 0.0240f)
-        // (a grey that comes out as dark on the map as Mapbox's does in the recording. Its night rain is a navy that can hardly be seen: ours is paler)
+        // (the colour of water: a pale blue by day, a deep one at night. Mapbox's grey looked black over a green field, and a pale grey at night like snow)
         val k = ((night - 0.3f) / 0.3f).coerceIn(0f, 1f)
         fun mix(a: Float, b: Float) = a + (b - a) * k
-        val o = if (heavy) 0.70f else 0.60f
-        GLES20.glUniform4f(uCol, mix(0.45f, 0.64f), mix(0.47f, 0.69f), mix(0.53f, 0.80f), o * mix(1f, 0.6f))
+        val o = if (heavy) 1.15f else 1f
+        GLES20.glUniform4f(uCol, mix(0.62f, 0.34f), mix(0.71f, 0.46f), mix(0.83f, 0.68f), o * mix(0.55f, 0.50f))
+        GLES20.glUniform1f(uEdge, mix(0.65f, 0.9f))
         GLES20.glUniform4f(uVig, 0.27f * d, 0.03f + 0.24f * d, 0.08f + 0.19f * d, if (heavy) 0.24f else 0.14f)
         if (g) GLES20.glUniform1i(uMap, 0)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
@@ -182,7 +183,7 @@ internal class RainLook {
           float b = max(1.0 - x * x, 0.0);
           float a = b * b * smoothstep(-1.0, 0.4, v.y) * (1.0 - smoothstep(0.5, 1.0, v.y));
         """
-        /** Plain drops: a soft grey. */
+        /** Plain drops: a soft blue. */
         const val FS = """
         precision mediump float;
         varying vec3 v; uniform vec4 u_col; uniform vec4 u_vig;
@@ -190,14 +191,17 @@ internal class RainLook {
           a *= u_col.a; gl_FragColor = vec4(u_col.rgb * a, a);
         }
         """
-        /** Glassy drops: what is behind, bent by the water (more where it's thicker, so not at all at the edge), then tinted grey. */
+        /** Glassy drops: what is behind, bent by the water (more where it's thicker, so not at all at the edge), then tinted blue. */
         const val FS_GLASS = """
         precision mediump float;
-        varying vec3 v; varying highp vec2 v_uv; varying vec4 v_n; uniform sampler2D u_map; uniform vec4 u_col; uniform vec4 u_vig;
+        varying vec3 v; varying highp vec2 v_uv; varying vec4 v_n; uniform sampler2D u_map; uniform vec4 u_col; uniform vec4 u_vig; uniform float u_edge;
         void main() {""" + TOP + """
           vec3 c = texture2D(u_map, v_uv - (v_n.xy * x * 4.5 + v_n.zw * 0.22) * a).rgb;
           float o = smoothstep(0.0, 0.22, a);
-          gl_FragColor = vec4(mix(c, u_col.rgb, u_col.a * a) * o, o);
+          // (one side a little lighter than the map behind and the other a little darker, as light through water is: over a plain field
+          // there's nothing to bend, and the drop was only its own colour, black by day and like snow at night)
+          c = mix(c, u_col.rgb, u_col.a * a) * (1.0 + u_edge * x * b * b);
+          gl_FragColor = vec4(c * o, o);
         }
         """
     }
