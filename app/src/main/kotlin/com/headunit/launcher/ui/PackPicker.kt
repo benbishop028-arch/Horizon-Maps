@@ -50,8 +50,11 @@ internal fun PackPickerDialog(current: PackRegion, onPick: (PackRegion) -> Unit,
     val near by androidx.compose.runtime.produceState<Pair<PackRegion, PackRegion?>?>(null, here) {
         value = if (here == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { PackRegions.nearYou(here) } catch (e: Exception) { null } }
     }
+    // (what it was found by, when that isn't the area's own name: "Curaçao" under Central America)
+    val found = remember(q) { PackRegions.find(q, L.locale) }
+    val foundBy = remember(q) { found.associate { it.first.id to it.second } }
     val shown = if (q.isBlank()) PackRegions.all.filter { it.group == group && it.parent.isBlank() }
-                else PackRegions.all.filter { it.name.contains(q.trim(), true) || it.group.contains(q.trim(), true) || it.also.any { a -> a.contains(q.trim(), true) } }
+                else found.map { it.first }
     fun pick(r: PackRegion) { onPick(r); onClose() }
     Dialog(onDismissRequest = onClose) {
         Column(
@@ -92,7 +95,7 @@ internal fun PackPickerDialog(current: PackRegion, onPick: (PackRegion) -> Unit,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(r.name, color = c.text, fontSize = 16.sp, fontWeight = if (sel || isOpen) FontWeight.SemiBold else FontWeight.Medium)
-                                if (q.isNotBlank()) Text(if (r.parent.isNotBlank()) PackRegions.byId(r.parent).name else r.group, color = c.sub, fontSize = 12.sp)
+                                if (q.isNotBlank()) Text(if (r.parent.isNotBlank()) PackRegions.byId(r.parent).name else foundBy[r.id].orEmpty().ifBlank { r.group }, color = c.sub, fontSize = 12.sp)
                             }
                             if (regions.isNotEmpty()) Text(if (isOpen) "⌄" else L.t("{0} regions ›", regions.size), color = c.sub, fontSize = 14.sp)
                             else if (sel) Icon(Icons.Rounded.Check, null, tint = c.accent, modifier = Modifier.size(20.dp))

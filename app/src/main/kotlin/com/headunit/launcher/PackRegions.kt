@@ -14,7 +14,9 @@ data class PackRegion(val id: String, val name: String, val group: String, val p
                       /** For a region inside a country (Bavaria in Germany): the country's pack id. Blank for a whole area. */
                       val parent: String = "",
                       /** Other names it goes by (Bayern for Bavaria), for working out which region you're in. */
-                      val also: List<String> = emptyList()) {
+                      val also: List<String> = emptyList(),
+                      /** Other countries and islands it covers (Curaçao in Central America), by their two letters. */
+                      val covers: List<String> = emptyList()) {
     // the old Great Britain pack lives in the HeadUnitOrbis repo and isn't rebuilt; every other area is built in the Horizon-Maps repo
     val url: String get() = if (id == "gb") "$RELEASES/pack-$id" else "$COUNTRY_RELEASES/pack-$id"
     /** Where the speed limit and camera files are: the same release, except the old Great Britain pack, whose extras are built in Horizon-Maps. */
@@ -30,7 +32,16 @@ object PackRegions {
         return (if (parts.size > 1) parts.drop(1) else parts).joinToString("-")
     }
 
-    private fun r(group: String, path: String, name: String, cc: String) = PackRegion(idOf(path), name, group, path, cc)
+    private fun r(group: String, path: String, name: String, cc: String) = idOf(path).let { id ->
+        PackRegion(id, name, group, path, cc, also = ALSO[id] ?: emptyList(), covers = INSIDE[id]?.split(' ') ?: emptyList()) }
+
+    /** Countries and islands that have no download of their own, by the area that has them (checked against the areas' own files). */
+    private val INSIDE = mapOf(
+        "central-america" to "CW AW BQ SX MF BL AI AG BB VG VI KY DM GD MS KN LC VC TT TC", "haiti-and-domrep" to "HT",
+        "gcc-states" to "SA QA KW BH OM", "israel-and-palestine" to "PS", "malaysia-singapore-brunei" to "SG BN", "senegal-and-gambia" to "GM",
+        "morocco" to "EH", "american-oceania" to "AS MP", "guernsey-jersey" to "JE", "italy" to "SM VA", "finland" to "AX", "china" to "HK MO")
+    /** Islands and groups of islands that aren't countries of their own, the same way. */
+    private val ALSO = mapOf("central-america" to listOf("Caribbean", "West Indies", "Antilles", "Bonaire", "Saba", "Sint Eustatius", "Saint Martin", "Tobago", "Barbuda", "Nevis", "Grenadines"))
 
     val groups = listOf("UK & Ireland", "Europe", "United States", "Canada", "Mexico & Central America", "South America", "Asia", "Africa", "Oceania")
 
@@ -262,6 +273,25 @@ object PackRegions {
         return org.json.JSONObject(body).optJSONObject("address")?.optString("country_code")?.uppercase()?.takeIf { it.length == 2 }
     }
 
+    /** For searching: no accents or capitals, and "saint" as "st" ("curacao" finds Curaçao, "saint lucia" St. Lucia). */
+    private fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace("saint ", "st ").replace("st. ", "st ")
+
+    /**
+     * The areas that match what was typed, each with the name it was found by when that isn't its own: another name for it, or a country or
+     * island inside it. Countries are found by their name in English and in [language].
+     */
+    fun find(typed: String, language: java.util.Locale = java.util.Locale.ENGLISH): List<Pair<PackRegion, String>> {
+        val q = plain(typed.trim()); if (q.isEmpty()) return emptyList()
+        return all.mapNotNull { r ->
+            if (plain(r.name).contains(q)) return@mapNotNull r to ""
+            val codes = if (r.parent.isBlank() && r.country !in listOf("US", "CA")) r.covers + r.country else r.covers
+            val names = r.also + codes.filter { it.isNotBlank() }.flatMap { c -> java.util.Locale("", c).let { l -> listOf(l.getDisplayCountry(java.util.Locale.ENGLISH), l.getDisplayCountry(language)) } }
+            val hit = names.filter { plain(it).contains(q) }.distinctBy { plain(it) }
+            if (hit.isNotEmpty()) r to hit.take(3).joinToString(", ") else if (plain(r.group).contains(q)) r to "" else null
+        }
+    }
+
     private fun title(s: String) = s.split('-').joinToString(" ") { w -> if (w == "of" || w == "and") w else w.replaceFirstChar { it.uppercase() } }
 
     /** The area with this id; one that isn't in the list (built by hand) gets its id as its name. */
@@ -272,7 +302,7 @@ object PackRegions {
     fun suggestFor(cc: String): PackRegion? = when (cc.uppercase()) {
         "", "US", "CA" -> null          // these are split by state / province: let the person pick
         "GB" -> byId("ew")
-        else -> all.firstOrNull { it.country.equals(cc, true) }
+        else -> all.firstOrNull { it.country.equals(cc, true) } ?: all.firstOrNull { cc.uppercase() in it.covers }
     }
 
     /**
