@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Google Play version: the app takes up less space, as Google Play now asks for
 - Android Auto: with another app over the map, the phone does much less work, so it stays cooler, and the map is smooth straight away when you go back to it (thanks to CroniX-Business, #738)
 - Battery: the app no longer wakes the phone at every screen refresh while you use another app (thanks to CroniX-Business, #737)
+- Driving: the map does much less needless work as it moves, which helps slower head units most (thanks to CroniX-Business, #736)
 
 ### Fixed
 - Routes go to the road your address is on: a route to a house could end on the road behind it, with no way through. It now ends on the street in the address, and so do any stops. A route from your home, work, a saved place or somewhere you've just been starts on its street too. Works with or without an API key

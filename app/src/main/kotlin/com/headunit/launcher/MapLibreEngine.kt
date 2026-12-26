@@ -1207,26 +1207,43 @@ object MapLibreEngine {
                 // you could see), and dropped if it moves again first
                 var idleToken = 0
                 map.addOnCameraMoveStartedListener { idleToken++ }
-                map.addOnCameraIdleListener {
-                    follow()
+                fun stopped() {
                     val tok = ++idleToken
                     fun later(ms: Long, work: () -> Unit) = main.postDelayed({ if (tok == idleToken) try { work() } catch (e: Throwable) { lastStatus = "idle work: ${e.javaClass.simpleName}" } }, ms)
                     // (with our own buildings drawn, the stand-in shapes for the map's are not needed: that look-up is skipped)
-                    later(200L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
-                    later(450L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
-                    later(300L) { updateGreens(map, overlay) }
+                    later(0L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
+                    later(250L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
+                    later(100L) { updateGreens(map, overlay) }
                     // (again a little later, for tiles that were still being fetched)
-                    later(5600L) { updateGreens(map, overlay); nav?.let { sendRoads(map, it, overlay) } }
-                    later(700L) { nav?.let { sendRoads(map, it, overlay) } }
-                    later(950L) {
+                    later(5400L) { updateGreens(map, overlay); nav?.let { sendRoads(map, it, overlay) } }
+                    later(500L) { nav?.let { sendRoads(map, it, overlay) } }
+                    later(750L) {
                         settleOwn(overlay, main, map)
                         val t = map.cameraPosition.target
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                     }
+                    nav?.cameraIdleOnMirror()
                     lanes(false)
                     // (for the status box: how many lane pieces the map is drawing in view)
-                    later(1200L) { if (nav == null && map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road", "lanes-0-road-bridge", "lanes-1-road-bridge").size }
-                    later(1100L) { if (nav == null) onStatus(line()) }
+                    later(1000L) { if (nav == null && map.cameraPosition.zoom >= 15.3) LaneLines.drawn = map.queryRenderedFeatures(android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "lanes-0-road", "lanes-1-road", "lanes-0-road-bridge", "lanes-1-road-bridge").size }
+                    later(900L) { if (nav == null) onStatus(line()) }
+                }
+                // (the map says it has stopped after every single move, so while driving all of that was set up 30 times a second and thrown away
+                // again: it's now done once the map has been still for a moment, looked at by one waiting check, #736)
+                var idleAt = 0L; var idleTok = 0; var idleWaiting = false
+                val idleCheck = object : Runnable {
+                    override fun run() {
+                        val left = idleAt + 200L - android.os.SystemClock.uptimeMillis()
+                        if (idleTok == idleToken && left > 0L) { main.postDelayed(this, left); return }
+                        idleWaiting = false
+                        // (moving again: that move ends with a stop of its own)
+                        if (idleTok == idleToken) try { stopped() } catch (e: Throwable) { lastStatus = "idle work: ${e.javaClass.simpleName}" }
+                    }
+                }
+                map.addOnCameraIdleListener {
+                    follow()
+                    idleAt = android.os.SystemClock.uptimeMillis(); idleTok = idleToken
+                    if (!idleWaiting) { idleWaiting = true; main.postDelayed(idleCheck, 200L) }
                 }
                 // (the shops' and places' circle icons: each made the first time the map asks for it, from the map's own icon)
                 view.addOnStyleImageMissingListener { id ->
@@ -1288,7 +1305,7 @@ object MapLibreEngine {
                     map.addOnCameraMoveStartedListener { reason ->
                         if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !nl.byCode) { byHand = true; nav.onUserGesture?.invoke() }
                     }
-                    map.addOnCameraIdleListener { handDone(); nav.cameraIdleOnMirror() }
+                    map.addOnCameraIdleListener { handDone() }
                     // (this map's camera is the app's camera: what the Mapbox map did when its own camera moved happens from here now)
                     map.addOnCameraMoveListener { nav.cameraMovedOnMirror() }
                     // (while a finger moves the map, the Mapbox camera keeps up, so the car picture and the road name move with it)
