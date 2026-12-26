@@ -204,6 +204,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 **Speed limits**
 - **Show speed limits**: off hides the limit sign, the warnings for going over it and the limit signs on the map.
 - **Upcoming speed limits**: the next limit on your route, on the map where it changes and as a small sign with its distance, from about half a mile away. When several changes come less than half a mile apart, up to three are shown.
+- **Also show by your speed**: the next limit small beside your speed as well. Off shows it only as a sign on the route.
 - **Show estimated limits**: where no limit is mapped, the usual one for that kind of road (greyed out). Off shows no sign.
 
 **Over the limit**

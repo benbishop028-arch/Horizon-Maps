@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The switch for the next speed limit by the speedometer. */
+internal object I18nNextLimit {
+    private val en = listOf("Also show by your speed", "The next limit small beside your speed as well. Off shows it only as a sign on the route")
+    private val t = mapOf(
+        "nl" to listOf("Ook naast je snelheid tonen", "De volgende limiet ook klein naast je snelheid. Uit: alleen als bord op de route"),
+        "de" to listOf("Auch neben dem Tempo zeigen", "Das nächste Limit auch klein neben deiner Geschwindigkeit. Aus: nur als Schild auf der Route"),
+        "fr" to listOf("Afficher aussi près de la vitesse", "La prochaine limite aussi en petit à côté de votre vitesse. Désactivé : seulement en panneau sur l'itinéraire"),
+        "es" to listOf("Mostrar también junto a tu velocidad", "El próximo límite también en pequeño junto a tu velocidad. Desactivado, solo como señal en la ruta"),
+        "esar" to listOf("Mostrar también junto a tu velocidad", "El próximo límite también en chico junto a tu velocidad. Desactivado, solo como cartel en la ruta"),
+        "esmx" to listOf("Mostrar también junto a tu velocidad", "El próximo límite también en pequeño junto a tu velocidad. Desactivado, solo como señal en la ruta"),
+        "it" to listOf("Mostra anche accanto alla velocità", "Il prossimo limite anche in piccolo accanto alla tua velocità. Disattivato: solo come cartello sul percorso"),
+        "pt" to listOf("Mostrar também junto à velocidade", "O próximo limite também em pequeno ao lado da sua velocidade. Desligado: só como sinal na rota"),
+        "ptbr" to listOf("Mostrar também ao lado da velocidade", "O próximo limite também pequeno ao lado da sua velocidade. Desativado: só como placa na rota"),
+        "pl" to listOf("Pokaż też przy prędkości", "Następne ograniczenie także małe obok Twojej prędkości. Wyłączone: tylko jako znak na trasie"),
+        "th" to listOf("แสดงข้างความเร็วของคุณด้วย", "แสดงขีดจำกัดถัดไปขนาดเล็กข้างความเร็วของคุณด้วย ปิด: แสดงเป็นป้ายบนเส้นทางเท่านั้น"),
+        "ja" to listOf("速度の横にも表示", "次の制限速度を現在の速度の横にも小さく表示します。オフの場合はルート上の標識のみ"),
+        "id" to listOf("Tampilkan juga di samping kecepatan", "Batas berikutnya juga tampil kecil di samping kecepatan Anda. Nonaktif: hanya sebagai rambu di rute"),
+        "bg" to listOf("Показвай и до скоростта", "Следващото ограничение и малко до скоростта ви. Изключено: само като знак по маршрута"),
+        "sl" to listOf("Prikaži tudi ob hitrosti", "Naslednja omejitev tudi majhna ob vaši hitrosti. Izklopljeno: samo kot znak na poti"),
+        "ro" to listOf("Arată și lângă viteză", "Următoarea limită și în mic lângă viteza ta. Dezactivat: doar ca indicator pe traseu"),
+        "eu" to listOf("Erakutsi abiaduraren ondoan ere", "Hurrengo muga txikian zure abiaduraren ondoan ere. Itzalita: seinale gisa bakarrik ibilbidean"),
+        "zh" to listOf("也顯示在車速旁", "下一個速限也以小圖示顯示在您的車速旁。關閉時只在路線上以標誌顯示"),
+        "zhhk" to listOf("亦顯示在車速旁", "下一個車速限制亦會以小圖示顯示在你的車速旁。關閉時只在路線上以標誌顯示"),
+        "zhs" to listOf("也显示在车速旁", "下一个限速也以小图标显示在您的车速旁。关闭时只在路线上以标志显示"),
+        "el" to listOf("Εμφάνιση και δίπλα στην ταχύτητα", "Το επόμενο όριο και μικρό δίπλα στην ταχύτητά σας. Ανενεργό: μόνο ως πινακίδα στη διαδρομή"),
+        "cs" to listOf("Zobrazit i vedle rychlosti", "Další limit také malý vedle vaší rychlosti. Vypnuto: jen jako značka na trase"),
+        "fi" to listOf("Näytä myös nopeuden vieressä", "Seuraava rajoitus myös pienenä nopeutesi vieressä. Pois: vain merkkinä reitillä"),
+        "sk" to listOf("Zobraziť aj pri rýchlosti", "Ďalší limit aj malý vedľa vašej rýchlosti. Vypnuté: iba ako značka na trase"),
+        "da" to listOf("Vis også ved din hastighed", "Den næste grænse også lille ved siden af din hastighed. Fra: kun som skilt på ruten"),
+        "hr" to listOf("Prikaži i uz brzinu", "Sljedeće ograničenje i malo uz vašu brzinu. Isključeno: samo kao znak na ruti"),
+        "bs" to listOf("Prikaži i uz brzinu", "Sljedeće ograničenje i malo uz vašu brzinu. Isključeno: samo kao znak na ruti"),
+        "sr" to listOf("Prikaži i uz brzinu", "Sledeće ograničenje i malo uz vašu brzinu. Isključeno: samo kao znak na ruti"),
+        "ms" to listOf("Tunjuk juga di sebelah kelajuan", "Had seterusnya juga kecil di sebelah kelajuan anda. Jika dimatikan: hanya sebagai papan tanda di laluan"),
+        "hu" to listOf("Megjelenítés a sebesség mellett is", "A következő korlát kicsiben a sebességed mellett is. Kikapcsolva csak táblaként az útvonalon"),
+        "tr" to listOf("Hızının yanında da göster", "Sonraki sınır hızının yanında da küçük olarak görünür. Kapalıyken yalnızca rotada levha olarak"),
+        "ar" to listOf("إظهاره بجانب سرعتك أيضًا", "الحد التالي يظهر صغيرًا بجانب سرعتك أيضًا. عند الإيقاف يظهر كلافتة على المسار فقط"),
+        "he" to listOf("הצג גם ליד המהירות שלך", "המגבלה הבאה גם בקטן ליד המהירות שלך. כשכבוי: רק כתמרור על המסלול"),
+        "ur" to listOf("آپ کی رفتار کے ساتھ بھی دکھائیں", "اگلی حد آپ کی رفتار کے ساتھ بھی چھوٹی دکھائی جائے۔ بند ہونے پر صرف راستے پر نشان کے طور پر"),
+        "sv" to listOf("Visa även vid din hastighet", "Nästa gräns också litet bredvid din hastighet. Av: bara som skylt på rutten"),
+        "kn" to listOf("ನಿಮ್ಮ ವೇಗದ ಪಕ್ಕದಲ್ಲೂ ತೋರಿಸಿ", "ಮುಂದಿನ ಮಿತಿ ನಿಮ್ಮ ವೇಗದ ಪಕ್ಕದಲ್ಲೂ ಚಿಕ್ಕದಾಗಿ. ಆಫ್: ಮಾರ್ಗದಲ್ಲಿ ಫಲಕವಾಗಿ ಮಾತ್ರ"),
+        "mr" to listOf("तुमच्या वेगाशेजारीही दाखवा", "पुढची मर्यादा तुमच्या वेगाशेजारीही लहान स्वरूपात. बंद असताना फक्त मार्गावर फलक म्हणून"),
+        "nb" to listOf("Vis også ved farten din", "Den neste grensen også liten ved siden av farten din. Av: bare som skilt på ruten"),
+        "ru" to listOf("Показывать и рядом со скоростью", "Следующее ограничение ещё и маленьким знаком рядом с вашей скоростью. Выключено: только знак на маршруте"),
+        "uk" to listOf("Показувати й біля швидкості", "Наступне обмеження ще й маленьким знаком біля вашої швидкості. Вимкнено: лише знак на маршруті"),
+        "vi" to listOf("Hiện cả bên cạnh tốc độ", "Giới hạn tiếp theo cũng hiện nhỏ bên cạnh tốc độ của bạn. Khi tắt, chỉ hiện dưới dạng biển trên tuyến đường"),
+        "ml" to listOf("നിങ്ങളുടെ വേഗതയ്ക്കരികിലും കാണിക്കുക", "അടുത്ത പരിധി നിങ്ങളുടെ വേഗതയ്ക്കരികിലും ചെറുതായി. ഓഫ്: റൂട്ടിൽ ബോർഡായി മാത്രം"),
+        "ta" to listOf("உங்கள் வேகத்தின் அருகிலும் காட்டு", "அடுத்த வரம்பு உங்கள் வேகத்தின் அருகிலும் சிறியதாக. ஆஃப்: பாதையில் பலகையாக மட்டும்"),
+        "te" to listOf("మీ వేగం పక్కన కూడా చూపించు", "తదుపరి పరిమితి మీ వేగం పక్కన కూడా చిన్నగా. ఆఫ్: మార్గంలో బోర్డుగా మాత్రమే"),
+        "ko" to listOf("속도 옆에도 표시", "다음 제한 속도를 내 속도 옆에도 작게 표시합니다. 끄면 경로의 표지판으로만 표시됩니다"),
+        "ca" to listOf("Mostra també al costat de la velocitat", "El proper límit també en petit al costat de la teva velocitat. Desactivat: només com a senyal a la ruta"),
+        "mk" to listOf("Прикажи и до брзината", "Следното ограничување и мало до вашата брзина. Исклучено: само како знак на рутата"),
+        "sq" to listOf("Shfaq edhe pranë shpejtësisë", "Kufiri tjetër edhe i vogël pranë shpejtësisë sate. Çaktivizuar: vetëm si shenjë në rrugë"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

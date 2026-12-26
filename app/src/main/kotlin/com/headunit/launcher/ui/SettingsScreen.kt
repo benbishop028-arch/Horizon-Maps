@@ -948,6 +948,7 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Speed limits")) {
         SToggle(prefs, L.t("Show speed limits"), PreferenceKeys.SHOW_LIMITS, true, L.t("Off hides the speed limit sign, the warnings for going over it and the limit signs on the map"))
         SToggle(prefs, L.t("Upcoming speed limits"), PreferenceKeys.NEXT_LIMIT, true, L.t("The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away"))
+        if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) SToggle(prefs, L.t("Also show by your speed"), PreferenceKeys.NEXT_LIMIT_SPEED, true, L.t("The next limit small beside your speed as well. Off shows it only as a sign on the route"))
         SToggle(prefs, L.t("Show estimated limits"), "limitest", false, L.t("Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess"))
     }
     SGroup(L.t("Over the limit")) {

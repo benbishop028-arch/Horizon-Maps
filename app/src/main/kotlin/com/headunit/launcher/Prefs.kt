@@ -430,6 +430,8 @@ internal object PreferenceKeys {
     const val WHATS_HERE = "whatshere"
     /** The next speed limit ahead, shown small beside the current one. */
     const val NEXT_LIMIT = "nextlimit"
+    /** The next limit by the speedometer too, not only as a sign on the route. */
+    const val NEXT_LIMIT_SPEED = "nextlimitspeed"
     /** Tall 3D flags at the destination and your stops. */
     const val FLAGS_3D = "flags3d"
     /** Belisha beacons as 3D models (on) or the flat pictures (off) (#605). */

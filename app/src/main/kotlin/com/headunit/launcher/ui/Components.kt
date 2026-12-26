@@ -181,7 +181,7 @@ fun shownLimit(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDem
 @Composable @androidx.compose.runtime.ReadOnlyComposable
 fun shownSpeed(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.speed else engine.fix?.speed }
 @Composable @androidx.compose.runtime.ReadOnlyComposable
-fun shownNext(engine: com.headunit.launcher.NavEngine): Pair<Double, Double>? = if (LocalSpeedDemo.current != null) null else engine.nextLimit
+fun shownNext(engine: com.headunit.launcher.NavEngine): Pair<Double, Double>? = if (LocalSpeedDemo.current != null || !engine.prefs.b(com.headunit.launcher.PreferenceKeys.NEXT_LIMIT_SPEED, true)) null else engine.nextLimit
 @Composable @androidx.compose.runtime.ReadOnlyComposable
 fun shownLater(engine: com.headunit.launcher.NavEngine): List<Pair<Double, Double>> = if (LocalSpeedDemo.current != null) emptyList() else engine.laterLimits
 @Composable @androidx.compose.runtime.ReadOnlyComposable
