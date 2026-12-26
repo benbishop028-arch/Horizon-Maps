@@ -18,6 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Trip card: it now says "No live traffic" when a route was planned from your downloaded maps, instead of showing the time in green as if the roads were clear
 - Turn card: a motorway exit that's still miles away now shows its exit number and the places on its sign, not just the road number (thanks to d3stiny999, #730)
 - Closed roads: now striped red and white like a barrier, on the map and on your route, so they can't be mistaken for heavy traffic (thanks to fm4547379-create, #728)
+- Google Play version: the app takes up less space, as Google Play now asks for
 
 ### Fixed
 - Routes go to the road your address is on: a route to a house could end on the road behind it, with no way through. It now ends on the street in the address, and so do any stops. A route from your home, work, a saved place or somewhere you've just been starts on its street too. Works with or without an API key

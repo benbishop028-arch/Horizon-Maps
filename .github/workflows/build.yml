@@ -459,6 +459,16 @@ jobs:
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/playRelease/HorizonNav-play.aab
           if-no-files-found: warn
 
+      # What the Play version's shortened names and line numbers stand for, to read a problem report from it (app/proguard-play.pro).
+      # Google Play gets its own copy inside the bundle.
+      - uses: actions/upload-artifact@v6
+        if: ${{ steps.playbundle.outcome == 'success' }}
+        with:
+          name: HorizonNav-play-mapping
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/mapping/playRelease/mapping.txt
+          if-no-files-found: warn
+          retention-days: 90
+
       - name: Is Google Play set up?
         id: play
         if: ${{ steps.playbundle.outcome == 'success' && inputs.send_to_play != 'not this time' }}

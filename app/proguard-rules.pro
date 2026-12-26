@@ -1,13 +1,8 @@
 # Rules for R8, which shrinks the release APK by removing code and resources the app never uses.
-# (The libraries bring their own rules: Mapbox, Android Auto, Compose, Play billing. These cover what they don't.)
+# (The libraries bring their own rules: Android Auto, Compose, Play billing. These cover what they don't.)
 
-# Shrink only: don't rename classes. The problem report, background log and Android Auto diagnostics name the classes and
-# lines that did something, and they must stay readable without a mapping file. Most of the size saving comes from removing
-# unused code (above all the big icon library), not from shorter names.
--dontobfuscate
-# No optimising either: it merges small functions into their callers, which changes the class and line numbers those logs
-# show (e.g. "RouteSync:84 < NavEngine:3191" in the problem report's "Last routes ended").
--dontoptimize
+# Which of the two the app is built as: proguard-github.pro only removes what isn't used, proguard-play.pro also makes the rest
+# smaller and quicker (Google Play asks for that).
 -keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,*Annotation*
 
 # Offline routing (Valhalla): native code calls into these classes, and the engine turns its requests and answers into
