@@ -670,12 +670,15 @@ private fun DockSaved(engine: NavEngine, maxH: Dp) {
  */
 @Composable
 internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit)?, below: Boolean, media: Boolean, screenH: Dp, resultsMax: Dp,
-                      onPicked: () -> Unit, onOffline: () -> Unit, focusSearch: () -> Unit, onMap: () -> Unit, onSettings: () -> Unit) {
+                      onPicked: () -> Unit, onOffline: () -> Unit, focusSearch: () -> Unit, onMap: () -> Unit, onSettings: () -> Unit,
+                      /** Out of the search, back to Home and Work (the handle and a swipe down, while you type). */
+                      onLeave: () -> Unit = {}) {
     // (typing in the search bar at the top: nothing to show down here)
     if (bar == null && !below) return
     val c = LocalVw.current
     var open by engine::homeSheetOpen
     val cruising = engine.cruising
+    val leave by androidx.compose.runtime.rememberUpdatedState(onLeave)
     // "saved" or "more": what's folded out over the button row
     var part by remember { mutableStateOf("") }
     // (driving off, or moving the map, folds it)
@@ -696,10 +699,10 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
     val dens = LocalDensity.current; val ime = WindowInsets.ime
     val imeUp by remember(ime, dens) { derivedStateOf { ime.getBottom(dens) > 0 } }
     Column(Modifier.fillMaxWidth().panel(12.dp, Look.SheetShape, c.surface)
-        .pointerInput(cruising) {
+        .pointerInput(cruising, below) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
-                if (dragged < -40f && !cruising) { engine.homeTucked = false; open = true } else if (dragged > 40f) { open = false; part = "" }
+                if (!below) { if (dragged > 40f) leave() } else if (dragged < -40f && !cruising) { engine.homeTucked = false; open = true } else if (dragged > 40f) { open = false; part = "" }
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
@@ -710,7 +713,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         Column(Modifier.fillMaxWidth().then(if (imeUp) Modifier.padding(bottom = 12.dp) else Modifier.footRoom(12.dp))
             .padding(start = 16.dp, end = 16.dp, top = if (bar != null) 0.dp else 12.dp)) {
         if (bar != null) {
-            Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (part.isNotEmpty()) part = "" else if (!cruising) { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (!below) leave() else if (part.isNotEmpty()) part = "" else if (!cruising) { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.sub.copy(alpha = 0.5f)))
             }
             if (engine.results.isNotEmpty()) Box(Modifier.heightIn(max = resultsMax).padding(bottom = 8.dp)) { ImmResults(engine, q, flat = true, onPicked = onPicked) }

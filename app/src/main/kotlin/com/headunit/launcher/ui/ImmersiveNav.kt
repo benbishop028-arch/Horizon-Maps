@@ -517,6 +517,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val leaveSearch = { searchLeft = true; searchIn = false; focus.asked = false; focusManager.clearFocus(); if (q.isEmpty()) searchOpen = false }
         val exitSearch: () -> Unit = { q = ""; engine.results = emptyList(); leaveSearch() }
         BackHandler(enabled = searchIn || q.isNotEmpty() && engine.results.isNotEmpty()) { exitSearch() }
+        val typingUp = typingNow(searchIn) { leaveSearch() }
         val imeNow = WindowInsets.ime; val imeDens = LocalDensity.current
         if (searchFocused) {
             LaunchedEffect(imeNow, imeDens) {
@@ -1166,8 +1167,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     .onGloballyPositioned { if (engine.results.isEmpty()) report(1, it.boundsInParent()) }) {
                     DockHome(engine, q, bar = if (searchAtBottom) searchBar else null,
                         // (with the search bar at the top: until the keyboard is up, so this card, with Settings in it, is never lost to a mere focus)
-                        below = homeSheetUp && !(searchIn && (searchAtBottom || imeDp > 0.dp)) && !(searchAtBottom && q.isNotEmpty() && engine.results.isNotEmpty()), media = mediaIn, screenH = screenH,
-                        resultsMax = (screenH - imeDp - 150.dp).coerceAtLeast(140.dp), onPicked = { q = "" }, onOffline = offline, focusSearch = toSearch,
+                        below = homeSheetUp && !(searchIn && (if (searchAtBottom) typingUp else imeDp > 0.dp)) && !(searchAtBottom && q.isNotEmpty() && engine.results.isNotEmpty()), media = mediaIn, screenH = screenH,
+                        resultsMax = (screenH - imeDp - 150.dp).coerceAtLeast(140.dp), onPicked = { q = "" }, onOffline = offline, focusSearch = toSearch, onLeave = exitSearch,
                         onMap = { quickReportOpen = false; sheet = true }, onSettings = { sheet = false; onSettings() })
                 }
             } else if (routeSheet) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
