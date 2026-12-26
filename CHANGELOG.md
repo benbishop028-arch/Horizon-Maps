@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1445 — 26 Dec 2026
+
 ### New
 - Next turn while another app is open: on Android Auto, the next turn stays in the car's bar when you switch to your music or another app. Tap it to come back (thanks to Brainsie, #726)
 - Miles and yards: short distances in yards instead of feet, on screen and spoken, under Settings > General > Units (thanks to clayts450, #723)
