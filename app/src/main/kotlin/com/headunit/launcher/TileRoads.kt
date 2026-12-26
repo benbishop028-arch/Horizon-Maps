@@ -38,6 +38,39 @@ internal object TileRoads {
         return if (all) out else null
     }
 
+    /** [named]: the streets by name. [roads]: every road cars use, named or not (longitude, latitude pairs). */
+    class Streets(val named: List<StreetEnds.Street>, val roads: List<DoubleArray>)
+    private val keptStreets = object : LinkedHashMap<String, Streets>(8, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Streets>?) = size > 4 }
+    private val CARS = setOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor")
+
+    /** The streets within [reachM] metres of a place, or null when a tile there can't be had now. Background threads only. (See [StreetEnds].) */
+    fun streets(tiles: BuildingTiles, lat: Double, lon: Double, reachM: Double): Streets? {
+        val d = reachM / (40075016.686 * Math.max(0.05, Math.cos(Math.toRadians(lat))) / (1 shl tiles.Z))
+        val fx = tileX(lon, tiles.Z); val fy = tileY(lat, tiles.Z)
+        val named = ArrayList<StreetEnds.Street>(); val roads = ArrayList<DoubleArray>()
+        for (x in Math.floor(fx - d).toInt()..Math.floor(fx + d).toInt()) for (y in Math.floor(fy - d).toInt()..Math.floor(fy + d).toInt()) {
+            val s = synchronized(keptStreets) { keptStreets["$x/$y"] } ?: tiles.bytes(x, y)?.let { b -> readStreets(b, x, y, tiles.Z).also { synchronized(keptStreets) { keptStreets["$x/$y"] = it } } }
+            // (the tile it is in must be there; a neighbour missing only means a street just over the edge isn't found)
+            if (s == null) { if (x == Math.floor(fx).toInt() && y == Math.floor(fy).toInt()) return null else continue }
+            named += s.named; roads += s.roads
+        }
+        return Streets(named, roads)
+    }
+
+    fun readStreets(tile: ByteArray, tx: Int, ty: Int, z: Int): Streets {
+        val named = ArrayList<StreetEnds.Street>(); val roads = ArrayList<DoubleArray>()
+        BuildingMesh.features(tile, setOf("transportation", "transportation_name")) { layer, extent, type, tag, geom ->
+            if (type != 2) return@features
+            val names = if (layer != "transportation_name") emptyList() else listOf("name", "name:latin", "name_en", "name:en").mapNotNull { tag(it) as? String }.filter { it.isNotBlank() }.distinct()
+            if (if (layer == "transportation_name") names.isEmpty() || tag("class") as? String == "path" || tag("class") as? String == "rail" else tag("class") as? String !in CARS) return@features
+            for (l in BuildingMesh.lines(geom())) if (l.size >= 4) {
+                val g = DoubleArray(l.size) { i -> if (i % 2 == 0) tileLon(tx + l[i] / extent.toDouble(), z) else tileLat(ty + l[i] / extent.toDouble(), z) }
+                if (names.isEmpty()) roads += g else named += StreetEnds.Street(names, g)
+            }
+        }
+        return Streets(named, roads)
+    }
+
     fun read(tile: ByteArray, tx: Int, ty: Int, z: Int): Part {
         val lines = ArrayList<Line>(); val areas = ArrayList<Area>()
         BuildingMesh.features(tile, setOf("transportation", "landcover", "landuse")) { layer, extent, type, tag, geom ->

@@ -3592,18 +3592,42 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.setTrack(shownTrack?.pts ?: emptyList())
     }
 
-    /** Where a route to [to] should end: for a house address, the nearest point on the street it's on (see Overpass.nearestOnStreet). */
+    /** The street [p] is on, from its address ("28 Acacia Avenue"), or null when it isn't an address. */
+    private fun streetName(p: Place): String? = Overpass.streetOf(p.name) ?: Overpass.streetOf(p.name.substringBefore(','))
+
+    /** Where a route to [to] should end: for a house address, the nearest point on the street it's on (see [StreetEnds]). */
     private fun streetTarget(to: Place): LL {
-        if (!hasOnline || to.web.startsWith("gpx:") || to.onStreet) return to.pos
-        val street = Overpass.streetOf(to.name) ?: Overpass.streetOf(to.name.substringBefore(',')) ?: return to.pos
+        if (to.web.startsWith("gpx:")) return to.pos
+        val street = streetName(to) ?: return to.pos
         val key = streetKey(to)
         streetFound[key]?.let { return it }
-        if (!try { online() } catch (e: Exception) { false }) return to.pos
-        val p = Overpass.nearestOnStreet(to.pos, street) ?: return to.pos
-        val out = if (Geo.dist(p, to.pos) < 150.0) p else to.pos
+        val map = StreetEnds.around(ctx, to.pos)
+        val own = map?.let { StreetEnds.on(to.pos, street, it.named) }
+        val out = when {
+            // (an entrance TomTom gave is kept when it is on the right street: it knows which side of the house the door is)
+            own != null -> if (to.onStreet && own.metres < 25.0) to.pos else own.at
+            to.onStreet -> to.pos
+            // not in the map's tiles under that name: OpenStreetMap is asked, as before
+            hasOnline && (try { online() } catch (e: Exception) { false }) -> Overpass.nearestOnStreet(to.pos, street, 400) ?: return to.pos
+            map == null -> return to.pos
+            else -> to.pos
+        }
         if (streetFound.size > 200) streetFound.clear()
         streetFound[key] = out
         return out
+    }
+
+    /**
+     * Where a trip from [from] should start: at a place whose address is known (home, work, your places, somewhere you've just been), on
+     * the street it's on, not the road behind it. Only while standing or creeping off a drive; otherwise the road you're on is the one.
+     */
+    private fun streetStart(from: LL): LL {
+        val f = fix ?: return from
+        if (f.speed > 4.0 || Geo.dist(f.pos, from) > 30.0) return from
+        val at = (listOfNotNull(places.slot("home"), places.slot("work")) + places.customs().map { it.place } + places.recents()).filter { Geo.dist(it.pos, from) < 80.0 && streetName(it) != null }
+            .minByOrNull { Geo.dist(it.pos, from) } ?: return from
+        val map = StreetEnds.around(ctx, from) ?: return from
+        return StreetEnds.start(from, streetName(at) ?: return from, map.named, map.roads) ?: from
     }
     /** Street points already looked up (by address), so picking one again, or one looked up while the results showed, is instant. */
     private val streetFound = java.util.concurrent.ConcurrentHashMap<String, LL>()
@@ -3615,8 +3639,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     private fun prefetchStreets(list: List<Place>) {
         streetPrefetch?.cancel()
-        val todo = list.filter { !it.onStreet && it.addressKey.isNotEmpty() && !it.web.startsWith("gpx:") && !streetFound.containsKey(streetKey(it)) }.take(2)
-        if (todo.isEmpty() || !hasOnline) return
+        val todo = list.filter { it.addressKey.isNotEmpty() && !it.web.startsWith("gpx:") && !streetFound.containsKey(streetKey(it)) }.take(2)
+        if (todo.isEmpty()) return
         streetPrefetch = scope.launch(Dispatchers.IO) {
             delay(700)
             for (p in todo) { if (coroutineContext[Job]?.isActive == false) break; try { streetTarget(p) } catch (e: Exception) { } }
@@ -3657,7 +3681,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (whatever an earlier trip was asking or fetching ends with it)
         roadAsk?.answer?.complete(false); roadGet?.stop = true
         if (!hasOnline && !OfflineRouter.installed(ctx) && !roadsFor(listOfNotNull(fix?.pos ?: map.center(), to.pos))) { cantPlan(); return }
-        val from = fix?.pos ?: map.center() ?: return
+        val here = fix?.pos ?: map.center() ?: return
         if (fix == null) toast(L.t("No GPS fix yet: routing from the map centre. Use the demo drive to simulate."), 5000)
         busy = true
         // (a second destination picked while the first is still being planned: only the newest is shown, whichever answer comes last)
@@ -3671,8 +3695,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // it's slow, the route goes to the address as found and the lookup finishes by itself in the background)
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 val look = scope.async(Dispatchers.IO) { try { streetTarget(to) } catch (e: Exception) { to.pos } }
-                // (usually already looked up while the search results showed; 1.5 s at most otherwise)
-                val target = kotlinx.coroutines.withTimeoutOrNull(1500L) { look.await() } ?: to.pos
+                val lookFrom = scope.async(Dispatchers.IO) { try { streetStart(here) } catch (e: Exception) { here } }
+                val stops0 = via
+                val lookVia = scope.async(Dispatchers.IO) { stops0.map { v -> val at = try { streetTarget(v) } catch (e: Exception) { v.pos }; if (at == v.pos) v else v.copy(pos = at) } }
+                // (usually already looked up while the search results showed, or on the device; 2.5 s at most for all of it otherwise)
+                val until = t0 + 2500L
+                suspend fun <T> soon(d: kotlinx.coroutines.Deferred<T>): T? = if (d.isCompleted) d.await() else
+                    kotlinx.coroutines.withTimeoutOrNull((until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1L)) { d.await() }
+                val target = soon(look) ?: to.pos
+                val from = soon(lookFrom) ?: here
+                soon(lookVia)?.let { if (it != stops0 && plan == planGen && via === stops0) via = it }
                 val t1 = android.os.SystemClock.elapsedRealtime()
                 var rs = withContext(Dispatchers.IO) {
                     // no key and not in a downloaded area: the roads this trip needs, from the app's own storage
@@ -3693,7 +3725,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (plan != planGen) return@launch
                 if (rs.isEmpty()) throw IllegalStateException("No route found")
                 val t2 = android.os.SystemClock.elapsedRealtime()
-                lastPlanTiming = String.format(java.util.Locale.US, "street %.1f s, routes %.1f s%s", (t1 - t0) / 1000.0, (t2 - t1) / 1000.0, if (to.onStreet) " (entrance given)" else "")
+                lastPlanTiming = String.format(java.util.Locale.US, "street %.1f s, routes %.1f s%s", (t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (if (to.onStreet) " (entrance given)" else "") + (if (target != to.pos) ", end moved ${Geo.dist(target, to.pos).toInt()} m to its street" else "") + (if (from != here) ", start moved ${Geo.dist(from, here).toInt()} m to its street" else ""))
                 // one of your own saved routes fits this trip (#321): planned through points along it, and put first
                 val myMode = prefs.s(PreferenceKeys.MY_ROUTES, "offer")
                 val mineRs = if (usedOffline || keepVia || fromTrack || via.isNotEmpty() || myMode == "off") emptyList()
@@ -4063,7 +4095,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /**
      * A new route from [from] for rerouting. Returns the routes, and whether they came from the downloaded map.
      */
-    private suspend fun fetchReroute(from: LL, to: LL, viaPts: List<LL>, hd: Double): Pair<List<Route>, Boolean> = withContext(Dispatchers.IO) {
+    private suspend fun fetchReroute(from0: LL, to: LL, viaPts: List<LL>, hd0: Double): Pair<List<Route>, Boolean> = withContext(Dispatchers.IO) {
+        // (still on the drive: the new route starts on the house's own street too)
+        val from = try { streetStart(from0) } catch (e: Exception) { from0 }
+        val hd = if (from == from0) hd0 else -1.0
         // (Prefer main roads: a reroute asks for the other ways too and keeps to main roads like a new route does; asking for the
         // quickest alone sent you back through the side streets as soon as you missed a turn, #402)
         val alts = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false) && viaPts.isEmpty()

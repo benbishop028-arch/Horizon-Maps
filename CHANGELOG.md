@@ -7,6 +7,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Rain on the map looks more like rain: bigger drops that start close to you and shrink as they fall into the map. On fast phones each drop also gently bends the map behind it, like real water. Head units and slower phones can turn that on too, in Settings › Weather › Glassy raindrops
 
+### Fixed
+- Routes go to the road your address is on: a route to a house could end on the road behind it, with no way through. It now ends on the street in the address, and so do any stops. A route from your home, work, a saved place or somewhere you've just been starts on its street too. Works with or without an API key
+
 ## 1.0.1445 — 26 Dec 2026
 
 ### New

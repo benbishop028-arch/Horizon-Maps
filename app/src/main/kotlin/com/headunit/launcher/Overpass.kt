@@ -152,12 +152,12 @@ object Overpass {
 
     /**
      * The street a house address is on, from its name: "12 Acacia Avenue" (or "12a", "Flat 3, 12 Acacia Avenue") and
-     * "Hauptstraße 12" both give the street; null when the name isn't a house number and a street.
+     * "Hauptstraße 12" ("Calle Mayor, 12") both give the street; null when the name isn't a house number and a street.
      */
     fun streetOf(name: String): String? {
         val t = name.trim()
         val a = Regex("^(?:.*?,\\s*)?\\d+[A-Za-z]?(?:[-/]\\d+[A-Za-z]?)?\\s+([^,\\d][^,]*)$").find(t)?.groupValues?.get(1)
-            ?: Regex("^([^,\\d][^,]*?)\\s+\\d+[A-Za-z]?$").find(t)?.groupValues?.get(1)
+            ?: Regex("^([^,\\d][^,]*?),?\\s+\\d+[A-Za-z]?$").find(t)?.groupValues?.get(1)
         return a?.trim()?.takeIf { it.length >= 3 && it.any { ch -> ch.isLetter() } }
     }
 
