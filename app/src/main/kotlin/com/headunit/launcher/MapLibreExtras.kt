@@ -325,4 +325,16 @@ object MapExtras {
                 .put("line-offset", a("interpolate", a("exponential", 1.5), a("zoom"), 9, off(0.8), 13, off(2.0), 16, off(5.0), 19, off(14.0)))
                 .put("line-opacity", 0.85))
     }
+
+    /** Closed roads, over the traffic colours: red and white stripes like a barrier, so they aren't taken for a queue (#728). */
+    val CLOSED = listOf("traffic-closed-base", "traffic-closed")
+    fun closedLayers(): List<JSONObject> = CLOSED.map { id ->
+        val base = id == CLOSED[0]
+        trafficLayer().put("id", id).put("filter", a("==", a("get", "road_closure"), true)).apply {
+            getJSONObject("layout").put("line-cap", if (base) "round" else "butt")
+            getJSONObject("paint").put("line-color", if (base) "#FFFFFF" else "#D7263D").put("line-opacity", 1.0)
+                .put("line-width", a("interpolate", a("exponential", 1.5), a("zoom"), *(if (base) arrayOf(9, 2.0, 13, 4.2, 16, 7.0, 19, 13.0) else arrayOf(9, 1.4, 13, 2.8, 16, 4.8, 19, 9.0))))
+            if (!base) getJSONObject("paint").put("line-dasharray", a(1.3, 1.1))
+        }
+    }
 }

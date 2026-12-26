@@ -67,6 +67,9 @@ class Route(
     @Volatile var tunnels: List<Pair<Double, Double>> = emptyList()
     /** Posted speed limits along the route from TomTom's road data (empty when the route came without them, e.g. offline). */
     @Volatile var limits: List<LimitSec> = emptyList()
+    /** Closed stretches it still goes along, as (from, to) metres: the traffic service's own, and from the closures reported since. */
+    @Volatile var closed: List<Pair<Double, Double>> = emptyList()
+    @Volatile var closedInc: List<Pair<Double, Double>> = emptyList()
     /** Incidents on the route that came with it (Mapbox routes carry them; TomTom's are looked up separately). */
     @Volatile var incidents: List<Incident> = emptyList()
     /** Planned for a lorry: "full" (every measurement used: TomTom or offline), "partial" (Mapbox: height, width and weight only),
@@ -100,7 +103,7 @@ class Route(
     /** The same route taking [secs] (no live traffic), with everything else kept. */
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
-        n.unknown = unknown; n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
+        n.unknown = unknown; n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.closed = closed; n.closedInc = closedInc; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
         return n
@@ -931,6 +934,7 @@ object TomTomRest {
         val laneSecs = ArrayList<LaneSec>()
         val sev = IntArray(max(0, pts.size - 1))
         val delays = ArrayList<DelaySeg>()
+        val shut = ArrayList<Pair<Double, Double>>()
         try {
             val secs = r.optJSONArray("sections") ?: JSONArray()
             for (n in 0 until secs.length()) {
@@ -948,6 +952,7 @@ object TomTomRest {
                 // how many times longer the stretch takes than it would with no traffic
                 val slow = if (crawl > 1.0 && segLen > 50) { val t = segLen / (crawl / 3.6); if (t - delay > 1.0) t / (t - delay) else 3.0 } else 1.0
                 val closed = cat.equals("ROAD_CLOSURE", true)
+                if (closed && b > a) shut += cum[a] to cum[b]
                 val level = when {
                     closed || mag == 3 || (delay >= 45.0 && (slow >= 2.2 || perKm >= 100.0)) || (crawl in 0.0..12.0 && segLen > 150 && delay >= 40.0) -> 2
                     (delay >= 20.0 && (slow >= 1.35 || perKm >= 40.0)) || (mag == 2 && delay >= 20.0) -> 1
@@ -1013,7 +1018,7 @@ object TomTomRest {
                 TollPolicy.Sec(it.optString("sectionType"), it.optInt("startPointIndex", -1), it.optInt("endPointIndex", -1), it.optString("countryCode")) })
         } catch (e: Exception) { emptySet() }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.limits = limits; it.toll = toll; it.tollIn = tollIn }
+        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn }
     }
 }
 

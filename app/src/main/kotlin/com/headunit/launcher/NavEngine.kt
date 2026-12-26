@@ -2286,7 +2286,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         jamSig = 0; map.showJams(emptyList())
         map.setRoute(emptyList(), emptyList())
         map.setRouteNames(emptySet())
-        map.setTunnels(emptyList())
+        map.setTunnels(emptyList()); map.setClosed(emptyList())
         sharpFor = null; sharpBends = emptyList(); map.setBends(emptyList())
     }
 
@@ -3998,6 +3998,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.showJams(out)
     }
 
+    /** The closed stretches the route still goes along, striped red and white like a barrier (fm4547379-create, #728). */
+    private fun showClosed(r: Route) { if (route === r && tripMode == "drive") map.setClosed((r.closed + r.closedInc).map { (a, b) -> slice(r, a, b) }) }
+
     private fun drawRoutes() {
         val r = route ?: return
         // (walking or cycling chosen on the route choice: its own line shows, not the driving ones)
@@ -4006,7 +4009,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev, r.unknown)
         map.setRouteNames(routeNamesOf(r))
         map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
-        map.setTunnels(r.tunnels.map { (a, b) -> slice(r, a, b) })
+        map.setTunnels(r.tunnels.map { (a, b) -> slice(r, a, b) }); showClosed(r)
         drawBends(r)
     }
 
@@ -7601,6 +7604,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         System.arraycopy(base, 0, r.sev, 0, base.size)
         val hz = HorizonTraffic.on(prefs)
         val extra = ArrayList<DelaySeg>()
+        val shut = ArrayList<Pair<Double, Double>>()
         val freeMs = if (r.freeFlow > 1) r.len / r.freeFlow else 13.0
         for ((inc, startOff, _) in found) {
             val jam = inc.cat.equals("jam", true)
@@ -7625,6 +7629,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             }
             if (endOff < startOff) endOff = startOff + 250.0
+            // (only where the closure really runs along the route, not a closed side road or exit that just meets it)
+            if (closed && Closures.onRoute(r.pts, r.cum, inc.pts, startOff)) shut += startOff to min(endOff, r.len)
             // (with our own traffic colours, TomTom's jams are left out of them, or the test would show theirs)
             if (closed || !hz || inc.id.startsWith(RoadEvents.ID)) for (i in r.sev.indices) if (r.cum[i] >= startOff - 20 && r.cum[i] <= endOff + 20) r.sev[i] = max(r.sev[i], level)
             // its hold-up in the time left, unless the route's own traffic already has it: the delay given, or for a jam with none
@@ -7640,6 +7646,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (own < est * 0.6) extra += DelaySeg(startOff, endOff, est - own)
         }
         incDelays = extra; incDelaysRoute = r
+        r.closedInc = shut; showClosed(r)
         lastDraw = 0L
     }
 
@@ -7892,6 +7899,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             cur.freeFlow = max(0.0, fresh.time - fresh.delay) / fresh.len * cur.len
             if (!fresh.noLive) cur.noLive = false
             cur.delays = fresh.delays.map { DelaySeg(it.off + at, it.end + at, it.secs) }
+            cur.closed = fresh.closed.map { (a, b) -> a + at to b + at }
         }
         ownSev = base.copyOf(); ownSevRoute = cur
         sevBase = base.copyOf(); sevBaseRoute = cur
@@ -8028,7 +8036,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // the plain grey lines make way for the ones with cards
             map.setRoute(cur.pts, emptyList(), cur.sev, cur.unknown)
             map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
-            map.setTunnels(cur.tunnels.map { (a, b) -> slice(r = cur, a = a, b = b) })
+            map.setTunnels(cur.tunnels.map { (a, b) -> slice(r = cur, a = a, b = b) }); showClosed(cur)
             map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
         }
     }

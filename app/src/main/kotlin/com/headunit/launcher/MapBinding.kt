@@ -1701,6 +1701,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
+    // ---- closed roads the route still goes along: red and white stripes, like a barrier (#728) ----
+    private var closedLines: List<List<LL>> = emptyList()
+    fun setClosed(lines: List<List<LL>>) {
+        main0.post {
+            if (lines.isEmpty() && closedLines.isEmpty()) return@post
+            closedLines = lines
+            try { srcM("dl-closed")?.featureCollection(FeatureCollection.fromFeatures(lines.filter { it.size >= 2 }.map { line(it) })) } catch (e: Throwable) { }
+        }
+    }
+
     // ---- sharp bends on the route: yellow with black chevrons, like the warning sign ----
     private var bendLines: List<List<LL>> = emptyList()
     fun setBends(lines: List<List<LL>>) {
@@ -3354,6 +3364,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addS(st, GeoJsonSource.Builder("dl-tunnels").featureCollection(keep("dl-tunnels", FeatureCollection.fromFeatures(tunnelLines.filter { it.size >= 2 }.map { line(it) }))).build())
         addL(st, ln("dl-tunnel-dash", "dl-tunnels").lineCap(LineCap.BUTT).lineColor(if (dayLook) "#EEF2F7" else "#2B3150")
             .lineWidth(routeW(if (im) 1.55f else 1.3f)).lineOpacity(0.6).lineDasharray(listOf(0.9, 1.1)), labelBelow)
+        addS(st, GeoJsonSource.Builder("dl-closed").featureCollection(keep("dl-closed", FeatureCollection.fromFeatures(closedLines.filter { it.size >= 2 }.map { line(it) }))).build())
+        addL(st, ln("dl-closed-base", "dl-closed").lineColor("#FFFFFF").lineWidth(routeW(if (im) 1.3f else 1.1f)), labelBelow)
+        addL(st, ln("dl-closed-dash", "dl-closed").lineCap(LineCap.BUTT).lineColor("#D7263D").lineWidth(routeW(if (im) 1.0f else 0.85f)).lineDasharray(listOf(1.3, 1.1)), labelBelow)
         // sharp bends: the route goes yellow with black chevrons through them, like the warning sign (from zoom 12)
         addImg(st, "dl-bend-chev", bendChevronBitmap())
         addS(st, GeoJsonSource.Builder("dl-bends").featureCollection(keep("dl-bends", FeatureCollection.fromFeatures(bendLines.filter { it.size >= 2 }.map { line(it) }))).build())
@@ -4922,7 +4935,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // ---- data from the engine ----
     fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null, unknown: BooleanArray? = null) {
         main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainUnknown = unknown; mainOff = 0; pushRoute(); pushSignals()
-        if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
+        if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setClosed(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
         try { MapLibreEngine.setPoiQuiet(on) } catch (e: Throwable) { }
@@ -7605,4 +7618,4 @@ internal fun mirrorOrder(turn: List<Boolean>, symbol: List<Boolean>): List<Int> 
 
 /** Whether one of the map's own layers is painted on the road along the route (the green lane, the turn arrow, bends, tunnels, the moving light): these go under road numbers and names. */
 internal fun paintedOnRoad(id: String): Boolean =
-    id.startsWith("dl-turn") || id == "dl-lane-glow" || id == "dl-lane-green" || id == "dl-flow-line" || id == "dl-tunnel-dash" || id == "dl-bend-line"
+    id.startsWith("dl-turn") || id == "dl-lane-glow" || id == "dl-lane-green" || id == "dl-flow-line" || id == "dl-tunnel-dash" || id == "dl-closed-base" || id == "dl-closed-dash" || id == "dl-bend-line"

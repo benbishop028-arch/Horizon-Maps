@@ -827,7 +827,7 @@ object MapLibreEngine {
                 for (x in LaneShapes.standardLayers(dark, lat, lon, bridge = true)) out.put(x)
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark, bridge = true)) out.put(x)
                 // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
-                if (trafficKey == HorizonTraffic.MARK) out.put(MapExtras.horizonLayer()) else if (trafficKey != null) out.put(MapExtras.trafficLayer())
+                if (trafficKey == HorizonTraffic.MARK) out.put(MapExtras.horizonLayer()) else if (trafficKey != null) { out.put(MapExtras.trafficLayer()); for (x in MapExtras.closedLayers()) out.put(x) }
             }
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
@@ -1023,7 +1023,7 @@ object MapLibreEngine {
             navLayers[0]?.detach()
             map.setStyle(Style.Builder().fromJson(json)) { st ->
                 if (styleShown[0] != json) return@setStyle
-                if (trafficHidden.value) try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility("none")) } catch (e: Throwable) { }
+                if (trafficHidden.value) for (id in MapExtras.CLOSED + "traffic") try { st.getLayer(id)?.setProperties(PropertyFactory.visibility("none")) } catch (e: Throwable) { }
                 applyLayerOpts(st, layerOpts.value, dk || dusk)
                 applyPoi(st)
                 // (the shops' and places' circle icons made ahead, in the background: made one at a time as the map met each kind, a street's
@@ -1320,7 +1320,7 @@ object MapLibreEngine {
             view.getMapAsync { map -> map.getStyle { st -> try { (st.getSource(MapExtras.TRAFFIC) as? org.maplibre.android.style.sources.GeoJsonSource)?.setGeoJson(lines) } catch (e: Throwable) { } } }
         }
         LaunchedEffect(hideTraffic) {
-            view.getMapAsync { map -> map.getStyle { st -> try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility(if (hideTraffic) "none" else "visible")) } catch (e: Throwable) { } } }
+            view.getMapAsync { map -> map.getStyle { st -> for (id in MapExtras.CLOSED + "traffic") try { st.getLayer(id)?.setProperties(PropertyFactory.visibility(if (hideTraffic) "none" else "visible")) } catch (e: Throwable) { } } }
         }
         DisposableEffect(Unit) {
             var marksWere = showLandmarks
