@@ -5,7 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
-- Rain on the map looks more like rain: more of it, in shorter, softer grey drops. On fast phones each drop also bends the map behind it, like real water. Head units and slower phones can turn that on too, in Settings › Weather › Glassy raindrops
+- Rain on the map looks more like rain: bigger drops that start close to you and shrink as they fall into the map. On fast phones each drop also gently bends the map behind it, like real water. Head units and slower phones can turn that on too, in Settings › Weather › Glassy raindrops
 
 ## 1.0.1445 — 26 Dec 2026
 
