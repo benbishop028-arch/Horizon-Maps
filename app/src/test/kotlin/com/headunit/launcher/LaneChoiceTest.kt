@@ -44,6 +44,20 @@ class LaneChoiceTest {
         assertEquals("Use the right two lanes", Geo.laneAdvice(LaneChoice.fromPainted(t, "KEEP_RIGHT", 500.0)!!, "KEEP_RIGHT"))
     }
 
+    @Test fun aRoundaboutsExitGoesTheWayItReallyPoints() {
+        fun at(e: Double, n: Double) = LL(50.0 + n / 111_195.0, 10.0 + e / (111_195.0 * Math.cos(Math.toRadians(50.0))))
+        // driving on the right: in from the south, out by the first exit, to the east
+        val first = listOf(at(0.0, -60.0), at(0.0, -30.0), at(0.0, 0.0), at(10.0, 5.0), at(15.0, 12.0), at(45.0, 12.0), at(80.0, 12.0))
+        assertEquals("ROUNDABOUT_RIGHT", Geo.roundName(Geo.roundTurn(first, 2, 4)))
+        val left = listOf(at(0.0, -60.0), at(0.0, 0.0), at(15.0, 15.0), at(0.0, 30.0), at(-15.0, 15.0), at(-50.0, 15.0))
+        assertEquals("ROUNDABOUT_LEFT", Geo.roundName(Geo.roundTurn(left, 1, 4)))
+        val on = listOf(at(0.0, -60.0), at(0.0, 0.0), at(15.0, 15.0), at(0.0, 30.0), at(0.0, 70.0))
+        assertEquals("ROUNDABOUT_CROSS", Geo.roundName(Geo.roundTurn(on, 1, 3)))
+        val back = listOf(at(0.0, -60.0), at(0.0, 0.0), at(15.0, 15.0), at(0.0, 30.0), at(-8.0, 2.0), at(-8.0, -60.0))
+        assertEquals("ROUNDABOUT_BACK", Geo.roundName(Geo.roundTurn(back, 1, 4)))
+        assertEquals(0.0, Geo.roundTurn(first, 2, 6), 0.0)      // it ends there: not known
+    }
+
     /** A motorway going north that splits at 50.902: [n] lanes before, [m] after, [k] on the slip road, off to the [right] or left. */
     private fun split(n: Int?, m: Int?, k: Int?, right: Boolean) = listOf(
         LaneShapes.Way(1, "motorway", n, true, doubleArrayOf(-1.4, 50.9, -1.4, 50.9018)),

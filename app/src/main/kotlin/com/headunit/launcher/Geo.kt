@@ -20,7 +20,9 @@ data class Step(val off: Double, val maneuver: String, val street: String, val m
      *  turn arrow; null when the route data doesn't say. */
     val sides: List<Double>? = null,
     /** The road number (169, E39) when the road has a name too, shown beside the name; never spoken (desko1973, #297). */
-    val ref: String = "")
+    val ref: String = "",
+    /** At a roundabout: how far you turn between the road in and the road out (degrees, right above 0); 0 when not known. */
+    val rbTurn: Double = 0.0)
 /**
  * A place found or saved. [web]: its website when the search gave one (for its logo; not saved with favourites). [onStreet]: the
  * search service gave the point on the street in front of it (an address's entrance), so it needn't be looked for again.
@@ -208,6 +210,17 @@ object Geo {
             "SWITCH_MAIN_ROAD" to "switch to the main road", "TAKE_FERRY" to "take the ferry",
         )
         return t[u]?.let { L.t(it) } ?: u.lowercase().replace('_', ' ')
+    }
+
+    /** The turn name for a roundabout you leave [turn] degrees round from the way you came in (right above 0). */
+    fun roundName(turn: Double) = if (turn > 135 || turn < -135) "ROUNDABOUT_BACK" else if (turn > 25) "ROUNDABOUT_RIGHT" else if (turn < -25) "ROUNDABOUT_LEFT" else "ROUNDABOUT_CROSS"
+
+    /** How far a route turns at a roundabout it enters at point [a] of [pts] and leaves at [b]: from the road in to the road out, about 30 m each. */
+    fun roundTurn(pts: List<LL>, a: Int, b: Int): Double {
+        if (a <= 0 || b <= a || b >= pts.size - 1) return 0.0
+        fun away(from: Int, step: Int): LL { var i = from; while (i + step in pts.indices) { i += step; if (dist(pts[from], pts[i]) >= 30.0) break }; return pts[i] }
+        fun brg(p: LL, q: LL) = Math.toDegrees(Math.atan2((q.lon - p.lon) * Math.cos(Math.toRadians(p.lat)), q.lat - p.lat))
+        return (brg(pts[b], away(b, 1)) - brg(away(a, -1), pts[a]) + 900.0) % 360.0 - 180.0
     }
 
     private fun laneFits(dir: String, maneuver: String): Boolean {
@@ -911,7 +924,7 @@ object TomTomRest {
                 if (rx == 0) fromExit += it
                 // These are all drawn as a roundabout (never a plain turn arrow): the angle just says which way the exit points
                 val ang = i.optDouble("turnAngleInDecimalDegrees", 0.0)
-                man = if (ang > 135 || ang < -135) "ROUNDABOUT_BACK" else if (ang > 25) "ROUNDABOUT_RIGHT" else if (ang < -25) "ROUNDABOUT_LEFT" else "ROUNDABOUT_CROSS"
+                man = Geo.roundName(ang)
             }
             Step(
                 if (i.has("routeOffsetInMeters")) i.getDouble("routeOffsetInMeters") else i.optDouble("offsetInMeters", 0.0),
@@ -920,6 +933,7 @@ object TomTomRest {
                 rx, i.optString("exitNumber"), i.optString("signpostText"),
                 // the road number (E39, 169) beside the name, as on Mapbox's routes (desko1973, #371)
                 ref = i.optJSONArray("roadNumbers")?.optString(0).orEmpty().trim().let { n -> if (street.isNotBlank() && !n.equals(street, true) && n.length <= 8) n else "" },
+                rbTurn = if (man.startsWith("ROUNDABOUT")) i.optDouble("turnAngleInDecimalDegrees", 0.0) else 0.0,
             )
         }
         // A roundabout can come as two instructions, one entering it (with the exit number) and one for leaving it, a few metres on, which

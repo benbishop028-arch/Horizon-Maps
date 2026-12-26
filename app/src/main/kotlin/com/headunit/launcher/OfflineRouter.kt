@@ -1220,16 +1220,24 @@ object OfflineRouter {
         val cum = DoubleArray(pts.size)
         for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
         val steps = ArrayList<Step>()
-        for ((base, m) in mans) {
+        for ((at, bm) in mans.withIndex()) {
+            val (base, m) = bm
             val exits = m.optInt("roundabout_exit_count", 0)
-            val man = manText(m.optInt("type", 0), exits) ?: continue
+            var man = manText(m.optInt("type", 0), exits) ?: continue
             val gi = (base + m.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1)
+            // (a roundabout's way out from its shape: the first exit is on the right where they drive on the right)
+            var turn = 0.0
+            if (man.startsWith("ROUNDABOUT")) mans.getOrNull(at + 1)?.let { (b2, x) ->
+                if (x.optInt("type", 0) != 27) return@let
+                turn = Geo.roundTurn(pts, gi, (b2 + x.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1))
+                if (turn != 0.0) man = Geo.roundName(turn)
+            }
             val names = m.optJSONArray("street_names")
             val street = if (names != null && names.length() > 0) names.optString(0) else ""
             val sign = m.optJSONObject("sign")
             val exitNo = sign?.optJSONArray("exit_number_elements")?.optJSONObject(0)?.optString("text").orEmpty()
             val toward = sign?.optJSONArray("exit_toward_elements")?.optJSONObject(0)?.optString("text").orEmpty()
-            steps += Step(cum[gi], man, street, m.optString("instruction"), if (man.startsWith("ROUNDABOUT")) exits else 0, exitNo, toward)
+            steps += Step(cum[gi], man, street, m.optString("instruction"), if (man.startsWith("ROUNDABOUT")) exits else 0, exitNo, toward, rbTurn = turn)
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
