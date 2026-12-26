@@ -2393,7 +2393,9 @@ internal fun ImmTurnCard(
                     val unitAt = if ((rich || dock) && distText.first().isDigit()) distText.lastIndexOf(' ') else -1
                     if (unitAt > 0) Row(verticalAlignment = Alignment.Bottom) {
                         RollText(distText.substring(0, unitAt), Color.White, if (compact) 30.sp else if (dock && !car) 46.sp else 42.sp, fontWeight = if (dock) FontWeight.ExtraBold else FontWeight.Bold)
-                        Text(distText.substring(unitAt + 1), color = Color.White, fontSize = if (compact) 18.sp else 25.sp, fontWeight = FontWeight.Medium,
+                        // (rolled with the number: changing at once, it stood beside the old number for a moment, "0.1 ft" on the way from
+                        // "0.1 mi" to "500 ft")
+                        RollText(distText.substring(unitAt + 1), Color.White, if (compact) 18.sp else 25.sp, fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(start = 5.dp, bottom = if (compact) 3.dp else 4.dp))
                     }
                     else RollText(distText, Color.White, if (compact) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
