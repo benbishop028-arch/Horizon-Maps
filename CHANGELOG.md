@@ -26,6 +26,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Update prompt: it could miss a new version, or say you were up to date when it hadn't been able to check. It now checks more reliably, tries again soon if it can't, and keeps looking while the app is open
 - 3D trees: in woods they stopped in a circle around you. They now thin out gradually into the distance
 - Rain and snow: they no longer stop and start while you're standing still
+- Long trips: looking for a faster route no longer freezes the screen for a moment every couple of minutes (thanks to CroniX-Business, #735)
 
 ## 1.0.1445 — 26 Dec 2026
 

@@ -7746,20 +7746,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (rs.size < 2) return@launch
                 // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
                 if (NavigationPolicy.startsElsewhere(startGap(f.pos, rs), f.speed)) return@launch
-                // how much of each candidate runs along the road we are already following
-                fun overlap(r: Route): Double {
-                    val s = r.pts.filterIndexed { i, _ -> i % 10 == 0 }
-                    if (s.isEmpty()) return 0.0
-                    return s.count { p -> ahead.any { Geo.dist(p, it) < 40.0 } }.toDouble() / s.size
-                }
-                val same = rs.maxByOrNull { overlap(it) } ?: return@launch
+                // how much of each candidate runs along the road we are already following (off the main thread: two long routes are a lot of
+                // points to compare, #735)
+                val share = withContext(Dispatchers.Default) { val road = RoadGrid(ahead); rs.map { road.shareOf(it.pts) } }
+                if (route !== cur) return@launch
+                val sameAt = rs.indices.maxByOrNull { share[it] } ?: return@launch
+                val same = rs[sameAt]
                 // (Prefer main roads: a quicker way through small roads isn't offered, or it would undo the choice, #402)
                 val mainOnly = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
                 fun allowed(r: Route) = !mainOnly || !MainRoadPolicy.clearlyMoreMinor(r.minorM, same.minorM)
+                val differ = rs.filterIndexed { i, r -> i != sameAt && share[i] < 0.8 && allowed(r) }
                 try { refreshTraffic(cur, same) } catch (e: Exception) { }
                 if (live) {
                     // live comparison: every other way stays on the map in grey with how it compares, to tap any time
-                    val others = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.take(2)
+                    val others = differ.take(2)
                     val list = withContext(Dispatchers.Default) { altsFor(cur, same, others, curProgress) }
                     if (route !== cur) return@launch
                     liveAlts = list
@@ -7777,7 +7777,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     }
                     return@launch
                 }
-                val best = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.minByOrNull { it.time } ?: return@launch
+                val best = differ.minByOrNull { it.time } ?: return@launch
                 val saved = ((same.time - best.time) / 60.0).toInt()
                 if (saved >= 3 && best.time < same.time * 0.95) {
                     faster = FasterRoute(best, saved)
