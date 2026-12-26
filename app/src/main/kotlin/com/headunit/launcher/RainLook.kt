@@ -161,13 +161,17 @@ internal class RainLook {
           float big = a_p.z; float odd = fract(a_p.w * 7.31);
           // (about one in four is thicker, up to two and a half times: all as thin as each other looked like scratches)
           float fat = 1.0 + 1.5 * smoothstep(0.7, 0.95, fract(a_p.w * 13.7));
-          float w = u_size.x * big * fat; float len = u_size.y * big;
+          float w = u_size.x * big * fat; float len = u_size.y * big * (0.65 + 0.8 * fract(a_p.w * 5.17));
           // falling: from just above the screen to just below it, closer ones faster, each time at another place across
           float room = 1.0 + len * 1.2;
           highp float n = a_p.y + u_fall * big * (0.6 + 0.8 * odd) / (2.0 * room);
           float y = room - fract(n) * 2.0 * room;
-          float lean = 0.12 + 0.04 * (a_p.w - 0.5);
-          float x = (fract(a_p.x + floor(n) * 0.618) * 2.0 - 1.0) * (u_asp + 0.25) + lean * y;
+          // (each at its own slant, and its own length: all at the same one, they ran down the same tracks, and any behind each other joined
+          // up into long lines)
+          float lean = 0.12 + 0.17 * (a_p.w - 0.5);
+          // (somewhere else across each time, by a step of its own)
+          highp float k = mod(floor(n), 97.0);
+          float x = (fract(a_p.x + k * (0.31 + 0.41 * fract(a_p.w * 23.9)) + k * k * 0.37 * fract(a_p.w * 41.3)) * 2.0 - 1.0) * (u_asp + 0.25) + lean * y;
           float c = 1.0 + y / u_down;
           vec2 s = normalize(vec2(-(lean * c + x / u_down), -1.0)); vec2 m = vec2(-s.y, s.x);
           float g = a_c.y * 2.0 - 1.0;
