@@ -1382,6 +1382,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var lightScale = 1.0
     // on the car screen the traffic lights and the faster-route cards are drawn about 30% larger: they were too small to read (GitHub #517)
     private val carBoost: Double get() = if (onCar) 1.3 else 1.0
+    // (and the other routes' cards and the limit signs on the route half as big again: still hard to read on a wide car screen, joebGer19 #745)
+    private val cardBoost: Double get() = if (onCar) 1.95 else 1.0
+    private val limBoost: Double get() = if (onCar) minOf(limScale * 1.5, maxOf(limScale, 2.5)) else limScale
     /** How much bigger the 3D traffic lights are drawn than the rest of the street furniture (a little over it at 100%: they were easy to miss). */
     private val lightK: Double get() = 1.15 * lightScale * carBoost
     fun setLightSize(pct: Int) {
@@ -3562,7 +3565,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(false).iconEmissiveStrength(1.0)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT)
             // (sized with the screen like the other signs, joel941703-hash, #444; the picture is drawn at twice its size)
-            .iconSize(sized("dl-live-bub") { (AltCard.K * kEff * carBoost / 2.0).let { k -> zoomed(1.0, 9 to k * 0.9, 14 to k, 18 to k * 1.12) } }))
+            .iconSize(sized("dl-live-bub") { (AltCard.K * kEff * cardBoost / 2.0).let { k -> zoomed(1.0, 9 to k * 0.9, 14 to k, 18 to k * 1.12) } }))
         // "See all locations": a dotted line from you to the one picked, and every branch as its logo with the drive time
         addL(st, LineLayer("dl-chain-line", "dl-chain-line").lineColor("#4C8DFF").lineWidth(5.0).lineOpacity(0.9)
             .lineCap(LineCap.ROUND).lineDasharray(listOf(0.1, 2.2)).lineEmissiveStrength(1.0))
@@ -4453,7 +4456,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val args = ArrayList<Expression>()
         args += Expression.linear(); args += Expression.zoom()
         for ((z, f) in signZooms) {
-            args += lit(z); args += Expression.switchCase(isSpeed, lit(signWidth(SIGN_LIMIT, z, f) / 54.0 * limScale),
+            args += lit(z); args += Expression.switchCase(isSpeed, lit(signWidth(SIGN_LIMIT, z, f) / 54.0 * limBoost),
                 lit(signWidth(SIGN_LORRY, z, f) / lorryW))
         }
         return Expression.interpolate(*args.toTypedArray())
@@ -4959,7 +4962,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
 
     /** How many screen pixels one unit of the card on another route is, as its layer draws it at close zoom. */
-    private val cardPx: Float get() = (AltCard.K * kEff * carBoost * pixelRatioUsed.coerceAtLeast(0.5f)).toFloat()
+    private val cardPx: Float get() = (AltCard.K * kEff * cardBoost * pixelRatioUsed.coerceAtLeast(0.5f)).toFloat()
 
 
     /** The other ways to go, in grey, with a bubble on each saying how it compares. Empty lists clear them. */

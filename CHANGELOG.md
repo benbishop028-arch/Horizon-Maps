@@ -29,6 +29,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Offline areas: downloads now include the lanes, so lane guidance and the lanes on the map work there without a signal. Download your area again to add them
 - Lane guidance in towns: at junctions, traffic lights and roundabouts where nobody has mapped the arrows, the app now shows which outside lane to be in for your turn, and leaves out bus lanes
 - Android Auto cards: the turn card stays full size when the turn is far away (Settings › Android Auto › Full turn card when the turn is far off), the arrow for the turn after is bigger, the trip card's buttons share one line when they fit, and your speed is bigger with no mph or km/h under it (thanks to fahadfadi, #743)
+- Android Auto: the time label on other routes and the speed limit signs on your route are half as big again, so they're easier to read on a wide screen. Settings > Limit sign size on the route still changes the signs (thanks to joebGer19, #745)
 
 ### Fixed
 - Routes go to the road your address is on: a route to a house could end on the road behind it, with no way through. It now ends on the street in the address, and so do any stops. A route from your home, work, a saved place or somewhere you've just been starts on its street too. Works with or without an API key
