@@ -2271,6 +2271,15 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
     }
 }
 
+/** The number of the motorway exit ahead ("Exit 44"), when it's known. */
+@Composable
+private fun ExitBadge(t: com.headunit.launcher.TurnInfo, ukSign: Boolean, modifier: Modifier = Modifier) {
+    val label = t.exitNo.takeIf { it.isNotBlank() }?.let { L.t("Exit {0}", it) } ?: t.tag.takeIf { ukSign && it.startsWith("Exit", true) } ?: return
+    val shape = RoundedCornerShape(5.dp)
+    Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
+        modifier = modifier.clip(shape).background(Color(0xFF202124)).border(1.dp, Color.White.copy(alpha = 0.9f), shape).padding(horizontal = 7.dp, vertical = 3.dp))
+}
+
 @Composable
 internal fun ImmTurnCard(
     engine: NavEngine, t: com.headunit.launcher.TurnInfo, compact: Boolean = false,
@@ -2345,13 +2354,22 @@ internal fun ImmTurnCard(
         // than the middle of the card, so the room above and below it is balanced (desko1973, #448)
         // (Horizon: with nothing else under the writing and the turn still far off, no space is kept for it, as it was an empty strip; the
         // card grows by that much when the bar starts)
-        val noBar = dock && !slim && frac <= 0f && t.lanes == null && t.laneAdvice == null
+        val noBar = dock && frac <= 0f && (slim || t.lanes == null && t.laneAdvice == null)
         val barSpace = if (noBar) 0.dp else 5.dp * padK.coerceAtMost(1f) + 4.dp + 9.dp * padK.coerceIn(0.5f, 1.2f)
         if (slim) Row(Modifier.padding(start = 14.dp, end = 14.dp,
             top = 9.dp * padK + (if (footer == null) barSpace / 2 else 0.dp), bottom = (9.dp * padK - (if (footer == null) barSpace / 2 else 0.dp)).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(34.dp * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
-            RollText(Geo.fmtNear(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
-            RoadLine(if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 12.dp), ref = if (t.landmark.isBlank()) t.ref else "")
+            // (a motorway exit still far off: its number and the places on its sign too, #730)
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RollText(Geo.fmtNear(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold)
+                    ExitBadge(t, ukSign, Modifier.padding(start = 10.dp))
+                    // (with the places underneath, the road's number says enough: its name was cut short beside the exit)
+                    val no = if (signPlaces.isNotEmpty() && engine.ukRoadBadges) roadRefRx.find(t.street)?.value else null
+                    RoadLine(no ?: if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 10.dp), ref = if (t.landmark.isBlank()) t.ref else "")
+                }
+                if (signPlaces.isNotEmpty()) Text(signPlaces, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         } else {
         // anything under the writing (the Then line, lanes, lane advice, hazards): if not, the room above and below is balanced
         val laneOn = engine.prefs.b(PreferenceKeys.LANE_STRIP, true)
@@ -2376,14 +2394,7 @@ internal fun ImmTurnCard(
                     if (!ukSign && t.sign.isNotBlank() && t.sign != t.street) Text(t.sign, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 130.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E8E55)).padding(horizontal = 7.dp, vertical = 2.dp))
                     // Keep the exit number visually separate from the green/yellow A-road number badge.
-                    val exitLabel = t.exitNo.takeIf { it.isNotBlank() }?.let { L.t("Exit {0}", it) }
-                        ?: t.tag.takeIf { ukSign && it.startsWith("Exit", true) }
-                    exitLabel?.let { label ->
-                        val exitShape = RoundedCornerShape(5.dp)
-                        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
-                            modifier = Modifier.clip(exitShape).background(Color(0xFF202124))
-                                .border(1.dp, Color.White.copy(alpha = 0.9f), exitShape).padding(horizontal = 7.dp, vertical = 3.dp))
-                    }
+                    ExitBadge(t, ukSign)
                 }
                 if (lmk) Text(t.landmark, color = Color.White, fontSize = if (compact) 24.sp else 31.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // the distance and the exit (roundabout exit, motorway junction, sign) on the top line; the road number and street underneath (#511)
