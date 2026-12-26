@@ -123,6 +123,15 @@ object MapExtras {
     fun poiIconNames(dark: Boolean): List<String> { val d = if (dark) "d" else "l"
         return POI_KINDS.flatMap { (k, l) -> l.map { "hzp|$d|$k|$it" } } + POI_OTHER.map { "hzp|$d|other|$it" } }
 
+    /**
+     * The places from zoom 13 ("poi-r1") as five layers, least important first: the map gives room to its topmost layer first, so where two
+     * would overlap the one that matters more to a driver stays. (One layer sorted by importance did the same, but then MapLibre draws
+     * every single label on its own: in central London, tilted, that was three quarters of all the map's work.)
+     */
+    fun poiLayers(l: JSONObject, dark: Boolean): List<JSONObject> = POI_STEPS.map { (id, from) ->
+        JSONObject(l.toString()).put("id", id).put("minzoom", from).also { restylePoi(it, dark) } }
+    private val POI_STEPS = listOf("poi-r1" to 16.0, "poi-r1-15" to 15.0, "poi-r1-park" to 15.0, "poi-r1-14" to 14.0, "poi-r1-fuel" to 13.0)
+
     fun restylePoi(l: JSONObject, dark: Boolean) {
         val lay = l.optJSONObject("layout") ?: return
         if (lay.opt("icon-image") == null) return
@@ -139,16 +148,19 @@ object MapExtras {
         // (only places with a name, as Mapbox's, so unnamed spots don't crowd the map; car parks from zoom 16, and with Settings ›
         // Car parks on, every car park, named or not, from zoom 15). Two layers: what's worth showing before you're right on top of it, and
         // the rest, which is left out while the map is tilted for driving
-        val rest = l.optString("id") == "poi-r7"
         val own = a("any", a("==", cls, "parking"), a("==", cls, "fuel"))
-        val close = a("all", a("!", own), a("==", fromZoom(), CLOSE))
         val f = a("all", a("match", a("geometry-type"), a("MultiPoint", "Point"), true, false), a("!", a("in", a("coalesce", a("get", "subclass"), ""), a("literal", JSONArray(NEVER)))),
-            if (rest) close else a("!", close))
+            when (l.optString("id")) {
+                "poi-r7" -> a("all", a("!", own), a("==", fromZoom(), CLOSE))
+                "poi-r1-fuel" -> a("==", cls, "fuel")
+                "poi-r1-park" -> a("==", cls, "parking")
+                "poi-r1-14" -> a("all", a("!", own), a("==", fromZoom(), 14))
+                "poi-r1-15" -> a("all", a("!", own), a("==", fromZoom(), 15))
+                else -> a("all", a("!", own), a("==", fromZoom(), 16))
+            })
         poiBase[l.optString("id")] = f
-        // (where two would overlap, the one that matters more to a driver stays)
-        // (and room round each, more the further out you are, so a city centre isn't wall to wall icons)
+        // (room round each, more the further out you are, so a city centre isn't wall to wall icons)
         lay.put("icon-padding", a("interpolate", a("linear"), a("zoom"), 13, 4, 15, 16, 17, 12, 19, 3))
-        lay.put("symbol-sort-key", a("+", a("case", a("==", cls, "fuel"), 0, a("==", cls, "parking"), 1450, a("*", 100, fromZoom())), a("min", 99, a("coalesce", a("get", "rank"), 99))))
         l.put("filter", poiFilter(f, parkingAll, fuelAll, evAll))
         val paint = l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }
         paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)

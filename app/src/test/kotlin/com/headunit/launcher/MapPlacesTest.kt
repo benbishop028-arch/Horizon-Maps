@@ -34,7 +34,11 @@ class MapPlacesTest {
     @Test fun whatHelpsADriverShowsFirst() {
         val ls = org.json.JSONObject(MapLibreEngine.withScenery(OsmStyle.json(true, false), true)).getJSONArray("layers")
         val layers = (0 until ls.length()).map { ls.getJSONObject(it) }.filter { it.getString("id").startsWith("poi-r") }
-        assertEquals(2, layers.size)
+        assertEquals(6, layers.size)
+        // where two would overlap the more useful one stays: the map gives room to the topmost layer first. Never by a sort key, which
+        // makes the map draw each label on its own (see MapExtras.poiLayers)
+        assertEquals(listOf("poi-r1", "poi-r1-15", "poi-r1-park", "poi-r1-14", "poi-r1-fuel"), layers.map { it.getString("id") }.filter { it != "poi-r7" })
+        for (k in 0 until ls.length()) assertTrue(ls.getJSONObject(k).optJSONObject("layout")?.has("symbol-sort-key") != true)
         fun first(cls: String, sub: String = cls, rank: Int = 30, name: String = "A place"): Int? = (12..20).firstOrNull { z ->
             layers.count { z >= it.getDouble("minzoom") && ev(it.getJSONArray("filter"), mapOf("class" to cls, "subclass" to sub, "rank" to rank, "name" to name), z) == true }.also { n -> assertTrue(n <= 1) } == 1 }
         assertEquals(13, first("fuel")); assertEquals(13, first("fuel", "charging_station")); assertEquals(16, first("parking"))

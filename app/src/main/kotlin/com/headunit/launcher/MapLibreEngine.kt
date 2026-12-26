@@ -784,7 +784,7 @@ object MapLibreEngine {
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
                 // (petrol stations and chargers from zoom 13, the rest closer in, the most useful first: see MapExtras.poiFilter)
-                "poi-r1" -> { l.put("minzoom", 13.0); MapExtras.restylePoi(l, dark) }
+                "poi-r1" -> { for (x in MapExtras.poiLayers(l, dark)) out.put(x); continue }
                 "poi-r7" -> { l.put("minzoom", 18.0); MapExtras.restylePoi(l, dark) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }

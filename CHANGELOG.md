@@ -17,6 +17,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - 3D buildings at night: roofs and walls stand out more from the ground, with a soft light edge round each roof
 - Street lamps: the posts no longer fade to nothing when you zoom out, and are brighter at night
 - Smoother in big cities: with the 3D buildings on, only the buildings on the screen are drawn, so places like central London should move much more freely
+- Smoother with lots of places in view: shops, cafés and other places on the map are drawn in one go rather than one by one, which was the main cause of the stutter in busy city centres, most of all with the map tilted
 
 ### Fixed
 - Keyboard opening by itself: on an upright screen the keyboard could slide up over Home and Work as the app opened, and come back when you closed it. It now opens only when you tap the search bar (thanks to desko1973, #717)
