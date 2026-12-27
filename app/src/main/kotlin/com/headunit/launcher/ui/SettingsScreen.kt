@@ -946,7 +946,7 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Speedometer")) {
         SToggle(prefs, L.t("Your speed next to the limit"), "mapspeed", true)
         // (Classic only: Horizon's speedometer has no ring)
-        if (!com.headunit.launcher.AppLook.dock) SToggle(prefs, L.t("Speedometer ring"), "speedring", true, L.t("Fills towards the limit, turning amber then red"))
+        SToggle(prefs, L.t("Speedometer ring"), "speedring", true, L.t("Fills towards the limit, turning amber then red"))
         SToggle(prefs, L.t("Big speed limit sign"), PreferenceKeys.SPEED_SWAP, false, L.t("Swaps them round: the limit sign big, your speed small beside it"))
         SSlider(L.t("Speed limit and speedometer size"), prefs.i(PreferenceKeys.SPEED_SIZE, 100).toFloat(), 50f..200f, "%", sub = L.t("On this screen (Android Auto has its own size, under Android Auto)"), steps = 29, reset = 100f) { prefs.put(PreferenceKeys.SPEED_SIZE, it) }
     }
