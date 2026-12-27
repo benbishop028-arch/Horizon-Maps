@@ -1241,6 +1241,11 @@ object MapLibreEngine {
                     LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt)
                     standardLanes(map, t.latitude, t.longitude, cp.zoom)
                 } }; Unit }
+                // (how close it may zoom in, by the tilt: only told to the map when it changes)
+                var closest = -1.0
+                fun keepZoom() { val z = zoomCap(map.cameraPosition.tilt); if (Math.abs(z - closest) > 0.01) { closest = z; try { map.setMaxZoomPreference(z) } catch (e: Throwable) { } } }
+                keepZoom()
+                map.addOnCameraMoveListener { keepZoom() }
                 map.addOnCameraMoveListener { follow(); if (sweeping()) return@addOnCameraMoveListener; lanes(true)
                     if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
                     try { updateGreens(map, overlay, true) } catch (e: Throwable) { }

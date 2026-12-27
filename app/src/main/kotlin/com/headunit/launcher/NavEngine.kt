@@ -4376,7 +4376,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     fun zoom(delta: Double) {
-        if (following && fix != null) { zoomOffset = (zoomOffset + delta).coerceIn(MIN_ZOOM_OFFSET, 3.0); rememberFreeZoom(); fix?.let { onPosition(it, true) } }
+        if (following && fix != null) { 
+            // (+ never counts on past the closest the map goes, or the next presses of - would seem to do nothing)
+            val most = (map.zoomLimit(tTilt) - (tZoom - zoomOffset)).coerceIn(0.0, 3.0)
+            zoomOffset = (zoomOffset + delta).coerceIn(MIN_ZOOM_OFFSET, most); rememberFreeZoom(); fix?.let { onPosition(it, true) } }
         else map.zoomBy(delta)
     }
 

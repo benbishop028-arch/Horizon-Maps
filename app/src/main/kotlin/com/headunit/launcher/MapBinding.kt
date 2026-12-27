@@ -7592,6 +7592,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     fun zoomNow(): Double = try { camState().zoom } catch (e: Throwable) { Double.NaN }
 
+    /** The closest this map zooms in at [tilt], on the scale the app's own zooms are in. */
+    fun zoomLimit(tilt: Double): Double = zoomCap(tilt) - mirrorZoomShift
+
     fun zoomBy(delta: Double) {
         try {
             val z = camState().zoom

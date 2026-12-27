@@ -644,6 +644,13 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
  * The most the map may tilt at [zoom]. On a [quick] phone only from town level out; on anything slower it already flattens from street level
  * out: far out, a steep view draws up to half as many map tiles again, all of them small and distant.
  */
+/** The closest the map zooms in: nearer than this the camera is lower than the roofs, and the buildings and the map came apart (#755). */
+internal const val MAX_ZOOM = 21.0
+
+/** The closest zoom at [tilt]: a little sooner past 60 degrees, so the camera never gets lower than it is at [MAX_ZOOM] and 60. */
+internal fun zoomCap(tilt: Double): Double =
+    if (tilt <= 60.0) MAX_ZOOM else MAX_ZOOM + Math.log(Math.cos(Math.toRadians(tilt.coerceAtMost(85.0))) / 0.5) / Math.log(2.0)
+
 internal fun tiltCap(zoom: Double, quick: Boolean): Double {
     val fast = if (zoom >= 13.5) 90.0 else if (zoom <= 9.0) 20.0 else 20.0 + (zoom - 9.0) / 4.5 * 60.0
     if (quick || zoom >= 14.5) return fast
