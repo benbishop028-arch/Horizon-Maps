@@ -18,6 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Tidier trees in tree-filled towns and parks: where thousands of trees are on the map a few metres apart, as in some cities, they are now spaced out like the rest so they no longer crowd the map, and none grows out of a building
 - Clearer pins for nearby places: the pins for fuel, food and other places have their number inside, and the one you pick turns green and grows
 - Simpler settings: each page now opens with just the settings most people change, plus any you've changed yourself. Tap More settings at the bottom for the rest, or turn on Show all settings in Settings › General to see everything at once. The settings search still finds them all (thanks to Wrong_Distance_2840)
+- Bigger miles on the trip card: the distance left is now closer in size and weight to the arrival time (thanks to Cirrus-Nova)
 
 ### Fixed
 - Speed camera warnings that never came: cameras mapped as facing you were taken for ones checking the other direction and left out, which silenced most of those mapped with a direction in Germany, Czechia, Turkey, Russia and Brazil, and some in other countries. Which carriageway a camera stands by is now checked too, so ones on the other side of a motorway or dual carriageway stay quiet. In Germany, France and Switzerland warnings are still off until you switch off "Off where they're banned" in Settings › Alerts

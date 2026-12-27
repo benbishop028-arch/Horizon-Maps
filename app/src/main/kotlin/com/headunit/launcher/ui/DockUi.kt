@@ -354,7 +354,7 @@ internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: I
     Column {
         // (a 12-hour clock, "2:12 PM", is a little smaller so it fits; a car screen is read from further away than a phone, #758)
         Text(arrive, color = c.text, fontSize = if (arrive.length > 5) (if (car) 19.sp else 17.sp) else if (car) 23.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-        Text(dist, color = c.sub, fontSize = if (car) 18.sp else 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
+        Text(dist, color = c.sub, fontSize = if (arrive.length > 5) (if (car) 19.sp else 17.sp) else if (car) 23.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
