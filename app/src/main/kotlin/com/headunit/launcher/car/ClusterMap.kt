@@ -8,6 +8,9 @@ import android.graphics.Path
 import android.graphics.Rect
 import com.headunit.launcher.LL
 import com.headunit.launcher.OsmStyle
+import com.headunit.launcher.PreferenceKeys
+import com.headunit.launcher.Prefs
+import com.headunit.launcher.RouteNight
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -77,14 +80,16 @@ class ClusterMap(ctx: Context) {
             // (flat: the style's 3D buildings off, the lightest map to draw)
             for (id in listOf("building-3d", "building-extrusion")) try { st.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.NONE)) } catch (e: Throwable) { }
             try {
+                val look = if (n) Prefs(mapView.context).s(PreferenceKeys.ROUTE_NIGHT, "bright") else ""
+                val (line, edge) = RouteNight.colours(look, "#2E7CF6", if (n) "#D4F4FF" else "#FFFFFF")
                 st.addSource(GeoJsonSource("cl-route"))
                 st.addSource(GeoJsonSource("cl-me", GeoJsonOptions().withSynchronousUpdate(true)))
                 st.addImage("cl-arrow", arrow)
                 st.addLayer(LineLayer("cl-route-case", "cl-route").withProperties(
-                    PropertyFactory.lineColor(if (n) "#D4F4FF" else "#FFFFFF"), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineColor(edge), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(11f)))
                 st.addLayer(LineLayer("cl-route-line", "cl-route").withProperties(
-                    PropertyFactory.lineColor("#2E7CF6"), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineColor(line), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(7f)))
                 st.addLayer(SymbolLayer("cl-me-arrow", "cl-me").withProperties(
                     PropertyFactory.iconImage("cl-arrow"), PropertyFactory.iconRotate(org.maplibre.android.style.expressions.Expression.get("h")),

@@ -7330,11 +7330,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val m = mirror ?: return
         try {
             val day = !nightStyle; val im = theme == "immersive"; val own = customRouteCol()
-            val route = own ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
+            val route0 = own ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
                 else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF"
-            val case = (if (own != null && !satellite && own == MapThemes.route(colours, !day)) MapThemes.routeEdge(colours, !day) else null)
+            val case0 = (if (own != null && !satellite && own == MapThemes.route(colours, !day)) MapThemes.routeEdge(colours, !day) else null)
                 ?: if (richRoute && own == null) routeCaseRich(day)
                 else if (day) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff"
+            // (Route line at night: toned down, for eyes used to the dark)
+            val (route, case) = if (day) route0 to case0 else RouteNight.colours(prefs.s(PreferenceKeys.ROUTE_NIGHT, "bright"), route0, case0)
             val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
             // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
             val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density

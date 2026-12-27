@@ -133,6 +133,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Route glow", "A soft glow round the route line", "Route line", 4),
     SettingRef("Flowing light along the route", "", "Route line", 4),
     SettingRef("Route line colour", "", "Route line", 4),
+    SettingRef("Route line at night", "Softer or darker, less bright, less glare on a dark map", "Route line", 4),
     SettingRef("Alternative route line colour", "", "Route line", 4),
     SettingRef("Living turn card", "Grows and glows as the turn gets close", "Turn card", 6),
     SettingRef("Lane guidance on the turn card", "", "Turn card", 6),

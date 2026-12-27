@@ -11,6 +11,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Find contacts in the search (GitHub version): switch it on in Settings, then type a name to go to their saved address. Names stay on your device
 - Choose from contacts (Google Play version): pick someone's address when you add a place
 - Welcome to a new state or country: a message when you cross into another state, region, province or country, almost anywhere in the world, with the usual speed limits and emergency number for a new country. Said out loud while navigating. Switch it off in Settings › Alerts
+- Route line at night: if the route is too bright on the dark map, make it Softer or Dark in Settings › Arrow & route line. It works with every colour, on the phone, head unit and Android Auto (thanks to Wrong_Distance_2840)
 
 ### Improved
 - 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up. The seasonal lights and decorations now reach as far as the trees do, instead of appearing as you get closer

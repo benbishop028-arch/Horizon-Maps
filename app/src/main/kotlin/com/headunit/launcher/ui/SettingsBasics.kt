@@ -9,7 +9,7 @@ private val basics: Map<Int, List<String>> = mapOf(
     1 to listOf("3D buildings", "3D landmarks", "Trees in parks", "Hill shading", "Street lamps", "Seasonal decorations"),
     2 to listOf("Live weather", "Rain on the map", "Snow on the map", "Rain radar layer"),
     3 to listOf("Live traffic", "Traffic lights", "Speed cameras and roadworks", "Petrol stations", "Chargers", "Car parks", "Saved places on the map"),
-    4 to listOf("Locator", "Car type", "Car colour", "Arrow colour", "Car size", "Route line colour"),
+    4 to listOf("Locator", "Car type", "Car colour", "Arrow colour", "Car size", "Route line colour", "Route line at night"),
     6 to listOf("Lane guidance on the turn card", "Next turn on the turn card", "Lanes on the map", "Route bar on the trip card", "Parking near your destination"),
     20 to listOf("Your speed next to the limit", "Speed limit and speedometer size", "Show speed limits", "Upcoming speed limits", "Warn when over the limit", "Warn when over by", "Say when the limit changes"),
     9 to listOf("Speed position", "Turn card", "Trip card", "Card size", "Button size", "Text size"),

@@ -903,6 +903,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nPeople.rows(code))
         for (code in m.keys) addOwn(m, code, I18nBorders.rows(code))
         for (code in m.keys) addOwn(m, code, I18nMoreSettings.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nRouteNight.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNoToll.rows(code))
         for (code in m.keys) addOwn(m, code, I18nShowLimits.rows(code))
         for (code in m.keys) addOwn(m, code, I18nClusterText.rows(code))

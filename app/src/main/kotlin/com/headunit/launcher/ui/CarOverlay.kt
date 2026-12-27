@@ -197,6 +197,8 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     }
     val routeColour = prefs.s(PreferenceKeys.ROUTE_COLOUR, "")
     OnChange(routeColour) { map.setRouteColour() }
+    val routeNight = prefs.s(PreferenceKeys.ROUTE_NIGHT, "bright")
+    OnChange(routeNight) { map.setRouteColour() }
     val blendTraffic = prefs.b(PreferenceKeys.BLEND_TRAFFIC, true)
     OnChange(blendTraffic) { map.setBlendTraffic(blendTraffic) }
     val lightSize = prefs.i(PreferenceKeys.LIGHT_SIZE, 100)

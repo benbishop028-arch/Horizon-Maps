@@ -730,6 +730,8 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
         SColours(L.t("Route line colour"), (if (themeRoute != null) listOf(themeRoute to L.t("The theme's own"), "#2A7BE4" to L.t("Blue")) else listOf("#2A7BE4" to L.t("Blue (default)"))) + listOf("#E91E8C" to L.t("Pink"), "#FF8A00" to L.t("Orange"), "#1DB954" to L.t("Green"),
             "#8E44AD" to L.t("Purple"), "#E53935" to L.t("Red"), "#F4C542" to L.t("Yellow"), "#FFFFFF" to L.t("White"),
         ), prefs.s(PreferenceKeys.ROUTE_COLOUR, "").ifBlank { themeRoute ?: "#2A7BE4" }) { prefs.put(PreferenceKeys.ROUTE_COLOUR, if (it == (themeRoute ?: "#2A7BE4")) "" else it) }
+        SChoice(L.t("Route line at night"), listOf("bright" to L.t("Bright"), "soft" to L.t("Softer"), "dark" to L.t("Dark")), prefs.s(PreferenceKeys.ROUTE_NIGHT, "bright"),
+            L.t("Softer and Dark take the glare off a dark map, in any colour"), def = "bright") { prefs.put(PreferenceKeys.ROUTE_NIGHT, it) }
         SColours(L.t("Alternative route line colour"), listOf(
             "#C4D9E6" to L.t("Automatic"), "#A9D4F0" to L.t("Light blue"), "#5AB7F5" to L.t("Blue"), "#315CBA" to L.t("Dark blue"),
             "#A9B4C2" to L.t("Silver grey"), "#FFFFFF" to L.t("White"), "#42CFA5" to L.t("Mint"), "#F4C542" to L.t("Yellow"),
