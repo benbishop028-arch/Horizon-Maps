@@ -2302,10 +2302,13 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
     }
 }
 
-/** The number of the motorway exit ahead ("Exit 44"), when it's known. */
+/** What the badge beside the distance says: "Exit 44", or just "Exit" when it has no number; blank when it's no exit. */
+private fun exitLabel(t: com.headunit.launcher.TurnInfo, ukSign: Boolean): String =
+    if (t.exitNo.isNotBlank()) L.t("Exit {0}", t.exitNo) else if (ukSign && Geo.isExit(t.maneuver)) L.t("Exit") else ""
+
 @Composable
 private fun ExitBadge(t: com.headunit.launcher.TurnInfo, ukSign: Boolean, modifier: Modifier = Modifier) {
-    val label = t.exitNo.takeIf { it.isNotBlank() }?.let { L.t("Exit {0}", it) } ?: t.tag.takeIf { ukSign && it.startsWith("Exit", true) } ?: return
+    val label = exitLabel(t, ukSign).ifBlank { return }
     val shape = RoundedCornerShape(5.dp)
     Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
         modifier = modifier.clip(shape).background(Color(0xFF202124)).border(1.dp, Color.White.copy(alpha = 0.9f), shape).padding(horizontal = 7.dp, vertical = 3.dp))
@@ -2347,7 +2350,7 @@ internal fun ImmTurnCard(
     val (teal0, deep0) = turnCardPair(engine)
     val Teal by androidx.compose.animation.animateColorAsState(teal0, androidx.compose.animation.core.tween(900), label = "cardTop")
     val TealDeep by androidx.compose.animation.animateColorAsState(deep0, androidx.compose.animation.core.tween(900), label = "cardDeep")
-    val ukSign = engine.prefs.b(PreferenceKeys.UKSIGNS, true) && (t.sign.isNotBlank() && t.sign != t.street || t.tag.startsWith("Exit") || t.exitNo.isNotBlank())
+    val ukSign = engine.prefs.b(PreferenceKeys.UKSIGNS, true) && (t.sign.isNotBlank() && t.sign != t.street || Geo.isExit(t.maneuver) || t.exitNo.isNotBlank())
     // (worked out once per sign, not on every distance update)
     val signPlaces = remember(t.sign, t.street, ukSign) { if (ukSign) junctionSignPlaces(t.sign, t.street) else "" }
     var placesBelow by remember(signPlaces) { mutableStateOf(false) }
@@ -2435,7 +2438,7 @@ internal fun ImmTurnCard(
                 // at traffic lights or a stop sign: that in big ("At the lights"), and the distance moves down beside the road name
                 val lmk = t.landmark.isNotBlank()
                 val chipsRow: @Composable () -> Unit = {
-                    if (t.tag.isNotBlank() && !(ukSign && t.tag.startsWith("Exit"))) Text(t.tag, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    if (t.tag.isNotBlank() && t.tag != exitLabel(t, ukSign)) Text(t.tag, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 2.dp))
                     if (!ukSign && t.sign.isNotBlank() && t.sign != t.street) Text(t.sign, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 130.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E8E55)).padding(horizontal = 7.dp, vertical = 2.dp))
@@ -3744,7 +3747,7 @@ internal fun FixedSides(content: @Composable () -> Unit) {
 /** The place names on a junction's sign ("M27: Southampton, Portsmouth" gives "Southampton, Portsmouth"), without road numbers,
  *  junction numbers or the road you're turning onto; "" when there are none. */
 internal fun junctionSignPlaces(sign: String, street: String): String {
-    if (sign.isBlank()) return ""
+    if (sign.isBlank() || sign.trim() == street) return ""
     val refRx = Regex("\\b[A-Z]{1,3}[0-9]{1,4}\\b(?:\\(M\\))?")
     return refRx.replace(sign, " ").split(',', ';', ':', '/')
         .map { it.trim().trim('-', '–').trim() }

@@ -262,7 +262,23 @@ object Geo {
     fun stepTag(s: Step): String = when {
         s.maneuver.uppercase().startsWith("ROUNDABOUT") && s.roundExit > 0 -> L.t("{0} exit", ordinal(s.roundExit))
         s.exitNo.isNotBlank() -> L.t("Exit {0}", s.exitNo)
+        isExit(s.maneuver) -> L.t("Exit")
         else -> ""
+    }
+
+    fun isExit(maneuver: String): Boolean = maneuver.uppercase().let { it.startsWith("MOTORWAY_EXIT") || it == "TAKE_EXIT" }
+
+    private val roadNumber = Regex("\\b[A-Z]{1,3} ?[0-9]{1,4}\\b")
+
+    /**
+     * A motorway exit named as its sign has it. The route data names the road after the slip road, which can be half a kilometre on: the
+     * card said "Rondo Jana Głuszaka Dagaramy" at an exit signed Jasło (desko1973, #760). A road with a number, or one that's on the
+     * sign, keeps its name; with no sign the name goes, and the card says to take the exit.
+     */
+    fun exitNamed(s: Step): Step = when {
+        !isExit(s.maneuver) || roadNumber.containsMatchIn(s.street) || roadNumber.containsMatchIn(s.ref) -> s
+        s.street.isNotBlank() && s.sign.contains(s.street, true) -> s
+        else -> s.copy(street = s.sign.trim(), ref = "")
     }
 
     /** Angle in degrees (negative = left) used to draw the manoeuvre arrow. */

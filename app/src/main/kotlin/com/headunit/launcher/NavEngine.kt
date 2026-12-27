@@ -2446,8 +2446,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val now = System.currentTimeMillis()
         val out = ArrayList<ItinRow>()
         val steps = RouteGuidancePolicy.guidanceSteps(r.steps, r.mine.isNotBlank() || drivingMine.isNotBlank())
-        steps.forEachIndexed { i, s ->
-            if (s.off <= prog + 4) return@forEachIndexed
+        steps.forEachIndexed { i, s0 ->
+            if (s0.off <= prog + 4) return@forEachIndexed
+            val s = Geo.exitNamed(s0)
             val arriving = s.maneuver.uppercase().startsWith("ARRIVE")
             val road = s.street.ifBlank { s.sign }
             val text = if (arriving) L.t("Arrive at {0}", dest?.name ?: L.t("your destination"))
@@ -8528,7 +8529,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // countdown runs to there (the start of the slip road), not to the far end of it. The turn itself comes after.
             val split = slipSplit(r, k, realCur, progress, ins)
             val onApproach = split != null && progress < split - 3.0
-            val cur = if (onApproach) realCur.copy(off = split!!, maneuver = if (splitLeft) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT", roundExit = 0, exitNo = "") else realCur
+            val cur = Geo.exitNamed(if (onApproach) realCur.copy(off = split!!, maneuver = if (splitLeft) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT", roundExit = 0, exitNo = "") else realCur)
             // (its own keys, so the turn at the end of the slip road still gets its spoken call-outs and arrow afterwards)
             val sk = if (onApproach) "s$k" else "$k"
             val d = max(0.0, cur.off - progress)
