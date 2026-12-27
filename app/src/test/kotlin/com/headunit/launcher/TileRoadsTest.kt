@@ -39,6 +39,13 @@ class TileRoadsTest {
         assertEquals(10, r.size); assertEquals(r[0], r[8], 0.0); assertEquals(r[1], r[9], 0.0)
     }
 
+    @Test fun readsEveryHouseWithTheSameNumber() {
+        val two = intArrayOf(17, z(2048), z(0), z(2048), z(4096))
+        val n = TileRoads.readNumbers(layer("housenumber", listOf("housenumber"), listOf("5"), listOf(Triple(1, intArrayOf(0, 0), two))), 8192, 8192, 14)
+        assertEquals(listOf("5", "5"), n.map { it.text })
+        assertEquals(180.0 / 16384, n[0].lon, 1e-9); assertEquals(0.0, n[0].lat, 1e-9); assertEquals(360.0 / 16384, n[1].lon, 1e-9)
+    }
+
     @Test fun aHotSpellIsForgottenAfterTwoWeeks() {
         assertTrue(DeviceClass.stillHot(100, 110)); assertFalse(DeviceClass.stillHot(100, 115)); assertFalse(DeviceClass.stillHot(-1, 5))
     }

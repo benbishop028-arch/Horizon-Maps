@@ -199,6 +199,21 @@ object BuildingMesh {
     }
 
     /** The geometry's lines, each as x, y pairs. */
+    /** The spots of a point feature, as x, y pairs. */
+    internal fun points(g: Pb): IntArray {
+        val out = IntArrayList(); var x = 0; var y = 0
+        while (g.more()) {
+            val c = g.varint().toInt()
+            if (c and 7 != 1) break
+            for (i in 0 until (c ushr 3)) {
+                val dx = g.varint().toInt(); val dy = g.varint().toInt()
+                x += (dx ushr 1) xor -(dx and 1); y += (dy ushr 1) xor -(dy and 1)
+                out.add(x); out.add(y)
+            }
+        }
+        return out.toArray()
+    }
+
     internal fun lines(g: Pb): List<IntArray> {
         val out = ArrayList<IntArray>(); var x = 0; var y = 0; var cur = IntArrayList()
         while (g.more()) {

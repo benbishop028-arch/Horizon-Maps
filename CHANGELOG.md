@@ -8,6 +8,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Progress bar shows what's ahead again: in the Horizon theme the bar on the trip card is blue with its traffic, and has cameras, roadworks, services and the finish marked on it, on Android Auto too (thanks to joebGer19, #750)
 - Android Auto trip card: Search and any other extra buttons stay on the same line as End, a little smaller when space is tight, so the card no longer grows a mostly empty extra line
 - One-way arrows on access roads: narrow one-way roads, such as access roads and car park lanes, now have small arrows too when you zoom in close (thanks to desko1973, #747)
+- House numbers on a tilted map: zoom right in with no route on, and the houses near the middle of the map now show their numbers with the map tilted too (thanks to desko1973, #747)
 
 ### Fixed
 - Setup: the card now sits above the keyboard while you type, so a tall keyboard no longer covers the box when you add Home, Work or your API key

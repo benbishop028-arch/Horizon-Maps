@@ -284,7 +284,7 @@ object MapLibreEngine {
     @Volatile private var readyList: List<LandmarkIndex.Entry> = emptyList()
     @Volatile private var pinsJson: String? = null
     private var pinsSet = ""
-    private var smallOn = true; private var numsOn = true
+    private var smallOn = true
     private fun refreshReady(ctx: Context, main: android.os.Handler, then: () -> Unit) {
         bg.execute {
             try {
@@ -864,7 +864,7 @@ object MapLibreEngine {
         if (dark && !satellite) farOut(edged)
         // road number badges, just over the street names
         val withBadges = JSONArray(); var names: JSONObject? = null
-        for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") { names = l; withBadges.put(MapExtras.shieldLayer("omt")) } }
+        for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "housenumber") withBadges.put(HouseNumbers.nearLayer(l)); if (l.optString("id") == "road-label") { names = l; withBadges.put(MapExtras.shieldLayer("omt")) } }
         // (last, so the road you're following gets its name before the shops along it take the room)
         names?.let { withBadges.put(MapExtras.routeNameLayer(it)) }
         j.put("layers", withBadges)
@@ -872,6 +872,7 @@ object MapLibreEngine {
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
         j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson").put("tolerance", 0.15).put("maxzoom", 19)
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
+        j.getJSONObject("sources").put(HouseNumbers.NEAR, JSONObject().put("type", "geojson").put("data", JSONObject(HouseNumbers.NONE)))
         j.getJSONObject("sources").put("scenery", JSONObject().put("type", "geojson")
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         val get = { k: String -> org.json.JSONArray().put("get").put(k) }
@@ -1027,10 +1028,11 @@ object MapLibreEngine {
         // the style the map has (null until the first is set): a new one (the map switching between its day and night colours) is set on
         // the same map, and the layers this screen adds are added to it again
         val styleShown = remember { arrayOf<String?>(null) }
+        val houseNums = remember { HouseNumbers() }
         // (the newest style and colours, for the map's first style: they may change while the map is still starting)
         newest[0] = styleJson; newest[1] = dark
         fun loadStyle(map: MapLibreMap, json: String, dk: Boolean) {
-            if (styleShown[0] != null) { pinsSet = ""; smallOn = true; numsOn = true }
+            if (styleShown[0] != null) { pinsSet = ""; smallOn = true; houseNums.reset() }
             else {
                 // (the first time the map opens: our 3D layer waits until the map's own ground has fully drawn, at most 3 seconds)
                 overlay.groundReady = false
@@ -1171,6 +1173,37 @@ object MapLibreEngine {
                 try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(1.5); map.setTileLodScale(1.6) } catch (e: Throwable) { }
                 // the landmarks are drawn from the map's camera: copied the moment it changes (before the map redraws, so both draw the
                 // same camera) and again after every map frame (to catch anything else)
+                // the house numbers (see [HouseNumbers])
+                var numsWait = false
+                fun showNums(all: Boolean, near: String) {
+                    val st = map.style ?: return
+                    st.getLayer("housenumber")?.setProperties(PropertyFactory.visibility(if (all) "visible" else "none"))
+                    st.getSourceAs<GeoJsonSource>(HouseNumbers.NEAR)?.setGeoJson(near)
+                }
+                fun nearNums(c: LL) = bg.execute {
+                    val l = try { TileRoads.numbers(overlay.buildings, c.lat, c.lon, HouseNumbers.RADIUS) } catch (e: Throwable) { null }
+                    val json = if (l == null) null else HouseNumbers.json(l)
+                    // (only if they're still wanted there: you may have started a route or moved on)
+                    main.post { if (view.isAttachedToWindow && houseNums.wants(c)) { if (json != null) showNums(false, json) else houseNums.missed() } }
+                }
+                fun numbers(c: LL, tilt: Double, zoom: Double) {
+                    when (houseNums.step(tilt, zoom, overlay.seeRoute.size >= 2, c)) {
+                        // (and then the near ones looked for, if the map was tilted in one go and won't move again)
+                        HouseNumbers.Do.HIDE -> { showNums(false, HouseNumbers.NONE); numbers(c, tilt, zoom) }
+                        HouseNumbers.Do.ALL -> showNums(true, HouseNumbers.NONE)
+                        HouseNumbers.Do.WAIT -> if (!numsWait) {
+                            numsWait = true
+                            main.postDelayed({
+                                numsWait = false
+                                if (view.isAttachedToWindow) try {
+                                    val cp = map.cameraPosition
+                                    cp.target?.let { val now = LL(it.latitude, it.longitude); if (houseNums.settled(c, now)) nearNums(now) else numbers(now, cp.tilt, cp.zoom) }
+                                } catch (e: Throwable) { }
+                            }, 900L)
+                        }
+                        HouseNumbers.Do.KEEP -> { }
+                    }
+                }
                 val follow = {
                     val cp = map.cameraPosition; val t = cp.target
                     // (the size the map is really drawn at, smaller than the view with Map sharpness lowered; the 3D drawing's scale goes with it)
@@ -1185,17 +1218,14 @@ object MapLibreEngine {
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt,
                         LandmarkLayer.padShare(cp.padding, view.width, view.height))
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
-                    // (house numbers and minor places only close in and not tilted far over: tilted, the distant tiles filled the screen
-                    // with them; only switched when the state changes)
-                    val flat = cp.tilt < 50.0; val small = flat || cp.zoom >= 18.6
-                    val nums = flat && cp.zoom >= 18.0
-                    if (small != smallOn || nums != numsOn) {
-                        smallOn = small; numsOn = nums
-                        map.style?.let { st ->
-                            st.getLayer("housenumber")?.setProperties(PropertyFactory.visibility(if (nums) "visible" else "none"))
-                            st.getLayer("poi-r7")?.setProperties(PropertyFactory.visibility(if (small) "visible" else "none"))
-                        }
+                    // (minor places only close in and not tilted far over: tilted, the distant tiles filled the screen with them; only
+                    // switched when the state changes)
+                    val small = cp.tilt < 50.0 || cp.zoom >= 18.6
+                    if (small != smallOn) {
+                        smallOn = small
+                        map.style?.getLayer("poi-r7")?.setProperties(PropertyFactory.visibility(if (small) "visible" else "none"))
                     }
+                    if (t != null) numbers(LL(t.latitude, t.longitude), cp.tilt, cp.zoom)
                 }
                 // the lane markings: got ready round the map from zoom 13 as it moves (often from the device's own copy), handed to the map
                 // as each part is ready

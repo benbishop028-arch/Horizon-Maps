@@ -57,6 +57,30 @@ internal object TileRoads {
         return Streets(named, roads)
     }
 
+    /** A house number and where it is. */
+    class HouseNumber(val text: String, val lat: Double, val lon: Double)
+
+    /** The house numbers within [reachM] metres of a place, or null while a tile there can't be had. Background threads only. */
+    fun numbers(tiles: BuildingTiles, lat: Double, lon: Double, reachM: Double): List<HouseNumber>? {
+        val d = reachM / (40075016.686 * Math.max(0.05, Math.cos(Math.toRadians(lat))) / (1 shl tiles.Z))
+        val fx = tileX(lon, tiles.Z); val fy = tileY(lat, tiles.Z); val out = ArrayList<HouseNumber>(); val c = LL(lat, lon)
+        for (x in Math.floor(fx - d).toInt()..Math.floor(fx + d).toInt()) for (y in Math.floor(fy - d).toInt()..Math.floor(fy + d).toInt())
+            readNumbers(tiles.bytes(x, y) ?: return null, x, y, tiles.Z).filterTo(out) { Geo.dist(LL(it.lat, it.lon), c) <= reachM }
+        return out
+    }
+
+    /** (every house with the same number is one feature in the tile, so each of its spots is taken by itself) */
+    fun readNumbers(tile: ByteArray, tx: Int, ty: Int, z: Int): List<HouseNumber> {
+        val out = ArrayList<HouseNumber>()
+        BuildingMesh.features(tile, setOf("housenumber")) { _, extent, type, tag, geom ->
+            val n = tag("housenumber")?.toString()?.takeIf { it.isNotBlank() }
+            if (type != 1 || n == null) return@features
+            val g = BuildingMesh.points(geom()); var i = 0
+            while (i + 1 < g.size) { out += HouseNumber(n, tileLat(ty + g[i + 1] / extent.toDouble(), z), tileLon(tx + g[i] / extent.toDouble(), z)); i += 2 }
+        }
+        return out
+    }
+
     fun readStreets(tile: ByteArray, tx: Int, ty: Int, z: Int): Streets {
         val named = ArrayList<StreetEnds.Street>(); val roads = ArrayList<DoubleArray>()
         BuildingMesh.features(tile, setOf("transportation", "transportation_name")) { layer, extent, type, tag, geom ->
