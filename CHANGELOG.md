@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1475 — 27 Dec 2026
+
 ### New
 - Distance behind the car: Settings › Zoom & tilt, or the settings on Android Auto, to have the map follow you from further back or closer on a route
 - Your own speed cameras and speed-check zones: add one from the Report button as you pass it, or tap a spot on the map. You're warned as you come up to it, and they stay on your device. Settings › Alerts › My cameras and zones
