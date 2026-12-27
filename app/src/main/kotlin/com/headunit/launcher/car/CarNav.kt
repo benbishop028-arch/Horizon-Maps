@@ -1564,7 +1564,10 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
                 .setImage(rowIcon(carContext, R.drawable.ic_car_route, 0xFF4C8DFF.toInt()))
                 .setOnClickListener { e?.openStopSearch(q); screenManager.push(CarChainScreen(carContext, holder)) }.build())
         }
-        if (chainN >= 2 && !onRoute) {
+        val kind = if (query.length >= 2 && !onRoute) e?.typedKind(query.trim()) else null
+        if (kind != null) list.addItem(Row.Builder().setTitle(com.headunit.launcher.PlaceWords.title(kind) ?: L.t("Nearby")).addText(L.t("See them all on the map"))
+            .setImage(rowIcon(carContext, R.drawable.ic_car_pin, 0xFF4C8DFF.toInt())).setOnClickListener { screenManager.push(NearbyScreen(carContext, holder, kind)) }.build())
+        else if (chainN >= 2 && !onRoute) {
             val first = shown.firstOrNull { Logos.norm(it.name).startsWith(Logos.norm(query)) }
             val r = Row.Builder().setTitle(L.t("See all {0} locations", chainN)).addText(L.t(if (e?.imperial == true) "Within 10 miles" else "Within 15 km"))
                 .setImage(first?.let { logoIcon(it) } ?: rowIcon(carContext, R.drawable.ic_car_pin, 0xFF4C8DFF.toInt()))
@@ -1592,7 +1595,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             }
         }
         // (not the last search's places under the new words while this one is on its way)
-        if (query.length >= 3 && !waiting) for (p in shown.take((limit - (if (onRoute || chainN >= 2) 1 else 0)).coerceIn(1, 12))) {
+        if (query.length >= 3 && !waiting) for (p in shown.take((limit - (if (onRoute || kind != null || chainN >= 2) 1 else 0)).coerceIn(1, 12))) {
             // the shop's logo (once it's been loaded) or a red pin, the name, and how far it is with the address under it
             val r = Row.Builder().setTitle(p.name).setImage(logoIcon(p) ?: rowIcon(carContext, R.drawable.ic_car_pin, 0xFFEA4335.toInt()))
             val line = listOf(distFrom(e, p), p.sub).filter { it.isNotBlank() }.joinToString(" · ")
@@ -1615,7 +1618,10 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
                 android.util.Log.i("CarNav", "search: submitted \"$searchText\"")
                 typingNow = false
                 query = searchText
-                if (searchText.length >= 2) ask(searchText)
+                // (a kind of place, "gym" or "pharmacy near me": its list, near you or along the route)
+                val kind = if (searchText.length >= 2) holder.engine?.typedFor(searchText) else null
+                if (kind != null) { handler.removeCallbacks(typed); typedPending = false; asked = searchText; screenManager.push(NearbyScreen(carContext, holder, kind)) }
+                else if (searchText.length >= 2) ask(searchText)
             }
         }).setHeaderAction(Action.BACK).setSearchHint(L.t("Search for a place")).setInitialSearchText(query)
             .setShowKeyboardByDefault(keyboard && (query.isEmpty() || typingNow))
@@ -1656,7 +1662,7 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
         })
     }
 
-    private val title = if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "places" -> "Your places"; "tracks" -> "Your tracks"; else -> "Nearby" })
+    private val title = com.headunit.launcher.PlaceWords.title(kind) ?: if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "places" -> "Your places"; "tracks" -> "Your tracks"; else -> "Nearby" })
     private val iconRes = when (kind) { "fuel" -> R.drawable.ic_car_fuel; "charging" -> R.drawable.ic_car_charging; "food" -> R.drawable.ic_car_food; "coffee" -> R.drawable.ic_car_coffee; "parking" -> R.drawable.ic_car_parking; else -> R.drawable.ic_car_pin }
     private val tint = when (kind) { "fuel" -> 0xFFEA4335.toInt(); "charging" -> 0xFF34A853.toInt(); "food" -> 0xFFF29900.toInt(); "coffee" -> 0xFFA56BFF.toInt(); else -> 0xFF4C8DFF.toInt() }
 

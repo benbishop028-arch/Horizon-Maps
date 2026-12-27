@@ -45,6 +45,25 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.LocalPharmacy
+import androidx.compose.material.icons.rounded.LocalHospital
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Hotel
+import androidx.compose.material.icons.rounded.LocalBar
+import androidx.compose.material.icons.rounded.BakeryDining
+import androidx.compose.material.icons.rounded.LocalPostOffice
+import androidx.compose.material.icons.rounded.LocalCarWash
+import androidx.compose.material.icons.rounded.CarRepair
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.LocalMovies
+import androidx.compose.material.icons.rounded.LocalMall
+import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.LocalPolice
+import androidx.compose.material.icons.rounded.LocalLibrary
+import androidx.compose.material.icons.rounded.Cabin
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -710,7 +729,7 @@ internal fun SaveMyRouteDialog(suggested: String, onSave: (String) -> Unit, onCl
     }
 }
 
-private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.ImageVector = when (kind?.substringBefore(':')) {
+internal fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.ImageVector = when (kind?.substringBefore(':')) {
     "fuel" -> Icons.Rounded.LocalGasStation
     "charging" -> Icons.Rounded.EvStation
     "food" -> Icons.Rounded.Restaurant
@@ -720,10 +739,30 @@ private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.Image
     "lorrypark" -> Icons.Rounded.LocalShipping
     "places" -> Icons.Rounded.Bookmarks
     "tracks" -> Icons.Rounded.Route
-    else -> Icons.Rounded.LocalParking
+    "parking" -> Icons.Rounded.LocalParking
+    "gym" -> Icons.Rounded.FitnessCenter
+    "pharmacy" -> Icons.Rounded.LocalPharmacy
+    "hospital", "doctor", "dentist" -> Icons.Rounded.LocalHospital
+    "atm" -> Icons.Rounded.LocalAtm
+    "bank" -> Icons.Rounded.AccountBalance
+    "hotel" -> Icons.Rounded.Hotel
+    "pub" -> Icons.Rounded.LocalBar
+    "bakery" -> Icons.Rounded.BakeryDining
+    "post" -> Icons.Rounded.LocalPostOffice
+    "carwash" -> Icons.Rounded.LocalCarWash
+    "repair" -> Icons.Rounded.CarRepair
+    "hair" -> Icons.Rounded.ContentCut
+    "cinema" -> Icons.Rounded.LocalMovies
+    "mall" -> Icons.Rounded.LocalMall
+    "park" -> Icons.Rounded.Park
+    "vet" -> Icons.Rounded.Pets
+    "police" -> Icons.Rounded.LocalPolice
+    "library" -> Icons.Rounded.LocalLibrary
+    "camp" -> Icons.Rounded.Cabin
+    else -> Icons.Rounded.Place
 }
 
-private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contains(':')) kind.substringAfter(':') else when (kind) {
+internal fun nearbyTitle(kind: String?): String = com.headunit.launcher.PlaceWords.title(kind) ?: if (kind != null && kind.contains(':')) kind.substringAfter(':') else when (kind) {
     "fuel" -> L.t("Fuel stations"); "charging" -> L.t("Charging points"); "food" -> L.t("Food"); "coffee" -> L.t("Coffee")
     "groceries" -> L.t("Groceries"); "toilets" -> L.t("Toilets"); "services" -> L.t("Services"); "lorrypark" -> L.t("Lorry parks")
     "places" -> L.t("Your places"); "tracks" -> L.t("Your tracks"); else -> L.t("Car parks")
@@ -804,14 +843,14 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                     else if (pinNo > 0 && engine.nearbyFitted && !picked) engine.selectNearby(idx)
                     else if (adding) engine.addStop(n.place) else engine.startRoute(n.place)
                 }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (pinNo > 0 && picked) c.accent else c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (pinNo > 0 && picked) Color(com.headunit.launcher.ListPin.PICKED) else c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                         // (numbered like its pin on the map)
                         if (pinNo > 0) Text(pinNo.toString(), color = if (picked) Color.White else c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         else Icon(if (n.place.web.startsWith("folder:")) Icons.Rounded.Folder else nearbyIcon(engine.nearbyKind), null, tint = c.accent, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(n.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val sub = listOfNotNull(n.extra.takeIf { it.isNotBlank() }, n.place.sub.takeIf { it.isNotBlank() && engine.nearbyKind == "fuel" }).joinToString(" · ")
+                        val sub = listOfNotNull(n.extra.takeIf { it.isNotBlank() }, n.place.sub.takeIf { it.isNotBlank() && (engine.nearbyKind == "fuel" || com.headunit.launcher.PlaceWords.title(engine.nearbyKind) != null) }).joinToString(" · ")
                         if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (n.price != null) Text(com.headunit.launcher.fmtFuelPrice(n.price, n.unit), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))

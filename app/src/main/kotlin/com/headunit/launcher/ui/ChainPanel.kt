@@ -78,6 +78,24 @@ internal fun PlaceLogo(p: Place, size: Dp, fallback: @Composable () -> Unit) {
     } else fallback()
 }
 
+/** At the top of the search results for a kind of place ("gym", "pharmacy near me"): the numbered list with its pins on the map. */
+@Composable
+internal fun SeeKindRow(engine: NavEngine, q: String, kind: String, onOpen: () -> Unit) {
+    val c = LocalVw.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(ChainBlue.copy(alpha = 0.13f))
+            .border(2.dp, ChainBlue, RoundedCornerShape(18.dp)).clickable { onOpen(); engine.openTyped(q, row = true) }.padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) { Icon(nearbyIcon(kind), null, tint = ChainBlue, modifier = Modifier.size(24.dp)) }
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(nearbyTitle(kind), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (engine.route != null) L.t("See them along your route") else L.t("See them all on the map"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Rounded.Map, null, tint = ChainBlue, modifier = Modifier.size(26.dp))
+    }
+}
+
 /** At the top of the search results: "See all 6 locations" when several branches of what was searched are nearby. */
 @Composable
 internal fun SeeAllRow(engine: NavEngine, q: String, count: Int, onOpen: () -> Unit) {

@@ -147,6 +147,8 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(query) {
         if (!asking) { busy = false; return@LaunchedEffect }
+        // (a kind of place, "gym" or "pharmacy near me": its list, as from Categories)
+        if (!CarSearch.forStop) engine.typedFor(query.trim())?.let { k -> actions.closeSearch(); actions.nearby(k); return@LaunchedEffect }
         busy = true
         val stale = engine.results
         engine.search(query.trim())

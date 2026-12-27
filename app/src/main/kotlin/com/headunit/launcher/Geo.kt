@@ -686,7 +686,7 @@ object TomTomRest {
     /** What to ask TomTom's search for each kind of place. */
     private fun poiQuery(kind: String) = when (kind) {
         "fuel" -> "petrol station"; "charging" -> "electric vehicle station"; "parking" -> "parking"
-        "food" -> "restaurant"; "coffee" -> "cafe"; "groceries" -> "supermarket"; "toilets" -> "toilet"; "services" -> "rest area"; else -> kind
+        "food" -> "restaurant"; "coffee" -> "cafe"; "groceries" -> "supermarket"; "toilets" -> "toilet"; "services" -> "rest area"; else -> PlaceWords.of(kind)?.tomtom ?: kind
     }
 
     private fun poiResult(x: JSONObject, kind: String, from: LL): Nearby? {
@@ -694,7 +694,7 @@ object TomTomRest {
         val p = LL(pos.getDouble("lat"), pos.getDouble("lon"))
         val poi = x.optJSONObject("poi")
         val addr = x.optJSONObject("address")
-        val name = poi?.optString("name")?.takeIf { it.isNotBlank() } ?: Overpass.kindLabel(kind)
+        val name = poi?.optString("name")?.takeIf { it.isNotBlank() } ?: PlaceWords.title(kind) ?: Overpass.kindLabel(kind)
         if (kind == "parking" && !PublicParking.nameOk(name)) return null
         val extra = ArrayList<String>()
         poi?.optJSONArray("brands")?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() && !name.contains(it, true) }?.let { extra += it }

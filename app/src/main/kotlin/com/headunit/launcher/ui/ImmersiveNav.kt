@@ -324,10 +324,10 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     // voice: "take me to…", "share my ETA", "avoid this road", "mute"… anything else is searched for
     val voice = rememberVoiceInput(L.t("Say a destination or a command")) { said ->
         when (val r = engine.handleVoice(said)) {
-            null -> { q = said; engine.search(said) }
+            null -> { q = said; if (!engine.openTyped(said)) engine.search(said) }
             "share" -> shareEta()
             "" -> {}
-            else -> if (r.startsWith("search:")) { val w = r.removePrefix("search:"); q = w; engine.search(w) }
+            else -> if (r.startsWith("search:")) { val w = r.removePrefix("search:"); q = w; if (!engine.openTyped(w)) engine.search(w) }
         }
     }
     val typingLocked by remember { derivedStateOf { (engine.fix?.speed ?: 0.0) > 3.0 && engine.prefs.b(PreferenceKeys.DRIVELOCK, false) } }
@@ -344,8 +344,15 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         if (engine.results.isNotEmpty() && q.isNotEmpty() && !searchFocused && !searchLeft && !typingLocked && android.os.SystemClock.uptimeMillis() - focusLostAt < 1200L)
             focus.enter()
     }
+    // (the words a list of places was asked for with stay in the box while it's open: emptied with it, and changing them closes it)
+    var listFor by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(engine.nearbyFor) {
+        if (engine.nearbyFor.isNotEmpty()) listFor = engine.nearbyFor
+        else { if (listFor.isNotEmpty() && q == listFor) q = ""; listFor = "" }
+    }
     LaunchedEffect(q) {
-        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); engine.search(q, typed = true) } else if (q.isEmpty()) engine.results = emptyList()
+        if (engine.nearbyFor.isNotEmpty()) { if (q == engine.nearbyFor) return@LaunchedEffect; listFor = ""; engine.clearNearby(back = q.isEmpty()) }
+        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); if (engine.nearbyFor != q) engine.search(q, typed = true) } else if (q.isEmpty()) engine.results = emptyList()
     }
     // text shared from another app goes into the search box
     LaunchedEffect(engine.externalQuery) { engine.externalQuery?.let { q = it; engine.externalQuery = null } }
@@ -550,11 +557,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, dock = if (searchAtBottom) 2 else 1,
                     // (in the card along the bottom its handle, and a swipe, open and fold the recent places)
                     showFold = !searchAtBottom,
-                    typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
+                    typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onDone = { leaveSearch() }, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
                     foldOpen = open, onFold = { engine.homeTucked = false; if (narrow) engine.homeSheetOpen = !open else landOpen = !open })
             } else
             ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
-                typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
+                typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onDone = { leaveSearch() }, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
                 foldOpen = if (narrow) null else landOpen && !engine.homeTucked,
                 onFold = if (narrow) null else ({ if (landOpen && !engine.homeTucked) landOpen = false else { landOpen = true; engine.homeTucked = false } }))
         }
@@ -2930,7 +2937,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
 
 @Composable
 private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: SearchGate, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {},
-    typing: Boolean = false, onEnter: () -> Unit = {}, onExit: () -> Unit = {},
+    typing: Boolean = false, onEnter: () -> Unit = {}, onExit: () -> Unit = {}, onDone: () -> Unit = {},
     foldOpen: Boolean? = null, onFold: (() -> Unit)? = null,
     /** Horizon: a bar of its own colour inside a card: 1 the card at the top (with the weather in it), 2 the bottom one. */
     dock: Int = 0) { TextSides {
@@ -2976,7 +2983,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { engine.search(q) }),
+            keyboardActions = KeyboardActions(onSearch = { if (engine.openTyped(q)) onDone() else engine.search(q) }),
             shape = shape,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = back, unfocusedContainerColor = back, disabledContainerColor = back,
@@ -2999,9 +3006,13 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
     val shape = Look.CardShape
     val here = engine.fix?.pos
     // several branches of what was searched nearby (Lidl, Sainsbury's…): "See all N locations" at the top
-    val chainN = remember(engine.results, q) { if (q.trim().length >= 2) engine.chainCount(q.trim()) else 0 }
+    // (a kind of place, "gym" or "pharmacy near me": that whole list on the map instead)
+    val kind = remember(q) { engine.typedKind(q) }
+    val name = remember(q) { com.headunit.launcher.PlaceWords.withoutNear(q) ?: q.trim() }
+    val chainN = remember(engine.results, name) { if (kind == null && name.length >= 2) engine.chainCount(name) else 0 }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).then(if (flat) Modifier else Modifier.panel(10.dp, shape, c.surface)).padding(vertical = 6.dp)) {
-        if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, q.trim(), chainN) { } }
+        if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, name, chainN) { } }
+        if (kind != null && engine.results.isNotEmpty()) item { SeeKindRow(engine, q, kind) { kb?.hide(); focus.clearFocus() } }
         items(engine.results) { p ->
             Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); onPicked(); engine.openPlace(p) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a GPX track (GitHub #162): its pink route mark; otherwise the shop's own logo where there is one

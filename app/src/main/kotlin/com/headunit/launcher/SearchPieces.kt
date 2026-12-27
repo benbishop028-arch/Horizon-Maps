@@ -267,6 +267,17 @@ object SearchPieces {
         return synchronized(reading) { read(files.map { db(it) ?: return null }) }
     }
 
+    /** Reads the squares of named places round [at] (about [ROUND_KM]), fetching those not on the device: gyms, pharmacies... ([PlaceWords]). Null when there are none. */
+    fun <T> places(ctx: Context, at: LL, read: (List<SQLiteDatabase>) -> T): T? {
+        if (base.isEmpty()) return null
+        fetchFor(ctx, "", at, "", false) { true }
+        val a = areas(ctx, false) ?: return null
+        val files = squares(ctx, a, at, "", ROUND_KM).flatMap { s -> s.pieces.filter { it.osm }.map { File(s.d, "${it.name}-osm.sqlite") } }.filter { it.exists() }
+        if (files.isEmpty()) return null
+        return synchronized(reading) { read(files.mapNotNull { db(it) }) }
+    }
+    const val ROUND_KM = 3.0
+
     private fun now() = android.os.SystemClock.elapsedRealtime()
     private fun root(ctx: Context) = File(ctx.cacheDir, "searchareas").apply { if (mkdirs()) File(ctx.cacheDir, "searchpieces").deleteRecursively() }
     private fun dir(ctx: Context, ix: Index) = File(root(ctx), "${ix.area}/${ix.built}").apply { mkdirs() }

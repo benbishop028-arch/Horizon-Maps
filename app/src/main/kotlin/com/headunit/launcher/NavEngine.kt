@@ -542,7 +542,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Places of a kind nearby from whichever service is set up. */
     /** OpenStreetMap's places of [kind] near [c]: from the search files where they cover it, else its public server. */
-    private fun osmNearby(kind: String, c: LL, radius: Int): List<Nearby> = NearFiles.around(ctx, kind, c, radius) ?: Overpass.nearby(kind, c, radius)
+    private fun osmNearby(kind: String, c: LL, radius: Int): List<Nearby> {
+        val l = NearFiles.around(ctx, kind, c, radius)
+        // (gyms, pharmacies...: the files may only have the few kilometres round you, so with hardly any there the server is asked further out)
+        if (l != null && (l.size >= 3 || PlaceWords.of(kind) == null)) return l
+        return try { Overpass.nearby(kind, c, radius).ifEmpty { l.orEmpty() } } catch (e: Exception) { if (l.isNullOrEmpty()) throw e else l }
+    }
     private fun osmAlong(kind: String, line: List<LL>, radius: Int): List<Nearby> = NearFiles.along(ctx, kind, line, radius) ?: Overpass.nearbyAlong(kind, line, radius)
 
     private fun netPoiNearby(kind: String, c: LL, radius: Int): List<Nearby> =
@@ -2815,7 +2820,47 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
     }
 
-    fun search(q: String, typed: Boolean = false) {
+    /** The words the list of places on the map was asked for with ("gym near me"), while it's open: they stay in the search box. */
+    var nearbyFor by mutableStateOf("")
+        private set
+
+    /** The kind of place [q] is a word for, for the row over the results ("gym"): see [PlaceWords]. */
+    fun typedKind(q: String): String? = if (pendingSave != null) null else PlaceWords.kindOf(q)
+
+    /**
+     * Search pressed (or said) with a kind of place rather than a name ("gym", "Walmart near me"): the numbered list and its pins on the map
+     * instead of a plain search. False when it's a name or an address, or what one of your own places is called: then it's searched for.
+     */
+    fun openTyped(q: String, row: Boolean = false): Boolean {
+        val kind = typedFor(q, row) ?: return false
+        loadNearby(kind, false)
+        // (no position yet: searched for as before)
+        if (nearbyKind != kind) return false
+        searchGen++; searchJob?.cancel(); results = emptyList()
+        nearbyFor = q
+        return true
+    }
+
+    /** What [openTyped] would list for [q], or null. ([row]: the row for it was tapped, so a place of yours by that name doesn't matter) */
+    fun typedFor(q: String, row: Boolean = false): String? {
+        if (pendingSave != null) return null
+        if (!row && (places.customs().map { it.label } + places.favourites().map { it.name }).any { it.equals(q.trim(), true) }) return null
+        return PlaceWords.kindOf(q) ?: PlaceWords.withoutNear(q)?.takeIf { it.length >= 3 }?.let { PlaceWords.WORD + it }
+    }
+
+    /** Places called [w] near [c], or along the route ahead ([line]), for "Walmart near me": TomTom's with a key, else what the search finds. */
+    private suspend fun namedNearby(w: String, c: LL, origin: LL, rt: Route?, progress: Double): List<Nearby> {
+        val tt = if (!hasKey || !online()) emptyList() else try {
+            if (rt != null) TomTomRest.alongText(apiKey, w, RouteExtras.line(rt, progress, progress + 80_000.0, 600.0, 140), 900).mapNotNull { (p, secs) ->
+                val pr = RouteExtras.project(rt, p.pos, 3000.0, progress) ?: return@mapNotNull null
+                if (pr.first < progress - 100) null else Nearby(p, pr.first - progress, "", detourMin = if (secs >= 0) Math.round(secs / 60.0).toInt() else -1, ahead = true)
+            } else TomTomRest.chain(apiKey, w, c, CHAIN_RADIUS).map { Nearby(it, Geo.dist(origin, it.pos), "") }
+        } catch (e: Exception) { emptyList() }
+        return tt.ifEmpty { findPlaces(w).filter { Geo.dist(c, it.pos) <= CHAIN_RADIUS }.map { Nearby(it, Geo.dist(origin, it.pos), "") } }
+    }
+
+    fun search(text: String, typed: Boolean = false) {
+        val q = PlaceWords.withoutNear(text) ?: text
         val gen = ++searchGen
         // (stopped before anything else: with the box just cleared, a search still running put its results back up)
         searchJob?.cancel()
@@ -4938,7 +4983,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun clearNearby(back: Boolean = false) {
         val refollow = back && nearbyFitted && nearbyWasFollowing && route == null
         nearbyFitWanted = false; nearbyFitted = false; nearbySel = -1
-        nearbyGen++; nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false
+        nearbyGen++; nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false; nearbyFor = ""
         if (refollow) try { recenter() } catch (e: Exception) { }
     }
 
@@ -4964,7 +5009,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val no = nearbyPinNo(i)
             if (no == 0) continue
             val pl = list[i].place
-            pins += MapBinding.ChainPin(pl.pos, no.toString(), Logos.cached(Logos.domainFor(pl)), i == nearbySel)
+            pins += MapBinding.ChainPin(pl.pos, no.toString(), null, i == nearbySel, numbered = true)
             pts += pl.pos
         }
         if (pins.isEmpty()) {
@@ -5022,11 +5067,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val evDetour = if (kind == "charging" && alongRoute) prefs.i(PreferenceKeys.EV_DETOUR_MIN, 0) else 0
         val evOffM = if (evDetour > 0) (evDetour - 1) * 330.0 else 0.0
         // (services are miles apart: a 6 km circle found none, or only an apartment block, #446)
-        val radius = if (nearDest) 900 else if (kind == "parking") 2000 else if (kind == "toilets" || kind == "coffee") 3000 else if (kind == "groceries") 5000 else if (kind == "services") 30_000 else 6000
+        val radius = if (nearDest) 900 else if (kind == "parking") 2000 else if (kind == "toilets" || kind == "coffee") 3000 else if (kind == "groceries") 5000 else if (kind == "services") 30_000 else PlaceWords.of(kind)?.radius ?: 6000
         val fuelType = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
         // (Fuel Finder has no E85 prices, and its station list would show every station rather than ones selling it)
         val fuelLive = kind == "fuel" && FuelFinder.configured(prefs) && fuelType != "E85" && fuelType != "LPG"
-        nearbyKind = kind; nearbyBusy = true; nearbySel = -1; nearbyFitWanted = false; nearby = emptyList()
+        nearbyKind = kind; nearbyBusy = true; nearbySel = -1; nearbyFitWanted = false; nearby = emptyList(); nearbyFor = ""
         // (closed, or another kind asked for, before the answer came: it is dropped)
         val asked = ++nearbyGen
         // (the map zooms out to the places once they're found: not while picking the best stop on its own)
@@ -5039,6 +5084,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // limit up too (the timeout can't end a read that's waiting on a server), so a busy server left it spinning for minutes
                 val mwOnly = kind == "services" && servicesMotorwayOnly
                 val work = searchScope.async {
+                    if (kind.startsWith(PlaceWords.WORD)) return@async namedNearby(kind.removePrefix(PlaceWords.WORD), centre, origin, rt.takeIf { alongRoute }, progress)
                     // motorway services only, along the route: the ones already found for it (the services card's), at once
                     if (mwOnly && alongRoute && rt != null) {
                         val pl = placed?.takeIf { it.route === rt }
@@ -5169,6 +5215,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     nearbyBusy = false
                     if (best == null) { toast(L.t("Nothing found along the route ahead"), 3000); clearNearby() }
                     else { clearNearby(); addStop(best.place) }
+                    return@launch
+                }
+                // ("Eiffel Tower near me": nothing of that name about, so it's looked for anywhere)
+                if (list.isEmpty() && !isCar && kind.startsWith(PlaceWords.WORD)) {
+                    val name = kind.removePrefix(PlaceWords.WORD)
+                    clearNearby(); externalQuery = name; search(name)
                     return@launch
                 }
                 nearby = sortNearby(list).take(15)

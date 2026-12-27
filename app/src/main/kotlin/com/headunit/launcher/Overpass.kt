@@ -726,7 +726,7 @@ object Overpass {
     private fun filtersOf(kind: String): List<String> = when (kind) {
         "lorrypark" -> listOf("[\"amenity\"=\"parking\"][\"hgv\"~\"^(designated|yes)$\"]", "[\"highway\"=\"services\"][\"hgv\"~\"^(designated|yes)$\"]",
             "[\"amenity\"=\"parking\"][\"parking\"=\"truck\"]")
-        else -> listOf(oneFilter(kind))
+        else -> PlaceWords.of(kind)?.let { k -> k.osm.map { (tag, v) -> "[\"$tag\"~\"^($v)$\"]" } } ?: listOf(oneFilter(kind))
     }
 
     private fun oneFilter(kind: String): String = when (kind) {
@@ -749,7 +749,7 @@ object Overpass {
 
     fun kindLabel(kind: String): String = when (kind) {
         "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"; "groceries" -> "Supermarket"
-        "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"; else -> "Car park"
+        "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"; else -> PlaceWords.of(kind)?.title ?: "Car park"
     }
 
     /** kind: "fuel", "charging", "parking", "food", "coffee", "toilets" or "services". */
@@ -796,8 +796,10 @@ object Overpass {
             val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon"))
             else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
             if (kind == "parking" && !PublicParking.isPublic { tags.optString(it) }) continue
-            val label = kindLabel(kind)
+            val label = PlaceWords.title(kind) ?: kindLabel(kind)
             val name = tags.optString("name").ifBlank { tags.optString("brand") }.ifBlank { tags.optString("operator") }.ifBlank { label }
+            // (a park or a gym nobody has named says nothing; a cash machine or a car wash is still one)
+            if (name == label && PlaceWords.of(kind) != null && kind != "atm" && kind != "carwash" && kind != "post") continue
             val extra = ArrayList<String>()
             when (kind) {
                 "fuel", "fuel_e85", "fuel_lpg" -> {

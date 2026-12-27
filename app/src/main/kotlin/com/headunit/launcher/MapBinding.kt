@@ -6932,7 +6932,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      */
     // ---- "See all locations" ----
     /** One branch on the map: where, its drive time (or distance), its logo if there is one, and whether it's the one picked. */
-    class ChainPin(val pos: LL, val label: String, val logo: Bitmap?, val selected: Boolean)
+    class ChainPin(val pos: LL, val label: String, val logo: Bitmap?, val selected: Boolean,
+        /** A place in a list, with its number inside a pin whose point is on the place (rather than a branch's logo with its time under it). */
+        val numbered: Boolean = false)
     private var chainPins: List<ChainPin> = emptyList()
     private var chainYou: LL? = null
     var onChainTap: ((Int) -> Unit)? = null
@@ -7116,7 +7118,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (chainPins.isEmpty()) { s.featureCollection(empty()); line?.featureCollection(empty()); return }
         val fs = ArrayList<Feature>()
         chainPins.forEachIndexed { i, p ->
-            val id = "dl-chain-$i-" + (if (p.selected) "s" else "n") + "-" + (p.label.hashCode() and 0xffff) + (if (p.logo != null) "L" else "")
+            val id = "dl-chain-$i-" + (if (p.selected) "s" else "n") + "-" + (p.label.hashCode() and 0xffff) + (if (p.numbered) "N" else if (p.logo != null) "L" else "")
             try { if (!st.hasStyleImage(id)) addImg(st, id, chainPinBitmap(p)) } catch (e: Throwable) { }
             val f = Feature.fromGeometry(Point.fromLngLat(p.pos.lon, p.pos.lat))
             f.addStringProperty("img", id); f.addNumberProperty("i", i); f.addNumberProperty("z", if (p.selected) 1 else 0)
@@ -7132,6 +7134,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** A branch's pin: its logo in a white circle (a blue ring and a blue time tag when picked), the drive time underneath. */
     private fun chainPinBitmap(p: ChainPin): Bitmap {
+        if (p.numbered) return ListPin.draw(p.label, p.selected, mapView.resources.displayMetrics)
         val dm = mapView.resources.displayMetrics
         val d = dm.density
         val r = (if (p.selected) 29f else 20f) * d
@@ -7204,7 +7207,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (px.size != chainPins.size) return null
         val r = 30.0 * mapView.resources.displayMetrics.density
         var best: Int? = null; var bd = r
-        px.forEachIndexed { i, p -> val dd = Math.hypot(p.x - sp.x, p.y - sp.y); if (dd < bd) { bd = dd; best = i } }
+        val d = mapView.resources.displayMetrics.density
+        // (a numbered pin stands on its place: the finger goes for its head)
+        px.forEachIndexed { i, p -> val dd = Math.hypot(p.x - sp.x, p.y - (if (chainPins[i].numbered) ListPin.head(chainPins[i].selected) * d else 0f) - sp.y); if (dd < bd) { bd = dd; best = i } }
         return best
     }
 
