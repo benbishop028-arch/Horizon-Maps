@@ -1350,9 +1350,10 @@ object MapLibreEngine {
                     view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
                         override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) { wxTick.wake() }
                     })
-                    // (the route you follow: the 3D buildings right beside it are drawn see-through, so it shows through them)
+                    // (the route you follow: 3D buildings standing in front of what's left of it are drawn see-through)
                     nl.onRoute = { pts -> overlay.seeRoute = pts; map.triggerRepaint() }
                     nl.onRouteWide = { w -> overlay.routeWide = w }
+                    nl.onAhead = { i -> overlay.seeAhead = i }
                     nl.onWeather = { code -> overlay.setWeather(code); wxTick.wake(); if (!overlay.weatherOn) map.triggerRepaint() }
                     // a finger on the map (drag, pinch, twist, tilt) stops the follow camera, as on the Mapbox map; once it lets go, the
                     // Mapbox map is moved to the same place, so the app's next move (the zoom buttons, back to you) starts from there

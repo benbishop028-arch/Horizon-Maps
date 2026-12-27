@@ -65,10 +65,28 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private fun widths(vararg zw: Pair<Double, Double>): Expression =
         Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), *zw.map { Expression.stop(it.first, it.second) }.toTypedArray())
 
+    /**
+     * Keeps street names off the route line. The names of the route's own roads are left out already, but a crossing road's name still ran
+     * over the line, and so did the same road under another spelling. A clear picture as wide as the line, set close together along it, takes the
+     * room: the map then finds no place for a street name there. (Shops and town names are placed before it, so they stay.)
+     */
+    private fun keepNamesOff(style: Style) {
+        try {
+            if (style.getLayer("road-label") == null) return
+            style.addSource(GeoJsonSource("nav-clear"))
+            style.addImage("nav-clear", Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply { density = 160 })
+            style.addLayerAbove(SymbolLayer("nav-clear", "nav-clear").withProperties(
+                PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(24f), PropertyFactory.iconImage("nav-clear"),
+                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(false), PropertyFactory.iconPadding(1f),
+                PropertyFactory.iconSize(routeW(Math.max(rl.casingK, rl.lineK) / 16.0))).also { it.minZoom = 14f }, "road-label")
+        } catch (e: Throwable) { }
+    }
+
     /** Adds the layers to a newly loaded style: the lines just under the 3D buildings (so buildings in front hide them), the rest on top. */
     fun install(style: Style) {
         st = style
         try {
+            keepNamesOff(style)
             for (id in listOf("nav-alts", "nav-done", "nav-track", "nav-dest", "nav-sign", "nav-flags")) style.addSource(GeoJsonSource(id))
             // (the route knows how far along it each point is, so the glow can start at the car: see [pushGlow])
             style.addSource(GeoJsonSource("nav-route", GeoJsonOptions().withLineMetrics(true)))
@@ -183,6 +201,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     /** Told how wide the route is drawn, edge and all, zoom by zoom. */
     var onRouteWide: ((List<Pair<Double, Double>>) -> Unit)? = null
         set(v) { field = v; v?.invoke(wide()) }
+    /** Told how far along the route you are (the number of its piece). */
+    var onAhead: ((Int) -> Unit)? = null
     private fun wide() = rl.stops.map { it.first to it.second * Math.max(rl.casingK, rl.lineK) }
     override fun weather(code: Int?) { if (elsewhere { weather(code) }) return; onWeather?.invoke(code) }
     override fun furniture(kind: String, pts: DoubleArray, k: Double) {
@@ -492,7 +512,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
 
     private fun pushRoute() {
         try {
-            src("nav-route")?.setGeoJson(if (route.size >= 2) FeatureCollection.fromFeature(line(route)) else none())
+            val r = if (route.size >= 2) FeatureCollection.fromFeature(line(route)) else none()
+            src("nav-route")?.setGeoJson(r); src("nav-clear")?.setGeoJson(r)
             src("nav-alts")?.setGeoJson(FeatureCollection.fromFeatures(alts.filter { it.size >= 2 }.map { line(it) }))
         } catch (e: Throwable) { }
     }
@@ -546,6 +567,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 f = ((cum[i] + (cum[i + 1] - cum[i]) * t) / total).coerceIn(0.0, 1.0)
             }
         }
+        onAhead?.invoke(if (f > 0.0) near else 0)
         // (only sent to the map when it has moved on a little: cheap on a slow head unit)
         if (Math.abs(f - glowAt) < 0.0003 && !(f == 0.0 && glowAt != 0.0)) return
         glowAt = f
@@ -634,6 +656,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         try {
             s.getLayer("nav-me-arrow")?.setProperties(PropertyFactory.iconSize(arrowSize.toFloat()))
             s.getLayer("nav-route-line")?.setProperties(PropertyFactory.lineColor(routeColour), PropertyFactory.lineWidth(routeW(route.lineK)))
+            s.getLayer("nav-clear")?.setProperties(PropertyFactory.iconSize(routeW(Math.max(route.casingK, route.lineK) / 16.0)))
             s.getLayer("nav-route-sev")?.setProperties(PropertyFactory.lineWidth(routeW(route.lineK)))
             s.getLayer("nav-route-unknown")?.setProperties(PropertyFactory.lineColor(route.hollow), PropertyFactory.lineWidth(routeW(route.lineK * 0.5)))
             s.getLayer("nav-route-glow")?.setProperties(PropertyFactory.lineColor(routeColour), glowFrom(glowAt), PropertyFactory.lineWidth(routeW(route.glowK)),

@@ -63,7 +63,15 @@ object BuildingMesh {
      * the screen are drawn. [at]: per block its first solid number and how many, then its first ground-shade number and how many (counted
      * from the shade's own start). [box]: per block its west, north, east and south edge and its top, in metres.
      */
-    class Blocks(val n: Int, val at: IntArray, val box: FloatArray)
+    class Blocks(val n: Int, val at: IntArray, val box: FloatArray, val one: Ones)
+    /**
+     * The buildings one by one, in the same order: [from] per block its first building (and one more, the end), [first] per building its first
+     * solid number (and the end), [shape] its box (see [SeePast]). The rest changes as it is drawn: how see-through each is now ([see]) and
+     * when it last hid the route ([hid]), and how many in each block are see-through ([busy]).
+     */
+    class Ones(val from: IntArray, val first: IntArray, val shape: FloatArray) {
+        val see = FloatArray(first.size - 1); val hid = LongArray(first.size - 1); val busy = IntArray(from.size - 1)
+    }
     const val GRID = 8
     /** [homes]: a few of the houses, for seasonal decorations (see [Homes]). */
     class Mesh(val chunks: List<Chunk>, val buildings: Int, val homes: FloatArray = FloatArray(0), val ground: BuiltGround? = null)
@@ -417,7 +425,7 @@ object BuildingMesh {
             if (v.n + total * K > 65535) close()
             if (roofs != null) {
                 if (v.n + 400 > 65535) close()
-                blocks.add(pl.block, solid.n, shade.n, pl.x0 - shadeW, pl.y0 - shadeW, pl.x1 + shadeW, pl.y1 + shadeW, top + roofs[0].rise)
+                blocks.add(pl.block, solid.n, shade.n, pl.x0 - shadeW, pl.y0 - shadeW, pl.x1 + shadeW, pl.y1 + shadeW, top + roofs[0].rise, rings[0])
                 for (r in roofs) house(v, solid, r, top, bev, hc, gBot, gTop, tone)
                 // (the soft shade on the ground, round the whole outline)
                 val e = ents[0]; val n = e.size / 4; val s0 = v.n
@@ -428,7 +436,7 @@ object BuildingMesh {
                 for (i in 0 until n) { val a = s0 + 2 * i; val c = s0 + 2 * ((i + 1) % n); shade.tri(a, c, c + 1); shade.tri(a, c + 1, a + 1) }
                 nb++; continue
             }
-            blocks.add(pl.block, solid.n, shade.n, pl.x0 - shadeW, pl.y0 - shadeW, pl.x1 + shadeW, pl.y1 + shadeW, top)
+            blocks.add(pl.block, solid.n, shade.n, pl.x0 - shadeW, pl.y0 - shadeW, pl.x1 + shadeW, pl.y1 + shadeW, top, rings[0])
             val start = v.n
             // per corner: foot of the wall, top of the wall (below the rounded edge), the roof's edge (set in by the rounding), the shade's outer edge
             for (e in ents) for (i in 0 until e.size / 4) {
@@ -608,9 +616,14 @@ object BuildingMesh {
     /** Collects [Blocks]: a new one each time the buildings, sorted by block, come to another. */
     private class BlockBuf {
         private var id = -1; private var n = 0; private var at = IntArray(64); private var box = FloatArray(80)
-        fun add(block: Int, solid: Int, shade: Int, x0: Double, y0: Double, x1: Double, y1: Double, top: Double) {
+        private var ones = 0; private var from = IntArray(65); private var first = IntArray(256); private var shape = FloatArray(256 * SeePast.STEP)
+        fun add(block: Int, solid: Int, shade: Int, x0: Double, y0: Double, x1: Double, y1: Double, top: Double, ring: DoubleArray) {
+            if (ones + 1 > first.size) { first = first.copyOf(ones * 2); shape = shape.copyOf(shape.size * 2) }
+            first[ones] = solid; SeePast.shape(ring, top, shape, ones * SeePast.STEP); ones++
             if (block != id) {
                 end(solid, shade); id = block; n++
+                if (n > from.size) from = from.copyOf(from.size * 2)
+                from[n - 1] = ones - 1
                 if (n * 4 > at.size) { at = at.copyOf(at.size * 2); box = box.copyOf(box.size * 2) }
                 val o = 5 * (n - 1); at[4 * n - 4] = solid; at[4 * n - 2] = shade; box[o] = 1e9f; box[o + 1] = 1e9f; box[o + 2] = -1e9f; box[o + 3] = -1e9f; box[o + 4] = 0f
             }
@@ -618,7 +631,10 @@ object BuildingMesh {
             box[o] = Math.min(box[o], x0.toFloat()); box[o + 1] = Math.min(box[o + 1], y0.toFloat()); box[o + 2] = Math.max(box[o + 2], x1.toFloat()); box[o + 3] = Math.max(box[o + 3], y1.toFloat()); box[o + 4] = Math.max(box[o + 4], top.toFloat())
         }
         private fun end(solid: Int, shade: Int) { if (n > 0) { at[4 * n - 3] = solid - at[4 * n - 4]; at[4 * n - 1] = shade - at[4 * n - 2] } }
-        fun done(solid: Int, shade: Int): Blocks { end(solid, shade); return Blocks(n, at, box) }
+        fun done(solid: Int, shade: Int): Blocks {
+            end(solid, shade)
+            return Blocks(n, at, box, Ones(from.copyOf(n + 1).also { it[n] = ones }, first.copyOf(ones + 1).also { it[ones] = solid }, shape.copyOf(ones * SeePast.STEP)))
+        }
     }
 
     private class ShortBuf {

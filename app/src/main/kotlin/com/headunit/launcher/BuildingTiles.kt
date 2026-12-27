@@ -35,6 +35,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         val gl = ArrayList<IntArray>()
         /** For each of those, its buildings by where they stand. */
         val blocks = ArrayList<BuildingMesh.Blocks>()
+        /** One of the detailed tiles near you (or else a distant one). */
+        var near = true
         var bytes = 0L; var shownAt = 0L; var buildings = 0
     }
 
