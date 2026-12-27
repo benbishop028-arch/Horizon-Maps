@@ -271,6 +271,12 @@ internal object ScreenFit {
         return if (aaPx > 0f && r >= b && top >= b) r - b else r
     }
 
+    /**
+     * How far from the top the cards start on a tall car screen, in pixels, given the top of the free part it reports ([top]). Android Auto keeps
+     * a row free for its buttons and often goes on doing so after they have hidden: then ([up] false) the cards move up into it.
+     */
+    fun cardsTop(top: Float, aaPx: Float, up: Boolean): Float = if (!up && aaPx > 0f && top >= AA_BUTTONS * aaPx) top - AA_BUTTONS * aaPx else top
+
     /** About how wide Android Auto's row of buttons with these [titles] is, in its dp (measured: 457 for Start, Demo, Next route, Cancel). */
     fun stripWidth(titles: List<String>): Float = titles.sumOf { it.length * 10 + 60 } + 12f
 

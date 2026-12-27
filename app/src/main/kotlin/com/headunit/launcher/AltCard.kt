@@ -18,7 +18,7 @@ internal object AltCard {
     class Px(val x: Float, val y: Float)
 
     /** The screen's edges for a card's point, all in pixels: [clear] is for a card of a given half width and height at a point, whether nothing of the app is over it. */
-    class Area(val w: Float, val h: Float, val dp: Float, val clear: (x: Float, y: Float, half: Float, tall: Float) -> Boolean)
+    class Area(val w: Float, val h: Float, val dp: Float, /** What nothing may cover: the app's cards and your arrow (left, top, right, bottom). */ val taken: List<FloatArray> = emptyList(), val clear: (x: Float, y: Float, half: Float, tall: Float) -> Boolean)
 
     /**
      * Where each other route's card goes: the number of a point of its line (all close together), or -1 for no card. A little way along
@@ -39,6 +39,7 @@ internal object AltCard {
                 if (away < 36f * dp) return 9
                 val x0 = p.x - hw; val x1 = p.x + hw; val y0 = p.y - tall
                 if (x0 < edge || x1 > area.w - edge || y0 < edge || p.y > area.h - edge) return 9
+                if (area.taken.any { o -> x0 < o[2] && x1 > o[0] && y0 < o[3] && p.y > o[1] }) return 9
                 if (placed.any { o -> x0 - gap < o[2] && x1 + gap > o[0] && y0 - gap < o[3] && p.y + gap > o[1] }) return 9
                 for (j in 0 until k) if (lines[j].any { q -> Math.abs(q.x - p.x) < 18f * dp && Math.abs(q.y - p.y) < 18f * dp }) return 9
                 val far = if (away > 200f * dp) 4 else 0

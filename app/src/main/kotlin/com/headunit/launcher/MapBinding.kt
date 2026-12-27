@@ -1400,7 +1400,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // on the car screen the traffic lights and the faster-route cards are drawn about 30% larger: they were too small to read (GitHub #517)
     private val carBoost: Double get() = if (onCar) 1.3 else 1.0
     // (and the other routes' cards and the limit signs on the route half as big again: still hard to read on a wide car screen, joebGer19 #745)
-    private val cardBoost: Double get() = if (onCar) 1.95 else 1.0
+    // (a tall car screen is narrow: at the full size one card took nearly half its width)
+    private val cardBoost: Double get() = if (!onCar) 1.0 else if (carTall) 1.35 else 1.95
+    private val carTall: Boolean by lazy { try { val dm = ctx.resources.displayMetrics; dm.heightPixels > dm.widthPixels } catch (e: Throwable) { false } }
+    /** The car screen's cards as parts of the screen (left, top, right, bottom): the turn card and what is along the bottom. */
+    val covers = Array(3) { FloatArray(4) }
     private val limBoost: Double get() = if (onCar) minOf(limScale * 1.5, maxOf(limScale, 2.5)) else limScale
     /** How much bigger the 3D traffic lights are drawn than the rest of the street furniture (a little over it at 100%: they were easy to miss). */
     private val lightK: Double get() = 1.15 * lightScale * carBoost
@@ -5092,7 +5096,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val shape = lines.map { l -> all.subList(from, from + l.size).also { from += l.size } }
         // (the card grows a little when zoomed right in)
         val grown = cardPx * 1.06f; val btn = 72f * dp; val tallScreen = h > w
-        val area = AltCard.Area(w, h, dp) { x, y, half, tall ->
+        val taken = ArrayList<FloatArray>()
+        for (c in covers) if (c[2] - c[0] > 0.02f && c[3] - c[1] > 0.02f) taken += floatArrayOf(c[0] * w, c[1] * h, c[2] * w, c[3] * h)
+        // (on the car screen your arrow, and the road's name under it, as well)
+        if (onCar) me?.let { pixels(listOf(it)).firstOrNull() }?.let { q ->
+            val a = 30f * cardPx; taken += floatArrayOf(q.x.toFloat() - a, q.y.toFloat() - a, q.x.toFloat() + a, q.y.toFloat() + a * 2.1f)
+        }
+        val area = AltCard.Area(w, h, dp, taken) { x, y, half, tall ->
             if (tallScreen) y - tall > h * 0.18f && y < h * 0.84f && (y < h * 0.42f || (if (cardsMirrored) x - half > btn else x + half < w - btn))
             else y - tall > h * 0.06f && y < h * 0.84f && (if (cardsMirrored) x - half > btn && x + half < w * 0.6f else x - half > w * 0.4f && x + half < w - btn)
         }

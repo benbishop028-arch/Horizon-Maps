@@ -24,11 +24,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Clearer motorway exits: the turn card now says it's an exit, with its number if it has one, and shows the places on its sign, instead of the name of a road or roundabout further on (thanks to desko1973, #760)
 - Translations: thousands of missing phrases filled in. Tamil, Telugu, Korean, Catalan and Albanian no longer show much of the app in English, and the last gaps in every other language are gone
 - See your route past 3D buildings: a building or landmark standing in front of the route ahead turns see-through, so you can see the route, its road and what's around it. It turns solid again once it's out of the way
+- New Android Auto layout for tall screens: bigger cards in one neat column on the left, the speed in the bottom right corner, and the turn card right at the top once Android Auto's own buttons have hidden (thanks to Murky-Obligation-379)
 
 ### Fixed
 - Speed camera warnings that never came: cameras mapped as facing you were taken for ones checking the other direction and left out, which silenced most of those mapped with a direction in Germany, Czechia, Turkey, Russia and Brazil, and some in other countries. Which carriageway a camera stands by is now checked too, so ones on the other side of a motorway or dual carriageway stay quiet. In Germany, France and Switzerland warnings are still off until you switch off "Off where they're banned" in Settings › Alerts
 - Wrong roundabout exits and wrong side of the road on offline routes: in the USA, Germany, France, Spain, the Netherlands, Poland, Brazil and many more, routes from downloaded maps counted roundabout exits from the wrong side ("second exit" nearly every time) and could end across the road from where you're going. Maps you've already downloaded are put right by themselves, with nothing to download again (thanks to gigapus, #761, #762)
 - Street names no longer sit on your route: names of crossing roads, and of your own road spelt another way, could still be written over the line
+- Labels on other routes in Android Auto stay off your arrow and the turn card, and are smaller on a tall screen (thanks to Murky-Obligation-379)
 
 ## 1.0.1475 — 27 Dec 2026
 

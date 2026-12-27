@@ -287,4 +287,11 @@ class ScreenFitTest {
         val w = ScreenFit.stripWidth(listOf("Start", "Demo", "Next route", "Cancel"))
         assertTrue("$w", w in 457f..530f)
     }
+
+    @Test fun onATallCarScreenTheCardsMoveUpOnceTheButtonsHide() {
+        assertEquals(114f, ScreenFit.cardsTop(114f, 1.5f, true), 0.01f)
+        assertEquals(0f, ScreenFit.cardsTop(114f, 1.5f, false), 0.01f)
+        assertEquals(20f, ScreenFit.cardsTop(20f, 1.5f, false), 0.01f)
+        assertEquals(114f, ScreenFit.cardsTop(114f, 0f, false), 0.01f)
+    }
 }

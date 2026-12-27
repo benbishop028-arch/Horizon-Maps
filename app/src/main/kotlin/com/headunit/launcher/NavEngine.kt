@@ -6636,6 +6636,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Panel [i]'s outline as parts of the screen (left, top, right, bottom), all 0 when not known. */
     fun panelAt(i: Int): FloatArray = if (i in panels.indices) panels[i].copyOf() else FloatArray(4)
+    /** The car screen's card [i] (0 the turn card, 1 along the bottom) as parts of the whole screen, for keeping the other routes' labels off it. */
+    fun setCover(i: Int, l: Float, t: Float, r: Float, b: Float) { val p = map.covers[i]; p[0] = l; p[1] = t; p[2] = r; p[3] = b }
     fun setPanel(i: Int, l: Float, t: Float, r: Float, b: Float) {
         if (i !in panels.indices) return
         val p = panels[i]; p[0] = l; p[1] = t; p[2] = r; p[3] = b

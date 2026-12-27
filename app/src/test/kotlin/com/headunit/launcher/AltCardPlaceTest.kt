@@ -48,4 +48,15 @@ class AltCardPlaceTest {
     @Test fun noneWhenTheJunctionIsOffTheScreen() {
         assertEquals(-1, AltCard.places(listOf(line(247 to 1000, 247 to 500)), route, listOf(54f), 52f, phone).single())
     }
+
+    @Test fun neverOverTheTurnCardOrYourArrow() {
+        val alt = line(100 to 600, 100 to 200); val r = line(100 to 800, 100 to 600, 400 to 600)
+        val free = AltCard.places(listOf(alt), r, listOf(54f), 52f, phone).single()
+        val b = box(alt[free])
+        val area = AltCard.Area(411f, 890f, 1f, listOf(b)) { _, _, _, _ -> true }
+        val i = AltCard.places(listOf(alt), r, listOf(54f), 52f, area).single()
+        assertTrue(i > 0); assertFalse(over(b, box(alt[i])))
+        // (no place left at all: no card, rather than one on top of them)
+        assertEquals(-1, AltCard.places(listOf(alt), r, listOf(54f), 52f, AltCard.Area(411f, 890f, 1f, listOf(floatArrayOf(0f, 0f, 411f, 890f))) { _, _, _, _ -> true }).single())
+    }
 }
