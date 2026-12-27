@@ -84,14 +84,17 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val stars = prefs.b(com.headunit.launcher.PreferenceKeys.NIGHTSKY, true)
     val skyWx = prefs.b(com.headunit.launcher.PreferenceKeys.SKYWEATHER, true)
     val wxCode = if (prefs.b(com.headunit.launcher.PreferenceKeys.RAIN_EFFECTS, strong)) prefs.mapWeather(engine.weather?.code) else null
+    // (the sky has clouds by the real weather, whether or not the map shows rain and dull light)
+    val clouds = prefs.b(com.headunit.launcher.PreferenceKeys.SKY_CLOUDS, true)
+    val skyCode = engine.weather?.code
     var light by remember { mutableStateOf<FloatArray?>(null) }
-    androidx.compose.runtime.LaunchedEffect(mode, moon, moonK, sunReal, stars, skyWx, wxCode) {
+    androidx.compose.runtime.LaunchedEffect(mode, moon, moonK, sunReal, stars, skyWx, wxCode, clouds, skyCode) {
         while (true) {
             val auto = prefs.s(com.headunit.launcher.PreferenceKeys.THEME, "auto").let { it != "day" && it != "night" && it != "dusk" && it != "dawn" }
             // (Sun in its real place off: the light keeps its usual fixed direction and height)
             val base = MapLight.look(mode, moon)
             val lit = if (sunReal) MapLight.withRealLight(base, mode, auto, lat, lon, System.currentTimeMillis()) else base
-            light = MapLight.withSettings(lit, mode, moon, moonK, stars, wxCode, skyWx)
+            light = MapLight.withSettings(lit, mode, moon, moonK, stars, wxCode, skyWx, clouds, skyCode)
             kotlinx.coroutines.delay(60_000L)
         }
     }

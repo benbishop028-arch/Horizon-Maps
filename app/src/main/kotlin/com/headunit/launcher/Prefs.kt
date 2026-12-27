@@ -525,6 +525,8 @@ internal object PreferenceKeys {
     /** Settings > Speed display > Big speed limit sign: the limit sign big where the speedometer was, your speed small beside it (ole1993). */
     const val SPEED_SWAP = "speedswap"
     const val SPEEDTILT = "speedtilt"
+    /** Blue sky, clouds and grey days above the horizon, by the weather. */
+    const val SKY_CLOUDS = "skyclouds"
     const val SPEEDWARN = "speedwarn"
     const val STARTPOS = "startpos"
     const val SYSDARKSEEN = "sysdarkseen"

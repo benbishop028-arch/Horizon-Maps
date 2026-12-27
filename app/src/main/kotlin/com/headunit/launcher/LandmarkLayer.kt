@@ -1654,6 +1654,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         precision highp float;
         uniform float u_hy; uniform float u_h; uniform vec3 u_top; uniform vec3 u_low; uniform float u_stars; uniform float u_cell; uniform vec4 u_tint; uniform vec4 u_line;
         uniform float u_f; uniform float u_pitch; uniform vec3 u_fog; uniform float u_cy;
+        uniform sampler2D u_noise; uniform vec4 u_cl; uniform vec3 u_lit; uniform vec3 u_shd; uniform float u_cx; uniform vec2 u_drift;
         void main() {
           float y = gl_FragCoord.y;
           if (y < u_hy) {
@@ -1684,9 +1685,43 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
               c = mix(c, vec3(1.0), s);
             }
           }
+          if (u_cl.y > 0.01) {
+            // (the clouds lie flat, high above the ground: where this pixel's line of sight meets them, turned with the map)
+            float el = atan((y - u_cy) / u_f) + u_pitch - 1.5707963;
+            float d = 1.0 / tan(max(el, 0.0) + 0.05);
+            vec2 v = vec2((gl_FragCoord.x - u_cx) / u_f, 1.0) * d;
+            vec2 q = vec2(v.x * u_cl.z + v.y * u_cl.w, v.y * u_cl.z - v.x * u_cl.w) * 0.1 + u_drift;
+            float n = texture2D(u_noise, q).r;
+            float m = texture2D(u_noise, q + vec2(0.012, -0.02)).r;
+            float a = smoothstep(0.98 - u_cl.x, 1.16 - u_cl.x, n) * smoothstep(0.0, 0.045, el) * u_cl.y;
+            vec3 k = mix(u_shd, u_lit, clamp(0.62 + (n - m) * 3.2, 0.0, 1.0));
+            c = mix(c, mix(k, u_low, 0.35 * t * t * t), a);
+          }
           gl_FragColor = vec4(c, 1.0);
         }
     """
+    // (the clouds' pattern: made on a thread of its own the first time the sky is seen, about a quarter of a megabyte)
+    @Volatile private var cloudBytes: ByteArray? = null
+    private var cloudAsked = false; private var cloudTex = 0
+    private var kNoise = 0; private var kCl = 0; private var kLit = 0; private var kShd = 0; private var kCx = 0; private var kDrift = 0
+    private fun cloudTexture(): Int {
+        if (cloudTex != 0) return cloudTex
+        val b = cloudBytes
+        if (b == null) {
+            if (!cloudAsked) { cloudAsked = true; Thread { try { cloudBytes = CloudNoise.make() } catch (e: Throwable) { }; retry.post { requestRender() } }.apply { priority = Thread.MIN_PRIORITY }.start() }
+            return 0
+        }
+        val id = IntArray(1); GLES20.glGenTextures(1, id, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, CloudNoise.N, CloudNoise.N, 0, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, ByteBuffer.wrap(b))
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4)
+        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_REPEAT)
+        cloudTex = id[0]
+        return cloudTex
+    }
 
     // ---- rain or snow falling over the map (as Mapbox draws them; rain: see [RainLook]): soft flakes across the screen, moved by the time each
     // frame (the map is asked to redraw about 25 times a second while it falls); one small fixed set of points, no work per frame ----
@@ -1807,6 +1842,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     sTop = GLES20.glGetUniformLocation(p, "u_top"); sLow = GLES20.glGetUniformLocation(p, "u_low"); sStars = GLES20.glGetUniformLocation(p, "u_stars"); sLine = GLES20.glGetUniformLocation(p, "u_line"); sCy = GLES20.glGetUniformLocation(p, "u_cy")
                     sCell = GLES20.glGetUniformLocation(p, "u_cell"); sF = GLES20.glGetUniformLocation(p, "u_f"); sPitch = GLES20.glGetUniformLocation(p, "u_pitch"); sFog = GLES20.glGetUniformLocation(p, "u_fog")
                     sTint = GLES20.glGetUniformLocation(p, "u_tint")
+                    kNoise = GLES20.glGetUniformLocation(p, "u_noise"); kCl = GLES20.glGetUniformLocation(p, "u_cl"); kLit = GLES20.glGetUniformLocation(p, "u_lit"); kShd = GLES20.glGetUniformLocation(p, "u_shd")
+                    kCx = GLES20.glGetUniformLocation(p, "u_cx"); kDrift = GLES20.glGetUniformLocation(p, "u_drift")
                     skyProg = p
                 } else { skyNote = "sky: link failed"; GLES20.glDeleteProgram(p) }
             } else skyNote = "sky: shader failed"
@@ -1828,6 +1865,19 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glUniform3f(sLow, hz[0], hz[1], hz[2])
         GLES20.glUniform4f(sTint, lk[MapLight.TINT], lk[MapLight.TINT + 1], lk[MapLight.TINT + 2], lk[MapLight.TINT + 3])
         GLES20.glUniform1f(sStars, lk[MapLight.STARS]); GLES20.glUniform1f(sCell, (9f * pxDens))
+        // (no sky in view: no clouds, whatever the weather)
+        val ca = if (yTop > 0.0) lk[MapLight.CLOUD_A] else 0f
+        val ct = if (ca > 0.01f) cloudTexture() else 0
+        if (ct != 0) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ct); GLES20.glUniform1i(kNoise, 0)
+            val b = Math.toRadians(cam?.bearing ?: 0.0)
+            GLES20.glUniform4f(kCl, lk[MapLight.COVER], ca, Math.cos(b).toFloat(), Math.sin(b).toFloat())
+            GLES20.glUniform3f(kLit, lk[MapLight.CLOUD], lk[MapLight.CLOUD + 1], lk[MapLight.CLOUD + 2]); GLES20.glUniform3f(kShd, lk[MapLight.CLOUD_SHADE], lk[MapLight.CLOUD_SHADE + 1], lk[MapLight.CLOUD_SHADE + 2])
+            GLES20.glUniform1f(kCx, (W / 2.0 + (cam?.padX ?: 0.0) * W / 2.0).toFloat())
+            // (drifting very slowly, as far as it's got whenever the map is drawn: no frames are asked for)
+            val dr = (android.os.SystemClock.uptimeMillis() % 1_600_000L) / 1_600_000f
+            GLES20.glUniform2f(kDrift, dr, dr)
+        } else GLES20.glUniform4f(kCl, 0f, 0f, 1f, 0f)
         GLES20.glUniform4f(sLine, lk[MapLight.LINE], lk[MapLight.LINE + 1], lk[MapLight.LINE + 2], lk[MapLight.LINE + 3])
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
         GLES20.glEnableVertexAttribArray(sA)
@@ -2276,7 +2326,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         initTries++; nInit++; lastTryFrame = frames
         try {
             chip.forget()
-            prog = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false; rainLook.forget(); sleigh.forget(); street.forget()
+            prog = 0; skyProg = 0; skyTried = false; cloudTex = 0; capProg = 0; capTried = false; wxProg = 0; wxTried = false; rainLook.forget(); sleigh.forget(); street.forget()
             dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shDirty = true; shR = 0.0
             for (m in models) { m.qid = 0; m.qPending = false; for (k in 0 until 4) { m.pq[k] = 0; m.pPend[k] = false }; m.vbo = 0; m.lineVbo = 0; m.farVbo = 0; m.tinyVbo = 0; m.occVbo = 0; m.occVboVer = -1 }
             val v = shader(GLES20.GL_VERTEX_SHADER, vs); val f = shader(GLES20.GL_FRAGMENT_SHADER, fs)
@@ -2410,6 +2460,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             if (bProg != 0) GLES20.glDeleteProgram(bProg)
             // (the sky's too: the layer is removed and added again each time the map switches between its day and night colours)
             if (skyProg != 0) GLES20.glDeleteProgram(skyProg)
+            if (cloudTex != 0) GLES20.glDeleteTextures(1, intArrayOf(cloudTex), 0)
             if (capProg != 0) GLES20.glDeleteProgram(capProg)
             if (wxProg != 0) GLES20.glDeleteProgram(wxProg)
             rainLook.free()
@@ -2419,7 +2470,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 while (true) { val t = mgr.gone.poll() ?: break; freeTile(t) }
             }
         } catch (e: Throwable) { }
-        prog = 0; tProg = 0; sProg = 0; bProg = 0; skyProg = 0; skyTried = false; capProg = 0; capTried = false; wxProg = 0; wxTried = false; dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shadowVbo = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
+        prog = 0; tProg = 0; sProg = 0; bProg = 0; skyProg = 0; skyTried = false; cloudTex = 0; capProg = 0; capTried = false; wxProg = 0; wxTried = false; dProg = 0; gProg = 0; dtProg = 0; aoTex = 0; aoFbo = 0; shTex = 0; shFbo = 0; shTried = false; shadowVbo = 0; treeMeshVbo = 0; treeIdxVbo = 0; treeInstVbo = 0; treeInstVer = -1; areaVbo = 0; areaVboVer = -1
     }
 
     /**
@@ -2523,6 +2574,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // trees fade in close up, with the map's 3D buildings
         val tt = Math.min(1.0, Math.max(0.0, (zoom - 14.6) / 0.6))
         val treeAlpha = if (tProg != 0 && (treeN > 0 || (dress?.n ?: 0) > 0)) (tt * tt * (3 - 2 * tt)).toFloat() else 0f
+        run {
+            // (the horizon's own colour takes the haze's place as it comes into view, never at the usual tilt)
+            val k = (((c?.tilt ?: p[6]) - 63.0) / 9.0).coerceIn(0.0, 1.0).toFloat()
+            for (i in 0..2) haze[i] = lk[MapLight.HAZE + i] + (lk[MapLight.LOW + i] - lk[MapLight.HAZE + i]) * k
+        }
         if (prog != 0) try { drawSky(c?.tilt ?: p[6]) } catch (e: Throwable) { skyNote = "sky: ${e.javaClass.simpleName}" }
         val bOn = showBuildings && bProg != 0 && zoom >= 14.1 && (buildings.tiles.isNotEmpty() || farBuildings.tiles.isNotEmpty())
         if (prog == 0 || !groundReady || ((!showLandmarks || models.isEmpty() || alpha <= 0.01f) && (!showTrees || treeAlpha <= 0.01f) && !bOn && !street.anything)) {

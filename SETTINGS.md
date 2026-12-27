@@ -100,6 +100,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 - **3D landmarks**: detailed models of well-known buildings, bridges and stadiums.
 - **Trees in parks**: 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit.
 - **Seasonal decorations** (with Trees in parks on): snow, lights and presents at Christmas (1 to 31 December; Santa may fly over at night until Christmas Day), hearts for Valentine's Day, blossom in spring, eggs at Easter (from the Monday before Good Friday to Easter Monday), autumn leaves, and pumpkins at Halloween (16 October to 1 November), some of them outside houses. To look at another season, open the Map test screen (Performance).
+- **Sky that matches the weather**: blue sky and clouds above the horizon, grey when it's overcast or raining, with evening and night clouds too. You see it once the map is tilted about 70° or more. Off: the plain sky.
 - **Night sky in 3D**: twinkling stars above the horizon after dark, once the map is tilted right back.
 
 **3D street furniture**

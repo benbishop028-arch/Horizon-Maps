@@ -73,6 +73,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Sloped roofs", "Houses near you have sloped roofs instead of flat ones", "3D", 1),
     SettingRef("Hill shading", "Shading on hillsides, even on a flat map", "3D", 1),
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
+    SettingRef("Sky that matches the weather", "Blue sky, clouds and grey days above the horizon", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),
     SettingRef("Trees in parks", "Simple 3D trees from OpenStreetMap, close in", "3D", 1),
     SettingRef("Seasonal decorations", "Snow, lights and presents at Christmas, pumpkins at Halloween, eggs at Easter, autumn leaves and blossom", "3D", 1),
