@@ -84,6 +84,18 @@ internal object I18nMkExtra {
         "Crossings painted on the road, with Belisha beacons at zebras (close in): on your route, and round you in towns when there's no route" to "Пешачки премини нацртани на патот, со трепкачки светла кај зебрите (одблизу): на вашата рута и околу вас во населени места кога нема рута",
         "Phone battery" to "Батерија на телефонот",
         "Phone battery on the car screen" to "Батеријата на телефонот на екранот во автомобилот",
-        "The phone's battery level beside the speedometer" to "Нивото на батеријата на телефонот до брзиномерот"
+        "The phone's battery level beside the speedometer" to "Нивото на батеријата на телефонот до брзиномерот",
+        "Example turn" to "Пример за свртување",
+        "Language and units" to "Јазик и единици",
+        "3D Belisha beacons" to "3D светилки кај пешачки премини",
+        "Off shows the flat beacon pictures instead" to "Исклучено наместо нив прикажува рамни слики",
+        "STOP and Give Way signs and yellow box junctions on your route shown on the map; a short chime before STOP signs (where OpenStreetMap has them)" to "Знаците СТОП и за отстапување предност и жолто шрафираните крстосници на вашата рута на картата; краток звук пред знаците СТОП (каде што ги има OpenStreetMap)",
+        "Make a report with the orange Report button on the map. Reports fade after a few hours." to "Пријавете со портокаловото копче „Пријави“ на картата. Пријавите исчезнуваат по неколку часа.",
+        "Make a report with the orange Report button on the map. Reports stay on this unit and fade after a few hours." to "Пријавете со портокаловото копче „Пријави“ на картата. Пријавите остануваат на овој уред и исчезнуваат по неколку часа.",
+        "Voice not working?" to "Гласот не работи?",
+        "Slow head unit? Try these" to "Бавен уред? Пробајте го ова",
+        "Show lane data diagnostics" to "Прикажи дијагностика на податоците за ленти",
+        "Only shown in Demo mode; does not affect lane guidance." to "Се прикажува само во демо-режим; не влијае на насоките за ленти.",
+        "Jump to" to "Оди на"
     )
 }

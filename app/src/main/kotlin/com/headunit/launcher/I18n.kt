@@ -951,6 +951,14 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nApiKey.rows(code))
         for (code in m.keys) addOwn(m, code, I18nApproximate.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoofs.rows(code))
+        // Phrases that had no translation at all: nothing written earlier is replaced
+        fun gaps(code: String, rows: () -> List<Pair<String, String>>) { m[code]?.let { into -> for ((en, tr) in rows()) into.putIfAbsent(en, tr) } }
+        for (code in m.keys) gaps(code) { I18nGaps.rows(code) }
+        gaps("ca") { I18nRestCa.rows() }
+        gaps("ko") { I18nRestKo.rows() }
+        gaps("sq") { I18nRestSq.rows() }
+        gaps("ta") { I18nRestTa.rows() }
+        gaps("te") { I18nRestTe.rows() }
         // Brazilian Portuguese: everything Portuguese has, in Brazil's words, then the whole-phrase fixes. A phrase written by
         // hand for Brazil is kept: the converted Portuguese used to replace it (CroniX-Business, #570)
         m["ptbr"]?.let { br -> for ((en, eu) in m["pt"].orEmpty()) if (en !in br) br[en] = try { I18nPtBr.convert(eu) } catch (e: Throwable) { eu } }
