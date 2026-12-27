@@ -4,6 +4,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Search for a kind of place: type or say "gym", "pharmacy", "grocery", "cash machine near me" or "Walmart near me" and press Search to see the nearest ones as numbered pins on the map, with the list beside them. Tap a pin to pick it, and again to go. Works in every language the app has, along your route, and on Android Auto (thanks to plankmax0, #748)
+
+### Improved
+- 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up
+- Clearer pins for nearby places: the pins for fuel, food and other places have their number inside, and the one you pick turns green and grows
+
 ## 1.0.1475 — 27 Dec 2026
 
 ### New
@@ -11,7 +18,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Your own speed cameras and speed-check zones: add one from the Report button as you pass it, or tap a spot on the map. You're warned as you come up to it, and they stay on your device. Settings › Alerts › My cameras and zones
 - A real sky: tilt the map to about 70° or more to see blue sky and clouds that match the weather, grey on dull days, with evening and night clouds. Settings › 3D & light › Sky that matches the weather
 - Speedometer ring in the Horizon theme: your speed now sits in a ring that fills towards the limit, in the app and on Android Auto, without the small "mph" or "km/h" so the number is bigger. Prefer plain figures? Turn it off in Settings > Speed & limits.
-- Search for a kind of place: type or say "gym", "pharmacy", "grocery", "cash machine near me" or "Walmart near me" and press Search to see the nearest ones as numbered pins on the map, with the list beside them. Tap a pin to pick it, and again to go. Works in every language the app has, along your route, and on Android Auto (thanks to plankmax0, #748)
 
 ### Improved
 - Progress bar shows what's ahead again: in the Horizon theme the bar on the trip card is blue with its traffic, and has cameras, roadworks, services and the finish marked on it, on Android Auto too (thanks to joebGer19, #750)
@@ -24,8 +30,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Easier to read on Android Auto: bigger speed, arrival time, distance and alerts on the car screen, and small writing is larger; the cards stay the same size (thanks to CroniX-Business, #758)
 - Clearer footpaths: footpaths and cycle paths are thin solid lines instead of dashes, and squares are filled in (thanks to CroniX-Business, #756)
 - Choosing a route on Android Auto: the routes are now in a card at the top left, one under another as in the app, so the map beside it shows the whole route
-- 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up
-- Clearer pins for nearby places: the pins for fuel, food and other places have their number inside, and the one you pick turns green and grows
 
 ### Fixed
 - Setup: the card now sits above the keyboard while you type, so a tall keyboard no longer covers the box when you add Home, Work or your API key
