@@ -608,7 +608,7 @@ object I18nUk {
         "Weather light" to "Світло за погодою",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Сіріше, м’якше денне світло, коли у вас дощ чи сніг. Потрібні увімкнені погодні ефекти на мапі (Налаштування > На мапі), які також додають справжній дощ і сніг",
         "3D view" to "3D-вигляд",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "Від 30° до 65°. «Авто» — вибір застосунку (54°, або 52° з легшою мапою). Нахил зі швидкістю й вирівнювання на поворотах працюють і далі.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "Від 30° до 80°. «Авто» — вибір застосунку (54°, або 52° з легшою мапою). Нахил зі швидкістю й вирівнювання на поворотах працюють і далі.",
         "Tilt on a wide screen" to "Нахил на широкому екрані",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Горизонтальні головні пристрої. Вище — далі видно вперед (більше роботи для повільного пристрою)",
         "Tilt on a tall screen" to "Нахил на високому екрані",

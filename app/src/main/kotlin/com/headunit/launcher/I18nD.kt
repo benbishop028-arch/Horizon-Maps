@@ -608,7 +608,7 @@ object I18nD {
         "Weather light" to listOf("Светлина според времето"),
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to listOf("По-сива, по-мека дневна светлина, когато вали дъжд или сняг там, където сте. Изисква включени „Ефекти на времето на картата“ (Настройки > На картата), които показват и истински дъжд и сняг"),
         "3D view" to listOf("3D изглед"),
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to listOf("30° до 65°. „Авто“ е изборът на приложението (54° или 52° при по-лека карта). Наклонът според скоростта и изравняването при завои продължават да действат."),
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to listOf("30° до 80°. „Авто“ е изборът на приложението (54° или 52° при по-лека карта). Наклонът според скоростта и изравняването при завои продължават да действат."),
         "Tilt on a wide screen" to listOf("Наклон на широк екран"),
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to listOf("Хоризонтална мултимедия. По-високо показва по-надалеч (повече за рисуване на бавно устройство)"),
         "Tilt on a tall screen" to listOf("Наклон на висок екран"),

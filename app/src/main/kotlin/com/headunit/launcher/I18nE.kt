@@ -608,7 +608,7 @@ object I18nE {
         "Weather light" to listOf("Vremenska svetloba"),
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to listOf("Bolj siva, mehkejša dnevna svetloba, ko tam, kjer ste, dežuje ali sneži. Zahteva vklopljene vremenske učinke na zemljevidu (Nastavitve > Na zemljevidu), ki prinesejo tudi pravi dež in sneg"),
         "3D view" to listOf("3D-pogled"),
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to listOf("Od 30° do 65°. Samodejno je izbira aplikacije (54° ali 52° z lažjim zemljevidom). Nagib s hitrostjo in sploščitev pri zavojih še vedno delujeta dodatno."),
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to listOf("Od 30° do 80°. Samodejno je izbira aplikacije (54° ali 52° z lažjim zemljevidom). Nagib s hitrostjo in sploščitev pri zavojih še vedno delujeta dodatno."),
         "Tilt on a wide screen" to listOf("Nagib na širokem zaslonu"),
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to listOf("Ležeči radii. Višje pokaže dlje naprej (več risanja za počasen radio)"),
         "Tilt on a tall screen" to listOf("Nagib na visokem zaslonu"),

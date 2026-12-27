@@ -257,4 +257,15 @@ class NavigationPolicyTest {
         assertFalse(NavigationPolicy.startsElsewhere(90.0, 3.0))
         assertFalse(NavigationPolicy.startsElsewhere(null, 26.0))
     }
+
+    @Test fun theDistanceBehindTheCarKeepsJunctionsReadable() {
+        assertEquals(16.0, NavigationPolicy.routeDistance(16.0, 0, 50.0), 0.0)
+        // further out between turns, back to usual by 200 m from one
+        assertEquals(15.1, NavigationPolicy.routeDistance(16.0, -1, null), 1e-9)
+        assertEquals(17.0, NavigationPolicy.routeDistance(17.0, -1, 200.0), 1e-9)
+        // closer, but not past the junction close-ups
+        assertEquals(17.1, NavigationPolicy.routeDistance(16.0, 2, null), 1e-9)
+        assertEquals(18.7, NavigationPolicy.routeDistance(18.2, 2, 50.0), 1e-9)
+        assertTrue(NavigationPolicy.routeDistance(16.0, 1, null) < NavigationPolicy.routeDistance(16.0, 2, null))
+    }
 }

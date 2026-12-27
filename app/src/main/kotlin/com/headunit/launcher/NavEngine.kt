@@ -6278,7 +6278,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (tilt3d) {
             val key = if (isCar) PreferenceKeys.TILT_CAR else if (map.isTall()) PreferenceKeys.TILT_TALL else PreferenceKeys.TILT_WIDE
             val mine = prefs.i(key, 0)
-            if (mine in 30..65) tilt = mine.toDouble()
+            if (mine in 30..80) tilt = mine.toDouble()
         }
         // on a walk the view is flatter (up to 30 degrees), so the streets and the line ahead are easier to read at walking pace
         if (walk != null && !settingsPreview) tilt = minOf(tilt, 30.0)
@@ -6364,7 +6364,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // the bottom; it sat in the middle. Also while stopped, when the traffic view centres it on the full screen, #301)
         if (pipPad >= 0.0) pad = pipPad
         tTilt = tilt; tPad = pad
-        val requestedZoom = autoZoom(sp, navigating) + zoomOffset + (if (isCar) carViewportZoomOffset else 0.0) + (if (!navigating) defaultZoom else 0.0)
+        // (Settings › Distance behind the car)
+        val auto = autoZoom(sp, navigating).let { if (navigating && walk == null) NavigationPolicy.routeDistance(it, prefs.s(PreferenceKeys.ROUTE_ZOOM, "0").toIntOrNull() ?: 0, turn?.dist) else it }
+        val requestedZoom = auto + zoomOffset + (if (isCar) carViewportZoomOffset else 0.0) + (if (!navigating) defaultZoom else 0.0)
         // Road-level lane ribbons are only useful when their lane boundaries and the route are
         // distinguishable. Keep a firm camera zoom floor for the entire time they are drawn;
         // user/viewport zoom offsets must not silently pull the map back until the ribbons look

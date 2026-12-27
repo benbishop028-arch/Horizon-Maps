@@ -608,7 +608,7 @@ object I18nFi {
         "Weather light" to "Säävalo",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Harmaampi, pehmeämpi päivänvalo, kun sijainnissasi sataa vettä tai lunta. Vaatii, että Sääefektit kartalla ovat päällä (Asetukset > Kartalla), mikä tuo myös oikean sateen ja lumen",
         "3D view" to "3D-näkymä",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30°–65°. Automaattinen on sovelluksen oma valinta (54°, tai 52° kevyemmällä kartalla). Kallistus nopeuden mukaan ja loiventaminen käännöksissä toimivat lisäksi.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30°–80°. Automaattinen on sovelluksen oma valinta (54°, tai 52° kevyemmällä kartalla). Kallistus nopeuden mukaan ja loiventaminen käännöksissä toimivat lisäksi.",
         "Tilt on a wide screen" to "Kallistus leveällä näytöllä",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Vaakasuuntaiset laitteet. Suurempi näyttää kauemmas eteen (enemmän piirrettävää hitaalle laitteelle)",
         "Tilt on a tall screen" to "Kallistus korkealla näytöllä",

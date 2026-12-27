@@ -608,7 +608,7 @@ object I18nRo {
         "Weather light" to "Lumină după vreme",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "O lumină de zi mai gri și mai moale când plouă sau ninge unde vă aflați. Necesită activarea efectelor meteo pe hartă (Setări > Pe hartă), care aduc și ploaie și ninsoare reale",
         "3D view" to "Vizualizare 3D",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° până la 65°. Automat este alegerea aplicației (54° sau 52° cu o hartă mai ușoară). Înclinarea cu viteza și aplatizarea la viraje funcționează în continuare.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° până la 80°. Automat este alegerea aplicației (54° sau 52° cu o hartă mai ușoară). Înclinarea cu viteza și aplatizarea la viraje funcționează în continuare.",
         "Tilt on a wide screen" to "Înclinare pe ecran lat",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Unități în format peisaj. Mai sus arată mai departe (mai mult de desenat pentru o unitate lentă)",
         "Tilt on a tall screen" to "Înclinare pe ecran înalt",

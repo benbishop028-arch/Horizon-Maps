@@ -608,7 +608,7 @@ object I18nMs {
         "Weather light" to "Cahaya cuaca",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Cahaya siang lebih kelabu dan lembut apabila hujan atau salji di tempat anda. Perlukan Kesan cuaca pada peta dihidupkan (Tetapan > Pada peta), yang turut membawa hujan dan salji sebenar",
         "3D view" to "Paparan 3D",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° hingga 65°. Auto ialah pilihan aplikasi sendiri (54°, atau 52° dengan peta lebih ringan). Kecondongan mengikut laju dan merata di belokan masih berfungsi.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° hingga 80°. Auto ialah pilihan aplikasi sendiri (54°, atau 52° dengan peta lebih ringan). Kecondongan mengikut laju dan merata di belokan masih berfungsi.",
         "Tilt on a wide screen" to "Kecondongan pada skrin lebar",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Unit kepala landskap. Lebih tinggi menunjukkan lebih jauh ke hadapan (lebih banyak untuk dilukis oleh unit perlahan)",
         "Tilt on a tall screen" to "Kecondongan pada skrin tinggi",

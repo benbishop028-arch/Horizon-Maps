@@ -611,7 +611,7 @@ object I18nMk {
         "Weather light" to "Светлина според времето",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Посива, помека дневна светлина кога врне дожд или снег каде што сте. Бара вклучени Временски ефекти на мапата (Поставки > На мапата), што носи и вистински дожд и снег",
         "3D view" to "3D приказ",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° до 65°. Автоматски е изборот на апликацијата (54°, или 52° со полесна мапа). Наклонот со брзина и израмнувањето при свртувања сè уште работат над тоа.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° до 80°. Автоматски е изборот на апликацијата (54°, или 52° со полесна мапа). Наклонот со брзина и израмнувањето при свртувања сè уште работат над тоа.",
         "Tilt on a wide screen" to "Наклон на широк екран",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Хоризонтални уреди. Повисоко покажува подалеку напред (повеќе за цртање за бавен уред)",
         "Tilt on a tall screen" to "Наклон на висок екран",

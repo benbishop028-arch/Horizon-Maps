@@ -614,7 +614,7 @@ object I18nMl {
         "Weather light" to "കാലാവസ്ഥ വെളിച്ചം",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "നിങ്ങൾ ഉള്ളിടത്ത് മഴയോ മഞ്ഞോ പെയ്യുമ്പോൾ കൂടുതൽ ചാരനിറമുള്ള, മൃദുവായ പകൽവെളിച്ചം. മാപ്പിലെ കാലാവസ്ഥ ഇഫക്റ്റുകൾ ഓണാക്കണം (ക്രമീകരണങ്ങൾ > മാപ്പിൽ), അത് യഥാർത്ഥ മഴയും മഞ്ഞും കൊണ്ടുവരും",
         "3D view" to "3D കാഴ്ച",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° മുതൽ 65° വരെ. ഓട്ടോ ആപ്പിന്റെ സ്വന്തം തിരഞ്ഞെടുപ്പാണ് (54°, അല്ലെങ്കിൽ ലൈറ്റ് മാപ്പിൽ 52°). വേഗത്തിനനുസരിച്ചുള്ള ചരിവും തിരിവുകളിൽ പരന്നതാക്കലും അതിനുമുകളിൽ പ്രവർത്തിക്കും.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° മുതൽ 80° വരെ. ഓട്ടോ ആപ്പിന്റെ സ്വന്തം തിരഞ്ഞെടുപ്പാണ് (54°, അല്ലെങ്കിൽ ലൈറ്റ് മാപ്പിൽ 52°). വേഗത്തിനനുസരിച്ചുള്ള ചരിവും തിരിവുകളിൽ പരന്നതാക്കലും അതിനുമുകളിൽ പ്രവർത്തിക്കും.",
         "Tilt on a wide screen" to "വീതിയുള്ള സ്ക്രീനിൽ ചരിവ്",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "ലാൻഡ്‌സ്കേപ്പ് ഹെഡ് യൂണിറ്റുകൾ. കൂടുതൽ ഉയരത്തിൽ കൂടുതൽ ദൂരം കാണാം (വേഗം കുറഞ്ഞ യൂണിറ്റിന് വരയ്ക്കാൻ കൂടുതൽ)",
         "Tilt on a tall screen" to "ഉയരമുള്ള സ്ക്രീനിൽ ചരിവ്",

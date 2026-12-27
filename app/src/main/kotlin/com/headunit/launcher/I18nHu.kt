@@ -608,7 +608,7 @@ object I18nHu {
         "Weather light" to "Időjárásfény",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Szürkébb, lágyabb nappali fény, amikor esik az eső vagy a hó ott, ahol Ön van. Bekapcsolt Időjárási effektusok kellenek hozzá (Beállítások > A térképen), amelyek valódi esőt és havat is hoznak",
         "3D view" to "3D nézet",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° és 65° között. Az Automatikus az alkalmazás saját választása (54°, vagy 52° könnyebb térképpel). A sebességfüggő dőlés és a kanyaroknál való laposítás továbbra is működik.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° és 80° között. Az Automatikus az alkalmazás saját választása (54°, vagy 52° könnyebb térképpel). A sebességfüggő dőlés és a kanyaroknál való laposítás továbbra is működik.",
         "Tilt on a wide screen" to "Dőlés széles kijelzőn",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Fekvő fejegységek. A magasabb messzebbre mutat előre (több rajzolás lassú egységnek)",
         "Tilt on a tall screen" to "Dőlés magas kijelzőn",

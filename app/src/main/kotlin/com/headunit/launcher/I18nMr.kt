@@ -608,7 +608,7 @@ object I18nMr {
         "Weather light" to "हवामानानुसार प्रकाश",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "तुमच्या इथे पाऊस किंवा बर्फ पडत असताना जास्त करडा, मऊ दिवसाचा प्रकाश. नकाशावर हवामान परिणाम चालू असणे आवश्यक (सेटिंग्ज > नकाशावर), जे खरा पाऊस आणि बर्फही आणते",
         "3D view" to "3D दृश्य",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° ते 65°. स्वयं म्हणजे ॲपची स्वतःची निवड (54°, किंवा हलक्या नकाशासह 52°). वेगासोबत झुकाव आणि वळणांवर सपाट होणे यावर चालू राहतात.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° ते 80°. स्वयं म्हणजे ॲपची स्वतःची निवड (54°, किंवा हलक्या नकाशासह 52°). वेगासोबत झुकाव आणि वळणांवर सपाट होणे यावर चालू राहतात.",
         "Tilt on a wide screen" to "रुंद स्क्रीनवर झुकाव",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "आडवे हेड युनिट. जास्त केल्यास पुढचे जास्त दिसते (धीम्या युनिटला काढायला जास्त)",
         "Tilt on a tall screen" to "उंच स्क्रीनवर झुकाव",

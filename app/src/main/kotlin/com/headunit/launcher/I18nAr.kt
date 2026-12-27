@@ -608,7 +608,7 @@ object I18nAr {
         "Weather light" to "إضاءة الطقس",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "ضوء نهار أكثر رمادية ونعومة عندما تمطر أو تثلج حيث أنت. يحتاج تفعيل تأثيرات الطقس على الخريطة (الإعدادات > على الخريطة)، التي تجلب أيضًا مطرًا وثلجًا حقيقيين",
         "3D view" to "العرض ثلاثي الأبعاد",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "من 30° إلى 65°. تلقائي هو اختيار التطبيق (54°، أو 52° مع خريطة أخف). يبقى الميل مع السرعة والتسطيح عند المنعطفات فعّالين فوق ذلك.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "من 30° إلى 80°. تلقائي هو اختيار التطبيق (54°، أو 52° مع خريطة أخف). يبقى الميل مع السرعة والتسطيح عند المنعطفات فعّالين فوق ذلك.",
         "Tilt on a wide screen" to "الميل على شاشة عريضة",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "وحدات رأس أفقية. القيمة الأعلى تُظهر أبعد للأمام (رسم أكثر لوحدة بطيئة)",
         "Tilt on a tall screen" to "الميل على شاشة طولية",

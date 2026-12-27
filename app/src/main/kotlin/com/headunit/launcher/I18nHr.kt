@@ -609,7 +609,7 @@ object I18nHr {
         "Weather light" to "Svjetlo prema vremenu",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Sivije, mekše dnevno svjetlo kad pada kiša ili snijeg gdje ste. Treba uključene Vremenske efekte na karti (Postavke > Na karti), koji donose i pravu kišu i snijeg",
         "3D view" to "3D prikaz",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° do 65°. Automatski je izbor aplikacije (54°, ili 52° s lakšom kartom). Nagib prema brzini i spljoštavanje u skretanjima i dalje rade povrh toga.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° do 80°. Automatski je izbor aplikacije (54°, ili 52° s lakšom kartom). Nagib prema brzini i spljoštavanje u skretanjima i dalje rade povrh toga.",
         "Tilt on a wide screen" to "Nagib na širokom zaslonu",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Uređaji u položaju. Više pokazuje dalje naprijed (više crtanja za spori uređaj)",
         "Tilt on a tall screen" to "Nagib na visokom zaslonu",

@@ -608,7 +608,7 @@ object I18nSk {
         "Weather light" to "Svetlo podľa počasia",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Sivšie, mäkšie denné svetlo, keď tam, kde ste, prší alebo sneží. Potrebuje zapnuté Efekty počasia na mape (Nastavenia > Na mape), ktoré prinesú aj skutočný dážď a sneh",
         "3D view" to "3D zobrazenie",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° až 65°. Automaticky je voľba aplikácie (54°, alebo 52° s ľahšou mapou). Náklon podľa rýchlosti a sploštenie v zákrutách fungujú navyše.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° až 80°. Automaticky je voľba aplikácie (54°, alebo 52° s ľahšou mapou). Náklon podľa rýchlosti a sploštenie v zákrutách fungujú navyše.",
         "Tilt on a wide screen" to "Náklon na širokej obrazovke",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Jednotky na šírku. Vyšší ukáže ďalej dopredu (viac kreslenia pre pomalú jednotku)",
         "Tilt on a tall screen" to "Náklon na vysokej obrazovke",

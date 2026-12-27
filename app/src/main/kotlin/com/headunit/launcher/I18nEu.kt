@@ -608,7 +608,7 @@ object I18nEu {
         "Weather light" to "Eguraldiaren araberako argia",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Egun-argi grisago eta leunagoa zauden tokian euria edo elurra ari duenean. Mapako eguraldi-efektuak aktibatuta behar ditu (Ezarpenak > Mapan), benetako euria eta elurra ere ekartzen dituztenak",
         "3D view" to "3D ikuspegia",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° eta 65° artean. Automatikoa aplikazioaren aukera da (54°, edo 52° mapa arinagoarekin). Abiadurarekiko inklinazioak eta biraketetan lautzeak funtzionatzen jarraitzen dute.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° eta 80° artean. Automatikoa aplikazioaren aukera da (54°, edo 52° mapa arinagoarekin). Abiadurarekiko inklinazioak eta biraketetan lautzeak funtzionatzen jarraitzen dute.",
         "Tilt on a wide screen" to "Inklinazioa pantaila zabalean",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Irrati horizontalak. Altuagoak urrunago erakusten du (marrazteko gehiago irrati motel batentzat)",
         "Tilt on a tall screen" to "Inklinazioa pantaila altuan",

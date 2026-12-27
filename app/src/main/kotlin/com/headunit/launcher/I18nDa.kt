@@ -608,7 +608,7 @@ object I18nDa {
         "Weather light" to "Vejrlys",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Et gråere, blødere dagslys, når det regner eller sner, hvor du er. Kræver Vejreffekter på kortet slået til (Indstillinger > På kortet), som også giver rigtig regn og sne",
         "3D view" to "3D-visning",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° til 65°. Auto er appens eget valg (54°, eller 52° med et lettere kort). Hældning med farten og udfladning ved sving virker stadig oveni.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° til 80°. Auto er appens eget valg (54°, eller 52° med et lettere kort). Hældning med farten og udfladning ved sving virker stadig oveni.",
         "Tilt on a wide screen" to "Hældning på bred skærm",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Liggende enheder. Højere viser længere frem (mere at tegne for en langsom enhed)",
         "Tilt on a tall screen" to "Hældning på høj skærm",

@@ -475,10 +475,15 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
 }
 
 /** Zoom & tilt: everything that sets how close the map is and its angle. */
+/** Distance behind the car: what's stored, and what it's called (also in Android Auto's settings). */
+internal val ROUTE_ZOOM_CHOICES = listOf("-1" to "Further", "0" to "Usual", "1" to "Closer", "2" to "Closest")
+
 @Composable
 private fun ZoomSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Zoom")) {
         DefaultZoomRow(prefs)
+        SChoice(L.t("Distance behind the car"), ROUTE_ZOOM_CHOICES.map { it.first to L.t(it.second) }, prefs.s(PreferenceKeys.ROUTE_ZOOM, "0"),
+            L.t("How closely the map follows you on a route. It still comes in for turns and lanes")) { prefs.put(PreferenceKeys.ROUTE_ZOOM, it) }
     }
     SGroup(L.t("Lanes and junctions")) {
         SToggle(prefs, L.t("Zoom in on lanes before a junction"), "laneview", true)
@@ -490,7 +495,7 @@ private fun ZoomSection(prefs: Prefs, engine: NavEngine) {
     }
     // everything that sets the map's angle in one place (the switches below were in Turn card & lanes and On the map, where the
     // flat view when stopped wasn't found: bluelions25, #312)
-    SGroup(L.t("Tilt"), footer = L.t("Tilt: 30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top.")) {
+    SGroup(L.t("Tilt"), footer = L.t("Tilt: 30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top.")) {
         STilt(L.t("Tilt on a wide screen"), L.t("Landscape head units. Higher shows further ahead (more for a slow unit to draw)"), prefs, PreferenceKeys.TILT_WIDE)
         STilt(L.t("Tilt on a tall screen"), L.t("Portrait screens and phones"), prefs, PreferenceKeys.TILT_TALL)
         STilt(L.t("Tilt on Android Auto"), L.t("The car screen"), prefs, PreferenceKeys.TILT_CAR)
@@ -824,16 +829,16 @@ private fun tonnes(t10: Int): String = if (t10 % 10 == 0) "${t10 / 10} t" else S
 private fun STilt(title: String, sub: String, prefs: Prefs, key: String) {
     val c = LocalVw.current
     val saved = prefs.i(key, 0)
-    var v by remember(key, saved) { mutableStateOf(if (saved in 30..65) saved.toFloat() else 54f) }
+    var v by remember(key, saved) { mutableStateOf(if (saved in 30..80) saved.toFloat() else 54f) }
     var moving by remember(key, saved) { mutableStateOf(false) }
     SRow(Modifier.padding(bottom = 6.dp)) {
         SItem(title, sub) {
-            Text(if (saved in 30..65 || moving) "${v.roundToInt()}°" else L.t("Auto"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            if (saved in 30..65) SButton(L.t("Auto")) { prefs.put(key, 0) }
+            Text(if (saved in 30..80 || moving) "${v.roundToInt()}°" else L.t("Auto"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (saved in 30..80) SButton(L.t("Auto")) { prefs.put(key, 0) }
         }
         androidx.compose.material3.Slider(
-            value = v, onValueChange = { v = it; moving = true }, onValueChangeFinished = { prefs.put(key, v.roundToInt().coerceIn(30, 65)) },
-            valueRange = 30f..65f, steps = 34,
+            value = v, onValueChange = { v = it; moving = true }, onValueChangeFinished = { prefs.put(key, v.roundToInt().coerceIn(30, 80)) },
+            valueRange = 30f..80f, steps = 49,
             colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.tile),
         )
     }

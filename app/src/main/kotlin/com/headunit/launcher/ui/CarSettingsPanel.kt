@@ -178,6 +178,11 @@ internal fun CarSettingsPanel(engine: NavEngine, actions: CarActions, small: Boo
                             SetStepper("st-clucard", L.t("Driver's display card"), if (cp == 0) L.t("Top") else if (cp == 100) L.t("Bottom") else "$cp%",
                                 { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, (cp - 10).coerceAtLeast(0)) }, { prefs.put(PreferenceKeys.CLUSTER_CARD_POS, (cp + 10).coerceAtMost(100)) })
                         }
+                        // how closely the map follows you on a route
+                        item {
+                            SetChoice("st-rz", L.t("Distance behind the car"), ROUTE_ZOOM_CHOICES.map { it.first to L.t(it.second) },
+                                prefs.s(PreferenceKeys.ROUTE_ZOOM, "0")) { prefs.put(PreferenceKeys.ROUTE_ZOOM, it) }
+                        }
                         // how close the map zooms in for turns and junctions (also in the phone's Settings)
                         item {
                             SetChoice("st-jz", L.t("Junction zoom"), listOf("-1" to L.t("Further"), "0" to L.t("Usual"), "1" to L.t("Closer"), "2" to L.t("Closest")),

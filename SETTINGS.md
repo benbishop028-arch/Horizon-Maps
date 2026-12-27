@@ -66,6 +66,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 
 **Zoom**
 - **Default zoom**: your zoom when not on a route. Or zoom with + and − on the map and tap *Make this my default*.
+- **Distance behind the car**: *Further*, *Usual*, *Closer* or *Closest*: how closely the map follows you on a route. It still comes in for turns and lanes.
 - **Auto zoom**: zooms out at speed and in at junctions. Off keeps one steady zoom, which + and − still change.
 - **Keep my zoom while driving**: the zoom you choose with pinch, + or − stays until you change it. Off, the map goes back to zooming by itself after a few seconds.
 
@@ -76,7 +77,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 - **Junction zoom**: *Further*, *Usual*, *Closer* or *Closest*: how close the map comes in for turns, lanes and junctions.
 
 **Tilt**
-- **Tilt on a wide screen**, **Tilt on a tall screen**, **Tilt on Android Auto**: how steep the 3D view is on each kind of screen. Higher shows further ahead (more for a slow unit to draw).
+- **Tilt on a wide screen**, **Tilt on a tall screen**, **Tilt on Android Auto**: how steep the 3D view is on each kind of screen, 30° to 80°. The sky shows from about 70°. Higher shows further ahead (more for a slow unit to draw).
 - **Flatten the map to 2D at turns**: the view eases down to a flat map at junctions and roundabouts, then tilts back up.
 - **Tilt with speed**: flatter when slow, a longer view at speed.
 

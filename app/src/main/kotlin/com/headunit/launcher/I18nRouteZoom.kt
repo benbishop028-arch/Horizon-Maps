@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The setting for how closely the map follows you on a route. */
+internal object I18nRouteZoom {
+    private val en = listOf("Distance behind the car", "How closely the map follows you on a route. It still comes in for turns and lanes")
+    private val t = mapOf(
+        "nl" to listOf("Afstand achter de auto", "Hoe dicht de kaart je volgt op een route. Bij afslagen en rijstroken komt hij nog steeds dichterbij"),
+        "de" to listOf("Abstand hinter dem Auto", "Wie nah dir die Karte auf einer Route folgt. Bei Abbiegungen und Fahrspuren zoomt sie weiterhin heran"),
+        "fr" to listOf("Distance derrière la voiture", "À quelle distance la carte vous suit sur un itinéraire. Elle se rapproche toujours aux virages et pour les voies"),
+        "es" to listOf("Distancia detrás del coche", "Lo cerca que te sigue el mapa en una ruta. Sigue acercándose en los giros y carriles"),
+        "esar" to listOf("Distancia detrás del auto", "Qué tan cerca te sigue el mapa en una ruta. Igual se acerca en los giros y carriles"),
+        "esmx" to listOf("Distancia detrás del auto", "Qué tan cerca te sigue el mapa en una ruta. Aun así se acerca en las vueltas y carriles"),
+        "it" to listOf("Distanza dietro l'auto", "Quanto da vicino la mappa ti segue su un percorso. Si avvicina comunque per svolte e corsie"),
+        "pt" to listOf("Distância atrás do carro", "A que distância o mapa o segue numa rota. Continua a aproximar-se nas curvas e nas faixas"),
+        "ptbr" to listOf("Distância atrás do carro", "A que distância o mapa segue você em uma rota. Ele ainda se aproxima nas conversões e faixas"),
+        "pl" to listOf("Odległość za samochodem", "Jak blisko mapa podąża za tobą na trasie. Nadal przybliża się przy skrętach i pasach"),
+        "th" to listOf("ระยะห่างหลังรถ", "แผนที่ตามคุณใกล้แค่ไหนเมื่ออยู่บนเส้นทาง ยังคงซูมเข้าเมื่อถึงทางเลี้ยวและช่องทาง"),
+        "ja" to listOf("車の後ろの距離", "ルート案内中に地図がどれくらい近くで追従するか。曲がり角や車線では引き続き拡大します"),
+        "id" to listOf("Jarak di belakang mobil", "Seberapa dekat peta mengikuti Anda di rute. Peta tetap mendekat untuk belokan dan lajur"),
+        "bg" to listOf("Разстояние зад колата", "Колко отблизо ви следва картата по маршрут. Пак се приближава при завои и ленти"),
+        "sl" to listOf("Razdalja za avtom", "Kako blizu vam zemljevid sledi na poti. Pri zavojih in pasovih se še vedno približa"),
+        "ro" to listOf("Distanța în spatele mașinii", "Cât de aproape te urmărește harta pe un traseu. Se apropie în continuare la viraje și benzi"),
+        "eu" to listOf("Autoaren atzeko distantzia", "Mapak zenbat hurbiletik jarraitzen dizun ibilbide batean. Biraketetan eta erreietan hurbiltzen jarraitzen du"),
+        "zh" to listOf("車後距離", "行駛路線時地圖跟隨您的遠近。轉彎和車道處仍會拉近"),
+        "zhhk" to listOf("車後距離", "行駛路線時地圖跟隨你的遠近。轉彎和行車線處仍會拉近"),
+        "zhs" to listOf("车后距离", "行驶路线时地图跟随您的远近。转弯和车道处仍会拉近"),
+        "el" to listOf("Απόσταση πίσω από το αυτοκίνητο", "Πόσο κοντά σας ακολουθεί ο χάρτης σε μια διαδρομή. Εξακολουθεί να πλησιάζει στις στροφές και τις λωρίδες"),
+        "cs" to listOf("Vzdálenost za autem", "Jak blízko vás mapa na trase sleduje. U odboček a pruhů se stále přibližuje"),
+        "fi" to listOf("Etäisyys auton takana", "Kuinka läheltä kartta seuraa sinua reitillä. Se tarkentaa yhä käännöksissä ja kaistoilla"),
+        "sk" to listOf("Vzdialenosť za autom", "Ako blízko vás mapa na trase sleduje. Pri odbočkách a pruhoch sa stále priblíži"),
+        "da" to listOf("Afstand bag bilen", "Hvor tæt kortet følger dig på en rute. Det zoomer stadig ind ved sving og vognbaner"),
+        "hr" to listOf("Udaljenost iza auta", "Koliko vas blizu karta prati na ruti. I dalje se približava kod skretanja i traka"),
+        "bs" to listOf("Udaljenost iza auta", "Koliko vas blizu karta prati na ruti. I dalje se približava kod skretanja i traka"),
+        "sr" to listOf("Растојање иза аутомобила", "Колико вас близу мапа прати на рути. И даље се приближава код скретања и трака"),
+        "ms" to listOf("Jarak di belakang kereta", "Sejauh mana dekatnya peta mengikuti anda di laluan. Ia masih mendekat untuk selekoh dan lorong"),
+        "hu" to listOf("Távolság az autó mögött", "Milyen közelről követ a térkép az útvonalon. Kanyaroknál és sávoknál továbbra is közelít"),
+        "tr" to listOf("Aracın arkasındaki mesafe", "Rotadayken haritanın sizi ne kadar yakından izlediği. Dönüşlerde ve şeritlerde yine yakınlaşır"),
+        "ar" to listOf("المسافة خلف السيارة", "مدى قرب الخريطة منك أثناء السير على مسار. ما زالت تقترب عند المنعطفات والمسارات"),
+        "he" to listOf("מרחק מאחורי הרכב", "כמה קרוב המפה עוקבת אחריך במסלול. היא עדיין מתקרבת בפניות ובנתיבים"),
+        "ur" to listOf("گاڑی کے پیچھے فاصلہ", "راستے پر نقشہ آپ کو کتنے قریب سے فالو کرتا ہے۔ موڑوں اور لینوں پر یہ پھر بھی قریب آتا ہے"),
+        "sv" to listOf("Avstånd bakom bilen", "Hur nära kartan följer dig på en rutt. Den zoomar fortfarande in vid svängar och körfält"),
+        "kn" to listOf("ಕಾರಿನ ಹಿಂದಿನ ದೂರ", "ಮಾರ್ಗದಲ್ಲಿ ನಕ್ಷೆ ನಿಮ್ಮನ್ನು ಎಷ್ಟು ಹತ್ತಿರದಿಂದ ಹಿಂಬಾಲಿಸುತ್ತದೆ. ತಿರುವುಗಳು ಮತ್ತು ಲೇನ್‌ಗಳಲ್ಲಿ ಅದು ಇನ್ನೂ ಹತ್ತಿರ ಬರುತ್ತದೆ"),
+        "mr" to listOf("गाडीच्या मागील अंतर", "मार्गावर नकाशा तुमच्या किती जवळून मागे येतो. वळणे आणि लेनसाठी तो तरीही जवळ येतो"),
+        "nb" to listOf("Avstand bak bilen", "Hvor tett kartet følger deg på en rute. Det zoomer fortsatt inn ved svinger og kjørefelt"),
+        "ru" to listOf("Расстояние позади машины", "Насколько близко карта следует за вами на маршруте. На поворотах и полосах она по-прежнему приближается"),
+        "uk" to listOf("Відстань позаду авто", "Наскільки близько карта стежить за вами на маршруті. На поворотах і смугах вона все одно наближається"),
+        "vi" to listOf("Khoảng cách phía sau xe", "Bản đồ bám theo bạn gần đến mức nào khi đi theo tuyến đường. Bản đồ vẫn phóng to khi đến chỗ rẽ và làn đường"),
+        "ml" to listOf("കാറിന് പിന്നിലെ ദൂരം", "റൂട്ടിൽ മാപ്പ് നിങ്ങളെ എത്ര അടുത്ത് പിന്തുടരുന്നു. വളവുകളിലും ലെയ്‌നുകളിലും ഇത് തുടർന്നും അടുത്തേക്ക് വരും"),
+        "ta" to listOf("காருக்குப் பின்னால் உள்ள தூரம்", "பாதையில் வரைபடம் உங்களை எவ்வளவு நெருக்கமாகப் பின்தொடர்கிறது. திருப்பங்களிலும் பாதை வரிகளிலும் அது இன்னும் நெருங்கி வரும்"),
+        "te" to listOf("కారు వెనుక దూరం", "మార్గంలో మ్యాప్ మిమ్మల్ని ఎంత దగ్గరగా అనుసరిస్తుంది. మలుపులు, లేన్ల వద్ద ఇది ఇప్పటికీ దగ్గరగా వస్తుంది"),
+        "ko" to listOf("차량 뒤 거리", "경로에서 지도가 얼마나 가까이 따라오는지 정합니다. 회전과 차로에서는 계속 확대됩니다"),
+        "ca" to listOf("Distància darrere del cotxe", "Com de prop et segueix el mapa en una ruta. Continua acostant-se als girs i carrils"),
+        "mk" to listOf("Растојание зад автомобилот", "Колку блиску ве следи картата на рута. Сепак се приближува кај свртувања и ленти"),
+        "sq" to listOf("Distanca pas makinës", "Sa afër të ndjek harta në një rrugë. Ajo ende afrohet te kthesat dhe korsitë"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

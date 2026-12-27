@@ -608,7 +608,7 @@ object I18nEsAr {
         "Weather light" to "Luz según el tiempo",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Una luz más gris y suave cuando llueve o nieva donde estás. Necesita Efectos del tiempo en el mapa (Configuración > En el mapa), que también muestra lluvia y nieve reales",
         "3D view" to "Vista 3D",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° a 65°. Auto es la elección de la app (54°, o 52° con un mapa más ligero). La inclinación con la velocidad y el aplanado en los giros siguen funcionando encima.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° a 80°. Auto es la elección de la app (54°, o 52° con un mapa más ligero). La inclinación con la velocidad y el aplanado en los giros siguen funcionando encima.",
         "Tilt on a wide screen" to "Inclinación en pantalla ancha",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Radios horizontales. Más alto muestra más lejos (más trabajo para una unidad lenta)",
         "Tilt on a tall screen" to "Inclinación en pantalla vertical",

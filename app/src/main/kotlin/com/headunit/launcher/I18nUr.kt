@@ -608,7 +608,7 @@ object I18nUr {
         "Weather light" to "موسم کی روشنی",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "جہاں آپ ہیں وہاں بارش یا برف ہو تو زیادہ سرمئی، نرم دن کی روشنی۔ نقشے پر موسمی اثرات آن ہونا ضروری ہے (ترتیبات > نقشے پر)، جو اصل بارش اور برف بھی لاتے ہیں",
         "3D view" to "3D منظر",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° سے 65°۔ خودکار ایپ کا اپنا انتخاب ہے (54°، یا ہلکے نقشے کے ساتھ 52°)۔ رفتار کے ساتھ جھکاؤ اور موڑوں پر چپٹا ہونا اس کے اوپر بھی کام کرتے ہیں۔",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° سے 80°۔ خودکار ایپ کا اپنا انتخاب ہے (54°، یا ہلکے نقشے کے ساتھ 52°)۔ رفتار کے ساتھ جھکاؤ اور موڑوں پر چپٹا ہونا اس کے اوپر بھی کام کرتے ہیں۔",
         "Tilt on a wide screen" to "چوڑی اسکرین پر جھکاؤ",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "افقی ہیڈ یونٹس۔ زیادہ قدر آگے دور تک دکھاتی ہے (سست یونٹ کے لیے زیادہ کام)",
         "Tilt on a tall screen" to "لمبی اسکرین پر جھکاؤ",

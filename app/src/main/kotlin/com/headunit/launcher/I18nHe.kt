@@ -608,7 +608,7 @@ object I18nHe {
         "Weather light" to "תאורה לפי מזג האוויר",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "אור יום אפור ורך יותר כשיורד גשם או שלג במקומך. דורש הפעלת אפקטי מזג אוויר במפה (הגדרות > על המפה), שמוסיפים גם גשם ושלג אמיתיים",
         "3D view" to "תצוגת תלת-ממד",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° עד 65°. אוטומטי הוא הבחירה של האפליקציה (54°, או 52° עם מפה קלה יותר). הטיה לפי מהירות והשטחה בפניות עדיין פועלות מעל זה.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° עד 80°. אוטומטי הוא הבחירה של האפליקציה (54°, או 52° עם מפה קלה יותר). הטיה לפי מהירות והשטחה בפניות עדיין פועלות מעל זה.",
         "Tilt on a wide screen" to "הטיה במסך רחב",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "יחידות לרוחב. גבוה יותר מראה רחוק יותר קדימה (יותר ציור ליחידה איטית)",
         "Tilt on a tall screen" to "הטיה במסך גבוה",

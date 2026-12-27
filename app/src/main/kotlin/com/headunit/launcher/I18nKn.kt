@@ -608,7 +608,7 @@ object I18nKn {
         "Weather light" to "ಹವಾಮಾನದ ಬೆಳಕು",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "ನೀವಿರುವಲ್ಲಿ ಮಳೆ ಅಥವಾ ಹಿಮ ಬೀಳುತ್ತಿರುವಾಗ ಹೆಚ್ಚು ಬೂದು, ಮೃದು ಹಗಲು ಬೆಳಕು. ನಕ್ಷೆಯಲ್ಲಿ ಹವಾಮಾನ ಪರಿಣಾಮಗಳು ಆನ್ ಆಗಿರಬೇಕು (ಸೆಟ್ಟಿಂಗ್‌ಗಳು > ನಕ್ಷೆಯಲ್ಲಿ), ಅದು ನಿಜವಾದ ಮಳೆ ಮತ್ತು ಹಿಮವನ್ನೂ ತರುತ್ತದೆ",
         "3D view" to "3D ವೀಕ್ಷಣೆ",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° ರಿಂದ 65°. ಸ್ವಯಂ ಎಂದರೆ ಆ್ಯಪ್‌ನ ಸ್ವಂತ ಆಯ್ಕೆ (54°, ಅಥವಾ ಹಗುರ ನಕ್ಷೆಯೊಂದಿಗೆ 52°). ವೇಗದೊಂದಿಗೆ ಓರೆ ಮತ್ತು ತಿರುವುಗಳಲ್ಲಿ ಚಪ್ಪಟೆಗೊಳಿಸುವುದು ಇದರ ಮೇಲೆ ಕೆಲಸ ಮಾಡುತ್ತವೆ.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° ರಿಂದ 80°. ಸ್ವಯಂ ಎಂದರೆ ಆ್ಯಪ್‌ನ ಸ್ವಂತ ಆಯ್ಕೆ (54°, ಅಥವಾ ಹಗುರ ನಕ್ಷೆಯೊಂದಿಗೆ 52°). ವೇಗದೊಂದಿಗೆ ಓರೆ ಮತ್ತು ತಿರುವುಗಳಲ್ಲಿ ಚಪ್ಪಟೆಗೊಳಿಸುವುದು ಇದರ ಮೇಲೆ ಕೆಲಸ ಮಾಡುತ್ತವೆ.",
         "Tilt on a wide screen" to "ಅಗಲ ಪರದೆಯಲ್ಲಿ ಓರೆ",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "ಅಡ್ಡ ಹೆಡ್ ಯೂನಿಟ್‌ಗಳು. ಹೆಚ್ಚಾದಷ್ಟು ಮುಂದೆ ಹೆಚ್ಚು ಕಾಣುತ್ತದೆ (ನಿಧಾನ ಯೂನಿಟ್‌ಗೆ ಚಿತ್ರಿಸಲು ಹೆಚ್ಚು)",
         "Tilt on a tall screen" to "ಎತ್ತರದ ಪರದೆಯಲ್ಲಿ ಓರೆ",

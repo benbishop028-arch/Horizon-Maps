@@ -189,6 +189,8 @@ internal object PreferenceKeys {
     const val JUNCTION_VIEW = "junctionview"
     /** How close the lane view and junction close-up come in: "-1" further, "0" usual, "1" closer, "2" closest (#415). */
     const val JUNCTION_ZOOM = "junctionzoom"
+    /** How closely the map follows you on a route: -1 further, 0 usual, 1 closer, 2 closest. */
+    const val ROUTE_ZOOM = "routezoom"
     /** Keeps the map close behind you, lane markings showing, the whole way on a route, not just near junctions (karthikeyansr-lgtm #573). Off by default. */
     const val CLOSE_VIEW = "closeview"
     const val PERFORMANCE_METER = "perfmeter"

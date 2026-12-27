@@ -608,7 +608,7 @@ object I18nVi {
         "Weather light" to "Ánh sáng theo thời tiết",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Ánh sáng ban ngày xám và dịu hơn khi trời mưa hoặc tuyết ở chỗ bạn. Cần bật Hiệu ứng thời tiết trên bản đồ (Cài đặt > Trên bản đồ), cũng sẽ có mưa và tuyết thật",
         "3D view" to "Chế độ xem 3D",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° đến 65°. Tự động là lựa chọn riêng của ứng dụng (54°, hoặc 52° với bản đồ nhẹ hơn). Nghiêng theo tốc độ và làm phẳng khi rẽ vẫn hoạt động thêm.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° đến 80°. Tự động là lựa chọn riêng của ứng dụng (54°, hoặc 52° với bản đồ nhẹ hơn). Nghiêng theo tốc độ và làm phẳng khi rẽ vẫn hoạt động thêm.",
         "Tilt on a wide screen" to "Độ nghiêng trên màn hình rộng",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Đầu xe màn hình ngang. Cao hơn sẽ nhìn xa hơn (đầu xe chậm phải vẽ nhiều hơn)",
         "Tilt on a tall screen" to "Độ nghiêng trên màn hình dọc",

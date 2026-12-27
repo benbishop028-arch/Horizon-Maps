@@ -608,7 +608,7 @@ object I18nZhHans {
         "Weather light" to "天气光线",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "您所在位置下雨或下雪时，日光更灰更柔和。需要开启地图天气效果（设置 > 在地图上），也会带来真实的雨雪",
         "3D view" to "3D视图",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30°至65°。自动为应用自身的选择（54°，较精简地图时52°）。随速度倾斜和转弯时变平仍会叠加生效。",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30°至80°。自动为应用自身的选择（54°，较精简地图时52°）。随速度倾斜和转弯时变平仍会叠加生效。",
         "Tilt on a wide screen" to "宽屏倾斜度",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "横屏车机。越高看得越远（慢速车机需绘制更多）",
         "Tilt on a tall screen" to "竖屏倾斜度",

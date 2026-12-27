@@ -608,7 +608,7 @@ object I18nTr {
         "Weather light" to "Hava durumu ışığı",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Bulunduğunuz yerde yağmur veya kar yağarken daha gri, daha yumuşak bir gün ışığı. Haritada Hava efektlerinin açık olmasını gerektirir (Ayarlar > Haritada), bu da gerçek yağmur ve kar getirir",
         "3D view" to "3B görünüm",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° ile 65° arası. Otomatik, uygulamanın kendi seçimidir (54° veya daha hafif haritayla 52°). Hızla eğim ve dönüşlerde düzleşme bunun üzerine yine çalışır.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° ile 80° arası. Otomatik, uygulamanın kendi seçimidir (54° veya daha hafif haritayla 52°). Hızla eğim ve dönüşlerde düzleşme bunun üzerine yine çalışır.",
         "Tilt on a wide screen" to "Geniş ekranda eğim",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Yatay ana üniteler. Daha yüksek, daha ileriyi gösterir (yavaş bir ünite için daha fazla çizim)",
         "Tilt on a tall screen" to "Uzun ekranda eğim",

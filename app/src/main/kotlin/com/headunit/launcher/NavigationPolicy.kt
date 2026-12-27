@@ -189,6 +189,17 @@ internal object NavigationPolicy {
     /** Clamp the map renderer frame cap to a safe range; settings expose 20/30/45/60 and auto defaults to 30. */
     fun mapFrameLimit(requestedFps: Int): Int = requestedFps.coerceIn(15, 60)
 
+    /**
+     * The zoom on a route with the driver's choice of distance behind the car ([level]: -1 further, 0 usual, 1 closer, 2 closest).
+     * Further fades away over the last 600 m to a turn, so the junction and its lanes are as easy to read as usual; closer never comes in
+     * past the close-ups at junctions, where only a few metres of road would show.
+     */
+    fun routeDistance(zoom: Double, level: Int, turnM: Double?): Double = when {
+        level < 0 -> zoom - 0.9 * (((turnM ?: 1e9) - 200.0) / 400.0).coerceIn(0.0, 1.0)
+        level > 0 -> minOf(zoom + (if (level == 1) 0.6 else 1.1), maxOf(zoom, 18.7))
+        else -> zoom
+    }
+
     /** Smooths zoom at a fixed maximum change per camera update to avoid visible zoom pulses. */
     fun smoothZoom(current: Double, target: Double, maxStep: Double = 0.10): Double {
         if (!current.isFinite() || current <= 0.0) return target

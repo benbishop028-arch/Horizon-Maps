@@ -60,6 +60,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Start after", "How long parked before the map circles", "When stopped", 19),
     SettingRef("Circling speed", "", "When stopped", 19),
     SettingRef("Direction", "Which way the map circles while parked", "When stopped", 19),
+    SettingRef("Distance behind the car", "How closely the map follows you on a route", "Zoom", 19),
     SettingRef("Default zoom", "Your normal zoom when not on a route, and reset", "Zoom", 19),
     SettingRef("Auto zoom", "Zooms out at speed and in at junctions. Off keeps one steady zoom, which + and − still change", "Zoom", 19),
     SettingRef("Keep my zoom while driving", "Off: the map zooms by itself and goes back after a few seconds. On: the zoom you choose with pinch, + or − stays until you change it. Re-centre only centres the car", "Zoom", 19),

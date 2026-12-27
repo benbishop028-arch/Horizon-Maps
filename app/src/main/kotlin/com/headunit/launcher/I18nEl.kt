@@ -608,7 +608,7 @@ object I18nEl {
         "Weather light" to "Φως καιρού",
         "A greyer, softer daylight when it's raining or snowing where you are. Needs Weather effects on the map switched on (Settings > On the map), which also brings real rain and snow" to "Πιο γκρίζο, απαλότερο φως ημέρας όταν βρέχει ή χιονίζει εκεί που είστε. Χρειάζεται ενεργά τα Εφέ καιρού στον χάρτη (Ρυθμίσεις > Στον χάρτη), που φέρνουν επίσης πραγματική βροχή και χιόνι",
         "3D view" to "Προβολή 3D",
-        "30° to 65°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° έως 65°. Το Αυτόματο είναι η επιλογή της εφαρμογής (54°, ή 52° με ελαφρύτερο χάρτη). Η κλίση με την ταχύτητα και το ίσιωμα στις στροφές λειτουργούν επιπλέον.",
+        "30° to 80°. Auto is the app's own choice (54°, or 52° with a lighter map). Tilt with speed and flattening at turns still work on top." to "30° έως 80°. Το Αυτόματο είναι η επιλογή της εφαρμογής (54°, ή 52° με ελαφρύτερο χάρτη). Η κλίση με την ταχύτητα και το ίσιωμα στις στροφές λειτουργούν επιπλέον.",
         "Tilt on a wide screen" to "Κλίση σε πλατιά οθόνη",
         "Landscape head units. Higher shows further ahead (more for a slow unit to draw)" to "Οριζόντιες μονάδες. Υψηλότερη δείχνει πιο μακριά μπροστά (περισσότερη δουλειά για αργή μονάδα)",
         "Tilt on a tall screen" to "Κλίση σε ψηλή οθόνη",
