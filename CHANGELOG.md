@@ -18,6 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Tilt up to 80°: Settings › Zoom & tilt lets you tilt the map further, enough to see the sky (it stopped at 60°), on Android Auto too (thanks to CroniX-Business, #759). Auto stays as it was
 - Easier to read on big screens: on large head units that came out tiny, such as 1920 x 1080 and 1920 x 720 ones, text, cards and buttons are now sized up automatically (turn it off in Settings > Screen & theme)
 - Clearer driver's display: your arrow is much bigger, looks like the one you picked (or your car) and has its own size setting, and the lanes to use now show on its card.
+- Easier to read on Android Auto: bigger speed, arrival time, distance and alerts on the car screen, and small writing is larger; the cards stay the same size (thanks to CroniX-Business, #758)
 - Clearer footpaths: footpaths and cycle paths are thin solid lines instead of dashes, and squares are filled in (thanks to CroniX-Business, #756)
 
 ### Fixed

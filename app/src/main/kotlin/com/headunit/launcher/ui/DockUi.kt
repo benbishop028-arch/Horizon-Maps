@@ -333,7 +333,7 @@ private fun DockRing(engine: NavEngine, num: String, col: Color, d: Dp) {
 
 /** The figures alone (Android Auto's trip card has them too, with its own buttons). */
 @Composable
-internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int, noLive: Boolean = false) {
+internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int, noLive: Boolean = false, car: Boolean = false) {
     val c = LocalVw.current
     Column {
         // (the numbers big and their units small, "1 h 25 min", so a long trip fits too)
@@ -344,17 +344,17 @@ internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: I
         } }
         Text(left, color = if (noLive) c.text else delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp)
         // (no green when nothing knows how the roads are. Kept to a width, so a long wording never pushes the arrival time off)
-        if (noLive) Row(Modifier.widthIn(max = 121.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (noLive) Row(Modifier.widthIn(max = if (car) 132.dp else 121.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.CloudOff, null, tint = c.sub, modifier = Modifier.size(14.dp))
             val words = L.t("No live traffic")
-            Text(words, color = c.sub, fontSize = if (words.length > 15) 11.sp else 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
-        } else Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 14.sp,
+            Text(words, color = c.sub, fontSize = if (words.length > 15) (if (car) 12.sp else 11.sp) else if (car) 14.sp else 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+        } else Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = if (car) 16.sp else 14.sp,
             fontWeight = if (delayMin >= 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false)
     }
     Column {
-        // (a 12-hour clock, "2:12 PM", is a little smaller so it fits)
-        Text(arrive, color = c.text, fontSize = if (arrive.length > 5) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-        Text(dist, color = c.sub, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
+        // (a 12-hour clock, "2:12 PM", is a little smaller so it fits; a car screen is read from further away than a phone, #758)
+        Text(arrive, color = c.text, fontSize = if (arrive.length > 5) (if (car) 19.sp else 17.sp) else if (car) 23.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(dist, color = c.sub, fontSize = if (car) 18.sp else 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -401,8 +401,8 @@ internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boole
                 // (Android Auto: the speed limit sign follows Speed-limit sign size, like the one beside your speed)
                 AlertSign(a, 38.dp * (if (car && a.kind == "limit") engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f), onStrip = true)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(a.text, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
-                    if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(a.text, color = ink, fontSize = if (car) 19.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (car) 22.sp else 20.sp)
+                    if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = if (car) 16.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // (under the words on the car screen: the strip beside the search card can be narrow)
                     if ((a.kind == "camera" || a.kind == "mycam") && car) AlertDist(engine, ink)
                 }

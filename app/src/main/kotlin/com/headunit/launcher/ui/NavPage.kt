@@ -1231,6 +1231,7 @@ internal fun LiveFuelLine(engine: NavEngine, modifier: Modifier = Modifier, colu
     val driven = Math.round(engine.drivenThisRoute / 100.0) * 100.0
     val cost = engine.fuelCostOf(driven) ?: return
     val c = LocalVw.current
+    val small = if (engine.isCar) 15.sp else 13.sp
     val ev = engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
     val costText = L.t("{0} so far", formatMoney(engine.prefs, cost))
     val distanceText = L.t("{0} driven", Geo.fmtDist(driven, engine.imperial))
@@ -1239,16 +1240,16 @@ internal fun LiveFuelLine(engine: NavEngine, modifier: Modifier = Modifier, colu
             Box(Modifier.width(100.dp).height(1.dp).background(c.line))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(14.dp))
-                Text(costText, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+                Text(costText, color = c.sub, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = c.sub, modifier = Modifier.size(14.dp))
-                Text(distanceText, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+                Text(distanceText, color = c.sub, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
             }
         }
     } else Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(14.dp))
-        Text("$costText · $distanceText", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+        Text("$costText · $distanceText", color = c.sub, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
     }
 }
 

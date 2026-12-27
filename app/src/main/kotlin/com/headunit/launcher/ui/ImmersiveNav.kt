@@ -2107,8 +2107,9 @@ private fun SpeedPill(engine: NavEngine, show: Boolean, k: Double) {
         if (lim != null) SpeedLimitSign(engine, if (swap) 54.dp else 48.dp)
         // (the same width with or without the sign, so the pill doesn't change size as the figures do)
         if (show) Column(Modifier.widthIn(min = if (swap) 38.dp else 48.dp).padding(horizontal = if (lim != null) 6.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${Math.round((shownSpeed(engine) ?: 0.0) * k)}", color = speedTint(engine) ?: c.text, fontSize = if (swap) 16.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            Text(if (engine.imperial) "mph" else "km/h", color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            // (the number alone, as big as the pill has room for: with the unit under it, it was half the size and hard to read at a glance, #758)
+            val num = "${Math.round((shownSpeed(engine) ?: 0.0) * k)}"
+            Text(num, color = speedTint(engine) ?: c.text, fontSize = if (swap) 24.sp else if (num.length >= 3) 30.sp else 35.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         // the next limit on the route, in the same pill after a thin line: a smaller sign with how far it is under it
         val nx = shownNext(engine)
@@ -2117,7 +2118,7 @@ private fun SpeedPill(engine: NavEngine, show: Boolean, k: Double) {
             Column(Modifier.padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 val num = "${(Math.round(nx.first * k / 5.0) * 5)}"
                 LimitSignFace(num.toInt(), engine.limitSignStyle, if (engine.limitSignStyle != "round") 34.dp else 30.dp)
-                Text(Geo.fmtDist(nx.second, engine.imperial), color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(Geo.fmtDist(nx.second, engine.imperial), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -2468,7 +2469,7 @@ internal fun ImmTurnCard(
                 Box(Modifier.size(48.dp * arrowK).clip(RoundedCornerShape(12.dp)).background(rowBg), contentAlignment = Alignment.Center) {
                     ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size(32.dp * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 }
-                Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = if (engine.isCar) 15.sp else 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
             }
         }
         // (the blue "EXIT" strip that used to sit here is gone: the exit's number badge beside the road name already says it, and its
@@ -2504,7 +2505,7 @@ internal fun ImmTurnCard(
                 // (bigger on the car screen, where it was hard to see on a small head unit, fahadfadi #589; both follow Turn arrow size)
                 if (rbShort) ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 48.dp else 42.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitNumber = t.thenExit, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 else ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 40.dp else 28.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-                BadgedLine(if (rbShort) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
+                BadgedLine(if (rbShort) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, if (car) 15.sp else 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
                     // on the car screen a long street name wraps onto a second line before it's cut short (fjunakovic, #248)
                     maxLines = if (car) 2 else 1)
             }
