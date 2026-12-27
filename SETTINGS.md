@@ -15,6 +15,10 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 ---
 
 ## General
+
+Long pages open with their basics, and any setting you've changed. **More settings** at the bottom of the page opens the rest.
+
+- **Show all settings**: every page shows all of its settings straight away.
 *Language and units*
 
 - **Language**: the whole app, directions and Android Auto. *Phone's language* uses English when the phone's isn't one of these. **Missing your language?** asks for it on GitHub.
@@ -83,7 +87,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 
 **When stopped**
 - **Traffic overview when stopped**: after 30 seconds stopped, the map pulls back to a top-down view of the traffic round you, and back when you move off.
-- **Circle the car when stopped**: the camera slowly circles your car instead. **Start after** (15 s, 30 s or 1 min), **Circling speed** and **Direction**. More work for a slow head unit.
+- **Circle the car when stopped**: the camera slowly circles your car instead. **Start circling after** (15 s, 30 s or 1 min), **Circling speed** and **Circling direction**. More work for a slow head unit.
 
 ## 3D & light
 *Buildings, trees, shadows, moon*
@@ -172,7 +176,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 - **Road signs on the turn card**: the road number and the exit number as small signs.
 - **Living turn card**: grows and glows as the turn gets close.
 - **Lane guidance on the turn card**, and **Lane guidance style**: *Road picture* or *Classic strip*.
-- **Next turn on the turn card**: the turn after the next one, only when it comes straight after, always or off. **Shown as** a line under the card or a small arrow.
+- **Next turn on the turn card**: the turn after the next one, only when it comes straight after, always or off. **How the next turn shows**: a line under the card or a small arrow.
 - **Full turn card when the turn is far off**: off shows one slim line while the turn is still far off, so more map shows.
 
 **Lanes and junctions**
@@ -205,7 +209,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 **Speed limits**
 - **Show speed limits**: off hides the limit sign, the warnings for going over it and the limit signs on the map.
 - **Upcoming speed limits**: the next limit on your route, on the map where it changes and as a small sign with its distance, from about half a mile away. When several changes come less than half a mile apart, up to three are shown.
-- **Also show by your speed**: the next limit small beside your speed as well. Off shows it only as a sign on the route.
+- **Next limit beside your speed**: the next limit small beside your speed as well. Off shows it only as a sign on the route.
 - **Show estimated limits**: where no limit is mapped, the usual one for that kind of road (greyed out). Off shows no sign.
 
 **Over the limit**
@@ -218,7 +222,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 - **Top speed alert**: a beep when you reach a speed you choose, whatever the limit. **Say "Slow down" at top speed** adds the words.
 
 **When the limit changes**
-- **Say when the limit changes** and **How** (chime, voice or both). A new limit is said only when it's lower than the one before, unless **Also when it goes up** is on.
+- **Say when the limit changes** and **How limit changes are said** (chime, voice or both). A new limit is said only when it's lower than the one before, unless **Also say when the limit goes up** is on.
 - **Pop-up when the limit changes**: the banner with the new limit. Off leaves just the sign by your speedometer.
 
 ## Layout & buttons
@@ -251,7 +255,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 *Cameras, hazards, zones, reports*
 
 **Cameras**
-- **Speed cameras**: spoken and on-screen warnings. **How** picks chime and voice, voice only, chime only or the screen only, and **Camera pop-up** turns the banner on or off (the camera badge on the map shows either way).
+- **Speed cameras**: spoken and on-screen warnings. **How cameras warn you** picks chime and voice, voice only, chime only or the screen only, and **Camera pop-up** turns the banner on or off (the camera badge on the map shows either way).
 - **Off where they're banned**: switches off by itself in France, Germany and Switzerland, which don't allow camera warnings.
 - **My cameras and zones**: speed cameras and speed-check zones you add yourself, kept on this unit and never shared. Add one from the Report button as you pass it, or tap a spot on the map. For a zone, tap once where it starts and again where it ends. Here you can switch their warnings off, change or delete them, and save or load a copy. They follow **Off where they're banned** too.
 - **Average speed checks**: shows your average against the limit.
@@ -411,7 +415,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the overall size.
 - **Overall size on the car screen**, **Speedometer and speed-limit sign size** and **Speed-limit sign size**.
 - **Full turn card when the turn is far off** (on): the turn card stays the same size; off shows one slim line while the turn is still far off.
-- **Advanced car-screen sizes**: **Card size**, **Turn arrow size**, **Turn card width**, **Turn card height**, **Button size**, **Bar height** (the search bar), **Text size**, **Navigation arrow size** and **Road name size**.
+- **Card size**, **Turn arrow size**, **Turn card width**, **Turn card height**, **Button size**, **Bar height** (the search bar), **Text size**, **Navigation arrow size** and **Road name size**.
 
 ## Performance
 *Smoothness on slower head units, demo*

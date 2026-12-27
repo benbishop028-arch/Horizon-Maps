@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,16 +76,18 @@ internal fun Modifier.rowLine(): Modifier {
 internal fun SRow(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.rowLine().fillMaxWidth().then(modifier)) {
         val me = this
-        androidx.compose.runtime.CompositionLocalProvider(LocalRowLines provides false) { me.content() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalRowLines provides false, LocalMore provides null) { me.content() }
     }
 }
 
-/** A titled card holding a few related settings. */
+/** A titled card holding a few related settings. With nothing in it to show (see [MorePage]) it isn't there at all. */
 @Composable
 internal fun SGroup(title: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalVw.current
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        if (title != null) Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 8.dp))
+    val page = LocalMore.current
+    // (settings of this group that are in the page's other part: its footer goes with those under More settings)
+    val away = remember(page) { HashSet<String>() }
+    androidx.compose.ui.layout.Layout(content = {
         // the same card look as the map screen: soft surface with a hairline edge
         // (the Horizon theme: a soft shadow, as the cards on the map have)
         Box(Modifier.fillMaxWidth().then(if (c.rich || !c.dark) Modifier.shadow(if (c.rich) 5.dp else 2.dp, Look.CardShape) else Modifier).clip(Look.CardShape).background(c.panel)
@@ -90,10 +95,81 @@ internal fun SGroup(title: String? = null, footer: String? = null, content: @Com
             // (moved up by a line's height: the first row's hairline is cut off)
             Column(Modifier.fillMaxWidth().offset(y = (-1).dp).animateContentSize()) {
                 val me = this
-                androidx.compose.runtime.CompositionLocalProvider(LocalRowLines provides true) { me.content() }
+                androidx.compose.runtime.CompositionLocalProvider(LocalRowLines provides true, LocalAway provides away) { me.content() }
             }
         }
-        if (footer != null) Text(footer, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp))
+        Box(Modifier.fillMaxWidth()) { if (title != null) Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 8.dp)) }
+        Box(Modifier.fillMaxWidth()) { if (footer != null && (page == null || page.rest || away.isEmpty())) Text(footer, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp)) }
+    }) { ms, cons ->
+        val loose = cons.copy(minHeight = 0)
+        val card = ms[0].measure(loose)
+        if (page != null && card.height <= 10.dp.roundToPx()) layout(cons.maxWidth, 0) { }
+        else {
+            val head = ms[1].measure(loose); val foot = ms[2].measure(loose)
+            layout(cons.maxWidth, head.height + card.height + foot.height + 14.dp.roundToPx()) { head.place(0, 0); card.place(0, head.height); foot.place(0, head.height + card.height) }
+        }
+    }
+}
+
+// ---- a page's basics, and the rest under More settings
+
+/**
+ * One of the two parts a long settings page is drawn in: its basics ([rest] false: the settings titled in [basics], and any you've
+ * changed), and under More settings everything else ([rest] true). Both draw the whole page; each setting shows in only one of them.
+ */
+internal class MorePage(private val basics: Set<String>, val rest: Boolean, private val state: State = State()) {
+    /** Kept while the page is open. */
+    class State {
+        /** Whether each setting was changed when the page opened: changing one doesn't move it from under your finger. */
+        val changed = HashMap<String, Boolean>()
+        /** Everything under More settings, for its count. */
+        val away = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    }
+    val more: Int get() = state.away.values.sum()
+    fun has(title: String, changed: Boolean): Boolean = (title in basics || state.changed.getOrPut(title) { changed }) != rest
+    fun away(title: String, n: Int = 1) { if (!rest && title !in state.away) state.away[title] = n }
+    fun other() = MorePage(basics, !rest, state)
+}
+
+/** The part of the page being drawn; null draws everything (short pages, Show all settings, and the inside of a row). */
+internal val LocalMore = androidx.compose.runtime.compositionLocalOf<MorePage?> { null }
+private val LocalAway = androidx.compose.runtime.staticCompositionLocalOf<MutableSet<String>?> { null }
+
+/** Whether the setting called [title] belongs to the page's other part. [changed]: it isn't as the app came. */
+@Composable
+internal fun elsewhere(title: String, changed: Boolean = false): Boolean {
+    val p = LocalMore.current ?: return false
+    if (p.has(title, changed)) return false
+    LocalAway.current?.add(title); p.away(title)
+    return true
+}
+
+/** Something that isn't a plain setting: only with the page's basics. */
+@Composable
+internal fun OnBasics(content: @Composable () -> Unit) {
+    if (LocalMore.current?.rest != true) androidx.compose.runtime.CompositionLocalProvider(LocalMore provides null) { content() }
+}
+
+/** Something that isn't a plain setting ([n] of them, called [title]): only under More settings. */
+@Composable
+internal fun OnMore(title: String, n: Int = 1, content: @Composable () -> Unit) {
+    val p = LocalMore.current
+    if (p?.rest == false) { LocalAway.current?.add(title); if (n > 0) p.away(title, n); return }
+    androidx.compose.runtime.CompositionLocalProvider(LocalMore provides null) { content() }
+}
+
+/** The row that opens the rest of a page. */
+@Composable
+internal fun MoreRow(open: Boolean, n: Int, onClick: () -> Unit) {
+    val c = LocalVw.current
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 18.dp).clip(Look.CardShape).background(c.accent.copy(alpha = 0.12f)).clickable(onClick = onClick)
+        .padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Tune, null, tint = c.accent, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(L.t(if (open) "Fewer settings" else "More settings"), color = c.text, fontSize = Look.T_BODY, fontWeight = FontWeight.SemiBold)
+            Text(if (open) L.t("Show just the basics") else L.t("{0} more on this page", n), color = c.sub, fontSize = 13.sp)
+        }
+        androidx.compose.material3.Icon(if (open) androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp else androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, null, tint = c.accent, modifier = Modifier.size(26.dp))
     }
 }
 
@@ -104,6 +180,7 @@ internal val LocalSettingHighlight = androidx.compose.runtime.compositionLocalOf
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SItem(title: String, sub: String? = null, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+    if (elsewhere(title)) return
     val c = LocalVw.current
     // (the settings search names a setting in English: it matches here in whichever language the screen is in)
     val hl = LocalSettingHighlight.current?.let { it == title || L.t(it) == title } == true
@@ -163,6 +240,7 @@ internal fun SItem(title: String, sub: String? = null, onClick: (() -> Unit)? = 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SItemStacked(title: String, sub: String? = null, controls: @Composable () -> Unit) {
+    if (elsewhere(title)) return
     val c = LocalVw.current
     SRow(Modifier.padding(vertical = 8.dp)) {
         Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -177,6 +255,7 @@ internal fun SItemStacked(title: String, sub: String? = null, controls: @Composa
 /** An on/off setting stored under [key]. The whole row can be tapped. */
 @Composable
 internal fun SToggle(prefs: Prefs, title: String, key: String, def: Boolean, sub: String? = null, sign: String? = null) {
+    if (elsewhere(title, prefs.b(key, def) != def)) return
     val on = prefs.b(key, def)
     if (sign == null) { SItem(title, sub, onClick = { prefs.put(key, !on) }) { Switch(on, { prefs.put(key, it) }) }; return }
     // the road sign the warning shows on screen, beside its switch (#621)
@@ -209,7 +288,8 @@ internal fun Segmented(options: List<Pair<String, String>>, value: String, onPic
 
 /** A choice between a few options. Short lists sit on the right; longer ones go under the title. */
 @Composable
-internal fun SChoice(title: String, options: List<Pair<String, String>>, value: String, sub: String? = null, wrap: Boolean = true, onPick: (String) -> Unit) {
+internal fun SChoice(title: String, options: List<Pair<String, String>>, value: String, sub: String? = null, wrap: Boolean = true, def: String? = null, onPick: (String) -> Unit) {
+    if (elsewhere(title, def != null && value != def)) return
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 720
     val long = options.size > 3 || options.sumOf { it.second.length } > (if (narrow) 12 else 26)
     if (!long) SItem(title, sub) { Segmented(options, value, onPick) }
@@ -225,7 +305,7 @@ internal fun SChoice(title: String, options: List<Pair<String, String>>, value: 
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun WrappedChoices(options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
+internal fun WrappedChoices(options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
     val c = LocalVw.current
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((k, label) in options) {
@@ -241,6 +321,7 @@ private fun WrappedChoices(options: List<Pair<String, String>>, value: String, o
 /** A slider with its value shown beside it; the value is saved when you let go. */
 @Composable
 internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sub: String? = null, steps: Int = 0, reset: Float? = null, live: Boolean = false, ends: Pair<String, String>? = null, onDone: (Int) -> Unit) {
+    if (elsewhere(title, reset != null && value.roundToInt() != reset.roundToInt())) return
     val c = LocalVw.current
     var v by remember(title, value) { mutableStateOf(value) }
     SRow(Modifier.padding(bottom = 6.dp)) {
@@ -300,6 +381,7 @@ internal fun SField(value: String, onChange: (String) -> Unit, placeholder: Stri
 /** A setting that is a text box under its title. */
 @Composable
 internal fun SFieldItem(title: String, value: String, sub: String? = null, placeholder: String = "", password: Boolean = false, number: Boolean = false, onChange: (String) -> Unit) {
+    if (elsewhere(title)) return
     var v by remember(title, value) { mutableStateOf(value) }
     SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(title, sub)
@@ -310,6 +392,7 @@ internal fun SFieldItem(title: String, value: String, sub: String? = null, place
 /** A line of explanation inside a group. */
 @Composable
 internal fun SNote(text: String) {
+    if (LocalMore.current?.rest == false) return
     Text(text, color = LocalVw.current.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
 }
 
@@ -317,7 +400,8 @@ internal fun SNote(text: String) {
 /** Colours to pick from, on as many lines as they need; the chosen one has a ring and a tick. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun SColours(title: String, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
+internal fun SColours(title: String, options: List<Pair<String, String>>, value: String, def: String? = null, onPick: (String) -> Unit) {
+    if (elsewhere(title, def != null && !value.equals(def, true))) return
     val c = LocalVw.current
     SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(title, options.firstOrNull { it.first.equals(value, true) }?.second)
@@ -350,6 +434,7 @@ internal fun SPictureChoice(
     title: String, sub: String?, options: List<Pair<String, String>>, value: String,
     draw: androidx.compose.ui.graphics.drawscope.DrawScope.(id: String, c: Vw) -> Unit, onPick: (String) -> Unit,
 ) {
+    if (elsewhere(title)) return
     val c = LocalVw.current
     SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(title, sub)
