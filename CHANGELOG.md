@@ -13,6 +13,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Welcome to a new state or country: a message when you cross into another state, region, province or country, almost anywhere in the world, with the usual speed limits and emergency number for a new country. Said out loud while navigating. Switch it off in Settings › Alerts
 - Route line at night: if the route is too bright on the dark map, make it Softer or Dark in Settings › Arrow & route line. It works with every colour, on the phone, head unit and Android Auto (thanks to Wrong_Distance_2840)
 - Arrival times that learn how you drive: after about half an hour of clear roads, arrival times adjust to how fast you usually go, with or without an API key. It stays on your device, and there's a switch under Settings › Routes & vehicle › Learn my usual pace (thanks to Cirrus-Nova)
+- More in the first setup: your language, miles or kilometres, the vehicle and fuel, roads to avoid, day or night, the voice, warnings and sharing road reports can all be set the first time you open the app. You can go through it again from Settings
 
 ### Improved
 - 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up. The seasonal lights and decorations now reach as far as the trees do, instead of appearing as you get closer

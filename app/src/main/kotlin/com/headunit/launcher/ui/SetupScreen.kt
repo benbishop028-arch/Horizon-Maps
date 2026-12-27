@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +31,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Navigation
@@ -52,9 +61,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -73,15 +84,21 @@ import kotlinx.coroutines.delay
 
 private class SetupStep(val title: String, val sub: String, val icon: ImageVector)
 
-private val setupSteps = listOf(
-    SetupStep(L.t("Welcome to Horizon Nav"), L.t("A few quick steps and you're ready to drive"), Icons.Rounded.Navigation),
-    SetupStep(L.t("Your API key"), L.t("For routes, search, live traffic and satellite"), Icons.Rounded.VpnKey),
-    SetupStep(L.t("Home and work"), L.t("One tap to either from the map"), Icons.Rounded.Home),
-    SetupStep(L.t("Offline pack"), L.t("Routes and search with no signal"), Icons.Rounded.CloudDownload),
-    SetupStep(L.t("Permissions"), L.t("Your position and the guidance notification"), Icons.Rounded.Shield),
-)
+// (asked for afresh: the language can be changed on the first one)
+private enum class Step { WELCOME, ALLOW, KEY, PLACES, DRIVING, LOOK, OFFLINE }
 
-/** First-run setup: map key, home and work, the offline pack and permissions, one step at a time. Every step can be skipped. */
+private fun setupStep(s: Step): SetupStep = when (s) {
+    Step.WELCOME -> SetupStep(L.t("Welcome to Horizon Nav"), L.t("A few quick steps and you're ready to drive"), Icons.Rounded.Navigation)
+    // (the location first: it tells the later steps which country you're in, for the address search, the units and the offline map)
+    Step.ALLOW -> SetupStep(L.t("Permissions and sharing"), L.t("What the app may use, and what you share"), Icons.Rounded.Shield)
+    Step.KEY -> SetupStep(L.t("Your API key"), L.t("For routes, search, live traffic and satellite"), Icons.Rounded.VpnKey)
+    Step.PLACES -> SetupStep(L.t("Home and work"), L.t("One tap to either from the map"), Icons.Rounded.Home)
+    Step.DRIVING -> SetupStep(L.t("Your vehicle and routes"), L.t("So routes and prices suit what you drive"), Icons.Rounded.DirectionsCar)
+    Step.LOOK -> SetupStep(L.t("Look, voice and warnings"), L.t("How the app looks and what it says"), Icons.Rounded.Tune)
+    Step.OFFLINE -> SetupStep(L.t("Offline pack"), L.t("Routes and search with no signal"), Icons.Rounded.CloudDownload)
+}
+
+/** First-run setup: language, permissions, map key, home and work, the vehicle, the look and the offline pack, one step at a time. Every step can be skipped. */
 @Composable
 fun SetupScreen(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     val base = LocalVw.current
@@ -93,7 +110,7 @@ fun SetupScreen(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
 private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     val c = LocalVw.current
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val last = setupSteps.size - 1
+    val last = Step.entries.size - 1
     fun finish() { engine.results = emptyList(); prefs.put(PreferenceKeys.SETUP_DONE, true); prefs.put(PreferenceKeys.FORCESETUP, false); onDone() }
     // While you type, the card sits above the keyboard, and only the step itself shows: it stayed in the middle of the screen, and a tall
     // keyboard covered the box being typed in (Keryfia, Reddit)
@@ -101,11 +118,16 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     SetupCard(typing, step, c.bg) {
         Column(
             Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(if (typing) 8.dp else 24.dp).shadow(16.dp, Look.PanelShape).clip(Look.PanelShape)
-                .background(c.panel).padding(if (typing) 14.dp else 28.dp),
+                .background(c.panel).padding(if (typing) 14.dp else 28.dp).layout { m, k ->
+                    // (the scroll bar runs in the edge beside the writing: BAR wider than the room inside, by the card's own edge)
+                    val more = BAR.roundToPx()
+                    val p = m.measure(k.copy(minWidth = k.maxWidth + more, maxWidth = k.maxWidth + more))
+                    layout(k.maxWidth, p.height) { p.placeRelative(0, 0) }
+                },
         ) {
             // progress dots
-            if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                setupSteps.indices.forEach { i ->
+            if (!typing) Row(Modifier.padding(end = BAR), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Step.entries.indices.forEach { i ->
                     val w by androidx.compose.animation.core.animateDpAsState(if (i == step) 28.dp else 8.dp, androidx.compose.animation.core.tween(220), label = "dot")
                     Box(Modifier.height(8.dp).width(w).clip(RoundedCornerShape(50)).background(if (i <= step) c.accent else c.tile))
                 }
@@ -123,30 +145,35 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                 label = "setup",
                 // (the room that's left once the buttons have theirs, so they always fit)
                 modifier = Modifier.weight(1f, fill = false),
-            ) { s ->
-                Column(Modifier.fillMaxWidth().padding(top = if (typing) 0.dp else 22.dp).heightIn(min = if (typing) 0.dp else 300.dp, max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ) { n ->
+                val s = Step.entries[n.coerceIn(0, last)]
+                val about = setupStep(s)
+                val scroll = rememberScrollState()
+                Column(Modifier.fillMaxWidth().padding(top = if (typing) 0.dp else 22.dp).heightIn(min = if (typing) 0.dp else 300.dp, max = 680.dp).scrollBar(scroll, c.sub).verticalScroll(scroll).padding(end = BAR), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (!typing) Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                            Icon(setupSteps[s].icon, null, tint = c.accent, modifier = Modifier.size(28.dp))
+                            Icon(about.icon, null, tint = c.accent, modifier = Modifier.size(28.dp))
                         }
                         // (Horizon Maps on Play: the keys step is the choice between Plus and the free version)
-                        val plusStep = s == 1 && com.headunit.launcher.Plus.offered
+                        val plusStep = s == Step.KEY && com.headunit.launcher.Plus.offered
                         Column(Modifier.padding(start = 16.dp)) {
-                            Text(if (plusStep) L.t("How you'd like to navigate") else setupSteps[s].title, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Text(if (plusStep) L.t("Horizon Maps Plus or the free version") else setupSteps[s].sub, color = c.sub, fontSize = 14.sp)
+                            Text(if (plusStep) L.t("How you'd like to navigate") else about.title, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text(if (plusStep) L.t("Horizon Maps Plus or the free version") else about.sub, color = c.sub, fontSize = 14.sp)
                         }
                     }
                     when (s) {
-                        0 -> WelcomeStep()
-                        1 -> if (com.headunit.launcher.Plus.offered) PlusStep() else KeyStep(prefs, engine)
-                        2 -> HomeWorkStep(engine)
-                        3 -> PackStep(prefs, engine)
-                        else -> PermissionStep()
+                        Step.WELCOME -> WelcomeStep(prefs, engine)
+                        Step.ALLOW -> PermissionStep(prefs, engine)
+                        Step.KEY -> if (com.headunit.launcher.Plus.offered) PlusStep() else KeyStep(prefs, engine)
+                        Step.PLACES -> HomeWorkStep(engine)
+                        Step.DRIVING -> DrivingStep(prefs)
+                        Step.LOOK -> LookStep(prefs, engine)
+                        Step.OFFLINE -> { PackStep(prefs, engine); AutoTip() }
                     }
                 }
             }
             // (the one look: the way on as a big button across the bottom, Back under it in plain words)
-            if (!typing) Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!typing) Column(Modifier.fillMaxWidth().padding(top = 18.dp, end = BAR), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (step < last) LookPrimaryButton(if (step == 0) L.t("Get started") else L.t("Next")) { engine.results = emptyList(); step++ }
                 else LookPrimaryButton(L.t("Start driving")) { finish() }
                 if (step > 0) LookTextButton(L.t("Back")) { engine.results = emptyList(); step-- }
@@ -164,6 +191,69 @@ private fun SetupCard(typing: Boolean, step: Int, bg: Color, card: @Composable (
     Box(Modifier.fillMaxSize().background(bg).imePadding(), contentAlignment = if (typing) Alignment.BottomCenter else Alignment.Center) { card() }
 }
 
+/** The room beside the writing for the scroll bar. */
+private val BAR = 13.dp
+
+/** A thin bar down the side, there for as long as there's more to scroll to: without it, what was further down could be missed. */
+private fun Modifier.scrollBar(state: androidx.compose.foundation.ScrollState, col: Color): Modifier = drawWithContent {
+    drawContent()
+    val more = state.maxValue
+    if (more <= 0 || more == Int.MAX_VALUE) return@drawWithContent
+    val w = 4.dp.toPx()
+    val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) size.width - w else 0f
+    val round = androidx.compose.ui.geometry.CornerRadius(w / 2)
+    val h = maxOf(size.height * size.height / (size.height + more), 36.dp.toPx())
+    val y = (size.height - h) * state.value / more
+    drawRoundRect(col.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(w, size.height), round)
+    drawRoundRect(col, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(w, h), round)
+}
+
+/** A few settings together, lined up with the writing around them. */
+@Composable
+private fun SetupGroup(content: @Composable () -> Unit) { Column(Modifier.fillMaxWidth()) { content() } }
+
+/** Two of them: side by side on a wide screen, so both show without scrolling; one under the other on a phone. */
+@Composable
+private fun SetupPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720)
+        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            first(Modifier.weight(1f).fillMaxHeight()); second(Modifier.weight(1f).fillMaxHeight())
+        }
+    else { first(Modifier); second(Modifier) }
+}
+
+/** A switch worth noticing: in its own green outline, filled in a little while it's on. */
+@Composable
+private fun SetupSwitch(title: String, sub: String?, icon: ImageVector, on: Boolean, modifier: Modifier, set: (Boolean) -> Unit) {
+    val c = LocalVw.current
+    val shape = RoundedCornerShape(18.dp)
+    Row(modifier.fillMaxWidth().clip(shape).background(if (on) Good.copy(alpha = 0.13f) else Color.Transparent).border(2.dp, Good, shape)
+        .clickable { set(!on) }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Good, modifier = Modifier.size(26.dp))
+        Column(Modifier.padding(horizontal = 13.dp).weight(1f)) {
+            Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (sub != null) Text(sub, color = c.sub, fontSize = 13.sp)
+        }
+        Switch(on, set)
+    }
+}
+
+/** Any number of these, picked by tapping them. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SetupPicks(prefs: Prefs, options: List<Pair<String, String>>) {
+    val c = LocalVw.current
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((label, key) in options) {
+            val on = prefs.b(key, false)
+            Row(Modifier.clip(RoundedCornerShape(15.dp)).background(if (on) c.accent else c.tile).clickable { prefs.put(key, !on) }.padding(horizontal = 15.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (on) Icon(Icons.Rounded.Check, null, tint = onAccent(), modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                Text(label, color = if (on) onAccent() else c.text, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 private fun SetupPoint(text: String) {
     val c = LocalVw.current
@@ -174,13 +264,65 @@ private fun SetupPoint(text: String) {
 }
 
 @Composable
-private fun WelcomeStep() {
+private fun WelcomeStep(prefs: Prefs, engine: NavEngine) {
     val c = LocalVw.current
-    Text(L.t("Horizon Nav is built for the car: big, clear guidance on a free 3D map, with live traffic, UK speed limits and cameras, and routes and search that keep working with no signal."), color = c.text, fontSize = 16.sp)
-    SetupPoint(L.t("Live traffic and faster routes as you drive"))
-    SetupPoint(L.t("Lane guidance, junction signs and speed warnings"))
-    SetupPoint(L.t("Offline routes and search for when signal drops"))
+    Text(L.t("Big, clear directions on a free 3D map, with lane guidance, speed limits and cameras, and routes and search that keep working with no signal."), color = c.text, fontSize = 16.sp)
+    SetupGroup {
+        val langs = listOf("auto" to L.t("Phone's language")) + L.supported
+        val lang = prefs.s(PreferenceKeys.APP_LANG, "auto")
+        var pick by rememberSaveable { mutableStateOf(false) }
+        SItem(L.t("Language"), (langs.firstOrNull { it.first == lang } ?: langs[0]).second, onClick = { pick = !pick }) {
+            Icon(if (pick) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = c.sub)
+        }
+        if (pick) WrappedChoices(langs, lang) { prefs.put(PreferenceKeys.APP_LANG, it); engine.setLanguage(it); pick = false }
+        SChoice(L.t("Distance and speed"), listOf("mi" to L.t("Miles"), "km" to L.t("Kilometres")), if (engine.imperial) "mi" else "km") { prefs.put(PreferenceKeys.DISTANCE_UNIT, it) }
+    }
     Text(L.t("Everything here can be changed later in Settings."), color = c.sub, fontSize = 13.sp)
+}
+
+/** What you drive and the roads you'd rather not: the start of Settings › Routes & vehicle and Fuel. */
+@Composable
+private fun DrivingStep(prefs: Prefs) {
+    SetupGroup {
+        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "lorry" to L.t("Lorry")), if (com.headunit.launcher.Vehicle.lorry) "lorry" else "car") { prefs.put(PreferenceKeys.VEHICLE, it) }
+        SChoice(L.t("Your fuel"), listOf("E10" to L.t("Unleaded"), "E5" to L.t("Super"), "B7" to L.t("Diesel"), "E85" to L.t("Bioethanol (E85)"), "LPG" to L.t("LPG (Autogas)"), "EV" to L.t("Electric")),
+            prefs.s(PreferenceKeys.FUEL_TYPE, "E10")) { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
+    }
+    SetupGroup {
+        SItem(L.t("Avoid"))
+        SetupPicks(prefs, listOf(L.t("Toll roads") to PreferenceKeys.AVOID_TOLL, L.t("Motorways") to PreferenceKeys.AVOID_MOTORWAY,
+            L.t("Ferries") to PreferenceKeys.AVOID_FERRY, L.t("Unpaved roads") to PreferenceKeys.AVOID_UNPAVED))
+    }
+}
+
+/** Day or night, the voice and the warnings most people ask about. */
+@Composable
+private fun LookStep(prefs: Prefs, engine: NavEngine) {
+    SetupGroup {
+        val th = prefs.s(PreferenceKeys.THEME, "auto")
+        SChoice(L.t("Day and night"), listOf("auto" to L.t("Auto"), "day" to L.t("Day"), "night" to L.t("Night")), th) { prefs.put(PreferenceKeys.THEME, it) }
+        SChoice(L.t("App theme"), listOf("dock" to L.t("Horizon"), "classic" to L.t("Classic")), if (com.headunit.launcher.AppLook.dock) "dock" else "classic") { prefs.put(PreferenceKeys.APP_STYLE, it) }
+        SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString()) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
+    }
+    SetupPair({ SetupSwitch(L.t("Speed camera warnings"), null, Icons.Rounded.PhotoCamera, prefs.b("cameras", true), it) { on -> prefs.put("cameras", on) } },
+        { SetupSwitch(L.t("Warn when over the limit"), null, Icons.Rounded.Speed, prefs.b("speedwarn", true), it) { on -> prefs.put("speedwarn", on) } })
+}
+
+/** With Android Auto on the phone and the app not from Google Play: why it may not be listed there, the most asked question of all. */
+@Composable
+private fun AutoTip() {
+    if (com.headunit.launcher.BuildConfig.STORE == "play") return
+    val ctx = LocalContext.current
+    val has = remember { try { ctx.packageManager.getPackageInfo("com.google.android.projection.gearhead", 0); true } catch (e: Exception) { false } }
+    if (!has) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    SetupGroup {
+        SItem(L.t("Not showing in Android Auto?"), if (!open) null else
+            L.t("1. In Android Auto's settings, tap Version repeatedly to unlock Developer settings, then turn on Unknown sources. ") +
+            L.t("2. Force stop Android Auto and reconnect. 3. If it still isn't listed, install the app again with the free AAEnabler app, which most people need."), onClick = { open = !open }) {
+            Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = LocalVw.current.sub)
+        }
+    }
 }
 
 @Composable
@@ -281,7 +423,7 @@ private fun PackStep(prefs: Prefs, engine: NavEngine) {
 }
 
 @Composable
-private fun PermissionStep() {
+private fun PermissionStep(prefs: Prefs, engine: NavEngine) {
     val c = LocalVw.current
     val ctx = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
@@ -303,5 +445,13 @@ private fun PermissionStep() {
     }
     row(L.t("Location"), L.t("Needed to show where you are and guide you"), loc, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     if (android.os.Build.VERSION.SDK_INT >= 33) row(L.t("Notifications"), L.t("So guidance keeps going when you switch apps"), notif, arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-    if (!loc) Text(L.t("If the Allow button does nothing, the permission was turned down before: allow it in Settings › About & backup › App permissions."), color = c.sub, fontSize = 13.sp)
+    if (!loc && tick > 0) Text(L.t("If the Allow button does nothing, the permission was turned down before: allow it in Settings › About & backup › App permissions."), color = c.sub, fontSize = 13.sp)
+    // (off until it's switched on; left alone, the first report you make asks instead)
+    if (com.headunit.launcher.SharedReportSync.available) SetupPair({
+        SetupSwitch(L.t("Share my reports"), L.t("Your reports also show on other drivers' maps. Sends the type, place and direction only"), Icons.Rounded.Campaign,
+            prefs.s(PreferenceKeys.SHARED_SEND, "") == "yes", it) { engine.setShareReports(it) }
+    }, {
+        SetupSwitch(L.t("Show reports from other drivers"), L.t("Police, crashes, hazards and more, reported by other Horizon drivers near you and along your route"), Icons.Rounded.Groups,
+            prefs.b(PreferenceKeys.SHARED_SHOW, true), it) { prefs.put(PreferenceKeys.SHARED_SHOW, it) }
+    })
 }

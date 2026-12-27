@@ -906,6 +906,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nRouteNight.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPace.rows(code))
         for (code in m.keys) addOwn(m, code, I18nExit.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nSetup.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNoToll.rows(code))
         for (code in m.keys) addOwn(m, code, I18nShowLimits.rows(code))
         for (code in m.keys) addOwn(m, code, I18nClusterText.rows(code))
