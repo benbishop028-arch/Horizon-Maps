@@ -4854,7 +4854,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             for ((c, off) in rc) {
                 val ahead = off - max(curProg, if (glideOnRoute && glideRoute === route) gProg else 0.0)
                 if (ahead < -15.0 || ahead > warnAt || ahead >= bestD) continue
-                if (!camFacesUs(c, p.heading)) continue
+                if (!camFacesUs(c, p.heading, ahead, p.speed)) continue
                 if (zones.any { off >= it.start - 150.0 && off <= it.end + 150.0 }) continue
                 best = c; bestD = max(0.0, ahead); bestOff = off
             }
@@ -4868,7 +4868,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // to the side at 500 m, so cameras on other roads set off alerts). A little more room close in, where the camera
                 // is often beside the road
                 val side = d * kotlin.math.sin(Math.toRadians(diff))
-                if (diff < 80.0 && side < (if (d < 150.0) 40.0 else 30.0) && camFacesUs(c, p.heading)) { best = c; bestD = d }
+                if (diff < 80.0 && side < (if (d < 150.0) 40.0 else 30.0) && camFacesUs(c, p.heading, d, p.speed)) { best = c; bestD = d }
             }
         }
         // (with no route: less what you've driven since the position was measured)
@@ -6806,10 +6806,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             " (" + L.t("Off where they're banned") + ")", 9000)
     }
 
-    /** False when the camera is known to check only the other direction (or a road crossing yours), judged against [heading]. */
-    private fun camFacesUs(c: LL, heading: Double): Boolean {
-        val d = Overpass.camDir[Overpass.camKey(c)] ?: return true
-        return abs(angDiff(d, heading)) <= 75.0
+    /**
+     * Whether camera [c], [d] metres ahead, checks traffic going your way ([heading]). Which carriageway it stands by decides ([CamRoads]);
+     * on an ordinary road, which way it is mapped as pointing. While the roads by it are still being looked up it waits, unless it is close.
+     */
+    private fun camFacesUs(c: LL, heading: Double, d: Double, speed: Double): Boolean {
+        val roads = CamRoads.by(ctx, c)
+        if (roads == null && d > max(250.0, speed * 10.0)) return false
+        when (roads?.let { CamRoads.side(it, heading) }) { CamRoads.Side.YOURS -> return true; CamRoads.Side.OTHERS -> return false; else -> { } }
+        return Overpass.camDir[Overpass.camKey(c)]?.let { SpeedCams.checks(it, heading, detectedCountry) } ?: true
     }
 
     /** The cameras from the search around you (route or not). */
@@ -6965,11 +6970,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         val d = Math.hypot(ax + dx2 * t, ay + dy2 * t)
                         if (d < bestD) { bestD = d; off = offs[i] + (offs[i + 1] - offs[i]) * t; bi = i }
                     }
-                    // a camera that checks the other carriageway (it's known which way it points): not on your route
+                    // a camera that checks a side road, or stands on the other carriageway: not on your route
                     val cd = Overpass.camDir[Overpass.camKey(c)]
                     // Directionless camera records are ambiguous on divided roads: require a tighter route-line match.
                     if (cd == null && bestD > 17.0) off = -1.0
-                    if (off >= 0 && cd != null && bi >= 0 && bi + 1 < pts.size && abs(angDiff(cd, Geo.bearing(pts[bi], pts[bi + 1]))) > 75.0) off = -1.0
+                    if (off >= 0 && cd != null && bi >= 0 && bi + 1 < pts.size) { val w = SpeedCams.way(cd, Geo.bearing(pts[bi], pts[bi + 1])); if (w == 0 || w < 0 && bestD > SpeedCams.AGAINST) off = -1.0 }
                     // (the same camera mapped twice, on the road and beside it, is one camera: one alert)
                     if (off >= 0 && out.none { abs(it.second - off) < 40.0 && Geo.dist(it.first, c) < 60.0 }) out += c to off
                 }

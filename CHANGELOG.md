@@ -12,6 +12,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Tidier trees in tree-filled towns and parks: where thousands of trees are on the map a few metres apart, as in some cities, they are now spaced out like the rest so they no longer crowd the map, and none grows out of a building
 - Clearer pins for nearby places: the pins for fuel, food and other places have their number inside, and the one you pick turns green and grows
 
+### Fixed
+- Speed camera warnings that never came: cameras mapped as facing you were taken for ones checking the other direction and left out, which silenced most of those mapped with a direction in Germany, Czechia, Turkey, Russia and Brazil, and some in other countries. Which carriageway a camera stands by is now checked too, so ones on the other side of a motorway or dual carriageway stay quiet. In Germany, France and Switzerland warnings are still off until you switch off "Off where they're banned" in Settings › Alerts
+
 ## 1.0.1475 — 27 Dec 2026
 
 ### New

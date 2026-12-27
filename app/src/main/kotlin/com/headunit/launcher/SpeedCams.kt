@@ -85,6 +85,27 @@ object SpeedCams {
         return out
     }
 
+    /**
+     * How a camera mapped as pointing [dir] degrees lies to a road driven at [heading]: 1 along it, -1 against it, 0 across it (a side road's).
+     * Along or against says nothing about which traffic it checks: some mappers give the way the traffic goes, others the way the camera
+     * looks, and one that photographs the driver looks the other way. (On one-way roads, where it can only be one, most in Germany, Czechia,
+     * Turkey, Russia and Brazil point against the traffic, and a third of those in Britain: all of them were left out without a word.)
+     */
+    fun way(dir: Double, heading: Double): Int {
+        val off = Math.abs(((dir - heading) % 360.0 + 540.0) % 360.0 - 180.0)
+        return if (off <= 75.0) 1 else if (off >= 105.0) -1 else 0
+    }
+    // which way cameras are nearly always mapped (at least 5 in 6 of those on one-way roads, where it can only be one): towards the traffic
+    // they check, or the way it goes. Anywhere else it is a mixture
+    private val TOWARDS = setOf("DE", "CZ", "TR", "RU", "BR", "SE", "PL")
+    private val ALONG = setOf("ES", "IT")
+
+    /** Whether one mapped as pointing [dir] checks traffic going at [heading] in country [cc], where the roads by it can't say. */
+    fun checks(dir: Double, heading: Double, cc: String): Boolean = when (way(dir, heading)) { 1 -> cc !in TOWARDS; -1 -> cc !in ALONG; else -> false }
+
+    /** Metres from your road at most for one pointing against it: further off, it is more likely the other carriageway's. */
+    const val AGAINST = 12.0
+
     /** The cameras within [radius] metres of [p]; null until there is a list. */
     fun near(p: LL, radius: Double): List<LL>? {
         val y = radius / 111_320.0; val x = y / Math.cos(Math.toRadians(p.lat)).coerceAtLeast(0.2)

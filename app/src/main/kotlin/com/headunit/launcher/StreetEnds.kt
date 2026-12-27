@@ -71,6 +71,9 @@ internal object StreetEnds {
     @Volatile private var tiles: BuildingTiles? = null
     private fun tiles(ctx: Context) = tiles ?: synchronized(this) { tiles ?: BuildingTiles(ctx.applicationContext) { }.also { tiles = it } }
 
+    /** Every road within [reach] metres of [p], or null when the map there can't be had now. Fetches if it must: background threads only. */
+    fun parts(ctx: Context, p: LL, reach: Double): List<TileRoads.Part>? = TileRoads.around(tiles(ctx), p.lat, p.lon, reach)
+
     /** The streets round [p], or null when the map there can't be had now. Fetches if it must: background threads only. */
     fun around(ctx: Context, p: LL): TileRoads.Streets? = try { TileRoads.streets(tiles(ctx), p.lat, p.lon, FAR) } catch (e: Throwable) { null }
 }
