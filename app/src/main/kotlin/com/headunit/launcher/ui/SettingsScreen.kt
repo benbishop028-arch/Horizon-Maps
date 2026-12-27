@@ -1620,6 +1620,7 @@ private fun LayoutSection(prefs: Prefs, engine: NavEngine) {
             if (nameAt == "bottom") L.t("A steady pill at the bottom of the screen") else null) { prefs.put(PreferenceKeys.ROAD_NAME_AT, it) }
         if (nameAt == "arrow") SToggle(prefs, L.t("Road name when driving without a route"), "cruise", true)
         if (nameAt != "off" && (nameAt == "bottom" || prefs.b("cruise", true))) SToggle(prefs, L.t("Heading next to the road name"), PreferenceKeys.CRUISE_HEADING, true, L.t("\"Heading E\" after the road. Off shows just the road"))
+        if (nameAt != "off") SToggle(prefs, L.t("Town or district after the road name"), PreferenceKeys.ROAD_AREA, false, L.t("Shows where the street is, for streets that run through more than one town"))
         SToggle(prefs, L.t("Clock on the map"), PreferenceKeys.CLOCK_MAP, false, L.t("The time, with the speedometer. Handy when the head unit's status bar is covered"))
         SToggle(prefs, L.t("Lock typing while driving"), "drivelock", false, L.t("Voice search still works"))
         SToggle(prefs, L.t("Media controls"), PreferenceKeys.MEDIA_BAR, false, L.t("Back, play / pause and next at the bottom of the screen while music or radio plays on this device, from any app"))

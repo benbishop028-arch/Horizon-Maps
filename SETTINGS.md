@@ -241,6 +241,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 
 **While driving**
 - **Where the road name goes**: under the arrow, at the bottom or off. **Road name when driving without a route**, and **Heading next to the road name** ("Heading E").
+- **Town or district after the road name**: on a second line under the road, for streets that run through more than one town. Off to begin with. It needs no key; the first time you drive in an area it needs a signal.
 - **Clock on the map**: the time with the speedometer, handy when the status bar is covered.
 - **Lock typing while driving**: voice search still works.
 - **Media controls**: back, play / pause and next at the bottom of the screen while music plays, from any app.

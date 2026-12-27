@@ -474,7 +474,7 @@ fun DeadReckoningChip(modifier: Modifier = Modifier, estimating: Boolean = true)
 /** Driving with no route: the road you are on and which way you are heading. */
 @Composable
 fun CruisePill(engine: NavEngine, modifier: Modifier = Modifier, roadOnly: Boolean = false) {
-    val road = engine.roadNow
+    val road = engine.townNow.let { t -> engine.roadNow.let { if (it.isBlank() || t.isBlank()) it else "$it · $t" } }
     val dir = com.headunit.launcher.RouteExtras.compass(engine.fix?.heading ?: 0.0)
     // light in the day, dark at night, like the map's other cards
     val c = navVw(LocalVw.current)

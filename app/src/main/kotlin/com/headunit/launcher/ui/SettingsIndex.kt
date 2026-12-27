@@ -197,6 +197,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Map buttons within reach", "On an upright screen: at the bottom right, above the speed", "On an upright screen", 9),
     SettingRef("Where the road name goes", "Under the arrow, at the bottom or off", "While driving", 9),
     SettingRef("Road name when driving without a route", "", "While driving", 9),
+    SettingRef("Town or district after the road name", "Shows where the street is, for streets that run through more than one town", "While driving", 9),
     SettingRef("Heading next to the road name", "\"Heading E\" after the road. Off shows just the road", "While driving", 9),
     SettingRef("Clock on the map", "The time, with the speedometer. Handy when the head unit's status bar is covered", "While driving", 9),
     SettingRef("Lock typing while driving", "Voice search still works", "While driving", 9),

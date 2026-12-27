@@ -10323,9 +10323,31 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val mapRoad = if (System.currentTimeMillis() - limitRoadAt < 45_000L) limitRoad else ""
         val drawn = if (fix != null && (fix?.speed ?: 0.0) > 1.0) drawnRoadNow() else drawnRoad
         val n = Geo.shortRoad(drawn.ifBlank { if (route != null && !previewing && onRoad.isNotBlank()) onRoad else mapRoad })
-        val pill = n
+        // (the town on a line of its own under the road, so a long road name isn't cut short, desko1973 #513, #574)
+        val area = if (n.isNotBlank() && prefs.b(PreferenceKeys.ROAD_AREA, false)) { lookUpRoadArea(); roadArea } else ""
+        val town = if (n.contains(area, true)) "" else area
+        if (townNow != town) townNow = town
+        val pill = if (town.isBlank()) n else "$n\n$town"
         if (pill != roadShown) { roadShown = pill; map.setRoadName(pill) }
         if (roadNow != n) roadNow = n
+    }
+
+    /** The town or district you're in, for the road name at the bottom of the screen; "" when that is switched off or there is none. */
+    var townNow by mutableStateOf("")
+    private var roadArea = ""
+    private var roadAreaAt: LL? = null
+    private var roadAreaBusy = false
+    /** Looks up the town under the arrow in the background, once you've gone 50 m from the last lookup. A wrong one is never left up. */
+    private fun lookUpRoadArea() {
+        val at = fix?.pos ?: return
+        val last = roadAreaAt
+        if (roadAreaBusy || (last != null && Geo.dist(last, at) < 50.0)) return
+        roadAreaBusy = true
+        scope.launch {
+            val a = try { withContext(Dispatchers.IO) { Towns.at(ctx, at) } } catch (e: Exception) { null } finally { roadAreaBusy = false }
+            // (not known: asked again next time round, and the last town goes once it's 500 m behind)
+            if (a != null) { roadAreaAt = at; roadArea = a } else if (last == null || Geo.dist(last, at) > 500.0) roadArea = ""
+        }
     }
 
     private var laneKey: Pair<Double, LaneSec>? = null
