@@ -161,7 +161,20 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // (and while flying over the route, which plays in the preview: the phone's screen timeout switched it off part way, #560)
     // (kept on while walking or cycling too; read as a yes or no, so a new walking route doesn't redraw the whole app)
     val walking by remember { androidx.compose.runtime.derivedStateOf { engine.walk != null } }
-    val keepOn = prefs.b(PreferenceKeys.KEEPON, true) && (!onPhone || (engine.route != null && !engine.previewing) || engine.flyingOver || walking || prefs.b(PreferenceKeys.KEEPON_NOROUTE, false))
+    // (Android Auto has the map, and the phone only says so: its screen goes off as usual. It stayed lit for the whole drive, one of the
+    // biggest drains there is, with nothing on it to look at, #752. Opening the map on the phone keeps it on, as without a car)
+    var phoneMap by remember { mutableStateOf(false) }
+    val carHasTrip = com.headunit.launcher.RouteSync.carOn && !phoneMap
+    val following = engine.route != null && !engine.previewing
+    val keepOn = prefs.b(PreferenceKeys.KEEPON, true) && (!onPhone || (following && !carHasTrip) || engine.flyingOver || walking || prefs.b(PreferenceKeys.KEEPON_NOROUTE, false))
+    // On a phone following a route the screen is asked to refresh 60 times a second, the most the map ever moves: at 120 the phone
+    // did twice the work, all drive long, for the same picture (#752)
+    val calmScreen = onPhone && following
+    LaunchedEffect(calmScreen) {
+        val win = findActivity(hostCtx)?.window ?: return@LaunchedEffect
+        val lp = win.attributes; val want = if (calmScreen) 60f else 0f
+        if (lp.preferredRefreshRate != want) { lp.preferredRefreshRate = want; win.attributes = lp }
+    }
     // (dimmed in a tunnel too, day or night, when Settings › Screen says so: it changes twice a tunnel, not all the time)
     val dimTunnel = prefs.b(PreferenceKeys.DIMTUNNEL, false) && engine.inTunnel
     LaunchedEffect(bright, dimNight, dark, keepOn, dimTunnel) {
@@ -365,7 +378,6 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
 
             // while the car screen is connected the phone shows a brief trip screen instead of a second map (unless asked for)
             val carOn = com.headunit.launcher.RouteSync.carOn
-            var phoneMap by remember { mutableStateOf(false) }
             LaunchedEffect(carOn) { if (!carOn) phoneMap = false }
             // the phone's engine leaves speed limit, camera and traffic lookups to the car while the phone isn't showing its map
             val mapShown = !carOn || phoneMap || settings

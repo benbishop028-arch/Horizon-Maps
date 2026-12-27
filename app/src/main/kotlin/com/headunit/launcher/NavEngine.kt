@@ -5541,7 +5541,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Android Auto: another app fills the car's screen, so there's no map to move. Guidance, the voice and the trip carry on. */
     @Volatile var carMapGone = false
     /** Somebody can see the map. (Not [appVisible] alone: on the car's engine that also decides when a parked trip ends by itself.) */
-    private val seen: Boolean get() = appVisible && !carMapGone
+    // (nor on the phone while Android Auto has the map and the phone only says so: it worked out every frame of a map nobody saw, #752)
+    private val seen: Boolean get() = appVisible && !carMapGone && (isCar || showingMap)
     private var gLastNs = 0L
     private var gGuideAt = 0L
     private var gFullAt = 0L
