@@ -582,6 +582,7 @@ object MapLibreEngine {
                 }
                 greensAt = doubleArrayOf(lat, lon)
                 overlay.setGreens(greens, roads)
+                overlay.farGreens(lat, lon)
             } catch (e: Throwable) { lastStatus = "greens: ${e.javaClass.simpleName}" } finally { roadBusy.set(false) }
         }
     }

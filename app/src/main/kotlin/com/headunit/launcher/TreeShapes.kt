@@ -14,6 +14,49 @@ internal object TreeShapes {
      */
     val shapes: Triple<FloatArray, ShortArray, IntArray> by lazy { make() }
 
+    /**
+     * The same trees, for further off: a plain rounded crown (a cone for the firs) on a three-sided trunk, about a tenth of the work each.
+     * [fine]: with rounder crowns, for fast phones. As [shapes].
+     */
+    @Synchronized
+    fun light(fine: Boolean): Triple<FloatArray, ShortArray, IntArray> {
+        shapes   // (made first: the two share their working lists)
+        val f = if (fine) 2 else 1; val ranges = IntArray(2 * KINDS)
+        fun kind(k: Int, shape: () -> Unit) { val from = idx.size; shape(); ranges[2 * k] = from; ranges[2 * k + 1] = idx.size - from }
+        kind(0) { blob(0.0, 0.0, 5.3, 3.8, 3.7, f); limb(p(0.0, 0.0, 0.0), p(0.0, 0.0, 3.4), 0.38, 0.26, 3) }
+        kind(1) { blob(0.2, -0.1, 6.1, 3.5, 3.0, f); limb(p(0.0, 0.0, 0.0), p(0.1, 0.0, 4.6), 0.42, 0.34, 3) }
+        kind(2) { blob(0.0, 0.0, 6.7, 2.15, 2.8, f); limb(p(0.0, 0.0, 0.0), p(0.0, 0.0, 5.4), 0.27, 0.15, 3) }
+        kind(3) { limb(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.6), 0.24, 0.2, 3); cone(1.2, 2.1, 4.4, 0.0); cone(4.0, 1.4, 4.0, 0.5) }
+        kind(4) { blob(0.0, 0.0, 4.0, 1.1, 1.5, 1); limb(p(0.0, 0.0, 0.0), p(0.05, 0.0, 3.2), 0.13, 0.08, 3) }
+        return Triple(v.toFloatArray(), idx.toShortArray(), ranges).also { v.clear(); idx.clear() }
+    }
+
+    /** A plain crown, as [crown] without its clumps: rings of corners, a little uneven, as leaves are; [f]: 2 for a rounder one. */
+    private fun blob(x: Double, y: Double, z: Double, r: Double, h: Double, f: Int) {
+        val sides = if (f == 2) 10 else 7; val rings = if (f == 2) 3 else 2; val o = v.size / 9; val rnd = java.util.Random((r * 100 + z * 10).toLong())
+        fun one(a: Double, up: Double) {
+            // (the uneven bits: out in the light, in in the shade, as the full crowns' clumps are)
+            val u = rnd.nextDouble(); val k = 0.80 + 0.16 * u; val s = Math.sqrt(Math.max(0.0, 1 - up * up))
+            val c = (0.72 + 0.24 * u) * (0.72 + 0.28 * (up * 0.5 + 0.5)); val sun = 0.5 + 0.5 * up; val n = doubleArrayOf(s * Math.cos(a), s * Math.sin(a), up)
+            put(doubleArrayOf(x + n[0] * r * k * 1.03, y + n[1] * r * k * 1.03, z + up * h * k * (if (up < 0) 0.86 else 1.04)), n, (0.50 + 0.08 * sun) * c, 0.80 * c, (0.44 - 0.02 * sun) * c)
+        }
+        for (q in 0 until rings) { val up = if (rings == 2) (if (q == 0) -0.42 else 0.42) else doubleArrayOf(-0.55, 0.12, 0.68)[q]; for (i in 0 until sides) one(2 * Math.PI * (i + 0.5 * (q % 2)) / sides, up) }
+        one(0.0, -1.0); one(0.0, 1.0); val low = o + rings * sides
+        for (i in 0 until sides) {
+            val n = (i + 1) % sides
+            for (q in intArrayOf(o + i, o + n, low, o + (rings - 1) * sides + i, o + (rings - 1) * sides + n, low + 1)) idx.add(q.toShort())
+            for (q in 0 until rings - 1) { val a = o + q * sides; val b = a + sides; for (w in if (q % 2 == 0) intArrayOf(a + i, a + n, b + i, a + n, b + n, b + i) else intArrayOf(a + i, a + n, b + n, a + i, b + n, b + i)) idx.add(w.toShort()) }
+        }
+    }
+
+    /** A plain cone for the distant firs. */
+    private fun cone(z: Double, r: Double, h: Double, turn: Double) {
+        val s = 6; val o = v.size / 9
+        for (i in 0 until s) { val t = 2 * Math.PI * i / s + turn; put(p(Math.cos(t) * r, Math.sin(t) * r, z), p(Math.cos(t), Math.sin(t), 0.6), 0.29, 0.49, 0.36) }
+        put(p(0.0, 0.0, z + h), p(0.0, 0.0, 1.0), 0.33, 0.54, 0.40)
+        for (i in 0 until s) for (q in intArrayOf(o + i, o + (i + 1) % s, o + s)) idx.add(q.toShort())
+    }
+
     private val v = ArrayList<Float>(); private val idx = ArrayList<Short>()
 
     /** A ball of 20 [f] squared triangles: its points (on a ball of 1) and its faces. */

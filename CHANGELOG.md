@@ -23,6 +23,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Easier to read on Android Auto: bigger speed, arrival time, distance and alerts on the car screen, and small writing is larger; the cards stay the same size (thanks to CroniX-Business, #758)
 - Clearer footpaths: footpaths and cycle paths are thin solid lines instead of dashes, and squares are filled in (thanks to CroniX-Business, #756)
 - Choosing a route on Android Auto: the routes are now in a card at the top left, one under another as in the app, so the map beside it shows the whole route
+- 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up
 
 ### Fixed
 - Setup: the card now sits above the keyboard while you type, so a tall keyboard no longer covers the box when you add Home, Work or your API key

@@ -38,6 +38,26 @@ internal object TileRoads {
         return if (all) out else null
     }
 
+    private val BIG = setOf("motorway", "trunk", "primary", "secondary")
+    // (as [kept], for the larger tiles: only the woods, the parks and the big roads through them)
+    private val keptWide = object : LinkedHashMap<String, Part>(16, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Part>?) = size > 16 }
+
+    /**
+     * The woods, parks and big roads within [reachM] metres, for the distant trees, from the larger tiles the distant buildings are made from;
+     * and whether every tile was there. Background threads only.
+     */
+    fun wide(tiles: BuildingTiles, lat: Double, lon: Double, reachM: Double): Pair<List<Part>, Boolean> {
+        val d = reachM / (40075016.686 * Math.max(0.05, Math.cos(Math.toRadians(lat))) / (1 shl tiles.Z))
+        val fx = tileX(lon, tiles.Z); val fy = tileY(lat, tiles.Z)
+        val out = ArrayList<Part>(); var all = true
+        for (x in Math.floor(fx - d).toInt()..Math.floor(fx + d).toInt()) for (y in Math.floor(fy - d).toInt()..Math.floor(fy + d).toInt()) {
+            val k = "$x/$y"
+            val p = keptWide[k] ?: tiles.bytes(x, y)?.let { b -> read(b, x, y, tiles.Z).let { p -> Part(p.lines.filter { it.cls in BIG && !it.tunnel }, p.areas) }.also { keptWide[k] = it } }
+            if (p == null) all = false else out += p
+        }
+        return out to all
+    }
+
     /** [named]: the streets by name. [roads]: every road cars use, named or not (longitude, latitude pairs). */
     class Streets(val named: List<StreetEnds.Street>, val roads: List<DoubleArray>)
     private val keptStreets = object : LinkedHashMap<String, Streets>(8, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Streets>?) = size > 4 }

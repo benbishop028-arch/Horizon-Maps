@@ -54,6 +54,13 @@ object OsmScenery {
         return out
     }
 
+    /** The squares covering the box that are in memory, and no more: nothing is fetched. */
+    fun stored(south: Double, west: Double, north: Double, east: Double): List<Area> {
+        val out = ArrayList<Area>()
+        for (i in Math.floor(south / T).toInt()..Math.floor(north / T).toInt()) for (j in Math.floor(west / T).toInt()..Math.floor(east / T).toInt()) mem.get(key(i, j))?.let { out += it }
+        return out
+    }
+
     private fun fetch(ctx: Context, i: Int, j: Int, ready: () -> Unit) {
         val k = key(i, j)
         var startWorker = false
