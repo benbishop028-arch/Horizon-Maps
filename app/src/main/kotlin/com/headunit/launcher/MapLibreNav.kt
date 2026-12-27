@@ -262,8 +262,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         byCode = true
         try {
             map.cancelTransitions()
-            map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom)
-                .bearing(bearing).tilt(Math.min(tilt, tiltCap(zoom))).padding(padL, padT, padR, padB).build()))
+            // (made directly, not by MapLibre's builder: that cuts any tilt down to 60, so the 80 of the tilt settings never came, #759)
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(MapCamera.at(LatLng(lat, lon), zoom, Math.min(tilt, tiltCap(zoom)), bearing, doubleArrayOf(padL, padT, padR, padB))))
         } catch (e: Throwable) { } finally { byCode = false }
     }
 
@@ -326,10 +326,10 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             if (lat != null && lon != null) b.target(LatLng(lat, lon))
             if (zoom != null) b.zoom(zoom)
             if (bearing != null) b.bearing(bearing)
-            if (tilt != null) b.tilt(tilt)
             if (pad != null && pad.size >= 4) b.padding(pad[0], pad[1], pad[2], pad[3])
+            // (the tilt put in directly: the builder cuts it down to 60, see camera())
             val cp = b.build()
-            val u = CameraUpdateFactory.newCameraPosition(if (cp.tilt > tiltCap(cp.zoom)) CameraPosition.Builder(cp).tilt(tiltCap(cp.zoom)).build() else cp)
+            val u = CameraUpdateFactory.newCameraPosition(MapCamera.at(cp.target, cp.zoom, Math.min(tilt ?: map.cameraPosition.tilt, tiltCap(cp.zoom)), cp.bearing, cp.padding))
             if (ms <= 0L) {
                 map.cancelTransitions()
                 map.moveCamera(u)

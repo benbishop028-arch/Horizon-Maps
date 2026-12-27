@@ -15,7 +15,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto trip card: Search and any other extra buttons stay on the same line as End, a little smaller when space is tight, so the card no longer grows a mostly empty extra line
 - One-way arrows on access roads: narrow one-way roads, such as access roads and car park lanes, now have small arrows too when you zoom in close (thanks to desko1973, #747)
 - House numbers on a tilted map: zoom right in with no route on, and the houses near the middle of the map now show their numbers with the map tilted too (thanks to desko1973, #747)
-- Tilt up to 80°: Settings › Zoom & tilt lets you tilt the map further, enough to see the sky (it stopped at 65°). Auto stays as it was
+- Tilt up to 80°: Settings › Zoom & tilt lets you tilt the map further, enough to see the sky (it stopped at 60°), on Android Auto too (thanks to CroniX-Business, #759). Auto stays as it was
 - Easier to read on big screens: on large head units that came out tiny, such as 1920 x 1080 and 1920 x 720 ones, text, cards and buttons are now sized up automatically (turn it off in Settings > Screen & theme)
 - Clearer driver's display: your arrow is much bigger, looks like the one you picked (or your car) and has its own size setting, and the lanes to use now show on its card.
 
