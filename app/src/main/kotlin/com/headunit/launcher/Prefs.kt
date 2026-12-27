@@ -311,6 +311,8 @@ internal object PreferenceKeys {
     const val POLICE_WARN = "policewarn"
     const val POLICEREP = "policerep"
     const val PREDICT = "predict"
+    const val CALENDAR_NEXT = "calnext"
+    const val FIND_CONTACTS = "findcontacts"
     const val QUICKLIST = "quicklist"
     /** Turn card colour: green (usual), black, grey, navy, purple. */
     const val TURN_CARD_COLOUR = "turncardcolour"

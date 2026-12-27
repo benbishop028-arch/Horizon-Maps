@@ -10,7 +10,9 @@ class LabeledPlace(val label: String, val place: Place, val group: String = "", 
 /** Saved places (home, work, your own labelled places, favourites, recents), stored as JSON in [Prefs]. */
 class PlaceStore(private val prefs: Prefs) {
     private fun enc(p: Place) = JSONObject().put("n", p.name).put("s", p.sub).put("la", p.pos.lat).put("lo", p.pos.lon)
-    private fun dec(o: JSONObject) = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
+        // (that it's a contact is kept, so their name is never looked up online)
+        .also { if (ContactPlaces.isContact(p)) it.put("w", p.web) }
+    private fun dec(o: JSONObject) = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")), o.optString("w").takeIf { it.startsWith(ContactPlaces.MARK) }.orEmpty())
 
     private fun readOne(key: String): Place? {
         val s = prefs.s(key, "")

@@ -1,5 +1,8 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -1054,6 +1057,21 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(L.t("Use where I am now"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (subLine.isNotBlank()) Text(subLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    // (the Play version: one contact's address, picked from the device's own list, which needs no permission)
+                    if (!com.headunit.launcher.ContactPlaces.offered) {
+                        val dialogScope = rememberCoroutineScope()
+                        val pickContact = rememberContactAddressPicker { who, address ->
+                            if (address.isNotBlank()) dialogScope.launch {
+                                val spot = try { engine.addressSpot(address) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                                if (spot == null) { q = address; engine.toast(L.t("Couldn't find that address on the map"), 4000) }
+                                else { picked = Place(who.ifBlank { spot.name }, address, spot.pos, com.headunit.launcher.ContactPlaces.MARK + spot.name, spot.onStreet); if (slot == null && label.isBlank()) label = who.take(24) }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { pickContact() }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PlaceBadge(Icons.Rounded.Person, c.accent, 36.dp, 20.dp, 0.25f)
+                            Text(L.t("Choose from contacts"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
                         }
                     }
                     Text(L.t("or"), color = c.sub, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))

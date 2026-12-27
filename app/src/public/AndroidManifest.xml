@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The GitHub edition -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Finding a contact's address by name in the search (Settings › Places & trips, off until switched on). Not in the Play edition:
+         Google Play wants its contact picker used instead, which needs no permission -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+</manifest>

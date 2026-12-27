@@ -2,6 +2,8 @@ package com.headunit.launcher.car
 
 import com.headunit.launcher.ui.drawManeuver
 import androidx.compose.ui.graphics.asImageBitmap
+import com.headunit.launcher.AddressSpots
+import com.headunit.launcher.ContactPlaces
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.carSpeedSpot
 import com.headunit.launcher.mapWeather
@@ -1509,9 +1511,10 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             // what's in the search box hasn't been searched for (see [ask]): searched now
             if (e != null && query.length >= 3 && query != asked && !typedPending) ask(query)
             if (autoGo) {
-                if (e != null && r !== before && r.isNotEmpty()) {
+                // (someone in your contacts only when it's their whole name: "London" isn't Jack London's house)
+                val p = r.firstOrNull { !ContactPlaces.isContact(it) || AddressSpots.words(it.name) == AddressSpots.words(asked) }
+                if (e != null && r !== before && p != null) {
                     autoGo = false
-                    val p = r.first()
                     val asking = mode == "ask" && e.driving()
                     go(e, p)
                     if (!asking) try { androidx.car.app.CarToast.makeText(carContext, L.t("Going to {0}", p.name), androidx.car.app.CarToast.LENGTH_LONG).show() } catch (x: Exception) { }

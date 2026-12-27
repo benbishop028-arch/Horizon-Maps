@@ -331,6 +331,10 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 
 **Under the search bar**
 - **Suggest where you're going**: guesses your destination, with the live journey time, including home and work at your usual times.
+
+**Contacts and calendar** (names and appointments stay on the device; only the address is looked up)
+- **Find contacts in search** (GitHub version): type a name to go to their saved address. Off until you switch it on. In the Google Play version, use Choose from contacts in Add a place instead.
+- **Show my next appointment**: from 3 hours before, an appointment with an address shows with when to leave. Off until you switch it on.
 - **Search as a button**: with no route, a round search button in the corner instead of the search bar, so the arrow sits in the middle.
 - **Home button**, **Work button**, **Your places next to Home and Work** (the starred ones), **Recent places under the search bar**.
 - **Shortcuts under the search bar**: buttons for fuel, charging, groceries, food, coffee, parking, toilets, services, your places and your tracks.

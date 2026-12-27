@@ -2859,6 +2859,46 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return tt.ifEmpty { findPlaces(w).filter { Geo.dist(c, it.pos) <= CHAIN_RADIUS }.map { Nearby(it, Geo.dist(origin, it.pos), "") } }
     }
 
+    /** [people] first, then what else was found (without the same person again from your recent places). */
+    private fun withPeople(people: List<Place>, rest: List<Place>): List<Place> =
+        if (people.isEmpty()) rest else people + rest.filter { x -> people.none { it.name.equals(x.name, true) && Geo.dist(it.pos, x.pos) < 60 } }
+
+    /** No contact by that name either, once they've all been looked at. */
+    private suspend fun nobody(job: Job?, people: () -> List<Place>): Boolean { kotlinx.coroutines.withTimeoutOrNull(5000L) { job?.join() }; return people().isEmpty() }
+
+    /** The contacts called [q] whose address can be found, given to [show] as each one is. */
+    private suspend fun contactPlaces(q: String, near: LL?, show: (List<Place>) -> Unit) {
+        val hits = withContext(Dispatchers.IO) { ContactPlaces.match(ContactPlaces.all(ctx), q) }
+        val out = ArrayList<Place>()
+        // (addresses already found are there at once; a new one is asked for from three letters on, once typing has paused)
+        for (e in hits) withContext(Dispatchers.IO) { AddressSpots.get(ctx, e.address) }?.let { out += ContactPlaces.place(e, it) }
+        if (out.isNotEmpty()) show(out.toList())
+        if (out.size == hits.size || q.trim().length < 3) return
+        for (e in hits) if (out.none { it.name == e.name && it.sub.endsWith(e.address) }) {
+            val spot = addressSpot(e.address, near) ?: continue
+            out += ContactPlaces.place(e, spot)
+            show(hits.mapNotNull { h -> out.firstOrNull { it.name == h.name && it.sub.endsWith(h.address) } })
+        }
+    }
+
+    /** Where [address] is (from a contact or your calendar): looked up once, then kept on the device. Null when it can't be found for sure. */
+    suspend fun addressSpot(address: String, near: LL? = fix?.pos): Place? = withContext(Dispatchers.IO) {
+        AddressSpots.get(ctx, address)?.let { return@withContext it }
+        if (!AddressSpots.known(address)) return@withContext null
+        val net = online()
+        var failed = false
+        // (as it's written; then without its first part, which is often the name of the building or the surgery)
+        for (a in listOf(address, address.substringAfter(',', "").trim()).filter { it.length >= 4 }) {
+            // (no key: what's on the device first, as the free search asks to be used sparingly)
+            suspend fun own() = offlineMatches(a, near).filter { !it.web.startsWith("gpx:") && !ContactPlaces.isContact(it) }.map { it.copy(sub = it.sub.replace(L.t(" · offline"), "")) }.firstOrNull { AddressSpots.fits(a, it) }
+            val p = (if (osmOnly || !net) own() else null)
+                ?: (if (!net) null else try { netGeocode("", a, near).firstOrNull { AddressSpots.fits(a, it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed = true; null })
+            if (p != null) { AddressSpots.put(ctx, address, p); return@withContext p }
+        }
+        if (net && !failed) AddressSpots.notFound(address)
+        null
+    }
+
     fun search(text: String, typed: Boolean = false) {
         val q = PlaceWords.withoutNear(text) ?: text
         val gen = ++searchGen
@@ -2867,25 +2907,31 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (q.length < 2) { results = emptyList(); return }
         val near = fix?.pos ?: map.center()
         searchJob = scope.launch {
+            // the people of that name in your contacts (Settings › Contacts and calendar), above whatever else is found
+            var people = emptyList<Place>(); var rest = emptyList<Place>()
+            fun show(l: List<Place>) { rest = l; results = withPeople(people, l) }
+            val peopleJob = if (pendingSave == null && ContactPlaces.on(ctx, prefs)) launch {
+                contactPlaces(q, near) { people = it; results = withPeople(it, rest) }
+            } else null
             // with signal it always searches online (TomTom, Mapbox, or OpenStreetMap with neither); with none, the downloaded names
             if (!online()) {
                 val local = offlineMatches(q, near)
-                results = local
-                if (local.isEmpty()) toast(L.t(if (OfflinePlaces.installed(ctx) || OfflineRouter.hasPlaces(ctx) || OfflineRouter.hasAddresses(ctx) || OfflineSearchDb.hasFiles(OfflineRouter.dir(ctx))) "No signal, and nothing saved or downloaded matches" else "No signal. Download the offline pack or place names in Settings > Offline maps to search with no signal"), 4500)
+                show(local)
+                if (local.isEmpty() && nobody(peopleJob) { people }) toast(L.t(if (OfflinePlaces.installed(ctx) || OfflineRouter.hasPlaces(ctx) || OfflineRouter.hasAddresses(ctx) || OfflineSearchDb.hasFiles(OfflineRouter.dir(ctx))) "No signal, and nothing saved or downloaded matches" else "No signal. Download the offline pack or place names in Settings > Offline maps to search with no signal"), 4500)
                 if (NetHealth.clockLooksWrong()) toast(L.t("The head unit's date and time look wrong. Set them right in its settings: until then, maps, search and routes can't connect even with signal."), 8000)
                 else toast(L.t("No signal: showing saved places and offline towns"), 3000)
                 return@launch
             }
             if (osmOnly) {
-                val local = matchesFetching(q, near) { results = rankResults(q, near, emptyList(), it) }
-                if (local.size >= (if (typed) 3 else 5)) { results = postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local)); return@launch }
-                if (local.isNotEmpty()) results = rankResults(q, near, emptyList(), local)
+                val local = matchesFetching(q, near) { show(rankResults(q, near, emptyList(), it)) }
+                if (local.size >= (if (typed) 3 else 5)) { show(postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local))); return@launch }
+                if (local.isNotEmpty()) show(rankResults(q, near, emptyList(), local))
                 val pcJob = postcodeJob(q)
                 val net = widenSearch(try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, typed, gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }, q, near, typed, gen)
                 val merged = postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))
-                results = merged
+                show(merged)
                 prefetchStreets(merged)
-                if (merged.isEmpty() && !typed) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
+                if (merged.isEmpty() && !typed && nobody(peopleJob) { people }) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
                 return@launch
             }
             // the online search and the saved / downloaded places run at the same time, and their results are merged
@@ -2894,20 +2940,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val first = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, typed, gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             // (the first answer is shown at once when the search is about to be asked again everywhere: that second round used to
             // hold the whole list back, on a voice search in Taiwan it took over five seconds, #584)
-            if (first != null && first.isNotEmpty() && widenWanted(first, q, typed)) results = rankResults(q, near, first, emptyList())
+            if (first != null && first.isNotEmpty() && widenWanted(first, q, typed)) show(rankResults(q, near, first, emptyList()))
             val net = widenSearch(first, q, near, typed, gen)
             // the online results are shown straight away if the downloaded lists are still being searched; those are merged in after
             var local = kotlinx.coroutines.withTimeoutOrNull(500L) { localJob.await() }
             if (local == null) {
                 val first = rankResults(q, near, net ?: emptyList(), emptyList())
-                if (first.isNotEmpty()) results = first
+                if (first.isNotEmpty()) show(first)
                 local = localJob.await()
             }
             val merged = postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))
-            results = merged
+            show(merged)
             prefetchStreets(merged)
-            if (merged.isEmpty()) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
-            else if (net == null) toast(L.t("Weak signal: showing saved places and offline towns"), 3500)
+            if (merged.isEmpty() && nobody(peopleJob) { people }) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
+            else if (net == null && merged.isNotEmpty()) toast(L.t("Weak signal: showing saved places and offline towns"), 3500)
         }
     }
 
@@ -3022,7 +3068,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** How many of the current search results are branches of the same thing near you (2 or more shows "See all locations"). */
     fun chainCount(q: String): Int {
         val near = fix?.pos ?: map.center() ?: return 0
-        return results.count { chainHit(it, q) && Geo.dist(near, it.pos) <= CHAIN_RADIUS }
+        return results.count { !ContactPlaces.isContact(it) && chainHit(it, q) && Geo.dist(near, it.pos) <= CHAIN_RADIUS }
     }
 
     /** "See all locations" for [q]: looks every branch up near you (or round the map's middle for "Search this area"). */
@@ -3653,7 +3699,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** The street [p] is on, from its address ("28 Acacia Avenue"), or null when it isn't an address. */
-    private fun streetName(p: Place): String? = Overpass.streetOf(p.name) ?: Overpass.streetOf(p.name.substringBefore(','))
+    private fun streetName(p: Place): String? = (if (ContactPlaces.isContact(p)) p.web.removePrefix(ContactPlaces.MARK) else p.name).let { Overpass.streetOf(it) ?: Overpass.streetOf(it.substringBefore(',')) }
 
     /** Where a route to [to] should end: for a house address, the nearest point on the street it's on (see [StreetEnds]). */
     private fun streetTarget(to: Place): LL {
@@ -3699,7 +3745,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     private fun prefetchStreets(list: List<Place>) {
         streetPrefetch?.cancel()
-        val todo = list.filter { it.addressKey.isNotEmpty() && !it.web.startsWith("gpx:") && !streetFound.containsKey(streetKey(it)) }.take(2)
+        val todo = list.filter { (it.addressKey.isNotEmpty() || ContactPlaces.isContact(it) && streetName(it) != null) && !it.web.startsWith("gpx:") && !streetFound.containsKey(streetKey(it)) }.take(2)
         if (todo.isEmpty()) return
         streetPrefetch = scope.launch(Dispatchers.IO) {
             delay(700)
@@ -7420,7 +7466,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val dropped = place.name == "Dropped pin" || place.name == L.t("Dropped pin") ||
                 (kind.isNotEmpty() && place.name in listOf(L.t("Fuel"), L.t("Charger"), L.t("Car park")))
             val limJob = async(Dispatchers.IO) { try { Overpass.speedLimit(p) } catch (e: Exception) { null } }
-            val detJob = async(Dispatchers.IO) { try { if (online()) PlaceInfo.lookup(p, if (dropped) "" else place.name) else null } catch (e: Exception) { null } }
+            val detJob = async(Dispatchers.IO) { try { if (online() && !ContactPlaces.isContact(place)) PlaceInfo.lookup(p, if (dropped) "" else place.name) else null } catch (e: Exception) { null } }
             val etaJob = async(Dispatchers.IO) { try { previewEta(p) } catch (e: Exception) { -1.0 } }
             val lim = limJob.await()
             fun card(det: PlaceDetails?, eta: Double, price: String) = HereCard(
@@ -8663,12 +8709,42 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * morning and home later on), with the live journey time. Checked at most every 5 minutes, and only while idle.
      */
     fun refreshPrediction(force: Boolean = false) {
-        if (!prefs.b(PreferenceKeys.PREDICT, true)) { prediction = null; return }
+        val guess = prefs.b(PreferenceKeys.PREDICT, true); val calendar = prefs.b(PreferenceKeys.CALENDAR_NEXT, false) && CalendarNext.on(ctx, prefs)
+        if (!guess && !calendar) { prediction = null; return }
         if (route != null || previewing) return
         val now = System.currentTimeMillis()
         if (!force && now - predictionAt < (if (frugal) 900_000L else 300_000L)) return
         val here = fix?.pos ?: return
         predictionAt = now
+        if (!calendar) { suggestNow(here, now); return }
+        scope.launch {
+            val next = try { nextAppointment(here, now) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+            if (route != null) return@launch
+            if (next != null) prediction = next else if (guess) suggestNow(here, now) else prediction = null
+        }
+    }
+
+    /** The next appointment with an address you're not already at, with when to leave. */
+    private suspend fun nextAppointment(here: LL, now: Long): Prediction? {
+        for (e in withContext(Dispatchers.IO) { CalendarNext.upcoming(ctx, now) }.take(3)) {
+            val p = addressSpot(e.where, here) ?: continue
+            val far = Geo.dist(here, p.pos)
+            // (further than anyone drives in three hours: the wrong place of that name)
+            if (far < 300.0 || far > 400_000.0) continue
+            val r = liveRoute(here, p.pos)
+            val mins = r?.let { Math.round(it.time / 60.0).toInt() } ?: -1
+            // (the address as the place's name, not the appointment's title, which stays between you and your calendar)
+            return Prediction(p, e.title.ifBlank { p.name }, mins, r?.let { Math.round(it.delay / 60.0).toInt() } ?: 0, "", e.begin, CalendarNext.leaveBy(e.begin, mins))
+        }
+        return null
+    }
+
+    /** The quickest way there now, online only: offline routing loads large files into memory, too heavy for a suggestion in the background. */
+    private suspend fun liveRoute(from: LL, to: LL): Route? = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+        withContext(Dispatchers.IO) { try { if (hasOnline && online()) netRoutes(from, to, false, 0L, emptyList(), -1.0, true).firstOrNull() else null } catch (e: Exception) { null } }
+    }
+
+    private fun suggestNow(here: LL, now: Long) {
         val cal = java.util.Calendar.getInstance()
         val hm = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
         val dow = cal.get(java.util.Calendar.DAY_OF_WEEK)
@@ -8685,20 +8761,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             else -> pl.name
         }
         scope.launch {
-            var live = false
-            val r = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
-                withContext(Dispatchers.IO) {
-                    try {
-                        if (hasOnline && online()) { live = true; netRoutes(here, pl.pos, false, 0L, emptyList(), -1.0, true).firstOrNull() }
-                        // (no offline routing for this: it loads large files into memory, too heavy for a suggestion in the background)
-                        else null
-                    } catch (e: Exception) { null }
-                }
-            }
+            val r = liveRoute(here, pl.pos)
             if (route != null) return@launch
             val mins = r?.let { Math.round(it.time / 60.0).toInt() } ?: -1
-            val dmin = if (live && r != null) Math.round(r.delay / 60.0).toInt() else 0
-            val note = when { r == null || !live -> ""; dmin >= 10 -> "heavy traffic"; dmin >= 3 -> "some traffic"; else -> "light traffic" }
+            val dmin = if (r != null) Math.round(r.delay / 60.0).toInt() else 0
+            val note = when { r == null -> ""; dmin >= 10 -> "heavy traffic"; dmin >= 3 -> "some traffic"; else -> "light traffic" }
             prediction = Prediction(pl, title, mins, dmin, note)
         }
     }

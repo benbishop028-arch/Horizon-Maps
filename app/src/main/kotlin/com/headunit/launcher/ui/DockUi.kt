@@ -545,6 +545,10 @@ private fun DockUpdate(engine: NavEngine, folded: Boolean, modifier: Modifier) {
     AnimatedVisibility(folded && engine.appUpdate != null && !engine.cruising, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
         Box(modifier) { DockInside { AppUpdateCard(engine) } }
     }
+    // (your next appointment too: looked for here as well, as the recent places aren't there to do it)
+    if (folded && engine.prefs.b(PreferenceKeys.CALENDAR_NEXT, false)) LaunchedEffect(engine.fix != null) { while (true) { engine.refreshPrediction(); kotlinx.coroutines.delay(60_000) } }
+    val next = engine.prediction?.takeIf { it.begin > 0L }
+    if (folded && next != null && !engine.cruising) Box(modifier) { EventCard(engine, next) }
 }
 
 /** Notices (a planned trip, the parked car, updates...) and the recent places, under the search bar. */

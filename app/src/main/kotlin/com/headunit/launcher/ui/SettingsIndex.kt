@@ -13,7 +13,7 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
 private val githubHidden = setOf("Song and artwork")
 
 /** Not in the Google Play edition (no updater, no PayPal, no Android Auto workarounds). */
-private val playHidden = setOf("Traffic from", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
+private val playHidden = setOf("Find contacts in search", "Traffic from", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
 
 private val allSettingsIndex = listOf(
     SettingRef("Language", "Spoken directions in English, Dutch, German, French or Spanish (taal, Sprache, langue, idioma)", "Language", 18),
@@ -276,6 +276,8 @@ private val allSettingsIndex = listOf(
     SettingRef("Move every favourite to Your places", "In a Favourites group there, so they leave the row next to Home and Work", "Favourites", 10),
     SettingRef("Sort favourites", "", "Favourites", 10),
     SettingRef("Suggest where you're going", "With the live journey time, including home and work at your usual times", "Under the search bar", 10),
+    SettingRef("Find contacts in search", "Type a name to go to their saved address, people, address book", "Contacts and calendar", 10),
+    SettingRef("Show my next appointment", "When to leave for it, from your calendar, events, diary", "Contacts and calendar", 10),
     SettingRef("Search as a button", "With no route, a round search button in the corner instead of the search bar and its buttons, so the arrow sits in the middle. Tap it to search", "Under the search bar", 10),
     SettingRef("Your places next to Home and Work", "Only the starred ones show there", "Under the search bar", 10),
     SettingRef("Recent places under the search bar", "Your saved places are in the row of tiles under the search bar, which ends with Add a place", "Under the search bar", 10),

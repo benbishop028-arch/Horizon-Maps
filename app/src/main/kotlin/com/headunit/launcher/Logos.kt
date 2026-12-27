@@ -63,6 +63,8 @@ object Logos {
 
     /** The website to take a place's logo from: its own, or a known chain's (by the start of its name). Null when there's none. */
     fun domainFor(p: Place): String? {
+        // (a person called Shell or Boots isn't the shop)
+        if (ContactPlaces.isContact(p)) return null
         host(p.web)?.let { return it }
         val n = norm(p.name)
         if (n.isEmpty()) return null

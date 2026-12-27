@@ -18,6 +18,8 @@
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <!-- Android Auto: voice search from the app's own microphone button (asked for the first time it's used) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- the next appointment's address as a suggested destination (off until switched on in Settings) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
     <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
