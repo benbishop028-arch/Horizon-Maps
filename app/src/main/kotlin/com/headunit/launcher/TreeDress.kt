@@ -114,32 +114,39 @@ internal object TreeDress {
             for (q in doubleArrayOf(p[0] + n[0] * 0.3, p[1] + n[1] * 0.3, p[2] + n[2] * 0.3, e[0], e[1], e[2], c[0], c[1], c[2])) v.add(q.toFloat())
         tri(o, o + 1, o + 2); tri(o, o + 2, o + 3)
     }
-    /** What the trees further off wear, which is every one of them: a few dozen triangles each instead of hundreds. As [shapes], without [ITEM]. */
+    /**
+     * What the trees further off wear: a few dozen triangles each instead of hundreds, and of those only the first few on every tree as far
+     * as trees go. For each kind of tree: where its triangles start, how many corners they have, and how many of those are the first few.
+     */
     @Synchronized
     fun far(season: Int): Triple<FloatArray, ShortArray, IntArray> {
-        v.clear(); idx.clear(); val rg = IntArray(2 * TreeShapes.KINDS)
+        v.clear(); idx.clear(); val rg = IntArray(3 * TreeShapes.KINDS); var core = 0
         fun glow(r: Double, c: Int, k: Double) {
             val m = put(0.0, 0.0, 0.05, 0.0, 0.0, 1.0, DoubleArray(3) { 2 * G + (c shr (16 - 8 * it) and 255) / 255.0 * k }); val o = v.size / 9; val e = doubleArrayOf(2 * G, 2 * G, 2 * G)
-            for (i in 0 until 9) put(Math.cos(i * Math.PI / 4.5) * r, Math.sin(i * Math.PI / 4.5) * r, 0.05, 0.0, 0.0, 1.0, e)
-            for (i in 0 until 9) tri(m, o + i, o + (i + 1) % 9)
+            for (i in 0 until 6) put(Math.cos(i * Math.PI / 3) * r, Math.sin(i * Math.PI / 3) * r, 0.05, 0.0, 0.0, 1.0, e)
+            for (i in 0 until 6) tri(m, o + i, o + (i + 1) % 6)
         }
         for (k in 0 until TreeShapes.KINDS) {
             val from = idx.size; val small = k == 4; val d = if (small) 0.75 else 1.0; val out = if (k == 3) 2.5 else 1.7 * d
             when (season) {
                 Season.CHRISTMAS -> {
                     val c = intArrayOf(0xFFD88A, 0xFF4A3D, 0xFFD88A, 0x53E07A, 0xFFD88A, 0x5AA8FF)
-                    for ((i, p) in spots(k, if (small) 8 else 13, if (k == 2) 4.0 else 3.5).withIndex()) dot(p.first, p.second, 0.22, rgb(c[i % 6], true))
+                    val l = spots(k, if (small) 8 else 13, if (k == 2) 4.0 else 3.5).withIndex().toList(); val first = intArrayOf(0, 3, 5, 7, 10)
+                    fun light(q: IndexedValue<Pair<DoubleArray, DoubleArray>>) = dot(q.value.first, q.value.second, 0.22, rgb(c[q.index % 6], true))
                     if (k == 3) for (a in 0..1) dot(doubleArrayOf(0.0, 0.0, 8.35), doubleArrayOf(a.toDouble(), 1.0 - a, 0.0), 0.42, rgb(0xFFE27A, true))
-                    glow(5.5 * d, 0xFFC878, 0.42)
+                    l.filter { it.index in first }.forEach { light(it) }; glow(5.5 * d, 0xFFC878, 0.42); core = idx.size - from
+                    l.filter { it.index !in first }.forEach { light(it) }
+                    // (the presents, without their ribbons: as the full ones, so they don't appear as you come up to them)
+                    box(out * 0.95, 0.5, 0.0, 0.62 * d, 0.62 * d, 0.95 * d, 0.3, rgb(0xD23B3B)); box(-0.5, out, 0.0, 0.52 * d, 0.52 * d, 0.7 * d, 1.0, rgb(0x2F8F5B)); box(-out * 0.85, -out * 0.55, 0.0, 0.7 * d, 0.7 * d, 0.6 * d, 0.6, rgb(0x3E6FD0))
                 }
                 Season.HALLOWEEN -> {
                     glow(5.0 * d, 0xFF8A2A, 0.45); val o = rgb(0xF08A24); val f = rgb(0xFFD24A, true)
-                    for ((x, y, r) in listOf(Triple(out, 0.5, 0.85 * d), Triple(-0.8, out, 0.62 * d), Triple(-out * 0.6, -out, 0.75 * d))) { bulb(x, y, r * 0.75, r, o); val l = Math.hypot(x, y); dot(doubleArrayOf(x + x / l * r * 0.6, y + y / l * r * 0.6, r * 0.8), doubleArrayOf(x / l, y / l, 0.0), r * 0.35, f) }
+                    for ((x, y, r) in listOf(Triple(out, 0.5, 0.85 * d), Triple(-0.8, out, 0.62 * d), Triple(-out * 0.6, -out, 0.75 * d))) { bulb(x, y, r * 0.75, r, o); val l = Math.hypot(x, y); dot(doubleArrayOf(x + x / l * r * 0.6, y + y / l * r * 0.6, r * 0.8), doubleArrayOf(x / l, y / l, 0.0), r * 0.35, f); if (core == 0) core = idx.size - from }
                 }
-                Season.EASTER -> for ((x, y, c) in listOf(Triple(out, 0.4, 0xF6A5C0), Triple(0.4, out, 0x9CC7F2), Triple(-out * 0.9, 0.7, 0xF7D774), Triple(-0.2, -out, 0xB9A5EC))) bulb(x, y, 0.5 * d, 0.55 * d, rgb(c))
-                Season.VALENTINE -> for (p in spots(k, if (small) 7 else 15, 3.3)) { val i = Math.abs((p.first[2] * 10).toInt()); dot(p.first, p.second, 0.42 * d, rgb(if (i % 3 == 0) 0xF58FB0 else 0xE0344E)) }
+                Season.EASTER -> for ((x, y, c) in listOf(Triple(out, 0.4, 0xF6A5C0), Triple(0.4, out, 0x9CC7F2), Triple(-out * 0.9, 0.7, 0xF7D774), Triple(-0.2, -out, 0xB9A5EC))) { bulb(x, y, 0.5 * d, 0.55 * d, rgb(c)); if (core == 0) core = idx.size - from }
+                Season.VALENTINE -> for (p in spots(k, if (small) 7 else 15, 3.3)) { val i = Math.abs((p.first[2] * 10).toInt()); dot(p.first, p.second, 0.42 * d, rgb(if (i % 3 == 0) 0xF58FB0 else 0xE0344E)); if (idx.size - from == 5 * 6) core = 5 * 6 }
             }
-            rg[2 * k] = from; rg[2 * k + 1] = idx.size - from
+            rg[3 * k] = from; rg[3 * k + 1] = idx.size - from; rg[3 * k + 2] = core; core = 0
         }
         return Triple(v.toFloatArray(), idx.toShortArray(), rg).also { v.clear(); idx.clear() }
     }

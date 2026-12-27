@@ -8,7 +8,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Search for a kind of place: type or say "gym", "pharmacy", "grocery", "cash machine near me" or "Walmart near me" and press Search to see the nearest ones as numbered pins on the map, with the list beside them. Tap a pin to pick it, and again to go. Works in every language the app has, along your route, and on Android Auto (thanks to plankmax0, #748)
 
 ### Improved
-- 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up
+- 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up. The seasonal lights and decorations now reach as far as the trees do, instead of appearing as you get closer
 - Clearer pins for nearby places: the pins for fuel, food and other places have their number inside, and the one you pick turns green and grows
 
 ## 1.0.1475 — 27 Dec 2026

@@ -39,7 +39,11 @@ class SeasonTest {
     @Test fun `trees further off wear something light`() {
         for (s in listOf(Season.CHRISTMAS, Season.HALLOWEEN, Season.EASTER, Season.VALENTINE)) {
             val (v, ix, rg) = TreeDress.far(s); val n = v.size / 9; assertTrue(ix.all { (it.toInt() and 0xFFFF) < n }); assertTrue(v.none { it.isNaN() })
-            for (k in 0 until TreeShapes.KINDS) assertTrue("season $s tree $k: ${rg[2 * k + 1] / 3}", rg[2 * k + 1] / 3 in 10..45)
+            for (k in 0 until TreeShapes.KINDS) {
+                assertTrue("season $s tree $k: ${rg[3 * k + 1] / 3}", rg[3 * k + 1] / 3 in 10..75)
+                // (those every tree wears, as far as trees go: only a few)
+                assertTrue("season $s tree $k: ${rg[3 * k + 2] / 3}", rg[3 * k + 2] / 3 in 8..20)
+            }
             System.getenv("SHOTS")?.let { d -> java.io.File(d, "far$s.json").writeText("{\"v\":${v.toList()},\"i\":${ix.toList()},\"r\":${rg.toList()}}") }
         }
     }

@@ -1441,7 +1441,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             // (a far light's corners are at its middle: out from there, wider the further off it is)
             if (u_part > 2.5 && a_col.r > 1.9 && a_col.r < 3.9) {
               float w = (u_mvp * vec4(a_inst.xy, 0.0, 1.0)).w;
-              q += n * big * min(ts.y, 1.0) * clamp(u_px * w / (length(n) * abs(a_inst.z)), 1.0, 3.0); n = vec3(0.0, 0.0, 1.0);
+              q += n * big * min(ts.y, 1.0) * clamp(u_px * w / (length(n) * abs(a_inst.z)), 1.0, u_lod.x > 2.5 ? 7.0 : 3.0); n = vec3(0.0, 0.0, 1.0);
             }
             gl_Position = u_mvp * vec4(q + vec3(a_inst.xy, 0.0), 1.0);
             v_w = gl_Position.w;
@@ -1472,7 +1472,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         varying vec3 v_c; varying float v_l; varying float v_w; varying float v_g;
         void main() {
           // (light on the ground: added to what is there)
-          if (v_g > 1.5) { gl_FragColor = vec4(v_c * u_night * u_alpha, 0.0); return; }
+          if (v_g > 1.5) { gl_FragColor = vec4(v_c * u_night * u_alpha * (1.0 - smoothstep(u_fog.x, u_fog.y, v_w) * u_fog.z), 0.0); return; }
           vec3 col = v_c * v_l;
           // by day a lighter, softer green, as Mapbox's trees are
           col = mix(col * 1.1 + vec3(0.08, 0.08, 0.03), col, u_night);
@@ -3120,7 +3120,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             }
             // every tree further off, straight from the trees' own places: the light ones, coming in where the full ones go
             val l = onLight
-            if (l != null && farRanges.size == 2 * TREE_KINDS) {
+            if (l != null && farRanges.size == 3 * TREE_KINDS) {
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, dressGl[3])
                 GLES20.glVertexAttribPointer(tPos, 3, GLES20.GL_FLOAT, false, 36, 0); GLES20.glVertexAttribPointer(tNrm, 3, GLES20.GL_FLOAT, false, 36, 12); GLES20.glVertexAttribPointer(tCol, 3, GLES20.GL_FLOAT, false, 36, 24)
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, dressGl[4])
@@ -3128,14 +3128,17 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 GLES20.glUniformMatrix4fv(tMvp, 1, false, mv, 0)
                 val pxm = Math.sqrt((mv[1] * mv[1] + mv[5] * mv[5] + mv[9] * mv[9]).toDouble()) * viewHeightPx / 2
                 GLES20.glUniform1f(tPart, 3f); GLES20.glUniform1f(tPx, if (pxm > 0) (0.95 / pxm).toFloat() else 0f)
-                GLES20.glUniform4f(tLod, 2f, l.end, l.all, grown(l))
                 meFrom(l.lat, l.lon); GLES20.glUniform3f(tNear, treeMe[0], treeMe[1], Math.max(70f, d.reach) - 30f)
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeGl[5]); from = 0
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, treeGl[5])
+                // (a few lights on every tree as far as they go, then the rest of them and the presents nearer by, growing in one by one)
+                for (o in 0..1) { from = 0
+                if (o == 0) GLES20.glUniform4f(tLod, 3f, 1e6f, l.all, grown(l)) else GLES20.glUniform4f(tLod, 2f, l.end, l.all, grown(l))
                 for (k in 0 until TREE_KINDS) {
-                    val n = l.near[k]
-                    if (n > 0 && from + n <= l.n) { GLES20.glVertexAttribPointer(tInst, 4, GLES20.GL_FLOAT, false, 16, from * 16); GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, farRanges[2 * k + 1], GLES20.GL_UNSIGNED_SHORT, farRanges[2 * k] * 2, n) }
+                    val n = if (o == 0) l.counts[k] else l.near[k]; val core = farRanges[3 * k + 2]
+                    val first = farRanges[3 * k] + (if (o == 0) 0 else core); val m = if (o == 0) core else farRanges[3 * k + 1] - core
+                    if (n > 0 && m > 0 && from + n <= l.n) { GLES20.glVertexAttribPointer(tInst, 4, GLES20.GL_FLOAT, false, 16, from * 16); GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m, GLES20.GL_UNSIGNED_SHORT, first * 2, n) }
                     from += l.counts[k]
-                }
+                } }
             }
             GLES30.glVertexAttribDivisor(tInst, 0); GLES20.glDisableVertexAttribArray(tInst)
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
