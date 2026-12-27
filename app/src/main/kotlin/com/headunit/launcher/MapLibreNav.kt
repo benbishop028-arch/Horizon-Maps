@@ -356,6 +356,14 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         return try { val p = map.projection.toScreenLocation(LatLng(lat, lon)); floatArrayOf(p.x, p.y) } catch (e: Throwable) { null }
     }
 
+    override fun inSky(y: Float): Boolean {
+        if (!onMain()) return false
+        return try {
+            val cp = map.cameraPosition; val h = map.height.toDouble(); val pd = cp.padding
+            h > 0.0 && y < horizonY(h, if (pd != null && pd.size >= 4) pd[1] - pd[3] else 0.0, cp.tilt)
+        } catch (e: Throwable) { false }
+    }
+
     override fun scrollBy(dx: Float, dy: Float) {
         if (elsewhere { scrollBy(dx, dy) }) return
         // (through moveTo, not the map's own scrollBy: that one never says the camera moved, so while the map was dragged on Android Auto
@@ -644,6 +652,10 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
  * The most the map may tilt at [zoom]. On a [quick] phone only from town level out; on anything slower it already flattens from street level
  * out: far out, a steep view draws up to half as many map tiles again, all of them small and distant.
  */
+/** Where the horizon is, in pixels from the top of a map [height] high whose camera has [padY] more padding at the top than at the bottom. */
+internal fun horizonY(height: Double, padY: Double, tilt: Double): Double =
+    height / 2.0 + padY / 2.0 - 1.5 * height * Math.tan(Math.toRadians(90.0 - tilt))
+
 /** The closest the map zooms in: nearer than this the camera is lower than the roofs, and the buildings and the map came apart (#755). */
 internal const val MAX_ZOOM = 21.0
 

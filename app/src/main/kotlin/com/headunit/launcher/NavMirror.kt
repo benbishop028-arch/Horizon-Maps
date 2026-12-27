@@ -63,6 +63,8 @@ interface NavMirror {
     fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double, turn: Double = 0.0) {}
 
     // ---- the camera: a second map that [ownsCamera] is moved and read directly, and the map underneath no longer works it out ----
+    /** Whether [y] on the screen is above the horizon: nothing on the ground in front of the camera is, so a place there is behind you. */
+    fun inSky(y: Float): Boolean = false
     /** True: this map's own camera is the app's camera (all the calls below work); false: it only copies the main map's. */
     val ownsCamera: Boolean get() = false
     /** The camera now, at this map's own zoom: lat, lon, zoom, bearing, tilt, then the padding left, top, right, bottom in pixels. Null off the main thread or before the map is ready. */

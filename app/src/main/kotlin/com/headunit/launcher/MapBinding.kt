@@ -1846,6 +1846,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val sc = 0.8 + (beamSpeed.coerceIn(0.0, 31.0) / 31.0) * 0.5
             val l = len * sc + (ahead - start)
             val far = Furniture.offset(nose, h, l * 0.88)
+            // (you are behind the camera: no light in the sky either, #754)
+            if (camMap?.let { m -> m.pixelOf(p.lat, p.lon)?.let { m.inSky(it[1]) } } == true) { bv.clear(); return }
             val tipO = Furniture.offset(nose, h, l * 1.05); val tipI = Furniture.offset(nose, h, l)
             // (about half as wide as it was: the wide cone lit up the buildings either side, GitHub #152)
             val wO = l * 0.24; val wI = l * 0.19
@@ -6084,7 +6086,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val pt = try { pxFor(Point.fromLngLat(p.lon, p.lat)).let { android.graphics.PointF(it.x.toFloat(), it.y.toFloat()) } } catch (e: Throwable) { return }
         // the road name: drawn at 2x and shown at half, its top a little below the locator (lower when the view is flatter)
         val rb = (roadView.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-        if (roadName.isBlank() || rb == null || roadNameHidden) gone(roadView) else {
+        // (behind the camera: the map still gives a place on the screen, mirrored up into the sky, so nothing is drawn there, #754)
+        val behind = camMap?.inSky(pt.y) == true
+        if (roadName.isBlank() || rb == null || roadNameHidden || behind) gone(roadView) else {
             // (times the road name size from Settings > Display)
             val rw = (rb.width / 2 * roadNameScale).toInt(); val rh = (rb.height / 2 * roadNameScale).toInt()
             val rlp = roadView.layoutParams
@@ -6114,6 +6118,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (modelOn) { gone(v); moveModel(); mirrorArrow(false); return }
         if (locatorStyle == "flat" || bmp == null) { gone(v); mirrorArrow(true); return }
         mirrorArrow(false)
+        if (behind) { gone(v); return }
         // the same size the map gave the picture before: its pixels times the icon size
         val k = spriteSize()
         val w = Math.round(bmp.width * k); val h = Math.round(bmp.height * k)
