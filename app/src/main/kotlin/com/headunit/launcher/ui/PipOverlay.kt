@@ -40,7 +40,8 @@ internal fun PipOverlay(engine: NavEngine) {
         val t = engine.turn
         if (t != null) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(GmGreen).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(26.dp), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise)
+            ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(26.dp), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise,
+                exitAngle = roundaboutTurn(t.rbIn, t.rbOut), exitNumber = t.exit, sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
             Column(Modifier.padding(start = 6.dp)) {
                 Text(Geo.fmtDist(t.dist, engine.imperial), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (t.street.isNotBlank()) Text(t.street, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -2390,7 +2390,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // ---- the list of turns (tap the turn card) ----
     var itineraryOpen by mutableStateOf(false)
 
-    class ItinRow(val index: Int, val maneuver: String, val text: String, val tag: String, val dist: Double, val arrive: String, val off: Double, val road: String, val exit: Int)
+    class ItinRow(val index: Int, val maneuver: String, val text: String, val tag: String, val dist: Double, val arrive: String, val off: Double, val road: String, val exit: Int,
+        /** At a roundabout: how far round your way out is (0 ahead, 90 right; NaN when unknown), and the other roads at the turn. */
+        val exitAngle: Float = Float.NaN, val sides: List<Double>? = null)
 
     /** Every turn still ahead on the route, nearest first, with how far away it is and roughly when you'll get there. */
     fun itinerary(): List<ItinRow> {
@@ -2409,7 +2411,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val text = if (arriving) L.t("Arrive at {0}", dest?.name ?: L.t("your destination"))
                        else Geo.maneuverText(s.maneuver, s.roundExit).replaceFirstChar { it.uppercase() } + (if (road.isNotBlank()) L.t(" onto {0}", road) else "")
             val d = s.off - prog
-            out += ItinRow(i, s.maneuver, text, Geo.stepTag(s), d, fmt.format(Date(now + (secs * d / left * 1000).toLong())), s.off, if (arriving) "" else road, s.roundExit)
+            out += ItinRow(i, s.maneuver, text, Geo.stepTag(s), d, fmt.format(Date(now + (secs * d / left * 1000).toLong())), s.off, if (arriving) "" else road, s.roundExit,
+                com.headunit.launcher.ui.roundaboutTurn(s.rbIn, s.rbOut),
+                if (s.maneuver.startsWith("ROUNDABOUT", true)) com.headunit.launcher.ui.roundaboutArms(s.rbIn, s.rbOut, s.rbExits) else s.sides)
         }
         return out
     }

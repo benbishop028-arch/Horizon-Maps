@@ -109,7 +109,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             // the lightest map: flat, with only the route and your arrow (it's a second map for the phone to draw, beside the main one)
             val m = ClusterMap(p.context)
             // (a new card: its colour, size, arrow and words all set afresh, or it stayed hidden until the words next changed)
-            arrowSet = -1; turnColSet = 0; barText = ""; barSize = 0f; barAt = 0L
+            arrowSet = -1; turnColSet = 0; turnDrawn = ""; barText = ""; barSize = 0f; barAt = 0L
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             // the turn card, only with a route: green like the main screen's turn card (the arrow in a darker square, the distance and
@@ -290,7 +290,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         val turnText = if (turn == null) "" else try {
             val rbExit = if (turn.maneuver.uppercase().startsWith("ROUNDABOUT") && turn.exit > 0) com.headunit.launcher.L.t("Take exit {0}", turn.exit) else ""
             val road = listOf(rbExit, turn.street.take(32)).filter { it.isNotBlank() }.joinToString(" · ")
-            turn.maneuver + "|" + com.headunit.launcher.Geo.fmtDist(turn.dist, imp) + "|" + road
+            com.headunit.launcher.TurnPicture.key(turn, e?.roundaboutClockwise == true).replace('|', ' ') + "|" + com.headunit.launcher.Geo.fmtDist(turn.dist, imp) + "|" + road
         } catch (x: Exception) { "" }
         // (the writing's size from Android Auto's settings: it was a fixed 13, very small on some cars, joel941703-hash #451)
         val size = when (prefs.i(PreferenceKeys.CLUSTER_TEXT, 0).coerceIn(-1, 2)) { -1 -> 14f; 1 -> 22f; 2 -> 28f; else -> 18f }
@@ -322,7 +322,16 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         val parts = turnText.split("|")
         cardTurn?.visibility = if (turnText.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
         if (turnText.isNotEmpty()) {
-            try { cardArrow?.setImageResource(com.headunit.launcher.NavService.arrowRes(parts.getOrNull(0).orEmpty(), e?.mirrored != true, e?.roundaboutClockwise == true)) } catch (x: Exception) { }
+            // (drawn as on the main screen's turn card, a roundabout with its real way out; only when the turn's picture changes)
+            val shape = parts.getOrNull(0).orEmpty()
+            if (shape != turnDrawn && turn != null) {
+                turnDrawn = shape
+                val pic = com.headunit.launcher.TurnPicture.draw(turn, e?.roundaboutClockwise == true, (size * 2.6f * barDens).toInt().coerceIn(48, 240))
+                try {
+                    if (pic != null) cardArrow?.setImageBitmap(pic)
+                    else cardArrow?.setImageResource(com.headunit.launcher.NavService.arrowRes(turn.maneuver, e?.mirrored != true, e?.roundaboutClockwise == true))
+                } catch (x: Exception) { }
+            }
             cardDist?.text = parts.getOrNull(1).orEmpty()
             val road = parts.getOrNull(2).orEmpty()
             cardStreet?.text = road; cardStreet?.visibility = if (road.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
@@ -330,6 +339,8 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         cardTrip?.text = tripText
         card.visibility = android.view.View.VISIBLE
     }
+    /** The turn whose arrow is on the card now. */
+    private var turnDrawn = ""
     private var arrowSet = -1
     private var turnColSet = 0
     private var zoomNow = -1.0

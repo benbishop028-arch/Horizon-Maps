@@ -181,6 +181,20 @@ class NavService : Service() {
             bmp
         } catch (e: Throwable) { null }
 
+        /** The last roundabout's picture, and what it showed (the same one is posted many times on the way to it). */
+        private var roundDrawn: Pair<String, Bitmap>? = null
+        private fun roundArrow(t: TurnInfo, clockwise: Boolean, shape: String): Bitmap? {
+            roundDrawn?.takeIf { it.first == shape }?.let { return it.second }
+            val size = 144
+            val turn = TurnPicture.draw(t, clockwise, size - 28) ?: return null
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            c.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), 32f, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GREEN })
+            c.drawBitmap(turn, 14f, 14f, null)
+            roundDrawn = shape to bmp
+            return bmp
+        }
+
         /**
          * Shows the next turn in the notification. Cheap to call often: it only posts when what's shown changes
          * (the distance as displayed, the turn or the road), and at most about once a second, so it never floods
@@ -214,7 +228,9 @@ class NavService : Service() {
                 val road = t.street.ifBlank { t.sign }
                 val arrive = eta?.arrive.orEmpty()
                 val res = arrowRes(t.maneuver, left, roundaboutClockwise)
-                val sig = "$dist|$doing|$road|$arrive|$res"
+                val round = t.maneuver.startsWith("ROUNDABOUT", true)
+                val shape = if (round) TurnPicture.key(t, roundaboutClockwise) else ""
+                val sig = "$dist|$doing|$road|$arrive|$res|$shape"
                 if (sig == lastSig) return
                 val now = SystemClock.elapsedRealtime()
                 val sameTurn = lastSig.substringAfter('|') == sig.substringAfter('|')
@@ -234,7 +250,8 @@ class NavService : Service() {
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                 if (arrive.isNotBlank()) b.setSubText(L.t("Arrive {0}", arrive))
-                val picture = bigArrow(ctx, res)
+                // (a roundabout with its real way out, as on the turn card)
+                val picture = (if (round) roundArrow(t, roundaboutClockwise, shape) else null) ?: bigArrow(ctx, res)
                 picture?.let { b.setLargeIcon(it) }
                 b.extend(forCar(ctx, "$dist · $doing", road.ifBlank { plainText }, res, picture))
                 nm.notify(ID, b.build())

@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Traffic lights face the right way: with no route on, the lights across a dual carriageway or a big junction were all turned towards you; each one now faces the traffic on its own road, on the right side of it (thanks to zaheerhakim, #749)
 - Tidier layout on every screen size: the Add a stop list no longer has buttons or the speed drawn over it, panels cover the cards behind them, the arrival card no longer lies over the search bar, and big card sizes no longer overlap on low, wide screens
 - Android Auto layout: the sound button and the speed keep clear of your recent places, and on small sharp car screens words and arrival times are no longer cut short
+- Roundabout arrows match everywhere: the driver's display, the list of turns, the notification and the small floating window now show the exit you really take, like the turn card.
 
 ## 1.0.1465 — 26 Dec 2026
 
