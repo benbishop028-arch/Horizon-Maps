@@ -2774,8 +2774,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val p = LL(q[0], q[1])
             if (onRoute.any { Geo.dist(it, p) < 30.0 }) continue
             // (the road isn't known when the map hasn't shown it close up yet: the light then stands where it's mapped, facing north)
-            // (turned to face you: the map's road may be drawn the other way, and you then saw the back of the light)
-            val dir = roadDirAt(p)?.let { d -> val from = me?.let { Geo.bearing(it, p) }; if (from != null && Math.abs(((from - d) % 360.0 + 540.0) % 360.0 - 180.0) > 90.0) (d + 180.0) % 360.0 else d }
+            val dir = roadDirAt(p)?.let { (d, oneway) -> SignalFacing.dir(d, oneway, me?.let { Geo.bearing(it, p) }) }
             val at = if (dir != null) kerb(p, dir, 4.5) else p
             out += Furniture.point(at.lat, at.lon, dir ?: 0.0)
             if (out.size >= 60) break
@@ -2783,10 +2782,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return out
     }
 
-    /** The direction of the road at [p] (within 15 m), from the roads last read off the map, or null. */
-    private fun roadDirAt(p: LL): Double? {
+    /** The direction of the road at [p] (within 15 m) and whether it's one-way (then it's the way it's driven), from the roads last read off the map, or null. */
+    private fun roadDirAt(p: LL): Pair<Double, Boolean>? {
         val k = Math.cos(Math.toRadians(p.lat)) * 111320.0; val k2 = 110574.0
-        var bd = 15.0; var dir: Double? = null
+        var bd = 15.0; var dir: Pair<Double, Boolean>? = null
         for (rp in roadInfo) {
             val pts = rp.pts
             for (i in 0 until pts.size - 1) {
@@ -2798,7 +2797,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (l2 < 0.01) continue
                 val t = (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
                 val d = Math.hypot(ax + dx * t, ay + dy * t)
-                if (d < bd) { bd = d; dir = Math.toDegrees(Math.atan2(dx, dy)) }
+                if (d < bd) { bd = d; dir = Math.toDegrees(Math.atan2(dx, dy)) to (rp.oneway == true) }
             }
         }
         return dir
