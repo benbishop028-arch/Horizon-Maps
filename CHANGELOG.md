@@ -28,6 +28,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Battery on Android Auto: the phone's own screen now goes off as usual while the car screen has the map. It used to stay lit for the whole drive, and the phone kept working out a map nobody could see. Following a route on the phone also uses less on phones with a fast (90 or 120 Hz) screen (thanks to Prefaberg, #752)
 - Zooming in stops in time: you could zoom in until the 3D buildings and the map fell apart; it now stops while everything still looks right (thanks to CroniX-Business, #755)
 - Your car stays out of the sky: with the map tilted and zoomed in close, your car or arrow and the road name under it could show up in the sky once you were behind the view (thanks to CroniX-Business, #754)
+- No more names in the sky: with the map tilted far back, the names of streets and places behind you hung in the sky, some upside down (thanks to CroniX-Business, #753)
 
 ## 1.0.1465 — 26 Dec 2026
 

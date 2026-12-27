@@ -377,10 +377,20 @@ object MapLibreEngine {
         }
     }
 
+    /**
+     * The map's own 3D buildings shown or not. Hidden altogether while ours are drawn, not only emptied by their filter: MapLibre stops
+     * hiding the names above the horizon behind the sky (see LandmarkLayer.drawCap) as soon as a 3D layer lies under them, even an
+     * empty one, and the names of streets behind you hung in the sky (#753).
+     */
+    private fun showOwn(st: Style) {
+        try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !satShown && !mapsOwnOff) "visible" else "none")) } catch (e: Throwable) { }
+    }
+
     /** The map's building filter: its own, less the blocks under landmarks, less our own buildings' area. */
     private fun applyFilters(st: Style) {
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = (l as? FillExtrusionLayer)?.filter }
         val off = mapsOwnOff
+        showOwn(st)
         // (MapLibre's "within" test only works on points and lines, never on building outlines, so the map's own buildings can't be
         // switched off area by area: once ours are drawn, theirs are off altogether; ours reach to the distance the map shows)
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
@@ -1084,6 +1094,8 @@ object MapLibreEngine {
                 try { LaneLines.data?.let { giveLanes(st, it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
                 // (whether the map took all the lane layers: one it can't read is left out without a word)
                 try { lastStatus += "; lane layers ${st.layers.count { it.id.startsWith("lanes-") }} of 12" } catch (e: Throwable) { }
+                // (the 3D flags over the names: under them, a 3D layer puts the names behind you back in the sky, see showOwn)
+                try { st.getLayer("nav-flags-3d")?.let { if (st.removeLayer(it)) st.addLayer(it) } } catch (e: Throwable) { }
                 // your 3D car or arrow: a layer of its own at the very top, so it's over the route, its turn arrows and the labels
                 try {
                     if (LandmarkLayer.available && st.getLayer("landmarks-3d") != null) {
@@ -1416,7 +1428,7 @@ object MapLibreEngine {
                     // (landmarks switched on or off: their badges go too, and the ordinary buildings come back in their place)
                     if (marksWere != showLandmarks) { marksWere = showLandmarks; hiddenAt = 0L; if (showLandmarks) overlay.sync(); refreshHook?.invoke() }
                     view.getMapAsync { map ->
-                        map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !sat) "visible" else "none"))
+                        map.getStyle { st -> try { showOwn(st)
                             st.getLayer("landmark-pins")?.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none")) } catch (e: Throwable) { } }
                         try { map.triggerRepaint() } catch (e: Throwable) { }
                     }
