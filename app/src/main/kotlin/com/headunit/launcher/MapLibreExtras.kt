@@ -18,15 +18,16 @@ object MapExtras {
     fun onewayIcon(dark: Boolean) = if (dark) "oneway-night" else "oneway-day"
 
     /**
-     * Arrows along one-way streets, close in only. Not on motorways and trunk roads (always one-way there), slip roads, tunnels or
-     * service roads. They give way to names and icons, and never push one out.
+     * Arrows along one-way streets, close in only. Not on motorways and trunk roads (always one-way there), slip roads or tunnels.
+     * Access roads and car park lanes get smaller ones, from closer in, as they're narrow and there are many (desko1973, #747).
+     * They give way to names and icons, and never push one out.
      */
     fun onewayLayer(source: String, dark: Boolean): JSONObject = JSONObject("""{"id":"$ONEWAY","type":"symbol","source":"$source",
         "source-layer":"transportation","minzoom":15.7,
-        "filter":["all",["match",["get","oneway"],[1,-1],true,false],["match",["get","class"],["minor","tertiary","secondary","primary"],true,false],
+        "filter":["all",["match",["get","oneway"],[1,-1],true,false],["any",["match",["get","class"],["minor","tertiary","secondary","primary"],true,false],["all",[">=",["zoom"],17],["==",["get","class"],"service"]]],
           ["!=",["get","ramp"],1],["!=",["get","brunnel"],"tunnel"]],
         "layout":{"symbol-placement":"line","symbol-spacing":["interpolate",["linear"],["zoom"],16,90,18,150],
-          "icon-image":"${onewayIcon(dark)}","icon-size":["interpolate",["linear"],["zoom"],15.7,0.55,18,1.15],
+          "icon-image":"${onewayIcon(dark)}","icon-size":["interpolate",["linear"],["zoom"],15.7,0.55,17,["case",["==",["get","class"],"service"],0.6,0.9],18,["case",["==",["get","class"],"service"],0.75,1.15]],
           "icon-rotate":["case",["==",["get","oneway"],-1],180,0],"icon-rotation-alignment":"map","icon-pitch-alignment":"map",
           "icon-allow-overlap":false,"icon-ignore-placement":true,"icon-padding":0},"paint":{}}""")
 

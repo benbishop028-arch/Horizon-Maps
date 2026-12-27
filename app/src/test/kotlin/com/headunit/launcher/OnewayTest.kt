@@ -25,6 +25,12 @@ class OnewayTest {
         }
     }
 
+    @Test fun narrowAccessRoadsGetThemTooButOnlyCloserIn() {
+        val f = MapExtras.onewayLayer("omt", false).getJSONArray("filter").toString()
+        assertTrue(f.contains("""["all",[">=",["zoom"],17],["==",["get","class"],"service"]]"""))
+        assertFalse(f.contains("motorway"))
+    }
+
     @Test fun theNoteOpensAtTheSpot() =
         assertEquals("https://www.openstreetmap.org/note/new?lat=51.500000&lon=-0.120000#map=18/51.500000/-0.120000", osmNoteUrl(LL(51.5, -0.12)))
 }
