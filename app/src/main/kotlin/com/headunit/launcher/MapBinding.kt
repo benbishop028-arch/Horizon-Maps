@@ -1140,6 +1140,23 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (newArrowLook()) arrowBitmapNew(if (im) 384 else 128, nightStyle, arrowOwnColour())
         else if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()
 
+    /** Your arrow, car or picture seen from straight above, pointing up, for the driver's display's flat map. Slow for a car: not on the main thread. */
+    fun fromAbove(night: Boolean): Bitmap {
+        val style = locatorStyle; val col = locatorColor
+        if (style == "car" && !(modelWanted && modelShape == "own")) {
+            // (only the middle: the picture has room round it for the car to turn)
+            val full = carSprite(col, 0.0, 0.0)
+            return Bitmap.createBitmap(full, 30, 30, full.width - 60, full.height - 60)
+        }
+        if (style == "custom") {
+            val o = col.split('|')
+            customImage(o.getOrNull(0) ?: "", o.getOrNull(3) != "0")?.let { val full = renderCustom(it, 0.0, 0.0, true, o.getOrNull(2) == "1"); return Bitmap.createBitmap(full, 40, 40, 220, 220) }
+        }
+        return arrowBitmapNew(256, night, if (style == "flat" || style == "arrow") arrowOwnColour() else null)
+    }
+    /** What [fromAbove] would draw: the same key, the same picture. */
+    fun fromAboveKey(night: Boolean): String = "$locatorStyle|$locatorColor|$carModel|$modelShape|$modelWanted|$night"
+
     /** The new locator in one picture (ring, soft shadow, outline and the coloured middle), [n] pixels square. Points up. */
     private fun arrowBitmapNew(n: Int, night: Boolean, own: Int? = null): Bitmap {
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)

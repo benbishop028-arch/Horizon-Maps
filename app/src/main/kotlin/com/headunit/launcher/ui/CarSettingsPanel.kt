@@ -172,6 +172,10 @@ internal fun CarSettingsPanel(engine: NavEngine, actions: CarActions, small: Boo
                             SetChoice("st-clut", L.t("Driver's display text size"), listOf("-1" to L.t("Smaller"), "0" to L.t("Normal"), "1" to L.t("Larger"), "2" to L.t("Largest")),
                                 prefs.i(PreferenceKeys.CLUSTER_TEXT, 0).coerceIn(-1, 2).toString()) { prefs.put(PreferenceKeys.CLUSTER_TEXT, it.toInt()) }
                         }
+                        if (cluster) item {
+                            val v = prefs.i(PreferenceKeys.CLUSTER_ARROW, 100).coerceIn(50, 200)
+                            SetStepper("st-cluarrow", L.t("Driver's display arrow size"), "$v%", { prefs.put(PreferenceKeys.CLUSTER_ARROW, (v - 10).coerceAtLeast(50)) }, { prefs.put(PreferenceKeys.CLUSTER_ARROW, (v + 10).coerceAtMost(200)) })
+                        }
                         // where the turn card sits on the driver's display (− up, + down), clear of the car's own pictures (#566)
                         if (cluster) item {
                             val cp = prefs.i(PreferenceKeys.CLUSTER_CARD_POS, 0).coerceIn(0, 100)

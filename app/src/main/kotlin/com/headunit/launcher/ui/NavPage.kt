@@ -1092,6 +1092,83 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, k: Float 
     }
 }
 
+/** The lanes' panel colour and the colour of the light on yours, from the turn card's colours. */
+internal fun laneGround(deep: Color) = androidx.compose.ui.graphics.lerp(deep, Color.Black, 0.42f)
+internal fun laneGlowOf(card: Color) = androidx.compose.ui.graphics.lerp(card, Color(0xFFB8FFF0), 0.62f)
+
+/** The Horizon theme's lanes, worked out once and drawn into any canvas: the turn card's, and the driver's display's picture. */
+internal class GlowLanes(sec: LaneSec, maneuver: String) {
+    private val n = sec.lanes.size
+    private val anyFollow = sec.lanes.any { it.follow != null }
+    private val actives = sec.lanes.map { lane -> if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) } }
+    private val arrows = sec.lanes.mapIndexed { i, lane ->
+        val list = lane.dirs.map { d ->
+            val hit = actives[i] && (if (anyFollow) d == lane.follow else laneMatches(d, maneuver))
+            hit to roadArrow(laneAngle(d), 1f, 1.25f)
+        }.sortedBy { it.first }
+        val mid = if (list.isEmpty()) 0f else (list.minOf { it.second.minX } + list.maxOf { it.second.maxX }) / 2f
+        list.map { (hit, ar) -> hit to ar.outline(0.095f).also { p -> var q = 0; while (q < p.size) { p[q] -= mid; q += 2 } } }
+    }
+
+    /** [glow]: the colour of the light on your lanes. [a]: how far they have faded in (0 to 1). */
+    fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(glow: Color, a: Float) {
+        val lit = Color.White; val faint = Color.White
+        val w = size.width; val h = size.height
+        val cell = minOf(w * 0.94f / n, 124.dp.toPx())
+        val far = 0.8f
+        fun x(lane: Float, y: Float) = w / 2f + (lane - n / 2f) * cell * (far + (1f - far) * (y / h))
+        fun at(lane: Float, y: Float) = androidx.compose.ui.geometry.Offset(x(lane, y), y)
+        fun fade(col: Color, al: Float) = androidx.compose.ui.graphics.Brush.verticalGradient(0f to col.copy(alpha = 0f), 0.45f to col.copy(alpha = al * 0.7f * a), 1f to col.copy(alpha = al * a))
+        // the beams: one for each run of lit lanes side by side
+        val edgeLit = BooleanArray(n + 1)
+        var from = -1
+        for (i in 0..n) {
+            val on = i < n && actives[i]
+            if (on && from < 0) from = i
+            if (!on && from >= 0) {
+                edgeLit[from] = true; edgeLit[i] = true
+                val p = androidx.compose.ui.graphics.Path().apply { moveTo(x(from.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), h), h); lineTo(x(from.toFloat(), h), h); close() }
+                drawPath(p, fade(glow, 0.42f))
+                from = -1
+            }
+        }
+        for (i in 0..n) {
+            val f = i.toFloat()
+            if (edgeLit[i]) {
+                drawLine(fade(glow, 0.16f), at(f, 0f), at(f, h), 12.dp.toPx())
+                drawLine(fade(glow, 0.28f), at(f, 0f), at(f, h), 6.dp.toPx())
+                drawLine(fade(glow, 1f), at(f, 0f), at(f, h), 2.2.dp.toPx())
+            } else if (i == 0 || i == n) drawLine(fade(faint, 0.4f), at(f, 0f), at(f, h), 2.dp.toPx())
+            else for (d in 0..3) {
+                val y0 = h * (0.1f + d * 0.25f)
+                drawLine(faint.copy(alpha = (0.12f + 0.09f * d) * a), at(f, y0), at(f, y0 + h * 0.13f), 2.dp.toPx())
+            }
+        }
+        // the arrows, standing on the lanes
+        val unit = minOf(h * 0.78f / 1.6f, cell * 0.9f)
+        val base = h * 0.89f
+        for (i in 0 until n) {
+            val quiet = androidx.compose.ui.graphics.Path(); val hot = androidx.compose.ui.graphics.Path()
+            for ((hit, pts) in arrows[i]) {
+                val p = if (hit) hot else quiet
+                var q = 0
+                while (q < pts.size) {
+                    val y = base - (pts[q + 1] - 0.4f) * unit
+                    val px = x(i + 0.5f, y) + pts[q] * unit
+                    if (q == 0) p.moveTo(px, y) else p.lineTo(px, y)
+                    q += 2
+                }
+                p.close()
+            }
+            if (!quiet.isEmpty) drawPath(quiet, faint.copy(alpha = (if (actives[i]) 0.42f else 0.34f) * a))
+            if (!hot.isEmpty) {
+                for ((sw, al) in LANE_HALO) drawPath(hot, glow.copy(alpha = al * a), style = androidx.compose.ui.graphics.drawscope.Stroke(sw.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawPath(hot, lit.copy(alpha = a))
+            }
+        }
+    }
+}
+
 /**
  * The Horizon theme's lanes: a panel inside the turn card, in a deep shade of the card's own colour, by day too. The lanes run gently away
  * from you; yours is a beam of light with glowing edges and a solid arrow, the others are faint. [card] and [deep]: the turn card's colours.
@@ -1099,82 +1176,16 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, k: Float 
 @Composable
 internal fun LaneGlow(sec: LaneSec, maneuver: String, advice: String?, card: Color, deep: Color, k: Float = 1f,
     maxH: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
-    val anyFollow = sec.lanes.any { it.follow != null }
     val appear by androidx.compose.animation.core.animateFloatAsState(1f, androidx.compose.animation.core.tween(380), label = "lanesIn")
-    val n = sec.lanes.size
-    val ground = androidx.compose.ui.graphics.lerp(deep, Color.Black, 0.42f)
-    val glow = androidx.compose.ui.graphics.lerp(card, Color(0xFFB8FFF0), 0.62f)
-    val lit = Color.White; val faint = Color.White
+    val ground = laneGround(deep)
+    val glow = laneGlowOf(card)
     // the arrows' outlines are only worked out when the lanes change, not each time the distance does
-    val actives = remember(sec, maneuver) { sec.lanes.map { lane -> if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) } } }
-    val arrows = remember(sec, maneuver) {
-        sec.lanes.mapIndexed { i, lane ->
-            val list = lane.dirs.map { d ->
-                val hit = actives[i] && (if (anyFollow) d == lane.follow else laneMatches(d, maneuver))
-                hit to roadArrow(laneAngle(d), 1f, 1.25f)
-            }.sortedBy { it.first }
-            val mid = if (list.isEmpty()) 0f else (list.minOf { it.second.minX } + list.maxOf { it.second.maxX }) / 2f
-            list.map { (hit, ar) -> hit to ar.outline(0.095f).also { p -> var q = 0; while (q < p.size) { p[q] -= mid; q += 2 } } }
-        }
-    }
+    val drawn = remember(sec, maneuver) { GlowLanes(sec, maneuver) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp).clip(RoundedCornerShape(20.dp)).background(ground), horizontalAlignment = Alignment.CenterHorizontally) {
         var ch = 88.dp * k
         if (maxH != androidx.compose.ui.unit.Dp.Unspecified) ch = ch.coerceAtMost(maxH)
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(ch)) {
-            val a = appear.coerceIn(0f, 1f)
-            val w = size.width; val h = size.height
-            val cell = minOf(w * 0.94f / n, 124.dp.toPx())
-            val far = 0.8f
-            fun x(lane: Float, y: Float) = w / 2f + (lane - n / 2f) * cell * (far + (1f - far) * (y / h))
-            fun at(lane: Float, y: Float) = androidx.compose.ui.geometry.Offset(x(lane, y), y)
-            fun fade(col: Color, al: Float) = androidx.compose.ui.graphics.Brush.verticalGradient(0f to col.copy(alpha = 0f), 0.45f to col.copy(alpha = al * 0.7f * a), 1f to col.copy(alpha = al * a))
-            // the beams: one for each run of lit lanes side by side
-            val edgeLit = BooleanArray(n + 1)
-            var from = -1
-            for (i in 0..n) {
-                val on = i < n && actives[i]
-                if (on && from < 0) from = i
-                if (!on && from >= 0) {
-                    edgeLit[from] = true; edgeLit[i] = true
-                    val p = androidx.compose.ui.graphics.Path().apply { moveTo(x(from.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), h), h); lineTo(x(from.toFloat(), h), h); close() }
-                    drawPath(p, fade(glow, 0.42f))
-                    from = -1
-                }
-            }
-            for (i in 0..n) {
-                val f = i.toFloat()
-                if (edgeLit[i]) {
-                    drawLine(fade(glow, 0.16f), at(f, 0f), at(f, h), 12.dp.toPx())
-                    drawLine(fade(glow, 0.28f), at(f, 0f), at(f, h), 6.dp.toPx())
-                    drawLine(fade(glow, 1f), at(f, 0f), at(f, h), 2.2.dp.toPx())
-                } else if (i == 0 || i == n) drawLine(fade(faint, 0.4f), at(f, 0f), at(f, h), 2.dp.toPx())
-                else for (d in 0..3) {
-                    val y0 = h * (0.1f + d * 0.25f)
-                    drawLine(faint.copy(alpha = (0.12f + 0.09f * d) * a), at(f, y0), at(f, y0 + h * 0.13f), 2.dp.toPx())
-                }
-            }
-            // the arrows, standing on the lanes
-            val unit = minOf(h * 0.78f / 1.6f, cell * 0.9f)
-            val base = h * 0.89f
-            for (i in 0 until n) {
-                val quiet = androidx.compose.ui.graphics.Path(); val hot = androidx.compose.ui.graphics.Path()
-                for ((hit, pts) in arrows[i]) {
-                    val p = if (hit) hot else quiet
-                    var q = 0
-                    while (q < pts.size) {
-                        val y = base - (pts[q + 1] - 0.4f) * unit
-                        val px = x(i + 0.5f, y) + pts[q] * unit
-                        if (q == 0) p.moveTo(px, y) else p.lineTo(px, y)
-                        q += 2
-                    }
-                    p.close()
-                }
-                if (!quiet.isEmpty) drawPath(quiet, faint.copy(alpha = (if (actives[i]) 0.42f else 0.34f) * a))
-                if (!hot.isEmpty) {
-                    for ((sw, al) in LANE_HALO) drawPath(hot, glow.copy(alpha = al * a), style = androidx.compose.ui.graphics.drawscope.Stroke(sw.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                    drawPath(hot, lit.copy(alpha = a))
-                }
-            }
+            with(drawn) { drawGlow(glow, appear.coerceIn(0f, 1f)) }
         }
         if (advice != null) Text(advice, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 7.dp))

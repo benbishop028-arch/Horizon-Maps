@@ -109,7 +109,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             // the lightest map: flat, with only the route and your arrow (it's a second map for the phone to draw, beside the main one)
             val m = ClusterMap(p.context)
             // (a new card: its colour, size, arrow and words all set afresh, or it stayed hidden until the words next changed)
-            arrowSet = -1; turnColSet = 0; turnDrawn = ""; barText = ""; barSize = 0f; barAt = 0L
+            arrowSet = -1f; arrowLook = ""; barText = ""; barAt = 0L
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             // the turn card, only with a route: green like the main screen's turn card (the arrow in a darker square, the distance and
@@ -117,46 +117,11 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             // car's own pictures cover different parts of the display in each car (#566). (It began at the bottom with only the trip
             // figures, where a Renault Captur's own bar hid it, joel941703-hash #430; then at the top, where a Cupra's lane picture
             // and speed sign hid it)
-            val ctx = p.context
-            val card = android.widget.LinearLayout(ctx).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 12f * dens; setColor(0xE610151D.toInt()) }
-                clipToOutline = true
-                visibility = android.view.View.GONE
-            }
-            val turnRow = android.widget.LinearLayout(ctx).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setBackgroundColor(0xFF127A6C.toInt())
-                val pd = (6 * dens).toInt(); setPadding(pd, pd, (12 * dens).toInt(), pd)
-            }
-            fun label(bold: Boolean) = android.widget.TextView(ctx).apply {
-                setTextColor(android.graphics.Color.WHITE)
-                if (bold) typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            }
-            // the turn's arrow picture, the same notched arrows as the main screen's turn card, on the card's own colour (it was a plain
-            // text arrow on a darker square, GitHub #602)
-            val arrow = android.widget.ImageView(ctx).apply {
-                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                setColorFilter(android.graphics.Color.WHITE)
-                val pd = (4 * dens).toInt(); setPadding(pd, pd, pd, pd)
-            }
-            val words = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding((8 * dens).toInt(), 0, 0, 0) }
-            val dist = label(true); val street = label(false).apply { alpha = 0.9f }
-            words.addView(dist); words.addView(street)
-            val box0 = (18f * 2.1f * dens).toInt()
-            turnRow.addView(arrow, android.widget.LinearLayout.LayoutParams(box0, box0)); turnRow.addView(words)
-            val trip = label(true).apply {
-                gravity = android.view.Gravity.CENTER
-                val ph = (10 * dens).toInt(); val pv = (3 * dens).toInt(); setPadding(ph, pv, ph, pv)
-            }
-            card.addView(turnRow, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
-            card.addView(trip, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            val made = ClusterCard(p.context, dens); val card = made.view
             root.addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (8 * dens).toInt() })
             // (placed again once it has its size, so the bottom setting keeps it just inside the display)
             card.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) main.post { placeCard() } }
-            cardView = card; cardTurn = turnRow; cardArrow = arrow; cardDist = dist; cardStreet = street; cardTrip = trip; barDens = dens
+            this.card = made; cardView = card; barDens = dens
             owner.start()
             root.setViewTreeLifecycleOwner(owner)
             root.setViewTreeSavedStateRegistryOwner(owner)
@@ -184,15 +149,10 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         visible = Rect(visibleArea)
         placeCard()
     }
+    private var card: ClusterCard? = null
     private var cardView: android.widget.LinearLayout? = null
-    private var cardTurn: android.view.View? = null
-    private var cardArrow: android.widget.ImageView? = null
-    private var cardDist: android.widget.TextView? = null
-    private var cardStreet: android.widget.TextView? = null
-    private var cardTrip: android.widget.TextView? = null
     private var barDens = 1f
     private var barText = ""
-    private var barSize = 0f
     private var barAt = 0L
     /** The part of the display the car shows (null: all of it), and the card's place set in the car's settings (0 top to 100 bottom). */
     private var visible: Rect? = null
@@ -213,8 +173,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             lp.leftMargin = shift.coerceAtLeast(0); lp.rightMargin = (-shift).coerceAtLeast(0)
             // (never wider than the part that shows: a long road name ends in "…")
             val maxW = (area.width() - 2 * gap).coerceAtLeast((120 * barDens).toInt())
-            cardTrip?.maxWidth = maxW
-            cardStreet?.maxWidth = (maxW - (cardArrow?.width ?: 0) - (24 * barDens).toInt()).coerceAtLeast((60 * barDens).toInt())
+            card?.setMaxWidth(maxW)
             v.layoutParams = lp
         } catch (e: Exception) { }
     }
@@ -253,9 +212,21 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
             routeShown = route
             try { m.setRoute(route) } catch (x: Exception) { }
         }
-        // the arrow follows the car screen's Arrow size (it used to stay at the map's own, much bigger, size on the driver's display)
-        val arrowPct = prefs.i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180)
-        if (arrowPct != arrowSet) { arrowSet = arrowPct; try { m.setArrowScale(1.2f * arrowPct / 100f) } catch (x: Exception) { } }
+        // your arrow (or car) as on the main screen, seen from above, at its own size: the car's settings, Driver's display arrow size
+        val arrowPct = ClusterFit.arrowDp(width / barDens, height / barDens, prefs.i(PreferenceKeys.CLUSTER_ARROW, 100))
+        if (arrowPct != arrowSet) { arrowSet = arrowPct; try { m.setArrowSize(arrowPct) } catch (x: Exception) { } }
+        val binding = e?.map
+        if (binding != null) {
+            val look = binding.fromAboveKey(night)
+            if (look != arrowLook) {
+                arrowLook = look
+                // (drawn away from the main thread: a car takes a moment)
+                Thread {
+                    val pic = try { binding.fromAbove(night) } catch (x: Throwable) { null }
+                    if (pic != null) main.post { if (arrowLook == look) try { map?.setArrow(pic) } catch (x: Exception) { } }
+                }.apply { isDaemon = true }.start()
+            }
+        }
         m.setMe(pos, bearing)
         // further out than before (it was too close to be much use, GitHub), a little closer with a route for the next turn, easing out
         // at speed so there's more road ahead, and Closer / Further from the car's settings
@@ -273,7 +244,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
 
     /** The turn card: the next turn (arrow, distance, road) over time left · distance · arrival, refreshed once a second (only redrawn when they change). */
     private fun updateTripBar(e: NavEngine?, routing: Boolean) {
-        val card = cardView ?: return
+        val card = card ?: return
         val now = android.os.SystemClock.uptimeMillis()
         if (now - barAt < 1000L) return
         barAt = now
@@ -286,21 +257,15 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         val tripText = if (eta == null) "" else try {
             listOf(com.headunit.launcher.Geo.fmtDur(eta.secs), com.headunit.launcher.Geo.fmtDist(eta.dist, imp), eta.arrive).joinToString(" · ")
         } catch (x: Exception) { "" }
+        val distText = if (turn == null) "" else try { com.headunit.launcher.Geo.fmtDist(turn.dist, imp) } catch (x: Exception) { "" }
         // (at a roundabout, which exit: the arrow alone didn't say, joel941703-hash #587)
-        val turnText = if (turn == null) "" else try {
+        val road = if (turn == null) "" else try {
             val rbExit = if (turn.maneuver.uppercase().startsWith("ROUNDABOUT") && turn.exit > 0) com.headunit.launcher.L.t("Take exit {0}", turn.exit) else ""
-            val road = listOf(rbExit, turn.street.take(32)).filter { it.isNotBlank() }.joinToString(" · ")
-            com.headunit.launcher.TurnPicture.key(turn, e?.roundaboutClockwise == true).replace('|', ' ') + "|" + com.headunit.launcher.Geo.fmtDist(turn.dist, imp) + "|" + road
+            listOf(rbExit, turn.street.take(32)).filter { it.isNotBlank() }.joinToString(" · ")
         } catch (x: Exception) { "" }
         // (the writing's size from Android Auto's settings: it was a fixed 13, very small on some cars, joel941703-hash #451)
         val size = when (prefs.i(PreferenceKeys.CLUSTER_TEXT, 0).coerceIn(-1, 2)) { -1 -> 14f; 1 -> 22f; 2 -> 28f; else -> 18f }
-        if (size != barSize) {
-            barSize = size
-            val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
-            cardDist?.setTextSize(dip, size * 1.1f)
-            cardStreet?.setTextSize(dip, size * 0.8f); cardTrip?.setTextSize(dip, size * 0.85f)
-            cardArrow?.let { a -> val box = (size * 2.1f * barDens).toInt(); a.layoutParams = android.widget.LinearLayout.LayoutParams(box, box) }
-        }
+        card.setSize(size)
         // the card's colour as on the main screen: Settings › Map look › Turn card colour, or the road signs' colours for the country
         // and the road (GitHub #602)
         val cardCol = try {
@@ -314,35 +279,18 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
                     com.headunit.launcher.SignColours.card(e.detectedCountry, e.onMotorway == true)?.first?.toInt() else null) ?: 0xFF127A6C.toInt()
             }
         } catch (x: Exception) { 0xFF127A6C.toInt() }
-        if (cardCol != turnColSet) { turnColSet = cardCol; cardTurn?.setBackgroundColor(cardCol) }
-        val t = turnText + "\n" + tripText
+        card.setColour(cardCol)
+        val clockwise = e?.roundaboutClockwise == true
+        val laneStrip = prefs.b(PreferenceKeys.LANE_STRIP, true)
+        val t = "$distText|$road|$tripText|$size|$cardCol|$laneStrip|" + (turn?.let { x ->
+            com.headunit.launcher.TurnPicture.key(x, clockwise) + (x.lanes?.lanes?.joinToString("/") { it.dirs.joinToString(",") + ">" + it.follow } ?: "") } ?: "")
         if (t == barText) return
         barText = t
-        if (tripText.isEmpty()) { card.visibility = android.view.View.GONE; return }
-        val parts = turnText.split("|")
-        cardTurn?.visibility = if (turnText.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
-        if (turnText.isNotEmpty()) {
-            // (drawn as on the main screen's turn card, a roundabout with its real way out; only when the turn's picture changes)
-            val shape = parts.getOrNull(0).orEmpty()
-            if (shape != turnDrawn && turn != null) {
-                turnDrawn = shape
-                val pic = com.headunit.launcher.TurnPicture.draw(turn, e?.roundaboutClockwise == true, (size * 2.6f * barDens).toInt().coerceIn(48, 240))
-                try {
-                    if (pic != null) cardArrow?.setImageBitmap(pic)
-                    else cardArrow?.setImageResource(com.headunit.launcher.NavService.arrowRes(turn.maneuver, e?.mirrored != true, e?.roundaboutClockwise == true))
-                } catch (x: Exception) { }
-            }
-            cardDist?.text = parts.getOrNull(1).orEmpty()
-            val road = parts.getOrNull(2).orEmpty()
-            cardStreet?.text = road; cardStreet?.visibility = if (road.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
-        }
-        cardTrip?.text = tripText
-        card.visibility = android.view.View.VISIBLE
+        if (tripText.isEmpty()) card.hide() else card.show(turn, clockwise, e?.mirrored != true, laneStrip, distText, road, tripText)
     }
-    /** The turn whose arrow is on the card now. */
-    private var turnDrawn = ""
-    private var arrowSet = -1
-    private var turnColSet = 0
+    private var arrowSet = -1f
+    /** Which arrow or car the map has now (MapBinding.fromAboveKey). */
+    @Volatile private var arrowLook = ""
     private var zoomNow = -1.0
 
     /** Where you were last, from the phone's saved start position (for when the main car screen isn't running). */
@@ -359,6 +307,11 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         try { presentation?.dismiss() } catch (e: Throwable) { }
         try { display?.release() } catch (e: Throwable) { }
         try { owner.stop() } catch (e: Throwable) { }
-        map = null; presentation = null; display = null; cardView = null
+        map = null; presentation = null; display = null; cardView = null; card = null
     }
+}
+
+internal object ClusterFit {
+    /** How wide your arrow's picture is on the driver's display, in dp: an eighth of the shorter side, times the car's setting (50 to 200%). */
+    fun arrowDp(w: Float, h: Float, percent: Int): Float = (minOf(w, h) * 0.13f).coerceIn(38f, 110f) * percent.coerceIn(50, 200) / 100f
 }

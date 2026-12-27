@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - House numbers on a tilted map: zoom right in with no route on, and the houses near the middle of the map now show their numbers with the map tilted too (thanks to desko1973, #747)
 - Tilt up to 80°: Settings › Zoom & tilt lets you tilt the map further, enough to see the sky (it stopped at 65°). Auto stays as it was
 - Easier to read on big screens: on large head units that came out tiny, such as 1920 x 1080 and 1920 x 720 ones, text, cards and buttons are now sized up automatically (turn it off in Settings > Screen & theme)
+- Clearer driver's display: your arrow is much bigger, looks like the one you picked (or your car) and has its own size setting, and the lanes to use now show on its card.
 
 ### Fixed
 - Setup: the card now sits above the keyboard while you type, so a tall keyboard no longer covers the box when you add Home, Work or your API key

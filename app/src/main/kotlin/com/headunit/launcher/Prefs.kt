@@ -357,6 +357,8 @@ internal object PreferenceKeys {
     const val ALPR_CAMS = "alprcams"
     /** The map on the driver's display (Android Auto's instrument cluster), on cars that offer it. */
     const val CLUSTER_MAP = "clustermap"
+    /** Your arrow's own size on the driver's display, in percent (it used to follow the car screen's Arrow size). */
+    const val CLUSTER_ARROW = "clusterarrow"
     /** Card positions: the turn card's side ("auto" follows the steering wheel side, "left", "right"). */
     const val CARDS_SIDE = "cardsside"
     /** Card positions: the trip card ("auto" under the turn card, "left", "centre", "right"). */
