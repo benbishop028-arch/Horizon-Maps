@@ -271,6 +271,9 @@ internal object ScreenFit {
         return if (aaPx > 0f && r >= b && top >= b) r - b else r
     }
 
+    /** About how wide Android Auto's row of buttons with these [titles] is, in its dp (measured: 457 for Start, Demo, Next route, Cancel). */
+    fun stripWidth(titles: List<String>): Float = titles.sumOf { it.length * 10 + 60 } + 12f
+
     // ---- For checking against real screens (ScreenFitTest) ----
 
     /** A screen: its size in pixels and the dpi it reports. */

@@ -6459,7 +6459,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         for (p in panels) {
             val w = (p[2] - p[0]).toDouble(); val h = (p[3] - p[1]).toDouble()
             if (w < 0.02 || h < 0.02) continue
-            if (w >= 0.5 && !isCar) {
+            // (on the car screen only the route choice of a tall screen lies across the bottom)
+            if (if (isCar) previewing && w >= 0.65 else w >= 0.5) {
                 if ((p[1] + p[3]) / 2.0 < 0.5) t = max(t, p[3].toDouble()) else b = max(b, 1.0 - p[1])
             } else if (isCar || (p[0] + p[2]) / 2.0 < 0.5) l = max(l, p[2].toDouble()) else r = max(r, 1.0 - p[0])
         }

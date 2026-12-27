@@ -144,6 +144,21 @@ internal fun viaOf(r: com.headunit.launcher.Route): String {
     return best
 }
 
+/** Which of the routes to show: two the same (the same minutes, the same distance give or take 1%, the same way) are shown once. */
+internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i ->
+    Math.round(rs[i].time / 60.0) == Math.round(rs[j].time / 60.0) && Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
+
+/** What route [i] is called in the route choice, in the app and on the car screen. "Shortest" only when it really is shorter (by 200 m
+ *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. */
+internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int): String {
+    val fastest = rs.indices.minByOrNull { rs[it].time } ?: 0
+    val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
+    val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
+    val r = rs[i]
+    return if (r.mine.isNotBlank()) L.t("Your route") else if (i == fastest) (if (shortest == fastest && rs.size > 1) L.t("Fastest") + " · " + L.t("Shortest") else L.t("Fastest"))
+        else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
+}
+
 /** Journey overview: route options plus a Start button that fills up and starts by itself after 5 s. */
 @Composable
 internal fun BoxScope.RoutePreview(engine: NavEngine) {
@@ -151,7 +166,6 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val rs = engine.routes.take(3)
     if (rs.isEmpty()) return
     val fastest = rs.indices.minByOrNull { rs[it].time } ?: 0
-    val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
     val progress = remember { Animatable(0f) }
     // planning an arrive-by trip (or having the picker open) stops the countdown: you are not leaving now
     var arriveBy by remember { mutableStateOf(false) }
@@ -328,19 +342,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val moreBtn: @Composable () -> Unit = {
         RoundBtn(Icons.Rounded.MoreHoriz, { openPart = if (openPart == "more") "" else "more" }, size = 46.dp, active = openPart == "more")
     }
-    // two routes the same (the same minutes, the same distance give or take 1%, the same way): shown once
-    val shown = remember(rs) {
-        rs.indices.filter { j -> (0 until j).none { i -> Math.round(rs[i].time / 60.0) == Math.round(rs[j].time / 60.0) &&
-            Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
-    }
-    // "Shortest" only when it really is shorter (by 200 m or 2%): the same distance as the fastest said nothing; the fastest that is
-    // also the shortest says both
-    val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
-    fun routeLabel(i: Int): String {
-        val r = rs[i]
-        return if (r.mine.isNotBlank()) L.t("Your route") else if (i == fastest) (if (shortest == fastest && rs.size > 1) L.t("Fastest") + " · " + L.t("Shortest") else L.t("Fastest"))
-            else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
-    }
+    val shown = remember(rs) { routesToShow(rs) }
+    fun routeLabel(i: Int): String = routeChoiceLabel(rs, i)
     // one route's figures: the time, distance and arrival, the stops, the way or the traffic, tolls, fuel and lorry limits.
     // [compact]: a row in the upright panel, with the time and distance on one line
     val routeBody: @Composable (Int, Boolean) -> Unit = { i, compact ->

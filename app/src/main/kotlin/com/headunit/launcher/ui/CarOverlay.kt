@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -532,7 +533,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val colShown = !portrait && !previewing && !arriving
         val stackShown = portrait && !previewing && !arriving
         androidx.compose.runtime.SideEffect {
-            if (!topShown) engine.setPanel(0, 0f, 0f, 0f, 0f)
+            if (!topShown && !previewing) engine.setPanel(0, 0f, 0f, 0f, 0f)
             if (!colShown) engine.setPanel(1, 0f, 0f, 0f, 0f)
             if (!stackShown) engine.bottomCover = 0.0
         }
@@ -945,16 +946,30 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             }
         }
 
-        // before setting off: the destination, the route choices and the Start bar that starts by itself after 10 s
-        // (on a wide screen that isn't very wide, a slim column down the left, so the routes on the map can be seen beside it:
-        // across the bottom, with the routes side by side, it covered nearly the whole of a short screen)
-        val previewSide = !portrait && maxWidth < 1120.dp
-        if (previewing && previewSide) Box(Modifier.align(Alignment.BottomStart).padding(start = left, top = top, bottom = bottom).width(minOf(300.dp, maxWidth * 0.42f) * cardScale)) {
-            CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { CarRoutePreview(engine, side = true) }
-        }
-        if (previewing && !previewSide) Box(Modifier.align(Alignment.BottomCenter).padding(start = left, end = if (portrait) rightBottom else rightTop, bottom = bottom)) {
-            // ("Card size" covers the route cards too)
-            CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { CarRoutePreview(engine) }
+        // before setting off: the destination, the route choices and the Start bar that starts by itself after 10 s. As in the app: a card at
+        // the top left with the routes one under another and the map beside it (across the bottom, side by side, it covered the very
+        // routes to choose from); on a tall screen, along the bottom
+        if (previewing) {
+            // Android Auto's own buttons along the top are wide here (words, not pictures): where the card would reach them it goes below,
+            // and moves up once they have hidden. Their size is worked out from their words, in Android Auto's dp
+            val aaPx = LocalAaDpPx.current
+            val titles = listOfNotNull(L.t(if (engine.demoNext) "Start demo drive" else "Start"), if (engine.prefs.b(PreferenceKeys.DEMO, false)) L.t("Demo") else null,
+                if (engine.routes.size > 1) L.t("Next route") else null, L.t("Cancel"))
+            val stripPx = com.headunit.launcher.ScreenFit.stripWidth(titles) * aaPx
+            val room = with(dens) { (if (splitView && a != null) a.width() else wPx.toInt()).toDp() }
+            val cardW = if (portrait) room else minOf(turnCardW, room * 0.6f)
+            val meets = aaPx <= 0f || with(dens) { (left + cardW).toPx() } > (a?.right?.toFloat() ?: wPx) - stripPx
+            val cardTop by androidx.compose.animation.core.animateDpAsState(if (portrait || !meets) topTarget else maxOf(topTarget, insT + 4.dp), tween(300), label = "routesTop")
+            val report0: Modifier = Modifier.onGloballyPositioned { q ->
+                val was = engine.panelAt(0); report(0, q.boundsInRoot()); val now = engine.panelAt(0)
+                // (the routes on the map are fitted beside the card, again when it turns out a different size)
+                if ((if (portrait) kotlin.math.abs(was[1] - now[1]) else kotlin.math.abs(was[2] - now[2])) > 0.02f) engine.refitPreview()
+            }
+            Box((if (portrait) Modifier.align(Alignment.BottomCenter).padding(start = left, end = rightBottom, top = top, bottom = bottom)
+                else Modifier.padding(start = left, top = cardTop, bottom = bottom).width(cardW)).then(report0)) {
+                // ("Card size" covers the route cards too)
+                CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { CarRoutePreview(engine) }
+            }
         }
 
         // working out a route: a small spinner at the top, as in the app
@@ -1326,17 +1341,13 @@ private fun NavEngine.soundIcon(): androidx.compose.ui.graphics.vector.ImageVect
     else -> androidx.compose.material.icons.Icons.Rounded.VolumeOff
 }
 
-/** The app's route choice, as on its own screen: pick a route, start with Start (or wait 10 s). Stacks up on narrow screens.
- *  [side]: a slim column down the left with the routes one under the other (a car screen that isn't very wide: laid out across
- *  the bottom it covered nearly the whole map, with the routes on it out of sight). */
+/** The route choice as the app has it: the destination, the routes one under another with the chosen one outlined, then Start (or wait
+ *  10 s). With little height each route is two lines instead of three, and past that they scroll, so Start is always there. */
 @Composable
-private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
-    val btnH = if (side) 50.dp else 72.dp
+private fun CarRoutePreview(engine: NavEngine) {
     val c = LocalVw.current
     val rs = engine.routes.take(3)
     if (rs.isEmpty()) return
-    val fastest = rs.indices.minByOrNull { rs[it].time } ?: 0
-    val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
     val progress = remember { Animatable(0f) }
     val autoStart = engine.prefs.b(PreferenceKeys.AUTO_START_ROUTE, true)
     val countdownSeconds = engine.prefs.i(PreferenceKeys.AUTO_START_SECONDS, 10).coerceIn(3, 30)
@@ -1348,64 +1359,12 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
     }
     val fmt = com.headunit.launcher.Clock.format()
     val baseMs = if (engine.departAtMs > 0) engine.departAtMs else System.currentTimeMillis()
-    // roughly what each route costs in fuel (or charging), from Settings › Fuel, as on the phone (pc4096: it wasn't on Android Auto)
+    // roughly what the route costs in fuel (or charging), from Settings › Fuel, as on the phone (pc4096: it wasn't on Android Auto)
     val ev = engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
     val mpg = engine.prefs.s(if (ev) "evmpk" else "fuelmpg", "").toDoubleOrNull()?.takeIf { it > 0 }
     val ppl = pricePence(engine.prefs.s(if (ev) "evppk" else "fuelppl", ""), ev, engine.prefs)
-    val cost: @Composable (com.headunit.launcher.Route) -> Unit = { r ->
-        if (mpg != null && ppl != null && !carDrivingOnly) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-            androidx.compose.material3.Icon(if (ev) androidx.compose.material.icons.Icons.Rounded.EvStation else androidx.compose.material.icons.Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(13.dp))
-            Text((if (ev) L.t("Charging about ") else L.t("Fuel about ")) + formatMoney(engine.prefs, 
-                if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
-                color = c.text.copy(alpha = 0.8f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
-        }
-    }
-    val dest: @Composable (Modifier) -> Unit = { m ->
-        Column(m) {
-            Text(L.t("Destination"), color = c.sub, fontSize = 15.sp)
-            Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-    val cards: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        rs.forEachIndexed { i, r ->
-            val sel = i == engine.active
-            val label = L.t(if (r.mine.isNotBlank()) "Your route" else if (i == fastest) "Fastest" else if (rs[i].mainRoads) "Main roads" else if (rs[i].simpler) "Simplest" else if (i == shortest) "Shortest" else "Alternative")
-            Column(Modifier.weight(1f).inset(18.dp, if (sel) c.accent else null).carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
-                Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("${Geo.fmtDist(r.len, engine.imperial)} · ${L.t("arrive {0}", fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))}", color = c.sub, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val via = viaOf(r)
-                val delayMin = Math.round(r.delay / 60.0).toInt()
-                val mine = mineLine(rs, r)
-                Text(mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays"),
-                    color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else c.sub, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                cost(r)
-                LorryBadge(r)
-                if (i == engine.active) LorryCheck(engine, r)
-            }
-        }
-    }
-    val start: @Composable (Modifier) -> Unit = { m ->
-        Box(m.height(btnH).clip(if (c.dock) RoundedCornerShape(22.dp) else RoundedCornerShape(36.dp)).background(c.accent.copy(alpha = 0.30f)).carTap("start") { engine.beginNavigation() }, contentAlignment = Alignment.Center) {
-            Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress.value).background(c.accent))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(L.t(if (engine.demoNext && !carDrivingOnly) "Start demo drive" else if (side) "Start" else "Start navigation"), color = Color.White, fontSize = if (side) 15.sp else 17.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (autoStart && !engine.voiceHold) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * countdownSeconds).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-            }
-        }
-    }
     // "Demo" (with the demo drive switched on in Settings): the countdown or Start then begins this trip as a demo drive
     val demoOn = engine.prefs.b(PreferenceKeys.DEMO, false) && !carDrivingOnly
-    val demo: @Composable () -> Unit = {
-        val on = engine.demoNext
-        Row(Modifier.height(btnH).clip(if (c.dock) RoundedCornerShape(22.dp) else RoundedCornerShape(36.dp)).background(if (on) c.accent else c.accent.copy(alpha = 0.14f)).carTap("demo") { engine.toggleDemoNext() }
-            .padding(horizontal = if (side) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.DirectionsCar, null, tint = if (on) Color.White else c.accent, modifier = Modifier.size(24.dp))
-            Text(L.t("Demo"), color = if (on) Color.White else c.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
-        }
-    }
     // a clean air or low emission zone on the way (a charge may apply), with Avoid zones, as in the app; then the weather along
     // the route ([withWeather]: left off on a small screen)
     val extras: @Composable (Boolean) -> Unit = { withWeather ->
@@ -1433,74 +1392,79 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
             }
         }
     }
-    val cancel: @Composable () -> Unit = {
-        Box(Modifier.size(46.dp).clip(carShape(46.dp)).background(c.tile).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(22.dp))
-        }
-    }
-    if (side) {
-        Column(Modifier.fillMaxWidth().floating(24.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(engine.dest?.name ?: "", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp))
-                Box(Modifier.size(38.dp).clip(carShape(38.dp)).background(c.tile).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(20.dp))
-                }
-            }
-            // each route on two lines: its time with the distance and arrival beside it, then what it is and the way it goes
-            // (on a short screen the routes scroll rather than pushing the Start button out of the bottom of the card, where it was
-            // cut in half)
-            Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            rs.forEachIndexed { i, r ->
-                val sel = i == engine.active
-                val label = L.t(if (r.mine.isNotBlank()) "Your route" else if (i == fastest) "Fastest" else if (rs[i].mainRoads) "Main roads" else if (rs[i].simpler) "Simplest" else if (i == shortest) "Shortest" else "Alternative")
-                val via = viaOf(r)
-                val delayMin = Math.round(r.delay / 60.0).toInt()
-                Column(Modifier.fillMaxWidth().inset(14.dp, if (sel) c.accent else null).carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = 10.dp, vertical = 5.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(Geo.fmtDur(r.time), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("${Geo.fmtDist(r.len, engine.imperial)} · ${fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong()))}", color = c.sub, fontSize = 15.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
-                    }
-                    val mine = mineLine(rs, r)
-                    Text(mine ?: (label + " · " + (if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays"))),
-                        color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else if (sel) c.accent else c.sub, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    // (just the chosen route's, so the list doesn't grow past a short screen)
-                    if (sel) cost(r)
-                    LorryBadge(r)
-                    if (sel) LorryCheck(engine, r)
-                }
-            }
-            }
-            extras(false)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (demoOn) demo()
-                start(Modifier.weight(1f))
-            }
-        }
-        return
-    }
+    val shown = remember(rs) { routesToShow(rs) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // The horizontal arrangement needs room for the destination, three route cards, Start and Close.
-        // A 760dp breakpoint left the route cards squeezed on medium displays, so stack until there is real room.
-        if (maxWidth >= 1120.dp) Column(Modifier.fillMaxWidth().floating(28.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                dest(Modifier.width(170.dp))
-                cards()
-                if (demoOn) demo()
-                start(Modifier.width(220.dp))
-                cancel()
+        // (three lines a route take about 84 dp, two about 58, the fuel cost 21 more, and everything round them about 160)
+        val low = maxHeight < 160.dp + (if (mpg != null && ppl != null && !carDrivingOnly) 105.dp else 84.dp) * shown.size
+        val gap = if (low) 6.dp else 10.dp
+        Column(Modifier.fillMaxWidth().floating(if (low) 24.dp else 28.dp).padding(if (low) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(start = 4.dp, end = 8.dp)) {
+                    if (!low) Text(L.t("Destination"), color = c.sub, fontSize = 15.sp, maxLines = 1)
+                    Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = if (low) 1 else 2, overflow = TextOverflow.Ellipsis)
+                }
+                val b = if (low) 38.dp else 46.dp
+                Box(Modifier.size(b).clip(carShape(b)).background(c.tile).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(22.dp))
+                }
             }
-            extras(true)
-        } else Column(
-            // narrow: the destination and close button, the routes side by side, then Start across the width
-            Modifier.fillMaxWidth().floating(28.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) { dest(Modifier.weight(1f).padding(start = 6.dp)); cancel() }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { cards() }
-            extras(true)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in shown) {
+                    val r = rs[i]; val sel = i == engine.active; val shape = RoundedCornerShape(if (low) 16.dp else 20.dp)
+                    val via = viaOf(r); val delayMin = Math.round(r.delay / 60.0).toInt(); val mine = mineLine(rs, r)
+                    val way = mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays")
+                    val wayTint = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub
+                    val label = routeChoiceLabel(rs, i)
+                    Column(Modifier.fillMaxWidth().inset(if (low) 16.dp else 20.dp, if (sel) c.accent else null).then(if (sel) Modifier.border(2.dp, c.accent, shape) else Modifier)
+                        .carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = if (low) 12.dp else 14.dp, vertical = if (low) 5.dp else 7.dp)) {
+                        if (!low) Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(Geo.fmtDur(r.time), color = c.text, fontSize = if (low) 19.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            val at = fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())); val dist = Geo.fmtDist(r.len, engine.imperial)
+                            Text(if (low) "$dist · $at" else L.t("{0} · arrive {1}", dist, at), color = c.sub, fontSize = 15.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+                        }
+                        Text(if (low) "$label · $way" else way, color = if (low && sel && delayMin < 1 && mine == null) c.accent else wayTint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // toll roads: which routes have them, and how much longer the toll-free one takes, as in the app
+                        if (r.noToll) {
+                            val extra = Math.round((r.time - rs.minOf { it.time }) / 60.0).toInt()
+                            if (extra >= 1) Text(L.t("No tolls · +{0} min", extra), color = delayTint(0, c.surface), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else if (r.toll && rs.any { it.noToll }) Text(L.t("Tolls"), color = delayTint(1, c.surface), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        // (just the chosen route's when there's little height, so the list doesn't grow past the screen)
+                        if (mpg != null && ppl != null && !carDrivingOnly && (sel || !low)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                            androidx.compose.material3.Icon(if (ev) androidx.compose.material.icons.Icons.Rounded.EvStation else androidx.compose.material.icons.Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(14.dp))
+                            Text("≈ " + formatMoney(engine.prefs, if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
+                                color = c.text.copy(alpha = 0.8f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+                        }
+                        LorryBadge(r)
+                        if (sel) LorryCheck(engine, r)
+                    }
+                }
+                extras(!low)
+            }
+            val btnH = if (low) 50.dp else 60.dp; val btnShape = if (c.dock) RoundedCornerShape(20.dp) else RoundedCornerShape(36.dp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (demoOn) demo()
-                start(Modifier.weight(1f))
+                if (demoOn) {
+                    val on = engine.demoNext
+                    Row(Modifier.height(btnH).clip(btnShape).background(if (on) c.accent else c.accent.copy(alpha = 0.14f)).carTap("demo") { engine.toggleDemoNext() }
+                        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.DirectionsCar, null, tint = if (on) Color.White else c.accent, modifier = Modifier.size(22.dp))
+                        Text(L.t("Demo"), color = if (on) Color.White else c.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                val counting = autoStart && !engine.voiceHold
+                Box(Modifier.weight(1f).height(btnH).clip(btnShape)
+                    // (by day the part still to fill is a darker blue, as in the app: a pale one left the white writing unreadable)
+                    .background(if (!counting) c.accent else if (!c.dark) androidx.compose.ui.graphics.lerp(c.accent, Color.Black, 0.38f) else c.accent.copy(alpha = 0.30f))
+                    .carTap("start") { engine.beginNavigation() }, contentAlignment = Alignment.Center) {
+                    if (counting) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress.value).background(c.accent))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(L.t(if (engine.demoNext && !carDrivingOnly) "Start demo drive" else if (low || demoOn) "Start" else "Start navigation"), color = Color.White, fontSize = if (low) 15.sp else 17.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                        Text(if (counting) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * countdownSeconds).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                    }
+                }
             }
         }
     }

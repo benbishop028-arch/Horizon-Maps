@@ -281,4 +281,10 @@ class ScreenFitTest {
         assertEquals(84f, ScreenFit.speedRight(800f, 716f, 0f, 0f, 1f, false), 0.1f)
         assertEquals(84f, ScreenFit.speedRight(800f, 716f, 84f, 0f, 0f, false), 0.1f)
     }
+
+    /** The row of buttons over the route choice, against a photo of one (about 457 dp), and never thought narrower than it is. */
+    @Test fun routeButtonsRow() {
+        val w = ScreenFit.stripWidth(listOf("Start", "Demo", "Next route", "Cancel"))
+        assertTrue("$w", w in 457f..530f)
+    }
 }
