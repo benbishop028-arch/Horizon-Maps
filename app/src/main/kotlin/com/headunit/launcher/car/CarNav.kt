@@ -320,6 +320,13 @@ class CarNavSession : Session() {
 
     private lateinit var voice: CarVoice
 
+    /** The places card goes, and the places drawn on the map with it. */
+    private fun closePlaces() {
+        if (!com.headunit.launcher.ui.CarPlaces.open) return
+        com.headunit.launcher.ui.CarPlaces.open = false
+        holder.engine?.clearNearby()
+    }
+
     override fun onCreateScreen(intent: Intent): Screen {
         holder = CarHolder(carContext)
         val screen = MapScreen(carContext, holder)
@@ -330,18 +337,28 @@ class CarNavSession : Session() {
             // anything is typed: the app's own search card came up first and then this one, two screens for one search,
             // Dry-Secretary2456. The card is still what the microphone opens)
             override fun search() {
+                closePlaces()
                 com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false
                 screen.invalidate()
                 screen.screenManager.push(SearchScreen(carContext, holder, mode = "ask"))
             }
-            override fun stops() { if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.show(); screen.invalidate() }
-            override fun addStopSearch() { if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSearch.let { it.reset(); it.forStop = true; it.open = true }; screen.invalidate() }
-            override fun voiceSearch() { if (playCar) { search(); return }; com.headunit.launcher.ui.CarSearch.let { if (!it.open) it.reset(); it.open = true }; screen.invalidate(); voice.toggle() }
+            override fun stops() { closePlaces(); if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.show(); screen.invalidate() }
+            override fun addStopSearch() { closePlaces(); if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSearch.let { it.reset(); it.forStop = true; it.open = true }; screen.invalidate() }
+            override fun voiceSearch() { closePlaces(); if (playCar) { search(); return }; com.headunit.launcher.ui.CarSearch.let { if (!it.open) it.reset(); it.open = true }; screen.invalidate(); voice.toggle() }
             // (the card's search bar: Android Auto's search screen, with the car's keyboard; it starts with what was said, if anything)
             override fun typeSearch() { voice.finish(""); screen.screenManager.push(SearchScreen(carContext, holder, com.headunit.launcher.ui.CarSearch.query.trim(), mode = if (com.headunit.launcher.ui.CarSearch.forStop) "stop" else "ask")) }
             override fun closeSearch() { screen.closeSearch() }
             override fun places() { screen.screenManager.push(PlacesScreen(carContext, holder)) }
-            override fun nearby(kind: String) { screen.screenManager.push(NearbyScreen(carContext, holder, kind)) }
+            // (on a car that passes taps on: the app's own card, in the trip card's place, so the turn and the map stay in view. Android Auto's
+            // list on the others, and always in the Google Play edition)
+            override fun nearby(kind: String) {
+                val e = holder.engine
+                if (!playCar && e != null && com.headunit.launcher.ui.CarPlaces.takes(kind) && Prefs(carContext.applicationContext).b(PreferenceKeys.CAR_TAPS_SEEN, false)) {
+                    com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false
+                    e.here = null; e.nearbySort = "detour"; e.loadNearby(kind, false)
+                    com.headunit.launcher.ui.CarPlaces.open = true; screen.invalidate()
+                } else screen.screenManager.push(NearbyScreen(carContext, holder, kind))
+            }
             override fun settings() { screen.openSettings() }
             override fun closeSettings() { screen.closeSearch() }
             override fun themeChanged() { applyThemeNow() }
@@ -351,13 +368,14 @@ class CarNavSession : Session() {
         // the settings card over the map on cars that pass taps on to the app; Android Auto's own list on the others (a rotary
         // knob can only reach Android Auto's screens)
         screen.openSettings = {
+            closePlaces()
             if (!playCar && Prefs(carContext.applicationContext).b(PreferenceKeys.CAR_TAPS_SEEN, false)) {
                 com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = true; screen.invalidate()
             } else screen.screenManager.push(CarSettingsScreen(carContext, holder) { applyTheme() })
         }
         // what was said is searched for in the card, as if it had been typed
         voice = CarVoice(carContext, onNoMic = { screen.screenManager.push(SearchScreen(carContext, holder, keyboard = false, mode = if (com.headunit.launcher.ui.CarSearch.forStop) "stop" else "ask")) }) { text -> com.headunit.launcher.ui.CarSearch.query = text }
-        screen.closeSearch = { CarCardLog.note(carContext.applicationContext); voice.finish(""); holder.engine?.pendingSave = null; com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false; screen.invalidate() }
+        screen.closeSearch = { closePlaces(); CarCardLog.note(carContext.applicationContext); voice.finish(""); holder.engine?.pendingSave = null; com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false; screen.invalidate() }
         // (Android Auto works the visible area out again when it lays the screen out)
         surface.onAreaDoubt = { try { screen.invalidate() } catch (e: Exception) { } }
         surface.onTapped = { try { screen.invalidate() } catch (e: Exception) { } }
@@ -370,7 +388,7 @@ class CarNavSession : Session() {
             override fun onDestroy(owner: LifecycleOwner) {
                 screen.stop()
                 sunHandler.removeCallbacks(sunTick)
-                try { voice.finish(""); com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false } catch (e: Exception) { }
+                try { closePlaces(); voice.finish(""); com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false } catch (e: Exception) { }
                 stopCarData()
                 try { carContext.applicationContext.unregisterComponentCallbacks(phoneThemeWatch) } catch (e: Exception) { }
                 pendingNavWaitToken++
@@ -713,7 +731,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     override fun onScroll(distanceX: Float, distanceY: Float) {
         com.headunit.launcher.ui.CarButtons.poke()
         // the app's search card is open: a drag scrolls its list, and the map under it stays put
-        if (com.headunit.launcher.ui.CarSearch.scrollBy(distanceY) || com.headunit.launcher.ui.CarSettingsCard.scrollBy(distanceY) || com.headunit.launcher.ui.CarStops.scrollBy(distanceY)) return
+        if (com.headunit.launcher.ui.CarSearch.scrollBy(distanceY) || com.headunit.launcher.ui.CarSettingsCard.scrollBy(distanceY) || com.headunit.launcher.ui.CarStops.scrollBy(distanceY) || com.headunit.launcher.ui.CarPlaces.scrollBy(distanceY)) return
         val m = map ?: return
         m.onUserGesture?.invoke()
         try { m.panBy(distanceX, distanceY) } catch (e: Exception) { }
@@ -860,12 +878,14 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         if (autoDrive && guiding && e.simMode == 0) e.cycleSim()
         // a route was picked (from the card, a search or by voice) and its choices are up: the search card has done its job
         // (while navigating it stays until a place is picked: it's how a stop is searched for)
-        if (e.previewing && (com.headunit.launcher.ui.CarSearch.open || com.headunit.launcher.ui.CarStops.open)) closeSearch()
+        if (e.previewing && (com.headunit.launcher.ui.CarSearch.open || com.headunit.launcher.ui.CarStops.open || com.headunit.launcher.ui.CarPlaces.open)) closeSearch()
+        // (no list left to show: arrived, or it was cleared by a route being picked)
+        if (com.headunit.launcher.ui.CarPlaces.open && (e.arrival != null || e.nearbyKind == null)) closeSearch()
         if (e.route == null && com.headunit.launcher.ui.CarStops.open) closeSearch()
         val t = e.turn; val eta = e.eta
         // Android Auto's buttons only change with the state (rebuilding them every second while the distance counts down made the
         // host redo its layout for nothing); the turn and distance go to the car's displays through updateTrip
-        val sig = "${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${e.resume != null}"
+        val sig = "${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}"
         if (sig != lastSig) { lastSig = sig; invalidate() }
         val tsig = "${t?.maneuver}|${t?.street}|${t?.landmark}|${t?.exit}|${t?.dist?.let { Math.round(it / 10) }}|${eta?.secs?.let { Math.round(it / 30) }}|${eta?.dist?.let { Math.round(it / 100) }}|${System.identityHashCode(t?.lanes)}"
         if (guiding && t != null && eta != null && tsig != lastTrip) {
@@ -918,7 +938,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         // (2D / 3D used to be a button here too: it's in the settings, under Map, and doesn't need to be on the screen all the time)
         val demoOn = e != null && (e.prefs.b(PreferenceKeys.DEMO, false) || e.simMode != 0)
         val fr = e?.faster
-        if (!playCar && (com.headunit.launcher.ui.CarSettingsCard.open || (guiding && (com.headunit.launcher.ui.CarSearch.open || com.headunit.launcher.ui.CarStops.open)))) {
+        if (!playCar && (com.headunit.launcher.ui.CarSettingsCard.open || (guiding && com.headunit.launcher.ui.CarPlaces.open) || (guiding && (com.headunit.launcher.ui.CarSearch.open || com.headunit.launcher.ui.CarStops.open)))) {
             // the app's settings card is over the map: one button to close it (as for the search card below; while navigating,
             // the search and stops cards too)
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { closeSearch() }.build())
