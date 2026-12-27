@@ -79,13 +79,15 @@ class ScreenFitTest {
     }
 
     @Test fun defaultSizeMatchesAndroidAutosOwn() {
-        for (name in listOf("7-inch 800x480", "7-inch 1024x600", "1280x720", "1280x720 sharp", "1920x1080", "1920x1080 low dpi", "small screen, high dpi")) {
+        for (name in listOf("7-inch 800x480", "7-inch 1024x600", "1280x720", "1280x720 sharp", "1920x1080", "1920x1080 low dpi")) {
             val s = cars.first { it.name == name }
             val px = ScreenFit.carUnitPx(s.wPx, s.hPx, s.dpi) * drawnAt100(s)
             val aa = ScreenFit.aaDpPx(s.wPx, s.hPx, s.dpi)
             assertEquals(name, 1f, px / aa, 0.03f)
         }
         assertEquals(2f, ScreenFit.carAutoScale(800, 480, 160), 0.001f)
+        // (a small screen that says it's sharp: held back, so words on the cards aren't cut short)
+        assertTrue(800f / (ScreenFit.carUnitPx(800, 480, 240) * ScreenFit.carAutoScale(800, 480, 240)) >= ScreenFit.MIN_WIDE_UNITS - 1f)
         assertEquals(1f, ScreenFit.carAutoScale(1920, 1080, 160), 0.001f)
         for (s in cars) assertTrue(s.name, ScreenFit.carAutoScale(s.wPx, s.hPx, s.dpi) in 1f..ScreenFit.AUTO_MAX)
     }

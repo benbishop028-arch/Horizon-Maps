@@ -15,10 +15,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - One-way arrows on access roads: narrow one-way roads, such as access roads and car park lanes, now have small arrows too when you zoom in close (thanks to desko1973, #747)
 - House numbers on a tilted map: zoom right in with no route on, and the houses near the middle of the map now show their numbers with the map tilted too (thanks to desko1973, #747)
 - Tilt up to 80°: Settings › Zoom & tilt lets you tilt the map further, enough to see the sky (it stopped at 65°). Auto stays as it was
+- Easier to read on big screens: on large head units that came out tiny, such as 1920 x 1080 and 1920 x 720 ones, text, cards and buttons are now sized up automatically (turn it off in Settings > Screen & theme)
 
 ### Fixed
 - Setup: the card now sits above the keyboard while you type, so a tall keyboard no longer covers the box when you add Home, Work or your API key
 - Traffic lights face the right way: with no route on, the lights across a dual carriageway or a big junction were all turned towards you; each one now faces the traffic on its own road, on the right side of it (thanks to zaheerhakim, #749)
+- Tidier layout on every screen size: the Add a stop list no longer has buttons or the speed drawn over it, panels cover the cards behind them, the arrival card no longer lies over the search bar, and big card sizes no longer overlap on low, wide screens
+- Android Auto layout: the sound button and the speed keep clear of your recent places, and on small sharp car screens words and arrival times are no longer cut short
 
 ## 1.0.1465 — 26 Dec 2026
 

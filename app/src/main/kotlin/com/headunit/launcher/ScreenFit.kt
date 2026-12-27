@@ -84,9 +84,14 @@ internal object ScreenFit {
     fun carAutoScale(wPx: Int, hPx: Int, dpi: Int): Float {
         if (wPx <= 0 || hPx <= 0 || dpi <= 0) return 1f
         val narrow = wPx < 760 || wPx < hPx
-        val target = aaDpPx(wPx, hPx, dpi) * shapeFactor(wPx, hPx) * (if (narrow) 0.9f else 1f)
+        // (a small screen that says it's sharp, 800 x 480 at 240 dpi: at Android Auto's size "Where to?", Home and the trip card's
+        // times were cut short, so a wide screen always keeps room for [MIN_WIDE_UNITS] across)
+        val most = if (narrow) Float.MAX_VALUE else wPx / MIN_WIDE_UNITS
+        val target = min(aaDpPx(wPx, hPx, dpi) * shapeFactor(wPx, hPx) * (if (narrow) 0.9f else 1f), most)
         return (target / carUnitPx(wPx, hPx, dpi)).coerceIn(1f, AUTO_MAX)
     }
+    /** A wide car screen is at least this many units across at Overall size 100%: what the cards' words need. */
+    const val MIN_WIDE_UNITS = 700f
     /** The most [carAutoScale] makes things bigger. */
     const val AUTO_MAX = 2.5f
 
@@ -169,13 +174,17 @@ internal object ScreenFit {
     /**
      * The app's automatic size on a phone or head unit, in percent: 100 on a screen at least as roomy as a usual phone (390 x 820
      * dp), down to 85 on a smaller one, in steps of 5. Android's own dp already makes things the same physical size on every
-     * screen, as Google Maps relies on; this only stops a small screen being crowded.
+     * screen, as Google Maps relies on; this stops a small screen being crowded, and a big head unit coming out tiny: many report
+     * 160 dpi whatever their real size, so a 10-inch 1920 x 1080 one says it's as roomy as a 14-inch screen. Past the room of a
+     * 10-inch tablet (about 1000 x 1000 dp) it grows with the screen, up to 140 (as far as the setting goes).
      */
     fun phoneScalePercent(widthDp: Int, heightDp: Int): Int {
         if (widthDp <= 0 || heightDp <= 0) return 100
         val short = min(widthDp, heightDp).toFloat(); val long = max(widthDp, heightDp).toFloat()
         val fit = min(short / 390f, long / 820f).coerceIn(0.85f, 1f)
-        return (Math.round(fit * 100f / 5f) * 5).coerceIn(85, 100)
+        // (never so big that a wide, low screen runs out of height)
+        val big = min(kotlin.math.sqrt(short * long) / 1000f, short / 600f).coerceIn(1f, 1.4f)
+        return (Math.round(fit * big * 100f / 5f) * 5).coerceIn(85, 140)
     }
 
     /**

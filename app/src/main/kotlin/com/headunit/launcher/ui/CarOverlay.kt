@@ -719,7 +719,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             val barH = aaSize(com.headunit.launcher.ScreenFit.AA_BUTTON_DP, if (small) 48.dp else 60.dp) * carButtonScale(engine) *
                 (engine.prefs.i(PreferenceKeys.CAR_BAR_HEIGHT, 100).coerceIn(70, 100) / 100f)
             val barK = barH / 60.dp
-            val searchW = if (portrait) topW else minOf(topW * barK.coerceIn(1f, 1.6f), maxOf(topW, maxWidth * 0.45f))
+            val searchW = if (portrait) topW else minOf(topW * barK.coerceIn(1f, 1.6f), maxOf(topW, maxWidth * 0.5f))
             Column(Modifier.padding(start = left, top = top).width(searchW).onSizeChanged { topBlockH = it.height; topBlockW = it.width }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) },
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // the search bar: on its own it's a panel; with Home / Work and the round buttons under it, all of them share one panel
@@ -893,6 +893,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 val crowded = crowdedNow || crowdedHeld
                 // Down in the bottom corner, level with the trip card and just left of Android Auto's zoom and re-centre buttons
                 // (halfway up the side it looked lost in the middle of the screen)
+                // (no route, on half a split screen: the recent places reach down to where the speed stands, so it lies down there too)
+                val underTop = !guiding && !crowded && topBlockW > 0 && speedW > 0 && with(dens) { (left + 16.dp).toPx() + insR.toPx() } + topBlockW + speedW > wPx
                 val speedBottom = if (crowded && leftColH > 0) colBottom + with(dens) { leftColH.toDp() } + 10.dp else colBottom
                 // right up against the edge of the clear map: Android Auto reports the part of the screen its own buttons leave free,
                 // which shrinks while its zoom and re-centre buttons are showing, so the sign sits just beside them then and slides
@@ -925,7 +927,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     val fittedScale = requestedSpeedScale * availableFit * (if (tile) 0.7f else if (short) 0.85f else 1f)
                     CompositionLocalProvider(LocalDensity provides Density(dens.density * fittedScale, dens.fontScale), LocalSpeedAtTop provides (speedCorner || speedTopRight),
                         // (Horizon: squeezed above the trip card, it lies down, so it keeps off the turn card)
-                        LocalDockSpeed provides (if (crowded && !speedCorner && !speedTopRight) 2 else 0)) { ImmSpeed(engine) }
+                        LocalDockSpeed provides (if ((crowded || underTop) && !speedCorner && !speedTopRight) 2 else 0)) { ImmSpeed(engine) }
                 }
             }
         }
@@ -1187,8 +1189,9 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
                 if ("end" in on && slim > 0.dp) end(bs)
                 else if ("end" in on) {
                     val word = L.t("End")
-                    Box(Modifier.onSizeChanged { if (it.width != endW) endW = it.width }.height(sz).widthIn(min = sz).clip(carShape(sz)).background(DockRed).carTap("end") { engine.endRoute() }.padding(horizontal = if (word.length > 7) 0.dp else 14.dp), contentAlignment = Alignment.Center) {
-                        if (word.length > 7) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(sz * 0.48f))
+                    Box(Modifier.onSizeChanged { if (it.width != endW) endW = it.width }.height(sz).widthIn(min = sz).clip(carShape(sz)).background(DockRed).carTap("end") { engine.endRoute() }.padding(horizontal = if (word.length > 5) 0.dp else 14.dp), contentAlignment = Alignment.Center) {
+                        // (a longer word for it: the cross, as it pushed the arrival time off the card)
+                        if (word.length > 5) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(sz * 0.48f))
                         else Text(word, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
@@ -1636,8 +1639,11 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
         if (pr != null) left -= predH + 10.dp
         // (a row less when the suggestion is showing, so the map keeps its room)
         // (the text is in sp, so with a bigger Text size the rows grow: two lines of 16 + 13 sp are about 38 sp, the header line 19 sp)
-        val rowH = with(dens) { maxOf(38.dp, 38.sp.toDp()) } + 16.dp
-        val headH = with(dens) { 24.dp + maxOf(22.dp, 19.sp.toDp()) }
+        // (measured once they've been drawn: a script or a font with taller lines made them taller than that, and the last row ran under
+        // the sound button)
+        var recRowPx by remember(dens) { mutableStateOf(0) }; var recHeadPx by remember(dens) { mutableStateOf(0) }
+        val rowH = with(dens) { if (recRowPx > 0) recRowPx.toDp() else maxOf(38.dp, 38.sp.toDp()) + 16.dp }
+        val headH = with(dens) { if (recHeadPx > 0) recHeadPx.toDp() + 4.dp else 24.dp + maxOf(22.dp, 19.sp.toDp()) }
         val fitRows = ((left - 10.dp - headH) / rowH).toInt().coerceIn(0, if (pr != null) 2 else 3)
         if (pr != null) Row(
             Modifier.fillMaxWidth().onSizeChanged { predPx = it.height }.clip(Look.CardShape).background(GmGreen).carTap("predict") { engine.startRoute(pr.place) }.padding(horizontal = 16.dp, vertical = 11.dp),
@@ -1661,12 +1667,12 @@ private fun CarChips(engine: NavEngine, actions: CarActions, budget: androidx.co
         val listRows = fitRows
         // (folded away with the arrow in the search bar)
         if (engine.prefs.b(PreferenceKeys.QUICKLIST, true) && recents.isNotEmpty() && listRows > 0) Column(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, carQuickSurface(c)).padding(vertical = 2.dp)) {
-            Row(Modifier.fillMaxWidth().carTap("saved") { actions.places() }.padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().onSizeChanged { recHeadPx = it.height }.carTap("saved") { actions.places() }.padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(L.t("Recent").uppercase(), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
                 Text(L.t("Open"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             for ((i, p) in recents.take(listRows).withIndex()) {
-                Row(Modifier.fillMaxWidth().carTap("saved-$i") { engine.startRoute(p) }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().onSizeChanged { if (it.height > recRowPx) recRowPx = it.height }.carTap("saved-$i") { engine.startRoute(p) }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(carQuickTile(c)), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.History, null, tint = c.sub, modifier = Modifier.size(20.dp))
                     }

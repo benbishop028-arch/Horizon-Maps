@@ -9,7 +9,16 @@ class UiScalePolicyTest {
         assertEquals(100, recommendedMainUiScale(915, 412))   // the same phone sideways
         assertEquals(100, recommendedMainUiScale(1024, 600))  // a 10-inch head unit
         assertEquals(100, recommendedMainUiScale(800, 480))   // a 7-inch head unit
-        assertEquals(100, recommendedMainUiScale(2000, 1200)) // never bigger on a big screen
+        assertEquals(100, recommendedMainUiScale(1280, 720))  // a 10-inch head unit
+        assertEquals(100, recommendedMainUiScale(1280, 800))  // a 10-inch tablet
+        assertEquals(100, recommendedMainUiScale(1280, 480))  // a wide, low one
+    }
+
+    @Test fun bigScreensThatSayTheyAre160DpiStepUp() {
+        assertEquals(140, recommendedMainUiScale(1920, 1080))
+        assertEquals(140, recommendedMainUiScale(1200, 1920))
+        assertEquals(120, recommendedMainUiScale(1920, 720))
+        assertEquals(140, recommendedMainUiScale(4000, 3000)) // never above the setting's own limit
     }
 
     @Test fun narrowOrCrampedScreensStepDown() {
