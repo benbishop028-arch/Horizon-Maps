@@ -33,7 +33,7 @@ object OsmStyle {
         val school: String, val hospital: String,
         val water: String, val waterText: String, val bld: String, val ext: Array<String>,
         val road: String, val roadCase: String, val major: String, val majorCase: String, val motor: String, val motorCase: String,
-        val path: String, val rail: String, val text: String, val sub: String, val halo: String, val num: String,
+        val path: String, val walk: String, val walkEdge: String, val rail: String, val text: String, val sub: String, val halo: String, val num: String,
     )
 
     // the same colours as the TomTom map in the Horizon colours (themselves after the Mapbox map's): a light ground, warm beige
@@ -44,21 +44,21 @@ object OsmStyle {
         school = "#EEE2CB", hospital = "#F5DADA",
         water = "#B6DDF5", waterText = "#5B8FB5", bld = "#E6DCCD", ext = arrayOf("#EFE7DC", "#EAE1D4", "#E4DACC", "#DDD2C3"),
         road = "#C5CDDA", roadCase = "#AFB9C9", major = "#A9B5C8", majorCase = "#95A1B5", motor = "#F4D58F", motorCase = "#D9B666",
-        path = "#D8D6D0", rail = "#D2D0CB", text = "#5F6368", sub = "#7A7F87", halo = "#FFFFFF", num = "#9A9DA3",
+        path = "#D8D6D0", walk = "#D3D7DB", walkEdge = "#BCC2C8", rail = "#D2D0CB", text = "#5F6368", sub = "#7A7F87", halo = "#FFFFFF", num = "#9A9DA3",
     )
     private val night = Pal(
         land = "#232A3A", res = "#242B3B", industrial = "#2C3445", park = "#3A4B44", wood = "#30423A", grass = "#384A42",
         school = "#3E4256", hospital = "#463D52",
         water = "#2A6682", waterText = "#7FA6C4", bld = "#33384A", ext = arrayOf("#303544", "#353A4A", "#3B4051", "#424759"),
         road = "#4B5163", roadCase = "#3A3F4E", major = "#575D70", majorCase = "#40455A", motor = "#76829C", motorCase = "#4C566C",
-        path = "#3A3F4E", rail = "#48566D", text = "#CBD5E6", sub = "#A3A9C6", halo = "#232A3A", num = "#8F96BC",
+        path = "#3A3F4E", walk = "#3A4152", walkEdge = "#2C3242", rail = "#48566D", text = "#CBD5E6", sub = "#A3A9C6", halo = "#232A3A", num = "#8F96BC",
     )
     private val dusk = Pal(
         land = "#262E44", res = "#283048", industrial = "#30384F", park = "#3E5048", wood = "#36483F", grass = "#3A4C44",
         school = "#46485E", hospital = "#4E4560",
         water = "#2E6A88", waterText = "#8AAFCC", bld = "#474859", ext = arrayOf("#45465A", "#4A4B5F", "#504F64", "#57566A"),
         road = "#5A5F76", roadCase = "#464A5E", major = "#686D84", majorCase = "#4C5064", motor = "#8A8FB4", motorCase = "#5E6286",
-        path = "#464A5E", rail = "#525A75", text = "#D3D8EE", sub = "#AAB0CC", halo = "#262E44", num = "#959CC0",
+        path = "#464A5E", walk = "#474C62", walkEdge = "#383D53", rail = "#525A75", text = "#D3D8EE", sub = "#AAB0CC", halo = "#262E44", num = "#959CC0",
     )
 
     // dawn: between night and day, so it is never taken for night: a cool blue-grey ground and lighter roads, with pale lilac-grey buildings
@@ -69,7 +69,7 @@ object OsmStyle {
         school = "#565973", hospital = "#625A75",
         water = "#355680", waterText = "#B9D3EA", bld = "#928F9E", ext = arrayOf("#96939F", "#9C99A5", "#A29FAB", "#A9A6B2"),
         road = "#7B839B", roadCase = "#5C637A", major = "#8E95AB", majorCase = "#697087", motor = "#969CB1", motorCase = "#70778E",
-        path = "#646B82", rail = "#6B728A", text = "#F1F2F8", sub = "#CACFDE", halo = "#262B3D", num = "#C2C8DA",
+        path = "#646B82", walk = "#646B82", walkEdge = "#535A72", rail = "#6B728A", text = "#F1F2F8", sub = "#CACFDE", halo = "#262B3D", num = "#C2C8DA",
     )
 
     private fun layer(id: String, type: String, src: String?, paint: JSONObject, filter: JSONArray? = null, layout: JSONObject? = null, minz: Number? = null, maxz: Number? = null): JSONObject {
@@ -140,7 +140,7 @@ object OsmStyle {
         // roads: an edge for each class, then the fills, small roads first so the big ones end up on top
         data class R(val id: String, val classes: Array<String>, val fill: String, val edge: String, val k: Double, val z: Int)
         val roads = listOf(
-            R("road-path", arrayOf("path", "track", "pedestrian"), p.path, p.path, 0.45, 15),
+            R("road-path", arrayOf("path", "track", "pedestrian"), p.walk, p.walkEdge, 0.42, 15),
             R("road-service", arrayOf("service"), p.road, p.roadCase, 0.65, 14),
             R("road-minor", arrayOf("minor"), p.road, p.roadCase, 1.0, 12),
             R("road-tertiary", arrayOf("tertiary"), p.road, p.roadCase, 1.1, 9),
@@ -153,15 +153,19 @@ object OsmStyle {
         L.put(layer("road-tunnel", "line", "transportation",
             JSONObject().put("line-color", p.roadCase).put("line-opacity", 0.6).put("line-width", stops(10 to 1.0, 14 to 4.0, 18 to 16.0)),
             arr("all", arr("==", get("brunnel"), "tunnel"), cls("motorway", "trunk", "primary", "secondary", "tertiary", "minor")), round, 12))
+        // (footpaths, cycle paths and tracks: thin, pale and solid, always narrower than any road you can drive on; squares and other
+        // places you can walk across are filled in, instead of only their outline being drawn, #756)
+        fun shape(vararg kinds: String) = arr("match", arr("geometry-type"), arr(*kinds), true, false)
+        L.put(layer("road-path-area", "fill", "transportation", JSONObject().put("fill-color", p.walk),
+            arr("all", cls("path", "pedestrian"), notTunnel(), shape("Polygon", "MultiPolygon")), minz = 15))
         for (r in roads) {
-            val path = r.id == "road-path"
-            val filt = arr("all", cls(*r.classes), notTunnel())
-            if (!path) L.put(layer(r.id + "-casing", "line", "transportation",
+            val filt = if (r.id == "road-path") arr("all", cls(*r.classes), notTunnel(), shape("LineString", "MultiLineString")) else arr("all", cls(*r.classes), notTunnel())
+            L.put(layer(r.id + "-casing", "line", "transportation",
                 JSONObject().put("line-color", r.edge).put("line-width", scaled(r.k, 6 to 1.0, 10 to 2.0, 12 to 3.4, 14 to 6.0, 16 to 11.5, 18 to 22.0, 20 to 50.0)),
                 filt, round, r.z))
             L.put(layer(r.id, "line", "transportation",
-                JSONObject().put("line-color", r.fill).put("line-width", scaled(r.k, 6 to 0.6, 10 to 1.2, 12 to 2.4, 14 to 4.6, 16 to 9.5, 18 to 19.0, 20 to 45.0)).apply { if (path) put("line-dasharray", arr(1.5, 1.2)) },
-                filt, if (path) null else round, r.z))
+                JSONObject().put("line-color", r.fill).put("line-width", scaled(r.k, 6 to 0.6, 10 to 1.2, 12 to 2.4, 14 to 4.6, 16 to 9.5, 18 to 19.0, 20 to 45.0)),
+                filt, round, r.z))
         }
         // the borders between countries (not the ones out at sea), fading away close in
         L.put(layer("border", "line", "boundary", JSONObject().put("line-color", p.sub).put("line-opacity", lin(8 to 0.75, 12 to 0.35))

@@ -218,11 +218,13 @@ object MapLibreEngine {
     const val HILLS_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
     const val HILLS_CREDIT = "Terrain Tiles: © Mapzen and others (SRTM, GMTED2010, ETOPO1, NED and other open sources), on AWS Open Data"
 
+    /** The layers footpaths, cycle paths, tracks and squares are drawn with. */
+    private val PATHS = listOf("road-path-area", "road-path-casing", "road-path")
     /** Footpaths shown or not, light traffic in green or not, and hill shading on or off, on the map [st] as it is. */
     private class LayerOpts(val paths: Boolean, val green: Boolean, val hills: Boolean, val heavy: Boolean)
     private fun applyLayerOpts(st: Style, o: LayerOpts, night: Boolean) {
         val paths = o.paths; val green = o.green; val hills = o.hills
-        try { st.getLayer("road-path")?.setProperties(PropertyFactory.visibility(if (paths) "visible" else "none")) } catch (e: Throwable) { }
+        for (id in PATHS) try { st.getLayer(id)?.setProperties(PropertyFactory.visibility(if (paths) "visible" else "none")) } catch (e: Throwable) { }
         try {
             (st.getLayer("traffic") as? org.maplibre.android.style.layers.LineLayer)?.let { l ->
                 l.setFilter(if (green) Expression.literal(true) else Expression.raw(MapExtras.trafficShown(o.heavy)))
@@ -247,7 +249,7 @@ object MapLibreEngine {
                     PropertyFactory.hillshadeHighlightColor(arrayOf(if (night) "#55628C" else "#FFFFFF")))
                 l.maxZoom = 17f
                 // (satellite has no footpaths or buildings: its first roads instead, or the shading covered the route and the names)
-                val below = listOf("water-edge-soft", "water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
+                val below = listOf("water-edge-soft", "water", "road-path-area", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
                 if (below != null) st.addLayerBelow(l, below) else st.addLayer(l)
             } else if (!hills && has) st.removeLayer("hills")
         } catch (e: Throwable) { lastStatus += "; hills: ${e.javaClass.simpleName}" }
@@ -659,7 +661,7 @@ object MapLibreEngine {
         else src.put("tiles", JSONArray().put(FREE_SAT)).put("maxzoom", 15).put("attribution", FREE_SAT_CREDIT)
         j.getJSONObject("sources").put("satellite", src)
         val layers = j.getJSONArray("layers"); val out = JSONArray()
-        val hidden = setOf("water", "waterway", "park", "aeroway-area", "aeroway-runway", "rail", "building", "building-3d", "scenery", "road-path", "road-tunnel")
+        val hidden = setOf("water", "waterway", "park", "aeroway-area", "aeroway-runway", "rail", "building", "building-3d", "scenery", "road-path", "road-path-area", "road-tunnel")
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i); val id = l.optString("id")
             if (id in hidden || id.startsWith("landuse-") || id.startsWith("landcover-") || id.contains("-casing")) continue
