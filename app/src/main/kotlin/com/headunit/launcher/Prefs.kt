@@ -480,6 +480,8 @@ internal object PreferenceKeys {
     /** Top speed for arrival times (GitHub #134): the number, and whether it's in "mph" or "kmh"; 0 = off. */
     const val TOP_SPEED = "top_speed"
     const val TOP_SPEED_UNIT = "top_speed_unit"
+    /** Arrival times at the speed you usually drive ([YourPace]); off also forgets what was learned (Cirrus-Nova). */
+    const val LEARN_PACE = "learnpace"
     const val LORRY_HEIGHT = "lorryh"
     const val LORRY_WIDTH = "lorryw"
     const val LORRY_LENGTH = "lorryl"

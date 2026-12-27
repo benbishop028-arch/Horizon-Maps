@@ -830,6 +830,7 @@ private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
                 SButton("+") { save(steps[(idx + 1).coerceAtMost(steps.size - 1)]) }
             }
         }
+        SToggle(prefs, L.t("Learn my usual pace"), PreferenceKeys.LEARN_PACE, true, L.t("Arrival times adjust to how fast you usually drive. Kept on this device; turning it off forgets it"))
         if (lorry) {
             SStep(L.t("Height"), L.t("Including the load. Low bridges are checked against this"), prefs, PreferenceKeys.LORRY_HEIGHT, 400, 200, 500, 5) { Vehicle.heightText(it, imperial) }
             SStep(L.t("Width"), L.t("Without mirrors"), prefs, PreferenceKeys.LORRY_WIDTH, 255, 180, 300, 5) { String.format(java.util.Locale.US, "%.2f m", it / 100.0) }

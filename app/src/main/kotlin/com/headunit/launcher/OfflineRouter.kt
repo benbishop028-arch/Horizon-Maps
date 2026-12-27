@@ -892,7 +892,7 @@ object OfflineRouter {
         if (r.pts.isNotEmpty() && Geo.dist(r.pts.last(), to) > OfflineRouteCoveragePolicy.SHORT_M) endsShort = true
         if (endsShort) {
             val steps = r.steps.filterNot { it.maneuver.startsWith("ARRIVE") }
-            return listOf(Route(r.pts, r.cum, steps, r.len, r.time, r.delay, r.lanes, r.sev))
+            return listOf(Route(r.pts, r.cum, steps, r.len, r.time, r.delay, r.lanes, r.sev).also { it.clock = r.clock })
         }
         return rs
     }
@@ -1220,8 +1220,12 @@ object OfflineRouter {
         val cum = DoubleArray(pts.size)
         for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
         val steps = ArrayList<Step>()
+        val marks = ArrayList<Pair<Double, Double>>()
+        var soFar = 0.0
         for ((at, bm) in mans.withIndex()) {
             val (base, m) = bm
+            marks += cum[(base + m.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1)] to soFar
+            soFar += m.optDouble("time", 0.0)
             val exits = m.optInt("roundabout_exit_count", 0)
             var man = manText(m.optInt("type", 0), exits) ?: continue
             val gi = (base + m.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1)
@@ -1241,6 +1245,8 @@ object OfflineRouter {
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
-        return Route(pts, cum, steps, if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0, sev = HorizonTraffic.room(pts))
+        val time = sum?.optDouble("time", 0.0) ?: 0.0
+        return Route(pts, cum, steps, if (len > 0) len else cum.last(), time, 0.0, sev = HorizonTraffic.room(pts))
+            .also { it.clock = YourPace.clock(marks, it.len, time, false) }
     }
 }

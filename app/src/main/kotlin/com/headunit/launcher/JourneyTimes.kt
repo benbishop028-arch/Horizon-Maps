@@ -81,11 +81,15 @@ object JourneyTimes {
     }
 
     /** [r], an offline route, with its time set by your own trips if there are enough, or by usual traffic otherwise. */
-    fun adjust(ctx: Context, r: Route, to: LL, atMs: Long = System.currentTimeMillis()): Route {
+    fun adjust(ctx: Context, r: Route, to: LL, atMs: Long = System.currentTimeMillis(), pace: Boolean = false): Route {
         if (r.time <= 0 || r.len <= 0 || r.pts.isEmpty()) return r
         val base = if (r.baseTime > 0) r.baseTime else r.time
-        val f = try { learnedFactor(ctx, r.pts.first(), to, atMs) } catch (e: Exception) { null } ?: usualFactor(r.len / base, atMs)
-        return r.withTime(base * f).also { it.baseTime = base }
+        val usual = usualFactor(r.len / base, atMs)
+        r.clock?.scale = usual
+        // (your own trips are at your own pace already)
+        val mine = try { learnedFactor(ctx, r.pts.first(), to, atMs) } catch (e: Exception) { null }
+        val out = r.withTime(base * (mine ?: usual)).also { it.baseTime = base }
+        return if (mine == null && pace) YourPace.adjust(ctx, out) else out
     }
 
     /**

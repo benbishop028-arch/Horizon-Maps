@@ -101,10 +101,13 @@ class Route(
     @Volatile var mainRoads: Boolean = false
     /** An offline route's own time before the usual-traffic estimate ([JourneyTimes]) was added; 0 for other routes. */
     @Volatile var baseTime: Double = 0.0
+    /** The service's own times along it, before [YourPace] and with its traffic in: what your driving is timed against. */
+    @Volatile var clock: YourPace.Clock? = null
 
-    /** The same route taking [secs] (no live traffic), with everything else kept. */
-    fun withTime(secs: Double): Route {
-        val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
+    /** The same route taking [secs], [late] of them in traffic, with everything else kept. */
+    fun withTime(secs: Double, late: Double = 0.0): Route {
+        val n = Route(pts, cum, steps, len, secs, late, lanes, sev)
+        n.clock = clock
         n.unknown = unknown; n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.closed = closed; n.closedInc = closedInc; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
@@ -1032,7 +1035,11 @@ object TomTomRest {
                 TollPolicy.Sec(it.optString("sectionType"), it.optInt("startPointIndex", -1), it.optInt("endPointIndex", -1), it.optString("countryCode")) })
         } catch (e: Exception) { emptySet() }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn }
+        val clock = YourPace.clock((0 until insArr.length()).mapNotNull {
+            val i = insArr.optJSONObject(it) ?: return@mapNotNull null
+            if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) i.optDouble("routeOffsetInMeters") to i.optDouble("travelTimeInSeconds") else null
+        }, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, true)
+        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.tunnels = tunnelSecs; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn }
     }
 }
 

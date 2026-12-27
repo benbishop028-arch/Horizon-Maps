@@ -472,7 +472,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Online routes, the simpler of two much alike first ([simple]: a new route, not a reroute or a check while driving). */
     private fun netRoutes(from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
                           simple: Boolean = false): List<Route> {
-        val rs = routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick)
+        val rs = routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick).let { got -> if (paceOn()) got.map { YourPace.adjust(ctx, it) } else got }
         // (Settings > Traffic from > Horizon: the routes get our own colours instead of TomTom's)
         if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.colour(r) } catch (e: Exception) { }
         if (!simple || rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
@@ -4060,10 +4060,28 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return try { plan() } catch (e: Exception) { if (startDownloaded(from)) null else throw e }
     }
 
+    /** Settings > Routes & vehicle > Learn my usual pace. Off: anything learned is forgotten. */
+    private fun paceOn(): Boolean {
+        val on = prefs.b(PreferenceKeys.LEARN_PACE, true)
+        if (!on) try { YourPace.forget(ctx) } catch (e: Exception) { }
+        return on
+    }
+
+    private val paceTimer = YourPace.Timer { net, said, took, m -> try { YourPace.add(ctx, net, said, took, m) } catch (e: Exception) { } }
+
+    /** Once a second or so on a real drive: times the stretch you're on ([YourPace]). Only one of phone and car does it. */
+    private fun paceTick(r: Route, progress: Double) {
+        val f = fix
+        if (f == null || simMode != 0 || previewing || busy || offCount > 0 || System.currentTimeMillis() - liveFixAt > 5000L ||
+            (!isCar && RouteSync.carConnected()) || !prefs.b(PreferenceKeys.LEARN_PACE, true)) { paceTimer.stop(); return }
+        val jam = (if (r.sev.isEmpty()) 0 else r.sev.getOrElse(idxAt(r, progress)) { 0 }) > 0 || r.delays.any { progress >= it.off && progress <= it.end }
+        paceTimer.tick(r.clock, progress, android.os.SystemClock.elapsedRealtime(), f.speed, jam)
+    }
+
     private fun withUsualTimes(rs: List<Route>, to: LL): List<Route> {
         val at = if (departAtMs > System.currentTimeMillis()) departAtMs else System.currentTimeMillis()
         val own = HorizonTraffic.on(prefs)
-        return rs.map { r -> (try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r }).also { it.noLive = !own } }
+        return rs.map { r -> (try { JourneyTimes.adjust(ctx, r, to, at, paceOn()) } catch (e: Exception) { r }).also { it.noLive = !own } }
     }
 
     /** The route's own time when this trip set off (offline routes), so the real time can be learnt on arrival; 0: not learnt. */
@@ -8437,6 +8455,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
+            try { paceTick(r, progress) } catch (e: Exception) { }
             // time left = what the rest of the road takes with no traffic + the delays that are still ahead of you
             val ahead = if (r.delays.isEmpty()) r.delay * frac else r.delays.sumOf { d ->
                 val span = max(1.0, d.end - d.off)
@@ -9220,6 +9239,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     // ---- arrive by ----
+    /** The service's time to leave, moved for how fast you usually drive. */
+    private fun atMyPace(leave: Long, arriveMs: Long, from: LL, to: LL, r: Route?): Long =
+        if (paceOn()) YourPace.leaveBy(ctx, leave, arriveMs, r?.len ?: (Geo.dist(from, to) * 1.3)) else leave
+
     /** Works out when to leave the chosen destination's route to arrive at [arriveMs], and reminds you when it is time. */
     fun planArriveBy(arriveMs: Long) {
         val d = dest ?: return
@@ -9228,7 +9251,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val viaPts = routeVia()
         scope.launch {
             val leave = withContext(Dispatchers.IO) {
-                try { if (hasKey && online()) TomTomRest.departureFor(apiKey, from, d.pos, viaPts, arriveMs) else null } catch (e: Exception) { null }
+                try { if (hasKey && online()) TomTomRest.departureFor(apiKey, from, d.pos, viaPts, arriveMs)?.let { atMyPace(it, arriveMs, from, d.pos, r) } else null } catch (e: Exception) { null }
             } ?: (arriveMs - ((r?.time ?: 1800.0) * 1000).toLong() - 5 * 60_000L)
             val p = PlannedTrip(d, arriveMs, leave)
             planned = p
@@ -9264,7 +9287,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     refreshed = true
                     val from = fix?.pos
                     if (from != null) {
-                        val l = withContext(Dispatchers.IO) { try { TomTomRest.departureFor(apiKey, from, p.dest.pos, emptyList(), p.arriveBy) } catch (e: Exception) { null } }
+                        val l = withContext(Dispatchers.IO) { try { TomTomRest.departureFor(apiKey, from, p.dest.pos, emptyList(), p.arriveBy)?.let { atMyPace(it, p.arriveBy, from, p.dest.pos, null) } } catch (e: Exception) { null } }
                         if (l != null && planned === p) { planned = PlannedTrip(p.dest, p.arriveBy, l); savePlanned() }
                     }
                 }

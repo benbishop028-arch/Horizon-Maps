@@ -247,6 +247,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Vehicle", "Car or lorry: routes for a lorry's height, width, length and weight", "Vehicle", 5),
     SettingRef("Hazardous goods", "Lorry routes that avoid roads closed to hazardous loads", "Vehicle", 5),
     SettingRef("Top speed for arrival times", "Routes are timed no faster than this: for vans, lorries or towing. Off uses normal road speeds", "Vehicle", 5),
+    SettingRef("Learn my usual pace", "Arrival times adjust to how fast you usually drive. Kept on this device; turning it off forgets it", "Vehicle", 5),
     SettingRef("Height", "Including the load. Low bridges are checked against this", "Vehicle", 5),
     SettingRef("Width", "Without mirrors", "Vehicle", 5),
     SettingRef("Length", "Tractor and trailer", "Vehicle", 5),

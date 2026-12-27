@@ -308,6 +308,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 **Vehicle**
 - **Vehicle**: car or lorry. For a lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
 - **Top speed for arrival times**: routes are timed no faster than this, for vans, lorries or towing.
+- **Learn my usual pace**: times how long clear roads really take you, and after about half an hour of driving adjusts arrival times to match. It stays on this device, and turning it off forgets it.
 
 **Avoid**
 - **Avoid toll roads**, or **Avoid tolls only in** chosen countries. **Offer a route without tolls**: when the fastest route uses toll roads, also shows one without them, with how much longer it takes.
