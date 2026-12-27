@@ -495,6 +495,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         ) { Text(act.first, color = c.accent, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
                     }
                 }
+                // one of your own cameras or speed-check zones, being added or changed
+                val mc = if (settings || PipUi.on) null else engine.myCard
+                if (mc != null) MyCamCard(engine, mc, navVw(c), Modifier.align(Alignment.BottomCenter).padding(8.dp))
                 // one of your reports tapped on the map: what it is and when you made it, with Remove / Keep
                 val rc = if (settings || PipUi.on) null else engine.reportCard
                 // (above the trip card on a tall screen, where that card fills the bottom)

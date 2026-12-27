@@ -355,7 +355,7 @@ internal fun DockTripFigures(arrive: String, time: String, dist: String, delayMi
 /** How far the camera is, counting down: read here, so only these figures redraw as you drive. */
 @Composable
 private fun AlertDist(engine: NavEngine, ink: Color) {
-    val d = engine.cameraDist ?: return
+    val d = (if (engine.alert?.kind == "mycam") engine.myDist else engine.cameraDist) ?: return
     Text(Geo.fmtNear(d.toDouble(), engine.imperial), color = ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
 }
 
@@ -377,9 +377,9 @@ internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boole
                     Text(a.text, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
                     if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // (under the words on the car screen: the strip beside the search card can be narrow)
-                    if (a.kind == "camera" && car) AlertDist(engine, ink)
+                    if ((a.kind == "camera" || a.kind == "mycam") && car) AlertDist(engine, ink)
                 }
-                if (a.kind == "camera" && !car) Box(Modifier.padding(start = 10.dp)) { AlertDist(engine, ink) }
+                if ((a.kind == "camera" || a.kind == "mycam") && !car) Box(Modifier.padding(start = 10.dp)) { AlertDist(engine, ink) }
             }
             if (a.voteId.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF121922))) { VoteButtons(a.voteId, car) { id, still -> engine.voteShared(id, still) } }
         }

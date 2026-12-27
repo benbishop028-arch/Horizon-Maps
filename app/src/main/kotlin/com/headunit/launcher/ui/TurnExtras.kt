@@ -231,14 +231,14 @@ private fun StripButton(engine: NavEngine, id: String, text: String, filled: Boo
  */
 @Composable
 internal fun RouteHazardLines(engine: NavEngine) {
-    val inc = engine.incidentAhead; val cam = engine.cameraDist
+    val inc = engine.incidentAhead; val cam = engine.camNext
     val alert = engine.alert
     val incShown = inc != null && alert?.kind != "incident" && alert?.kind != "jam"
-    val camShown = cam != null && alert?.kind != "camera" && engine.avgInfo == null
+    val camShown = cam != null && !engine.camPopup && engine.avgInfo == null
     if (!incShown && !camShown) return
     Column(Modifier.fillMaxWidth().background(turnCardDeep(engine)).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (incShown && inc != null) HazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
-        if (camShown && cam != null) HazardLine("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
+        if (camShown && cam != null) HazardLine("camera", engine.camName(), Geo.fmtNear(cam.toDouble(), engine.imperial))
     }
 }
 

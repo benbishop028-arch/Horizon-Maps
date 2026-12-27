@@ -736,6 +736,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         map.onBearing = { b -> if (abs(angDiff(compassDeg, b)) >= 1.5) compassDeg = b }
         map.onAlprTap = { who -> toast(L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), 3500) }
+        map.onMineTap = { i -> if (!isCar) myCard = i }
         map.onReportTap = { p -> reportAt(p)?.let { r -> showReportCard(r) } }
         // a shop or business tapped on the map: its preview card (it used to only say to hold on it)
         map.onPoiTap = { name, p, kind ->
@@ -942,12 +943,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         when {
             cur == null || cur.kind == kind -> showAlert(a)
             // (a camera can't wait: it takes the place of the one showing, which comes back after it)
-            kind == "camera" -> { alertQueue.removeAll { it.first.kind == cur.kind }; alertQueue.addFirst(cur to System.currentTimeMillis()); showAlert(a) }
+            kind == "camera" || kind == "mycam" -> { alertQueue.removeAll { it.first.kind == cur.kind }; alertQueue.addFirst(cur to System.currentTimeMillis()); showAlert(a) }
             else -> { alertQueue.removeAll { it.first.kind == kind }; alertQueue.addLast(a to System.currentTimeMillis()) }
         }
     }
     private fun popupAllowed(kind: String): Boolean =
-        kind == "camera" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
+        kind == "camera" || kind == "mycam" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
     /** Pop-ups waiting for the one on screen to go, with when they came. */
     private val alertQueue = ArrayDeque<Pair<AlertInfo, Long>>()
     private fun showAlert(a: AlertInfo) {
@@ -4765,6 +4766,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         noteCameraBan()
+        try { checkCameras(p, now) } finally { try { checkMine(p) } catch (e: Exception) { } }
+    }
+
+    /** The app's own speed cameras: fetched round you, drawn, and warned about as you come up to one. */
+    private fun checkCameras(p: Fix, now: Long) {
         if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
         val cp = camPos
         if (now - camAt > 120000 && (cp == null || Geo.dist(cp, p.pos) > 2500)) {
@@ -6580,6 +6586,147 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Camera alerts are on: switched on in Settings, and not in a country that bans them (unless you've chosen to keep them there). */
+    // ------------------------------------------------------------------ your own cameras and speed-check zones (MyCams)
+
+    /** Shown and warned about: the switch in Settings, and not in a country that bans camera warnings (unless that's switched off). */
+    fun myCamsOn(): Boolean = prefs.b(PreferenceKeys.MY_CAMS, true) && !(detectedCountry in CAMERA_BANNED && prefs.b(PreferenceKeys.CAMBANOBEY, true))
+
+    /** How far to the next of your own (or, in a zone, how much of it is left), and whether it's a zone. */
+    var myDist by mutableStateOf<Int?>(null)
+    var myIsZone by mutableStateOf(false)
+    /** The next camera of any kind for the lines and badges: how far, and what it's called. */
+    val camNext: Int? get() = cameraDist ?: myDist
+    fun camName(): String = L.t(if (cameraDist != null) (if (cameraRed) "Red-light camera" else "Speed camera") else if (myIsZone) "Your speed-check zone" else "Your speed camera")
+    val camPopup: Boolean get() = alert?.kind.let { it == "camera" || it == "mycam" }
+
+    /** The card for one of yours (being added or changed), and the zone started but not ended yet. */
+    var myCard by mutableStateOf<MyCams.Item?>(null)
+    var zoneStart by mutableStateOf<LL?>(null)
+    private val zoneTrail = ArrayList<LL>()
+    private var zoneDriven = false
+
+    private var mineShown = -1
+    private var mineSpans: List<MyCams.Span> = emptyList()
+    private var mineRoute: Route? = null
+    private var mineSpansVer = -1
+    /** When each was last announced: once per pass, not again for 5 minutes. */
+    private val mineSaid = HashMap<Long, Long>()
+
+    /** Draws your own ones again when they've changed or are switched on or off. */
+    fun syncMine() {
+        MyCams.load(prefs)
+        val v = if (myCamsOn()) MyCams.version else -2
+        if (v == mineShown) return
+        mineShown = v; map.setMine(if (v == -2) emptyList() else MyCams.list)
+    }
+
+    private fun checkMine(p: Fix) {
+        syncMine()
+        // (the road driven while marking a zone out: a point every 25 m, ended by itself after 30 km)
+        val zs = zoneStart
+        if (zs != null && zoneDriven && p.acc < 60.0) {
+            val last = zoneTrail.lastOrNull()
+            if (last == null || Geo.dist(last, p.pos) >= 25.0) zoneTrail += p.pos
+            if (zoneTrail.size >= 1200) endZone(null)
+        }
+        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) myDist = null; return }
+        val reach = max(500.0, p.speed * 18.0)
+        val r = route
+        val a: MyCams.Ahead?
+        if (navigatingNow() && r != null && onRouteNow) {
+            if (mineRoute !== r || mineSpansVer != MyCams.version) {
+                mineRoute = r; mineSpansVer = MyCams.version; mineSpans = emptyList()
+                val l = MyCams.list
+                scope.launch { val s = withContext(Dispatchers.Default) { MyCams.along(l, r.pts, r.cum) }; if (mineRoute === r) mineSpans = s }
+            }
+            a = MyCams.next(mineSpans, max(curProg, if (glideOnRoute && glideRoute === r) gProg else 0.0), reach)
+        } else a = if (p.speed > 3.0) MyCams.ahead(MyCams.list, p.pos, p.heading, reach) else if (myDist != null) return else null
+        // (one of the app's own cameras at the same place says it already)
+        val cam = cameraDist
+        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) myDist = null; return }
+        if (myIsZone != a.item.zone) myIsZone = a.item.zone
+        myDist = a.dist.toInt()
+        if (p.speed < 2.0) return
+        val nowMs = System.currentTimeMillis()
+        val said = mineSaid[a.item.id]
+        // (still in sight: not a new pass, however slow the traffic)
+        mineSaid[a.item.id] = nowMs
+        if (said != null && nowMs - said < 5 * 60_000L) return
+        val how = prefs.s(PreferenceKeys.CAM_HOW, "both")
+        if (how == "both" || how == "chime") chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+        val zone = a.item.zone
+        val lim = if (a.item.kmh > 0) mySpeed(a.item.kmh) else ""
+        if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("mycam", L.t(if (zone) "Your speed-check zone" else "Your speed camera"), 7000, sub = listOf(lim, a.item.road).filter { it.isNotBlank() }.joinToString(" · "))
+        if (how == "both" || how == "voice") speak(if (a.inside) L.t("Your speed-check zone") else L.t(if (zone) "Your speed-check zone ahead" else "Your speed camera ahead"), true)
+    }
+
+    /** "30 mph" or "50 km/h" for a limit kept in km/h. */
+    fun mySpeed(kmh: Double): String = if (imperial) "${Math.round(kmh / 1.609344)} mph" else "${Math.round(kmh)} km/h"
+
+    private fun newMine(zone: Boolean, pts: List<LL>, dir: Double, side: Int) = MyCams.Item(System.currentTimeMillis(), zone, pts, dir, side,
+        (speedLimit ?: 0.0).coerceAtLeast(0.0) * 3.6, roadNow.take(80))
+
+    fun saveMine(i: MyCams.Item) { MyCams.put(prefs, i); myCard = null; syncMine() }
+    fun removeMine(i: MyCams.Item) { MyCams.remove(prefs, i.id); myCard = null; syncMine() }
+    /** On the move: kept straight away, with Undo. Stopped: its card first, to choose the side and limit. */
+    private fun keepMine(i: MyCams.Item) {
+        if ((fix?.speed ?: 0.0) < 1.5 && !isCar) { myCard = i; return }
+        saveMine(i)
+        toastAction(L.t("Saved"), L.t("Undo"), 6000) { removeMine(i) }
+        // (just added where you are: not warned about on the spot)
+        mineSaid[i.id] = System.currentTimeMillis()
+    }
+
+    /** Report › Speed camera: one where you are now, watching the side you're on. */
+    fun addMyCamera() {
+        val f = fix ?: return toast(L.t("Waiting for GPS"), 2500)
+        val dir = if (f.speed > 2.0) f.heading else -1.0
+        keepMine(newMine(false, listOf(f.pos), dir, if (dir < 0) MyCams.BOTH else MyCams.MINE))
+    }
+
+    /** A camera at a spot tapped on the map: its card, with the road's direction there. */
+    fun addMyCameraAt(p: LL) {
+        val dir = map.roadDir(p) ?: -1.0
+        val h = here; here = null
+        myCard = newMine(false, listOf(p), dir, MyCams.BOTH).copy(kmh = (h?.limitMs ?: 0.0) * 3.6, road = h?.road.orEmpty().take(80))
+    }
+
+    /** Report › Speed-check zone: starts it where you are, or ends it there. [at]: a spot tapped on the map instead. */
+    fun markZone(at: LL? = null) {
+        if (zoneStart != null) { endZone(at); return }
+        val p = at ?: fix?.pos ?: return toast(L.t("Waiting for GPS"), 2500)
+        zoneTrail.clear(); zoneTrail += p; zoneDriven = at == null; zoneStart = p
+        toast(L.t("Zone started. Choose End zone here where it ends"), 5000)
+    }
+
+    private fun endZone(at: LL?) {
+        val start = zoneStart ?: return
+        val end = at ?: fix?.pos ?: return
+        zoneStart = null
+        val driven = zoneDriven && at == null
+        val pts = if (driven) MyCams.thin(if (Geo.dist(zoneTrail.last(), end) > 5.0) zoneTrail + end else zoneTrail.toList()) else listOf(start, end)
+        zoneTrail.clear()
+        val h = here; if (at != null) here = null
+        // (ended where it started: taken as a change of mind)
+        if (pts.size < 2 || Geo.dist(start, end) < 30.0 && !driven) return
+        val i = newMine(true, pts, -1.0, if (driven) MyCams.MINE else MyCams.BOTH).let { if (at != null) it.copy(kmh = (h?.limitMs ?: 0.0) * 3.6, road = h?.road.orEmpty().take(80)) else it }
+        if (driven) { keepMine(i); return }
+        myCard = i
+        // two spots on the map: the road between them, so the zone follows its bends (a straight line when no route is found)
+        if (Geo.dist(start, end) > 30_000.0) return
+        scope.launch {
+            val road = withContext(Dispatchers.IO) {
+                try { (if (hasKey && online()) routesFrom(start, end, false, 0L, emptyList(), -1.0, true) else OfflineRouter.routes(ctx, start, end)).firstOrNull()?.pts } catch (e: Throwable) { null }
+            } ?: return@launch
+            var d = 0.0; for (k in 0 until road.size - 1) d += Geo.dist(road[k], road[k + 1])
+            // (a long way round means the two spots are on different roads, or the wrong side of a dual carriageway)
+            if (road.size < 2 || d > Geo.dist(start, end) * 1.8 + 150.0) return@launch
+            val t = MyCams.thin(road)
+            if (myCard?.id == i.id) myCard = myCard?.copy(pts = t)
+            else MyCams.list.firstOrNull { it.id == i.id }?.let { MyCams.put(prefs, it.copy(pts = t)); syncMine() }
+        }
+    }
+
     fun camerasOn(): Boolean = prefs.b(PreferenceKeys.CAMERA_WARNINGS, true) && !(detectedCountry in CAMERA_BANNED && prefs.b(PreferenceKeys.CAMBANOBEY, true))
 
     /**
@@ -9609,6 +9756,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val span = r.len
             val ev = ArrayList<BarEvent>()
             if (camerasOn()) for ((_, off) in routeCams) ev += BarEvent(off, "camera")
+            if (myCamsOn() && mineRoute === r) for (s in mineSpans) ev += BarEvent(s.start, "camera")
             for ((inc, off, _) in incMatches) ev += BarEvent(off, if (inc.cat.contains("work", true)) "works" else "incident")
             // (services only with the services card on: switching that off in Settings didn't take them off the bar)
             if (prefs.b(PreferenceKeys.SERVICESCARD, true)) for (s in pl.services) if (s.side < 400.0) ev += BarEvent(s.off, "services")

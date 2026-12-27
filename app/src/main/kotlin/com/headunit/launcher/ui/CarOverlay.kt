@@ -535,14 +535,14 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // hazards ahead (an incident, a speed camera) go along the bottom of the turn card when it's showing, instead of a
         // separate pill: the left side is then just the turn card and the trip card
         val alert = engine.alert
-        val inc = engine.incidentAhead; val cam = engine.cameraDist
+        val inc = engine.incidentAhead; val cam = engine.camNext
         // roadworks on the turn card show once, as the line on the card: the pop-up for them is left out while the card is
         // there (desko1973, #309). Accidents and closures still get their pop-up.
         val worksOnCard = showTurn && inc != null && inc.label == "Roadworks"
         val incShown = inc != null && ((alert?.kind != "incident" && alert?.kind != "jam") || worksOnCard)
         // (while the average speed card shows under the turn card, it takes the speed camera line's place, so the column
         // doesn't grow too tall on a short car screen: magnazan, #177)
-        val camShown = cam != null && alert?.kind != "camera" && engine.avgInfo == null
+        val camShown = cam != null && !engine.camPopup && engine.avgInfo == null
         // one slim line while the turn is far off (about 2 km), the full card as it comes up (a little either side, so it can't flicker)
         val slimHold = remember { booleanArrayOf(false) }
         val slimNow by remember { derivedStateOf {
@@ -631,7 +631,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         footer = {
                             if (incShown || camShown) Column(Modifier.fillMaxWidth().background(turnCardDeep(engine)).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (incShown && inc != null) CarHazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
-                                if (camShown && cam != null) CarHazardLine("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
+                                if (camShown && cam != null) CarHazardLine("camera", engine.camName(), Geo.fmtNear(cam.toDouble(), engine.imperial))
                             }
                             // a lorry's limit ahead, an average speed check (magnazan, #177), the next services, car parks near the
                             // end and advice for the conditions, as lines of the card instead of cards stacked under it
@@ -814,7 +814,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 // (only when there's no turn card to carry them)
                 if (!showTurn && (incShown || camShown)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (incShown && inc != null) HazardBadge("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
-                    if (camShown && cam != null) HazardBadge("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
+                    if (camShown && cam != null) HazardBadge("camera", engine.camName(), Geo.fmtNear(cam.toDouble(), engine.imperial))
                 }
             }
             if (portrait) {

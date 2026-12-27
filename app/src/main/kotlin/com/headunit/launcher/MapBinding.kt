@@ -3274,6 +3274,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .lineCap(LineCap.BUTT).lineJoin(LineJoin.ROUND).lineColor("#FFCC00").lineOpacity(0.95)
             .lineWidth(zoomed(2.0, 12 to 1.2, 16 to 2.6, 20 to 8.0)).lineDasharray(listOf(3.0, 2.2))
             .lineOffset(zoomed(2.0, 12 to 4.0 * side, 16 to 15.0 * side, 20 to 240.0 * side)), labelBelow)
+        // your own speed-check zones: the stretch shaded teal, with a dashed line down it
+        addS(st, GeoJsonSource.Builder("dl-myzones").featureCollection(empty()).build())
+        addL(st, LineLayer("dl-myzone-band", "dl-myzones").inSlot(MID).lineEmissiveStrength(1.0).lineCap(LineCap.BUTT).lineJoin(LineJoin.ROUND)
+            .lineColor("#1FB5A3").lineOpacity(if (nightStyle) 0.34 else 0.40).lineWidth(bandW).minZoom(11.0), labelBelow)
+        addL(st, LineLayer("dl-myzone-dash", "dl-myzones").inSlot(MID).lineEmissiveStrength(1.0).lineCap(LineCap.BUTT).lineJoin(LineJoin.ROUND)
+            .lineColor(if (nightStyle) "#3FE0CC" else "#0F7F74").lineOpacity(0.95)
+            .lineWidth(zoomed(2.0, 12 to 1.2, 16 to 2.6, 20 to 8.0)).lineDasharray(listOf(3.0, 2.2)).minZoom(11.0), labelBelow)
         // zebra crossings on the route: white stripes painted across the road, with Belisha beacons at each side (close in only)
         addImg(st, "dl-zebra", zebraBitmap()); addImg(st, "dl-beacon", beaconBitmap())
         addS(st, GeoJsonSource.Builder("dl-zebras").featureCollection(keep("dl-zebras", FeatureCollection.fromFeatures(zebraFeats()))).build())
@@ -3463,6 +3470,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // never added, so neither the speed limit sign on the route nor the lorry signs ever showed)
             .iconSize(sized("dl-lim") { limSizeExpr() }))
         pushLimits()
+        // your own cameras and speed-check zones (MyCams): teal with a star
+        addImg(st, "dl-mycam-0", MyCamArt.disc(false, 96)); addImg(st, "dl-mycam-1", MyCamArt.disc(true, 96))
+        addS(st, GeoJsonSource.Builder("dl-mycams").featureCollection(empty()).build())
+        addL(st, SymbolLayer("dl-mycams", "dl-mycams")
+            .iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-mycams") { signSize("dl-mycams", SIGN_SMALL) }).minZoom(11.0))
+        pushMine()
         addS(st, GeoJsonSource.Builder("dl-cams").featureCollection(empty()).build())
         addL(st, SymbolLayer("dl-cams", "dl-cams")
             .iconImage(Expression.switchCase(Expression.eq(Expression.get("rl"), lit(1)), Expression.literal("dl-hz-camrl"), Expression.literal("dl-hz-cam")))
@@ -4392,6 +4407,42 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setAlpr(list: List<Pair<LL, String>>) {
         main0.post { if (list != alprs) { alprs = list; pushAlpr() } }
     }
+
+    // ---- your own cameras and speed-check zones ----
+    private var mine: List<MyCams.Item> = emptyList()
+    /** One of your own cameras or zones was tapped. */
+    var onMineTap: ((MyCams.Item) -> Unit)? = null
+    fun setMine(list: List<MyCams.Item>) { main0.post { if (list !== mine) { mine = list; pushMine() } } }
+
+    private fun pushMine() {
+        try {
+            srcM("dl-mycams")?.featureCollection(FeatureCollection.fromFeatures(mine.map { i ->
+                Feature.fromGeometry(Point.fromLngLat(i.pos.lon, i.pos.lat)).also { it.addStringProperty("img", if (i.zone) "dl-mycam-1" else "dl-mycam-0") } }))
+            srcM("dl-myzones")?.featureCollection(FeatureCollection.fromFeatures(mine.filter { it.zone }.map { line(it.pts) }))
+        } catch (e: Exception) { }
+    }
+
+    /** Your own camera or zone sign under screen point [sp], within about 28 dp of it. */
+    private fun mineAt(sp: android.graphics.PointF): MyCams.Item? {
+        val at = me ?: mine.firstOrNull()?.pos ?: return null
+        val reach = 28f * mapView.resources.displayMetrics.density
+        var best: MyCams.Item? = null; var bd = reach * reach
+        // (the nearest few hundred at most are ever kept, and only those drawn can be under a finger)
+        for (i in mine) {
+            if (Geo.dist(at, i.pos) > 400_000.0) continue
+            val px = try { pxFor(Point.fromLngLat(i.pos.lon, i.pos.lat)) } catch (e: Throwable) { continue }
+            val dx = px.x.toFloat() - sp.x; val dy = px.y.toFloat() - sp.y
+            val d = dx * dx + dy * dy
+            if (d < bd) { bd = d; best = i }
+        }
+        return best
+    }
+
+    /** The way the map faces now. */
+    fun bearingNow(): Double = try { camState().bearing } catch (e: Throwable) { 0.0 }
+
+    /** Which way the road at [p] goes (either way along it), or null when the map there isn't read yet. */
+    fun roadDir(p: LL): Double? = try { roadDirAt(p)?.first } catch (e: Throwable) { null }
 
     private fun pushAlpr() {
         val s = srcM("dl-alpr") ?: return
@@ -7143,6 +7194,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         alprAt(sp)?.let { a -> onAlprTap?.invoke(a.second); return true }
         // one of your favourites: its place card, with Go
         if (onFavTap != null) favAt(sp)?.let { i -> onFavTap?.invoke(i); return true }
+        // one of your own cameras or speed-check zones: its card
+        if (onMineTap != null && mine.isNotEmpty()) mineAt(sp)?.let { i -> onMineTap?.invoke(i); return true }
         // one of your own reports: offer to remove it
         if (onReportTap != null) reportBadgeAt(sp)?.let { p -> onReportTap?.invoke(p); return true }
         if (liveLines.isEmpty()) return false

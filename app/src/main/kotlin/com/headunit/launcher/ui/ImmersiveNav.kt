@@ -1508,6 +1508,7 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
                     maxLines = 2, lineHeight = if (big) 19.sp else 16.sp)
             }
         }
+        if (engine.myCamsOn()) MyCamButtons(engine, big, close)
         if (com.headunit.launcher.SharedReportSync.available && engine.prefs.b(PreferenceKeys.SHARED_SHOW, true)) {
             val shared = engine.prefs.s(PreferenceKeys.SHARED_SEND, "") == "yes"
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1743,7 +1744,7 @@ internal fun NextStopLine(engine: NavEngine, modifier: Modifier) {
 private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = false, voice: () -> Unit = {}, alignEnd: Boolean = engine.layoutMirrored, centred: Boolean = false, slim: Boolean = false) {
     val c = LocalVw.current
     val inc = engine.incidentAhead
-    val cam = engine.cameraDist
+    val cam = engine.camNext
     val eta = engine.eta
     val radarOn = engine.prefs.b(PreferenceKeys.HAZARDRADAR, false)
     if (inc == null && cam == null && eta == null && (!radarOn || engine.radar.isEmpty())) return
@@ -1756,9 +1757,9 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
         // trip card under it (it reached well past it, bijindas #425)
         val radarDens = androidx.compose.ui.platform.LocalDensity.current
         if (radarOn) HazardRadar(engine, if (!narrow && eta != null && tripCardWPx > 0) Modifier.width(with(radarDens) { tripCardWPx.toDp() }) else Modifier)
-        else if ((inc != null && engine.alert?.kind != "incident" && engine.alert?.kind != "jam") || (cam != null && engine.alert?.kind != "camera")) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        else if ((inc != null && engine.alert?.kind != "incident" && engine.alert?.kind != "jam") || (cam != null && !engine.camPopup)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (inc != null && engine.alert?.kind != "incident" && engine.alert?.kind != "jam") HazardBadge("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
-            if (cam != null && engine.alert?.kind != "camera") HazardBadge("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
+            if (cam != null && !engine.camPopup) HazardBadge("camera", engine.camName(), Geo.fmtNear(cam.toDouble(), engine.imperial))
         }
         eta?.let { e ->
             val dc = if (e.noLive) c.text else delayTint(e.delayMin, c.surface)

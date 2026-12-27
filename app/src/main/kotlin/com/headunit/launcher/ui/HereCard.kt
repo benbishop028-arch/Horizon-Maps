@@ -37,7 +37,9 @@ import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.Business
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Factory
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalHospital
@@ -205,6 +207,13 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     try { ctx.startActivity(android.content.Intent.createChooser(i, L.t("Share")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                 }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
+                if (!engine.isCar && engine.myCamsOn()) {
+                    RoundAction(Icons.Rounded.CameraAlt, L.t("Add camera"), Color(com.headunit.launcher.MyCamArt.TEAL)) { engine.addMyCameraAt(h.place.pos) }
+                    RoundAction(Icons.Rounded.Straighten, L.t(if (engine.zoneStart == null) "Start zone" else "End zone here"), Color(com.headunit.launcher.MyCamArt.TEAL)) {
+                        val start = engine.zoneStart == null
+                        engine.markZone(h.place.pos); if (start) engine.here = null
+                    }
+                }
                 // (not on a head unit with no web browser, where it couldn't open)
                 if (!moving && !engine.isCar && canFix) RoundAction(Icons.Rounded.Edit, L.t("Fix map"), c.text) { fixing = true }
             }

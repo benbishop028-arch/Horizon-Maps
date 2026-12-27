@@ -204,6 +204,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Map buttons", "Which buttons show on the map: compass, report, sound, other routes, clean view, overview", "Map buttons", 9),
     SettingRef("Speed cameras", "", "Cameras", 7),
     SettingRef("Camera pop-up", "The banner on screen as you come up to one. The camera badge on the map shows either way", "Cameras", 7),
+    SettingRef("Warn me about these", "Your own speed cameras and speed-check zones, kept on this unit", "My cameras and zones", 7),
     SettingRef("Off where they're banned", "France, Germany and Switzerland don't allow camera warnings, so they switch off there by themselves", "Cameras", 7),
     SettingRef("Average speed checks", "Shows your average against the limit", "Cameras", 7),
     SettingRef("How", "Chime and voice, voice only or chime only, for cameras", "Cameras", 7),

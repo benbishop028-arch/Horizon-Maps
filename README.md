@@ -34,6 +34,7 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
 - Lane guidance on the turn card and on the map: the route line moves into the lane you need and turns green there
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
+- Your own speed cameras and speed-check zones, saved on your device only
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)
 - Faster-route suggestions while you drive
 - Avoid tolls, motorways or ferries, or tolls only in chosen countries

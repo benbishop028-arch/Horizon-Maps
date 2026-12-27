@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 - Distance behind the car: Settings › Zoom & tilt, or the settings on Android Auto, to have the map follow you from further back or closer on a route
+- Your own speed cameras and speed-check zones: add one from the Report button as you pass it, or tap a spot on the map. You're warned as you come up to it, and they stay on your device. Settings › Alerts › My cameras and zones
 
 ### Improved
 - Progress bar shows what's ahead again: in the Horizon theme the bar on the trip card is blue with its traffic, and has cameras, roadworks, services and the finish marked on it, on Android Auto too (thanks to joebGer19, #750)
