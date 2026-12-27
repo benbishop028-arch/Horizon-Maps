@@ -317,7 +317,13 @@ object CarTaps {
 object CarButtons {
     var shownAt by androidx.compose.runtime.mutableLongStateOf(0L)
         private set
-    fun poke() { shownAt = android.os.SystemClock.uptimeMillis() }
+    fun poke() { shownAt = android.os.SystemClock.uptimeMillis(); upAt = shownAt }
+    /** The last time the buttons came up, by a touch or by themselves (Android Auto then takes a part of the map away, #757). */
+    var upAt by androidx.compose.runtime.mutableLongStateOf(0L)
+        private set
+    fun cameUp() { upAt = android.os.SystemClock.uptimeMillis() }
+    /** The right edge of the part of the screen that stays free with every one of Android Auto's buttons up, in pixels (0: not known). */
+    var stableRight by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 /** Makes this card or button react to taps on the car screen. */
@@ -576,7 +582,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         androidx.compose.runtime.SideEffect { com.headunit.launcher.car.CarLayout.endOnCard = endOnCard }
         val speedTopRight = carSpeedPos == "top" && topRightFits && !speedCorner
         var stripShown by remember { mutableStateOf(true) }
-        LaunchedEffect(CarButtons.shownAt) { stripShown = true; kotlinx.coroutines.delay(11_000L); stripShown = false }
+        LaunchedEffect(CarButtons.upAt) { stripShown = true; kotlinx.coroutines.delay(12_500L); stripShown = false }
         val carSpeedLeft = when {
             speedUnderTurn || speedTopRight || speedCorner -> false
             carSpeedPos == "bottom" -> carSpeedSide == "left" || (carSpeedSide == "auto" && (carTripAt == "right" || slim))
@@ -899,7 +905,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 // right up against the edge of the clear map: Android Auto reports the part of the screen its own buttons leave free,
                 // which shrinks while its zoom and re-centre buttons are showing, so the sign sits just beside them then and slides
                 // into the corner when they hide (it used to keep a fixed 92dp gap as well, so it sat well in from either)
-                val speedEnd by androidx.compose.animation.core.animateDpAsState(insR + 6.dp, tween(280), label = "speedEnd")
+                // (small screens often aren't told when the buttons hide, nor always when they come back, so it goes by the time since they
+                // came up as well, #757. Only on a car screen that has passed on a touch: one worked by a knob may never hide them)
+                val aaPx = LocalAaDpPx.current
+                val touch = engine.prefs.b(PreferenceKeys.CAR_TAPS_SEEN, false)
+                val freeR = if (portrait || a == null || !touch) insR else with(dens) {
+                    com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), aaPx, stripShown).toDp() }
+                val speedEnd by androidx.compose.animation.core.animateDpAsState(freeR + 6.dp, tween(280), label = "speedEnd")
                 // (Settings > Android Auto > Speed position on the car screen: bottom as always, or up the side, clear of the cards on
                 // the left; at the top it sits below Android Auto's own buttons in the top corner)
                 // (right up in the corner of the screen, or of the tile in split screen: the visible area Android Auto reports

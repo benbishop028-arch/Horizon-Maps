@@ -256,6 +256,21 @@ internal object ScreenFit {
         return if (inches < 5.0) "small" else if (inches > 20.0) "large" else ""
     }
 
+    /** The width of Android Auto's column of buttons on the right, and the height of its row along the top, in its dp (measured: 76 to 84). */
+    private const val AA_BUTTONS = 76f
+
+    /**
+     * How far from the right edge the speed goes on the car screen, in pixels: clear of Android Auto's buttons while they are [up], in the
+     * corner once they have hidden. Small car screens often go on reporting the free part with the buttons still in it: [right] and
+     * [top] are its edges on a screen [width] wide, [stable] the right edge with the buttons always counted (0: not known), and [aaPx]
+     * Android Auto's dp in pixels (#757).
+     */
+    fun speedRight(width: Float, right: Float, top: Float, stable: Float, aaPx: Float, up: Boolean): Float {
+        if (up) return (width - (if (stable > width * 0.3f) minOf(right, stable) else right)).coerceAtLeast(0f)
+        val r = (width - right).coerceAtLeast(0f); val b = AA_BUTTONS * aaPx
+        return if (aaPx > 0f && r >= b && top >= b) r - b else r
+    }
+
     // ---- For checking against real screens (ScreenFitTest) ----
 
     /** A screen: its size in pixels and the dpi it reports. */

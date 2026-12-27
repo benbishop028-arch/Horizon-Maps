@@ -652,6 +652,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
+        // (less of the map free at the top or on the right: Android Auto's buttons came up, with or without a touch)
+        lastVisible?.let { if (visibleArea.top > it.top + 8 || visibleArea.right < it.right - 8) com.headunit.launcher.ui.CarButtons.cameUp() }
         lastVisible = Rect(visibleArea)
         // (in the log, for working out layouts on a head unit or the Desktop Head Unit)
         android.util.Log.i("CarNav", "visible area ${visibleArea.toShortString()} of ${width}x$height at $currentDpi dpi")
@@ -697,6 +699,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     override fun onStableAreaChanged(stableArea: Rect) {
         android.util.Log.i("CarNav", "stable area ${stableArea.toShortString()} of ${width}x$height, visible ${lastVisible?.toShortString()}")
         if (stableArea.isEmpty) return
+        com.headunit.launcher.ui.CarButtons.stableRight = stableArea.right
         val v = lastVisible
         val inside = v != null && Rect(v).apply { inset(-8, -8) }.contains(stableArea)
         if (!inside) {

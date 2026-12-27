@@ -266,4 +266,19 @@ class ScreenFitTest {
         assertTrue(ScreenFit.arrowShift(listOf(none, none, dock), false) > 0.05)
         assertTrue(ScreenFit.arrowShift(listOf(none, none, none), true) < -0.05)
     }
+
+    /** The car screen's speed: beside Android Auto's buttons while they are up, in the corner once they hide (areas from CroniX-Business's log, #757). */
+    @Test fun carSpeedGoesBackIntoItsCorner() {
+        // 800x480 at 160 dpi, never told that the buttons hid
+        assertEquals(84f, ScreenFit.speedRight(800f, 716f, 84f, 716f, 1f, true), 0.1f)
+        assertEquals(8f, ScreenFit.speedRight(800f, 716f, 84f, 716f, 1f, false), 0.1f)
+        // told that they hid, but not that they came back
+        assertEquals(84f, ScreenFit.speedRight(800f, 792f, 8f, 716f, 1f, true), 0.1f)
+        // 1280x720 at 240 dpi, told both times: as before
+        assertEquals(126f, ScreenFit.speedRight(1280f, 1154f, 126f, 1154f, 1.5f, true), 0.1f)
+        assertEquals(12f, ScreenFit.speedRight(1280f, 1268f, 12f, 1154f, 1.5f, false), 0.1f)
+        // something else on the right (no row of buttons along the top), or a size not known: kept clear of
+        assertEquals(84f, ScreenFit.speedRight(800f, 716f, 0f, 0f, 1f, false), 0.1f)
+        assertEquals(84f, ScreenFit.speedRight(800f, 716f, 84f, 0f, 0f, false), 0.1f)
+    }
 }
