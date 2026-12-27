@@ -102,6 +102,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -195,21 +197,24 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     // [thin]: the slimmer bar on the car screen (smaller markers, a thinner track and a smaller arrow)
     // (the locator is drawn large for the map; shrunk to the arrow's size in halves here, once, so its edges stay smooth: shrunk in
     // one go while drawing, from 384 px to about 60, it came out jagged)
-    // [line]: the Horizon theme's, just a thin line with the map's own arrow where you are, and your stops
+    // [line]: the Horizon theme's, a thin line with the map's own arrow where you are, your stops, and the cameras and so on as small signs
     if (line) {
-        val rest = c.tile
+        // the road ahead in the accent colour with its traffic, what's behind you grey, and small signs on it: cameras, roadworks,
+        // services and the finish (it was a pale line with only the stops on it, which looked like nothing was known, joebGer19 #750)
+        val rest = c.sub.copy(alpha = 0.35f)
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.roundToPx() }
         val me = remember(theme, px, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), px).asImageBitmap() }
         val stops = remember(engine.barEvents) { engine.barEvents.filter { it.kind == "stop" }.map { it.off }.sorted() }
         val pen = rememberTextMeasurer()
         val nums = remember(stops.size, pen) { List(stops.size) { pen.measure("${it + 1}", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)) } }
+        val marks = remember(engine.barEvents) { engine.barEvents.filter { it.kind != "stop" }.sortedBy { it.off } }
+        val signs = listOf("camera", "works", "incident", "services", "avg", "zone", "end").associateWith { rememberVectorPainter(barIcon(it)) }
         Canvas(modifier.height(28.dp).onSizeChanged { wide = it.width }) {
             val frac = place()
-            val th = 6.dp.toPx(); val y0 = (size.height - th) / 2f; val bw = size.width / bins
+            val th = 6.dp.toPx(); val mid = size.height / 2f; val y0 = mid - th / 2f; val bw = size.width / bins
             val ends = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y0, size.width, y0 + th, CornerRadius(th / 2f))) }
             clipPath(ends) {
-                drawRect(rest, Offset(0f, y0), Size(size.width, th))
-                drawRect(accent, Offset(0f, y0), Size(size.width * frac, th))
+                drawRect(accent, Offset(0f, y0), Size(size.width, th))
                 for (b in 0 until bins) {
                     val at = (b + 0.5f) / bins
                     if (at <= frac || at < base) continue
@@ -217,19 +222,39 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
                     // (clear road stays the plain colour of the line, so slow traffic stands out)
                     if (v > 0.35f) drawRect(if (v <= 1f) Warn else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f)), Offset(b * bw, y0), Size(bw + 0.6f, th))
                 }
+                // (rubbed out first, as the grey lets the card show through)
+                drawRect(c.surface, Offset(0f, y0), Size(size.width * frac, th)); drawRect(rest, Offset(0f, y0), Size(size.width * frac, th))
+            }
+            // the signs, the finish first: one that would sit on another is left out, and so are those behind you
+            val d = 17.dp.toPx()
+            fun sign(kind: String, x: Float) {
+                val col = if (kind == "end") Color(0xFFEA4335) else barColor(kind)
+                drawCircle(col, d / 2f, Offset(x, mid))
+                val p = signs[kind] ?: return; val k = d * 0.68f
+                translate(x - k / 2f, mid - k / 2f) { with(p) { draw(Size(k, k), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)) } }
+            }
+            val endX = size.width - d / 2f
+            sign("end", endX)
+            var lastX = -1000f
+            for (e in marks) {
+                val f = base + (1f - base) * (e.off / len).coerceIn(0.0, 1.0).toFloat()
+                val x = (f * size.width).coerceAtLeast(d / 2f)
+                if (f < frac || x - lastX < d * 1.15f || endX - x < d * 1.15f) continue
+                if (stops.any { kotlin.math.abs((base + (1f - base) * (it / len)).toFloat() * size.width - x) < d * 1.1f }) continue
+                lastX = x; sign(e.kind, x)
             }
             // your stops, numbered as they are on the map (under the arrow, so it passes over them)
             for ((i, off) in stops.withIndex()) {
                 val f = base + (1f - base) * (off / len).coerceIn(0.0, 1.0).toFloat()
                 val rr = 9.dp.toPx()
-                val at = Offset((f * size.width).coerceIn(rr, size.width - rr), size.height / 2f)
+                val at = Offset((f * size.width).coerceIn(rr, size.width - rr), mid)
                 drawCircle(Color.White, rr, at); drawCircle(Color(0xFFF57C00), rr - 1.5.dp.toPx(), at)
                 val t = nums.getOrNull(i) ?: continue
                 drawText(t, topLeft = Offset(at.x - t.size.width / 2f, at.y - t.size.height / 2f))
             }
             val x = (frac * size.width).coerceIn(px / 2f, size.width - px / 2f)
-            rotate(90f, Offset(x, size.height / 2f)) {
-                drawImage(me, dstOffset = androidx.compose.ui.unit.IntOffset((x - px / 2f + 0.25f).toInt(), ((size.height - px) / 2f).toInt()),
+            rotate(90f, Offset(x, mid)) {
+                drawImage(me, dstOffset = androidx.compose.ui.unit.IntOffset((x - px / 2f + 0.25f).toInt(), (mid - px / 2f).toInt()),
                     dstSize = androidx.compose.ui.unit.IntSize(px, px), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
             }
         }

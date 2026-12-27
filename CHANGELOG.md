@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Progress bar shows what's ahead again: in the Horizon theme the bar on the trip card is blue with its traffic, and has cameras, roadworks, services and the finish marked on it, on Android Auto too (thanks to joebGer19, #750)
+
 ### Fixed
 - Setup: the card now sits above the keyboard while you type, so a tall keyboard no longer covers the box when you add Home, Work or your API key
 - Traffic lights face the right way: with no route on, the lights across a dual carriageway or a big junction were all turned towards you; each one now faces the traffic on its own road, on the right side of it (thanks to zaheerhakim, #749)
