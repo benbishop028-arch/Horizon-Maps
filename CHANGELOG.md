@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Improved
 - Progress bar shows what's ahead again: in the Horizon theme the bar on the trip card is blue with its traffic, and has cameras, roadworks, services and the finish marked on it, on Android Auto too (thanks to joebGer19, #750)
+- Android Auto trip card: Search and any other extra buttons stay on the same line as End, a little smaller when space is tight, so the card no longer grows a mostly empty extra line
 
 ### Fixed
 - Setup: the card now sits above the keyboard while you type, so a tall keyboard no longer covers the box when you add Home, Work or your API key

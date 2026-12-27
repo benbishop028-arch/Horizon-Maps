@@ -1120,8 +1120,8 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
         }
         val end: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { sz ->
             // end the route, as in the app
-            Box(Modifier.size(sz).clip(carShape(sz)).background(Bad).carTap("end") { engine.endRoute() }, contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(sz * 0.52f))
+            Box(Modifier.size(sz).clip(carShape(sz)).background(if (dock) DockRed else Bad).carTap("end") { engine.endRoute() }, contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, L.t("End"), tint = Color.White, modifier = Modifier.size(sz * 0.52f))
             }
         }
         // sound: tap for all / alerts only / off, as the app's sound button; lit up in its colour unless it's fully on
@@ -1162,6 +1162,12 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
             var topW by remember { mutableStateOf(0) }; var figsW by remember { mutableStateOf(0) }; var endW by remember { mutableStateOf(0) }
             val inTop = rest.isNotEmpty() && topW > 0 && figsW > 0 && with(dens) {
                 topW - 30.dp.toPx() - figsW - (if ("end" in on) endW + 8.dp.toPx() else 0f) - (rest.size + (if ("stop" in on) 1 else 0)) * (sz + 8.dp).toPx() >= 0f }
+            // (just short of the room: all the buttons a little smaller, with a cross for End, rather than a line of their own under it)
+            val slim = if (inTop || rest.isEmpty() || topW == 0 || figsW == 0) 0.dp else with(dens) {
+                val n = rest.size + (if ("stop" in on) 1 else 0) + (if ("end" in on) 1 else 0)
+                minOf(sz, ((topW - figsW).toDp() - 30.dp) / n - 8.dp).let { if (it >= 40.dp) it else 0.dp } }
+            val oneRow = inTop || slim > 0.dp
+            val bs = if (slim > 0.dp) slim else sz
             val restButtons: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { s2 ->
                 if ("overview" in rest) small(androidx.compose.material.icons.Icons.Rounded.ZoomOutMap, "overview", { engine.overview() }, s2)
                 if ("routes" in rest) small(androidx.compose.material.icons.Icons.Rounded.AltRoute, "altroutes", { engine.findAlternatives() }, s2)
@@ -1174,11 +1180,12 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
                     DockFigures(e.arrive, Geo.fmtDur(e.secs), Geo.fmtDist(e.dist, engine.imperial), e.delayMin, e.noLive)
                     engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival"), if (p < 10) Bad else if (p < 20) Warn else Good) }
                 }
-                if ("stop" in on) Box(Modifier.size(sz).clip(carShape(sz)).background(c.tile).carTap("tripstop") { actions.stops() }, contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(sz * 0.52f))
+                if ("stop" in on) Box(Modifier.size(bs).clip(carShape(bs)).background(c.tile).carTap("tripstop") { actions.stops() }, contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(bs * 0.52f))
                 }
-                if (inTop) restButtons(sz)
-                if ("end" in on) {
+                if (oneRow) restButtons(bs)
+                if ("end" in on && slim > 0.dp) end(bs)
+                else if ("end" in on) {
                     val word = L.t("End")
                     Box(Modifier.onSizeChanged { if (it.width != endW) endW = it.width }.height(sz).widthIn(min = sz).clip(carShape(sz)).background(DockRed).carTap("end") { engine.endRoute() }.padding(horizontal = if (word.length > 7) 0.dp else 14.dp), contentAlignment = Alignment.Center) {
                         if (word.length > 7) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(sz * 0.48f))
@@ -1186,7 +1193,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
                     }
                 }
             }
-            if (rest.isNotEmpty() && !inTop) BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 9.dp)) {
+            if (rest.isNotEmpty() && !oneRow) BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 9.dp)) {
                 val s2 = minOf(sz * 0.88f, (maxWidth - 8.dp * (rest.size - 1)) / rest.size)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { restButtons(s2) }
             }
