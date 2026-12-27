@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CarCrash
@@ -71,10 +72,14 @@ import androidx.compose.ui.unit.sp
 import com.headunit.launcher.AlertInfo
 import com.headunit.launcher.NavEngine
 
+/** Deeper than the app's blue, so white on it reads in sunlight. */
+private val BorderBlue = Color(0xFF1D5FD1)
+
 internal fun alertColor(kind: String): Color = when (kind) {
     "camera", "limit", "avg", "wrongway" -> Bad
     "mycam" -> Color(com.headunit.launcher.MyCamArt.DARK)
     "plan" -> NavBlue
+    "border" -> BorderBlue
     "rain" -> NavBlue
     "zone" -> Good
     "bend", "bend-l" -> Color(0xFFFACC15)
@@ -137,6 +142,11 @@ fun AlertSign(a: AlertInfo, size: Dp, onStrip: Boolean = false) {
     val col = alertColor(a.kind)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         when (a.kind) {
+            // (a new state or country: its letters, or a flag where it has none)
+            "border" -> Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                if (a.code.isNotEmpty()) Text(a.code, color = BorderBlue, fontSize = (size.value * (if (a.code.length >= 3) 0.32f else 0.42f)).sp, fontWeight = FontWeight.Black, maxLines = 1)
+                else Icon(Icons.Rounded.Flag, null, tint = BorderBlue, modifier = Modifier.size(size * 0.62f))
+            }
             "limit" -> {
                 val n = Regex("\\d+").find(a.text)?.value ?: ""
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.White).border(size * 0.09f, Bad, CircleShape), contentAlignment = Alignment.Center) {
@@ -278,7 +288,7 @@ fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = 
             top = if (compact) 6.dp else 10.dp, bottom = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             AlertSign(a, if (compact) 36.dp else 54.dp)
             Column(Modifier.padding(start = if (compact) 8.dp else 12.dp)) {
-                Text(alertLabel(a.kind), color = col, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
+                if (a.kind != "border") Text(alertLabel(a.kind), color = col, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
                 Text(a.text, color = Color.White, fontSize = if (compact) 14.sp else 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis, lineHeight = if (compact) 17.sp else 22.sp)
                 if (a.sub.isNotBlank()) Text(a.sub, color = Color(0xFF9FB0C2), fontSize = if (compact) 11.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

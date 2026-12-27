@@ -22,6 +22,15 @@ internal data class BorderDrivingInfo(
         return L.t("Typical car limits (urban / rural / motorway): {0}. Emergency: {1}. Follow local signs; limits can vary by road, conditions and vehicle.", speed, emergency)
     }
 
+    /** The limits short enough for one line, "50 / 100 / 130 km/h", or "" when they don't fit in numbers. */
+    fun shortLimits(): String {
+        val s = limits.replace(Regex("\\s*\\([^)]*\\)"), "").substringBefore(';').replace("up to ", "").replace(" by day", "").replace("no motorways", "–").replace(Regex("\\bnone\\b"), "–").trim()
+        return if (unit.isBlank() || s.any { it.isLetter() } || s.none { it.isDigit() }) "" else "$s $unit"
+    }
+
+    /** The first emergency number, or "" when it isn't known. */
+    fun shortEmergency(): String = Regex("\\d+").find(emergency)?.value.orEmpty()
+
     companion object {
         private data class Rule(val limits: String, val unit: String = "km/h", val emergency: String = "112")
         private val rules = mapOf(

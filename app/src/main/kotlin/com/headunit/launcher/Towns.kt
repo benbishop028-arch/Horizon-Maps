@@ -52,32 +52,40 @@ object Towns {
         return doubleArrayOf((p.lon + 180.0) / 360.0 * all, (1.0 - Math.log(Math.tan(r) + 1.0 / Math.cos(r)) / Math.PI) / 2.0 * all)
     }
 
-    private var name = ""
-    private var square: Square? = null
-    private var retryAt = 0L
+    private val files = MapSquares("towns")
 
     /** The town [p] is in, "" for none, or null when that can't be told just now. Fetches the square if it must: background threads only. */
-    @Synchronized fun at(ctx: Context, p: LL): String? {
-        val t = place(p); val x = t[0].toInt().coerceIn(0, 255); val y = t[1].toInt().coerceIn(0, 255)
-        val sq = if (name == "$x/$y") square else load(ctx, x, y).also { if (it != null) { name = "$x/$y"; square = it } }
-        return sq?.at(((t[0] - x) * N).toInt().coerceIn(0, N - 1), ((t[1] - y) * N).toInt().coerceIn(0, N - 1))
-    }
+    fun at(ctx: Context, p: LL): String? = files.at(ctx, p)
 
-    private fun load(ctx: Context, x: Int, y: Int): Square? {
-        val dir = File(ctx.filesDir, "towns").apply { mkdirs() }; val f = File(dir, "${x}_$y.bin.gz")
-        val now = System.currentTimeMillis(); val up = android.os.SystemClock.elapsedRealtime()
-        if ((!f.exists() || now - f.lastModified() > KEEP) && up >= retryAt) try {
-            Net.check()
-            val c = URL(BuildConfig.SEARCH_FILES.trim().trimEnd('/') + "/towns/$x/$y.bin.gz").openConnection() as HttpURLConnection
-            val z = try {
-                c.connectTimeout = 10_000; c.readTimeout = 20_000; c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("Accept-Encoding", "identity")
-                if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-                c.inputStream.use { it.readBytes() }
-            } finally { c.disconnect() }
-            parse(unzip(z))
-            val part = File(dir, "${x}_$y.part"); part.writeBytes(z); part.renameTo(f)
-        } catch (e: Exception) { retryAt = up + 120_000L }
-        if (!f.exists()) return null
-        return try { parse(unzip(f.readBytes())) } catch (e: Exception) { f.delete(); null }
+    /** One set of these files ([folder] on the storage and on the device), with the square you're in kept to hand. */
+    internal class MapSquares(private val folder: String) {
+        private var name = ""
+        private var square: Square? = null
+        private var retryAt = 0L
+
+        /** The name at [p], "" for none, or null when that can't be told just now. */
+        @Synchronized fun at(ctx: Context, p: LL): String? {
+            val t = place(p); val x = t[0].toInt().coerceIn(0, 255); val y = t[1].toInt().coerceIn(0, 255)
+            val sq = if (name == "$x/$y") square else load(ctx, x, y).also { if (it != null) { name = "$x/$y"; square = it } }
+            return sq?.at(((t[0] - x) * N).toInt().coerceIn(0, N - 1), ((t[1] - y) * N).toInt().coerceIn(0, N - 1))
+        }
+
+        private fun load(ctx: Context, x: Int, y: Int): Square? {
+            val dir = File(ctx.filesDir, folder).apply { mkdirs() }; val f = File(dir, "${x}_$y.bin.gz")
+            val now = System.currentTimeMillis(); val up = android.os.SystemClock.elapsedRealtime()
+            if ((!f.exists() || now - f.lastModified() > KEEP) && up >= retryAt) try {
+                Net.check()
+                val c = URL(BuildConfig.SEARCH_FILES.trim().trimEnd('/') + "/$folder/$x/$y.bin.gz").openConnection() as HttpURLConnection
+                val z = try {
+                    c.connectTimeout = 10_000; c.readTimeout = 20_000; c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("Accept-Encoding", "identity")
+                    if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+                    c.inputStream.use { it.readBytes() }
+                } finally { c.disconnect() }
+                parse(unzip(z))
+                val part = File(dir, "${x}_$y.part"); part.writeBytes(z); part.renameTo(f)
+            } catch (e: Exception) { retryAt = up + 120_000L }
+            if (!f.exists()) return null
+            return try { parse(unzip(f.readBytes())) } catch (e: Exception) { f.delete(); null }
+        }
     }
 }

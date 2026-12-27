@@ -1,0 +1,37 @@
+# Makes the files that say which state, region or country every bit of the world is in, from Overture Maps' boundaries, and puts them on the storage (Cloudflare R2),
+# for the app's "Welcome to Texas" message. By hand, once or twice a year: Actions > Build border files > Run workflow. If it fails, the old files stay.
+name: Build border files
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: borders
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Test
+        run: |
+          pip install -q pyarrow shapely rasterio numpy
+          python3 .github/scripts/borders/borders_test.py
+      - name: Make the files
+        run: |
+          set -eo pipefail
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::The storage's keys aren't set up in this repository's secrets"; exit 1; }
+          python3 .github/scripts/borders/borders.py --out "$RUNNER_TEMP/borders" --least 25000 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Put them on the storage
+        run: |
+          aws configure set default.s3.max_concurrent_requests 40
+          aws s3 cp "$RUNNER_TEMP/borders" "s3://$R2_BUCKET/borders" --recursive --content-type application/gzip --cache-control "max-age=86400" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors

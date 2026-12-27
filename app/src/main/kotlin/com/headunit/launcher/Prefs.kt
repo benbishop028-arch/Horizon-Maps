@@ -245,6 +245,7 @@ internal object PreferenceKeys {
     const val ROAD_NAME_AT = "roadnameat"
     /** The town or district on a second line under the road name ([Towns], #513). Off unless switched on. */
     const val ROAD_AREA = "roadarea"
+    const val WELCOME = "welcome"
     /** Petrol stations, chargers and car parks as their own icons on the map, which stay on while driving (#577). */
     const val POI_FUEL = "poifuel"
     const val POI_EV = "poiev"

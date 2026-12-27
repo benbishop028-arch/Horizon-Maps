@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Next appointment: switch it on in Settings and an appointment with an address shows under the search bar from 3 hours before, with when to leave
 - Find contacts in the search (GitHub version): switch it on in Settings, then type a name to go to their saved address. Names stay on your device
 - Choose from contacts (Google Play version): pick someone's address when you add a place
+- Welcome to a new state or country: a message when you cross into another state, region, province or country, almost anywhere in the world, with the usual speed limits and emergency number for a new country. Said out loud while navigating. Switch it off in Settings › Alerts
 
 ### Improved
 - 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up. The seasonal lights and decorations now reach as far as the trees do, instead of appearing as you get closer

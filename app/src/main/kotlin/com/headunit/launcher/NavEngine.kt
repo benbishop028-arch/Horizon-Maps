@@ -936,14 +936,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * in (by email). One that comes while another is showing waits its turn, and is dropped if it has waited too long to still be
      * true. A camera takes over from the one showing (that one comes back after it: a bend's only if you're not through it yet).
      */
-    fun raiseAlert(kind: String, text: String, ms: Long = 5000, force: Boolean = false, voteId: String = "", sub: String = "") {
+    fun raiseAlert(kind: String, text: String, ms: Long = 5000, force: Boolean = false, voteId: String = "", sub: String = "", code: String = "") {
         // ([force]: other drivers' reports always pop up, so their Still there / Gone buttons can be reached)
         if (!force && !popupAllowed(kind)) return
         // (on foot or on a bike the driving warnings, cameras and speed limits, aren't for you)
         if (walk != null && !isCar) return
         // (the waiting list is only touched on the main thread)
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms, force, voteId, sub) }; return }
-        val a = AlertInfo(kind, text, ms, voteId, sub)
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms, force, voteId, sub, code) }; return }
+        val a = AlertInfo(kind, text, ms, voteId, sub, code)
         val cur = alert
         when {
             cur == null || cur.kind == kind -> showAlert(a)
@@ -953,7 +953,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
     private fun popupAllowed(kind: String): Boolean =
-        kind == "camera" || kind == "mycam" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
+        kind == "camera" || kind == "mycam" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || kind == "border" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
     /** Pop-ups waiting for the one on screen to go, with when they came. */
     private val alertQueue = ArrayDeque<Pair<AlertInfo, Long>>()
     private fun showAlert(a: AlertInfo) {
@@ -1091,7 +1091,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 detectedCountry = up
                 prefs.put(PreferenceKeys.COUNTRYDETECTED, up)
                 // Don't announce the country already occupied when the app starts, or GPS drift while parked.
-                if (countryInitialised && previous.isNotBlank() && speedMps >= 2.0) {
+                // (nor when the welcome message is telling you: see checkBorder)
+                if (countryInitialised && previous.isNotBlank() && speedMps >= 2.0 && border.isBlank()) {
                     BorderDrivingInfo.forCountry(up)?.let { BorderCrossingNotifier.show(ctx, it) }
                 }
             }
@@ -1099,6 +1100,41 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             countryCheckedAt = LL(lat, lon)
         }
     }
+    /** The state, region or country you're in ([Borders.Area.code]), "" until it's known or with the message switched off. */
+    @Volatile private var border = ""
+    private var borderAt: LL? = null
+    private var borderBusy = false
+    private val crossings = Borders.Crossings()
+
+    /** "Welcome to Texas": looked up in the boundary files every 150 m or so of driving, off the main thread. */
+    private fun checkBorder(at: LL, speed: Double) {
+        if (!prefs.b(PreferenceKeys.WELCOME, true)) { border = ""; borderAt = null; crossings.reset(); return }
+        // (standing still, on foot or in a demo there's no border to cross)
+        if (borderBusy || walk != null || simMode != 0 || borderAt != null && speed < 3.0) return
+        borderAt?.let { if (Geo.dist(it, at) < 150.0) return }
+        borderBusy = true
+        scope.launch {
+            try {
+                val a = withContext(Dispatchers.IO) { Borders.at(ctx, at) } ?: return@launch
+                borderAt = at
+                val from = border
+                val into = crossings.next(a, System.currentTimeMillis())
+                border = crossings.now
+                if (into == null) return@launch
+                val abroad = !into.sameCountry(from)
+                val name = if (abroad) Borders.country(into.country, L.locale) else into.name(L.lang)
+                if (name.isBlank()) return@launch
+                val info = if (abroad) BorderDrivingInfo.forCountry(into.country) else null
+                // (the rest of the app's country follows at the next position, not up to 15 km on)
+                if (abroad) { countryCheckedAt = null; countryTryAt = 0L; if (info != null && !appVisible && !isCar) BorderCrossingNotifier.show(ctx, info) }
+                val sub = info?.let { listOf(it.shortLimits(), it.shortEmergency().let { n -> if (n.isEmpty()) "" else L.t("Emergency {0}", n) }).filter { s -> s.isNotEmpty() }.joinToString(" · ") }.orEmpty()
+                val text = L.t("Welcome to {0}", if (L.lang == "en") Borders.the(name) else name)
+                raiseAlert("border", text, 8000, sub = sub, code = if (abroad) into.country else into.letters)
+                if (route != null && !previewing) speak(text, true)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { } finally { borderBusy = false }
+        }
+    }
+
     /** Where the country was last found (see detectCountry). */
     @Volatile private var countryCheckedAt: LL? = null
 
@@ -1626,6 +1662,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         detectCountry(l.latitude, l.longitude, if (l.hasSpeed()) l.speed.toDouble() else 0.0)
+        checkBorder(LL(l.latitude, l.longitude), if (l.hasSpeed()) l.speed.toDouble() else 0.0)
         val now = System.currentTimeMillis()
         // (a remembered position more than 2 minutes old, shown while the GPS starts up, isn't taken for a live GPS fix: it used to
         // be, and the phone's network positions were then turned away for 10 s, or 2 minutes on a route, so standing still at the

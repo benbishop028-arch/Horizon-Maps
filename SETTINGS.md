@@ -258,6 +258,7 @@ Contents: [General](#general) · [Screen & theme](#screen--theme) · [Map look](
 
 **Hazards**
 - **Other warnings as pop-ups**: schools, speed bumps, average speed checks, weather and the rest. Off, only speed cameras, sharp bends and traffic jams pop up (the rest are still said or chimed).
+- **Welcome to a new state or country**: a message when you cross into another state, region or country, with the usual speed limits and emergency number for a country. Said out loud too while navigating. In countries with very small regions, only the country is announced.
 - **Roadworks and incidents**, **Roadworks warnings** (off stops the roadworks warning line and voice; accidents and closures still warn) and **Police warnings** (the same, for police directing traffic).
 - **Wrong-way warning**: if you turn the wrong way into a one-way street.
 - **Speed bumps**, **Sharp bends** (striped yellow on the route, with a comfortable speed before each), **Schools at school-run times**, **Level crossings and fords**.
