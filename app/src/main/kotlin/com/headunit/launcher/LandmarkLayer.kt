@@ -122,7 +122,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
 
     /** Our own 3D buildings (the map's are switched off where these are made): see [BuildingTiles]. [onBuildings] is told when the area changes. */
     @Volatile var onBuildings: (() -> Unit)? = null
-    val buildings = BuildingTiles(ctx) { onBuildings?.invoke(); requestRender(); askDress() }
+    val buildings = BuildingTiles(ctx) { onBuildings?.invoke(); requestRender(); askDress(); askTrees() }
     /** The distant buildings (plain blocks from the larger tiles, out to about 4.5 km ahead when the map is tilted). */
     val farBuildings = BuildingTiles(ctx, 13, true) { onBuildings?.invoke(); requestRender() }
     private val cut = FloatArray(48)
@@ -958,24 +958,22 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             fun offer(la: Double, lo: Double, thin: Int, mapped: Boolean) {
                 val d = dist(la, lo)
                 // (a tree is kept as long as the map could come within its reach before the trees are gathered again)
-                if (d - TREE_SPARE < TreeSpots.reach(thin, strictly, if (mapped) TREE_MAPPED_FAR else most)) cand += doubleArrayOf(d, la, lo, thin.toDouble(), if (mapped) 1.0 else 0.0)
+                if (d - TREE_SPARE < TreeSpots.reach(thin, strictly, if (mapped) TREE_MAPPED_FAR else most) && !buildings.builtOn(la, lo)) cand += doubleArrayOf(d, la, lo, thin.toDouble(), if (mapped) 1.0 else 0.0)
             }
             // trees people have mapped one by one, or in rows. (A square still being fetched calls back when it arrives.)
             val areas = OsmScenery.around(context, lat - TREE_MAPPED / ky, lon - TREE_MAPPED / kx, lat + TREE_MAPPED / ky, lon + TREE_MAPPED / kx) { gatherSoon() }
             // (and those further off that are here already)
             val more = OsmScenery.stored(lat - TREE_MAPPED_FAR / ky, lon - TREE_MAPPED_FAR / kx, lat + TREE_MAPPED_FAR / ky, lon + TREE_MAPPED_FAR / kx).filter { m -> areas.none { it === m } }
             for (a in areas + more) {
-                val t = a.trees; var i = 0
-                while (i + 1 < t.size && i < a.mapped * 2) {
-                    // (these have no number of their own for how soon they're left out: from where they stand)
-                    var h = java.lang.Double.doubleToLongBits(t[i] * 1000.0 + t[i + 1]) * -4658895280553007687L; h = h xor (h ushr 31)
-                    offer(t[i], t[i + 1], ((h ushr 24) and 0xFFFF).toInt(), true)
-                    i += 2
-                }
+                val t = a.spaced; var i = 0
+                while (i + 1 < t.size) { offer(t[i], t[i + 1], TreeSpots.thinOf(t[i], t[i + 1]), true); i += 2 }
             }
+            // (none of our own beside a mapped one: some parks have every tree mapped, and had ours among them as well)
+            val by = (areas + more).filter { it.mapped > 0 }
+            fun beside(la: Double, lo: Double) = by.any { it.near.any(la, lo, TreeSpots.ROOM) }
             // those in woods and parks: near by from the exact tiles, clear of every road, and beyond from the larger ones
-            spread(greens, lat, lon, TREE_EXACT, roadGrid, 65535) { la, lo, thin, _ -> offer(la, lo, thin, false) }
-            farSpots?.let { f -> for (i in f.own.indices) { val la = f.at[3 * i]; val lo = f.at[3 * i + 1]; if (dist(la, lo) > TREE_EXACT) offer(la, lo, f.at[3 * i + 2].toInt(), false) } }
+            spread(greens, lat, lon, TREE_EXACT, roadGrid, 65535) { la, lo, thin, _ -> if (!beside(la, lo)) offer(la, lo, thin, false) }
+            farSpots?.let { f -> for (i in f.own.indices) { val la = f.at[3 * i]; val lo = f.at[3 * i + 1]; if (dist(la, lo) > TREE_EXACT && !beside(la, lo)) offer(la, lo, f.at[3 * i + 2].toInt(), false) } }
             // never more than MAX_LIGHT: fewer and fewer further off, not all of the nearest and then none
             val places = DoubleArray(cand.size) { TreeSpots.place(cand[it][3].toInt(), cand[it][0], TREE_SPARE) }
             val all = TreeSpots.fit(places, strictly, MAX_LIGHT)
@@ -1074,6 +1072,13 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     private fun askDress() {
         if (dressAsk || (look.dress != Season.HALLOWEEN && look.dress != Season.EASTER)) return
         dressAsk = true; retry.postDelayed({ dressAsk = false; seasonChanged() }, 1500L)
+    }
+
+    @Volatile private var treesAskedFor = false
+    /** (The same for the trees, which keep out of the buildings.) */
+    private fun askTrees() {
+        if (treesAskedFor) return
+        treesAskedFor = true; retry.postDelayed({ treesAskedFor = false; gatherSoon() }, 1500L)
     }
 
     private fun gatherDress() {

@@ -45,6 +45,44 @@ internal object TreeSpots {
      */
     fun rank(thin: Int, own: Long): Long = (thin.toLong() shl 40) or (own ushr 24)
 
+    /** How soon a tree people have mapped is left out (0 to 65535), the same every time: it has no number of its own, so from where it stands. */
+    fun thinOf(lat: Double, lon: Double): Int {
+        var h = java.lang.Double.doubleToLongBits(lat * 1000.0 + lon) * -4658895280553007687L; h = h xor (h ushr 31)
+        return ((h ushr 24) and 0xFFFF).toInt()
+    }
+
+    /** Metres between trees people have mapped: some towns have every one, thousands of them a few metres apart, and drawn they hid the map. */
+    const val APART = 12.0
+    /** Metres round a mapped tree with none of our own planted ones. */
+    const val ROOM = 16.0
+
+    /** Of the mapped trees at [at] (lat, lon pairs), those to draw: none within [APART] metres of another, the ones that show from furthest off first. */
+    fun apart(at: DoubleArray): DoubleArray {
+        val n = at.size / 2; if (n < 2) return at
+        val near = Near(at[0]); val keep = BooleanArray(n); val thin = IntArray(n) { thinOf(at[2 * it], at[2 * it + 1]) }
+        for (i in (0 until n).sortedBy { thin[it] }) if (!near.any(at[2 * i], at[2 * i + 1], APART)) { near.add(at[2 * i], at[2 * i + 1]); keep[i] = true }
+        val out = DoubleArray(2 * keep.count { it }); var o = 0
+        for (i in 0 until n) if (keep[i]) { out[o++] = at[2 * i]; out[o++] = at[2 * i + 1] }
+        return out
+    }
+
+    /** Trees by where they stand (near latitude [lat0]), to ask whether one is close by: up to [ROOM] metres. */
+    class Near(lat0: Double) {
+        private val kx = 111320.0 * Math.cos(Math.toRadians(lat0)); private val cells = HashMap<Long, DoubleArray>()
+        private fun key(a: Long, b: Long) = a * 100_000_007L + b
+        private fun c(v: Double) = Math.floor(v / ROOM).toLong()
+        fun add(lat: Double, lon: Double) {
+            val x = lon * kx; val y = lat * 111320.0; val k = key(c(x), c(y)); val was = cells[k]
+            cells[k] = if (was == null) doubleArrayOf(x, y) else was + doubleArrayOf(x, y)
+        }
+        fun any(lat: Double, lon: Double, within: Double): Boolean {
+            val x = lon * kx; val y = lat * 111320.0; val a = c(x); val b = c(y)
+            for (i in a - 1..a + 1) for (j in b - 1..b + 1) { val t = cells[key(i, j)] ?: continue
+                var q = 0; while (q < t.size) { val dx = t[q] - x; val dy = t[q + 1] - y; if (dx * dx + dy * dy < within * within) return true; q += 2 } }
+            return false
+        }
+    }
+
     /**
      * Settles the trees at [x] east, [y] south (metres) with [kinds] and [sizes] among the [lamps] (x, y, and the way the arm points in
      * degrees, for each): changes [kinds] to a young tree where only that fits, and to -1 where nothing does. [rank]: which of two

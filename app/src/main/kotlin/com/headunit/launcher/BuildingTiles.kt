@@ -28,6 +28,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         @Volatile var lmSig = 0
         /** A few of its houses, for seasonal decorations (see [Homes]). */
         @Volatile var homes = FloatArray(0)
+        /** Where its buildings stand. */
+        @Volatile internal var ground: BuiltGround? = null
         // (graphics side: only touched on the map's drawing thread)
         /** Per part on the graphics chip: corner buffer, triangle buffer, solid triangle numbers, ground-shade triangle numbers. */
         val gl = ArrayList<IntArray>()
@@ -219,7 +221,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             val skip = landmarkSkip(t, unit, extent)
             val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0, sloped = sloped)
             t.lmSig = sig
-            t.homes = m.homes; t.mesh = m; t.built = true
+            t.homes = m.homes; t.ground = m.ground; t.mesh = m; t.built = true
             f.setLastModified(System.currentTimeMillis())
             checkCovered()
             onChanged()
@@ -227,6 +229,13 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             note = "tile: ${e.javaClass.simpleName} ${e.message?.take(40) ?: ""}"
             f.delete()
         }
+    }
+
+    /** True where one of the buildings made so far stands. */
+    fun builtOn(lat: Double, lon: Double): Boolean {
+        for (t in tiles.values) if (lat >= t.s && lat < t.n && lon >= t.w && lon < t.e)
+            return t.ground?.at((lon - t.lon) * 111320.0 * Math.cos(Math.toRadians(t.lat)), -(lat - t.lat) * 111320.0) == true
+        return false
     }
 
     // ---- the landmarks' own blocks: left out (the model stands there) ----

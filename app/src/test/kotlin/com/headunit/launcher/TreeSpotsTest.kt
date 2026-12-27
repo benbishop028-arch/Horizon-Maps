@@ -80,4 +80,30 @@ class TreeSpotsTest {
             }
         }
     }
+
+    @Test fun aTownWithEveryTreeMappedIsThinnedOut() {
+        // a hectare with a tree about every 6 m, a street with one every 8 m, and a tree on its own
+        val la = 52.2; val kx = 111320.0 * Math.cos(Math.toRadians(la)); val at = ArrayList<Double>()
+        fun tree(x: Double, y: Double) { at += la + y / 111320.0; at += 21.0 + x / kx }
+        for (i in 0..16) for (j in 0..16) tree(i * 5.9, j * 5.9)
+        for (i in 0..24) tree(300.0 + i * 8.0, 0.0)
+        tree(0.0, 400.0)
+        val got = TreeSpots.apart(at.toDoubleArray()); val p = (0 until got.size / 2).map { (got[2 * it + 1] - 21.0) * kx to (got[2 * it] - la) * 111320.0 }
+        for (i in p.indices) for (j in 0 until i) assertTrue(Math.hypot(p[i].first - p[j].first, p[i].second - p[j].second) >= TreeSpots.APART - 0.01)
+        assertTrue(p.count { it.first < 200 && it.second < 200 } in 25..60)
+        val street = p.filter { it.first > 200 }.map { it.first }.sorted()
+        assertTrue("$street", street.zipWithNext().all { (a, b) -> b - a < 25.0 } && street.size in 8..13)
+        assertEquals(1, p.count { it.second > 300 })
+        assertEquals(got.toList(), TreeSpots.apart(got).toList())
+        val near = TreeSpots.Near(la); near.add(la, 21.0)
+        assertTrue(near.any(la, 21.0 + 15.0 / kx, TreeSpots.ROOM)); assertTrue(!near.any(la - 17.0 / 111320.0, 21.0, TreeSpots.ROOM))
+    }
+
+    @Test fun noTreeInABuildingButOneInItsCourtyard() {
+        val g = BuiltGround(700.0)
+        g.add(listOf(doubleArrayOf(-30.0, -30.0, 30.0, -30.0, 30.0, 30.0, -30.0, 30.0), doubleArrayOf(-12.0, -12.0, 12.0, -12.0, 12.0, 12.0, -12.0, 12.0)))
+        g.add(listOf(doubleArrayOf(690.0, 690.0, 720.0, 690.0, 720.0, 720.0, 690.0, 720.0)))
+        assertTrue(g.at(-20.0, 0.0) && g.at(20.0, 25.0) && g.at(695.0, 695.0))
+        assertTrue(!g.at(0.0, 0.0) && !g.at(40.0, 0.0) && !g.at(0.0, -35.0) && !g.at(5000.0, 0.0))
+    }
 }

@@ -23,7 +23,11 @@ object OsmScenery {
      * roof height, wall colour, roof colour, 1 if it's the whole outline rather than a part, the height tag (0 if none), then
      * lat, lon pairs. See [LandmarkShapes].
      */
-    class Area(val trees: DoubleArray, val landmarks: List<DoubleArray>, val details: Map<Int, List<DoubleArray>> = emptyMap(), val mapped: Int = 0)
+    class Area(val trees: DoubleArray, val landmarks: List<DoubleArray>, val details: Map<Int, List<DoubleArray>> = emptyMap(), val mapped: Int = 0) {
+        /** The mapped ones to draw, none too close to another, and all of those by where they stand. */
+        val spaced: DoubleArray by lazy { TreeSpots.apart(trees.copyOf(mapped * 2)) }
+        internal val near: TreeSpots.Near by lazy { TreeSpots.Near(spaced.getOrElse(0) { 0.0 }).also { n -> for (i in 0 until spaced.size / 2) n.add(spaced[2 * i], spaced[2 * i + 1]) } }
+    }
 
     private const val T = 0.02
     /** Why the last download failed ("" if it worked), for the status box. */
