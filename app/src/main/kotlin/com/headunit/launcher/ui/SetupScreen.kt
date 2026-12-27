@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -53,6 +56,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,13 +95,16 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     val last = setupSteps.size - 1
     fun finish() { engine.results = emptyList(); prefs.put(PreferenceKeys.SETUP_DONE, true); prefs.put(PreferenceKeys.FORCESETUP, false); onDone() }
-    Box(Modifier.fillMaxSize().background(c.bg), contentAlignment = Alignment.Center) {
+    // While you type, the card sits above the keyboard, and only the step itself shows: it stayed in the middle of the screen, and a tall
+    // keyboard covered the box being typed in (Keryfia, Reddit)
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    SetupCard(typing, step, c.bg) {
         Column(
-            Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(24.dp).shadow(16.dp, Look.PanelShape).clip(Look.PanelShape)
-                .background(c.panel).padding(28.dp),
+            Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(if (typing) 8.dp else 24.dp).shadow(16.dp, Look.PanelShape).clip(Look.PanelShape)
+                .background(c.panel).padding(if (typing) 14.dp else 28.dp),
         ) {
             // progress dots
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 setupSteps.indices.forEach { i ->
                     val w by androidx.compose.animation.core.animateDpAsState(if (i == step) 28.dp else 8.dp, androidx.compose.animation.core.tween(220), label = "dot")
                     Box(Modifier.height(8.dp).width(w).clip(RoundedCornerShape(50)).background(if (i <= step) c.accent else c.tile))
@@ -113,9 +121,11 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
                 },
                 label = "setup",
+                // (the room that's left once the buttons have theirs, so they always fit)
+                modifier = Modifier.weight(1f, fill = false),
             ) { s ->
-                Column(Modifier.fillMaxWidth().padding(top = 22.dp).heightIn(min = 300.dp, max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.fillMaxWidth().padding(top = if (typing) 0.dp else 22.dp).heightIn(min = if (typing) 0.dp else 300.dp, max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (!typing) Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                             Icon(setupSteps[s].icon, null, tint = c.accent, modifier = Modifier.size(28.dp))
                         }
@@ -136,13 +146,22 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                 }
             }
             // (the one look: the way on as a big button across the bottom, Back under it in plain words)
-            Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!typing) Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (step < last) LookPrimaryButton(if (step == 0) L.t("Get started") else L.t("Next")) { engine.results = emptyList(); step++ }
                 else LookPrimaryButton(L.t("Start driving")) { finish() }
                 if (step > 0) LookTextButton(L.t("Back")) { engine.results = emptyList(); step-- }
             }
         }
     }
+}
+
+/** The card's place on the screen: in the middle, or in what the keyboard leaves. */
+@Composable
+private fun SetupCard(typing: Boolean, step: Int, bg: Color, card: @Composable () -> Unit) {
+    val focus = LocalFocusManager.current
+    // (the next step starts without the last one's keyboard)
+    LaunchedEffect(step) { focus.clearFocus() }
+    Box(Modifier.fillMaxSize().background(bg).imePadding(), contentAlignment = if (typing) Alignment.BottomCenter else Alignment.Center) { card() }
 }
 
 @Composable
@@ -196,11 +215,13 @@ private fun HomeWorkStep(engine: NavEngine) {
     LaunchedEffect(q) { if (q.length >= 3) { delay(450); engine.search(q, typed = true) } else engine.results = emptyList() }
     @Suppress("UNUSED_VARIABLE") val r = rev
     // where to look: the country you're in (worked out from the GPS) or anywhere
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    if (!typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(L.t("Search in"), color = c.sub, fontSize = 14.sp)
         Segmented(searchCountryOptions(engine), searchCountryValue(engine.prefs)) { engine.prefs.put(PreferenceKeys.COUNTRY, it); if (q.length >= 3) engine.search(q) }
     }
     for ((slot, label, icon) in listOf(Triple("home", L.t("Home"), Icons.Rounded.Home), Triple("work", L.t("Work"), Icons.Rounded.Work))) {
+        if (typing && which != null && which != slot) continue
         val cur = engine.places.slot(slot)
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (which == slot) c.accent.copy(alpha = 0.14f) else c.tile)
