@@ -254,6 +254,7 @@ object OfflineRouter {
         File(d, "bounds.txt").delete(); boundsCache.remove(id); invalidate()
         for (name in listOf("valhalla.json", "admins.sqlite")) if (!fetch(d, base, name, progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", name))
         if (!fetchJoined(d, base, "tiles.tar", progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", "tiles.tar"))
+        DriveSide.area(d)
         // the offline search files, from the app's own storage, for the same area (named like its pack: "pack-france"). When they all
         // arrive, the older search lists aren't downloaded, and any from before are removed: they would only take up space
         val searchFiles = SearchFiles.download(d, base.substringAfterLast('/'), progress)
@@ -813,6 +814,7 @@ object OfflineRouter {
         try { cur?.close() } catch (e: Exception) { }
         val e = com.valhalla.valhalla.Valhalla(deviceConfig(d))
         engine = e; engineStamp = stamp
+        DriveSide.check(d)
         return e
     }
 

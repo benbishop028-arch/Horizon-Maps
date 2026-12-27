@@ -23,6 +23,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 - Speed camera warnings that never came: cameras mapped as facing you were taken for ones checking the other direction and left out, which silenced most of those mapped with a direction in Germany, Czechia, Turkey, Russia and Brazil, and some in other countries. Which carriageway a camera stands by is now checked too, so ones on the other side of a motorway or dual carriageway stay quiet. In Germany, France and Switzerland warnings are still off until you switch off "Off where they're banned" in Settings › Alerts
+- Wrong roundabout exits and wrong side of the road on offline routes: in the USA, Germany, France, Spain, the Netherlands, Poland, Brazil and many more, routes from downloaded maps counted roundabout exits from the wrong side ("second exit" nearly every time) and could end across the road from where you're going. Maps you've already downloaded are put right by themselves, with nothing to download again (thanks to gigapus, #761, #762)
 
 ## 1.0.1475 — 27 Dec 2026
 

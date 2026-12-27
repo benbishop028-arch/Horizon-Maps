@@ -134,6 +134,9 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
+        // (downloaded areas marked as driving on the wrong side: put right once, out of the way of starting up)
+        lifecycleScope.launch { kotlinx.coroutines.delay(8000L); DriveSide.check(applicationContext) }
+
         // a route (or the background speed alert) left running while you've parked and gone off to something else: after 30 minutes
         // without moving more than 200 m, with the app out of sight, the service and GPS rest (they start again when you open the app)
         lifecycleScope.launch {

@@ -233,6 +233,12 @@ jobs:
           ls -l data
 
       # ---------------- routing ----------------
+      - name: Fetch the script that corrects the driving side
+        if: matrix.part == 'routing'
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
@@ -247,6 +253,9 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # (a country whose outline isn't whole in this area's data came out as driving on the left: see side.py)
+          python3 -m venv "$RUNNER_TEMP/side" && "$RUNNER_TEMP/side/bin/pip" install -q numpy shapely
+          "$RUNNER_TEMP/side/bin/python" -I horizon-src/.github/scripts/routes/side.py --tar data/tiles.tar
           # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
           jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
           jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
@@ -796,6 +805,12 @@ jobs:
           ls -l data
 
       # ---------------- routing ----------------
+      - name: Fetch the script that corrects the driving side
+        if: matrix.part == 'routing'
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
@@ -810,6 +825,9 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # (a country whose outline isn't whole in this area's data came out as driving on the left: see side.py)
+          python3 -m venv "$RUNNER_TEMP/side" && "$RUNNER_TEMP/side/bin/pip" install -q numpy shapely
+          "$RUNNER_TEMP/side/bin/python" -I horizon-src/.github/scripts/routes/side.py --tar data/tiles.tar
           # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
           jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
           jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
@@ -1359,6 +1377,12 @@ jobs:
           ls -l data
 
       # ---------------- routing ----------------
+      - name: Fetch the script that corrects the driving side
+        if: matrix.part == 'routing'
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
@@ -1373,6 +1397,9 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # (a country whose outline isn't whole in this area's data came out as driving on the left: see side.py)
+          python3 -m venv "$RUNNER_TEMP/side" && "$RUNNER_TEMP/side/bin/pip" install -q numpy shapely
+          "$RUNNER_TEMP/side/bin/python" -I horizon-src/.github/scripts/routes/side.py --tar data/tiles.tar
           # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
           jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
           jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
@@ -1922,6 +1949,12 @@ jobs:
           ls -l data
 
       # ---------------- routing ----------------
+      - name: Fetch the script that corrects the driving side
+        if: matrix.part == 'routing'
+        uses: actions/checkout@v5
+        with:
+          path: horizon-src
+          sparse-checkout: .github/scripts
       - name: Build the routing tiles with Valhalla
         if: matrix.part == 'routing'
         run: |
@@ -1936,6 +1969,9 @@ jobs:
             rm -rf /data/tiles
           '
           sudo chown -R "$USER" data
+          # (a country whose outline isn't whole in this area's data came out as driving on the left: see side.py)
+          python3 -m venv "$RUNNER_TEMP/side" && "$RUNNER_TEMP/side/bin/pip" install -q numpy shapely
+          "$RUNNER_TEMP/side/bin/python" -I horizon-src/.github/scripts/routes/side.py --tar data/tiles.tar
           # the app's engine is older than this builder and won't start with limits it doesn't know (OfflineRouter.kt, LIMITS)
           jq --argjson k '["allow_hard_exclusions","auto","auto_pedestrian","bicycle","bikeshare","bus","centroid","hierarchy_limits","isochrone","max_alternates","max_distance_disable_hierarchy_culling","max_exclude_locations","max_exclude_polygons_length","max_exclude_polygons_vertices","max_linear_cost_edges","max_radius","max_reachability","max_timedep_distance","max_timedep_distance_matrix","min_linear_cost_factor","motor_scooter","motorcycle","multimodal","pedestrian","skadi","status","taxi","trace","transit","truck"]' '.service_limits |= with_entries(select(.key as $x | $k | index($x)))' data/valhalla.json > v.json
           jq -e '.service_limits | length == 30' v.json > /dev/null || { echo "::error::The builder's settings have changed: check them against the app's engine"; exit 1; }
