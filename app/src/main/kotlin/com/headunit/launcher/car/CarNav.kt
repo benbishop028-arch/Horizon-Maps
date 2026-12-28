@@ -344,7 +344,7 @@ class CarNavSession : Session() {
             }
             override fun stops() { closePlaces(); if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.show(); screen.invalidate() }
             override fun addStopSearch() { closePlaces(); if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "stop")); return }; com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSearch.let { it.reset(); it.forStop = true; it.open = true }; screen.invalidate() }
-            override fun voiceSearch() { closePlaces(); if (playCar) { search(); return }; com.headunit.launcher.ui.CarSearch.let { if (!it.open) it.reset(); it.open = true }; screen.invalidate(); voice.toggle() }
+            override fun voiceSearch() { closePlaces(); if (playCar) { screen.screenManager.push(SearchScreen(carContext, holder, mode = "ask", listen = true)); return }; com.headunit.launcher.ui.CarSearch.let { if (!it.open) it.reset(); it.open = true }; screen.invalidate(); voice.toggle() }
             // (the card's search bar: Android Auto's search screen, with the car's keyboard; it starts with what was said, if anything)
             override fun typeSearch() { voice.finish(""); screen.screenManager.push(SearchScreen(carContext, holder, com.headunit.launcher.ui.CarSearch.query.trim(), mode = if (com.headunit.launcher.ui.CarSearch.forStop) "stop" else "ask")) }
             override fun closeSearch() { screen.closeSearch() }
@@ -1561,7 +1561,20 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
     private val keyboard: Boolean = true,
     /** While a route is being driven: "stop" adds what's picked as a stop on the way, "ask" asks on the map (Add as a stop /
      *  Go here instead); otherwise the route to it starts, as with no route. */
-    private val mode: String = "") : Screen(carContext) {
+    private val mode: String = "",
+    /** Opened from the search bar's microphone in the Google Play edition: it listens straight away. */
+    listen: Boolean = false) : Screen(carContext) {
+    private val ears = com.headunit.launcher.ui.CarSearch
+    /** Said rather than typed: the keyboard stays away until you type something. */
+    private var spoken = listen
+    private var heardAt = 0L
+    private var voiceShown = ""
+    // (no microphone allowed: the keyboard and Android Auto's own microphone, after CarVoice's message about allowing it on the phone)
+    private val voice = CarVoice(carContext, onNoMic = { spoken = false; invalidate() }) { text ->
+        query = text; typingNow = false; spoken = true; heardAt = android.os.SystemClock.uptimeMillis()
+        val kind = holder.engine?.typedFor(text)
+        if (kind != null) { asked = text; screenManager.push(NearbyScreen(carContext, holder, kind)) } else if (text.length >= 2) ask(text)
+    }
     private fun go(e: NavEngine?, p: Place) {
         if (e == null) return
         // (the search card this was opened from has done its job)
@@ -1594,6 +1607,12 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
                 android.util.Log.i("CarNav", "search: ${r.size} results for \"$asked\"")
                 shown = r; invalidate()
             } else if (r !== shown) { shown = r; invalidate() }
+            // (what the microphone has made out so far)
+            val v = if (ears.listening) "1" + ears.heard else ears.note
+            if (v != voiceShown) {
+                voiceShown = v; invalidate()
+                if (!ears.listening && v.isNotBlank()) try { androidx.car.app.CarToast.makeText(carContext, v, androidx.car.app.CarToast.LENGTH_LONG).show() } catch (x: Exception) { }
+            }
             // what's in the search box hasn't been searched for (see [ask]): searched now
             if (e != null && query.length >= 3 && query != asked && !typedPending) ask(query)
             if (autoGo) {
@@ -1629,13 +1648,16 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
         invalidate()
     }
 
+    private var listenNow = listen
+
     init {
+        ears.note = ""
         if (initial.length >= 2) ask(initial)
         lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { handler.removeCallbacks(poll); handler.post(poll) }
+            override fun onStart(owner: LifecycleOwner) { handler.removeCallbacks(poll); handler.post(poll); if (listenNow) { listenNow = false; voice.start() } }
             // (a search waiting for typing to pause is kept: it runs, and the list is brought up to date when the screen is back)
-            override fun onStop(owner: LifecycleOwner) { handler.removeCallbacks(poll) }
-            override fun onDestroy(owner: LifecycleOwner) { handler.removeCallbacks(poll); handler.removeCallbacks(typed) }
+            override fun onStop(owner: LifecycleOwner) { handler.removeCallbacks(poll); if (ears.listening) voice.finish("") }
+            override fun onDestroy(owner: LifecycleOwner) { handler.removeCallbacks(poll); handler.removeCallbacks(typed); ears.note = "" }
         })
     }
 
@@ -1665,7 +1687,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             list.addItem(r.build())
         }
         // nothing typed yet: Home, Work, saved and recent places to tap, rather than an empty screen
-        if (query.length < 3 && e != null) {
+        if (query.length < 3 && e != null && !ears.listening) {
             val all = ArrayList<Triple<String, Place, Pair<Int, Int>>>()
             e.places.slot("home")?.let { all += Triple(L.t("Home"), it, R.drawable.ic_car_home to 0xFF4C8DFF.toInt()) }
             e.places.slot("work")?.let { all += Triple(L.t("Work"), it, R.drawable.ic_car_work to 0xFFF29900.toInt()) }
@@ -1684,7 +1706,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             }
         }
         // (not the last search's places under the new words while this one is on its way)
-        if (query.length >= 3 && !waiting) for (p in shown.take((limit - (if (onRoute || kind != null || chainN >= 2) 1 else 0)).coerceIn(1, 12))) {
+        if (query.length >= 3 && !waiting && !ears.listening) for (p in shown.take((limit - (if (onRoute || kind != null || chainN >= 2) 1 else 0)).coerceIn(1, 12))) {
             // the shop's logo (once it's been loaded) or a red pin, the name, and how far it is with the address under it
             val r = Row.Builder().setTitle(p.name).setImage(logoIcon(p) ?: rowIcon(carContext, R.drawable.ic_car_pin, 0xFFEA4335.toInt()))
             val line = listOf(distFrom(e, p), p.sub).filter { it.isNotBlank() }.joinToString(" · ")
@@ -1696,6 +1718,10 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             // searched once typing pauses (as in the app), not on every letter: each search is a request on your TomTom key
             override fun onSearchTextChanged(searchText: String) {
                 android.util.Log.i("CarNav", "search: text \"$searchText\"")
+                // (the box being cleared as the screen is drawn again isn't you typing: what was said stays)
+                if (searchText.isBlank() && spoken && (ears.listening || android.os.SystemClock.uptimeMillis() - heardAt < 2_000L)) return
+                if (ears.listening) voice.finish("")
+                spoken = false
                 query = searchText
                 handler.removeCallbacks(typed); typedPending = false
                 // (a longer pause before searching while you type, and the keyboard kept up when the results arrive: after half a
@@ -1712,12 +1738,16 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
                 if (kind != null) { handler.removeCallbacks(typed); typedPending = false; asked = searchText; screenManager.push(NearbyScreen(carContext, holder, kind)) }
                 else if (searchText.length >= 2) ask(searchText)
             }
-        }).setHeaderAction(Action.BACK).setSearchHint(L.t("Search for a place")).setInitialSearchText(query)
-            .setShowKeyboardByDefault(keyboard && (query.isEmpty() || typingNow))
+        }).setHeaderAction(Action.BACK).setSearchHint(when { ears.listening -> L.t("Listening…"); spoken && query.isNotBlank() -> query; else -> L.t("Search for a place") }).setInitialSearchText(query)
+            .setShowKeyboardByDefault(keyboard && !spoken && !ears.listening && (query.isEmpty() || typingNow))
+            // the microphone, here too (domekrap #699): Android Auto shows one of its own only on some cars
+            .setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_mic, if (ears.listening) 0xFF4C8DFF.toInt() else 0xFFFFFFFF.toInt()))
+                .setOnClickListener { spoken = true; voice.toggle(); invalidate() }.build()).build())
         // still searching: "Searching…" in the list, not Android Auto's own spinner: on some cars going to the spinner and back
         // emptied the search box, so after three letters what had been typed was gone and the search never got further
         // (Dry-Secretary2456)
         if (waiting && query.length >= 3) list.setNoItemsMessage(L.t("Searching…"))
+        if (ears.listening) return b.setItemList(ItemList.Builder().setNoItemsMessage(ears.heard.ifBlank { L.t("Listening…") }).build()).build()
         return b.setItemList(list.build()).build()
     }
 }
