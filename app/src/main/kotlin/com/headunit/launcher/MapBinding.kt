@@ -4710,6 +4710,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // were in one place and the route line in another)
         val (pts, origIdx) = drawn(pts0)
         mirror?.route(pts, alts)
+        fitTurn(pts)
         val s = srcM("dl-route") ?: return
         try { srcM("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
         if (pts.size < 2) { s.featureCollection(empty()); return }
@@ -6232,12 +6233,24 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun cutZoomOk(): Boolean = (try { camState().zoom } catch (e: Throwable) { 16.0 }) >= 13.0
 
     private var turnPath: List<LL> = emptyList()
+    /** The turn arrow as the engine gave it, before it's laid on the drawn route line. */
+    private var turnAsked: List<LL> = emptyList()
+
+    /** Lays the turn arrow on the route line as it's drawn now ([pts]), and sends it to the map if that changed it. */
+    private fun fitTurn(pts: List<LL>) {
+        val path = if (turnAsked.size < 2) emptyList() else MapRouteGeometry.alongLine(pts, turnAsked) ?: MapRouteGeometry.roundCorners(turnAsked).first
+        turnCut = if (path.size >= 2 && turnArrowsShown) path else null
+        if (path == turnPath) return
+        turnPath = path
+        pushTurn()
+    }
 
     /** Puts the remembered turn arrow back (after the map style reloads, e.g. day to night, its layers start empty). */
     private fun pushTurn() {
         val path = turnPath
         try {
             if (path.size < 2) { srcM("dl-turn")?.featureCollection(empty()); srcM("dl-turn-head")?.featureCollection(empty()); return }
+            // the shaft runs right to the end, where the head's flat base sits on it
             srcM("dl-turn")?.feature(line(path))
             val a = path[path.size - 2]; val b = path.last()
             srcM("dl-turn-head")?.feature(Feature.fromGeometry(Point.fromLngLat(b.lon, b.lat)).also { it.addNumberProperty("b", Geo.bearing(a, b)) })
@@ -6245,18 +6258,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     fun setTurnArrow(sharp: List<LL>) {
-        val path = MapRouteGeometry.roundCorners(sharp).first
         main0.post {
-            turnPath = path
-            turnCut = if (path.size >= 2 && turnArrowsShown) path else null
+            turnAsked = sharp
+            // (this lays the arrow on the line too: see fitTurn)
             try { setLine(main) } catch (e: Exception) { }
-            try {
-                if (path.size < 2) { srcM("dl-turn")?.featureCollection(empty()); srcM("dl-turn-head")?.featureCollection(empty()); return@post }
-                // the shaft runs right to the end, where the head's flat base sits on it
-                srcM("dl-turn")?.feature(line(path))
-                val a = path[path.size - 2]; val b = path.last()
-                srcM("dl-turn-head")?.feature(Feature.fromGeometry(Point.fromLngLat(b.lon, b.lat)).also { it.addNumberProperty("b", Geo.bearing(a, b)) })
-            } catch (e: Exception) { }
         }
     }
     private var roadName = ""

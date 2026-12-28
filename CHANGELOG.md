@@ -45,6 +45,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Round car screens on Android Auto (Mini): the turn card, the trip card, the speed and your arrow stay inside the circle, instead of sliding under the car's own controls in the corner. Settings › Android Auto › Round screen turns it on or off by hand (thanks to SanStarko, #763)
 - Android Auto card sizes: with a bigger Card size the arrival time was cut off, and on short screens the trip card covered the turn card. Both now always fit, and Settings › Android Auto › Trip card size sets the arrival time's card on its own (thanks to lucslav, #662)
 - The question about sharing your reports on Android Auto: on a small screen the trip card no longer covers part of it
+- Bits of blue on the route line: the start of the part you've already driven is now fully grey, and the white turn arrows no longer show a sliver of blue on the inside of a bend
 
 ## 1.0.1475 — 27 Dec 2026
 

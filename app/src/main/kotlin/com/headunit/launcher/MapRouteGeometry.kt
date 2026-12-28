@@ -144,6 +144,38 @@ internal object MapRouteGeometry {
         return out to from.toIntArray()
     }
 
+    /** The first half metre of the driven part [done], for its round start; empty until 6 m are driven (your arrow covers it until then). */
+    fun startTip(done: List<LL>): List<LL> {
+        if (done.size < 2) return emptyList()
+        var d = 0.0
+        for (i in 1 until done.size) { d += Geo.dist(done[i - 1], done[i]); if (d >= 6.0) break }
+        if (d < 6.0) return emptyList()
+        val a = done[0]
+        val b = done.firstOrNull { Geo.dist(a, it) > 0.05 } ?: return emptyList()
+        val k = minOf(1.0, 0.5 / Geo.dist(a, b))
+        return listOf(a, LL(a.lat + (b.lat - a.lat) * k, a.lon + (b.lon - a.lon) * k))
+    }
+
+    /**
+     * The stretch of the drawn route [line] that the turn arrow [arrow] covers, so the arrow follows exactly the same bend: drawn from its
+     * own points it took corners a little differently, and the route showed as a sliver of blue on the inside. Null when [line] doesn't
+     * have it all (or passes the same spot twice), and the arrow keeps its own shape.
+     */
+    fun alongLine(line: List<LL>, arrow: List<LL>): List<LL>? {
+        if (arrow.size < 2) return null
+        val a = projectOn(line, arrow.first()) ?: return null
+        val b = projectOn(line, arrow.last()) ?: return null
+        if (b.first < a.first || Geo.dist(a.second, arrow.first()) > 15.0 || Geo.dist(b.second, arrow.last()) > 15.0) return null
+        val out = ArrayList<LL>(b.first - a.first + 2)
+        out += a.second
+        for (i in a.first + 1..b.first) if (Geo.dist(out.last(), line[i]) > 0.05) out += line[i]
+        // (the arrow's head points the way of the last piece: a stub of a few centimetres could point anywhere)
+        while (out.size > 1 && Geo.dist(out.last(), b.second) < 1.0) out.removeAt(out.size - 1)
+        out += b.second
+        fun len(p: List<LL>): Double { var d = 0.0; for (i in 1 until p.size) d += Geo.dist(p[i - 1], p[i]); return d }
+        return out.takeIf { it.size >= 2 && len(it) in len(arrow) * 0.75..len(arrow) * 1.25 }
+    }
+
     /** The driven part of the route [done] (ending at the car) with the lane stretch [shift] in it, as far as the car. */
     fun doneOnShift(done: List<LL>, shift: List<LL>): List<LL> {
         if (shift.size < 3 || done.size < 2) return done
