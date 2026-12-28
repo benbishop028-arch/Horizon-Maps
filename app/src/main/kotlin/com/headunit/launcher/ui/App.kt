@@ -406,6 +406,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 }
                 // (someone already sharing their reports: with Pusula Maps too? Once, over the map, parked, and only when that swap is running)
                 if (setupDone && !settings && !carOn) PartnerAsk(engine, busy = engine.askShare || whatsNewVisible || donateVisible || playInviteVisible)
+                if (setupDone && !carOn) PlannedAsk(engine)
                 if (!setupDone) {
                     SetupScreen(prefs, engine) { settings = false }
                 } else if (!settings && carOn && !phoneMap) {

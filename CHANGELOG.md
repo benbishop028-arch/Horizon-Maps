@@ -4,6 +4,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Schedule a route: when you plan a route from another address, the button now lets you pick a day and time, and you're reminded when it's time to leave, even with the app closed. Or save it without a time. A Demo route button plays it through first
+
+### Fixed
+- The question about sharing your reports on Android Auto: on a small screen the trip card no longer covers part of it
+- Bits of blue on the route line: the start of the part you've already driven is now fully grey, and the white turn arrows no longer show a sliver of blue on the inside of a bend
+
 ## 1.0.1491 — 28 Dec 2026
 
 ### New
@@ -44,8 +51,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Labels on other routes in Android Auto stay off your arrow and the turn card, and are smaller on a tall screen (thanks to Murky-Obligation-379)
 - Round car screens on Android Auto (Mini): the turn card, the trip card, the speed and your arrow stay inside the circle, instead of sliding under the car's own controls in the corner. Settings › Android Auto › Round screen turns it on or off by hand (thanks to SanStarko, #763)
 - Android Auto card sizes: with a bigger Card size the arrival time was cut off, and on short screens the trip card covered the turn card. Both now always fit, and Settings › Android Auto › Trip card size sets the arrival time's card on its own (thanks to lucslav, #662)
-- The question about sharing your reports on Android Auto: on a small screen the trip card no longer covers part of it
-- Bits of blue on the route line: the start of the part you've already driven is now fully grey, and the white turn arrows no longer show a sliver of blue on the inside of a bend
 
 ## 1.0.1475 — 27 Dec 2026
 

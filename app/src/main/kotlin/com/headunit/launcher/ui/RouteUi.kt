@@ -723,6 +723,65 @@ fun ArriveByDialog(engine: NavEngine, onClose: () -> Unit) {
     }
 }
 
+/** "Schedule route", on a route planned from somewhere else: when to set off, or saved without a time. */
+@Composable
+fun ScheduleDialog(engine: NavEngine, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) { ScheduleCard(engine, onClose) }
+}
+
+@Composable
+internal fun ScheduleCard(engine: NavEngine, onClose: () -> Unit) {
+    val c = LocalVw.current
+    var ms by remember {
+        mutableStateOf(if (engine.departAtMs > System.currentTimeMillis()) engine.departAtMs else java.util.Calendar.getInstance().apply {
+            // the next quarter of an hour that's at least half an hour off
+            add(java.util.Calendar.MINUTE, 44)
+            set(java.util.Calendar.MINUTE, (get(java.util.Calendar.MINUTE) / 15) * 15)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis)
+    }
+    val f = com.headunit.launcher.Clock.format("EEE ")
+    // (never into the past)
+    fun move(by: Long) { if (ms + by > System.currentTimeMillis()) ms += by }
+    fun day(by: Int) { val t = java.util.Calendar.getInstance().apply { timeInMillis = ms; add(java.util.Calendar.DAY_OF_YEAR, by) }.timeInMillis; if (t > System.currentTimeMillis()) ms = t }
+    val cx = androidx.compose.ui.platform.LocalContext.current
+    val told = remember { com.headunit.launcher.PlannedReminder.allowed(cx) }
+    Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LookDialogTitle(L.t("Schedule route"), Icons.Rounded.Schedule, sub = engine.dest?.name)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Pill("−15", false, { move(-15 * 60_000L) })
+            Text(f.format(java.util.Date(ms)), color = c.text, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Pill("+15", false, { move(15 * 60_000L) })
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("−1 h", false, { move(-3_600_000L) })
+            Pill("+1 h", false, { move(3_600_000L) })
+            Pill(L.t("−1 day"), false, { day(-1) })
+            Pill(L.t("+1 day"), false, { day(1) })
+        }
+        Text(L.t(if (told) "Horizon Nav reminds you when it's time to set off, even when it's closed. The reminder can come a few minutes early or late."
+            else "Notifications are switched off for Horizon Nav, so it can only remind you while it's open."), color = if (told) c.sub else Warn, fontSize = 13.sp)
+        LookDialogButtons(L.t("Schedule"), { if (ms > System.currentTimeMillis()) { onClose(); engine.schedulePlanned(ms) } },
+            others = listOf(L.t("Save without a time") to { onClose(); engine.savePlan() }, L.t("Cancel") to onClose))
+    }
+}
+
+/** Time to leave on a scheduled trip, with the app open: go now, or later (its card stays). Not over a route you're on. */
+@Composable
+fun PlannedAsk(engine: NavEngine) {
+    val p = engine.planned
+    if (!engine.plannedAsk || p == null || engine.route != null) return
+    Dialog(onDismissRequest = { engine.plannedAsk = false }) { PlannedAskCard(engine, p) }
+}
+
+@Composable
+internal fun PlannedAskCard(engine: NavEngine, p: NavEngine.PlannedTrip) {
+    Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(Look.PanelShape).background(LocalVw.current.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LookDialogTitle(L.t("Time to leave for {0}", p.dest.name), Icons.Rounded.Schedule, sub = com.headunit.launcher.PlannedReminder.time(p.leaveBy) + (if (p.from.isNotBlank()) " · " + L.t("From {0}", p.from) else ""))
+        LookDialogButtons(L.t("Start navigation"), { engine.startPlanned() }, others = listOf(L.t("Later") to { engine.plannedAsk = false }))
+    }
+}
+
 /** On the map while idle: the planned trip with its leave time, to start it or cancel it. */
 @Composable
 fun PlannedCard(engine: NavEngine) {
@@ -739,8 +798,9 @@ fun PlannedCard(engine: NavEngine) {
     ) {
         val fg = if (mins <= 10) Color.White else c.text
         Column(Modifier.weight(1f)) {
-            Text(if (mins <= 0) L.t("Time to leave for {0}", p.dest.name) else L.t("Leave by {0} for {1}", f.format(java.util.Date(p.leaveBy)), p.dest.name), color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("Arrive by {0}", f.format(java.util.Date(p.arriveBy))) + (if (mins in 1..120) L.t(" · in {0} min", mins) else ""), color = if (mins <= 10) Color.White.copy(alpha = 0.85f) else c.sub, fontSize = 13.sp)
+            Text(if (mins <= 0) L.t("Time to leave for {0}", p.dest.name) else L.t(if (p.scheduled) "Leave at {0} for {1}" else "Leave by {0} for {1}", if (p.scheduled) com.headunit.launcher.PlannedReminder.time(p.leaveBy) else f.format(java.util.Date(p.leaveBy)), p.dest.name), color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = (if (!p.scheduled) L.t("Arrive by {0}", f.format(java.util.Date(p.arriveBy))) else if (p.from.isNotBlank()) L.t("From {0}", p.from) else "") + (if (mins in 1..120) L.t(" · in {0} min", mins) else "")
+            if (sub.isNotBlank()) Text(sub.removePrefix(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (mins <= 10) Color.White.copy(alpha = 0.85f) else c.sub, fontSize = 13.sp)
         }
         Text(L.t("Go"), color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp))
         Icon(Icons.Rounded.Close, L.t("Cancel"), tint = fg, modifier = Modifier.size(24.dp).clickable { engine.cancelPlanned() })

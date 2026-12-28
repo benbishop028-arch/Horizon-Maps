@@ -210,6 +210,10 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (!engine.stopMode && engine.tripMode == "drive") engine.beginNavigation()
     }
     if (arriveBy) ArriveByDialog(engine) { arriveBy = false }
+    // planned from somewhere else: there's nothing to start here, so the button schedules or saves it
+    val elsewhere = engine.startFrom != null
+    var scheduling by remember { mutableStateOf(false) }
+    if (scheduling) ScheduleDialog(engine) { scheduling = false }
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     // a phone held sideways: too short for the panel across the bottom (it covered nearly all the map, GitHub), so it becomes a
     // column down the left with the route fitted beside it. (Head units are wider than 1000, so they keep the usual layout.)
@@ -300,6 +304,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                 openPart = if (openPart == "leave") "" else "leave"
             }
             if (!fromLine) PanelChip(Icons.Rounded.MyLocation, L.t("Start from") + " · " + (engine.startFrom?.name ?: L.t("Your location")), engine.startFrom != null) { picking = true }
+            if (elsewhere && driving) PanelChip(Icons.Rounded.PlayArrow, L.t("Demo route"), false) { engine.demoRoute() }
             // (not while the car screen is there already: the trip is started on it straight away)
             if (onPhone && driving && !com.headunit.launcher.RouteSync.carOn) PanelChip(Icons.Rounded.DirectionsCar, L.t("Save for Android Auto"), false) { engine.saveForCar() }
             // (Horizon: the button beside Start does this, so the chip is only there to name the stops you have)
@@ -371,7 +376,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     // the ⋯ button's choices, each with its name (they were five pictures with no words, and Fly over route and Demo had a row of
     // their own): favourite, set as Home or Work, save the route, send it to the car, fly over it, demo drive
     val flyOn = driving && engine.prefs.b(PreferenceKeys.FLYOVER, true)
-    val demoOn = driving && engine.prefs.b(PreferenceKeys.DEMO, false)
+    val demoOn = driving && !elsewhere && engine.prefs.b(PreferenceKeys.DEMO, false)
     val morePart: @Composable () -> Unit = {
         val d = engine.dest
         if (d != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -463,14 +468,14 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             m.height(if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp))
                 // (by day the part still to fill is a darker blue: a pale one left the white writing unreadable)
                 .background(if (c.dock && (hold || !autoStart || browsing)) c.accent else if (c.dock && !c.dark) androidx.compose.ui.graphics.lerp(c.accent, Color.Black, 0.38f) else c.accent.copy(alpha = 0.30f))
-                .clickable { engine.beginNavigation() },
+                .clickable { if (elsewhere) scheduling = true else engine.beginNavigation() },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress.value).background(c.accent))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // always on one line (in Dutch it wrapped and was cut off, smikkelvriend): a long wording shortens with "…"
-                Text(L.t(if (engine.demoNext) "Start demo drive" else "Start navigation"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold && engine.startFrom == null && !picking) L.t("Planned for later") else if (autoStart && !hold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                Text(L.t(if (elsewhere) "Schedule route" else if (engine.demoNext) "Start demo drive" else "Start navigation"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                Text(if (elsewhere) L.t("Pick a time or save it") else if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold && engine.startFrom == null && !picking) L.t("Planned for later") else if (autoStart && !hold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
             }
         }
     }

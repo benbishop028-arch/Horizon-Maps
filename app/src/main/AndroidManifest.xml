@@ -137,6 +137,10 @@
             android:name=".NavService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- the reminder of a trip made with "Schedule route" -->
+        <receiver
+            android:name=".PlannedReceiver"
+            android:exported="false" />
             <!-- Android Auto: the car connects to this when the phone is plugged in -->
         <service
             android:name=".car.CarNavService"
