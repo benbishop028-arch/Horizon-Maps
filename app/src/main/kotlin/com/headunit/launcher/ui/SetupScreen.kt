@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Groups
@@ -451,7 +452,16 @@ private fun PermissionStep(prefs: Prefs, engine: NavEngine) {
         SetupSwitch(L.t("Share my reports"), L.t("Your reports also show on other drivers' maps. Sends the type, place and direction only"), Icons.Rounded.Campaign,
             prefs.s(PreferenceKeys.SHARED_SEND, "") == "yes", it) { engine.setShareReports(it) }
     }, {
-        SetupSwitch(L.t("Show reports from other drivers"), L.t("Police, crashes, hazards and more, reported by other Horizon drivers near you and along your route"), Icons.Rounded.Groups,
+        SetupSwitch(L.t("Show reports from other drivers"), showReportsText(prefs), Icons.Rounded.Groups,
             prefs.b(PreferenceKeys.SHARED_SHOW, true), it) { prefs.put(PreferenceKeys.SHARED_SHOW, it) }
     })
+    val sync = com.headunit.launcher.SharedReportSync
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sync.askPartner(prefs) } }
+    if (sync.partnerSends(prefs) && prefs.s(PreferenceKeys.SHARED_SEND, "") == "yes") {
+        SetupSwitch(L.t("Share with Pusula Maps too"), L.t("Drivers using Pusula Maps, another navigation app, see your reports as well"), Icons.Rounded.Share,
+            prefs.s(PreferenceKeys.SHARED_PARTNER, "") == "yes", Modifier) { engine.setShareReports(true, it) }
+        // (left off here is an answer too, so it isn't asked again on the map)
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose {
+            if (prefs.s(PreferenceKeys.SHARED_SEND, "") == "yes" && prefs.s(PreferenceKeys.SHARED_PARTNER, "").isBlank()) prefs.put(PreferenceKeys.SHARED_PARTNER, "no") } }
+    }
 }

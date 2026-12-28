@@ -522,6 +522,10 @@ internal object PreferenceKeys {
     const val SHARED_OFF = "sharedoff"
     const val SHARED_INSTALL = "sharedinstall"
     const val SHARED_RULES = "sharedrules"
+    /** Your reports go to Pusula Maps' drivers as well ("yes"/"no"; unset: not asked yet), and which halves of the swap the server
+     *  said are on ("get,send"). */
+    const val SHARED_PARTNER = "sharedpartner"
+    const val SHARED_PARTNER_ON = "sharedpartneron"
     /** The server's IDs of the reports you shared, so removing one removes it for everyone (SharedReportLogic.noteSent). */
     const val SHARED_SENT = "sharedsent"
     const val RESUME = "resume"

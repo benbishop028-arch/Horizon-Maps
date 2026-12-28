@@ -245,6 +245,13 @@ object SharedReportLogic {
 
     // ------------------------------------------------------------------ sending yours
 
+    /** Which halves of the swap with another app are on, as kept in the settings. */
+    fun partnerText(get: Boolean, send: Boolean): String = listOfNotNull(if (get) "get" else null, if (send) "send" else null).joinToString(",")
+
+    /** Whether to ask "Share your reports with Pusula Maps too?" now: once, of someone who already shares, and never while driving. */
+    fun askPartner(sends: Boolean, sharing: String, partner: String, onRoute: Boolean, speed: Double): Boolean =
+        sends && sharing == "yes" && partner.isBlank() && !onRoute && speed < 1.0
+
     /** One of your reports on its way to the server; [t]: when you made it (ms). */
     class Waiting(val kind: String, val pos: LL, val heading: Double, val accuracy: Double, val t: Long) { val key get() = "$kind,$t" }
 

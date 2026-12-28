@@ -275,6 +275,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 **Reports from other drivers**
 - **Show reports from other drivers**: police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads reported by other Horizon drivers show on the map, and pop up with Still there and Gone buttons as you come up to one.
 - **Share my reports**: asked the first time you report something. On, your reports go to other drivers (type, position and direction, with a random ID; never your name, route or speed).
+- **Share with Pusula Maps too**: your reports also go to drivers of Pusula Maps, another navigation app. Only shown once Horizon and Pusula Maps are swapping reports; off until you say yes.
 - **Police reports** and **Mobile speed camera reports**: hide these types. In some countries where warnings about them aren't allowed they're always hidden.
 - **New random ID**: so your next reports can't be linked to your old ones.
 

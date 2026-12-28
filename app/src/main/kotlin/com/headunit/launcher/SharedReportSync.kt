@@ -158,6 +158,7 @@ object SharedReportSync {
                 val arr = o.optJSONArray("reports") ?: JSONArray()
                 for (i in 0 until arr.length()) parse(arr.optJSONObject(i))?.let { fresh += it }
                 o.optJSONObject("rules")?.let { readRules(prefs, it) }
+                o.optJSONObject("partner")?.let { readPartner(prefs, it) }
                 // (what the server actually looked in: the box moved to its grid)
                 val bb = o.optJSONArray("bbox")
                 done += if (bb != null && bb.length() == 4) DoubleArray(4) { bb.optDouble(it) } else b
@@ -170,6 +171,23 @@ object SharedReportSync {
         } catch (e: Exception) {
             failed(e.javaClass.simpleName); return false
         } finally { fetching.set(false) }
+    }
+
+    // ------------------------------------------------------------------ the swap with Pusula Maps (server/partners.js)
+
+    private fun readPartner(prefs: Prefs, o: JSONObject) {
+        val t = SharedReportLogic.partnerText(o.optBoolean("get"), o.optBoolean("send"))
+        if (t != prefs.s(PreferenceKeys.SHARED_PARTNER_ON, "")) prefs.put(PreferenceKeys.SHARED_PARTNER_ON, t)
+    }
+
+    /** Whether the server shows Pusula Maps' reports, and whether it sends ours there; nothing is said about it in the app before. */
+    fun partnerGets(prefs: Prefs) = available && "get" in prefs.s(PreferenceKeys.SHARED_PARTNER_ON, "").split(',')
+    fun partnerSends(prefs: Prefs) = available && "send" in prefs.s(PreferenceKeys.SHARED_PARTNER_ON, "").split(',')
+
+    /** For the first-time setup, before any report has been fetched. Sends nothing about you. Background thread only. */
+    fun askPartner(prefs: Prefs) {
+        if (!available) return
+        try { val a = call("GET", "/partner", null, false); if (a.code == 200) readPartner(prefs, JSONObject(a.text)) } catch (e: Exception) { /* asked again with the reports */ }
     }
 
     private fun readRules(prefs: Prefs, o: JSONObject) {
@@ -229,6 +247,8 @@ object SharedReportSync {
         val body = JSONObject().put("type", SharedReportLogic.typeOf(w.kind)).put("lat", w.pos.lat).put("lon", w.pos.lon)
         if (w.heading >= 0) body.put("heading", Math.round(w.heading).toInt())
         if (w.accuracy > 0) body.put("accuracy", Math.round(w.accuracy).toInt())
+        // (only when you said yes to that, and only while there is such a swap)
+        if (prefs.s(PreferenceKeys.SHARED_PARTNER, "") == "yes" && partnerSends(prefs)) body.put("partners", true)
         val a = withSession(prefs, "POST", "/reports", body)
         if (a == null) 0
         else if (a.code !in 200..299) { lastProblem = "send: HTTP ${a.code}"; a.code }

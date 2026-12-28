@@ -9,6 +9,7 @@
 // GET  /reports?bbox=w,s,e,n       shared road reports in a box (header X-Report-Session). Shared on a grid, like incidents.
 // POST /reports                    a new report: { type, lat, lon, heading?, accuracy? }.
 // POST /reports/<id>/vote          { vote: "still_there" | "no_longer_there" }.
+// GET  /partner                    whether reports are swapped with another app yet: { get, send } (for the app's first-time setup).
 // GET  /partner/reports            our own drivers' reports for another app's server, with its key (off until set up; see partners.js).
 // /trips, /t/<id>                 live trip sharing: see trips.js.
 // GET  /weather?lat=..&lon=..      the weather, for the Google Play version: see weather.js.
@@ -39,6 +40,7 @@ export default {
     try {
       if (url.pathname === "/session" && req.method === "POST") return await session(req, env);
       if (url.pathname.startsWith("/tomtom/")) return await tomtom(req, env, url, ctx);
+      if (url.pathname === "/partner") return json(P.partnerState(env));
       if (url.pathname === "/partner/reports") return await partnerReports(req, env, ctx);
       if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) return await reports(req, env, url, ctx);
       if (url.pathname === "/trips" || url.pathname.startsWith("/trips/") || url.pathname.startsWith("/t/"))
@@ -395,7 +397,7 @@ async function reports(req, env, url, ctx) {
       if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(key, keep)); else await caches.default.put(key, keep);
     }
     // (the country's rules apply to what's sent, never to what's kept, so one cached answer serves everyone)
-    return json({ reports: list.filter(r => !off.includes(r.type) && r.expires > now), bbox: box, at: now, rules, ttl: REPORTS_TTL });
+    return json({ reports: list.filter(r => !off.includes(r.type) && r.expires > now), bbox: box, at: now, rules, partner: P.partnerState(env), ttl: REPORTS_TTL });
   }
   if (url.pathname === "/reports" && req.method === "POST") {
     const body = await req.json().catch(() => null);

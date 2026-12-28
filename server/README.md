@@ -87,6 +87,8 @@ off until set up**, and each can be switched off alone.
 - **Sending:** `GET /partner/reports` lists our own drivers' live reports, only those sent with `"partners": true` (the driver
   agreed), never another app's. Needs the secret `PUSULA_SEND_KEY` (24 characters or more) and `PARTNER_SEND` set to "on". Don't
   switch it on before the app asks drivers for it and the privacy policy says so.
+- The app is told which halves are on (`partner` in every `GET /reports` answer, and `GET /partner`), and only then shows its
+  wording about the other app: "Share with Pusula Maps too" once sending is on. Drivers already sharing are asked once.
 - `/health` shows whether each half is on and how the last read went.
 
 Both lists have the same shape. Times are UTC seconds; a report missing from the list is gone:

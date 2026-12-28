@@ -228,6 +228,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Reports still active", "How many reports are still showing", "Your reports", 7),
     SettingRef("Show reports from other drivers", "Police, crashes, hazards and more, reported by other Horizon drivers near you and along your route", "Reports from other drivers", 7),
     SettingRef("Share my reports", "Your reports also show on other drivers' maps. Sends the type, place and direction only", "Reports from other drivers", 7),
+    SettingRef("Share with Pusula Maps too", "Drivers using Pusula Maps, another navigation app, see your reports as well", "Reports from other drivers", 7),
     SettingRef("Police reports", "Off: other drivers' police reports aren't shown or spoken", "Reports from other drivers", 7),
     SettingRef("Mobile speed camera reports", "Off: other drivers' mobile camera reports aren't shown or spoken", "Reports from other drivers", 7),
     SettingRef("New random ID", "The server can't link your next reports to earlier ones", "Reports from other drivers", 7),

@@ -176,6 +176,12 @@ async function same(a, b) {
   return d === 0;
 }
 
+/** Which halves are on, for the app: its wording about the other app only shows once that's true. */
+export function partnerState(env) {
+  const all = Object.values(PARTNERS);
+  return { get: all.some(p => !!(p.url(env) && p.key(env))), send: env.PARTNER_SEND === "on" && all.some(p => String(p.sendKey(env) || "").length >= 24) };
+}
+
 /** The partner whose key this request carries, or null (always, while sending is switched off). */
 export async function partnerFor(env, req) {
   if (env.PARTNER_SEND !== "on") return null;

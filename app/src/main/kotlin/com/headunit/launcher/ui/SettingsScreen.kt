@@ -206,6 +206,8 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
     val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
     val matches = remember(query) {
         if (words.isEmpty()) emptyList() else settingsIndex.filter { r ->
+            // (only once the server really swaps reports with that app)
+            if (r.title == "Share with Pusula Maps too" && !com.headunit.launcher.SharedReportSync.partnerSends(prefs)) return@filter false
             // (English and the chosen language both match, so "Sprache" and "language" find the same setting)
             val hay = (r.title + " " + L.t(r.title) + " " + r.sub + " " + r.group + " " + L.t(r.group) + " " + sections[r.section].title).lowercase()
             words.all { hay.contains(it) }

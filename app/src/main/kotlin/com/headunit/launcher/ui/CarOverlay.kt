@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -304,12 +305,17 @@ interface CarActions {
  * buttons are drawn, so the search bar, chips, route cards and Start work by touch as in the app.
  */
 object CarTaps {
+    const val ASK_CARD = "askcard"
     private val regions = java.util.LinkedHashMap<String, Pair<androidx.compose.ui.geometry.Rect, () -> Unit>>()
     fun set(id: String, r: androidx.compose.ui.geometry.Rect, a: () -> Unit) { synchronized(regions) { regions.remove(id); regions[id] = r to a } }
     fun remove(id: String) { synchronized(regions) { regions.remove(id) } }
     /** Runs what's under (x, y); true when something was there. */
     fun hit(x: Float, y: Float): Boolean {
-        val a = synchronized(regions) { regions.values.toList().asReversed().firstOrNull { it.first.contains(androidx.compose.ui.geometry.Offset(x, y)) }?.second } ?: return false
+        val at = androidx.compose.ui.geometry.Offset(x, y)
+        // (the sharing question lies over the other cards, which may have been placed after it: its answers first, then its card, which
+        // keeps a tap on its words from pressing End underneath)
+        val a = synchronized(regions) { regions.entries.toList().asReversed().filter { it.value.first.contains(at) }
+            .let { all -> (all.firstOrNull { it.key.startsWith("ask-") } ?: all.firstOrNull { it.key == ASK_CARD } ?: all.firstOrNull())?.value?.second } } ?: return false
         a(); return true
     }
 }
@@ -892,7 +898,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
 
         // the first report made on Android Auto: may it be shared with other drivers? (asked once, over the map)
         if (engine.askShare && !searching && !settingsOpen) ShareReportsCard(engine, car = true,
-            Modifier.align(Alignment.Center).pads(start = left, top = top, end = farIns + 8.dp, bottom = bottom))
+            Modifier.align(Alignment.Center).pads(start = left, top = top, end = farIns + 8.dp, bottom = bottom).zIndex(6f))
 
         // the search card: over the map from the left edge to Android Auto's zoom buttons (its other buttons give way to one
         // Close button while it's open, see MapScreen)

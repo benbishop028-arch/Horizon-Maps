@@ -30,6 +30,7 @@ test("create, look up through the shared box, vote, and country rules", async ()
   const got = await (await call("/reports?bbox=-1.45,50.85,-1.35,50.95", { headers: { "x-report-session": sb } })).json();
   assert.equal(got.reports.length, 1);
   assert.deepEqual(got.rules, { CH: ["police"] });
+  assert.deepEqual(got.partner, { get: false, send: false });
   // a phone a little way off in the same grid square gets the same shared answer
   const keys = store.size;
   await call("/reports?bbox=-1.44,50.86,-1.34,50.96", { headers: { "x-report-session": sb } });
@@ -51,11 +52,13 @@ test("the other app's server gets our list only with its key, and only once swit
   await post("/reports", { type: "accident", lat: 51.5, lon: -0.1, partners: true }, { "x-report-session": s });
   await post("/reports", { type: "hazard", lat: 51.6, lon: -0.1 }, { "x-report-session": s });
   env.PUSULA_SEND_KEY = key; env.PARTNER_SEND = "on";
+  assert.deepEqual(await (await call("/partner")).json(), { get: false, send: true });
   assert.equal((await call("/partner/reports")).status, 404);
   const r = await call("/partner/reports", auth);
   assert.equal(r.status, 200);
   assert.deepEqual((await r.json()).reports.map(x => x.type), ["accident"]);
   delete env.PUSULA_SEND_KEY; env.PARTNER_SEND = "off";
+  assert.deepEqual(await (await call("/partner")).json(), { get: false, send: false });
   // (a kept answer is no way round the switch)
   assert.equal((await call("/partner/reports", auth)).status, 404);
 });

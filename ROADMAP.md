@@ -144,3 +144,12 @@ fetches as needed, and routes from a small server of our own running the same en
 - Clock row in Android Auto's settings; Search tile on the Android Auto Report screen.
 - Speed position: bottom, middle or top (Nubber99).
 - Electric cars: petrol Fuel button hidden unless wanted; trip card fits in portrait; metric units in settings (vastila).
+
+## Swapping road reports with Pusula Maps
+
+Built on the server (`server/partners.js`) and in the app, both switched off; the app says nothing about it until the server is on.
+
+- Waiting for: Pusula Maps' address, key, report types and format (then match them in `PARTNERS`).
+- Before sending is switched on: privacy policy and Play Data safety updated, the app version that asks drivers published, and a
+  written yes from Pusula Maps' developer to the ground rules (own drivers only, nothing about who, deleted when they run out).
+- On the day: add the "What's new" line about it.

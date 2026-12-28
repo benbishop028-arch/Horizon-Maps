@@ -153,4 +153,12 @@ class SharedReportLogicTest {
         org.junit.Assert.assertEquals("", SharedReportLogic.sentId(t, "hazard,40"))
         org.junit.Assert.assertEquals(30, t.split(';').size)
     }
+
+    @Test fun thePartnerQuestionIsAskedOnceAndNeverWhileDriving() {
+        fun ask(sends: Boolean = true, sharing: String = "yes", partner: String = "", route: Boolean = false, speed: Double = 0.0) = SharedReportLogic.askPartner(sends, sharing, partner, route, speed)
+        assertTrue(ask())
+        assertFalse(ask(sends = false)); assertFalse(ask(sharing = "")); assertFalse(ask(sharing = "no"))
+        assertFalse(ask(partner = "yes")); assertFalse(ask(partner = "no")); assertFalse(ask(route = true)); assertFalse(ask(speed = 3.0))
+        assertEquals("", SharedReportLogic.partnerText(false, false)); assertEquals("send", SharedReportLogic.partnerText(false, true)); assertEquals("get,send", SharedReportLogic.partnerText(true, true))
+    }
 }
