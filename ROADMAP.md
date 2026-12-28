@@ -156,3 +156,4 @@ Built on the server (`server/partners.js`) and in the app, both switched off; th
 - Before sending is switched on: privacy policy and Play Data safety updated, the app version that asks drivers published, and a
   written yes from Pusula Maps' developer to the ground rules (own drivers only, nothing about who, deleted when they run out).
 - On the day: add the "What's new" line about it.
+- Agreed on both sides (28 December 2026): share the reports, and a tap on one says which app it came from. Horizon's part of that is done.

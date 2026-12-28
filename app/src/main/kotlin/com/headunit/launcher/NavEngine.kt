@@ -7376,7 +7376,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
         val min = ((sec - r.created) / 60L).toInt().coerceAtLeast(0)
         val ago = when { min < 1 -> L.t("just now"); min < 60 -> L.t("{0} min ago", min); else -> L.t("{0} h ago", min / 60) }
-        val from = when (r.source) { "user" -> L.t("From another driver · {0}", ago); "pusula" -> L.t("From Pusula Maps · {0}", ago); else -> ago }
+        val from = when (r.source) { "user" -> L.t("From Horizon · {0}", ago); "pusula" -> L.t("From Pusula Maps · {0}", ago); else -> ago }
         // (shown 9 s rather than 5, to leave time for the buttons; a report you've already voted on gets none)
         raiseAlert(if (kind == "mobilecam") "camera" else if (kind == "traffic") "jam" else "report", text, 9000, force = true,
             voteId = if (r.id in sharedVoted) "" else r.id, sub = from)

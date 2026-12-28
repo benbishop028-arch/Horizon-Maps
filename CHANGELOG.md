@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from
+
 ## 1.0.1497 — 28 Dec 2026
 
 ### New

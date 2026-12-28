@@ -53,7 +53,7 @@ val KEEP_LEFT = setOf("GB", "IE", "IM", "GG", "JE", "MT", "CY", "AU", "NZ", "JP"
 class AlertInfo(val kind: String, val text: String, val ms: Long = 5000,
     /** Another driver's report: its id, for the Still there / Gone buttons on the pop-up ("" for every other pop-up). */
     val voteId: String = "",
-    /** A small line under the text ("From another driver · 12 min ago"), or "". */
+    /** A small line under the text ("From Horizon · 12 min ago"), or "". */
     val sub: String = "",
     /** The letters on its sign: "TX" when you cross into Texas, "" for a flag. */
     val code: String = "")

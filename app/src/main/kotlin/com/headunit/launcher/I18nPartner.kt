@@ -5,7 +5,11 @@ internal object I18nPartner {
     private val KEYS = listOf(
         "Share your reports with Pusula Maps too?", "Horizon now swaps road reports with Pusula Maps, another navigation app. Its drivers would see your reports, and theirs show on your map.", "Your report would show on other Horizon drivers' maps. Horizon also swaps reports with Pusula Maps, another navigation app: choose who sees yours.", "Pusula Maps never gets the random number.", "Horizon and Pusula Maps", "Horizon drivers only", "Share with Pusula Maps too", "Drivers using Pusula Maps, another navigation app, see your reports as well", "Police, crashes, hazards and more, reported near you and along your route by drivers using Horizon and Pusula Maps", "From Pusula Maps · {0}")
 
-    fun rows(code: String): List<Pair<String, String>> = WORDS[code]?.let { KEYS.zip(it) }.orEmpty()
+    fun rows(code: String): List<Pair<String, String>> = WORDS[code]?.let { KEYS.zip(it) + (FROM_US to fromUs(code, it.last())) }.orEmpty()
+
+    /** Our own drivers' reports, worded just as the partner's are. */
+    private const val FROM_US = "From Horizon · {0}"
+    private fun fromUs(code: String, theirs: String): String = if (code == "fr" || code == "ca") "D'Horizon · {0}" else theirs.replace("Pusula Maps", "Horizon")
 
     private val WORDS = mapOf(
         "nl" to listOf("Je meldingen ook met Pusula Maps delen?", "Horizon wisselt nu wegmeldingen uit met Pusula Maps, een andere navigatie-app. Bestuurders daar zien dan jouw meldingen, en die van hen verschijnen op jouw kaart.", "Je melding verschijnt op de kaarten van andere Horizon-bestuurders. Horizon wisselt ook meldingen uit met Pusula Maps, een andere navigatie-app: kies wie die van jou ziet.", "Pusula Maps krijgt het willekeurige nummer nooit.", "Horizon en Pusula Maps", "Alleen Horizon-bestuurders", "Ook met Pusula Maps delen", "Bestuurders met Pusula Maps, een andere navigatie-app, zien je meldingen ook", "Politie, ongelukken, gevaren en meer, bij jou in de buurt en langs je route gemeld door bestuurders met Horizon en Pusula Maps", "Van Pusula Maps · {0}"),
