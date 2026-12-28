@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1491 — 28 Dec 2026
+
 ### New
 - Search for a kind of place: type or say "gym", "pharmacy", "grocery", "cash machine near me" or "Walmart near me" and press Search to see the nearest ones as numbered pins on the map, with the list beside them. Tap a pin to pick it, and again to go. Works in every language the app has, along your route, and on Android Auto (thanks to plankmax0, #748)
 - Town under the road name is back: it shows which town or district you're driving through, on a second line under the road name. It needs no key now. Switch on "Town or district after the road name" in Settings › Layout & buttons
