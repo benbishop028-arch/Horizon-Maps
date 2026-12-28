@@ -19,6 +19,7 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 11. **Radarbot integration** for speed cameras on the route. Radarbot doesn't offer a public way in, so this may not be possible. The app's own camera data is used instead.
 12. **Map options on Android Auto.** Layers such as traffic and satellite, and reports. Android Auto only allows a few buttons of its own, so this needs a different approach there.
 13. **Android Auto voice search.** Pressing Android Auto's own mic and asking for a place says "Sorry, I didn't understand". "Navigate to …" with the app named may already work. Needs testing.
+14. **Motorcycle option.** Asked on Reddit (December 2026) and said to be on the list. First check how good the motorcycle routes are, with and without an API key, and what riders want most: twistier roads, avoiding motorways, or something else.
 
 ### Ideas from JMonkeyy64 (Reddit, 28 December 2026)
 
