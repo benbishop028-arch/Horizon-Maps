@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 - Android Auto split screen: the speedometer no longer slides under the app beside the map once the buttons fade, and it stays put when a new speed limit is coming up (thanks to JMonkeyy64)
+- Electric cars: battery at arrival only shows once your car shares its battery level or you've set it on the route screen. Before that it was a guess that started from 80% (thanks to JMonkeyy64)
 
 ## 1.0.1510 — 28 Dec 2026
 

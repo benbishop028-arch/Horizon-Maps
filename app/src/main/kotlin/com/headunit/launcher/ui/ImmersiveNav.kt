@@ -1817,7 +1817,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 if ((narrow || rowPx > 0) && (!slim || engine.prefs.b(PreferenceKeys.SHEET_NEXT_STOP, false))) NextStopLine(engine, barMod.padding(start = if (narrow) 12.dp else 14.dp, end = if (narrow) 12.dp else 14.dp, top = 6.dp))
                 // electric: roughly how much battery you'll arrive with (amber under 20%, red under 10%)
                 val evPct = engine.evArrivalPct()
-                val evStat = evPct != null && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
+                val evStat = evPct != null && engine.evLevelKnown && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
                     ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = slim, readable = slim)

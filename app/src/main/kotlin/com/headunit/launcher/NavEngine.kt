@@ -8808,7 +8808,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (simMode == 0) TripShare.stop(prefs, true)
             // an electric car: the battery you're likely to have now becomes the starting level for the next trip, instead of the one
             // typed in before this one (not when the car itself reports it, nor in a simulation; Dixet, #675)
-            if (simMode == 0 && CarData.soc == null && navStartMs > 0 && tripDist - navStartDist > 1000.0) try {
+            if (simMode == 0 && CarData.soc == null && evLevelKnown && navStartMs > 0 && tripDist - navStartDist > 1000.0) try {
                 evArrivalPct()?.let { prefs.put(PreferenceKeys.EV_CHARGE_PCT, it.coerceIn(5, 100)) }
             } catch (e: Exception) { }
             // (why it counted as arrived, for the problem report: distances only, never places; carlb051, #360)
@@ -9488,7 +9488,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     internal fun evKwhPerKm(): Double = prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.takeIf { it in 1.0..8.0 }?.let { 1.0 / (it * 1.609344) } ?: 0.18
     /** Roughly how much battery (%) you'll arrive with: the charge you set before the trip, less what's been driven and what's left. */
     /** The battery estimate for the trip card, or null when it's switched off (Settings > Fuel). */
-    fun evCardPct(): Int? = if (prefs.b(PreferenceKeys.EV_PCT_CARD, true)) evArrivalPct() else null
+    fun evCardPct(): Int? = if (evLevelKnown && prefs.b(PreferenceKeys.EV_PCT_CARD, true)) evArrivalPct() else null
     fun evArrivalPct(): Int? {
         if (!isEv) return null
         val e = eta ?: return null
@@ -9576,6 +9576,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** The battery level now: the car's own (Android Auto) when it gives one, otherwise the one set on the route options. */
     fun evNowPct(): Int = CarData.soc ?: prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80)
+    /** Whether that level is a real one: until the car gives it or it has been set, 80% is assumed, and a battery at arrival worked out from it means nothing. */
+    val evLevelKnown: Boolean get() = CarData.soc != null || prefs.s(PreferenceKeys.EV_CHARGE_PCT, "").isNotEmpty()
 
     /** Adds the suggested fuel or charging stop to the trip. */
     fun takeFuelStop() { val n = fuelSuggestion ?: return; fuelSuggestion = null; fuelTaken = n.place.pos; addStop(n.place) }

@@ -375,7 +375,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Fuel prices outside the UK**: free and with no key in France, Austria, Italy, Spain and Portugal. Germany needs a free **Tankerkönig key**; New South Wales and Tasmania a **FuelCheck API key** and **FuelCheck API secret**.
 
 **Your electric car**
-- **Battery estimate on the trip card**: roughly how much battery you'll arrive with, allowing for speed, cold and hills. It's an estimate, not a reading from the car.
+- **Battery estimate on the trip card**: roughly how much battery you'll arrive with, allowing for speed, cold and hills. It shows once the car shares its battery level over Android Auto, or you've set **Battery now** on the route screen. It's an estimate, not a reading from the car.
 - **Learn from your driving**: on Android Auto, learns how your car really uses its battery, when the car shares its battery level. *What your car has learned* shows the figures, with **Forget what it learned**.
 - **Show petrol stations too**: off, *Charging* takes the place of the Fuel button.
 - **Charger speed**: hide chargers slower than 22, 50 or 150 kW (chargers of unknown speed still show).

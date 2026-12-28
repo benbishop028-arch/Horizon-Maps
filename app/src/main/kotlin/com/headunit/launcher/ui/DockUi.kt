@@ -465,7 +465,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
         if (more || prefs.b(PreferenceKeys.SHEET_NEXT_STOP, false)) NextStopLine(engine, Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp))
         // electric: roughly what you'll arrive with; tap for the chargers ahead
         engine.evArrivalPct()?.let { pct ->
-            val on = prefs.b(PreferenceKeys.EV_PCT_CARD, true)
+            val on = engine.evLevelKnown && prefs.b(PreferenceKeys.EV_PCT_CARD, true)
             Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp).clip(RoundedCornerShape(50)).background(c.tile).pressClick { engine.showChargers() }.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 val col = if (pct < 10) Bad else if (pct < 20) Warn else Good
