@@ -414,11 +414,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // a split-screen tile): "short" keeps the essentials and one row of shortcuts; "tile" (split screen) only the turn, a
         // one-line trip strip and the speed. Text stays its normal size: the layout gets simpler instead of smaller. Picked in
         // ScreenFit, where it's checked against real car screens
+        // (a round screen, #763: the free part is smaller than the screen there without being a split screen)
+        val round = com.headunit.launcher.ScreenFit.round(wPx.toInt(), hPx.toInt(), engine.prefs.s(PreferenceKeys.CAR_ROUND, "auto"))
         val lay = com.headunit.launcher.ScreenFit.carLayout(layoutW.value, layoutH.value, maxWidth.value, maxHeight.value)
         val portrait = lay.portrait
         // a tall car screen with room to spare: one column of full-size cards down the left, all the same width, and the speed in the other
         // corner. (It had the small screens' cards pulled out across the whole width)
-        val tall = portrait && !lay.small && layoutW >= 560.dp && !(a != null && a.width() < with(dens) { maxWidth.toPx() } * 0.75f)
+        val tall = portrait && !lay.small && layoutW >= 560.dp && !(a != null && !round && a.width() < with(dens) { maxWidth.toPx() } * 0.75f)
         val compact = lay.compact && !tall
         // (on a big one the cards grow with it, words and all, instead of only getting wider)
         val tallK = if (tall) (maxWidth.value * sizeScale.coerceAtLeast(1f) / 760f).coerceIn(1f, 1.25f) else 1f
@@ -427,7 +429,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val short = lay.short
         val small = lay.small
         // Android Auto's split screen: the surface stays full size and only the tile's part of it is visible
-        val splitView = a != null && a.width() < wPx * 0.75f
+        val splitView = a != null && !round && a.width() < wPx * 0.75f
         // A short car screen is laid out as the app on a phone held sideways: the trip card bottom left with the route bar (the
         // figures stay on one line under it, without their labels: those were too much on a small screen) and the speed bottom
         // right. Only a tile or split screen, with no room, keeps the bare strip with the speed beside it
@@ -455,7 +457,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val edge = if (portrait && layoutW >= 600.dp) 10.dp else (8f + 16f * ((layoutW.value - 600f) / 450f).coerceIn(0f, 1f)).dp
         val left = insL + edge
         // Wide screens: level with Android Auto's buttons (top right); narrow/tall screens: below them.
-        val topTarget = if (portrait) insT + edge else insT.coerceAtMost(12.dp) + edge
+        val topTarget = if (portrait || round) insT + edge
+            else with(dens) { com.headunit.launcher.ScreenFit.wideTop((a?.top ?: 0).toFloat(), LocalAaDpPx.current, 12.dp.toPx()).toDp() } + edge
         // On tall screens Android Auto's buttons hide after a few seconds and the cards move up smoothly.
         val top by androidx.compose.animation.core.animateDpAsState(topTarget, tween(300), label = "carTop")
         // (Android Auto's own buttons don't grow with Overall size, so the room kept for them is taken back out of it)

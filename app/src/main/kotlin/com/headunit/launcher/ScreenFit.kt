@@ -277,6 +277,30 @@ internal object ScreenFit {
      */
     fun cardsTop(top: Float, aaPx: Float, up: Boolean): Float = if (!up && aaPx > 0f && top >= AA_BUTTONS * aaPx) top - AA_BUTTONS * aaPx else top
 
+    /**
+     * The same on a wide car screen, where the cards go level with Android Auto's buttons and so ignore the row kept free for them. More than
+     * that row at the top is something else, the car's own controls over the map (a Mini's round screen, SanStarko #763): the cards go under it.
+     */
+    fun wideTop(top: Float, aaPx: Float, most: Float): Float = if (aaPx > 0f && top > AA_BUTTONS * 1.35f * aaPx) maxOf(top - AA_BUTTONS * aaPx, most) else minOf(top, most)
+
+    /**
+     * Is the car screen a round one? Android Auto doesn't say: a square map is taken for one (car screens are otherwise wide or tall), unless
+     * [mode] (Settings > Android Auto > Round screen) says "on" or "off".
+     */
+    fun round(wPx: Int, hPx: Int, mode: String): Boolean = when (mode) {
+        "on" -> true
+        "off" -> false
+        else -> wPx > 1 && hPx > 1 && wPx.toFloat() / hPx in 0.94f..1.06f
+    }
+
+    /** The part (left, top, right, bottom) of the free area [l], [t], [r], [b] whose corners are still inside a round screen's circle. */
+    fun insideCircle(wPx: Int, hPx: Int, l: Int, t: Int, r: Int, b: Int): IntArray {
+        val rad = min(wPx, hPx) / 2f; val cx = wPx / 2f; val cy = hPx / 2f
+        val out = intArrayOf(maxOf(l, (cx - rad * 0.72f).toInt()), maxOf(t, (cy - rad * 0.65f).toInt()), minOf(r, (cx + rad * 0.72f).toInt()), minOf(b, (cy + rad * 0.65f).toInt()))
+        // (split screen, or an area that leaves next to nothing of it: as it was)
+        return if (out[2] - out[0] < rad * 0.7f || out[3] - out[1] < rad * 0.6f) intArrayOf(l, t, r, b) else out
+    }
+
     /** About how wide Android Auto's row of buttons with these [titles] is, in its dp (measured: 457 for Start, Demo, Next route, Cancel). */
     fun stripWidth(titles: List<String>): Float = titles.sumOf { it.length * 10 + 60 } + 12f
 

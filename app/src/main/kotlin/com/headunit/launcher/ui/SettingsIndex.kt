@@ -330,6 +330,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Offline mode", "", "Without signal", 12),
     SettingRef("Towns and villages", "", "Place names", 12),
     SettingRef("Cool running", "For phones that get hot on Android Auto: 30 frames a second, a flatter map", "Setting it up", 14),
+    SettingRef("Round screen", "Circular car display (Mini): keeps the cards inside the circle, off the edge", "Setting it up", 14),
     SettingRef("Hide them after", "The search bar and places on the car screen fold away", "Setting it up", 14),
     SettingRef("Installed by", "", "Setting it up", 14),
     SettingRef("Android Auto settings", "", "Setting it up", 14),

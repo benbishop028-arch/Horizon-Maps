@@ -33,6 +33,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Wrong roundabout exits and wrong side of the road on offline routes: in the USA, Germany, France, Spain, the Netherlands, Poland, Brazil and many more, routes from downloaded maps counted roundabout exits from the wrong side ("second exit" nearly every time) and could end across the road from where you're going. Maps you've already downloaded are put right by themselves, with nothing to download again (thanks to gigapus, #761, #762)
 - Street names no longer sit on your route: names of crossing roads, and of your own road spelt another way, could still be written over the line
 - Labels on other routes in Android Auto stay off your arrow and the turn card, and are smaller on a tall screen (thanks to Murky-Obligation-379)
+- Round car screens on Android Auto (Mini): the turn card, the trip card, the speed and your arrow stay inside the circle, instead of sliding under the car's own controls in the corner. Settings › Android Auto › Round screen turns it on or off by hand (thanks to SanStarko, #763)
 
 ## 1.0.1475 — 27 Dec 2026
 

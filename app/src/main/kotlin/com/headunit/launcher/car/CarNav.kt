@@ -680,8 +680,13 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
         applyArea(visibleArea)
     }
 
+    /** Settings > Android Auto > Round screen, as last used. */
+    private var roundMode = "auto"
+    private fun roundPref(): String = try { Prefs(carContext.applicationContext).s(PreferenceKeys.CAR_ROUND, "auto") } catch (e: Exception) { "auto" }
+
     /** Lays the cards and the map out for the part of the screen Android Auto leaves free. */
     private fun applyArea(visibleArea: Rect) {
+        roundMode = roundPref()
         CarLayout.short = visibleArea.height() in 1..519 || visibleArea.width() in 1..699
         try { com.headunit.launcher.CarDiag.screen = "${width}x$height, visible ${visibleArea.left},${visibleArea.top},${visibleArea.right},${visibleArea.bottom}" } catch (e: Exception) { }
         // some head units report a visible area that can't be right (a sliver of the screen, or one off the edge): going by it put
@@ -690,18 +695,26 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
         // down kept the map centred on the whole screen, with only its right-hand part showing, and the route and cards out of view)
         val plausible = width <= 1 || height <= 1 || (visibleArea.width() >= minOf(width * 0.2, 240.0) && visibleArea.height() >= height * 0.3 &&
             visibleArea.left >= 0 && visibleArea.top >= 0 && visibleArea.right <= width + 2 && visibleArea.bottom <= height + 2)
+        if (!plausible && com.headunit.launcher.ScreenFit.round(width, height, roundMode) && width > 1 && !(visibleArea.left == 0 && visibleArea.top == 0 && visibleArea.right == width && visibleArea.bottom == height)) {
+            applyArea(Rect(0, 0, width, height)); return
+        }
         if (!plausible) {
             area.value = null
             map?.let { it.viewInset = null; it.maxTopFrac = 1.0 }
             return
         }
-        area.value = Rect(visibleArea)
+        // (a round screen: the cards and your arrow stay inside the circle, #763)
+        val round = com.headunit.launcher.ScreenFit.round(width, height, roundMode)
+        val free = if (round) com.headunit.launcher.ScreenFit.insideCircle(width, height, visibleArea.left, visibleArea.top, visibleArea.right, visibleArea.bottom)
+            .let { Rect(it[0], it[1], it[2], it[3]) } else Rect(visibleArea)
+        if (round) try { com.headunit.launcher.CarDiag.screen += " · round, using ${free.toShortString()}" } catch (e: Exception) { }
+        area.value = free
         // the map's locator goes in the part Android Auto leaves visible (on tall screens its cards cover the bottom of the map),
         // and sits a little higher on tall screens so the speed and trip cards at the bottom don't cover it
         val m = map ?: return
-        if (visibleArea.width() > 0 && visibleArea.height() > 0) {
-            m.viewInset = Rect(visibleArea.left.coerceAtLeast(0), visibleArea.top.coerceAtLeast(0),
-                (width - visibleArea.right).coerceAtLeast(0), (height - visibleArea.bottom).coerceAtLeast(0))
+        if (free.width() > 0 && free.height() > 0) {
+            m.viewInset = Rect(free.left.coerceAtLeast(0), free.top.coerceAtLeast(0),
+                (width - free.right).coerceAtLeast(0), (height - free.bottom).coerceAtLeast(0))
             // Mapbox's logo and credits stay inside the part of the screen you can see
             m.placeBranding(m.viewInset)
             // (the cards along the bottom of a tall screen are kept clear by the engine, which the overlay tells where they are)
@@ -765,7 +778,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     }
 
     /** Called about once a second (the cards update themselves). */
-    fun tick() {}
+    fun tick() { if (roundPref() != roundMode) lastVisible?.let { applyArea(it) } }
 
     private var tapNoted = false
 
