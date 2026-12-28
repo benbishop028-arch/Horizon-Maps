@@ -122,6 +122,65 @@ object ExtraBuildings {
         return more.filter { m -> val b = box(m.rings[0]); var there = false; cells(b) { c -> if (!there) there = cells[c]?.any { mid(b, it) || mid(it, b) && inside((it[0] + it[2]) / 2, (it[1] + it[3]) / 2, m.rings[0]) } == true }; !there }
     }
 
+    /** How near a main road's middle line nothing can stand, in metres; 0: a road that isn't looked at. */
+    private fun clear(cls: Any?, ramp: Boolean): Double = when (cls) {
+        "motorway", "trunk" -> if (ramp) 3.0 else 6.0
+        "primary", "secondary", "tertiary" -> 2.0
+        // (on small streets the two maps can be a few metres apart, and a check there would take real houses away)
+        else -> 0.0
+    }
+
+    /**
+     * [more] without the ones standing on a main road: lorries and overhead signs, taken for buildings on the satellite photos (CroniX-Business,
+     * #781). [tile]: the map's own piece, whose roads they're checked against; [extent]: its size in its own units; [unit]: metres in one of them.
+     */
+    internal fun offRoad(more: List<BuildingMesh.Bld>, tile: ByteArray, extent: Int, unit: Double): List<BuildingMesh.Bld> {
+        if (more.isEmpty() || unit <= 0.0) return more
+        val roads = HashMap<Int, ArrayList<DoubleArray>>()   // (by square: a piece of road's two ends, and how near is too near)
+        BuildingMesh.features(tile, setOf("transportation")) { _, ext, type, tag, geom ->
+            if (type != 2 || tag("brunnel") == "tunnel") return@features
+            val near = clear(tag("class"), (tag("ramp") as? Number)?.toInt() == 1) / unit
+            if (near <= 0.0) return@features
+            val k = extent / ext.toDouble()
+            for (l in BuildingMesh.lines(geom())) for (i in 0 until l.size / 2 - 1) {
+                val s = doubleArrayOf(l[2 * i] * k, l[2 * i + 1] * k, l[2 * i + 2] * k, l[2 * i + 3] * k, near)
+                squares(minOf(s[0], s[2]) - near, minOf(s[1], s[3]) - near, maxOf(s[0], s[2]) + near, maxOf(s[1], s[3]) + near) { roads.getOrPut(it) { ArrayList() } += s; false }
+            }
+        }
+        if (roads.isEmpty()) return more
+        return more.filter { m ->
+            val r = m.rings[0]; var x0 = r[0]; var y0 = r[1]; var x1 = x0; var y1 = y0
+            for (i in 0 until r.size / 2) { x0 = minOf(x0, r[2 * i]); x1 = maxOf(x1, r[2 * i]); y0 = minOf(y0, r[2 * i + 1]); y1 = maxOf(y1, r[2 * i + 1]) }
+            !squares(x0.toDouble(), y0.toDouble(), x1.toDouble(), y1.toDouble()) { c -> roads[c]?.any { s -> touches(r, s) } == true }
+        }
+    }
+
+    /** The 128-unit squares a box lies in, until [each] says that's enough (and then true). */
+    private inline fun squares(x0: Double, y0: Double, x1: Double, y1: Double, each: (Int) -> Boolean): Boolean {
+        for (i in (Math.floor(x0).toInt() shr 7)..(Math.floor(x1).toInt() shr 7)) for (j in (Math.floor(y0).toInt() shr 7)..(Math.floor(y1).toInt() shr 7)) if (each(i * 100_003 + j)) return true
+        return false
+    }
+
+    /** Whether a piece of road [s] runs through an outline, or closer to it than it may. */
+    private fun touches(r: IntArray, s: DoubleArray): Boolean {
+        if (inside(Math.round(s[0]).toInt(), Math.round(s[1]).toInt(), r)) return true
+        val n = r.size / 2; val near = s[4] * s[4]; var j = n - 1
+        for (i in 0 until n) {
+            val ax = r[2 * j].toDouble(); val ay = r[2 * j + 1].toDouble(); val bx = r[2 * i].toDouble(); val by = r[2 * i + 1].toDouble(); j = i
+            // (crossing, or the nearest of the four ends to the other piece)
+            if (side(ax, ay, bx, by, s[0], s[1]) * side(ax, ay, bx, by, s[2], s[3]) < 0 && side(s[0], s[1], s[2], s[3], ax, ay) * side(s[0], s[1], s[2], s[3], bx, by) < 0) return true
+            if (gap(ax, ay, s[0], s[1], s[2], s[3]) < near || gap(s[0], s[1], ax, ay, bx, by) < near || gap(s[2], s[3], ax, ay, bx, by) < near) return true
+        }
+        return false
+    }
+    private fun side(ax: Double, ay: Double, bx: Double, by: Double, x: Double, y: Double) = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+    /** How far a spot is from a piece of line, squared. */
+    private fun gap(x: Double, y: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
+        val dx = bx - ax; val dy = by - ay; val l = dx * dx + dy * dy
+        val t = if (l > 0) (((x - ax) * dx + (y - ay) * dy) / l).coerceIn(0.0, 1.0) else 0.0
+        val ex = ax + dx * t - x; val ey = ay + dy * t - y; return ex * ex + ey * ey
+    }
+
     /** Whether a spot is inside an outline: a row of houses at an angle has its neighbours in its box, but not in it. */
     private fun inside(x: Int, y: Int, r: IntArray): Boolean {
         var odd = false; val n = r.size / 2; var j = n - 1

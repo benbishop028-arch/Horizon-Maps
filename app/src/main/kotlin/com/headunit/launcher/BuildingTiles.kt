@@ -217,8 +217,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             if (b.size > 2 && b[0] == 0x1f.toByte() && b[1] == 0x8b.toByte()) b = GZIPInputStream(b.inputStream()).use { it.readBytes() }
             val (mapped, extent) = BuildingMesh.read(b)
             val more = ExtraBuildings.at(context, Z, t.x, t.y, extent, cameExtras)
-            val blds = if (more.isNullOrEmpty()) mapped else mapped + ExtraBuildings.missing(mapped, more)
             val unit = 40075016.686 * Math.cos(Math.toRadians(t.lat)) / (1 shl Z) / extent
+            val blds = if (more.isNullOrEmpty()) mapped else mapped + ExtraBuildings.offRoad(ExtraBuildings.missing(mapped, more), b, extent, unit)
             val sig = sigFor(t)
             val skip = landmarkSkip(t, unit, extent)
             val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0, sloped = sloped)
