@@ -179,6 +179,18 @@ internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int): St
         else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
 }
 
+/** The start or the destination on the route choice: a tap picks another. [onClear]: a cross in place of the arrow. */
+@Composable
+private fun EndRow(text: String, desc: String, strong: Boolean = false, onClear: (() -> Unit)? = null, onClick: () -> Unit) {
+    val c = LocalVw.current
+    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp)).background(c.tile).clickable(onClickLabel = desc) { onClick() }.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = c.text, fontSize = if (strong) 16.sp else 15.sp, fontWeight = if (strong) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Box((if (onClear != null) Modifier.clickable { onClear() } else Modifier).size(42.dp), contentAlignment = Alignment.Center) {
+            Icon(if (onClear != null) Icons.Rounded.Close else Icons.Rounded.ExpandMore, if (onClear != null) L.t("Your location") else desc, tint = c.sub, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
 /** Journey overview: route options plus a Start button that fills up and starts by itself after 5 s. */
 @Composable
 internal fun BoxScope.RoutePreview(engine: NavEngine) {
@@ -196,16 +208,20 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     // the page to pick another start from, opened by the From line
     var picking by remember { mutableStateOf(false) }
     if (picking) StartFromPage(engine) { picking = false }
+    // the same page for the destination, opened by the line under it
+    var pickingTo by remember { mutableStateOf(false) }
+    if (pickingTo) StartFromPage(engine, to = true) { pickingTo = false }
     val browsing = openPart.isNotEmpty()
     // (also while a walking route is looked for after Walk was tapped, so the drive doesn't start meanwhile)
     // (and with Walk or Cycle chosen: those start only when Start is tapped)
     // (nor from another start than where you are: that is planning, not leaving)
-    val hold = arriveBy || picking || engine.startFrom != null || engine.voiceHold || engine.flyingOver || engine.walkFinding || engine.tripMode != "drive" || engine.dest?.let { d -> engine.plannedTrips.any { Geo.dist(it.dest.pos, d.pos) < 50.0 } } == true
+    val hold = arriveBy || picking || pickingTo || engine.startFrom != null || engine.voiceHold || engine.flyingOver || engine.walkFinding || engine.tripMode != "drive" || engine.dest?.let { d -> engine.plannedTrips.any { Geo.dist(it.dest.pos, d.pos) < 50.0 } } == true
     val autoStart = engine.prefs.b(PreferenceKeys.AUTO_START_ROUTE, true)
     val countdownMs = engine.prefs.i(PreferenceKeys.AUTO_START_SECONDS, 10).coerceIn(3, 30) * 1000
-    LaunchedEffect(engine.active, engine.routes, hold, autoStart, countdownMs, engine.tripMode, browsing) {
+    LaunchedEffect(engine.active, engine.routes, hold, autoStart, countdownMs, engine.tripMode, browsing, engine.busy) {
         progress.snapTo(0f)
-        if (hold || !autoStart || browsing) return@LaunchedEffect
+        // (busy: another start or destination was just picked, and these are still the old routes)
+        if (hold || !autoStart || browsing || engine.busy) return@LaunchedEffect
         progress.animateTo(1f, tween(countdownMs, easing = LinearEasing))
         if (!engine.stopMode && engine.tripMode == "drive") engine.beginNavigation()
     }
@@ -349,8 +365,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (fromLine) Row(m, verticalAlignment = Alignment.CenterVertically) {
             // from a ring down a dotted line to a red square
             val line = c.sub; val accent = c.accent
-            androidx.compose.foundation.Canvas(Modifier.width(24.dp).height(70.dp)) {
-                val x = 8.dp.toPx(); val y0 = 21.dp.toPx(); val y1 = size.height - 9.dp.toPx(); val s = 9.dp.toPx()
+            androidx.compose.foundation.Canvas(Modifier.width(24.dp).height(90.dp)) {
+                val x = 8.dp.toPx(); val y0 = 21.dp.toPx(); val y1 = size.height - 21.dp.toPx(); val s = 9.dp.toPx()
                 drawCircle(accent, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y0), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
                 drawLine(line, androidx.compose.ui.geometry.Offset(x, y0 + 9.dp.toPx()), androidx.compose.ui.geometry.Offset(x, y1 - 7.dp.toPx()), 2.dp.toPx(),
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
@@ -358,18 +374,15 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val sf = engine.startFrom
-                Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp)).background(c.tile).clickable { picking = true }.padding(start = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(sf?.let { listOf(it.name, it.sub).filter { t -> t.isNotBlank() }.distinct().joinToString(", ") } ?: L.t("Your location"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Box((if (sf != null) Modifier.clickable { engine.planFrom(null) } else Modifier).size(42.dp), contentAlignment = Alignment.Center) {
-                        Icon(if (sf != null) Icons.Rounded.Close else Icons.Rounded.ExpandMore, if (sf != null) L.t("Your location") else L.t("Start from"), tint = c.sub, modifier = Modifier.size(20.dp))
-                    }
-                }
-                Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
+                EndRow(sf?.let { listOf(it.name, it.sub).filter { t -> t.isNotBlank() }.distinct().joinToString(", ") } ?: L.t("Your location"), L.t("Start from"),
+                    onClear = if (sf != null) ({ engine.planFrom(null) }) else null) { picking = true }
+                EndRow(engine.dest?.name ?: "", L.t("Destination"), strong = true) { pickingTo = true }
             }
-        } else Column(m) {
-            Text(L.t("Destination"), color = c.sub, fontSize = 13.sp)
+        } else Column(m.clip(RoundedCornerShape(12.dp)).clickable { pickingTo = true }.padding(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(L.t("Destination"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.Rounded.ExpandMore, null, tint = c.sub, modifier = Modifier.size(20.dp))
+            }
             Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -475,7 +488,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // always on one line (in Dutch it wrapped and was cut off, smikkelvriend): a long wording shortens with "…"
                 Text(L.t(if (elsewhere) "Schedule route" else if (engine.demoNext) "Start demo drive" else "Start navigation"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
-                Text(if (elsewhere) L.t("Pick a time or save it") else if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold && engine.startFrom == null && !picking) L.t("Planned for later") else if (autoStart && !hold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                Text(if (elsewhere) L.t("Pick a time or save it") else if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold && engine.startFrom == null && !picking && !pickingTo) L.t("Planned for later") else if (autoStart && !hold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
             }
         }
     }

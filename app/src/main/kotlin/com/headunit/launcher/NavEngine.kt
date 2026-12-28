@@ -7751,8 +7751,21 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             startFrom = p
             onPosition(Fix(p.pos, fix?.heading ?: 0.0, 0.0, 0.0), true)
         }
-        if (previewing) dest?.let { startRoute(it, departMin, keepVia = true) }
+        if (previewing) dest?.let { holdMode(); startRoute(it, departMin, keepVia = true) }
     }
+
+    /** Another destination picked on the route choice: same start, stops and leaving time, and the routes are worked out again. */
+    fun planTo(p: Place) {
+        if (!previewing || dest?.let { Geo.dist(it.pos, p.pos) < 1.0 } == true) return
+        holdMode()
+        stopTrackDrive()
+        // (a stop you now end at is no longer a stop on the way)
+        via = via.filter { Geo.dist(it.pos, p.pos) > 60.0 }
+        startRoute(p, departMin, keepVia = true)
+    }
+
+    /** The walk or cycle route on the choice goes between the old places: back to Drive, waiting for a tap. */
+    private fun holdMode() { if (tripMode != "drive") { resetTripMode(); voiceHold = true } }
 
     fun hereStartFrom() {
         if (startFrom == null) realFix = fix

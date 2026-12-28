@@ -27,16 +27,16 @@ import com.headunit.launcher.Place
 import kotlinx.coroutines.delay
 
 /**
- * "Start from" (#637): any address or place, your saved ones or a recent one, to plan the route from in place of where you are. Fills the
+ * "Start from" (#637), or with [to] the destination: any address or place, your saved ones or a recent one, to plan the route from in place of where you are. Fills the
  * screen on a phone; a panel in the middle of a wide one.
  */
 @Composable
-internal fun StartFromPage(engine: NavEngine, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { StartFromContent(engine, onClose) }
+internal fun StartFromPage(engine: NavEngine, to: Boolean = false, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { StartFromContent(engine, to, onClose) }
 }
 
 @Composable
-internal fun StartFromContent(engine: NavEngine, onClose: () -> Unit) {
+internal fun StartFromContent(engine: NavEngine, to: Boolean = false, onClose: () -> Unit) {
     val c = LocalVw.current
     var q by remember { mutableStateOf("") }
     // (its own results: the main search's would open the main search card behind this)
@@ -45,15 +45,15 @@ internal fun StartFromContent(engine: NavEngine, onClose: () -> Unit) {
         found = null
         if (q.trim().length >= 3) { delay(450); found = try { engine.findPlaces(q.trim()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() } }
     }
-    fun pick(p: Place?) { onClose(); engine.planFrom(p) }
+    fun pick(p: Place?) { onClose(); if (!to) engine.planFrom(p) else if (p != null) engine.planTo(p) }
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     val wide = conf.screenWidthDp >= 600
     val home = remember { engine.places.slot("home") }; val work = remember { engine.places.slot("work") }
-    val recent = remember { engine.places.recents().filter { r -> listOfNotNull(home, work, engine.dest).none { com.headunit.launcher.Geo.dist(it.pos, r.pos) < 60.0 } }.take(12) }
+    val recent = remember { engine.places.recents().filter { r -> listOfNotNull(home, work, engine.dest, engine.startFrom).none { com.headunit.launcher.Geo.dist(it.pos, r.pos) < 60.0 } }.take(12) }
     Column((if (wide) Modifier.padding(12.dp).width(560.dp).heightIn(max = (conf.screenHeightDp - 24).dp).clip(Look.PanelShape) else Modifier.fillMaxSize())
         .background(c.surface.copy(alpha = 1f)).then(if (wide) Modifier else Modifier.systemBarsPadding()).imePadding().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L.t("Start from"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(L.t(if (to) "Destination" else "Start from"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             RoundBtn(Icons.Rounded.Close, onClose, size = 44.dp)
         }
         Spacer(Modifier.height(10.dp))
@@ -62,7 +62,7 @@ internal fun StartFromContent(engine: NavEngine, onClose: () -> Unit) {
         LazyColumn(Modifier.weight(1f, fill = !wide)) {
             val res = found
             if (q.isBlank()) {
-                item { FromRow(Icons.Rounded.MyLocation, c.accent, L.t("Your location"), "") { pick(null) } }
+                if (!to) item { FromRow(Icons.Rounded.MyLocation, c.accent, L.t("Your location"), "") { pick(null) } }
                 if (home != null) item { FromRow(Icons.Rounded.Home, c.accent, L.t("Home"), home.sub.ifBlank { home.name }) { pick(home) } }
                 if (work != null) item { FromRow(Icons.Rounded.Work, Color(0xFFF29900), L.t("Work"), work.sub.ifBlank { work.name }) { pick(work) } }
                 itemsIndexed(recent) { _, p -> FromRow(Icons.Rounded.Schedule, c.sub, p.name, p.sub) { pick(p) } }
