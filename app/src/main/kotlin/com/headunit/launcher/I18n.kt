@@ -17,6 +17,26 @@ object L {
         "zhs" to "简体中文", "sk" to "Slovenčina", "da" to "Dansk", "hr" to "Hrvatski", "ms" to "Bahasa Melayu", "hu" to "Magyar",
         "tr" to "Türkçe", "sr" to "Srpski", "mk" to "Македонски", "ar" to "العربية", "he" to "עברית", "ur" to "اردو", "sv" to "Svenska", "bs" to "Bosanski", "kn" to "ಕನ್ನಡ", "mr" to "मराठी", "nb" to "Norsk bokmål", "ru" to "Русский", "uk" to "Українська", "vi" to "Tiếng Việt", "ml" to "മലയാളം", "ta" to "தமிழ்", "ko" to "한국어", "ca" to "Català", "sq" to "Shqip", "te" to "తెలుగు", "esar" to "Español (Argentina)", "esmx" to "Español (México)", "ptbr" to "Português (Brasil)")
 
+    /** The languages to pick from: [supported], with English in its British and American wording. */
+    val choices: List<Pair<String, String>> get() = listOf("en" to "English (UK)", "enus" to "English (US)") + supported.drop(1)
+
+    /** American wording for the app's English ("traffic circle" for "roundabout"); [lang] is "en" either way. */
+    var us: Boolean by androidx.compose.runtime.mutableStateOf(pickUs("auto"))
+        private set
+    private val usWords: Map<String, String> by lazy(LazyThreadSafetyMode.PUBLICATION) { I18nUs.rows().toMap() }
+    /** [text]'s American wording, or itself where it's the same. */
+    fun american(text: String): String = usWords[text] ?: text
+
+    /**
+     * Chosen by hand, or a phone in American English that's also on an American clock: many head units are left in American English
+     * wherever in the world they are.
+     */
+    internal fun pickUs(setting: String, phone: Locale = Locale.getDefault(), zone: String = java.util.TimeZone.getDefault().id): Boolean {
+        if (setting == "enus") return true
+        if (setting.isNotBlank() && setting != "auto") return false
+        return phone.language == "en" && phone.country == "US" && (zone.startsWith("America/") || zone.startsWith("US/") || zone in setOf("Pacific/Honolulu", "Pacific/Guam", "Pacific/Saipan", "Pacific/Pago_Pago"))
+    }
+
     /** Arabic, Hebrew and Urdu read right to left: the cards and settings are laid out that way round. */
     val rtl: Boolean get() = lang == "ar" || lang == "he" || lang == "ur"
 
@@ -51,7 +71,7 @@ object L {
         // (Brazilian Portuguese on a Brazilian phone, Portugal's otherwise)
         "pt" -> Locale.getDefault().takeIf { it.language == "pt" && it.country != "BR" } ?: Locale("pt", "PT")
         "ptbr" -> Locale("pt", "BR")
-        else -> Locale.getDefault().takeIf { it.language == "en" } ?: Locale.UK
+        else -> if (us) Locale.US else Locale.getDefault().takeIf { it.language == "en" } ?: Locale.UK
     }
 
     fun pick(setting: String): String {
@@ -76,8 +96,9 @@ object L {
 
     /** Sets the language from the setting ("auto" or a code). True when it changed. */
     fun set(setting: String): Boolean {
-        val n = pick(setting)
-        if (n == lang) return false
+        val n = pick(setting); val nUs = pickUs(setting)
+        if (n == lang && nUs == us) return false
+        us = nUs
         loaded(n)   // the words first, then the switch that redraws the screens, so they find them ready (#570)
         lang = n
         return true
@@ -106,7 +127,7 @@ object L {
 
     fun t(text: String, vararg args: Any?): String {
         val l = lang
-        val s0 = if (l == "en") text else (loaded(l)[text] ?: text)
+        val s0 = if (l == "en") (if (us) american(text) else text) else (loaded(l)[text] ?: text)
         // (every message that names the app, in every language, says Horizon Maps in the Play edition)
         val s = if (playName && s0.contains("Horizon Nav")) s0.replace("Horizon Nav", "Horizon Maps") else s0
         if (args.isEmpty()) return s

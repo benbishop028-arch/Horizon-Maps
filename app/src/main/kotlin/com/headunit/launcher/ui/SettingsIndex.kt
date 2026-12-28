@@ -15,6 +15,13 @@ private val githubHidden = setOf("Song and artwork")
 /** Not in the Google Play edition (no updater, no PayPal, no Android Auto workarounds). */
 private val playHidden = setOf("Find contacts in search", "Traffic from", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
 
+/** Other words people look for a setting by: its American wording, whatever English is in use, and a few more. */
+internal fun settingWords(title: String): String = com.headunit.launcher.L.american(title) + " " + when (title) {
+    "Avoid motorways", "Short trips: under" -> "highway highways freeway freeways expressway interstate"
+    "Avoid toll roads" -> "turnpike"
+    else -> ""
+}
+
 private val allSettingsIndex = listOf(
     SettingRef("Show all settings", "Advanced settings, more settings, every setting on its page at once", "General", 18),
     SettingRef("Language", "Spoken directions in English, Dutch, German, French or Spanish (taal, Sprache, langue, idioma)", "Language", 18),

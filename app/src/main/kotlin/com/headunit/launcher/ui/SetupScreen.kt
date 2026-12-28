@@ -269,7 +269,7 @@ private fun WelcomeStep(prefs: Prefs, engine: NavEngine) {
     val c = LocalVw.current
     Text(L.t("Big, clear directions on a free 3D map, with lane guidance, speed limits and cameras, and routes and search that keep working with no signal."), color = c.text, fontSize = 16.sp)
     SetupGroup {
-        val langs = listOf("auto" to L.t("Phone's language")) + L.supported
+        val langs = listOf("auto" to L.t("Phone's language")) + L.choices
         val lang = prefs.s(PreferenceKeys.APP_LANG, "auto")
         var pick by rememberSaveable { mutableStateOf(false) }
         SItem(L.t("Language"), (langs.firstOrNull { it.first == lang } ?: langs[0]).second, onClick = { pick = !pick }) {

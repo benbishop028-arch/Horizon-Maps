@@ -4,6 +4,12 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- American English: pick English (US) in Settings › General › Language for traffic circle, highway, railroad crossing, gas and more, on screen and in the voice. Phones set to US English in the US get it by themselves
+
+### Improved
+- Settings search: finds settings by their American names too, so "highway" or "freeway" finds Avoid motorways, and you can say "avoid highways"
+
 ## 1.0.1494 — 28 Dec 2026
 
 ### New

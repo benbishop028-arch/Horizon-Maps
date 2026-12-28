@@ -209,7 +209,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
             // (only once the server really swaps reports with that app)
             if (r.title == "Share with Pusula Maps too" && !com.headunit.launcher.SharedReportSync.partnerSends(prefs)) return@filter false
             // (English and the chosen language both match, so "Sprache" and "language" find the same setting)
-            val hay = (r.title + " " + L.t(r.title) + " " + r.sub + " " + r.group + " " + L.t(r.group) + " " + sections[r.section].title).lowercase()
+            val hay = (r.title + " " + L.t(r.title) + " " + settingWords(r.title) + " " + r.sub + " " + r.group + " " + L.t(r.group) + " " + sections[r.section].title).lowercase()
             words.all { hay.contains(it) }
         }.sortedBy { val t = it.title.lowercase() + " " + L.t(it.title).lowercase(); if (t.startsWith(words[0]) || L.t(it.title).lowercase().startsWith(words[0])) 0 else if (t.contains(words[0])) 1 else 2 }.take(40)
     }
@@ -1840,7 +1840,7 @@ private fun BasicsSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Language")) {
         // (nearly fifty of them: folded up under the one in use)
-        val langs = listOf("auto" to L.t("Phone's language")) + L.supported
+        val langs = listOf("auto" to L.t("Phone's language")) + L.choices
         val lang = prefs.s(PreferenceKeys.APP_LANG, "auto")
         var pick by rememberSaveable { mutableStateOf(false) }
         SItem(L.t("Language"), (langs.firstOrNull { it.first == lang } ?: langs[0]).second, onClick = { pick = !pick }) {
@@ -2145,7 +2145,7 @@ private fun LanguageRequestDialog(engine: NavEngine, onClose: () -> Unit) {
                         if (note.isNotBlank()) append("**Notes:** ").append(note.trim()).append("\n\n")
                         append("---\n")
                         append("Phone language: ").append(phone.getDisplayName(java.util.Locale.ENGLISH)).append(" (").append(phone.toLanguageTag()).append(")\n")
-                        append("App language: ").append(L.lang).append("\n")
+                        append("App language: ").append(L.lang + if (L.us) "-US" else "").append("\n")
                         append("Horizon Nav ").append(BuildConfig.VERSION_NAME).append("\n")
                         append("_Sent from Settings › Sound & voice › Request a language_")
                     }

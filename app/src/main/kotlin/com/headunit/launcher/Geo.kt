@@ -404,7 +404,7 @@ object TomTomRest {
      * It was always British English, so a search in Taiwan came back with English names wherever TomTom had one (nonoclub #433).
      */
     private fun searchLang(): String = when (com.headunit.launcher.L.lang) {
-        "en" -> "en-GB"; "zh", "zhhk" -> "zh-TW"; "zhs" -> "zh-CN"; "esar", "esmx" -> "es-MX"; "bs" -> "hr-HR"; "nb" -> "no-NO"
+        "en" -> if (com.headunit.launcher.L.us) "en-US" else "en-GB"; "zh", "zhhk" -> "zh-TW"; "zhs" -> "zh-CN"; "esar", "esmx" -> "es-MX"; "bs" -> "hr-HR"; "nb" -> "no-NO"
         "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "ko", "ca", "th", "he", "ar", "eu", "ms", "id", "sr", "bg", "el", "mk", "sq" -> "NGT"
         else -> com.headunit.launcher.L.locale.toLanguageTag()
     }

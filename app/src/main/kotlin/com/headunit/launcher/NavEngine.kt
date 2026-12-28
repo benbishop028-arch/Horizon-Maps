@@ -9704,8 +9704,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         // finding things
         val kind = when {
-            has("fuel", "petrol", "diesel", "filling station", "gas station") -> "fuel"
-            has("charg") -> "charging"; has("toilet", "loo", "bathroom") -> "toilets"; has("coffee", "cafe", "café") -> "coffee"
+            has("fuel", "petrol", "diesel", "filling station", "gas station", "find gas", "need gas", "nearest gas", "cheap gas", "cheapest gas") -> "fuel"
+            has("charg") -> "charging"; has("toilet", "loo", "bathroom", "restroom") -> "toilets"; has("coffee", "cafe", "café") -> "coffee"
             has("food", "eat", "restaurant", "hungry") -> "food"; has("services", "rest stop", "rest area") -> "services"
             has("parking", "car park", "somewhere to park") -> "parking"; else -> null
         }
@@ -9719,7 +9719,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         // route preferences
         if (has("avoid toll")) { prefs.put(PreferenceKeys.AVOID_TOLL, true); say("Avoiding toll roads"); dest?.let { startRoute(it, departMin, true, startNow = route != null && !previewing) }; return "" }
-        if (has("avoid motorway")) { prefs.put(PreferenceKeys.AVOID_MOTORWAY, true); say("Avoiding motorways"); dest?.let { startRoute(it, departMin, true, startNow = route != null && !previewing) }; return "" }
+        if (has("avoid motorway", "avoid highway", "avoid freeway", "avoid the motorway", "avoid the highway", "avoid the freeway")) { prefs.put(PreferenceKeys.AVOID_MOTORWAY, true); say("Avoiding motorways"); dest?.let { startRoute(it, departMin, true, startNow = route != null && !previewing) }; return "" }
         if (has("avoid this road", "avoid the road")) { if (route != null) { say("Looking for a way round"); avoidRoadAhead() } else say("There's no route to change"); return "" }
         // trip info
         if (has("eta", "arrive", "how long", "how far", "time left", "when will i")) {
