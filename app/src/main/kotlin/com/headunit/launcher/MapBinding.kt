@@ -5103,7 +5103,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val a = 30f * cardPx; taken += floatArrayOf(q.x.toFloat() - a, q.y.toFloat() - a, q.x.toFloat() + a, q.y.toFloat() + a * 2.1f)
         }
         val area = AltCard.Area(w, h, dp, taken) { x, y, half, tall ->
-            if (tallScreen) y - tall > h * 0.18f && y < h * 0.84f && (y < h * 0.42f || (if (cardsMirrored) x - half > btn else x + half < w - btn))
+            if (tallScreen) y - tall > h * 0.18f && y < h * 0.84f && (y < h * 0.42f || (if (cardsMirrored && !onCar) x - half > btn else x + half < w - btn))
             else y - tall > h * 0.06f && y < h * 0.84f && (if (cardsMirrored) x - half > btn && x + half < w * 0.6f else x - half > w * 0.4f && x + half < w - btn)
         }
         val before = lines.mapIndexed { k, l -> cardSpots.getOrNull(k)?.let { c -> l.indices.minByOrNull { Geo.dist(l[it], c) } } ?: -1 }

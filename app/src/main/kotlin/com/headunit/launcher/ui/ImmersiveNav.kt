@@ -2271,8 +2271,7 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
             Text(if (engine.imperial) "mph" else "km/h", color = c.sub, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp))
         }
         // The limit sign goes on the speed's inner side, so it never runs off the screen: the left normally, the right when the
-        // app is mirrored for left-hand drive (the speed is then on the left edge). Android Auto never mirrors: its speed is
-        // always on the right.
+        // app is mirrored for left-hand drive (the speed is then on the left edge), in the app and on Android Auto.
         // (decided by where the speed really is on screen: with the speed set to the right on a left-hand-drive layout, the
         // sign went off the right edge, GitHub)
         val carNow = shownCar(engine)
@@ -3969,13 +3968,13 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
     // the places (the same rules as the screens: Card positions)
     val engineMir = prefs.s(PreferenceKeys.DRIVE, "") == "lhd" ||
         (prefs.s(PreferenceKeys.DRIVE, "") == "" && prefs.s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in com.headunit.launcher.KEEP_LEFT })
-    val mir = if (car) false else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
+    val mir = if (car) engine.carMirrored else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
     val trip = if (car) prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto") else prefs.s(PreferenceKeys.TRIP_POS, "auto")
     // (upright: along the bottom with the new portrait layout (or on a car); without it, in the turn card's corner, as the screen does)
     val sheetLike = upright && (car || c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
-    val tripAt = if (sheetLike) "centre" else if (upright) (if (mir) "right" else "left") else if (trip == "auto") (if (mir) "right" else "left") else trip
+    val tripAt = if (sheetLike) "centre" else if (upright) (if (mir) "right" else "left") else if (trip == "auto") (if (mir) "right" else "left") else if (car && trip == "right" && mir) "left" else trip
     val sp = if (car) prefs.s(PreferenceKeys.CAR_SPEED_SIDE, "auto") else prefs.s(PreferenceKeys.SPEED_SIDE, "auto")
-    val speedAt = if (c.dock && upright && !car && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (car && trip == "right") "left" else if (mir) "left" else "right") else sp
+    val speedAt = if (c.dock && upright && !car && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (car && trip == "right") (if (mir) "right" else "left") else if (mir) "left" else "right") else sp
     // (Horizon's panel along the bottom, joined to the screen's edges: on an upright phone or head unit; the car's card floats)
     val joined = upright && !car
     // the sizes, as the driving screens work them out

@@ -101,6 +101,7 @@ import com.headunit.launcher.Trip
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.arrowPercent
+import com.headunit.launcher.carCardsRight
 import com.headunit.launcher.carSpeedSpot
 import com.headunit.launcher.setCarSpeedSpot
 import com.headunit.launcher.locatorStyle
@@ -1758,14 +1759,16 @@ private fun AndroidAutoSection(prefs: Prefs) {
             }
         }
     }
-    SGroup(L.t("Card positions on the car screen"), L.t("The turn card stays top left on Android Auto, where its own buttons leave room")) {
-        SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "centre" to L.t("Bottom centre"), "right" to L.t("Bottom right")), prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto"), def = "auto") { prefs.put(PreferenceKeys.CAR_TRIP_POS, it) }
+    SGroup(L.t("Card positions on the car screen")) {
+        val mir = prefs.carCardsRight()
+        SChoice(L.t("Turn card"), listOf("auto" to L.t("By steering wheel"), "left" to L.t("Top left"), "right" to L.t("Top right")), prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "auto"), def = "auto") { prefs.put(PreferenceKeys.CAR_CARDS_SIDE, it) }
+        SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "centre" to L.t("Bottom centre"), "right" to L.t(if (mir) "Bottom left" else "Bottom right")), prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto"), def = "auto") { prefs.put(PreferenceKeys.CAR_TRIP_POS, it) }
         // (Android Auto's split screen, the map in a tile beside another app: a bar along the bottom, or a narrow column, GitHub)
-        SChoice(L.t("Trip card in split screen"), listOf("bar" to L.t("Bar along the bottom"), "column" to L.t("Column on the left")), prefs.s(PreferenceKeys.CAR_SPLIT_TRIP, "bar"), def = "bar") { prefs.put(PreferenceKeys.CAR_SPLIT_TRIP, it) }
+        SChoice(L.t("Trip card in split screen"), listOf("bar" to L.t("Bar along the bottom"), "column" to L.t("Column under the turn card")), prefs.s(PreferenceKeys.CAR_SPLIT_TRIP, "bar"), def = "bar") { prefs.put(PreferenceKeys.CAR_SPLIT_TRIP, it) }
         // (one choice for where the speedometer goes: it used to be two, "Speedometer" here for the bottom corner and "Speed
         // position on the car screen" further down, and the first did nothing unless the second was on Bottom)
-        SChoice(L.t("Speedometer"), listOf("bl" to L.t("Bottom left"), "br" to L.t("Bottom right"), "middle" to L.t("Under the turn card"), "top" to L.t("Top right")), prefs.carSpeedSpot(),
-            L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
+        SChoice(L.t("Speedometer"), listOf("bl" to L.t("Bottom left"), "br" to L.t("Bottom right"), "middle" to L.t("Under the turn card"), "top" to L.t(if (mir) "Top left" else "Top right")), prefs.carSpeedSpot(mir),
+            if (mir) null else L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
         SChoice(L.t("Speedometer style on the car screen"), listOf("app" to L.t("Same as the app"), "compact" to L.t("Compact")), prefs.s(PreferenceKeys.CAR_SPEED_STYLE, "app"),
             L.t("Compact is a small dark pill with the limit and your speed side by side"), def = "app") { prefs.put(PreferenceKeys.CAR_SPEED_STYLE, it) }
     }

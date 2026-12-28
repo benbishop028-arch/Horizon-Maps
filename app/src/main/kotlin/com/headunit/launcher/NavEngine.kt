@@ -1045,7 +1045,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** The screen layout's side: the turn card and cards on the right (buttons on the left) when true. Follows the steering wheel
      *  side unless Settings > Screen and sizes > Card positions puts the turn card on a side of its own. */
-    val layoutMirrored: Boolean get() = when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> mirrored }
+    val layoutMirrored: Boolean get() = if (isCar) carMirrored else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> mirrored }
+    /** The same for the Android Auto screen, which has its own choice (Settings › Android Auto › Card positions). */
+    val carMirrored: Boolean get() = when (prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> mirrored }
 
     /** The speed limit sign to draw: the white "SPEED LIMIT" board in the US, "MAXIMUM" in Canada, the red roundel elsewhere. */
     /** UK road numbers as little signs on the turn card (karthikeyansr): in the UK, the Isle of Man and the Channel Islands. */
@@ -6567,8 +6569,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (Android Auto too: there the outlines are measured within the part of the screen its own buttons leave clear)
         idleSoft = false
         // (the Horizon theme: always the middle of the map between the cards and the buttons, on a route or not)
-        val between = AppLook.dock && !isCar && !portraitLayout && bottomCover <= 0.0 && !previewing && pipPad < 0.0
-        tLeft = if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored,
+        val between = AppLook.dock && !portraitLayout && (isCar || bottomCover <= 0.0) && !previewing && pipPad < 0.0
+        tLeft = if (between && isCar) ScreenFit.carArrowShift(panels.asList(), layoutMirrored,
+                    // (only the search bar up: it's along the top, not beside your arrow)
+                    folded = !navigating && panels[0][3] - panels[0][1] < 0.35f && panels[1][3] - panels[1][1] < 0.02f)
+                else if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored,
                     // (Keep the arrow to the side: it stays put when they fold)
                     folded = recentsFolded && !navigating && !prefs.b(PreferenceKeys.ARROW_SIDE, false))
                 else if (!navigating && !previewing) idleShift(portraitLayout || bottomCover > 0.0, (1.0 + pad) / 2.0)
@@ -6586,7 +6591,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // other side, which pushed it sideways, straight towards the pop-up, on a portrait head unit)
         if (popupCover > 0.0 && navigating) tLeft = leftBeforePopup else leftBeforePopup = tLeft
         if (settingsPreview || orbiting) tLeft = 0.0
-        map.cardsMirrored = layoutMirrored && !isCar // (Android Auto always has its cards on the left)
+        map.cardsMirrored = layoutMirrored
+        if (isCar) CarDiag.shift = String.format(Locale.US, "cards %s · arrow shift %.2f", panels.joinToString(" ") { q -> q.joinToString(",") { String.format(Locale.US, "%.2f", it) } }, tLeft)
         camTargetAt = android.os.SystemClock.elapsedRealtime()
     }
 
@@ -6616,7 +6622,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (on the car screen only the route choice of a tall screen lies across the bottom)
             if (if (isCar) previewing && w >= 0.65 else w >= 0.5) {
                 if ((p[1] + p[3]) / 2.0 < 0.5) t = max(t, p[3].toDouble()) else b = max(b, 1.0 - p[1])
-            } else if (isCar || (p[0] + p[2]) / 2.0 < 0.5) l = max(l, p[2].toDouble()) else r = max(r, 1.0 - p[0])
+            } else if (if (isCar) !layoutMirrored else (p[0] + p[2]) / 2.0 < 0.5) l = max(l, p[2].toDouble()) else r = max(r, 1.0 - p[0])
         }
         // (a little room round the edges, and never less than a third of the map either way)
         fun side(v: Double) = (v + 0.03).coerceIn(0.05, 0.6)
@@ -6652,21 +6658,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // Use a slightly taller collision band so the locator clears cards in compact Android Auto
         // surfaces too (full-screen, music split, and app-launcher split layouts report different bounds).
         val band = 0.14
-        // Which side the cards are on is read from where they actually are, not from the driving side: Android Auto keeps
-        // its cards on the left even for left-hand drive, and assuming they'd swapped sides pushed the arrow under them.
+        // Which side the cards are on is read from where they actually are, not from the driving side
         var coverL = 0.0; var coverR = 0.0
         for (p in panels) {
             if (p[2] - p[0] < 0.02 || p[3] - p[1] < 0.02) continue
             if (p[1] < y + band && p[3] > y - band) {
-                // Android Auto: the app always puts its cards on the left. Working the side out from where they seemed to be could go
+                // Android Auto: the app knows which side its cards are on. Working the side out from where they seemed to be could go
                 // wrong when the car reported its screen oddly (Uconnect), and then the arrow was pushed left, under the cards
-                if (isCar) coverL = max(coverL, p[2].toDouble().coerceIn(0.0, 1.0))
+                if (isCar) { if (layoutMirrored) coverR = max(coverR, (1.0 - p[0]).coerceIn(0.0, 1.0)) else coverL = max(coverL, p[2].toDouble().coerceIn(0.0, 1.0)) }
                 else if (p[0] + p[2] < 1.0) coverL = max(coverL, p[2].toDouble()) else coverR = max(coverR, 1.0 - p[0])
             }
         }
         val cover = max(coverL, coverR)
-        if (isCar) CarDiag.shift = String.format(Locale.US, "cards %s · arrow shift %.2f", panels.joinToString(" ") { q -> q.joinToString(",") { String.format(Locale.US, "%.2f", it) } },
-            if (cover < 0.05) 0.0 else (cover * 0.78).coerceAtMost(0.42) * (if (coverR > coverL) -1 else 1))
         if (cover < 0.05) return 0.0
         // Move farther away from the info/turn card; panel bounds are measured from the actual
         // Compose surface, so this adapts as Android Auto changes between full and split layouts.

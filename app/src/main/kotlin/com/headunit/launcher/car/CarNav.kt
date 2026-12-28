@@ -1921,9 +1921,10 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
                 invalidate()
             }.build()
         // where the speed sign sits on the car screen (the same setting as the app's Settings > Android Auto)
-        val spPos = prefs.carSpeedSpot()
+        val spMir = holder.engine?.carMirrored == true
+        val spPos = prefs.carSpeedSpot(spMir)
         rows += Row.Builder().setTitle(L.t("Speed sign position"))
-            .addText(L.t(when (spPos) { "middle" -> "Under the turn card"; "top" -> "Top right"; "bl" -> "Bottom left"; else -> "Bottom right" }) + L.t(" · tap to change"))
+            .addText(L.t(when (spPos) { "middle" -> "Under the turn card"; "top" -> if (spMir) "Top left" else "Top right"; "bl" -> "Bottom left"; else -> "Bottom right" }) + L.t(" · tap to change"))
             // (a short car screen has no room top right for the ring, between Android Auto's own buttons: it's only offered there
             // with the compact speedometer)
             .setOnClickListener {

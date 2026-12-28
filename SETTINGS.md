@@ -412,7 +412,8 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Use car data** and **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position, if your car supports it. Without it, the app uses GPS and the battery % you set.
 
 **Card positions on the car screen**
-- **Trip card**, **Trip card in split screen** (a bar along the bottom or a column on the left), **Speedometer**, **Speedometer style on the car screen** (*Compact* is a small dark pill with the limit and your speed side by side).
+- **Turn card** (*By steering wheel*, *Top left* or *Top right*): with left-hand drive the whole screen is mirrored, as in the app.
+- **Trip card**, **Trip card in split screen** (a bar along the bottom or a column under the turn card), **Speedometer**, **Speedometer style on the car screen** (*Compact* is a small dark pill with the limit and your speed side by side).
 
 **Sizes on the car screen**
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the overall size.

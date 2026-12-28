@@ -344,6 +344,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Use car data", "Switch off the car's speed, battery level and position over Android Auto", "Car data", 14),
     SettingRef("Speed, battery and position", "The car's own speed, battery level and position over Android Auto", "Car data", 14),
     SettingRef("Trip card", "Where it sits on the car screen", "Card positions on the car screen", 14),
+    SettingRef("Turn card", "Top left, top right or by steering wheel", "Card positions on the car screen", 14),
     SettingRef("Trip card in split screen", "", "Card positions on the car screen", 14),
     SettingRef("Speedometer", "Where it sits on the car screen", "Card positions on the car screen", 14),
     SettingRef("Speedometer style on the car screen", "", "Card positions on the car screen", 14),

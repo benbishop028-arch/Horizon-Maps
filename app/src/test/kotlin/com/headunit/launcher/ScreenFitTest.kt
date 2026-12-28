@@ -294,4 +294,16 @@ class ScreenFitTest {
         assertEquals(20f, ScreenFit.cardsTop(20f, 1.5f, false), 0.01f)
         assertEquals(114f, ScreenFit.cardsTop(114f, 0f, false), 0.01f)
     }
+
+    @Test fun theCarsArrowGoesTowardsTheDriverOnEitherSide() {
+        // the turn card and trip card on the left (right-hand drive), then the same mirrored
+        val left = listOf(floatArrayOf(0.02f, 0.05f, 0.34f, 0.3f), floatArrayOf(0.02f, 0.7f, 0.34f, 0.97f))
+        val right = left.map { floatArrayOf(1f - it[2], it[1], 1f - it[0], it[3]) }
+        val r = ScreenFit.carArrowShift(left, false); val l = ScreenFit.carArrowShift(right, true)
+        assertTrue(r > 0.0); assertEquals(r, -l, 1e-6)
+        // the same place the app gives it for cards that size
+        assertEquals(ScreenFit.arrowShift(listOf(floatArrayOf(0f, 0f, 0.34f, 1f)), false), r, 1e-6)
+        // with no cards it is still a little to the driver's side
+        assertTrue(ScreenFit.carArrowShift(emptyList(), false) > 0.0); assertTrue(ScreenFit.carArrowShift(emptyList(), true) < 0.0)
+    }
 }

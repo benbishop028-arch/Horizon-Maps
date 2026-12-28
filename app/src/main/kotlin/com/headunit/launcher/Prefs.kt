@@ -378,6 +378,8 @@ internal object PreferenceKeys {
     const val SPEED_SIDE = "speedside"
     /** Card positions on the Android Auto screen: the trip card and the speedometer. */
     const val CAR_TRIP_POS = "cartrippos"
+    /** Which top corner the turn card is in on Android Auto: "auto" (by the driving side), "left" or "right". */
+    const val CAR_CARDS_SIDE = "carcardsside"
     const val CAR_SPEED_SIDE = "carspeedside"
     /** Mapbox's HD roads: "auto" (on in the UK only), "on" or "off". */
     const val HD_ROADS = "hdroads"
@@ -711,16 +713,23 @@ class Prefs(ctx: Context) {
 /** The map source: always OpenStreetMap's data, drawn in the app's own colours. */
 fun Prefs.mapSource(): String = "osm"
 
+/** Whether Android Auto has its cards on the right: as chosen, or by the driving side (see [NavEngine.mirrored]). */
+fun Prefs.carCardsRight(): Boolean = when (s(PreferenceKeys.CAR_CARDS_SIDE, "auto")) {
+    "left" -> false
+    "right" -> true
+    else -> when (s(PreferenceKeys.DRIVE, "")) { "lhd" -> true; "rhd" -> false; else -> s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in KEEP_LEFT } }
+}
+
 /**
  * Where the speedometer sits on the Android Auto screen, as one choice: "bl" / "br" (a bottom corner), "middle" (under the turn
  * card) or "top" (the top right corner). It's kept as two settings (SPEED_POS_CAR, and CAR_SPEED_SIDE for which bottom corner),
  * which used to be two separate choices in Settings, one of which did nothing unless the other was on Bottom.
  */
-fun Prefs.carSpeedSpot(): String = when (s(PreferenceKeys.SPEED_POS_CAR, "bottom")) {
+fun Prefs.carSpeedSpot(mirrored: Boolean = false): String = when (s(PreferenceKeys.SPEED_POS_CAR, "bottom")) {
     "middle" -> "middle"
     "top", "corner" -> "top"
     // ("auto": away from the trip card, which is on the right only when it's been put there)
-    else -> when (s(PreferenceKeys.CAR_SPEED_SIDE, "auto")) { "left" -> "bl"; "right" -> "br"; else -> if (s(PreferenceKeys.CAR_TRIP_POS, "auto") == "right") "bl" else "br" }
+    else -> when (s(PreferenceKeys.CAR_SPEED_SIDE, "auto")) { "left" -> "bl"; "right" -> "br"; else -> if ((s(PreferenceKeys.CAR_TRIP_POS, "auto") == "right") != mirrored) "bl" else "br" }
 }
 
 fun Prefs.setCarSpeedSpot(spot: String) {

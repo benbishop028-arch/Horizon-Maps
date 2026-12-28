@@ -954,6 +954,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nCarPanel.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoundScreen.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTripSize.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nCarColumn.rows(code))
         // Phrases that had no translation at all: nothing written earlier is replaced
         fun gaps(code: String, rows: () -> List<Pair<String, String>>) { m[code]?.let { into -> for ((en, tr) in rows()) into.putIfAbsent(en, tr) } }
         for (code in m.keys) gaps(code) { I18nGaps.rows(code) }
