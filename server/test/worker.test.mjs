@@ -43,3 +43,32 @@ test("create, look up through the shared box, vote, and country rules", async ()
   assert.equal((await v.json()).report.confidence, "confirmed");
   assert.equal((await call("/reports?bbox=1,2,3,4", { headers: { "x-report-session": sb } })).status, 400);
 });
+
+test("the other app's server gets our list only with its key, and only once switched on", async () => {
+  const key = "p".repeat(32), auth = { headers: { authorization: "Bearer " + key } };
+  assert.equal((await call("/partner/reports", auth)).status, 404);
+  const s = (await (await post("/session", { install: "cccccccccccccccccccccc", want: "reports" })).json()).reports;
+  await post("/reports", { type: "accident", lat: 51.5, lon: -0.1, partners: true }, { "x-report-session": s });
+  await post("/reports", { type: "hazard", lat: 51.6, lon: -0.1 }, { "x-report-session": s });
+  env.PUSULA_SEND_KEY = key; env.PARTNER_SEND = "on";
+  assert.equal((await call("/partner/reports")).status, 404);
+  const r = await call("/partner/reports", auth);
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).reports.map(x => x.type), ["accident"]);
+  delete env.PUSULA_SEND_KEY; env.PARTNER_SEND = "off";
+  // (a kept answer is no way round the switch)
+  assert.equal((await call("/partner/reports", auth)).status, 404);
+});
+
+test("the every-minute run does nothing while no other app is set up, and reads their list once it is", async () => {
+  const was = globalThis.fetch; let asked = 0;
+  globalThis.fetch = async () => { asked++; return new Response(JSON.stringify({ reports: [{ id: "z", type: "hazard", lat: 40, lon: 29, created: Math.floor(Date.now() / 1000) - 5 }] })); };
+  try {
+    await worker.scheduled({ cron: "* * * * *" }, env, null); assert.equal(asked, 0);
+    await worker.scheduled({ cron: "* * * * *" }, { ...env, PUSULA_FEED_URL: "https://p.example/x", PUSULA_FEED_KEY: "k" }, null); assert.equal(asked, 1);
+    assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM reports WHERE source = 'pusula'").get().n, 1);
+    // the 15-minute run finds the secrets gone and clears them out
+    await worker.scheduled({ cron: "*/15 * * * *" }, env, null);
+    assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM reports WHERE source = 'pusula'").get().n, 0);
+  } finally { globalThis.fetch = was; }
+});

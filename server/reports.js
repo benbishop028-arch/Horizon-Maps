@@ -28,6 +28,8 @@ export const TYPES = {
 // returns reports in the shape ingest() takes (see the end of this file).
 export const SOURCES = {
   user: { name: "Horizon drivers" },
+  // (another app's drivers, see partners.js. drivers: one phone's word, like our own, so not "confirmed" until someone else saw it too)
+  pusula: { name: "Pusula Maps", drivers: true },
 };
 
 // ------------------------------------------------------------------ limits
@@ -84,6 +86,13 @@ export function impossible(lat, lon) {
   return false;
 }
 
+/** A heading in whole degrees from 0 to 359, or null when there isn't one. */
+export function headingOf(v) {
+  if (v == null || v === "") return null;
+  const h = Math.round(Number(v));
+  return Number.isFinite(h) ? ((h % 360) + 360) % 360 : null;
+}
+
 function randomId() {
   const b = new Uint8Array(12); crypto.getRandomValues(b);
   return Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
@@ -119,6 +128,11 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS votes (report TEXT NOT NULL, voter TEXT NOT NULL, vote TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (report, voter))`,
   `CREATE TABLE IF NOT EXISTS quota (who TEXT PRIMARY KEY, day INTEGER NOT NULL, reports INTEGER NOT NULL DEFAULT 0, votes INTEGER NOT NULL DEFAULT 0,
      minute INTEGER NOT NULL DEFAULT 0, rmin INTEGER NOT NULL DEFAULT 0, vmin INTEGER NOT NULL DEFAULT 0)`,
+  // swapping reports with another app (partners.js): our reports whose driver agreed to it; what each partner's list held last time;
+  // and the partners' reports our drivers voted away
+  `CREATE TABLE IF NOT EXISTS shareable (report TEXT PRIMARY KEY)`,
+  `CREATE TABLE IF NOT EXISTS partners (source TEXT PRIMARY KEY, at INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', seen TEXT NOT NULL DEFAULT '{}')`,
+  `CREATE TABLE IF NOT EXISTS dropped (id TEXT PRIMARY KEY, until INTEGER NOT NULL)`,
 ];
 
 let schemaReady = false;
@@ -138,7 +152,7 @@ export function publicShape(r) {
     created: r.created, confirmed: r.confirmed, expires: r.expires,
     votes: { still: r.still, gone: r.gone },
     // (confirmed by a second phone: a "still there" vote, or the same report from someone else)
-    confidence: r.source !== "user" || r.others > 0 ? "confirmed" : "low",
+    confidence: (r.source !== "user" && !(SOURCES[r.source] && SOURCES[r.source].drivers)) || r.others > 0 ? "confirmed" : "low",
     source: r.source, geohash: r.geohash,
     rb: { kind: 1315, t: t.rb },
   };
@@ -187,8 +201,7 @@ export async function createUserReport(db, secret, install, input, now, offTypes
   if (impossible(lat, lon)) return { status: 400, body: { error: "bad position" } };
   // (a position the phone itself says is rough is no use to anyone)
   if (input.accuracy != null && Number(input.accuracy) > 250) return { status: 400, body: { error: "position too rough" } };
-  let heading = input.heading == null ? null : Math.round(Number(input.heading));
-  if (!Number.isFinite(heading)) heading = null; else heading = ((heading % 360) + 360) % 360;
+  const heading = headingOf(input.heading);
 
   const who = await whoToday(secret, install, now);
   // the same phone reporting the same thing again close by: the first one stands (not counted against the limits)
@@ -207,6 +220,8 @@ export async function createUserReport(db, secret, install, input, now, offTypes
   const id = randomId();
   const row = await store(db, { id, type, lat, lon, heading, source: "user", created: now }, now);
   await db.prepare("UPDATE reports SET who = ?, owner = ? WHERE id = ?").bind(who, await whoFor(secret, install, id), id).run();
+  // (the app says so only once the driver has agreed to their reports going to our partner as well)
+  if (input.partners === true) await db.prepare("INSERT OR IGNORE INTO shareable (report) VALUES (?)").bind(id).run();
   return { status: 201, body: { report: publicShape({ ...row, who }) } };
 }
 
@@ -261,7 +276,11 @@ async function applyVote(db, r, voter, vote, now) {
     gone++;
     // each "gone" halves the time it has left; enough of them (and more than said it's still there) and it goes
     expires = now + Math.floor(Math.max(0, expires - now) / 2);
-    if (gone >= LIMITS.goneToHide && gone > still) { await remove(db, r.id); return null; }
+    if (gone >= LIMITS.goneToHide && gone > still) {
+      // (another app's report would come straight back with its next list)
+      if (r.source !== "user") await db.prepare("INSERT OR REPLACE INTO dropped (id, until) VALUES (?, ?)").bind(r.id, r.created + t.max).run();
+      await remove(db, r.id); return null;
+    }
   }
   await db.batch([
     db.prepare("INSERT INTO votes (report, voter, vote, at) VALUES (?, ?, ?, ?)").bind(r.id, voter, vote, now),
@@ -296,7 +315,28 @@ export async function inBox(db, [w, s, e, n], now) {
     `SELECT * FROM reports WHERE cell IN (${cellsIn(w, s, e, n).join(",")}) AND expires > ?
        AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ORDER BY created DESC LIMIT ${LIMITS.maxPerAnswer}`)
     .bind(now, s, n, w, e).all()).results || [];
-  return rows.map(publicShape);
+  return oneEach(rows).map(publicShape);
+}
+
+/**
+ * The same thing reported by our drivers and another app's is sent once, as ours and as confirmed: two apps saw it. (Looked up by small
+ * squares, so a full answer takes no time.)
+ */
+export function oneEach(rows) {
+  const theirs = r => !!(SOURCES[r.source] && SOURCES[r.source].drivers);
+  if (!rows.some(theirs)) return rows;
+  const key = (t, y, x) => t + "|" + y + "|" + x;
+  const sq = r => [Math.floor(r.lat * 400), Math.floor(r.lon * 400 * Math.max(0.2, Math.cos(Math.round(r.lat) * Math.PI / 180)))];
+  const ours = new Map();
+  for (const r of rows) if (r.source === "user") { const [y, x] = sq(r), k = key(r.type, y, x); if (!ours.has(k)) ours.set(k, []); ours.get(k).push(r); }
+  const both = new Set(), skip = new Set();
+  for (const r of rows) {
+    if (!theirs(r)) continue;
+    const [y, x] = sq(r);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of ours.get(key(r.type, y + dy, x + dx)) || [])
+      if (metres(r.lat, r.lon, o.lat, o.lon) <= LIMITS.mergeMetres) { both.add(o.id); skip.add(r.id); }
+  }
+  return rows.filter(r => !skip.has(r.id)).map(r => both.has(r.id) ? { ...r, others: Math.max(1, r.others) } : r);
 }
 
 /** Deletes what has run out (and votes and limits left over). Run every 15 minutes by the schedule in wrangler.toml. */
@@ -304,6 +344,8 @@ export async function cleanUp(db, now) {
   await db.batch([
     db.prepare("DELETE FROM votes WHERE report IN (SELECT id FROM reports WHERE expires <= ?)").bind(now),
     db.prepare("DELETE FROM reports WHERE expires <= ?").bind(now),
+    db.prepare("DELETE FROM shareable WHERE report NOT IN (SELECT id FROM reports)"),
+    db.prepare("DELETE FROM dropped WHERE until <= ?").bind(now),
     db.prepare("DELETE FROM votes WHERE at < ?").bind(now - 15 * DAY),
     db.prepare("DELETE FROM quota WHERE day < ?").bind(Math.floor(now / DAY)),
   ]);

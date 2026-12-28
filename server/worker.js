@@ -9,6 +9,7 @@
 // GET  /reports?bbox=w,s,e,n       shared road reports in a box (header X-Report-Session). Shared on a grid, like incidents.
 // POST /reports                    a new report: { type, lat, lon, heading?, accuracy? }.
 // POST /reports/<id>/vote          { vote: "still_there" | "no_longer_there" }.
+// GET  /partner/reports            our own drivers' reports for another app's server, with its key (off until set up; see partners.js).
 // /trips, /t/<id>                 live trip sharing: see trips.js.
 // GET  /weather?lat=..&lon=..      the weather, for the Google Play version: see weather.js.
 // Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
@@ -18,6 +19,7 @@
 // The keys never leave this server: the app only ever sees hour-long tokens.
 
 import * as R from "./reports.js";
+import * as P from "./partners.js";
 import { trips, cleanTrips } from "./trips.js";
 import { weather } from "./weather.js";
 
@@ -37,6 +39,7 @@ export default {
     try {
       if (url.pathname === "/session" && req.method === "POST") return await session(req, env);
       if (url.pathname.startsWith("/tomtom/")) return await tomtom(req, env, url, ctx);
+      if (url.pathname === "/partner/reports") return await partnerReports(req, env, ctx);
       if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) return await reports(req, env, url, ctx);
       if (url.pathname === "/trips" || url.pathname.startsWith("/trips/") || url.pathname.startsWith("/t/"))
         return await trips(req, env, url, () => reportInstall(env, req.headers.get("x-report-session")));
@@ -51,9 +54,12 @@ export default {
   // every 15 minutes (wrangler.toml [triggers]): expired reports are deleted, and any other report sources are read
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
-    await R.ensureSchema(env.DB);
     const now = Math.floor(Date.now() / 1000);
+    // (every minute: only the other app's reports, and nothing at all while that's switched off)
+    if (event && event.cron === EVERY_MINUTE) return await P.readPartners(env, now);
+    await R.ensureSchema(env.DB);
     await R.cleanUp(env.DB, now);
+    try { await P.forgetPartners(env); } catch (e) { /* tried again next time */ }
     try { await cleanTrips(env.DB, now); } catch (e) { /* never stops the reports' own work */ }
     for (const feed of FEEDS) {
       try { await R.ingest(env.DB, feed.source, await feed.fetch(env, now), now); } catch (e) { /* one feed failing never stops the rest */ }
@@ -65,6 +71,20 @@ export default {
 // be listed in SOURCES in reports.js, and fetch returns items shaped { ref, type, lat, lon, heading?, created?, expires? }.
 // For example a road authority's feed, or reports from Roadbeacon's Nostr relays, turned into those items.
 const FEEDS = [];
+const EVERY_MINUTE = "* * * * *";
+
+// Our own drivers' reports for the other app's server (partners.js). Without the right key it's as if this didn't exist.
+async function partnerReports(req, env, ctx) {
+  if (!env.DB || req.method !== "GET" || !await P.partnerFor(env, req)) return json({ error: "not found" }, 404);
+  const key = new Request("https://reports.cache.invalid/partner");
+  const hit = await caches.default.match(key);
+  if (hit) return json(await hit.json());
+  await R.ensureSchema(env.DB);
+  const out = await P.partnerList(env.DB, Math.floor(Date.now() / 1000));
+  const keep = new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=30" } });
+  if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(key, keep)); else await caches.default.put(key, keep);
+  return json(out);
+}
 
 function json(o, status = 200) {
   return new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -97,6 +117,7 @@ async function health(env) {
   // shared road reports: the database is bound and answers (nothing is read from it)
   if (!env.DB) out.reports = "no database bound (see README.md, Shared road reports)";
   else { try { await R.ensureSchema(env.DB); await env.DB.prepare("SELECT 1").first(); out.reports = "ok"; } catch (e) { out.reports = "the database did not answer"; } }
+  if (env.DB) try { out.partners = await P.partnerHealth(env); } catch (e) { out.partners = "the database did not answer"; }
   healthCache = { at: Date.now(), body: out };
   return json(out);
 }

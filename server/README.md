@@ -75,6 +75,30 @@ added as one entry in `SOURCES` (reports.js) and one in `FEEDS` (worker.js), a f
 no change. Field and type names follow Roadbeacon's road events (Nostr kinds 1315 and 1316): `rb.t` on each report is
 Roadbeacon's category, positions have six decimals, and each report carries a 6-character geohash. Nothing talks to Nostr yet.
 
+### Reports swapped with another app (Pusula Maps)
+
+The code is in `partners.js`. The two servers talk to each other; neither app contacts the other one's server. **Both halves are
+off until set up**, and each can be switched off alone.
+
+- **Receiving:** once a minute the other server's list of live reports is read and kept with ours, with `source` "pusula". The
+  app needs no change to show them. Set the secrets `PUSULA_FEED_URL` (https) and `PUSULA_FEED_KEY` (sent as
+  `Authorization: Bearer <key>`) in Workers › horizon-maps-keys › Settings › Variables and Secrets. Delete either and their
+  reports are gone within 15 minutes.
+- **Sending:** `GET /partner/reports` lists our own drivers' live reports, only those sent with `"partners": true` (the driver
+  agreed), never another app's. Needs the secret `PUSULA_SEND_KEY` (24 characters or more) and `PARTNER_SEND` set to "on". Don't
+  switch it on before the app asks drivers for it and the privacy policy says so.
+- `/health` shows whether each half is on and how the last read went.
+
+Both lists have the same shape. Times are UTC seconds; a report missing from the list is gone:
+
+    {"version": 1, "at": 1800000000, "reports": [
+      {"id": "abc123", "type": "hazard", "lat": 50.9, "lon": -1.4, "heading": 90,
+       "created": 1799999000, "expires": 1800009000, "still": 1, "gone": 0}]}
+
+Their types are turned into ours by `PARTNERS` in `partners.js`; a type not listed there is left out. A report never lasts longer
+than one of our own of that type. The same thing from both apps is sent to phones once, as confirmed. One that Horizon drivers
+vote away stays away. The country rules apply to what phones here are sent; the other app must follow the law in its own.
+
 ### What is stored (privacy)
 
 - Per report: type, position (6 decimals), heading if known, made / last confirmed / expiry times, vote counts, source,
