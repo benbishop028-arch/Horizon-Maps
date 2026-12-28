@@ -3580,7 +3580,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // your full 3D car or arrow: drawn later in this frame by the map's top layer ([CarOnTop]), so it is over everything, the route
         // and its turn arrows too (as Mapbox's own location marker is); drawn here only if that layer isn't in the map
         if (stAnchor != null && street.car != null) {
-            carAnchor = stAnchor; carZoom = zoom - mapZoomShift; carPpm = worldSize / (40075016.686 * Math.cos(Math.toRadians(street.atLat))); carHaze = hz; carFrame = frames
+            carAnchor = stAnchor; street.midW = wc.toFloat(); carZoom = zoom - mapZoomShift; carPpm = worldSize / (40075016.686 * Math.cos(Math.toRadians(street.atLat))); carHaze = hz; carFrame = frames
             if (!carOnTopAdded) drawCar()
         }
         // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)

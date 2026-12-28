@@ -518,6 +518,9 @@ internal class StreetModels(private val ctx: android.content.Context) {
      * Draws the street models and (with [withCar]) the car. [anchor] gives the matrix for metres east, south and up from a place;
      * [mapZoom] is the Mapbox map's zoom (the sizes are worked out from it, as there); [ppm] map points per metre; [density] the screen's.
      */
+    /** How far from the camera the middle of the map is (set by the 3D layer with each frame; 0: not known). */
+    var midW = 0f
+
     /** How tall the map is, in pixels (set by the 3D layer). */
     var viewH = 0
 
@@ -581,13 +584,15 @@ internal class StreetModels(private val ctx: android.content.Context) {
         if (withCar && c != null && hasMe) {
             val lat = meLat; val lon = meLon
             // (the same size on screen at every zoom, as Mapbox's "viewport" models)
-            val mpu = (c.pxPerUnit / density / Math.max(ppm, 1e-9)).toFloat()
+            // (and wherever it is on the screen: farther up a tilted map everything is drawn smaller, which is made up for, CroniX-Business #780)
+            val at = anchor(lat, lon)
+            val mpu = (c.pxPerUnit / density / Math.max(ppm, 1e-9)).toFloat() * evenSize(at[15], midW)
             GLES20.glUniform3f(uScale, mpu, mpu, mpu)
             if (carVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); carVbo = ids[0] }
             carInst.position(0); carInst.put(0f); carInst.put(0f); carInst.put(Math.toRadians(meH + c.turn).toFloat()); carInst.put(0f); carInst.position(0)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 16, carInst, GLES20.GL_DYNAMIC_DRAW)
             GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
-            GLES20.glUniformMatrix4fv(uMvp, 1, false, anchor(lat, lon), 0)
+            GLES20.glUniformMatrix4fv(uMvp, 1, false, at, 0)
             // (no haze on your own car)
             GLES20.glUniform3f(uFog, 1e9f, 2e9f, 0f)
             // the untinted part first (the disc under the arrow, or the car's glass, lights and tyres), then the part in your colour
@@ -637,3 +642,6 @@ internal class StreetModels(private val ctx: android.content.Context) {
         forget()
     }
 }
+
+/** How much bigger your car is made for being [w] from the camera, when what the map is centred on is [mid] from it: three times at most, so it isn't huge near the horizon. */
+internal fun evenSize(w: Float, mid: Float): Float = if (w > 0f && mid > 0f) (w / mid).coerceIn(0.5f, 3f) else 1f

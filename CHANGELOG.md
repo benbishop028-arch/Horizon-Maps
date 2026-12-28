@@ -8,6 +8,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Long drives: turns, voice and the distance left no longer fall behind the map, by up to 300 m after 100 km on TomTom routes (thanks to joebGer19, #786)
 - Android Auto: the map no longer stays in day colours after dark when Android Auto itself has gone dark (thanks to joebGer19, #785)
 - 3D buildings: lorries and overhead signs no longer stand on motorways and main roads as if they were houses (thanks to CroniX-Business, #781)
+- 3D car and arrow: they keep their size when you move a tilted map by hand, instead of shrinking towards the top (thanks to CroniX-Business, #780)
 
 ## 1.0.1512 — 28 Dec 2026
 
