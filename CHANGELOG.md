@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - STOP signs, Give Way signs and speed bumps: the next one on your route shows how far away it is, right beside the sign on the map, instead of a pop-up. Bumps in a row get one alert, saying how long they go on for (thanks to JMonkeyy64)
 
 ### Improved
+- Android Auto in left-hand drive cars: the turn and trip cards are back on the left unless you choose otherwise, in Settings › Android Auto › Turn card (thanks to joebGer19, #769)
 - Route choice: says "Avoiding motorways" when that setting is on, with a button to use them again, on the phone, head units and Android Auto. The first-time setup now says "Roads to avoid"
 - Roadworks, traffic and accidents: you're warned about 2 km (1 mile) before and again just before, instead of once up to 8 km ahead, and told how long the stretch is. Once you're in it the card shows how much is left. Choose how early in Settings › Alerts › How early to warn (thanks to SelfmadestromDE, #771)
 - Settings: every size slider now has 100% in the middle, the usual size always reads 100% (Button size said 140% on head units), and the example turn can be folded away sideways too

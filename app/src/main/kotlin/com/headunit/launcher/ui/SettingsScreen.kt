@@ -1778,7 +1778,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
     }
     SGroup(L.t("Card positions on the car screen")) {
         val mir = prefs.carCardsRight()
-        SChoice(L.t("Turn card"), listOf("auto" to L.t("By steering wheel"), "left" to L.t("Top left"), "right" to L.t("Top right")), prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "auto"), def = "auto") { prefs.put(PreferenceKeys.CAR_CARDS_SIDE, it) }
+        SChoice(L.t("Turn card"), listOf("auto" to L.t("By steering wheel"), "left" to L.t("Top left"), "right" to L.t("Top right")), prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left"), def = "left") { prefs.put(PreferenceKeys.CAR_CARDS_SIDE, it) }
         SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "centre" to L.t("Bottom centre"), "right" to L.t(if (mir) "Bottom left" else "Bottom right")), prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto"), def = "auto") { prefs.put(PreferenceKeys.CAR_TRIP_POS, it) }
         // (Android Auto's split screen, the map in a tile beside another app: a bar along the bottom, or a narrow column, GitHub)
         SChoice(L.t("Trip card in split screen"), listOf("bar" to L.t("Bar along the bottom"), "column" to L.t("Column under the turn card")), prefs.s(PreferenceKeys.CAR_SPLIT_TRIP, "bar"), def = "bar") { prefs.put(PreferenceKeys.CAR_SPLIT_TRIP, it) }
