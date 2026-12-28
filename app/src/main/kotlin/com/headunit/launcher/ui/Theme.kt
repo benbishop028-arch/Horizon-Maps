@@ -147,6 +147,9 @@ object NightWatch {
     /** The unit's headlight setting ("car_mode") as last read, or null when it has none. */
     @Volatile var lamps: Int? = null
     private val last = java.util.concurrent.ConcurrentHashMap<String, Pair<Boolean, Long>>()
+    /** Always in the report. The others only when there's something to say: the headlights, and on Android Auto what the car last said, what
+     *  the app's copy of the car's settings says now, and what the map on the car screen is. */
+    private val ALWAYS = setOf("screen", "config", "setting")
 
     fun note(night: Boolean, what: String) {
         val p = last[what]
@@ -155,7 +158,7 @@ object NightWatch {
 
     fun line(): String {
         val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.UK)
-        return "Night signals: system setting $setting" + (lamps?.let { " · car_mode $it" } ?: "") + " · " + listOf("screen", "config", "setting", "lights").filter { it != "lights" || last.containsKey(it) }.joinToString(" · ") { k ->
+        return "Night signals: system setting $setting" + (lamps?.let { " · car_mode $it" } ?: "") + " · " + listOf("screen", "config", "setting", "lights", "car", "car now", "car map").filter { it in ALWAYS || last.containsKey(it) }.joinToString(" · ") { k ->
             val p = last[k]
             if (p == null) "$k ?" else "$k ${if (p.first) "night" else "day"} since ${fmt.format(java.util.Date(p.second))}"
         }

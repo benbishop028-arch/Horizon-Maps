@@ -253,8 +253,22 @@ class CarNavSession : Session() {
         "dusk" -> true
         "phone" -> phoneDark()
         // sunrise and sunset where you are: for cars that go dark whenever the headlights are on, even by day (GitHub #140)
-        "sun" -> sunDark() ?: carContext.isDarkMode
-        else -> carContext.isDarkMode
+        "sun" -> sunDark() ?: carNight()
+        else -> carNight()
+    }
+
+    /**
+     * Whether the car wants night colours: what it last said itself. Android can put the app's copy of the car's settings back to how they
+     * were when the drive began (when the phone's own settings change, say it is turned round), and the map then stayed on day after dark
+     * until the car's setting was switched by hand (joebGer19, #785).
+     */
+    private fun carNight(): Boolean = carSaid ?: carContext.isDarkMode
+    private var carSaid: Boolean? = null
+    private fun carSays(c: Configuration) {
+        val m = c.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (m == Configuration.UI_MODE_NIGHT_UNDEFINED) return
+        carSaid = m == Configuration.UI_MODE_NIGHT_YES
+        com.headunit.launcher.ui.NightWatch.note(carSaid == true, "car")
     }
 
     private fun sunDark(): Boolean? {
@@ -276,6 +290,8 @@ class CarNavSession : Session() {
                 // whatever the setting: if the map's day / night doesn't match what it should be now, put it right (a run of quick
                 // switches, through tunnels and underpasses, could leave it on night for good, GitHub #292)
                 if (appliedDark != null && appliedDark != carDark()) applyTheme()
+                // (for the problem report)
+                com.headunit.launcher.ui.NightWatch.note(carContext.isDarkMode, "car now")
             } catch (e: Exception) { }
             sunHandler.postDelayed(this, 20_000L)
         }
@@ -285,7 +301,7 @@ class CarNavSession : Session() {
     /** The phone's own light / dark mode (the system setting, not the car's), GitHub #69. */
     private fun phoneDark(): Boolean = try {
         (android.content.res.Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    } catch (e: Exception) { carContext.isDarkMode }
+    } catch (e: Exception) { carNight() }
 
     /** The phone switching light / dark (by hand or on its schedule) while the car screen is set to match it. */
     private val phoneThemeWatch = object : android.content.ComponentCallbacks {
@@ -313,6 +329,7 @@ class CarNavSession : Session() {
     private fun applyThemeNow() {
         val d = carDark()
         appliedDark = d
+        com.headunit.launcher.ui.NightWatch.note(d, "car map")
         ClusterLink.dark = d
         holder.engine?.applyStyle(d)
         if (::surface.isInitialized) surface.dark.value = d
@@ -496,6 +513,7 @@ class CarNavSession : Session() {
 
     override fun onCarConfigurationChanged(newConfiguration: Configuration) {
         // day / night on the car screen follows the car (its headlights or its own setting), unless set otherwise on the car
+        carSays(newConfiguration)
         applyTheme()
     }
 }
