@@ -905,7 +905,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         val t = e.turn; val eta = e.eta
         // Android Auto's buttons only change with the state (rebuilding them every second while the distance counts down made the
         // host redo its layout for nothing); the turn and distance go to the car's displays through updateTrip
-        val sig = "${playCar && e.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)}|${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}"
+        val sig = "${playCar && e.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)}|${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}|${com.headunit.launcher.ui.CarButtons.side}"
         if (sig != lastSig) { lastSig = sig; invalidate() }
         val tsig = "${t?.maneuver}|${t?.street}|${t?.landmark}|${t?.exit}|${t?.dist?.let { Math.round(it / 10) }}|${eta?.secs?.let { Math.round(it / 30) }}|${eta?.dist?.let { Math.round(it / 100) }}|${System.identityHashCode(t?.lanes)}"
         if (guiding && t != null && eta != null && tsig != lastTrip) {
@@ -961,6 +961,16 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         val guiding = e != null && e.route != null && !e.previewing
         val strip = ActionStrip.Builder()
         val previewing = e != null && e.route != null && e.previewing
+        // Cards on the right, on a car screen worked by touch: one button here, Settings, in line with the zoom buttons. The others are on the
+        // app's own strip down the left, so the turn card has the top of the screen. (A demo drive keeps the full row: its buttons are words)
+        val demo = e != null && (e.prefs.b(PreferenceKeys.DEMO, false) || e.simMode != 0)
+        val single = com.headunit.launcher.ui.CarButtons.side && e != null && !demo
+        com.headunit.launcher.ui.CarButtons.single = single
+        if (previewing && single) {
+            // (Start, the routes and Cancel are all on the card)
+            strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { e?.endRoute(); invalidate() }.build())
+            return NavigationTemplate.Builder().setActionStrip(strip.build()).build()
+        }
         if (previewing) {
             // the route choice (drawn by the app on the map): start, try the next route, or cancel
             strip.addAction(Action.Builder().setTitle(L.t(if (e?.demoNext == true) "Start demo drive" else "Start")).setOnClickListener { e?.beginNavigation(); invalidate() }.build())
@@ -983,6 +993,13 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             // the app's settings card is over the map: one button to close it (as for the search card below; while navigating,
             // the search and stops cards too)
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { closeSearch() }.build())
+        } else if (!playCar && com.headunit.launcher.ui.CarSearch.open) {
+            // the app's search card is over the map: Android Auto's buttons would sit on top of it, so there's just one to close it
+            // (which a rotary knob can reach too)
+            strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { closeSearch() }.build())
+        } else if (single) {
+            // (a faster route's Switch and Keep, and a paused trip's Carry on, are on their cards)
+            strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_settings)).setOnClickListener { openSettings() }.build())
         } else if (guiding && fr != null) {
             // a faster route turned up: switch or keep (also on the map card, for cars that pass taps on)
             strip.addAction(Action.Builder().setTitle(L.t("Switch −{0} min", fr.savedMin)).setOnClickListener { e?.acceptFaster(); invalidate() }.build())
@@ -1015,10 +1032,6 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
                 }
             }
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_settings)).setOnClickListener { openSettings() }.build())
-        } else if (!playCar && com.headunit.launcher.ui.CarSearch.open) {
-            // the app's search card is over the map: Android Auto's buttons would sit on top of it, so there's just one to close it
-            // (which a rotary knob can reach too)
-            strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { closeSearch() }.build())
         } else {
             // Report has the Search button's place, and Search is the first row in Places. Every car gets Places: a rotary knob or
             // the car's buttons can only reach Android Auto's own buttons, never the search bar and chips the app draws on the map
