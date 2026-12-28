@@ -8674,14 +8674,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val seenFast = cur.exitNo.isNotBlank() || roadFastNow
             val fastRoad = seenFast || (laneFastFor == cur.off && laneFast)
             laneFast = fastRoad; laneFastFor = cur.off
-            val realSec = if (d < (if (fastRoad) 1900 else 1000) && !arriving) r.lanes.filter {
-                // a section has to run up to this junction: one ending well before it belongs to a junction on the way (an
-                // earlier slip road), and lit its exit lane as if that were the turn to take
-                progress < it.end + 5 && it.end > cur.off - (if (fastRoad) 150 else 60) && it.end < cur.off + 200 &&
-                    // nor one that belongs to the turn after this (two roundabouts close together: the second one's lanes were shown
-                    // on the way into the first, Reddit)
-                    (nxt == null || nxt.off - cur.off < 15.0 || it.end < nxt.off - 10.0 || abs(it.end - cur.off) < abs(it.end - nxt.off))
-            }.sortedWith(compareByDescending<LaneSec> { it.lanes.size }.thenBy { abs(it.end - cur.off) }).firstOrNull() else null
+            // (kept once picked, until the junction is behind you: with several sections on the way in, passing the end of one swapped the
+            // lanes shown for the next one's, or for the painted ones, so they jumped about, Last_Lion_437 on Reddit)
+            if (laneHeldRoute !== r || laneHeldFor != cur.off) { laneHeldRoute = r; laneHeldFor = cur.off; laneHeld = null }
+            val realSec = if (arriving) null else laneHeld ?: (if (d < (if (fastRoad) 1900 else 1000)) LaneChoice.turn(r.lanes, progress, cur.off, nxt?.off, fastRoad) else null)
+                .also { laneHeld = it }
             // for the feedback report: the lane list in use, as the route data gives it (so a junction with the wrong arrows can be
             // traced to the data or the app)
             laneNote = realSec?.let { s0 ->
@@ -10750,6 +10747,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var laneFast = false
     /** The junction (its distance along the route) [laneFast] was worked out for. */
     private var laneFastFor = -1.0
+    /** The route's own lane list picked for a junction, that junction (its distance along the route) and the route. */
+    private var laneHeld: LaneSec? = null
+    private var laneHeldFor = -1.0
+    private var laneHeldRoute: Route? = null
     private var earlyLaneFor = -1.0
 
     private fun updateLaneMarks(r: Route, cur: Step, sec: LaneSec?, d: Double) {

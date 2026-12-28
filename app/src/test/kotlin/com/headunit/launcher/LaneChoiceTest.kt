@@ -16,6 +16,15 @@ class LaneChoiceTest {
         assertNull(LaneChoice.through(listOf(sec(900.0, 1200.0, true, true)), 500.0, 9000.0, 1200.0))   // every lane works
     }
 
+    @Test fun theTurnsLanesAreTheWidestSectionRunningUpToIt() {
+        val wide = sec(700.0, 960.0, false, false, true); val near = sec(960.0, 1000.0, false, true)
+        val list = listOf(sec(300.0, 600.0, false, false, false, true), wide, near, sec(1100.0, 1290.0, false, false, false, true))
+        assertSame(wide, LaneChoice.turn(list, 400.0, 1000.0, 1300.0, false))
+        // (once passed it's no longer offered: NavEngine keeps the first answer for the whole way in)
+        assertSame(near, LaneChoice.turn(list, 970.0, 1000.0, 1300.0, false))
+        assertNull(LaneChoice.turn(list, 1010.0, 1000.0, 1300.0, false))
+    }
+
     @Test fun paintedArrowsBecomeLanes() {
         val t = listOf(listOf("LEFT"), listOf("STRAIGHT"), listOf("STRAIGHT", "RIGHT"))
         assertEquals(listOf("LEFT", null, null), LaneChoice.fromPainted(t, "TURN_LEFT", 500.0)!!.lanes.map { it.follow })
