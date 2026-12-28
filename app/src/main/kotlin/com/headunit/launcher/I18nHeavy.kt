@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nHeavy {
     private val en = listOf("Only show heavier traffic", "Leaves out light slowing on the map, such as waiting at traffic lights. Your route line stays the same")
     private val t = mapOf(
-        "nl" to listOf("Alleen drukker verkeer tonen", "Laat lichte vertraging op de kaart weg, zoals wachten voor verkeerslichten. Je routelijn blijft hetzelfde"),
+        "nl" to listOf("Lichte vertragingen verbergen", "Laat lichte vertraging op de kaart weg, zoals wachten voor verkeerslichten. Je routelijn blijft hetzelfde"),
         "de" to listOf("Nur dichteren Verkehr zeigen", "Lässt leichte Verzögerungen auf der Karte weg, etwa das Warten an Ampeln. Deine Routenlinie bleibt gleich"),
         "fr" to listOf("Afficher seulement le trafic plus dense", "Ignore les légers ralentissements sur la carte, comme l'attente aux feux. La ligne de ton itinéraire ne change pas"),
         "es" to listOf("Mostrar solo el tráfico más denso", "Omite las retenciones leves en el mapa, como la espera en los semáforos. La línea de tu ruta no cambia"),

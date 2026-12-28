@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nNoLive {
     private const val EN = "No live traffic"
     private val t = mapOf(
-        "nl" to "Geen live verkeer",
+        "nl" to "Geen verkeersinfo",
         "de" to "Kein Live-Verkehr",
         "fr" to "Sans trafic en direct",
         "es" to "Sin tráfico en vivo",

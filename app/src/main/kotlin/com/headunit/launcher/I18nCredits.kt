@@ -17,7 +17,7 @@ internal object I18nCredits {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Gegevens en bronvermelding", "Waar de kaart en het offline zoeken vandaan komen, en hun licenties", "Satellietfoto's", "Offline zoeken · {0}", "Gemaakt op {0}", "Dit bestand downloaden ({0} MB)", "De vermeldingen komen van elke bron en staan in hun eigen woorden, dus in het Engels."),
+        "nl" to listOf("Gegevens en bronvermelding", "Bronnen van de kaart en offline zoekgegevens, inclusief licenties.", "Satellietfoto's", "Offline zoeken · {0}", "Gemaakt op {0}", "Dit bestand downloaden ({0} MB)", "De vermeldingen komen van elke bron en staan in hun eigen woorden, dus in het Engels."),
         "de" to listOf("Daten und Quellen", "Woher die Karte und die Offline-Suche stammen, und ihre Lizenzen", "Satellitenbilder", "Offline-Suche · {0}", "Erstellt am {0}", "Diese Datei herunterladen ({0} MB)", "Die Quellenangaben stammen von jeder Quelle selbst und bleiben in deren Wortlaut, also auf Englisch."),
         "fr" to listOf("Données et crédits", "D'où viennent la carte et la recherche hors ligne, et leurs licences", "Photos satellite", "Recherche hors ligne · {0}", "Créé le {0}", "Télécharger ce fichier ({0} Mo)", "Les crédits viennent de chaque source et restent dans ses propres mots, donc en anglais."),
         "es" to listOf("Datos y créditos", "De dónde vienen el mapa y la búsqueda sin conexión, y sus licencias", "Fotos de satélite", "Búsqueda sin conexión · {0}", "Creado el {0}", "Descargar este archivo ({0} MB)", "Los créditos vienen de cada fuente y se mantienen en sus propias palabras, por eso están en inglés."),

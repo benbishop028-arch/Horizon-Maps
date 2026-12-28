@@ -11,7 +11,7 @@ internal object I18nSpeedAlert {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Geluid snelheidswaarschuwing", "Dubbele piep", "Sirene", "Laag gezoem", "Het geluid voor te hard rijden of de topsnelheid, zodat het niet te verwarren is met de piepjes voor camera's en gevaren"),
+        "nl" to listOf("Geluid snelheidswaarschuwing", "Dubbele piep", "Sirene", "Laag gezoem", "Kies het geluid bij overschrijding van de snelheidslimiet of je ingestelde topsnelheid, zodat je het kunt onderscheiden van andere waarschuwingen."),
         "de" to listOf("Ton der Tempowarnung", "Doppelton", "Sirene", "Tiefes Brummen", "Der Ton für Überschreiten des Tempolimits oder der Höchstgeschwindigkeit, damit er nicht mit den Tönen für Blitzer und Gefahren verwechselt wird"),
         "fr" to listOf("Son de l'alerte de vitesse", "Double bip", "Sirène", "Bourdonnement grave", "Le son en cas de dépassement de la limite ou de la vitesse maximale, pour ne pas le confondre avec les bips des radars et des dangers"),
         "es" to listOf("Sonido del aviso de velocidad", "Doble pitido", "Sirena", "Zumbido grave", "El sonido al superar el límite o la velocidad máxima, para no confundirlo con los pitidos de radares y peligros"),

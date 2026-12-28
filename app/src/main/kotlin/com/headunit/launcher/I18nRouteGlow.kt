@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nRouteGlow {
     fun rows(code: String): List<Pair<String, String>> {
         val t = when (code) {
-            "nl" -> "Gloed om de route" to "Een zachte gloed om de routelijn. Uit is lichter werk voor een trage head-unit"
+            "nl" -> "Gloed rond de routelijn" to "Een zachte gloed om de routelijn. Uit is lichter werk voor een trage head-unit"
             "de" -> "Leuchten der Route" to "Ein sanftes Leuchten um die Routenlinie. Aus entlastet ein langsames Autoradio"
             "fr" -> "Halo de l'itinéraire" to "Un léger halo autour de l'itinéraire. Désactivé, c'est plus léger pour un autoradio lent"
             "es", "esar", "esmx" -> "Brillo de la ruta" to "Un brillo suave alrededor de la ruta. Desactivado, exige menos a una pantalla lenta"

@@ -11,7 +11,7 @@ internal object I18nDusk {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Schemer", "Altijd schemer", "Schemer houdt de kaart altijd in het avondlicht.", "Nacht ziet eruit als schemer", "'s Nachts houdt de kaart het zachtere avondlicht in plaats van helemaal donker te worden"),
+        "nl" to listOf("Schemer", "Altijd schemer", "Schemer houdt de kaart altijd in het zachte avondlicht.", "Schemerlicht in de nacht", "'s Nachts houdt de kaart het zachtere avondlicht in plaats van helemaal donker te worden"),
         "de" to listOf("Dämmerung", "Immer Dämmerung", "Dämmerung zeigt die Karte immer im Abendlicht.", "Nacht wie Dämmerung", "Nachts behält die Karte das weichere Abendlicht, statt ganz dunkel zu werden"),
         "fr" to listOf("Crépuscule", "Toujours crépuscule", "Crépuscule garde la carte dans la lumière du soir en permanence.", "Nuit comme le crépuscule", "La nuit, la carte garde la lumière plus douce du soir au lieu de devenir complètement sombre"),
         "es" to listOf("Atardecer", "Siempre atardecer", "Atardecer mantiene el mapa con la luz de la tarde todo el tiempo.", "Noche como atardecer", "De noche el mapa mantiene la luz más suave de la tarde en lugar de oscurecerse del todo"),

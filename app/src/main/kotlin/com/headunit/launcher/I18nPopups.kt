@@ -13,7 +13,7 @@ internal object I18nPopups {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Andere waarschuwingen als pop-up", "Scholen, drempels, trajectcontroles, weer en de rest. Uit: alleen flitsers, scherpe bochten en files komen als pop-up", "Ook als hij omhooggaat", "Uit: een nieuwe limiet wordt alleen genoemd als die lager is dan de vorige"),
+        "nl" to listOf("Andere waarschuwingen als pop-up", "Scholen, drempels, trajectcontroles, weer en de rest. Uit: alleen flitsers, scherpe bochten en files komen als pop-up", "Ook als hij omhooggaat", "Uit: alleen een verlaging van de maximumsnelheid wordt gesproken gemeld."),
         "de" to listOf("Andere Warnungen als Pop-up", "Schulen, Bodenwellen, Abschnittskontrollen, Wetter und der Rest. Aus: nur Blitzer, scharfe Kurven und Staus erscheinen als Pop-up", "Auch wenn es höher wird", "Aus: Ein neues Tempolimit wird nur angesagt, wenn es niedriger ist als das vorige"),
         "fr" to listOf("Autres alertes en pop-up", "Écoles, ralentisseurs, radars tronçons, météo et le reste. Désactivé : seuls les radars, virages serrés et bouchons s'affichent", "Aussi quand elle augmente", "Désactivé : une nouvelle limite n'est annoncée que si elle est plus basse que la précédente"),
         "es" to listOf("Otros avisos como ventana emergente", "Colegios, badenes, radares de tramo, tiempo y el resto. Desactivado: solo radares, curvas cerradas y atascos aparecen", "También cuando sube", "Desactivado: un nuevo límite solo se anuncia si es más bajo que el anterior"),

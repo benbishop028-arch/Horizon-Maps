@@ -19,7 +19,7 @@ internal object I18nRoutePrefs {
 
     private val t: Map<String, List<String>> get() = mapOf(
         "nl" to listOf("Inzoomen bij kruisingen", "Dichtstbij", "Nooit", "Korte ritten",
-            "Snelwegen worden vermeden als je bestemming minder ver weg is dan dit", "Korte ritten: onder", "Hoofdwegen voorkeur geven",
+            "Snelwegen worden vermeden als je bestemming minder ver weg is dan dit", "Korte ritten: onder", "Voorkeur voor hoofdwegen",
             "Blijft op hoofdwegen in plaats van woonstraten en smalle wegen, ook als het een paar minuten langer duurt (Hoofdwegen). Online kiest het uit de routes die Mapbox geeft; offline autoroutes geven de voorkeur aan grotere wegen", "Hoofdwegen"),
         "de" to listOf("Kreuzungszoom", "Am nächsten", "Nie", "Kurze Fahrten",
             "Autobahnen werden gemieden, wenn dein Ziel weniger als diese Entfernung weg ist", "Kurze Fahrten: unter", "Hauptstraßen bevorzugen",

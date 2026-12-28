@@ -6,7 +6,7 @@ internal object I18nCloseView {
         "Keeps the map close behind you with the lane markings showing, not just near junctions. It eases back out a little at motorway speeds so you can still see ahead")
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Dichte wegweergave", "Houdt de kaart dicht achter je met de rijstrookmarkeringen zichtbaar, niet alleen bij kruispunten. Op snelwegsnelheid zoomt hij iets uit, zodat je nog vooruit ziet"),
+        "nl" to listOf("Wegweergave van dichtbij", "Houdt de kaart dicht achter je met de rijstrookmarkeringen zichtbaar, niet alleen bij kruispunten. Op snelwegsnelheid zoomt hij iets uit, zodat je nog vooruit ziet"),
         "de" to listOf("Nahe Straßenansicht", "Hält die Karte nah hinter dir, mit sichtbaren Fahrstreifenmarkierungen, nicht nur an Kreuzungen. Bei Autobahntempo zoomt sie etwas heraus, damit du noch nach vorn siehst"),
         "fr" to listOf("Vue rapprochée de la route", "Garde la carte près de vous avec les marquages des voies visibles, pas seulement aux carrefours. Elle s'éloigne un peu à vitesse d'autoroute pour voir devant"),
         "es" to listOf("Vista cercana de la carretera", "Mantiene el mapa cerca detrás de usted con las marcas de los carriles visibles, no solo en los cruces. Se aleja un poco a velocidad de autopista para ver más adelante"),

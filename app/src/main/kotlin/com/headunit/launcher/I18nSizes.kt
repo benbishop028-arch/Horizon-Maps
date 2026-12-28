@@ -14,7 +14,7 @@ internal object I18nSizes {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Grootte gevaarborden", "Wegwerkzaamheden, afsluitingen en gevaarborden op de kaart", "Verder weg",
+        "nl" to listOf("Grootte waarschuwingsborden", "Wegwerkzaamheden, afsluitingen en gevaarborden op de kaart", "Verder weg",
             "Hoe dichtbij de kaart inzoomt voor afslagen, rijstroken en kruisingen. Verder weg houdt meer van de wegen eromheen in beeld; Dichterbij helpt op een klein scherm",
             "Het limietbord naast de snelheidsmeter, de komende limiet en de limietmelding"),
         "de" to listOf("Größe der Gefahrenschilder", "Baustellen, Sperrungen und Gefahrenschilder auf der Karte", "Weiter weg",

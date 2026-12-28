@@ -9,7 +9,7 @@ internal object I18nDock {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Horizon: ronde kaarten en één klein dock met knoppen", "Boodschappen", "Supermarkten in de buurt"),
+        "nl" to listOf("Horizon: afgeronde panelen en een compacte knoppenbalk", "Boodschappen", "Supermarkten in de buurt"),
         "de" to listOf("Horizon: runde Karten und ein kleines Dock mit Tasten", "Einkauf", "Supermärkte in der Nähe"),
         "fr" to listOf("Horizon : cartes arrondies et un petit dock de boutons", "Courses", "Supermarchés à proximité"),
         "es" to listOf("Horizon: tarjetas redondeadas y un pequeño dock de botones", "Supermercado", "Supermercados cerca"),
