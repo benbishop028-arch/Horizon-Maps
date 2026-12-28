@@ -340,6 +340,8 @@ object CarButtons {
     var stays by androidx.compose.runtime.mutableStateOf(false)
     /** The right edge of the part of the screen that stays free with every one of Android Auto's buttons up, in pixels (0: not known). */
     var stableRight by androidx.compose.runtime.mutableIntStateOf(0)
+    /** Split screen: the right edge of the app's part of the screen, in pixels, as far as it's known ([com.headunit.launcher.ScreenFit.tileEdge]; 0: not in split screen). */
+    var tileEdge by androidx.compose.runtime.mutableFloatStateOf(0f)
     /**
      * With the cards on the right, on a car screen worked by touch: Android Auto's row along the top is cut to one button and the app draws the
      * others itself down the left ([SideButtons]), so the cards needn't start under that row. Android Auto has no say in where its
@@ -516,7 +518,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val sideRow = sideWanted && CarButtons.single
         val aaBtn = com.headunit.launcher.ScreenFit.AA_BUTTONS * LocalAaDpPx.current
         val mirLeft by androidx.compose.animation.core.animateDpAsState(if (!mir) 0.dp else with(dens) {
-            val r = if (a == null) 0f else com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), LocalAaDpPx.current, stripUp)
+            val r = if (a == null) 0f else com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), LocalAaDpPx.current, stripUp, CarButtons.tileEdge)
             (if (stripUp) maxOf(r, aaBtn) else r).toDp() } + edge, tween(300), label = "carMirror")
         fun al(p: Alignment): Alignment = if (!mir) p else when (p) {
             Alignment.TopStart -> Alignment.TopEnd; Alignment.TopEnd -> Alignment.TopStart; Alignment.BottomStart -> Alignment.BottomEnd; Alignment.BottomEnd -> Alignment.BottomStart; else -> p
@@ -536,11 +538,15 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         } * aaUnit
         // (a narrow split screen with the buttons already taken out of its free part: the turn card is under their row, so it needn't be
         // narrower for them as well, and what's at the bottom only once)
-        val outAlready = upTile && a!!.top >= aaBtn * 0.8f
-        val tileR = if (outAlready) (insR - with(dens) { aaBtn.toDp() }).coerceAtLeast(0.dp) else insR
+        // (the column on the right is out of it too while the buttons are up. Later on only the row may be, for a Report button that stays:
+        // the cards then went past the edge, under the other app)
+        val tileEnd = CarButtons.tileEdge
+        val seenWider = a != null && tileEnd > a.right + aaBtn * 0.5f
+        val outAlready = upTile && a!!.top >= aaBtn * 0.8f && (seenWider || stripTimed)
+        val tileR = if (!outAlready) insR else if (seenWider) with(dens) { (wPx - tileEnd).coerceAtLeast(0f).toDp() } else (insR - with(dens) { aaBtn.toDp() }).coerceAtLeast(0.dp)
         val rightTop = if (mir) insL + edge else if (portrait) tileR + edge else insR + controlsGap
         // Android Auto's zoom and re-centre buttons, bottom right; reserve less space on smaller displays.
-        val rightBottomTo = if (mir) insL + edge else if (upTile && (small || outAlready)) (if (small) tileR else insR) + edge else if (foldedLow) with(dens) { com.headunit.launcher.ScreenFit.speedRight(wPx, a!!.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), LocalAaDpPx.current, false).toDp() } + edge
+        val rightBottomTo = if (mir) insL + edge else if (upTile && (small || outAlready)) (if (small) tileR else insR) + edge else if (foldedLow) with(dens) { com.headunit.launcher.ScreenFit.speedRight(wPx, a!!.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), LocalAaDpPx.current, false, CarButtons.tileEdge).toDp() } + edge
             else insR + if (portrait) 64.dp * aaUnit else controlsGap
         val rightBottom by androidx.compose.animation.core.animateDpAsState(rightBottomTo, tween(300), label = "carRight")
         val bottom = insB + edge
@@ -1053,6 +1059,9 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 var leftColW by remember { mutableStateOf(0) }
                 var leftColH by remember { mutableStateOf(0) }
                 var speedW by remember { mutableStateOf(0) }
+                // (the speedometer's own width standing up, and the width of the coming limits when they're beside it)
+                var speedUpW by remember(speedScale) { mutableStateOf(0) }
+                var limitsW by remember(speedScale) { mutableStateOf(with(dens) { (130.dp * speedScale).roundToPx() }) }
                 // Android Auto's split screen (the map in a tile beside another app: the surface stays full size and only the
                 // tile's part of it is visible): while navigating, the trip strip is a bar docked along the tile's bottom edge,
                 // centred, as Google Maps has it, instead of floating above the edge beside the other cards
@@ -1096,10 +1105,16 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 // it would run into the cards on the left, it sits above them instead
                 // (with some leeway before it moves back down: right on the edge, the cards' width changes with their text, and the
                 // speed sign kept jumping up and down between the two places)
-                val needPx = with(dens) { (left + 16.dp + 34.dp + rightBottom).toPx() } + leftColW + speedW
+                // (Android Auto's buttons are only counted once: in split screen the free part often has them taken out already)
+                val columnOut = a != null && (seenWider || (a.top >= aaBtn * 0.8f && wPx - a.right in aaBtn * 0.9f..aaBtn * 1.5f))
+                val sideRoom = with(dens) { (left + 16.dp + 34.dp + (if (columnOut && !mir && !portrait) minOf(rightBottom, insR + 6.dp) else rightBottom)).toPx() } + leftColW
+                // (by the speedometer standing up, without the coming limits beside it: those go on top of it instead when there's no room.
+                // They made it jump up above the trip card, and it stayed there, being wider lying down, JMonkeyy64)
+                val needPx = sideRoom + if (speedUpW > 0) speedUpW else speedW
                 var crowdedHeld by remember { mutableStateOf(false) }
                 val crowdedNow = needPx > wPx
                 val roomy = needPx + with(dens) { 48.dp.toPx() } < wPx
+                val limitsOnTop = splitView && !portrait && sideRoom + speedUpW + limitsW > wPx
                 androidx.compose.runtime.SideEffect { if (crowdedNow) crowdedHeld = true else if (roomy) crowdedHeld = false }
                 val crowded = crowdedNow || crowdedHeld
                 // Down in the bottom corner, level with the trip card and just left of Android Auto's zoom and re-centre buttons
@@ -1115,7 +1130,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 val aaPx = LocalAaDpPx.current
                 val touch = aaTouch
                 val freeR = if (portrait || a == null || !touch) insR else with(dens) {
-                    com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), aaPx, stripTimed).toDp() }
+                    com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), aaPx, stripTimed, CarButtons.tileEdge).toDp() }
                 val speedEnd by androidx.compose.animation.core.animateDpAsState(if (mir) insL + edge else freeR + 6.dp, tween(280), label = "speedEnd")
                 // (Settings > Android Auto > Speed position on the car screen: bottom as always, or up the side, clear of the cards on
                 // the left; at the top it sits below Android Auto's own buttons in the top corner)
@@ -1145,9 +1160,11 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     CoverGone(engine, 4)
                     val availableFit = minOf(1f, (maxWidth.value / 220f).coerceAtLeast(0.25f), (maxHeight.value / 150f).coerceAtLeast(0.25f))
                     val fittedScale = requestedSpeedScale * availableFit * (if (tile) 0.7f else if (short) 0.85f else 1f)
+                    val lying = (crowded || underTop) && !speedCorner && !speedTopRight
                     CompositionLocalProvider(LocalDensity provides Density(dens.density * fittedScale, dens.fontScale), LocalSpeedAtTop provides (speedCorner || speedTopRight),
+                        LocalSpeedRoom provides SpeedRoom(limitsOnTop, { if (!lying) speedUpW = it }, { limitsW = it }),
                         // (Horizon: squeezed above the trip card, it lies down, so it keeps off the turn card)
-                        LocalDockSpeed provides (if ((crowded || underTop) && !speedCorner && !speedTopRight) 2 else 0)) { ImmSpeed(engine) }
+                        LocalDockSpeed provides (if (lying) 2 else 0)) { ImmSpeed(engine) }
                 }
             }
         }

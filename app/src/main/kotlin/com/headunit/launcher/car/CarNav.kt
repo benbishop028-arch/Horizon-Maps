@@ -689,6 +689,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
         applyArea(visibleArea)
     }
 
+    /** Where the app's part of a split screen started, as last reported. */
+    private var tileLeft = -1
     /** Settings > Android Auto > Round screen, as last used. */
     private var roundMode = "auto"
     private fun roundPref(): String = try { Prefs(carContext.applicationContext).s(PreferenceKeys.CAR_ROUND, "auto") } catch (e: Exception) { "auto" }
@@ -718,6 +720,11 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             .let { Rect(it[0], it[1], it[2], it[3]) } else Rect(visibleArea)
         if (round) try { com.headunit.launcher.CarDiag.screen += " · round, using ${free.toShortString()}" } catch (e: Exception) { }
         area.value = free
+        // (split screen: how far our part of the screen reaches, buttons or not)
+        com.headunit.launcher.ui.CarButtons.tileEdge = if (round || width <= 1 || free.width() >= width * 0.75f) 0f else
+            com.headunit.launcher.ScreenFit.tileEdge(if (free.left == tileLeft) com.headunit.launcher.ui.CarButtons.tileEdge else 0f, free.right.toFloat(),
+                com.headunit.launcher.ScreenFit.AA_BUTTONS * com.headunit.launcher.ScreenFit.aaDpPx(width, height, currentDpi))
+        tileLeft = free.left
         // the map's locator goes in the part Android Auto leaves visible (on tall screens its cards cover the bottom of the map),
         // and sits a little higher on tall screens so the speed and trip cards at the bottom don't cover it
         val m = map ?: return

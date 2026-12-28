@@ -283,6 +283,21 @@ class ScreenFitTest {
         assertEquals(84f, ScreenFit.speedRight(800f, 716f, 84f, 0f, 0f, false), 0.1f)
     }
 
+    /** Split screen, the music player on the right: the speed never goes past the app's own part (JMonkeyy64). */
+    @Test fun splitScreenSpeedStaysInItsPart() {
+        // buttons up, then only Report's row left: the part reaches 830
+        var e = ScreenFit.tileEdge(0f, 754f, 76f)
+        assertEquals(526f, ScreenFit.speedRight(1280f, 754f, 84f, 754f, 1f, false, e), 0.1f)
+        e = ScreenFit.tileEdge(e, 830f, 76f)
+        assertEquals(450f, ScreenFit.speedRight(1280f, 830f, 84f, 754f, 1f, false, e), 0.1f)
+        // the buttons are back, and hidden again without Android Auto saying so
+        e = ScreenFit.tileEdge(e, 754f, 76f)
+        assertEquals(526f, ScreenFit.speedRight(1280f, 754f, 84f, 754f, 1f, true, e), 0.1f)
+        assertEquals(450f, ScreenFit.speedRight(1280f, 754f, 84f, 754f, 1f, false, e), 0.1f)
+        // a smaller part from now on
+        assertEquals(430f, ScreenFit.tileEdge(e, 430f, 76f), 0.1f)
+    }
+
     /** The row of buttons over the route choice, against a photo of one (about 457 dp), and never thought narrower than it is. */
     @Test fun routeButtonsRow() {
         val w = ScreenFit.stripWidth(listOf("Start", "Demo", "Next route", "Cancel"))

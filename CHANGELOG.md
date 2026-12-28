@@ -4,6 +4,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+
+### Improved
+
+### Fixed
+- Android Auto split screen: the speedometer no longer slides under the app beside the map once the buttons fade, and it stays put when a new speed limit is coming up (thanks to JMonkeyy64)
+
 ## 1.0.1510 — 28 Dec 2026
 
 ### New

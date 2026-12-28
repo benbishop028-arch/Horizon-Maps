@@ -320,13 +320,21 @@ internal object ScreenFit {
      * How far from the right edge the speed goes on the car screen, in pixels: clear of Android Auto's buttons while they are [up], in the
      * corner once they have hidden. Small car screens often go on reporting the free part with the buttons still in it: [right] and
      * [top] are its edges on a screen [width] wide, [stable] the right edge with the buttons always counted (0: not known), and [aaPx]
-     * Android Auto's dp in pixels (#757).
+     * Android Auto's dp in pixels (#757). In split screen the rest of the screen on the right is another app's, not the buttons': the speed
+     * only moves out as far as the app's part is known to reach ([edge], see [tileEdge]; JMonkeyy64 had it under the music player).
      */
-    fun speedRight(width: Float, right: Float, top: Float, stable: Float, aaPx: Float, up: Boolean): Float {
+    fun speedRight(width: Float, right: Float, top: Float, stable: Float, aaPx: Float, up: Boolean, edge: Float = 0f): Float {
         if (up) return (width - (if (stable > width * 0.3f) minOf(right, stable) else right)).coerceAtLeast(0f)
         val r = (width - right).coerceAtLeast(0f); val b = AA_BUTTONS * aaPx
+        if (edge > 0f && r > b * 1.5f) return (width - maxOf(right, edge)).coerceAtLeast(0f)
         return if (aaPx > 0f && r >= b && top >= b) r - b else r
     }
+
+    /**
+     * Split screen: where the app's part of the screen ends on the right. Android Auto only says what its buttons leave free ([right]), so it is
+     * the furthest that has reached, [was] so far (0: nothing yet). Falling back by more than a column of buttons ([column]) is another split.
+     */
+    fun tileEdge(was: Float, right: Float, column: Float): Float = if (was > right && was - right <= column * 1.4f) was else right
 
     /**
      * How far from the top the cards start on a tall car screen, in pixels, given the top of the free part it reports ([top]). Android Auto keeps
