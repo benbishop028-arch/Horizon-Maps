@@ -969,8 +969,8 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         e.prefs.b(PreferenceKeys.CAR_MAPUI, true)
 
     /** Report (police, crash, hazard...): opens the "Report here" screen. It has the Search button's place. */
-    private fun reportAction(): Action = (if (playCar) Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt()))
-        else if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_report)) else Action.Builder().setTitle(L.t("Report")))
+    // (the same yellow triangle wherever the cards are: it was the word "Report" with them on the left, joebGer19 #784)
+    private fun reportAction(): Action = Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt()))
         .setOnClickListener { screenManager.push(ReportScreen(carContext, holder)) }.stayUp().build()
 
     /** Report doesn't fade with Android Auto's other buttons (#768), where the car's Android Auto can do that. */
