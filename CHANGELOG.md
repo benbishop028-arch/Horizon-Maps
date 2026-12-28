@@ -33,6 +33,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto for left-hand drive: the cards are now on the right and the speed on the left, next to you, with your arrow a little towards the driver as it is in the app. It follows Driving side in Settings, and Settings › Android Auto › Card positions on the car screen can put the cards on either side
 - Motorway exits with names: where junctions have a name and no number, as in Poland, the turn card now shows the name beside Exit (thanks to desko1973, #720)
 - More room on Android Auto in left-hand drive: on a touchscreen, the route overview, other routes and report buttons are now in a slim strip on the left instead of along the top, so the turn card has the top of the screen and the arrival time stays up during a warning on small screens
+- Android Auto with no route: with just the search bar up, your arrow now sits a little to the driver's side of the middle, the same place as in the app with the recent places folded. It was pushed too far across
 
 ### Fixed
 - Speed camera warnings that never came: cameras mapped as facing you were taken for ones checking the other direction and left out, which silenced most of those mapped with a direction in Germany, Czechia, Turkey, Russia and Brazil, and some in other countries. Which carriageway a camera stands by is now checked too, so ones on the other side of a motorway or dual carriageway stay quiet. In Germany, France and Switzerland warnings are still off until you switch off "Off where they're banned" in Settings › Alerts

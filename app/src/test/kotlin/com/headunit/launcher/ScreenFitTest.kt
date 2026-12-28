@@ -1,6 +1,7 @@
 package com.headunit.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -305,5 +306,13 @@ class ScreenFitTest {
         assertEquals(ScreenFit.arrowShift(listOf(floatArrayOf(0f, 0f, 0.34f, 1f)), false), r, 1e-6)
         // with no cards it is still a little to the driver's side
         assertTrue(ScreenFit.carArrowShift(emptyList(), false) > 0.0); assertTrue(ScreenFit.carArrowShift(emptyList(), true) < 0.0)
+    }
+
+    @Test fun theCarsArrowWithOnlyTheSearchBarIsWhereTheAppHasIt() {
+        fun at(right: Boolean, l: Double, r: Double) = l + (r - l) * (0.5 + ScreenFit.carFoldedShift(right, doubleArrayOf(l, r)) / 2)
+        // Android Auto's buttons up (a column on the right taken away) or not: the same place on the whole screen
+        for (r in listOf(1.0, 0.95, 0.905)) { assertEquals(0.57, at(false, 0.0, r), 1e-6); assertEquals(0.43, at(true, 0.0, r), 1e-6) }
+        // split screen: by the middle of our part
+        assertEquals(0.285, at(false, 0.0, 0.5), 1e-6); assertEquals(0.215, at(true, 0.0, 0.5), 1e-6)
     }
 }

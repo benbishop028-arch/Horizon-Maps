@@ -6671,6 +6671,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * buttons cover some of the car screen; null means the whole view). The locator and the follow camera are placed within it.
      */
     @Volatile var viewInset: android.graphics.Rect? = null
+    /** The left and right edges of that part, as parts of the view's width. */
+    fun freeAcross(): DoubleArray { val w = max(1, mapView.width).toDouble(); val i = viewInset; return if (i == null) doubleArrayOf(0.0, 1.0) else doubleArrayOf(i.left / w, 1.0 - i.right / w) }
     /** How far down the locator may sit (as the top padding fraction): kept higher on tall, narrow car screens. */
     @Volatile var maxTopFrac = 1.0
     /** Pixels at the bottom of the visible part covered by the app's own cards (tall car screens), kept clear of the locator. */

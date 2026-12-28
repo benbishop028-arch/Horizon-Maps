@@ -36,10 +36,20 @@ internal object ScreenFit {
      * The same on the car screen, where the side the cards are on is known ([cardsRight]) and not read from where they seem to be: a car that
      * reports its screen oddly (Uconnect) had the arrow pushed under them.
      */
-    fun carArrowShift(panels: List<FloatArray>, cardsRight: Boolean, folded: Boolean = false): Double {
+    fun carArrowShift(panels: List<FloatArray>, cardsRight: Boolean): Double {
         var cover = 0f
         for (p in panels) if (p[2] - p[0] in 0.02f..0.7f && p[3] - p[1] >= 0.02f) cover = max(cover, (if (cardsRight) 1f - p[0] else p[2]).coerceIn(0f, 1f))
-        return arrowShift(listOf(if (cardsRight) floatArrayOf(1f - cover, 0f, 1f, 1f) else floatArrayOf(0f, 0f, cover, 1f)), cardsRight, folded)
+        return arrowShift(listOf(if (cardsRight) floatArrayOf(1f - cover, 0f, 1f, 1f) else floatArrayOf(0f, 0f, cover, 1f)), cardsRight)
+    }
+    /**
+     * The car screen with no route and only the search bar up: where the app has your arrow with the recent places folded away, a little to
+     * the driver's side of the middle of the whole screen, whether Android Auto's buttons are up or not (it was measured in the part they
+     * leave free, which with left-hand drive put it twice as far out). [free]: that part's left and right edges, as parts of the screen.
+     */
+    fun carFoldedShift(cardsRight: Boolean, free: DoubleArray): Double {
+        val l = free[0]; val w = free[1] - l; val side = if (cardsRight) -FOLDED else FOLDED
+        // (split screen: the middle of the part that is ours)
+        return (if (w < 0.75) 2.0 * side else 2.0 * ((0.5 + side - l) / w - 0.5)).coerceIn(-MAX_SHIFT, MAX_SHIFT)
     }
     /**
      * Your arrow's height as the camera's top padding ([pad]; the arrow sits at (1 + pad) / 2 of the height, so 0.6 is 80% of the way
@@ -51,6 +61,8 @@ internal object ScreenFit {
 
     private const val MIN_SHIFT = 0.10
     private const val MAX_SHIFT = 0.42
+    /** How far from the middle it is in the app on a wide screen with the recent places folded, as a part of the screen. */
+    private const val FOLDED = 0.07
 
     // ---- Android Auto: the size of a unit ----
 

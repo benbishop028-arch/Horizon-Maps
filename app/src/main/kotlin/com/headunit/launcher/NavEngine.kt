@@ -6615,9 +6615,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         idleSoft = false
         // (the Horizon theme: always the middle of the map between the cards and the buttons, on a route or not)
         val between = AppLook.dock && !portraitLayout && (isCar || bottomCover <= 0.0) && !previewing && pipPad < 0.0
-        tLeft = if (between && isCar) ScreenFit.carArrowShift(panels.asList(), layoutMirrored,
-                    // (only the search bar up: it's along the top, not beside your arrow)
-                    folded = !navigating && panels[0][3] - panels[0][1] < 0.35f && panels[1][3] - panels[1][1] < 0.02f)
+        // (only the search bar up: it's along the top, not beside your arrow)
+        tLeft = if (between && isCar && !navigating && recentsFolded && panels[0][3] - panels[0][1] < 0.35f) ScreenFit.carFoldedShift(layoutMirrored, map.freeAcross())
+                else if (between && isCar) ScreenFit.carArrowShift(panels.asList(), layoutMirrored)
                 else if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored,
                     // (Keep the arrow to the side: it stays put when they fold)
                     folded = recentsFolded && !navigating && !prefs.b(PreferenceKeys.ARROW_SIDE, false))

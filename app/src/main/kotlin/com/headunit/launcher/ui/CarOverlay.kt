@@ -594,6 +594,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // (whether there's a turn, and whether its card is slim, are read here; the turn itself, which changes every few metres, only in
         // the card, so the rest of the car screen isn't redrawn several times a second)
         val hasTurn by remember { derivedStateOf { engine.turn != null } }
+        // (nothing under the search bar: your arrow sits near the middle, as in the app with them folded away)
+        androidx.compose.runtime.SideEffect { engine.recentsFolded = carDrivingOnly || !mapUi || tile || !engine.prefs.b(PreferenceKeys.QUICKLIST, true) }
         val topShown = !portrait && !arriving && ((engine.route == null && (mapUi || searchBtnCar)) || (guiding && hasTurn))
         val colShown = !portrait && !previewing && !arriving
         val stackShown = portrait && !previewing && !arriving
