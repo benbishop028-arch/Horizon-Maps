@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1497 — 28 Dec 2026
+
 ### New
 - Change the destination while choosing a route: tap it, under the start, to pick another address or saved place. Your start, stops and leaving time stay as they are
 - American English: pick English (US) in Settings › General › Language for traffic circle, highway, railroad crossing, gas and more, on screen and in the voice. Phones set to US English in the US get it by themselves
