@@ -6330,12 +6330,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** The road you're on, in a Google-style pill: deep blue, fully rounded, bold white text, a soft shadow. Drawn at 2x (shown at half). */
-    private fun roadBitmap(name: String): Bitmap {
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
+    private fun roadBitmap(name: String, white: Boolean = roadWhite): Bitmap {
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = if (white) 0xFF111111.toInt() else 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
         // (a second line, after a line break, is the town or district, smaller: after the name it cut long names short, desko1973 #574)
         val txt = if (name.isBlank()) " " else name.substringBefore('\n')
         val sub = name.substringAfter('\n', "")
-        val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = 0xE6FFFFFF.toInt() }
+        val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = if (white) 0xFF3C4043.toInt() else 0xE6FFFFFF.toInt() }
         val maxText = 640f
         fun fit(t: String, p: Paint) = if (p.measureText(t) > maxText) android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), maxText, android.text.TextUtils.TruncateAt.END).toString() else t
         val shown = fit(txt, tp)
@@ -6347,10 +6347,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val c = Canvas(bmp)
         val rect = android.graphics.RectF(8f, 6f, 8f + w, 6f + hgt)
         c.drawRoundRect(android.graphics.RectF(rect).apply { offset(0f, 4f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(6f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
-        c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFF3B8BD0.toInt(), 0xFF2A72B5.toInt(), android.graphics.Shader.TileMode.CLAMP)
-        })
-        c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
+        if (white) {
+            c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt() })
+            c.drawRoundRect(android.graphics.RectF(rect).apply { inset(4f, 4f) }, rad - 4f, rad - 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        } else {
+            c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFF3B8BD0.toInt(), 0xFF2A72B5.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            })
+            c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
+        }
         if (shownSub.isEmpty()) c.drawText(shown, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
         else {
             // (two lines: each centred in the pill)
@@ -6358,6 +6363,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             c.drawText(shownSub, rect.left + (rect.width() - sp.measureText(shownSub)) / 2, rect.top + 96f, sp)
         }
         return bmp
+    }
+
+    /** The road name in white with black writing, instead of blue (Settings > Road name colour). */
+    private var roadWhite = false
+    fun setRoadNameWhite(on: Boolean) {
+        if (on == roadWhite) return
+        roadWhite = on
+        try { if (roadName.isNotBlank()) roadView.setImageBitmap(roadBitmap(roadName)) } catch (e: Exception) { }
+        placeLocator()
     }
 
     /** Size of the road name pill under the locator (1 = normal), from Settings > Display. */

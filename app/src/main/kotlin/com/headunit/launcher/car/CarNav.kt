@@ -431,6 +431,7 @@ class CarNavSession : Session() {
         map.setRichRoute(com.headunit.launcher.AppLook.rich)
         map.setCarModel(com.headunit.launcher.MapThemes.car(prefs))
         map.setRoadNameScale(prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f)
+        map.setRoadNameWhite(prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white")
         val mapCols = com.headunit.launcher.MapThemes.theme(prefs)
         map.setColours(if (mapCols == "custom") com.headunit.launcher.MapThemes.customBase(prefs) else mapCols)
         map.setFont(prefs.s(PreferenceKeys.MAP_FONT, ""))

@@ -120,6 +120,7 @@ internal object I18nUs {
         "Re-centre" to "Re-center",
         "Remove every favourite" to "Remove every favorite",
         "Removed from favourites" to "Removed from favorites",
+        "Road name colour" to "Road name color",
         "Road closed ahead. Finding a way round" to "Road closed ahead. Finding a way around",
         "Road closed ahead. Finding a way round." to "Road closed ahead. Finding a way around.",
         "Roadworks" to "Road work",

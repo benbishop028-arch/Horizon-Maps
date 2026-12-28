@@ -4102,9 +4102,9 @@ private fun CardsPreview(engine: NavEngine, maxHeightDp: Float, night: Boolean, 
                         val roadH = 40f * roadK / pxPerUnit
                         Box(Modifier.fillMaxWidth().padding(top = (scrH * 0.7f + 26f * 0.7f + 6f).dp), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.offset(x = (scrW * (mid - 0.492f)).dp).height(roadH.dp).clip(RoundedCornerShape(50))
-                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3B8BD0), Color(0xFF2A72B5))))
+                                .roadNameLook(prefs)
                                 .padding(horizontal = (16f * roadK / pxPerUnit).dp), contentAlignment = Alignment.Center) {
-                                Text("Station Road", color = Color.White, fontSize = with(inner) { (roadH / 2f).dp.toSp() }, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Text("Station Road", color = if (prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white") Color(0xFF111111) else Color.White, fontSize = with(inner) { (roadH / 2f).dp.toSp() }, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                         // the turn card itself, at the width and size the driving screen gives it
@@ -4305,9 +4305,9 @@ private fun CarCardsPreview(engine: NavEngine, maxHeightDp: Float, night: Boolea
                     val roadH = 40f * roadK / (unit * eff)
                     Box(Modifier.fillMaxWidth().padding(top = (h * 0.7f + 24f).dp), contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.offset(x = (w * (mid - 0.492f)).dp).height(roadH.dp).clip(RoundedCornerShape(50))
-                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3B8BD0), Color(0xFF2A72B5))))
+                            .roadNameLook(prefs)
                             .padding(horizontal = (16f * roadK / (unit * eff)).dp), contentAlignment = Alignment.Center) {
-                            Text("Station Road", color = Color.White, fontSize = with(inner) { (roadH / 2f).dp.toSp() }, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Text("Station Road", color = if (prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white") Color(0xFF111111) else Color.White, fontSize = with(inner) { (roadH / 2f).dp.toSp() }, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -4317,3 +4317,8 @@ private fun CarCardsPreview(engine: NavEngine, maxHeightDp: Float, night: Boolea
         }
     }
 }
+
+/** The road name's colours in the settings examples, as the map draws them. */
+private fun Modifier.roadNameLook(prefs: com.headunit.launcher.Prefs): Modifier =
+    if (prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white") background(Color.White).border(1.dp, Color(0xFF111111), RoundedCornerShape(50))
+    else background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3B8BD0), Color(0xFF2A72B5))))

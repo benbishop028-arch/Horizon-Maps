@@ -9,6 +9,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Use the whole screen sideways: turn off Settings › Screen & theme › Keep clear of the camera when sideways and the buttons and cards go right to the edge (thanks to shoman94, #766)
 - STOP signs, Give Way signs and speed bumps: the next one on your route shows how far away it is, right beside the sign on the map, instead of a pop-up. Bumps in a row get one alert, saying how long they go on for (thanks to JMonkeyy64)
 - Camera warning distance: choose to be warned 500 m or 1 km before speed cameras, in Settings › Alerts (thanks to rookie2009)
+- Road name colour: the road under your arrow can now be white with black writing instead of blue, on the phone, head units and Android Auto. In Settings › Layout & buttons and Settings › Android Auto (thanks to AdventurousLack7619)
 
 ### Improved
 - Android Auto in left-hand drive cars: the turn and trip cards are back on the left unless you choose otherwise, in Settings › Android Auto › Turn card (thanks to joebGer19, #769)

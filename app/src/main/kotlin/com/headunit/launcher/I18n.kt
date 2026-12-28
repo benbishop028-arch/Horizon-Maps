@@ -984,6 +984,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nParking.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNextSign.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCamDistance.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nFuelRoadName.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNotch.rows(code))
         for (code in m.keys) addOwn(m, code, I18nReportKeep.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSideways.rows(code))
