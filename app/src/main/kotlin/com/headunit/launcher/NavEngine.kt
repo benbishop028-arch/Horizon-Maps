@@ -2061,7 +2061,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (HorizonTraffic.on(prefs)) appendLine(HorizonTraffic.report())
             appendLine("3D scenery: ${map.sceneryInfo()}")
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
-            if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen} · ${CarDiag.shift}")
+            if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen}${if (CarDiag.stable.isNotBlank()) ", stable " + CarDiag.stable else ""} · ${CarDiag.shift}")
             if (CarDiag.cluster.isNotBlank()) appendLine("Driver's display: ${CarDiag.cluster}")
             if (CarDiag.gps.isNotBlank()) appendLine("Android Auto position: ${CarDiag.gps}")
             if (mapCheckNote.isNotBlank()) appendLine(mapCheckNote)
@@ -11037,6 +11037,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
  *  feedback report, which is made on the phone. */
 object CarDiag {
     @Volatile var screen = ""
+    /** The last "stable area" Android Auto gave: the part free even with all its buttons up. */
+    @Volatile var stable = ""
     @Volatile var shift = ""
     @Volatile var cluster = ""
     @Volatile var gps = ""

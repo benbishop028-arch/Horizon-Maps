@@ -10,6 +10,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from
 
+### Fixed
+- Android Auto: after a split screen or the app list, the speed and your arrow no longer stay further in than before (thanks to shoman94, #767)
+
 ## 1.0.1497 — 28 Dec 2026
 
 ### New

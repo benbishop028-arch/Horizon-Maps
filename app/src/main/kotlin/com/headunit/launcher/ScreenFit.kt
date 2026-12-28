@@ -298,6 +298,13 @@ internal object ScreenFit {
     const val AA_BUTTONS = 76f
 
     /**
+     * Android Auto's free part is out of date (the stable area sticks out of it): is the stable area as big as a whole screen
+     * again, so the last full-size layout can be put back ([fullWidth] x [fullHeight])? Not a part of a split screen (#767).
+     */
+    fun wholeAgain(fullWidth: Int, fullHeight: Int, stableWidth: Int, stableHeight: Int): Boolean =
+        fullWidth > 0 && fullHeight > 0 && stableWidth >= fullWidth * 0.8 && stableHeight >= fullHeight * 0.6
+
+    /**
      * How far from the right edge the speed goes on the car screen, in pixels: clear of Android Auto's buttons while they are [up], in the
      * corner once they have hidden. Small car screens often go on reporting the free part with the buttons still in it: [right] and
      * [top] are its edges on a screen [width] wide, [stable] the right edge with the buttons always counted (0: not known), and [aaPx]

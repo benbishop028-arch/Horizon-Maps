@@ -315,4 +315,12 @@ class ScreenFitTest {
         // split screen: by the middle of our part
         assertEquals(0.285, at(false, 0.0, 0.5), 1e-6); assertEquals(0.215, at(true, 0.0, 0.5), 1e-6)
     }
+
+    @Test fun aWholeScreenAgainIsToldFromAPartOfASplitOne() {
+        // the buttons' column and row taken off a whole screen
+        assertTrue(ScreenFit.wholeAgain(1280, 660, 1180, 580))
+        // beside a music panel, about two thirds of the width
+        assertFalse(ScreenFit.wholeAgain(1280, 660, 760, 580))
+        assertFalse(ScreenFit.wholeAgain(0, 0, 1180, 580))
+    }
 }

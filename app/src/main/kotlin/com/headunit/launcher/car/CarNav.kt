@@ -518,6 +518,9 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     val area = androidx.compose.runtime.mutableStateOf<Rect?>(null)
     /** The visible area exactly as Android Auto last reported it (for the feedback report). */
     @Volatile var lastVisible: Rect? = null
+    /** The last free part Android Auto gave that was a whole screen's (not a part of a split one), and the size it was for. */
+    private var lastFull: Rect? = null
+    private var lastFullOf = 0 to 0
     /** Asks Android Auto to lay its screen out again, which makes it report the visible area afresh (set by the session). */
     var onAreaDoubt: () -> Unit = {}
     /** A tap on the map: the session sends Android Auto its screen again, which brings its own buttons back in full-screen (#455). */
@@ -675,6 +678,11 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
         // (less of the map free at the top or on the right: Android Auto's buttons came up, with or without a touch)
         lastVisible?.let { if (visibleArea.top > it.top + 8 || visibleArea.right < it.right - 8) com.headunit.launcher.ui.CarButtons.cameUp() }
         lastVisible = Rect(visibleArea)
+        val full = lastFull?.takeIf { lastFullOf == (width to height) }
+        if (!visibleArea.isEmpty && visibleArea.right <= width + 2 && visibleArea.bottom <= height + 2 &&
+            (full == null || (visibleArea.width() >= full.width() * 0.95 && visibleArea.height() >= full.height() * 0.95))) {
+            lastFull = Rect(visibleArea); lastFullOf = width to height
+        }
         // (in the log, for working out layouts on a head unit or the Desktop Head Unit)
         android.util.Log.i("CarNav", "visible area ${visibleArea.toShortString()} of ${width}x$height at $currentDpi dpi")
         applyArea(visibleArea)
@@ -726,17 +734,22 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
      * The stable area is the visible area with everything Android Auto may put over the map counted as always there, so it lies
      * inside the visible area. When a new one doesn't (leaving split screen: the stable area is the whole screen again while the
      * last visible area is still the tile), the visible area is out of date: the cards and the arrow stayed in the tile's half
-     * of the screen until something else made Android Auto report it again. The stable area is used until it does, and Android
-     * Auto is asked to lay its screen out again, which makes it report.
+     * of the screen until something else made Android Auto report it again. Until it does, the last whole-screen layout is put
+     * back when the stable area is that big again (the stable area itself keeps room for buttons that may not be up, so the
+     * cards stayed further in, #767), and otherwise the stable area is used. Android Auto is asked to lay its screen out again,
+     * which makes it report.
      */
     override fun onStableAreaChanged(stableArea: Rect) {
         android.util.Log.i("CarNav", "stable area ${stableArea.toShortString()} of ${width}x$height, visible ${lastVisible?.toShortString()}")
         if (stableArea.isEmpty) return
         com.headunit.launcher.ui.CarButtons.stableRight = stableArea.right
+        try { com.headunit.launcher.CarDiag.stable = stableArea.toShortString() } catch (e: Exception) { }
         val v = lastVisible
         val inside = v != null && Rect(v).apply { inset(-8, -8) }.contains(stableArea)
         if (!inside) {
-            applyArea(stableArea)
+            val full = lastFull?.takeIf { lastFullOf == (width to height) && Rect(it).apply { inset(-8, -8) }.contains(stableArea) &&
+                com.headunit.launcher.ScreenFit.wholeAgain(it.width(), it.height(), stableArea.width(), stableArea.height()) }
+            applyArea(full ?: stableArea)
             onAreaDoubt()
         }
     }
