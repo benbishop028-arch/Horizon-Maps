@@ -21,6 +21,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from
 
 ### Fixed
+- Route line: close in, it's no longer wider than the street it runs along. On Android Auto it was also drawn about one and a half times too thick
 - Lanes: on roads with several lanes, the lanes shown for a turn no longer change or disappear part of the way to it (thanks to Last_Lion_437)
 - Android Auto split screen: on a narrow part of the screen the cards fit inside it with an even gap, the demo drive's buttons no longer cover the turn card, and the road name moves clear of the cards or steps aside (thanks to JMonkeyy64)
 - Demo drive: at 2× and 4× the speedometer shows a normal driving speed instead of up to 389 km/h, and the speed warnings follow it (thanks to JMonkeyy64)

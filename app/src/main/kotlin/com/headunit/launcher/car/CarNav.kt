@@ -634,8 +634,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             m.onCar = true; m.placeBranding(null)
             // street lamps as set on the phone (Settings › Street lamps), like the trees and 3D details: they were kept off on the
             // car before, which left Android Auto without them (ChrisSantosGarage, #211). Set in startEngine with the rest.
-            // a touch thicker route line on the car screen, where it looked thin against the buildings
-            m.routeBoost = 1.2f
+            // (before its style is built: the route line's width goes by it)
+            m.mirrorRatio = ratio
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             // (the MapLibre map: just above the hidden one, under everything else)

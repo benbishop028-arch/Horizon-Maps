@@ -3496,7 +3496,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             // the head's base sits exactly on the end of the shaft, and grows with the zoom the same way the line does
             .iconAnchor(IconAnchor.BOTTOM)
-            .iconSize(zoomed(1.7, 10 to headSize(3f) * tk, 13 to headSize(6.5f) * tk, 15 to headSize(10f) * tk, 17 to headSize(16f) * tk, 19 to headSize(28f) * tk, 20 to headSize(42f) * tk))
+            .iconSize(zoomed(1.7, *RouteWidth.ZOOMS.map { it to headSize(routeAt(it.toDouble()).toFloat()) * tk }.toTypedArray()))
             .minZoom(13.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
@@ -4173,29 +4173,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
 
-    /** The route line's width (map units) at the zooms the map's sizes are given for, before any [routeW] scale. */
-    // (keeps growing right in, so the line still fills the street at the closest zooms, as the roads do)
-    private val routeStops = listOf(10 to 3f, 13 to 6.5f, 15 to 10f, 17 to 16f, 19 to 28f, 20 to 42f)
-
-    /** Line width that grows with zoom the way road widths do: clearly wider than the road under it, but always well under the locator arrow's width. */
-    private fun routeW(scale: Float): Expression {
-        // everything route-related (line, casing, glow, driven part, turn arrow) is sized from this, so they all stay in step
-        val k = scale * ROUTE_K
-        return zoomed(1.7, *routeStops.map { (z, w) -> z to w * k }.toTypedArray())
-    }
-    /** The route line's width at zoom [z] (as [routeW] draws it at scale 1). */
-    private fun routeAt(z: Double): Double {
-        val st = routeStops
-        if (z <= st.first().first) return st.first().second * ROUTE_K.toDouble()
-        for (i in 1 until st.size) {
-            val (z0, w0) = st[i - 1]; val (z1, w1) = st[i]
-            if (z <= z1) {
-                val t = (Math.pow(1.7, z - z0) - 1) / (Math.pow(1.7, (z1 - z0).toDouble()) - 1)
-                return (w0 + (w1 - w0) * t) * ROUTE_K
-            }
-        }
-        return st.last().second * ROUTE_K.toDouble()
-    }
+    /** How much wider the route line is with its edge. */
+    private fun routeEdgeK() = if (theme == "immersive") 1.5 else 1.25
+    /** The route line's width at zoom [z] (as [routeW] draws it at scale 1): wider than its road far out, never wider than the street close in ([RouteWidth]). */
+    private fun routeAt(z: Double): Double =
+        RouteWidth.width(z, ROUTE_K.toDouble(), routeEdgeK(), customRouteK.toDouble(), pixelRatioUsed / mirrorRatioNow().toDouble(), mirrorZoomShift)
+    /** Line width that grows with zoom the way road widths do: everything route-related (line, edge, glow, driven part, turn arrow) is sized from it, so they stay in step. */
+    private fun routeW(scale: Float): Expression = zoomed(1.7, *RouteWidth.ZOOMS.map { it to routeAt(it.toDouble()) * scale }.toTypedArray())
 
     /**
      * Map units per unit of the app's own screen size (its buttons and text): set by the phone's screen and the car screen from
@@ -4293,11 +4277,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return Expression.interpolate(*args.toTypedArray())
     }
 
-    /** How thick the route is drawn overall (1 = the standard width). */
-    /** Makes the route line (and everything sized with it) thicker: the Android Auto map sets this a little above 1, as the
-     *  line looked thin there against the buildings. Set straight after creating the map, before its style is built. */
-    var routeBoost = 1f
-    private val ROUTE_K: Float get() = routeBoost * customRouteK
+    /** How thick the route is drawn overall (1 = the standard width): Settings › Route line width. */
+    private val ROUTE_K: Float get() = customRouteK
 
     // ---- the GPX track (GitHub #153) ----
     private var trackPts: List<LL> = emptyList()
@@ -4973,7 +4954,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The latitude the green lane's width was worked out for (a metre is more of the screen further from the equator). */
     private var greenLat = 51.0
-    private fun greenRoute(z: Int) = routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)
+    private fun greenRoute(z: Double) = routeAt(z) * routeEdgeK()
     /** True while the route line runs down a drawn lane: it is then no wider than the lane, close in (see [GreenLane.inLane]). */
     private var laneFit = false
     // (the green's widths come with its line, zoom by zoom: they go by how wide the lanes to use are drawn)
@@ -4981,7 +4962,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun greenProps(f: Feature, bandM: Double): Feature {
         for (z in GreenLane.ZOOMS) {
             val zd = z.toDouble()
-            val line = if (bandM > 0) GreenLane.inLane(zd, greenLat, greenRoute(z)) else greenRoute(z)
+            val line = if (bandM > 0) GreenLane.inLane(zd, greenLat, greenRoute(zd)) else greenRoute(zd)
             val w = GreenLane.width(line)
             val light = if (bandM > 0) GreenLane.light(zd, greenLat, bandM, line) else GreenLane.glow(zd, greenLat, line)
             // (the light fades out over the part of it that shows beside the green; over several lanes only at its very edge)
@@ -6217,7 +6198,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Icon size for the arrow head at a zoom where the route line is [w] map pixels wide: about 2.4 times the shaft's width. */
-    private fun headSize(w: Float): Float = 2.4f * 1.32f * w * ROUTE_K / 196f
+    private fun headSize(w: Float): Float = 2.4f * 1.32f * w / 196f
 
     /**
      * The head of the turn arrow, pointing up, with its flat base along the bottom edge so it joins the shaft as one piece:
@@ -7423,12 +7404,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (Route line at night: toned down, for eyes used to the dark)
             val (route, case) = if (day) route0 to case0 else RouteNight.colours(prefs.s(PreferenceKeys.ROUTE_NIGHT, "bright"), route0, case0)
             val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
-            // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
-            val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density
-            val look = RouteLook((if (!laneFit) routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() }
-                    // (in a drawn lane: as wide as the lane close in, as usual further out)
-                    else (listOf(10, 13, 15, 16, 17, 18, 19, 20)).map { z -> val e = greenRoute(z)
-                        z.toDouble() to routeAt(z.toDouble()) * GreenLane.inLane(z.toDouble(), greenLat, e) / e * k / ROUTE_K }),
+            // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same. By the
+            // second map's own scale: on the car screen that is this map's, and going by the screen's made the line 1.3 times too wide there)
+            val rk = pixelRatioUsed / mirrorRatioNow().toDouble(); val edge = routeEdgeK()
+            val look = RouteLook(RouteWidth.ZOOMS.map { it.toDouble() }.map { z ->
+                    // (in a drawn lane: as wide as the lane close in, worked out as the green over it is, so no blue shows beside it)
+                    z to if (laneFit) (z - mirrorZoomShift).let { GreenLane.inLane(it, greenLat, greenRoute(it)) } / edge * rk
+                        else RouteWidth.width(z, ROUTE_K * rk, edge, customRouteK.toDouble()) },
                 lineK = if (im) 1.0 else 0.85, casingK = if (im) 1.5 else 1.25, casingOpacity = if (day) 1.0 else if (im) 0.95 else 0.92,
                 glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite && ribbonOn,
                 chevron = mirrorChev?.takeIf { mirrorChevDark == MapThemes.pale(route) } ?: chevronBitmap(MapThemes.pale(route)).also { mirrorChev = it; mirrorChevDark = MapThemes.pale(route) }, chevrons = chevOn,
