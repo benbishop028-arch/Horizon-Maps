@@ -1683,6 +1683,7 @@ private fun CarRoutePreview(engine: NavEngine) {
                     Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).carTap("use-motorways") { engine.useMotorways() }
                         .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(L.t("Use motorways"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 }
+                if (engine.fuelSuggestion != null) FuelStopNote(engine, 15, Modifier.inset(if (low) 16.dp else 20.dp)) { t -> carTap("fuel-stop") { t() } }
                 for (i in shown) {
                     val r = rs[i]; val sel = i == engine.active; val shape = RoundedCornerShape(if (low) 16.dp else 20.dp)
                     val via = viaOf(r); val delayMin = Math.round(r.delay / 60.0).toInt(); val mine = mineLine(rs, r)

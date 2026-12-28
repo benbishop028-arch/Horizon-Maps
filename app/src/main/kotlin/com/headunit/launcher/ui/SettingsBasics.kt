@@ -17,7 +17,7 @@ private val basics: Map<Int, List<String>> = mapOf(
     8 to listOf("Spoken guidance", "Say road names", "Voice and language", "Volume", "Chime volume", "Voice boost"),
     5 to listOf("Vehicle", "Avoid toll roads", "Avoid motorways", "Avoid ferries", "Avoid unpaved roads", "Offer faster routes", "Auto-start route countdown"),
     10 to listOf("Home", "Work", "Add a place", "Import Google Maps", "My routes", "Recent destinations", "Suggest where you're going", "Pair a phone"),
-    11 to listOf("Your fuel", "Suggest a fuel stop on long trips", "Fuel economy (miles per gallon)", "Fuel use (litres per 100 km)", "Efficiency (miles per kWh)", "Efficiency (km per kWh)", "Usable battery (kWh)"),
+    11 to listOf("Your fuel", "Suggest a fuel stop", "Suggest a fuel stop on long trips", "Fuel economy (miles per gallon)", "Fuel use (litres per 100 km)", "Efficiency (miles per kWh)", "Efficiency (km per kWh)", "Usable battery (kWh)"),
     14 to listOf("Not showing in Android Auto?", "Overall size on the car screen", "Turn card", "Speedometer", "Trip card", "Use the car's GPS", "Microphone"),
 )
 

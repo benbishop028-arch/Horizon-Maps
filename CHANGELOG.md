@@ -10,6 +10,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - STOP signs, Give Way signs and speed bumps: the next one on your route shows how far away it is, right beside the sign on the map, instead of a pop-up. Bumps in a row get one alert, saying how long they go on for (thanks to JMonkeyy64)
 - Camera warning distance: choose to be warned 500 m or 1 km before speed cameras, in Settings › Alerts (thanks to rookie2009)
 - Road name colour: the road under your arrow can now be white with black writing instead of blue, on the phone, head units and Android Auto. In Settings › Layout & buttons and Settings › Android Auto (thanks to AdventurousLack7619)
+- Fuel stop on every route: set Settings › Fuel & charging › Suggest a fuel stop to Always and the route screen shows the best-value station on the way, with one tap to add it. It's also on Android Auto now, and works without an API key (thanks to Last_Lion_437)
 
 ### Improved
 - Android Auto in left-hand drive cars: the turn and trip cards are back on the left unless you choose otherwise, in Settings › Android Auto › Turn card (thanks to joebGer19, #769)

@@ -315,6 +315,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Trip log", "Every drive, recorded when you park", "Trip log", 10),
     SettingRef("Your fuel", "", "Fuel prices", 11),
     SettingRef("Suggest a fuel stop on long trips", "Over about 95 miles, the best-value station along the way", "Fuel prices", 11),
+    SettingRef("Suggest a fuel stop", "The best-value station along the way, on every route", "Fuel prices", 11),
     SettingRef("Client ID", "", "Fuel prices", 11),
     SettingRef("Client secret", "", "Fuel prices", 11),
     SettingRef("Prices", "", "Fuel prices", 11),

@@ -4032,6 +4032,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         drawRoutes()
         val r = routes[i]
         fitMap(r.pts.filterIndexed { n, _ -> n % 6 == 0 } + r.pts.last())
+        // (the fuel stop is one along the chosen route, not the first one's)
+        if (previewing && prefs.b(PreferenceKeys.SMARTFUEL, true)) { fuelSuggestion = null; suggestFuel(r) }
     }
 
     /** A name for the map strip of the current route: "Southampton → Bristol" style, from where you are to the destination. */
@@ -9575,6 +9577,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The battery level now: the car's own (Android Auto) when it gives one, otherwise the one set on the route options. */
     fun evNowPct(): Int = CarData.soc ?: prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80)
 
+    /** Adds the suggested fuel or charging stop to the trip. */
+    fun takeFuelStop() { val n = fuelSuggestion ?: return; fuelSuggestion = null; fuelTaken = n.place.pos; addStop(n.place) }
+    private var fuelTaken: LL? = null
+
     /** The battery level or the charge to arrive with changed on the route options: look again for a charging stop. */
     fun refreshEvPlan() { val r = route ?: return; fuelSuggestion = null; suggestFuel(r) }
 
@@ -9583,8 +9589,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun suggestFuel(r: Route) {
         val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
-        if (fuel != "EV" && r.len < 150_000) return
+        val short = r.len < 150_000
+        if (fuel != "EV" && short && !prefs.b(PreferenceKeys.FUEL_ALWAYS, false)) return
+        // (the suggested one is a stop on the way already: not another one)
+        if (fuel != "EV" && fuelTaken?.let { t -> via.any { Geo.dist(it.pos, t) < 200.0 } } == true) return
         var a = r.len * 0.35; var b = r.len * 0.75
+        if (short) { a = 0.0; b = r.len * 0.95 }
         // electric: a charger before the battery gets down to the charge you want to keep (Settings > Fuel), with the shortest
         // detour, and how much you'll have when you get there. Only when the trip needs one.
         if (fuel == "EV") {
@@ -9674,9 +9684,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                             out += n.copy(dist = pr.first, detourMin = if (secs >= 0) Math.round(secs / 60.0).toInt() else detour(pr.second), ahead = true)
                         }
                     }
+                    // nobody's prices or place search for here: the stations on OpenStreetMap
+                    if (out.isEmpty()) {
+                        val only = fuel == "E85" || fuel == "LPG"
+                        for (n in osmAlong(if (fuel == "LPG") "fuel_lpg" else if (only) "fuel_e85" else "fuel", RouteExtras.line(r, a, b, 1500.0, 45), if (only) 1500 else 900)) {
+                            val pr = RouteExtras.project(r, n.place.pos, if (only) 2000.0 else 1200.0) ?: continue
+                            if (pr.first in a..b) out += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
+                        }
+                    }
                     // price matters most, but a long detour costs time (each minute counts as a penny a litre)
                     if (out.any { it.price != null }) out.filter { it.detourMin in 0..8 }.minByOrNull { (it.price ?: 999.0) + it.detourMin }
-                    else out.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin }
+                    else out.filter { it.detourMin >= 0 }.minWithOrNull(compareBy({ it.detourMin }, { it.dist }))
                 } catch (e: Exception) { null }
             }
             if (route === r) fuelSuggestion = best

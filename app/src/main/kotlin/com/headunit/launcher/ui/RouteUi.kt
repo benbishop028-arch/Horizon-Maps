@@ -702,21 +702,31 @@ fun NightSky(modifier: Modifier = Modifier) {
     }
 }
 
-/** Route options row: a good place to fill up on a long trip. */
+/** Route options row: a good place to fill up on the way. */
 @Composable
 fun FuelSuggestionRow(engine: NavEngine) {
+    if (engine.fuelSuggestion == null) return
+    Box(Modifier.fillMaxWidth().floating(24.dp)) { FuelStopNote(engine, 14, Modifier) { t -> clickable(onClick = t) } }
+}
+
+/** The suggested fuel or charging stop: what it is, how far on, its price and how long it adds, with a button to add it (the app and Android Auto). */
+@Composable
+internal fun FuelStopNote(engine: NavEngine, size: Int, modifier: Modifier, tap: @Composable Modifier.(() -> Unit) -> Modifier) {
     val n = engine.fuelSuggestion ?: return
     val c = LocalVw.current
-    Row(
-        Modifier.floating(50.dp).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(if (engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV") L.t("Charging stop") else L.t("Fuel stop"), color = Good, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(
-            n.place.name + " · " + Geo.fmtDist(n.dist, engine.imperial) + " in" + (if (n.price != null) " · " + com.headunit.launcher.fmtFuelPrice(n.price, n.unit) else "") + (if (n.detourMin >= 0) L.t(" · +{0} min", n.detourMin) else "") + (if (n.extra.startsWith("arrive")) " · " + n.extra else ""),
-            color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).widthIn(max = 420.dp),
-        )
-        Pill(L.t("Add stop"), false, { engine.addStop(n.place); engine.fuelSuggestion = null })
+    val ev = engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(Good.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(if (ev) androidx.compose.material.icons.Icons.Rounded.EvStation else androidx.compose.material.icons.Icons.Rounded.LocalGasStation, null, tint = Good, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(n.place.name, color = c.text, fontSize = (size + 1).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(Geo.fmtDist(n.dist, engine.imperial), n.price?.let { com.headunit.launcher.fmtFuelPrice(it, n.unit) },
+                if (n.detourMin >= 0) L.t(" · +{0} min", n.detourMin).trimStart(' ', '·') else null, n.extra.takeIf { it.startsWith("arrive") }).joinToString(" · "),
+                color = c.sub, fontSize = size.sp, maxLines = if (n.extra.startsWith("arrive")) 2 else 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.14f)).tap { engine.takeFuelStop() }
+            .padding(horizontal = 14.dp, vertical = 9.dp)) { Text(L.t("Add"), color = c.accent, fontSize = size.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
     }
 }
 

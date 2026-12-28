@@ -549,6 +549,8 @@ internal object PreferenceKeys {
     const val SERVICESCARD = "servicescard"
     const val SKYWEATHER = "skyweather"
     const val SMARTFUEL = "smartfuel"
+    /** With [SMARTFUEL] on: a fuel stop is suggested on every route, not just the long ones. */
+    const val FUEL_ALWAYS = "fuelalways"
     const val SMARTVOICE = "smartvoice"
     const val SNAPROAD = "snaproad"
     const val SPEEDRING = "speedring"
