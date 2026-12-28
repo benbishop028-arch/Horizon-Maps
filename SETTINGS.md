@@ -401,8 +401,8 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Android Auto settings** and **Android Auto app info** (to force stop it after changing its settings).
 - **Not showing in Android Auto?** (GitHub edition): turn on *Unknown sources* in Android Auto's Developer settings, force stop Android Auto and reconnect, or install with the free AAEnabler app.
 - **Cool running**: for phones that get hot. 30 frames a second, a flatter map and no rain or lamp effects. *Automatic* turns it on when the phone reports it's getting hot.
-- **Search bar and places on the map** (GitHub edition): off for a car with a rotary knob (Search, Home and Work move under Places ★). **Hide them after**: they come back when you touch the screen.
-- **Sound button on the map**: sound on / alerts only / muted, when not navigating.
+- **Search bar and places on the map**: off for a car with a rotary knob (Search, Home and Work move under Places ★). **Hide them after**: they come back when you touch the screen. In the Google Play edition it is the search bar alone, with no places under it.
+- **Sound button on the map**: sound on / alerts only / muted, when not navigating. In the Google Play edition it sits in Android Auto's own row of buttons.
 
 **Your car and phone**
 - **Use the car's GPS**: off uses only the phone's GPS. Try off if the arrow turns sideways or lags behind.

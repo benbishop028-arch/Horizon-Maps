@@ -840,6 +840,13 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
                 override fun onAutoDriveEnabled() { autoDrive = true }
             })
         } catch (e: Exception) { }
+        // (another of Android Auto's screens in front of this one: the search bar makes way for its panel)
+        if (playCar) CarPanel.buttons = { mapButtons(besidePanel = true).build() }
+        if (playCar) lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) { CarPanel.buttons = null }
+            override fun onStart(owner: LifecycleOwner) { CarPanel.open = false }
+            override fun onStop(owner: LifecycleOwner) { CarPanel.open = true }
+        })
     }
 
     private val tick = object : Runnable {
@@ -885,7 +892,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         val t = e.turn; val eta = e.eta
         // Android Auto's buttons only change with the state (rebuilding them every second while the distance counts down made the
         // host redo its layout for nothing); the turn and distance go to the car's displays through updateTrip
-        val sig = "${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}"
+        val sig = "${playCar && e.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)}|${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}"
         if (sig != lastSig) { lastSig = sig; invalidate() }
         val tsig = "${t?.maneuver}|${t?.street}|${t?.landmark}|${t?.exit}|${t?.dist?.let { Math.round(it / 10) }}|${eta?.secs?.let { Math.round(it / 30) }}|${eta?.dist?.let { Math.round(it / 100) }}|${System.identityHashCode(t?.lanes)}"
         if (guiding && t != null && eta != null && tsig != lastTrip) {
@@ -910,8 +917,29 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         e.prefs.b(PreferenceKeys.CAR_MAPUI, true)
 
     /** Report (police, crash, hazard...): opens the "Report here" screen. It has the Search button's place. */
-    private fun reportAction(): Action = (if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_report)) else Action.Builder().setTitle(L.t("Report")))
+    private fun reportAction(): Action = (if (playCar) Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt()))
+        else if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_report)) else Action.Builder().setTitle(L.t("Report")))
         .setOnClickListener { screenManager.push(ReportScreen(carContext, holder)) }.build()
+
+    /**
+     * The Google Play edition's row with no route: small icons for sound, Report, Places and Settings (four at most, so sound makes way
+     * for Carry on). Search is the bar on the map, and the first row in Places for a rotary knob. [besidePanel]: up beside one of the
+     * panels, where a tap swaps it for another.
+     */
+    private fun mapButtons(strip: ActionStrip.Builder = ActionStrip.Builder(), sound: Boolean = true, besidePanel: Boolean = false): ActionStrip.Builder {
+        fun button(ic: CarIcon, tap: () -> Unit) = strip.addAction(Action.Builder().setIcon(ic).setOnClickListener {
+            if (besidePanel) screenManager.popToRoot()
+            tap()
+        }.build())
+        val e = holder.engine
+        if (sound && e?.prefs?.b(PreferenceKeys.CAR_SOUND_BTN, true) != false) strip.addAction(Action.Builder()
+            .setIcon(icon(when (e?.soundMode ?: 0) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }))
+            .setOnClickListener { holder.engine?.cycleSound(); try { screenManager.top.invalidate() } catch (x: Exception) { } }.build())
+        button(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt())) { screenManager.push(ReportScreen(carContext, holder)) }
+        button(icon(R.drawable.ic_car_star)) { screenManager.push(PlacesScreen(carContext, holder)) }
+        button(icon(R.drawable.ic_car_settings)) { openSettings() }
+        return strip
+    }
 
     override fun onGetTemplate(): Template {
         // (Android Auto brings its buttons back up when they're laid out again)
@@ -985,15 +1013,13 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             // a trip to carry on (paused by a stop on the way): first, where a rotary knob can reach it (pc4096)
             val rp = e?.resume
             if (rp != null && e != null && e.route == null) strip.addAction(Action.Builder().setTitle(L.t("Carry on")).setOnClickListener { e.startRoute(rp, startNow = true); invalidate() }.build())
-            // (the Google Play edition has no search bar on the map: Search goes first in this row; with Carry on there too, Report
-            // makes way, as the row takes four buttons at most)
-            if (playCar) strip.addAction((if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_search)) else Action.Builder().setTitle(L.t("Search")))
-                .setOnClickListener { screenManager.push(SearchScreen(carContext, holder, mode = "ask")) }.build())
-            if (!playCar || rp == null || e?.route != null) strip.addAction(reportAction())
+            if (playCar) mapButtons(strip, sound = !(rp != null && e.route == null)) else {
+            strip.addAction(reportAction())
             // (on a short car screen these are icons, so Android Auto's row of buttons takes less of the map)
             strip.addAction((if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_star)) else Action.Builder().setTitle(L.t("Places")))
                 .setOnClickListener { screenManager.push(PlacesScreen(carContext, holder)) }.build())
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_settings)).setOnClickListener { openSettings() }.build())
+            }
         }
         val mapStrip = ActionStrip.Builder()
             .addAction(Action.PAN)
@@ -1282,16 +1308,17 @@ private class CarChainScreen(ctx: CarContext, private val holder: CarHolder) : S
         val view = e.chain
         val b = ListTemplate.Builder().setTitle(view?.let { if (it.forStop) L.t("Add a stop: {0}", it.name) else it.name } ?: L.t("Searching…")).setHeaderAction(Action.BACK)
         if (view == null) {
-            if (e.chainBusy) return b.setLoading(true).build()
+            if (e.chainBusy) return CarPanel.beside(this, holder, b.setLoading(true).build())
             return b.setSingleList(ItemList.Builder().setNoItemsMessage(L.t("No other branches found nearby")).build()).build()
         }
         val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) } catch (x: Exception) { 6 }
+        var sortBar: androidx.car.app.model.ActionStrip? = null
         // petrol stations with prices: Cheapest and Least detour, in the list's top bar
         if (view.forStop && view.spots.any { it.price != null }) {
             val cheap = e.chainSort == "cheap"
-            b.setActionStrip(androidx.car.app.model.ActionStrip.Builder().addAction(
+            sortBar = androidx.car.app.model.ActionStrip.Builder().addAction(
                 Action.Builder().setTitle(if (cheap) L.t("Least detour") else L.t("Cheapest"))
-                    .setOnClickListener { e.sortChainBy(if (cheap) "route" else "cheap"); invalidate() }.build()).build())
+                    .setOnClickListener { e.sortChainBy(if (cheap) "route" else "cheap"); invalidate() }.build()).build()
         }
         val list = ItemList.Builder()
         for (s in e.chainSorted().take(limit.coerceIn(1, 25))) {
@@ -1314,7 +1341,10 @@ private class CarChainScreen(ctx: CarContext, private val holder: CarHolder) : S
             r.setOnClickListener { e.chainGo(s); screenManager.popToRoot() }
             list.addItem(r.build())
         }
-        return b.setSingleList(list.build()).build()
+        b.setSingleList(list.build())
+        // (beside the map its button goes in the map's row; the list has it itself when it fills the screen)
+        val panel = CarPanel.beside(this, holder, b.build(), sortBar)
+        return if (panel is ListTemplate && sortBar != null) b.setActionStrip(sortBar).build() else panel
     }
 }
 
@@ -1373,7 +1403,7 @@ class PlacesScreen(carContext: CarContext, private val holder: CarHolder) : Scre
                 list.addItem(r.build())
             }
         }
-        return ListTemplate.Builder().setTitle(L.t("Places")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+        return CarPanel.beside(this, holder, ListTemplate.Builder().setTitle(L.t("Places")).setHeaderAction(Action.BACK).setSingleList(list.build()).build())
     }
 
     private fun go(e: NavEngine, p: Place) {
@@ -1406,8 +1436,8 @@ class AltRoutesScreen(carContext: CarContext, private val holder: CarHolder) : S
         val alts = e?.liveAlts ?: emptyList()
         val b = ListTemplate.Builder().setTitle(L.t("Other routes")).setHeaderAction(Action.BACK)
         if (alts.isEmpty()) {
-            if (System.currentTimeMillis() - asked < 20_000L) return b.setLoading(true).build()
-            return b.setSingleList(ItemList.Builder().setNoItemsMessage(L.t("No other routes right now")).build()).build()
+            if (System.currentTimeMillis() - asked < 20_000L) return CarPanel.beside(this, holder, b.setLoading(true).build())
+            return CarPanel.beside(this, holder, b.setSingleList(ItemList.Builder().setNoItemsMessage(L.t("No other routes right now")).build()).build())
         }
         val list = ItemList.Builder()
         for ((i, a) in alts.withIndex()) {
@@ -1418,7 +1448,7 @@ class AltRoutesScreen(carContext: CarContext, private val holder: CarHolder) : S
             list.addItem(Row.Builder().setTitle(diff).apply { if (via != null) addText(L.t("Via {0}", via)) }
                 .setOnClickListener { e?.switchToAlt(i); screenManager.pop() }.build())
         }
-        return b.setSingleList(list.build()).build()
+        return CarPanel.beside(this, holder, b.setSingleList(list.build()).build())
     }
 }
 
@@ -1438,7 +1468,7 @@ class RemoveReportScreen(carContext: CarContext, private val engine: NavEngine, 
     }
 }
 
-class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Screen(carContext) {
+class ReportScreen(carContext: CarContext, private val holder: CarHolder, private val from: Int = 0) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val kinds = listOf(
             Triple("police", L.t("Police"), R.drawable.ic_car_police to 0xFF8AB4F8.toInt()),
@@ -1450,6 +1480,7 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
             Triple("roadworks", L.t("Roadworks"), R.drawable.ic_car_roadworks to 0xFFFCAD70.toInt()),
             Triple("closed", L.t("Road closed"), R.drawable.ic_car_closed to 0xFFF28B82.toInt()),
         )
+        if (playCar) return asList(kinds)
         // (a car that allows fewer grid items gets the first ones and Search; nothing is cut off at random)
         val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID) } catch (x: Exception) { 6 }
         val list = ItemList.Builder()
@@ -1467,6 +1498,28 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
         return GridTemplate.Builder().setTitle(L.t("Report here")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
     }
 
+    /** The Google Play edition: the same reports as a list, in a panel beside the map. What a car has no rows for goes on a second page. */
+    private fun asList(kinds: List<Triple<String, String, Pair<Int, Int>>>): Template {
+        val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) } catch (x: Exception) { 6 }.coerceIn(2, 12)
+        fun row(label: String, res: Int, color: Int, tap: () -> Unit) = Row.Builder().setTitle(label)
+            .setImage(rowIcon(carContext, res, color), Row.IMAGE_TYPE_LARGE).setOnClickListener { tap() }.build()
+        val first = listOf("police", "accident", "hazard", "closed", "roadworks", "traffic")
+        val rows = ArrayList<Row>()
+        for ((kind, label, ic) in kinds.sortedBy { k -> first.indexOf(k.first).let { if (it < 0) first.size else it } }) rows += row(label, ic.first, ic.second) { send(kind) }
+        if (holder.engine?.myCamsOn() == true) rows += row(L.t("Your speed camera"), R.drawable.ic_car_mobilecam, com.headunit.launcher.MyCamArt.TEAL) {
+            try { holder.engine?.addMyCamera() } catch (x: Exception) { }; screenManager.popToRoot() }
+        // (on a route, Search is here too: a stop on the way. With no route the bar on the map and Places have it)
+        if (holder.engine?.route != null) rows += row(L.t("Search"), R.drawable.ic_car_search, 0xFF9CA4BF.toInt()) { screenManager.push(SearchScreen(carContext, holder)) }
+        val list = ItemList.Builder()
+        val rest = rows.drop(from)
+        if (rest.size > limit) {
+            for (r in rest.take(limit - 1)) list.addItem(r)
+            list.addItem(Row.Builder().setTitle(L.t("{0} more", rest.size - (limit - 1))).setBrowsable(true)
+                .setOnClickListener { screenManager.push(ReportScreen(carContext, holder, from + limit - 1)) }.build())
+        } else for (r in rest) list.addItem(r)
+        return CarPanel.beside(this, holder, ListTemplate.Builder().setTitle(L.t("Report here")).setHeaderAction(Action.BACK).setSingleList(list.build()).build())
+    }
+
     private fun send(kind: String) {
         val e = holder.engine
         val msg = when {
@@ -1480,7 +1533,7 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
         }
         try { e.report(kind) } catch (x: Exception) { }
         try { androidx.car.app.CarToast.makeText(carContext, L.t("{0} report saved here", e.reportName(kind)), androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (x: Exception) { }
-        screenManager.pop()
+        screenManager.popToRoot()
     }
 }
 
@@ -1694,7 +1747,7 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
         val items = holder.engine?.nearby ?: emptyList()
         val busy = holder.engine?.nearbyBusy ?: false
         val b = ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK)
-        if (busy && items.isEmpty()) return b.setLoading(true).build()
+        if (busy && items.isEmpty()) return CarPanel.beside(this, holder, b.setLoading(true).build())
         val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) } catch (x: Exception) { 6 }
         val list = ItemList.Builder().setNoItemsMessage(L.t("Nothing found nearby"))
         for (n in items.take(limit.coerceIn(1, 12))) {
@@ -1721,19 +1774,24 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
             }
             list.addItem(r.build())
         }
-        return b.setSingleList(list.build()).build()
+        return CarPanel.beside(this, holder, b.setSingleList(list.build()).build())
     }
 }
+
+/** The kinds of road to keep off (the title, and its setting). */
+private val ROUTE_ROWS = listOf("Avoid motorways" to "avoid_motorway", "Avoid toll roads" to "avoid_toll", "Avoid ferries" to "avoid_ferry",
+    "Avoid car trains" to PreferenceKeys.AVOID_TRAIN)
 
 /**
  * Quick settings on the car: voice guidance, day / night, what shows on the map and the route options, without picking up the phone.
  * They're the app's own settings (the phone shows the same).
  */
-class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, private val page: Int = 0, private val onTheme: () -> Unit) : Screen(carContext) {
+class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, private val page: Int = 0, private val routeOnly: Boolean = false, private val onTheme: () -> Unit) : Screen(carContext) {
     private val prefs = Prefs(carContext.applicationContext)
 
-    private fun toggleRow(title: String, key: String, def: Boolean, sub: String?, after: (Boolean) -> Unit = {}): Row {
+    private fun toggleRow(title: String, key: String, def: Boolean, sub: String?, image: CarIcon? = null, after: (Boolean) -> Unit = {}): Row {
         val r = Row.Builder().setTitle(L.t(title))
+        if (image != null) r.setImage(image)
         if (sub != null) r.addText(L.t(sub))
         r.setToggle(Toggle.Builder { on -> prefs.put(key, on); after(on); invalidate() }.setChecked(prefs.b(key, def)).build())
         return r.build()
@@ -1742,6 +1800,12 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
     override fun onGetTemplate(): Template {
         val e = holder.engine
         val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) } catch (x: Exception) { 6 }
+        val reroute: (Boolean) -> Unit = { holder.engine?.rerouteForSettings() }
+        if (routeOnly) {
+            val list = ItemList.Builder()
+            for ((title, key) in ROUTE_ROWS) list.addItem(toggleRow(title, key, false, null, after = reroute))
+            return CarPanel.beside(this, holder, ListTemplate.Builder().setTitle(L.t("Route options")).setHeaderAction(Action.BACK).setSingleList(list.build()).build())
+        }
         // most needed first: some cars only allow a few rows in a list, so what doesn't fit goes on a second page ("More settings")
         // rather than being left off (the last rows used to be cut off altogether on those cars)
         val rows = ArrayList<Row>()
@@ -1761,6 +1825,7 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
         if (e != null && e.route != null && !e.previewing) rows += Row.Builder().setTitle(L.t("Other routes"))
             .addText(L.t("Show other ways to go on the map"))
             .setOnClickListener { screenManager.push(AltRoutesScreen(carContext, holder)) }.build()
+        val afterRoute = rows.size
         // 2D / 3D (its button gives way to Settings while navigating)
         // (the title stays the same whichever it is: Android Auto only keeps its place in a list when no row's title changes,
         // and went back to the top of the list after this one was tapped)
@@ -1768,6 +1833,7 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
             .addText((if (e.tilt3d) "3D · " else "2D · ") + L.t(if (e.tilt3d) "Tap to switch to 2D" else "Tap to switch to 3D"))
             .setOnClickListener { e.toggleTilt(); invalidate() }.build()
         val sm = e?.soundMode ?: prefs.i(PreferenceKeys.SOUND_MODE, 0)
+        val voiceAt = rows.size
         rows += Row.Builder().setTitle(L.t("Voice guidance"))
             .addText(L.t(listOf("All directions and alerts", "Alerts only (cameras, limits, hazards)", "Off")[sm.coerceIn(0, 2)]))
             .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, when (sm) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off })).build())
@@ -1784,12 +1850,11 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
                 prefs.put(PreferenceKeys.CARTHEME, when (th) { "car" -> "sun"; "sun" -> "phone"; "phone" -> "day"; "day" -> "night"; "night" -> "dusk"; else -> "car" })
                 onTheme(); invalidate()
             }.build()
-        val reroute: (Boolean) -> Unit = { holder.engine?.rerouteForSettings() }
-        rows += toggleRow("Avoid motorways", "avoid_motorway", false, null, reroute)
-        rows += toggleRow("Avoid toll roads", "avoid_toll", false, null, reroute)
+        if (!playCar) rows += toggleRow("Avoid motorways", "avoid_motorway", false, null, after = reroute)
+        if (!playCar) rows += toggleRow("Avoid toll roads", "avoid_toll", false, null, after = reroute)
         rows += toggleRow("Speed cameras", "cameras", true, "Show and warn")
         rows += toggleRow("Traffic lights", "signals", true, "On your route") { on -> try { holder.map?.signalsEnabled(on) } catch (x: Exception) { } }
-        rows += toggleRow("Avoid ferries", "avoid_ferry", false, null, reroute)
+        if (!playCar) rows += toggleRow("Avoid ferries", "avoid_ferry", false, null, after = reroute)
         // Android Auto's templated UI does not expose a native continuous slider here,
         // so these step through sensible values on each tap (the same settings as the app's Settings > Android Auto)
         val uiScale = prefs.i(PreferenceKeys.CARSCALE, 100).coerceIn(40, 300)
@@ -1857,6 +1922,18 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
                 .addText(L.t(when (cz) { 1 -> "Closer"; -1 -> "Further out"; -2 -> "Furthest out"; else -> "Normal" }) + L.t(" · tap to change"))
                 .setOnClickListener { prefs.put(PreferenceKeys.CLUSTER_ZOOM, when (cz) { 0 -> -1; -1 -> -2; -2 -> 1; else -> 0 }); invalidate() }.build()
         }
+        // the Google Play edition: what's changed most on the way comes first, with the ways to avoid on a page of their own
+        if (playCar) {
+            val voice = rows.removeAt(voiceAt)
+            val avoided = ROUTE_ROWS.filter { prefs.b(it.second, false) }.joinToString(" · ") { L.t(it.first) }
+            rows.addAll(afterRoute, listOf(voice,
+                Row.Builder().setTitle(L.t("Route options")).apply { if (avoided.isNotEmpty()) addText(avoided) }
+                    .setImage(rowIcon(carContext, R.drawable.ic_car_route, 0xFF1FA588.toInt())).setBrowsable(true)
+                    .setOnClickListener { screenManager.push(CarSettingsScreen(carContext, holder, routeOnly = true, onTheme = onTheme)) }.build(),
+                toggleRow("Traffic", PreferenceKeys.TRAFFIC, true, null, rowIcon(carContext, R.drawable.ic_car_traffic, 0xFFFFB547.toInt())),
+                toggleRow("3D buildings", PreferenceKeys.BUILDINGS_3D, true, null, rowIcon(carContext, R.drawable.ic_car_building, 0xFFA56BFF.toInt())),
+                toggleRow("Satellite", PreferenceKeys.SATELLITE, false, null, rowIcon(carContext, R.drawable.ic_car_satellite, 0xFF9CA4BF.toInt()))))
+        }
         val max = limit.coerceIn(2, 12)
         val list = ItemList.Builder()
         val start = page * (max - 1)
@@ -1864,9 +1941,9 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
         if (rest.size > max) {
             for (r in rest.take(max - 1)) list.addItem(r)
             list.addItem(Row.Builder().setTitle(L.t("More settings")).addText(L.t("{0} more", rest.size - (max - 1)))
-                .setBrowsable(true).setOnClickListener { screenManager.push(CarSettingsScreen(carContext, holder, page + 1, onTheme)) }.build())
+                .setBrowsable(true).setOnClickListener { screenManager.push(CarSettingsScreen(carContext, holder, page + 1, onTheme = onTheme)) }.build())
         } else for (r in rest) list.addItem(r)
-        return ListTemplate.Builder().setTitle(L.t(if (page == 0) "Settings" else "More settings")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+        return CarPanel.beside(this, holder, ListTemplate.Builder().setTitle(L.t(if (page == 0) "Settings" else "More settings")).setHeaderAction(Action.BACK).setSingleList(list.build()).build())
     }
 }
 

@@ -539,15 +539,16 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             uiAsleep = false
             if (hideAfter > 0 && engine.route == null) { kotlinx.coroutines.delay(hideAfter * 1000L); uiAsleep = true }
         }
-        // (the Google Play edition: no search bar and place chips over the map; Search is in Android Auto's row of buttons)
-        val mapUiOn = !carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true)
+        // (the Google Play edition: only the search bar, with no place chips under it, and it makes way for Android Auto's panels)
+        val mapUiOn = !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open) && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true)
         // Settings › Places & trips › Search as a button, on the car screen too (GitHub #586): with no route, a small round search button
         // in place of the bar and the chips under it. It stays up when the rest would fold away (Hide them after); Search bar and places
         // on the map off still leaves the map clear
         val searchBtnCar = mapUiOn && engine.prefs.b(PreferenceKeys.SEARCH_BUTTON, false)
         val mapUi = mapUiOn && !(uiAsleep && !CarSearch.open) && !searchBtnCar
         // (the sound button when not navigating can be left off: Settings > Android Auto)
-        val soundBtn = engine.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)
+        // (in the Google Play edition it's in Android Auto's row of buttons)
+        val soundBtn = !carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)
         // (whether there's a turn, and whether its card is slim, are read here; the turn itself, which changes every few metres, only in
         // the card, so the rest of the car screen isn't redrawn several times a second)
         val hasTurn by remember { derivedStateOf { engine.turn != null } }
@@ -708,7 +709,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // Places (★) in Android Auto's own buttons has Search, Home, Work and the rest, wass0035 #222)
         // a trip paused by a stop on the way (or stopped a few minutes ago): "Carry on to …", which starts by itself after 10 seconds
         // unless "Not now" is tapped, as Waze does (pc4096). It takes the search bar's place while it's up
-        val resumeTo = if (engine.route == null && !arriving && !covered && !placesOpen && !engine.busy) engine.resume else null
+        val resumeTo = if (engine.route == null && !arriving && !covered && !placesOpen && !engine.busy && !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open)) engine.resume else null
         if (resumeTo != null) Column(Modifier.padding(start = left, top = top).width(topW).onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
             .panel(10.dp, Look.CardShape, c.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
             val left10 = remember(resumeTo) { androidx.compose.animation.core.Animatable(1f) }
@@ -764,6 +765,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     Text(L.t("Where to?"), color = c.sub, fontSize = 18.sp * barK.coerceIn(0.8f, 1.6f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 12.dp * barK))
                 }
+                if (!carDrivingOnly) {
                 val open = engine.prefs.b(PreferenceKeys.QUICKLIST, true)
                 // (the fold arrow and the microphone are sized by the bar: at a lower bar height they used to stand taller than it)
                 val fold = minOf(44.dp * barK, barH)
@@ -774,9 +776,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 Box(Modifier.size(mic).clip(carShape(mic)).background(c.accent).carTap("search-mic") { actions.voiceSearch() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Mic, null, tint = Color.White, modifier = Modifier.size(mic * 0.52f))
                 }
+                }
             } }
             // (folded away, with everything in it, by the arrow in the bar)
-            if (engine.prefs.b(PreferenceKeys.QUICKLIST, true) && !tile) {
+            if (!carDrivingOnly && engine.prefs.b(PreferenceKeys.QUICKLIST, true) && !tile) {
                 if (short) CarChipsCompact(engine, actions) { bar(true) } else Box(Modifier.onSizeChanged { chipsPx = it.height }) { CarChips(engine, actions, chipsBudget) { bar(true) } }
             } else bar(false)
         } }
