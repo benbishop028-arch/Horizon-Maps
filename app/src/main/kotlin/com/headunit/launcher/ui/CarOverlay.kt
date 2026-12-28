@@ -483,7 +483,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // (whether Android Auto's own buttons are up: they fold away about ten seconds after they came, on a car screen worked by touch)
         var stripTimed by remember { mutableStateOf(true) }
         LaunchedEffect(CarButtons.upAt) { stripTimed = true; kotlinx.coroutines.delay(12_500L); stripTimed = false }
-        // (a button that doesn't fade keeps its row: the cards and the speed never move up into it)
+        // (a button that doesn't fade keeps its row: the cards and the speed never move up into it. What's at the bottom still takes the
+        // room of the zoom buttons there, which do fade: that goes by [stripTimed])
         val stripShown = stripTimed || CarButtons.stays
         val aaTouch = engine.prefs.b(PreferenceKeys.CAR_TAPS_SEEN, false)
         // (on a tall screen the cards take the room of the buttons once those have hidden, the whole screen being the map's)
@@ -499,6 +500,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // they have hidden. (Not on a narrow upright screen, where the cards are as wide as the screen)
         val mir = engine.layoutMirrored && (!portrait || tall)
         val stripUp = !(aaTouch && !stripShown)
+        val foldedLow = portrait && aaTouch && !stripTimed && a != null && a.height() > hPx * 0.75f
         val sideWanted = mir && aaTouch && !round && !tile && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true)
         LaunchedEffect(sideWanted) { CarButtons.side = sideWanted }
         val sideRow = sideWanted && CarButtons.single
@@ -529,7 +531,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         } * aaUnit
         val rightTop = if (mir) insL + edge else insR + if (portrait) edge else controlsGap
         // Android Auto's zoom and re-centre buttons, bottom right; reserve less space on smaller displays.
-        val rightBottomTo = if (mir) insL + edge else if (folded) with(dens) { com.headunit.launcher.ScreenFit.speedRight(wPx, a!!.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), LocalAaDpPx.current, false).toDp() } + edge
+        val rightBottomTo = if (mir) insL + edge else if (foldedLow) with(dens) { com.headunit.launcher.ScreenFit.speedRight(wPx, a!!.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), LocalAaDpPx.current, false).toDp() } + edge
             else insR + if (portrait) 64.dp * aaUnit else controlsGap
         val rightBottom by androidx.compose.animation.core.animateDpAsState(rightBottomTo, tween(300), label = "carRight")
         val bottom = insB + edge
@@ -1066,7 +1068,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 val aaPx = LocalAaDpPx.current
                 val touch = aaTouch
                 val freeR = if (portrait || a == null || !touch) insR else with(dens) {
-                    com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), aaPx, stripShown).toDp() }
+                    com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), aaPx, stripTimed).toDp() }
                 val speedEnd by androidx.compose.animation.core.animateDpAsState(if (mir) insL + edge else freeR + 6.dp, tween(280), label = "speedEnd")
                 // (Settings > Android Auto > Speed position on the car screen: bottom as always, or up the side, clear of the cards on
                 // the left; at the top it sits below Android Auto's own buttons in the top corner)
@@ -1287,7 +1289,7 @@ private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, 
         // Add stop sits at its far end, in the height the bar already takes, so the card is no wider for it (among the buttons it
         // pushed the card out over the road ahead); with no bar it goes with the other buttons
         val onTrip = if (buttonsShown) carTripButtonsOn(engine.prefs) else emptySet()
-        val barShown = engine.showRouteBar && (!oneLine || bar)
+        val barShown = (if (demo != null) engine.prefs.b(PreferenceKeys.ROUTEBAR, true) else engine.showRouteBar) && (!oneLine || bar)
         // (an example has no route: a plain line with some of it done, in the route bar's place)
         val routeBar: @Composable (Modifier, Boolean, Boolean) -> Unit = { m, thin, line ->
             if (demo == null) RouteBar(engine, m, thin = thin, line = line)

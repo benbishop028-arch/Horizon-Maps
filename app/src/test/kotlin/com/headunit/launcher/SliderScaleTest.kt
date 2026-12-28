@@ -8,7 +8,8 @@ class SliderScaleTest {
     @Test fun theUsualButtonSizeReadsAHundredOnEveryScreen() {
         for (usual in listOf(100, 140)) {
             assertEquals(100, com.headunit.launcher.ui.ButtonSize.shown(usual, usual))
-            for (p in 50..150 step 5) assertEquals(p, com.headunit.launcher.ui.ButtonSize.shown(com.headunit.launcher.ui.ButtonSize.stored(p, usual), usual))
+            assertEquals(70, com.headunit.launcher.ui.ButtonSize.stored(com.headunit.launcher.ui.ButtonSize.least(usual), usual))
+            for (p in com.headunit.launcher.ui.ButtonSize.least(usual)..150 step 5) assertEquals(p, com.headunit.launcher.ui.ButtonSize.shown(com.headunit.launcher.ui.ButtonSize.stored(p, usual), usual))
         }
     }
 

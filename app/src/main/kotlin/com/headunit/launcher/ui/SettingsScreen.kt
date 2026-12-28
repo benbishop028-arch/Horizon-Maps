@@ -1646,7 +1646,7 @@ private fun LayoutSection(prefs: Prefs, engine: NavEngine) {
         SSlider(L.t("Turn card height"), prefs.i(PreferenceKeys.TURN_HEIGHT, 100).toFloat(), 70f..130f, "%", sub = L.t("The room above and below the writing"), steps = 11, reset = 100f) { prefs.put(PreferenceKeys.TURN_HEIGHT, it) }
         // (shown against this screen's own usual size, which is bigger on a head unit than on a phone: the usual one reads 100%)
         val usual = buttonSizeDefault(LocalContext.current)
-        SSlider(L.t("Button size"), ButtonSize.shown(prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, usual), usual).toFloat(), 50f..150f, "%", sub = L.t("On-screen controls"), steps = 19, reset = 100f) { prefs.put(PreferenceKeys.MAIN_BUTTON_SIZE, ButtonSize.stored(it, usual)) }
+        SSlider(L.t("Button size"), ButtonSize.shown(prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, usual), usual).toFloat(), ButtonSize.least(usual).toFloat()..150f, "%", sub = L.t("On-screen controls"), steps = (150 - ButtonSize.least(usual)) / 5 - 1, reset = 100f) { prefs.put(PreferenceKeys.MAIN_BUTTON_SIZE, ButtonSize.stored(it, usual)) }
         SSlider(L.t("Text size"), prefs.i(PreferenceKeys.MAIN_TEXT_SIZE, 100).toFloat(), 70f..150f, "%", sub = L.t("Independent text scaling"), steps = 15, reset = 100f) { prefs.put(PreferenceKeys.MAIN_TEXT_SIZE, it) }
         SSlider(L.t("Road name size"), prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).toFloat(), 70f..200f, "%", sub = L.t("The name of the road you're on, under your arrow"), steps = 12, reset = 100f) { prefs.put(PreferenceKeys.ROAD_NAME_SIZE, it) }
     }
@@ -1782,7 +1782,8 @@ private fun AndroidAutoSection(prefs: Prefs) {
         // (one choice for where the speedometer goes: it used to be two, "Speedometer" here for the bottom corner and "Speed
         // position on the car screen" further down, and the first did nothing unless the second was on Bottom)
         SChoice(L.t("Speedometer"), listOf("bl" to L.t("Bottom left"), "br" to L.t("Bottom right"), "middle" to L.t("Under the turn card"), "top" to L.t(if (mir) "Top left" else "Top right")), prefs.carSpeedSpot(mir),
-            if (mir) null else L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
+            // (with Report kept up in that corner the speed goes under it, and never has to make way)
+            if (mir || prefs.b(PreferenceKeys.CAR_REPORT_KEEP, true)) null else L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
         SChoice(L.t("Speedometer style on the car screen"), listOf("app" to L.t("Same as the app"), "compact" to L.t("Compact")), prefs.s(PreferenceKeys.CAR_SPEED_STYLE, "app"),
             L.t("Compact is a small dark pill with the limit and your speed side by side"), def = "app") { prefs.put(PreferenceKeys.CAR_SPEED_STYLE, it) }
     }
@@ -1798,8 +1799,8 @@ private fun AndroidAutoSection(prefs: Prefs) {
         SSlider(L.t("Speed-limit sign size"), prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).toFloat(), 80f..170f, "%", sub = L.t("The limit sign next to the speedometer, the upcoming limit and the limit pop-up"), reset = 100f) { prefs.put(PreferenceKeys.CAR_LIMIT_SIZE, it) }
         SToggle(prefs, L.t("Full turn card when the turn is far off"), PreferenceKeys.CAR_TURN_FULL_FAR, true, L.t("Off: one slim line while the turn is still far off, so more map shows"))
         run {
-            SSlider(L.t("Card size"), prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100).toFloat(), 70f..150f, "%", sub = L.t("Turn, trip and route cards"), steps = 16, reset = 100f) { prefs.put(PreferenceKeys.CAR_CARD_SIZE, it) }
-            SSlider(L.t("Trip card size"), prefs.i(PreferenceKeys.CAR_TRIP_SIZE, prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100)).toFloat(), 70f..150f, "%", sub = L.t("The arrival time's card on its own. Follows Card size until you change it"), steps = 16, reset = 100f) { prefs.put(PreferenceKeys.CAR_TRIP_SIZE, it) }
+            SSlider(L.t("Card size"), prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100).toFloat(), 70f..150f, "%", sub = L.t("Turn, trip and route cards"), steps = 15, reset = 100f) { prefs.put(PreferenceKeys.CAR_CARD_SIZE, it) }
+            SSlider(L.t("Trip card size"), prefs.i(PreferenceKeys.CAR_TRIP_SIZE, prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100)).toFloat(), 70f..150f, "%", sub = L.t("The arrival time's card on its own. Follows Card size until you change it"), steps = 15, reset = 100f) { prefs.put(PreferenceKeys.CAR_TRIP_SIZE, it) }
             SSlider(L.t("Turn arrow size"), prefs.i(PreferenceKeys.CAR_TURN_ARROW, 100).toFloat(), 80f..200f, "%", sub = L.t("The arrow on the turn card, on its own"), steps = 11, reset = 100f) { prefs.put(PreferenceKeys.CAR_TURN_ARROW, it); pinTurnCard(prefs) }
             SSlider(L.t("Turn card width"), prefs.i(PreferenceKeys.CAR_TURN_WIDTH, 100).toFloat(), 60f..130f, "%", sub = L.t("How far the turn card reaches across the map"), steps = 13, reset = 100f) { prefs.put(PreferenceKeys.CAR_TURN_WIDTH, it); pinTurnCard(prefs) }
             SSlider(L.t("Turn card height"), prefs.i(PreferenceKeys.CAR_TURN_HEIGHT, 100).toFloat(), 70f..130f, "%", sub = L.t("The room above and below the writing"), steps = 11, reset = 100f) { prefs.put(PreferenceKeys.CAR_TURN_HEIGHT, it); pinTurnCard(prefs) }
