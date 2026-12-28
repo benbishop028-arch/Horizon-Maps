@@ -539,6 +539,13 @@ internal fun DockInside(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalVw provides flat, content = content)
 }
 
+/** The trip saved for Android Auto, just under the search bar; nothing, with no gap, when there's none. */
+@Composable
+private fun SavedTripSlot(engine: NavEngine, modifier: Modifier) {
+    if (engine.cruising || engine.prefs.s(PreferenceKeys.SAVED_TRIP, "").isBlank() || com.headunit.launcher.SavedTrip.get(engine.prefs) == null) return
+    Box(modifier) { DockInside { SavedTripCard(engine) } }
+}
+
 /** A newer version is out: its card, there without opening the recent places ([folded]: they're not open, where it would be the first thing). */
 @Composable
 private fun DockUpdate(engine: NavEngine, folded: Boolean, modifier: Modifier) {
@@ -587,6 +594,8 @@ internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () ->
         } else if (q.isEmpty() && engine.nearbyKind == null) {
             if (find) Box(Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp)) { FindRow(engine) }
             if (engine.resume != null) Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)) { DockInside { ResumeCard(engine) } }
+            // (always there, not folded away with the recent places: it's waiting to be driven)
+            SavedTripSlot(engine, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp))
             DockUpdate(engine, !open, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp))
             AnimatedVisibility(open && !engine.cruising, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
                 Column {
@@ -753,6 +762,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         if (!below) return@Column
         // (a trip to carry on with: always there, just under the search bar, whether the recent places are open or not)
         if (bar != null && engine.resume != null) Box(Modifier.padding(top = 9.dp)) { DockInside { ResumeCard(engine) } }
+        if (bar != null) SavedTripSlot(engine, Modifier.padding(top = 9.dp))
         if (bar != null) DockUpdate(engine, !open || part.isNotEmpty(), Modifier.padding(top = 9.dp))
         val gap = Modifier.padding(top = if (bar != null) 9.dp else 0.dp)
         if (engine.cruisePillWanted) Box(gap.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }

@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - More in the first setup: your language, miles or kilometres, the vehicle and fuel, roads to avoid, day or night, the voice, warnings and sharing road reports can all be set the first time you open the app. You can go through it again from Settings
 - Places card on Android Auto (GitHub version): fuel, chargers, food, coffee and parking open in a card at the bottom left, with the distance, the time each adds and the price or free chargers. Tap one to add it as a stop; your next turn and the map stay in view (thanks to Murky-Obligation-379)
 - Start from another address: when choosing a route, tap Your location at the top to type any address or pick a saved or recent place to start from. The drive never starts by itself then, and the cross goes back to where you are (thanks to desko1973, #637)
+- Save a trip for Android Auto: plan it on your phone, tap Save for Android Auto, and the car screen offers it with a Start button the next time it connects. Your phone doesn't navigate meanwhile, and a trip you don't use clears itself after 12 hours (thanks to 40percentgit, #607)
 
 ### Improved
 - 3D trees reach as far as the buildings: trees now go out to the distance instead of bunching round your arrow, with simpler ones far off that turn into detailed ones as you get closer, and they grow in smoothly instead of popping up. The seasonal lights and decorations now reach as far as the trees do, instead of appearing as you get closer

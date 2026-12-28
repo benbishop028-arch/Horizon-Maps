@@ -598,10 +598,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             }
             AnimatedVisibility(!routing && !previewing && !compact && !walking, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(220))) {
               if (c.dock) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val saved = !engine.isCar && engine.prefs.s(PreferenceKeys.SAVED_TRIP, "").isNotBlank()
                 // Horizon: one card with the search bar, the find buttons (a wide screen) and the recent places; on an upright
                 // screen that's all in the card along the bottom, unless the search bar is kept at the top
                 if (!searchAtBottom) DockSearchCard(engine, q, searchBar, find = !narrow, open = (if (narrow) engine.homeSheetOpen else landOpen) && !engine.homeTucked && engine.arrival == null && engine.here == null && engine.nearbyKind == null,
-                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null) 120.dp else 56.dp)) { q = "" }
+                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp) - (if (saved) 68.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null && !saved) 120.dp else 56.dp)) { q = "" }
                 else if (q.isEmpty() && engine.results.isEmpty()) WeatherChip(engine)
                 // (on its own, so it's seen whether the recent places are open or not)
                 engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
@@ -634,7 +635,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                                 CompositionLocalProvider(LocalVw provides flat) {
                                     FindRow(engine)
                                     NoticeStack(Int.MAX_VALUE, { n -> L.t("{0} more", n) }, onMore = {},
-                                        notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { DepartureNudge(engine) }, { SheetGlance(engine) },
+                                        notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { SavedTripCard(engine) }, { ParkedCard(engine) }, { DepartureNudge(engine) }, { SheetGlance(engine) },
                                             { AppUpdateCard(engine) }, { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
                                     ImmQuick(engine, showSaved = true, listAlways = true, parked = false)
                                 }
@@ -655,7 +656,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                             LaunchedEffect(engine.homeTucked, cruising) { if (engine.homeTucked || cruising) landOpen = false }
                             val all = landOpen || engine.prefs.b(PreferenceKeys.SHEET_ALL_NOTICES, false)
                             if (!cruising) NoticeStack(if (all) Int.MAX_VALUE else 2, { n -> L.t("{0} more", n) }, onMore = { landOpen = true },
-                                notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { AppUpdateCard(engine) },
+                                notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { SavedTripCard(engine) }, { ParkedCard(engine) }, { AppUpdateCard(engine) },
                                     { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
                             ImmQuick(engine, showSaved = !cruising && all, parked = false)
                             if (!cruising && !all) SheetMoreRow(Icons.Rounded.History, L.t("Recent places")) { landOpen = true }
@@ -663,6 +664,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                         AnimatedVisibility(!cruising, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PlannedCard(engine)
+                                SavedTripCard(engine)
                                 AppUpdateCard(engine)
                                 // newer map data first; the "it's getting old" reminder only when there's nothing newer to offer
                                 if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine)
@@ -2924,7 +2926,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         NoticeStack(noticeBudget, { n -> if (noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.SHORT) L.t("{0} notices", n) else L.t("{0} more", n) },
             onMore = { if (!cruising) { open = true; engine.homeTucked = false } },
             notices = buildList<@Composable () -> Unit> {
-                if (!cruising) add { PlannedCard(engine) }
+                if (!cruising) { add { PlannedCard(engine) }; add { SavedTripCard(engine) } }
                 if (!cruising) add { ParkedCard(engine) }
                 add { DepartureNudge(engine) }
                 add { SheetGlance(engine) }
@@ -3372,6 +3374,25 @@ internal fun ResumeCard(engine: NavEngine) {
                 Text(L.t("You hadn't arrived when the app closed"), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
             }
             Icon(Icons.Rounded.Close, L.t("Dismiss"), tint = Color.White, modifier = Modifier.padding(start = 8.dp).size(24.dp).clickable { engine.resume = null; engine.prefs.put(PreferenceKeys.RESUME, "{}") })
+        }
+    }
+}
+
+/** Phone: the trip saved for Android Auto (#607). Tapped, it opens the route choice again; the cross forgets it. */
+@Composable
+internal fun SavedTripCard(engine: NavEngine) {
+    if (engine.isCar) return
+    val c = LocalVw.current
+    val raw = engine.prefs.s(PreferenceKeys.SAVED_TRIP, "")
+    val t = remember(raw) { com.headunit.launcher.SavedTrip.get(engine.prefs) } ?: return
+    Row(Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, c.surface).clickable { engine.openSaved() }.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PlaceBadge(Icons.Rounded.DirectionsCar, c.accent, 38.dp, 21.dp, 0.18f)
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(t.dest.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Saved for Android Auto"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable { com.headunit.launcher.SavedTrip.clear(engine.prefs) }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Close, L.t("Cancel"), tint = c.sub, modifier = Modifier.size(22.dp))
         }
     }
 }

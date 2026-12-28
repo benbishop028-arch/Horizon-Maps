@@ -380,6 +380,8 @@ internal object PreferenceKeys {
     const val CAR_TRIP_POS = "cartrippos"
     /** Which top corner the turn card is in on Android Auto: "auto" (by the driving side), "left" or "right". */
     const val CAR_CARDS_SIDE = "carcardsside"
+    /** The trip saved on the phone for Android Auto (see [SavedTrip]). */
+    const val SAVED_TRIP = "savedtrip"
     const val CAR_SPEED_SIDE = "carspeedside"
     /** Mapbox's HD roads: "auto" (on in the UK only), "on" or "off". */
     const val HD_ROADS = "hdroads"

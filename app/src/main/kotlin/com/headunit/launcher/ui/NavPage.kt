@@ -290,6 +290,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     }
     // (a phone held sideways has no height to spare: there the start is a button beside Leave)
     val fromLine = c.dock && conf.screenHeightDp >= 480
+    // (on a phone: a head unit is in the car, so it keeps Start navigation alone)
+    val onPhone = remember { engine.onPhone() }
     // (the time you'd leave, once it's later than now)
     val leaveNow = if (engine.departAtMs > 0) fmt.format(java.util.Date(engine.departAtMs)) else L.t("Now")
     val chipsPart: @Composable () -> Unit = {
@@ -298,6 +300,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                 openPart = if (openPart == "leave") "" else "leave"
             }
             if (!fromLine) PanelChip(Icons.Rounded.MyLocation, L.t("Start from") + " · " + (engine.startFrom?.name ?: L.t("Your location")), engine.startFrom != null) { picking = true }
+            // (not while the car screen is there already: the trip is started on it straight away)
+            if (onPhone && driving && !com.headunit.launcher.RouteSync.carOn) PanelChip(Icons.Rounded.DirectionsCar, L.t("Save for Android Auto"), false) { engine.saveForCar() }
             // (Horizon: the button beside Start does this, so the chip is only there to name the stops you have)
             if (!c.dock || engine.via.isNotEmpty()) PanelChip(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("+ Stop") else engine.via.joinToString(" › ") { it.name }, openPart == "stops") {
                 openPart = if (openPart == "stops") "" else "stops"
@@ -474,8 +478,6 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     // per destination and once a position is known, not with every position update
     val hasFix by remember { androidx.compose.runtime.derivedStateOf { engine.fix != null } }
     val dPos = engine.dest?.pos
-    // (on a phone: a head unit is in the car, so it keeps Start navigation alone)
-    val onPhone = remember { engine.onPhone() }
     val modesOk = onPhone && !engine.isCar && !engine.stopMode && engine.via.isEmpty()
     val walkSecs = remember(dPos, hasFix) { dPos?.let { engine.walkEstimateSecs(it) } }
     val bikeSecs = remember(dPos, hasFix) { dPos?.let { engine.walkEstimateSecs(it, bike = true) } }

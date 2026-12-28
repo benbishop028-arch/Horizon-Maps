@@ -642,6 +642,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 delay(60_000)
             }
         }
+        // Android Auto: a trip saved on the phone for it
+        scope.launch { delay(3000); while (isCar) { delay(2000); try { offerSaved() } catch (e: Exception) { } } }
         // the performance meter (Settings > Smoothness), once a second while it's on
         scope.launch {
             while (true) {
@@ -3803,6 +3805,46 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     var voiceHold by mutableStateOf(false)
         private set
+    /** Android Auto: the route choice showing is the trip saved on the phone ([SavedTrip]); it waits for a tap, like [voiceHold]. */
+    var savedOffer by mutableStateOf(false)
+        private set
+    private var savedOffered = 0L
+    private var savedTries = 0
+    private var savedTryAt = 0L
+
+    /** The phone's "Save for Android Auto" (40percentgit, #607): the planned trip is kept for the car screen, and nothing runs meanwhile. */
+    fun saveForCar() {
+        val d = dest ?: return
+        SavedTrip.save(prefs, d, via, route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty())
+        endRoute()
+        toast(L.t("Saved for Android Auto") + ": " + d.name, 3500)
+    }
+
+    /** The offer has been answered (or another place chosen): it isn't shown again until Android Auto next connects. */
+    private fun savedDone() {
+        if (savedOffer && previewing) savedOffered = SavedTrip.get(prefs)?.at ?: 0L
+        savedOffer = false; savedTries = 0
+    }
+
+    /** The phone's card for the saved trip, tapped: its route choice again. */
+    fun openSaved() {
+        val t = SavedTrip.get(prefs) ?: return
+        via = t.stops
+        startRoute(t.dest, keepVia = true, preferVia = t.road)
+    }
+
+    /** Android Auto: shows the trip saved on the phone once the car screen knows where it is, once each time it connects. */
+    private fun offerSaved() {
+        if (!isCar || fix == null || route != null || busy || arrival != null) return
+        val t = SavedTrip.get(prefs) ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        // (no signal in the garage: a couple more goes)
+        if (t.at == savedOffered || now < savedTryAt) return
+        if (++savedTries > 4) { savedOffered = t.at; return }
+        savedTryAt = now + 30_000L
+        via = t.stops
+        startRoute(t.dest, keepVia = true, preferVia = t.road, saved = t.at)
+    }
     private var voiceAskedAt = 0L
     /** A voice assistant has just sent a destination: the route planned for it next is held for a tap. */
     fun voiceAsked() { voiceAskedAt = android.os.SystemClock.elapsedRealtime() }
@@ -3810,7 +3852,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Counts the routes planned: a slower, older plan (or reroute) that comes back after a newer one is dropped. */
     @Volatile private var planGen = 0L
 
-    fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false) {
+    fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false, saved: Long = 0L) {
+        if (saved > 0L) { voiceHold = true; savedOffer = true } else if (!keepVia) savedDone()
         // (a re-plan of the same trip keeps what it was; a new destination is held only when it came from an assistant a moment ago)
         if (!keepVia) { voiceHold = voiceAskedAt > 0L && android.os.SystemClock.elapsedRealtime() - voiceAskedAt < 60_000L && !startNow; voiceAskedAt = 0L }
         // (a drive somewhere ends any walk you're on, and a new destination starts on Drive: a re-plan of the same trip keeps
@@ -4095,7 +4138,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!previewing) return
         // (asked to drive while Walk or Cycle was chosen, by voice say: driving it is)
         if (tripMode != "drive") { resetTripMode(); drawRoutes() }
-        voiceHold = false
+        voiceHold = false; savedOffer = false
+        dest?.let { d -> SavedTrip.get(prefs)?.let { if (Geo.dist(it.dest.pos, d.pos) < 60.0) SavedTrip.clear(prefs) } }
         map.stopFly()
         previewing = false
         // where this trip started, for "Route back" when you arrive
@@ -4386,7 +4430,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     fun endRoute() {
-        voiceHold = false
+        voiceHold = false; savedDone()
         resetTripMode()
         // (what ended a trip under way, for the problem report: a route that ends by itself, as on carlb051's Home button, #226)
         if (route != null && !previewing) try { RouteEnds.note(ctx, if (isCar) "car" else "phone", dest?.let { d ->

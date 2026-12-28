@@ -1525,7 +1525,8 @@ private fun CarRoutePreview(engine: NavEngine) {
         Column(Modifier.fillMaxWidth().floating(if (low) 24.dp else 28.dp).padding(if (low) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 4.dp, end = 8.dp)) {
-                    if (!low) Text(L.t("Destination"), color = c.sub, fontSize = 15.sp, maxLines = 1)
+                    if (engine.savedOffer) Text(L.t("Saved on your phone").uppercase(), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    else if (!low) Text(L.t("Destination"), color = c.sub, fontSize = 15.sp, maxLines = 1)
                     Text(engine.dest?.name ?: "", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = if (low) 1 else 2, overflow = TextOverflow.Ellipsis)
                 }
                 val b = if (low) 38.dp else 46.dp
@@ -1584,11 +1585,15 @@ private fun CarRoutePreview(engine: NavEngine) {
                     .carTap("start") { engine.beginNavigation() }, contentAlignment = Alignment.Center) {
                     if (counting) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress.value).background(c.accent))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(L.t(if (engine.demoNext && !carDrivingOnly) "Start demo drive" else if (low || demoOn) "Start" else "Start navigation"), color = Color.White, fontSize = if (low) 15.sp else 17.sp, fontWeight = FontWeight.Bold,
+                        Text(L.t(if (engine.demoNext && !carDrivingOnly) "Start demo drive" else if (low || demoOn || engine.savedOffer) "Start" else "Start navigation"), color = Color.White, fontSize = if (low) 15.sp else 17.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
                         Text(if (counting) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * countdownSeconds).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
                     }
+                }
+                // (the trip saved on the phone: it stays saved, and is offered again next time)
+                if (engine.savedOffer) Box(Modifier.weight(1f).height(btnH).clip(btnShape).background(c.tile).carTap("not-now") { engine.endRoute() }, contentAlignment = Alignment.Center) {
+                    Text(L.t("Not now"), color = c.text, fontSize = if (low) 15.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
                 }
             }
         }
