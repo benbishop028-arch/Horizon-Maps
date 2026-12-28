@@ -20,6 +20,19 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 12. **Map options on Android Auto.** Layers such as traffic and satellite, and reports. Android Auto only allows a few buttons of its own, so this needs a different approach there.
 13. **Android Auto voice search.** Pressing Android Auto's own mic and asking for a place says "Sorry, I didn't understand". "Navigate to …" with the app named may already work. Needs testing.
 
+### Ideas from JMonkeyy64 (Reddit, 28 December 2026)
+
+- [ ] **Offline maps:** choose several countries at once and let them download one after another; show the map's date and whether
+  there's an update more clearly; check that a trip across two downloaded areas works well, on the map and for the route.
+- [ ] **Official Dutch speed limits** (NDW/WKD, NWB), by direction and time of day, and temporary limits. He may look into how to match
+  them to the roads and how often they change. Check the licence first.
+- [ ] **NDW's measured speeds** for the Netherlands: belongs with the traffic plan (`TRAFFIC_PLAN.md`), never shown as a speed limit.
+- [ ] **Advisory speeds on bends** from OpenStreetMap signs, beside the app's own worked-out bend warnings.
+- [ ] **Clearer way back to your position** on Android Auto once the map has been moved.
+- [ ] **Smaller parking list** on Android Auto.
+- [ ] **Live traffic lights** (Dutch UDAP): much later, as it needs authorised access.
+- He offered to help with Dutch wording, split screen testing and the speed limit research.
+
 ## After the move to MapLibre (come back to these)
 
 - **Routes and search without a TomTom key.** Online routes need the user's own free TomTom key (or Plus). Without one, people get offline routes in downloaded areas, and search through Photon, Nominatim and postcodes.io. Our own online search and routes would replace this: see the plan just below this list.
