@@ -172,6 +172,7 @@ internal object I18nUs {
         "When you're not on a route. Auto zoom still pulls out at speed and moves in at junctions, round your setting. Or zoom with + and − on the map and tap \"Make this my default\"" to "When you're not on a route. Auto zoom still pulls out at speed and moves in at intersections, around your setting. Or zoom with + and − on the map and tap \"Make this my default\"",
         "Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess" to "Where no limit is mapped, show the usual one for that kind of road (grayed out). Off shows no sign instead of a guess",
         "Where the map and offline search come from, and their licences" to "Where the map and offline search come from, and their licenses",
+        "Use motorways" to "Use highways",
         "Working: updated {0} min ago, from {1} buses and {2} motorway signs" to "Working: updated {0} min ago, from {1} buses and {2} highway signs",
         "Zebra crossings" to "Crosswalks",
         "Zoom in on lanes before a junction" to "Zoom in on lanes before an intersection",

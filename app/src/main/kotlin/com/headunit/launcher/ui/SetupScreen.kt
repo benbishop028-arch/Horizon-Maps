@@ -246,7 +246,8 @@ private fun SetupPicks(prefs: Prefs, options: List<Pair<String, String>>) {
     val c = LocalVw.current
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((label, key) in options) {
-            val on = prefs.b(key, false)
+            // (unpaved roads are avoided unless you say otherwise, so that one starts ticked)
+            val on = prefs.b(key, key == PreferenceKeys.AVOID_UNPAVED)
             Row(Modifier.clip(RoundedCornerShape(15.dp)).background(if (on) c.accent else c.tile).clickable { prefs.put(key, !on) }.padding(horizontal = 15.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (on) Icon(Icons.Rounded.Check, null, tint = onAccent(), modifier = Modifier.padding(end = 6.dp).size(18.dp))
                 Text(label, color = if (on) onAccent() else c.text, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
@@ -290,7 +291,7 @@ private fun DrivingStep(prefs: Prefs) {
             prefs.s(PreferenceKeys.FUEL_TYPE, "E10")) { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
     }
     SetupGroup {
-        SItem(L.t("Avoid"))
+        SItem(L.t("Roads to avoid"))
         SetupPicks(prefs, listOf(L.t("Toll roads") to PreferenceKeys.AVOID_TOLL, L.t("Motorways") to PreferenceKeys.AVOID_MOTORWAY,
             L.t("Ferries") to PreferenceKeys.AVOID_FERRY, L.t("Unpaved roads") to PreferenceKeys.AVOID_UNPAVED))
     }

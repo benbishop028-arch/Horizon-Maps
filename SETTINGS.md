@@ -315,7 +315,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 
 **Avoid**
 - **Avoid toll roads**, or **Avoid tolls only in** chosen countries. **Offer a route without tolls**: when the fastest route uses toll roads, also shows one without them, with how much longer it takes.
-- **Avoid motorways**: *Never*, *Always*, or *Short trips* (**Short trips: under** a distance you choose).
+- **Avoid motorways**: *Never*, *Always*, or *Short trips* (**Short trips: under** a distance you choose). The route screen says "Avoiding motorways" when it applies to a longer trip, with a button to use them again.
 - **Avoid ferries**, **Avoid car trains** (like the Channel Tunnel shuttle), **Avoid unpaved roads**.
 - **Avoid Clean Air Zones and ULEZ**: a zone you start or finish in can't be avoided.
 

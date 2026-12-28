@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -1652,6 +1653,14 @@ private fun CarRoutePreview(engine: NavEngine) {
                 }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // (above the routes: under them it was out of sight on a short screen)
+                if (engine.avoidingMotorways) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Warn.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Block, null, tint = Warn, modifier = Modifier.size(18.dp))
+                    Text(L.t("Avoiding motorways"), color = c.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.tile).carTap("use-motorways") { engine.useMotorways() }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(L.t("Use motorways"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                }
                 for (i in shown) {
                     val r = rs[i]; val sel = i == engine.active; val shape = RoundedCornerShape(if (low) 16.dp else 20.dp)
                     val via = viaOf(r); val delayMin = Math.round(r.delay / 60.0).toInt(); val mine = mineLine(rs, r)

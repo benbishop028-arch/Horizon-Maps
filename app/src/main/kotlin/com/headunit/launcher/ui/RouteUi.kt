@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -645,6 +646,21 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                 Text(L.t("Undo changes"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+/** Route options row: the route keeps off motorways because of a setting, which is easily forgotten (or ticked by mistake in the setup). */
+@Composable
+fun AvoidingRow(engine: NavEngine) {
+    if (!engine.avoidingMotorways) return
+    val c = LocalVw.current
+    Row(
+        Modifier.floating(50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Rounded.Block, null, tint = Warn, modifier = Modifier.size(20.dp))
+        Text(L.t("Avoiding motorways"), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Pill(L.t("Use motorways"), false, { engine.useMotorways() })
     }
 }
 

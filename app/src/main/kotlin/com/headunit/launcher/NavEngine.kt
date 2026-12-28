@@ -2008,6 +2008,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Which clean air / low emission zones the chosen route goes into, for the route options. */
+    /** The route being chosen keeps off motorways because of the setting, on a trip long enough for that to matter: the route screen says so. */
+    val avoidingMotorways: Boolean get() = (prefs.b(PreferenceKeys.AVOID_MOTORWAY, false) || prefs.b(PreferenceKeys.AVOID_MOTORWAY_SHORT, false)) &&
+        Vehicle.avoidMotorways && (route?.len ?: 0.0) >= 5000.0
+
+    /** "Use motorways" on that note: the setting goes to Never, and the route is worked out again. */
+    fun useMotorways() {
+        prefs.put(PreferenceKeys.AVOID_MOTORWAY, false); prefs.put(PreferenceKeys.AVOID_MOTORWAY_SHORT, false)
+        dest?.let { startRoute(it, departMin, true) }
+    }
+
     private fun updateRouteZones() {
         val r = route ?: run { routeZones = emptyList(); return }
         scope.launch {

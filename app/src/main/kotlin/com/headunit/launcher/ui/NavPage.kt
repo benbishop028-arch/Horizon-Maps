@@ -275,7 +275,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val costText = if (mpg != null && ppl != null && selRoute != null)
         (if (ev) L.t("Charging about ") else L.t("Fuel about ")) + formatMoney(engine.prefs, 
             if (ev) selRoute.len / 1609.344 / mpg * ppl / 100.0 else selRoute.len / 1609.344 / mpg * 4.54609 * ppl / 100.0) else null
-    if (driving) ZonesRow(engine)
+    if (driving) AvoidingRow(engine); ZonesRow(engine)
     if (driving && engine.routeWx.isNotEmpty()) {
         val fahr = isImperial(engine.prefs)
         Row(
