@@ -460,7 +460,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // the speed on the cards' side can only be at the bottom (the turn card has the top)
         val speedOnCardSide = (speedAt == "left") != mir
         // Settings > sizes > map buttons: scales the button column on the right
-        val mainButtonScale = engine.prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 150) / 100f
+        val mainButtonScale = engine.prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(ButtonSize.MIN, ButtonSize.MAX) / 100f
         fun side(a: Alignment): Alignment = if (!mir) a else when (a) {
             Alignment.TopStart -> Alignment.TopEnd; Alignment.TopEnd -> Alignment.TopStart
             Alignment.CenterStart -> Alignment.CenterEnd; Alignment.CenterEnd -> Alignment.CenterStart
@@ -3950,85 +3950,59 @@ internal fun SettingsCardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: 
     val dark = LocalVw.current.dark
     LaunchedEffect(dark) { night = dark }
     PreviewFrame(side, folds, open, onOpen, L.t("Example turn"), listOf("day" to L.t("Day"), "night" to L.t("Night")), if (night) "night" else "day", { night = it == "night" }, low = !closeUp) {
-        CardsPreview(engine, car, maxHeightDp, night, side, closeUp)
+        // (the cards in the colours of the choice, not only the map under them)
+        VwTheme(night) {
+            val plain = LocalVw.current
+            val glass = engine.prefs.b(PreferenceKeys.GLASS, false)
+            val v = remember(plain, glass) { navVw(plain).let { if (glass) glassVw(it) else it } }
+            CompositionLocalProvider(LocalVw provides v) {
+                if (car) CarCardsPreview(engine, maxHeightDp, night, side) else CardsPreview(engine, maxHeightDp, night, side, closeUp)
+            }
+        }
     }
 }
 
 /** [closeUp]: only as much of the screen as its cards need, so they are easier to see (the turn, trip and speed pages). [fill]: all the height there is. */
 @Composable
-private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, night: Boolean, fill: Boolean, closeUp: Boolean) {
+private fun CardsPreview(engine: NavEngine, maxHeightDp: Float, night: Boolean, fill: Boolean, closeUp: Boolean) {
     val c = LocalVw.current
     val prefs = engine.prefs
-    // the example turn: right in 500 m onto the A38 (lanes, with the right-hand one to use), then left onto the B4123
-    val t = remember(L.locale) {
-        com.headunit.launcher.TurnInfo(
-            500.0, "A38", "TURN_RIGHT", "TURN_LEFT",
-            L.t("Then {0}", Geo.maneuverText("TURN_LEFT") + L.t(" onto {0}", "B4123")),
-            com.headunit.launcher.LaneSec(0.0, 1.0, listOf(
-                com.headunit.launcher.Lane(listOf("LEFT"), null), com.headunit.launcher.Lane(listOf("STRAIGHT"), null),
-                com.headunit.launcher.Lane(listOf("RIGHT"), "RIGHT"))),
-            thenStreet = "B4123",
-        )
-    }
+    val t = exampleTurn()
     val arrive = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(System.currentTimeMillis() + 12 * 60_000L)) }
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
-    // the screen it stands for, in the units its cards are laid out in
-    // (the car: its size at 100%, then in the units of the size it can really be drawn at, as CarScreen works it out)
-    val carPct = prefs.i(PreferenceKeys.CARSCALE, 100).coerceIn(40, 300)
-    val car100 = run {
-        val (pw, ph, dpi) = engine.carScreenSize
-        val d = (if (dpi > 0) dpi else 160) / 160f
-        if (pw > 0 && ph > 0) (pw / d) to (ph / d) else 800f to 480f
-    }
-    // (with the automatic size that makes 100% Android Auto's own size on this screen, as the car screen has it, #681)
-    val carAuto = engine.carScreenSize.let { (pw, ph, dpi) -> com.headunit.launcher.ScreenFit.carAutoScale(pw, ph, dpi) }
-    val carEff = com.headunit.launcher.CarScalePolicy.resolve(com.headunit.launcher.CarScalePolicy.requestedPercent(carPct, carAuto), car100.first, car100.second).effective
-    val carDpi = engine.carScreenSize.third.let { if (it > 0) it / 160f else 1f }
-    // (the phone or head unit: in the app's own units, which Text and button size makes bigger or smaller than the screen's dp)
+    // the screen it stands for, in the app's own units, which Text and button size makes bigger or smaller than the screen's dp
     val appDens = LocalDensity.current
     val uiK = appDens.density / (conf.densityDpi / 160f).coerceAtLeast(0.1f)
-    val (realW, realH) = if (car) (car100.first / carEff) to (car100.second / carEff)
-        else (conf.screenWidthDp / uiK).coerceAtLeast(200f) to (conf.screenHeightDp / uiK).coerceAtLeast(200f)
-    val carLay = com.headunit.launcher.ScreenFit.carLayout(realW * carEff.coerceAtLeast(1f), realH * carEff.coerceAtLeast(1f), realW, realH)
+    val realW = (conf.screenWidthDp / uiK).coerceAtLeast(200f); val realH = (conf.screenHeightDp / uiK).coerceAtLeast(200f)
     // (upright or not as the driving screen decides it, from the screen's own size)
-    val upright = if (car) carLay.portrait else com.headunit.launcher.ScreenFit.phoneNarrow(realW, realH)
+    val upright = com.headunit.launcher.ScreenFit.phoneNarrow(realW, realH)
     // the places (the same rules as the screens: Card positions)
     val engineMir = prefs.s(PreferenceKeys.DRIVE, "") == "lhd" ||
         (prefs.s(PreferenceKeys.DRIVE, "") == "" && prefs.s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in com.headunit.launcher.KEEP_LEFT })
-    val mir = if (car) engine.carMirrored else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
-    val trip = if (car) prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto") else prefs.s(PreferenceKeys.TRIP_POS, "auto")
+    val mir = when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
+    val trip = prefs.s(PreferenceKeys.TRIP_POS, "auto")
     // (upright: along the bottom with the new portrait layout (or on a car); without it, in the turn card's corner, as the screen does)
-    val sheetLike = upright && (car || c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
-    val tripAt = if (sheetLike) "centre" else if (upright) (if (mir) "right" else "left") else if (trip == "auto") (if (mir) "right" else "left") else if (car && trip == "right" && mir) "left" else trip
-    val sp = if (car) prefs.s(PreferenceKeys.CAR_SPEED_SIDE, "auto") else prefs.s(PreferenceKeys.SPEED_SIDE, "auto")
-    val speedAt = if (c.dock && upright && !car && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (car && trip == "right") (if (mir) "right" else "left") else if (mir) "left" else "right") else sp
-    // (Horizon's panel along the bottom, joined to the screen's edges: on an upright phone or head unit; the car's card floats)
-    val joined = upright && !car
+    val sheetLike = upright && (c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
+    val tripAt = if (sheetLike) "centre" else if (upright) (if (mir) "right" else "left") else if (trip == "auto") (if (mir) "right" else "left") else trip
+    val sp = prefs.s(PreferenceKeys.SPEED_SIDE, "auto")
+    val speedAt = if (c.dock && upright && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (mir) "left" else "right") else sp
+    // (Horizon's panel along the bottom, joined to the screen's edges: on an upright phone or head unit)
+    val joined = upright
     // the sizes, as the driving screens work them out
-    val routeSheet = upright && !car && (c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
-    // (the speed sign's height on the screen, top, middle or bottom: on the phone and head unit only, and not with the upright sheet,
+    val routeSheet = upright && (c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
+    // (the speed sign's height on the screen, top, middle or bottom: not with the upright sheet,
     // where it always sits just above the trip card; a speed sign moved to the turn card's side goes to the bottom, as on the screen)
-    val speedPos = if (car || routeSheet) "bottom" else prefs.s(PreferenceKeys.SPEED_POS, "bottom")
+    val speedPos = if (routeSheet) "bottom" else prefs.s(PreferenceKeys.SPEED_POS, "bottom")
         .let { if (it == "top" && upright) "middle" else it }
         .let { if (!upright && sp != "auto" && ((sp == "left") != mir)) "bottom" else it }
     val speedOnCardSide = (speedAt == "left") != mir
-    val railBtnPct = prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, if (car) 100 else buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 150)
+    val railBtnPct = prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(ButtonSize.MIN, ButtonSize.MAX)
     val railW = 52f * railBtnPct / 100f + 26f
-    val landK = if (upright || car) 1f else (0.30f * realW / 380f).coerceIn(if (engine.onPhone()) 0.9f else 1f, 1.25f)
-    val cardScale = (if (car) prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100) else prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100)).coerceIn(70, 150) / 100f * landK * (if (routeSheet) 0.92f else 1f)
-    val speedScale = (if (car) prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100).coerceIn(40, 180) else prefs.i(PreferenceKeys.SPEED_SIZE, 100).coerceIn(50, 200)) / 100f
-    val turnW: Float = if (car) {
-        val turnPin = prefs.i(PreferenceKeys.CAR_TURN_AT_SCALE, 0)
-        val turnK = if (turnPin in 40..300) turnPin / carPct.toFloat() else 1f
-        val wk = prefs.i(PreferenceKeys.CAR_TURN_WIDTH, 100).coerceIn(60, 130) / 100f * turnK
-        val small = carLay.small
-        val ovr = (((if (car) carEff * 100f else carPct.toFloat()) - 100f) / 150f).coerceIn(0f, 1f)
-        val base = if (upright) minOf(600f, realW - 32f) else if (small) minOf(340f, realW * (0.42f + 0.08f * ovr)) else minOf(420f, realW * (0.36f + 0.14f * ovr))
-        (base * wk).coerceAtMost(realW * (if (upright) 1f else 0.55f))
-    } else {
-        val wk = prefs.i(PreferenceKeys.TURN_WIDTH, 100).coerceIn(60, 130) / 100f
-        if (upright) minOf(com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W, realW - 32f) * (if (routeSheet) 1f else wk.coerceAtMost(1f)) else 380f * landK * wk
-    }
+    val landK = if (upright) 1f else (0.30f * realW / 380f).coerceIn(if (engine.onPhone()) 0.9f else 1f, 1.25f)
+    val cardScale = prefs.i(PreferenceKeys.MAIN_CARD_SIZE, 100).coerceIn(70, 150) / 100f * landK * (if (routeSheet) 0.92f else 1f)
+    val speedScale = prefs.i(PreferenceKeys.SPEED_SIZE, 100).coerceIn(50, 200) / 100f
+    val wk = prefs.i(PreferenceKeys.TURN_WIDTH, 100).coerceIn(60, 130) / 100f
+    val turnW: Float = if (upright) minOf(com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W, realW - 32f) * (if (routeSheet) 1f else wk.coerceAtMost(1f)) else 380f * landK * wk
     // how much smaller it's drawn: the whole screen fits the width here and stays short enough to leave room for the settings
     val maxH = maxHeightDp / uiK
     androidx.compose.foundation.layout.BoxWithConstraints(if (fill && closeUp) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
@@ -4072,7 +4046,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                         // the trip card (example figures, in the trip card's own style)
                         CompositionLocalProvider(LocalDensity provides Density(inner.density * (if (c.dock && joined) 1f else cardScale), inner.fontScale)) {
                             if (c.dock) Box(Modifier.align(when (tripAt) { "centre" -> Alignment.BottomCenter; "right" -> Alignment.BottomEnd; else -> Alignment.BottomStart }).padding(if (joined) 0.dp else 16.dp).onSizeChanged { tripH = it.height }
-                                .then(if (joined) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth() else if (car) Modifier.width((turnW / cardScale).dp) else Modifier.width(392.dp)).panel(10.dp, if (joined) Look.SheetShape else Look.CardShape, c.surface).padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
+                                .then(if (joined) Modifier.widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth() else Modifier.width(392.dp)).panel(10.dp, if (joined) Look.SheetShape else Look.CardShape, c.surface).padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)) {
                                 Column {
                                     val mePx = with(LocalDensity.current) { 28.dp.roundToPx() }
                                     val me = remember(mePx, engine.map.theme, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), mePx).asImageBitmap() }
@@ -4099,16 +4073,16 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                         // as on the road: its size, the ring, the big sign, the clock (above the trip card when they share a corner)
                         val tripTop = (if (c.dock) (if (joined) 14.dp else 26.dp) else if (sheetLike) 8.dp else 24.dp) + with(inner) { tripH.toDp() }
                         val awayStart = mir   // (the side away from the turn card)
-                        val speedLeft = if (car || routeSheet || speedOnCardSide) speedAt == "left" else awayStart
+                        val speedLeft = if (routeSheet || speedOnCardSide) speedAt == "left" else awayStart
                         // (no limit sign with Show speed limits off, as on the road)
                         val limitsOn = prefs.b(PreferenceKeys.SHOW_LIMITS, true)
-                        val demo = remember(engine.imperial, car, speedLeft, limitsOn) {
+                        val demo = remember(engine.imperial, speedLeft, limitsOn) {
                             val k = if (engine.imperial) 2.23694 else 3.6
-                            SpeedDemo(if (!limitsOn) null else if (engine.imperial) 30 / k else 50 / k, (if (engine.imperial) 28 else 46) / k, car, speedLeft)
+                            SpeedDemo(if (!limitsOn) null else if (engine.imperial) 30 / k else 50 / k, (if (engine.imperial) 28 else 46) / k, false, speedLeft)
                         }
                         Box(when {
-                                car || routeSheet || speedOnCardSide -> Modifier.align(if (speedAt == "left") Alignment.BottomStart else Alignment.BottomEnd)
-                                    .padding(start = 16.dp, end = 16.dp, bottom = if (routeSheet || (car && upright) || speedAt == tripAt) tripTop else 16.dp)
+                                routeSheet || speedOnCardSide -> Modifier.align(if (speedAt == "left") Alignment.BottomStart else Alignment.BottomEnd)
+                                    .padding(start = 16.dp, end = 16.dp, bottom = if (routeSheet || speedAt == tripAt) tripTop else 16.dp)
                                 speedPos == "top" -> Modifier.align(if (awayStart) Alignment.TopStart else Alignment.TopEnd)
                                     .padding(start = if (awayStart) railW.dp else 0.dp, end = if (awayStart) 0.dp else railW.dp, top = 16.dp)
                                 speedPos == "middle" -> Modifier.align(if (awayStart) Alignment.CenterStart else Alignment.CenterEnd)
@@ -4116,13 +4090,12 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                                 else -> Modifier.align(if (awayStart) Alignment.BottomStart else Alignment.BottomEnd)
                                     .padding(start = 16.dp, end = 16.dp, bottom = if (upright || tripAt == (if (awayStart) "left" else "right")) tripTop else 16.dp)
                             }) {
-                            // (the car screen sizes it from outside, as the car screen does; the phone's size is applied inside)
-                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalDockSpeed provides (if (!c.dock || !joined) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
+                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalDockSpeed provides (if (!c.dock || !joined) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density, inner.fontScale)) { ImmSpeed(engine) }
                         }
                         // the road you're on, under your arrow, at Road name size. The map draws it in the screen's own pixels (40 high
                         // at 100%), so it's turned into this preview's units the same way
-                        val roadK = prefs.i(if (car) PreferenceKeys.CAR_ROAD_NAME_SIZE else PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
-                        val pxPerUnit = (if (car) carEff * carDpi else uiK * conf.densityDpi / 160f).coerceAtLeast(0.1f)
+                        val roadK = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
+                        val pxPerUnit = (uiK * conf.densityDpi / 160f).coerceAtLeast(0.1f)
                         val roadH = 40f * roadK / pxPerUnit
                         Box(Modifier.fillMaxWidth().padding(top = (scrH * 0.7f + 26f * 0.7f + 6f).dp), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.offset(x = (scrW * (mid - 0.492f)).dp).height(roadH.dp).clip(RoundedCornerShape(50))
@@ -4134,11 +4107,11 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                         // the turn card itself, at the width and size the driving screen gives it
                         var turnH by remember { mutableStateOf(0) }
                         Box(Modifier.align(if (sheetLike) Alignment.TopCenter else if (mir) Alignment.TopEnd else Alignment.TopStart).padding(16.dp).width(turnW.dp).onSizeChanged { turnH = it.height }) {
-                            CompositionLocalProvider(LocalDensity provides Density(inner.density * cardScale, inner.fontScale)) { ImmTurnCard(engine, t, car = car) }
+                            CompositionLocalProvider(LocalDensity provides Density(inner.density * cardScale, inner.fontScale)) { ImmTurnCard(engine, t) }
                         }
-                        // the map buttons at Button size (phone and head unit; the car screen's buttons are Android Auto's own): the
+                        // the map buttons at Button size: the
                         // panel on the side away from the turn card, under the turn card on an upright screen, with Report under it
-                        if (closeUp) { } else if (c.dock && !car) {
+                        if (closeUp) { } else if (c.dock) {
                             val b = (dockButton(upright, com.headunit.launcher.ScreenFit.landscapeShort(conf.screenHeightDp)) * railBtnPct / buttonSizeDefault(androidx.compose.ui.platform.LocalContext.current)).dp
                             val hid = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
                             Box(Modifier.align(if (upright) (if (speedAt == "left") Alignment.BottomEnd else Alignment.BottomStart) else if (mir) Alignment.TopStart else Alignment.TopEnd)
@@ -4155,7 +4128,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                                 if (!upright) z()
                                 }
                             }
-                        } else if (!car) {
+                        } else {
                             val railHidden = prefs.s(PreferenceKeys.RAIL_HIDDEN, "overview").split(",")
                             val btnK = railBtnPct / 100f
                             val below = if (upright) with(inner) { (16.dp + turnH.toDp() + 10.dp).value } else 0f
@@ -4183,6 +4156,150 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                 // (touches stop here: the preview only shows)
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
             }
+        }
+    }
+}
+
+/** The example turn: right in 500 m onto the A38 (lanes, with the right-hand one to use), then left onto the B4123. */
+@Composable
+private fun exampleTurn(): com.headunit.launcher.TurnInfo {
+    return remember(L.locale) {
+        com.headunit.launcher.TurnInfo(
+            500.0, "A38", "TURN_RIGHT", "TURN_LEFT",
+            L.t("Then {0}", Geo.maneuverText("TURN_LEFT") + L.t(" onto {0}", "B4123")),
+            com.headunit.launcher.LaneSec(0.0, 1.0, listOf(
+                com.headunit.launcher.Lane(listOf("LEFT"), null), com.headunit.launcher.Lane(listOf("STRAIGHT"), null),
+                com.headunit.launcher.Lane(listOf("RIGHT"), "RIGHT"))),
+            thenStreet = "B4123",
+        )
+    }
+}
+
+/**
+ * Android Auto's page: the car screen as it was last seen (a usual 1280 x 720 before one has been), with the car screen's own turn
+ * card and trip card at the sizes and in the places it gives them, and grey circles where Android Auto's buttons are.
+ */
+@Composable
+private fun CarCardsPreview(engine: NavEngine, maxHeightDp: Float, night: Boolean, fill: Boolean) {
+    val c = LocalVw.current
+    val prefs = engine.prefs
+    val t = exampleTurn()
+    val eta = remember(engine.imperial) {
+        com.headunit.launcher.EtaInfo(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(System.currentTimeMillis() + 12 * 60_000L)), 8400.0, 720.0, 0, false)
+    }
+    // (the phone's engine never sees the car: the car's writes its screen down, and it's read back from there)
+    val screen = engine.carScreenSize.takeIf { it.first > 0 } ?: remember(prefs.s(PreferenceKeys.CAR_SCREEN_KEY, "")) {
+        Regex("(\\d+)x(\\d+)@(\\d+)").matchEntire(prefs.s(PreferenceKeys.CAR_SCREEN_KEY, ""))?.destructured
+            ?.let { (w, h, d) -> Triple(w.toInt(), h.toInt(), d.toInt()) } ?: Triple(1280, 720, 160)
+    }
+    val (pw, ph, dpi) = screen
+    // the units its cards are drawn in, worked out as the car screen works them out
+    val userPct = prefs.i(PreferenceKeys.CARSCALE, 100).coerceIn(40, 300)
+    val req = com.headunit.launcher.CarScalePolicy.requestedPercent(userPct, com.headunit.launcher.ScreenFit.carAutoScale(pw, ph, dpi))
+    val unit = com.headunit.launcher.ScreenFit.carUnitPx(pw, ph, dpi)
+    val eff = com.headunit.launcher.CarScalePolicy.resolve(req, pw / (unit * req / 100f), ph / (unit * req / 100f)).effective
+    val w = pw / (unit * eff); val h = ph / (unit * eff)
+    val layoutW = w * eff.coerceAtLeast(1f); val layoutH = h * eff.coerceAtLeast(1f)
+    val lay = com.headunit.launcher.ScreenFit.carLayout(layoutW, layoutH, w, h)
+    val portrait = lay.portrait
+    val tall = portrait && !lay.small && layoutW >= 560f
+    val tallK = if (tall) (layoutW / 760f).coerceIn(1f, 1.25f) else 1f
+    val cardSize = prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100).coerceIn(70, 150)
+    val cardScale = cardSize / 100f * tallK
+    val tripScale = prefs.i(PreferenceKeys.CAR_TRIP_SIZE, cardSize).coerceIn(70, 150) / 100f * tallK
+    val speedScale = prefs.i(PreferenceKeys.CAR_SPEED_SIZE, 100).coerceIn(40, 180) / 100f * tallK * (if (lay.tile) 0.7f else if (lay.short) 0.85f else 1f)
+    val textK = prefs.i(PreferenceKeys.CAR_TEXT_SIZE, 100).coerceIn(75, 200) / 100f
+    val mir = engine.carMirrored && (!portrait || tall)
+    val tripPos = prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto")
+    val tripAt = if (portrait) "centre" else if (tripPos == "auto") (if (mir) "right" else "left") else if (tripPos == "right" && mir) "left" else tripPos
+    val speedPos = prefs.s(PreferenceKeys.SPEED_POS_CAR, "bottom").let { if (it == "corner") "top" else it }
+    val speedSide = prefs.s(PreferenceKeys.CAR_SPEED_SIDE, "auto").let { if (!engine.carMirrored || (portrait && !tall)) it else when (it) { "left" -> "right"; "right" -> "left"; else -> it } }
+    val speedLeft = speedPos == "bottom" && (speedSide == "left" || tripPos == "right") != mir
+    val aa = com.headunit.launcher.ScreenFit.aaDpPx(pw, ph, dpi) / (unit * eff)
+    val aaBtn = com.headunit.launcher.ScreenFit.AA_BUTTONS * aa
+    val edge = if (portrait && layoutW >= 600f) 10f else 8f + 16f * ((layoutW - 600f) / 450f).coerceIn(0f, 1f)
+    val gap = if (portrait) 64f else if (layoutW < 900f) 68f else if (layoutW < 1250f) 80f else 92f
+    val top = if (mir && !portrait) aaBtn + 6f else edge
+    val turnPin = prefs.i(PreferenceKeys.CAR_TURN_AT_SCALE, 0)
+    val turnK = if (turnPin in 40..300) turnPin / userPct.toFloat() else 1f
+    val ovr = ((eff * 100f - 100f) / 150f).coerceIn(0f, 1f)
+    val base = if (portrait) w - edge * 2 else if (lay.small) minOf(340f, w * (0.42f + 0.08f * ovr)) else minOf(420f, w * (0.36f + 0.14f * ovr))
+    val turnW = (base * prefs.i(PreferenceKeys.CAR_TURN_WIDTH, 100).coerceIn(60, 130) / 100f * turnK).coerceAtMost(w * (if (portrait) 1f else 0.55f))
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val uiK = LocalDensity.current.density / (conf.densityDpi / 160f).coerceAtLeast(0.1f)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val k = minOf(maxWidth.value / w, (if (fill) maxOf(maxHeightDp / uiK, 260f) else maxHeightDp / uiK) / h)
+        val shape = RoundedCornerShape(14.dp)
+        Box(Modifier.align(Alignment.TopCenter).size((w * k).dp, (h * k).dp).clip(shape).border(1.dp, c.line, shape)) {
+            val dens = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(dens.density * k, textK), LocalAaDpPx provides aa * dens.density * k) {
+                Box(Modifier.size(w.dp, h.dp)) {
+                    val ground = if (night) Color(0xFF1F2631) else Color(0xFFEEEDE8)
+                    val road = if (night) Color(0xFF3A4452) else Color.White
+                    val route = if (night) Color(0xFF4C8DF6) else Color(0xFF1E63D6)
+                    val mid = if (portrait) 0.5f else if (mir) 0.43f else 0.57f
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val wp = size.width; val hp = size.height
+                        val rw = 34.dp.toPx()
+                        drawRect(ground)
+                        drawLine(road, Offset(0f, hp * 0.42f), Offset(wp, hp * 0.40f), strokeWidth = rw)
+                        drawLine(road, Offset(wp * mid, hp), Offset(wp * (mid + 0.03f), 0f), strokeWidth = rw * 1.3f)
+                        drawLine(route, Offset(wp * mid, hp), Offset(wp * (mid + 0.019f), hp * 0.41f), strokeWidth = rw * 0.55f)
+                        drawLine(route, Offset(wp * (mid + 0.019f), hp * 0.41f), Offset(wp, hp * 0.40f), strokeWidth = rw * 0.55f)
+                        val ax = wp * (mid + 0.008f); val ay = hp * 0.7f; val a = 24.dp.toPx()
+                        drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(ax, ay - a); lineTo(ax + a * 0.75f, ay + a * 0.7f); lineTo(ax, ay + a * 0.35f); lineTo(ax - a * 0.75f, ay + a * 0.7f); close() }, Color.White)
+                        // Android Auto's own buttons: Settings and the rest top right, zoom bottom right
+                        val br = 24f * aa * density; val g = Color(0x66888888)
+                        for (i in 0..1) drawCircle(g, br, Offset(wp - br - 12f * aa * density, hp - br - 12f * aa * density - i * br * 2.3f))
+                        drawCircle(g, br, Offset(wp - br - 12f * aa * density, br + 12f * aa * density))
+                    }
+                    val inner = LocalDensity.current
+                    var tripH by remember { mutableStateOf(0) }
+                    var turnH by remember { mutableStateOf(0) }
+                    Box(Modifier.align(if (mir) Alignment.TopEnd else Alignment.TopStart).padding(start = if (mir) 0.dp else edge.dp, end = if (mir) (aaBtn + edge).dp else 0.dp, top = top.dp)
+                        .width(turnW.dp).onSizeChanged { turnH = it.height }) {
+                        CompositionLocalProvider(LocalDensity provides Density(inner.density * cardScale * turnK, inner.fontScale)) {
+                            ImmTurnCard(engine, t, compact = lay.compact && !tall, car = true)
+                        }
+                    }
+                    val right = if (mir) aaBtn + edge else gap
+                    Box(Modifier.align(when (tripAt) { "centre" -> Alignment.BottomCenter; "right" -> Alignment.BottomEnd; else -> Alignment.BottomStart })
+                        .padding(start = edge.dp, end = if (portrait) edge.dp else if (tripAt == "right") right.dp else 0.dp, bottom = edge.dp).onSizeChanged { tripH = it.height }) {
+                        CompositionLocalProvider(LocalDensity provides Density(inner.density * tripScale, inner.fontScale)) {
+                            CarTripExample(engine, eta, fill = portrait && !lay.small, oneLine = lay.small, buttonsShown = !lay.tile, bar = !lay.tile,
+                                screenW = (w / tripScale).dp, minW = if (!portrait && tripPos == "auto") (turnW / tripScale).dp else 0.dp)
+                        }
+                    }
+                    val limitsOn = prefs.b(PreferenceKeys.SHOW_LIMITS, true)
+                    val demo = remember(engine.imperial, speedLeft, limitsOn) {
+                        val f = if (engine.imperial) 2.23694 else 3.6
+                        SpeedDemo(if (!limitsOn) null else if (engine.imperial) 30 / f else 50 / f, (if (engine.imperial) 28 else 46) / f, true, speedLeft)
+                    }
+                    val tripTop = edge.dp + 8.dp + with(inner) { tripH.toDp() }
+                    val speedAt = when {
+                        speedPos == "top" -> Modifier.align(if (mir) Alignment.TopStart else Alignment.TopEnd).padding(start = edge.dp, end = edge.dp, top = (aaBtn + 6f).dp)
+                        speedPos == "middle" && !portrait -> Modifier.align(if (mir) Alignment.TopEnd else Alignment.TopStart)
+                            .padding(start = edge.dp, end = if (mir) (aaBtn + edge).dp else edge.dp, top = top.dp + 8.dp + with(inner) { turnH.toDp() })
+                        else -> Modifier.align(if (speedLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                            .padding(start = edge.dp, end = gap.dp, bottom = if (portrait || tripAt == (if (speedLeft) "left" else "right")) tripTop else edge.dp)
+                    }
+                    Box(speedAt) {
+                        CompositionLocalProvider(LocalSpeedDemo provides demo, LocalDockSpeed provides 0, LocalDensity provides Density(inner.density * speedScale, inner.fontScale)) { ImmSpeed(engine) }
+                    }
+                    // the road you're on, under your arrow, at Road name size
+                    val roadK = prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
+                    val roadH = 40f * roadK / (unit * eff)
+                    Box(Modifier.fillMaxWidth().padding(top = (h * 0.7f + 24f).dp), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.offset(x = (w * (mid - 0.492f)).dp).height(roadH.dp).clip(RoundedCornerShape(50))
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3B8BD0), Color(0xFF2A72B5))))
+                            .padding(horizontal = (16f * roadK / (unit * eff)).dp), contentAlignment = Alignment.Center) {
+                            Text("Station Road", color = Color.White, fontSize = with(inner) { (roadH / 2f).dp.toSp() }, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+            // (touches stop here: the preview only shows)
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
         }
     }
 }

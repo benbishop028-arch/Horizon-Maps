@@ -9,9 +9,12 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Use the whole screen sideways: turn off Settings › Screen & theme › Keep clear of the camera when sideways and the buttons and cards go right to the edge (thanks to shoman94, #766)
 
 ### Improved
+- Settings: every size slider now has 100% in the middle, the usual size always reads 100% (Button size said 140% on head units), and the example turn can be folded away sideways too
+- Settings › Layout & buttons: position choices that only work sideways are no longer offered on an upright screen
 - Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from
 
 ### Fixed
+- Settings examples: Day / Night now changes the cards too, the Turn & trip cards and Speed & limits examples are no longer squashed, and the Android Auto one looks like your car screen
 - Android Auto: after a split screen or the app list, the speed and your arrow no longer stay further in than before (thanks to shoman94, #767)
 
 ## 1.0.1497 — 28 Dec 2026

@@ -311,7 +311,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
            val closeUp = cat == 6 || cat == 20
            val preview = @Composable { side: Boolean ->
                if (withPreview) SettingsMapPreview(engine, if (narrowS) 210 else 170, side, narrowS, previewOpen) { previewOpen = it }
-               else if (cardsPreview) SettingsCardsPreview(engine, car = cat == 14, maxHeightDp = cardsMaxH, side = side, closeUp = closeUp, folds = narrowS, open = previewOpen) { previewOpen = it }
+               else if (cardsPreview) SettingsCardsPreview(engine, car = cat == 14, maxHeightDp = cardsMaxH, side = side, closeUp = closeUp && !side, folds = true, open = previewOpen) { previewOpen = it }
            }
            // (in portrait too the preview now stays at the top while the settings scroll under it, as in landscape, so a change
            // can be seen as it's made, GitHub #124. Only a really short screen still scrolls it away, to leave room for the settings)
@@ -418,7 +418,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
             }
            }
            // (a whole-screen preview is wide and low: a wider column, only as tall as its picture)
-           if (preRight && (withPreview || cardsPreview)) Box(Modifier.width((confS.screenWidthDp * (if (cardsPreview && !closeUp) 0.36f else 0.3f)).coerceIn(280f, 520f).dp).fillMaxHeight()) { preview(true) }
+           if (preRight && (withPreview || cardsPreview)) Box(Modifier.width(if (cardsPreview && !previewOpen) 210.dp else (confS.screenWidthDp * (if (cardsPreview) 0.36f else 0.3f)).coerceIn(280f, 520f).dp).fillMaxHeight()) { preview(true) }
            }
           }
         }
@@ -1613,11 +1613,19 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
 /** Layout & buttons: where things sit, how big they are, which buttons show, and what else is on the screen while you drive. */
 @Composable
 private fun LayoutSection(prefs: Prefs, engine: NavEngine) {
-    SGroup(L.t("Card positions"), L.t("Where the turn card, trip card and speedometer sit on a wide screen (portrait screens keep the cards across the top and bottom)")) {
+    // (an upright screen keeps the cards across the top and bottom: only the speedometer's side does anything there, so the others
+    // aren't offered)
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val uiK = LocalDensity.current.density / (conf.densityDpi / 160f).coerceAtLeast(0.1f)
+    val upright = com.headunit.launcher.ScreenFit.phoneNarrow(conf.screenWidthDp / uiK, conf.screenHeightDp / uiK)
+    SGroup(L.t("Card positions"), if (upright) L.t("Turn card, trip card and speed position can be changed when the screen is sideways")
+        else L.t("Where the turn card, trip card and speedometer sit on a wide screen (portrait screens keep the cards across the top and bottom)")) {
+        if (!upright) {
         SChoice(L.t("Turn card"), listOf("auto" to L.t("By steering wheel"), "left" to L.t("Top left"), "right" to L.t("Top right")), prefs.s(PreferenceKeys.CARDS_SIDE, "auto"), def = "auto") { prefs.put(PreferenceKeys.CARDS_SIDE, it) }
         SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "left" to L.t("Bottom left"), "centre" to L.t("Bottom centre"), "right" to L.t("Bottom right")), prefs.s(PreferenceKeys.TRIP_POS, "auto"), def = "auto") { prefs.put(PreferenceKeys.TRIP_POS, it) }
+        }
         SChoice(L.t("Speedometer"), listOf("auto" to L.t("Away from the cards"), "left" to L.t("Bottom left"), "right" to L.t("Bottom right")), prefs.s(PreferenceKeys.SPEED_SIDE, "auto"), def = "auto") { prefs.put(PreferenceKeys.SPEED_SIDE, it) }
-        SPictureChoice(L.t("Speed position"), L.t("On the side away from the cards, so it never covers them. Move it up if your hand covers it"),
+        if (!upright) SPictureChoice(L.t("Speed position"), L.t("On the side away from the cards, so it never covers them. Move it up if your hand covers it"),
             listOf("bottom" to L.t("Bottom"), "middle" to L.t("Middle"), "top" to L.t("Top")), prefs.s(PreferenceKeys.SPEED_POS, "bottom"), { id, c -> speedPicture(id, c) },
         ) { prefs.put(PreferenceKeys.SPEED_POS, it) }
     }
@@ -1636,7 +1644,9 @@ private fun LayoutSection(prefs: Prefs, engine: NavEngine) {
         SSlider(L.t("Turn arrow size"), prefs.i(PreferenceKeys.TURN_ARROW, 100).toFloat(), 80f..200f, "%", sub = L.t("The arrow on the turn card, on its own"), steps = 11, reset = 100f) { prefs.put(PreferenceKeys.TURN_ARROW, it) }
         SSlider(L.t("Turn card width"), prefs.i(PreferenceKeys.TURN_WIDTH, 100).toFloat(), 60f..130f, "%", sub = L.t("How far the turn card reaches across the map"), steps = 13, reset = 100f) { prefs.put(PreferenceKeys.TURN_WIDTH, it) }
         SSlider(L.t("Turn card height"), prefs.i(PreferenceKeys.TURN_HEIGHT, 100).toFloat(), 70f..130f, "%", sub = L.t("The room above and below the writing"), steps = 11, reset = 100f) { prefs.put(PreferenceKeys.TURN_HEIGHT, it) }
-        SSlider(L.t("Button size"), prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, buttonSizeDefault(LocalContext.current)).toFloat(), 70f..150f, "%", sub = L.t("On-screen controls"), steps = 15, reset = buttonSizeDefault(LocalContext.current).toFloat()) { prefs.put(PreferenceKeys.MAIN_BUTTON_SIZE, it) }
+        // (shown against this screen's own usual size, which is bigger on a head unit than on a phone: the usual one reads 100%)
+        val usual = buttonSizeDefault(LocalContext.current)
+        SSlider(L.t("Button size"), ButtonSize.shown(prefs.i(PreferenceKeys.MAIN_BUTTON_SIZE, usual), usual).toFloat(), 50f..150f, "%", sub = L.t("On-screen controls"), steps = 19, reset = 100f) { prefs.put(PreferenceKeys.MAIN_BUTTON_SIZE, ButtonSize.stored(it, usual)) }
         SSlider(L.t("Text size"), prefs.i(PreferenceKeys.MAIN_TEXT_SIZE, 100).toFloat(), 70f..150f, "%", sub = L.t("Independent text scaling"), steps = 15, reset = 100f) { prefs.put(PreferenceKeys.MAIN_TEXT_SIZE, it) }
         SSlider(L.t("Road name size"), prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).toFloat(), 70f..200f, "%", sub = L.t("The name of the road you're on, under your arrow"), steps = 12, reset = 100f) { prefs.put(PreferenceKeys.ROAD_NAME_SIZE, it) }
     }

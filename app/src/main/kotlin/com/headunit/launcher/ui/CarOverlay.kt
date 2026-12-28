@@ -346,9 +346,22 @@ object CarButtons {
     var single by androidx.compose.runtime.mutableStateOf(false)
 }
 
+/** Example figures for the car's trip card, drawn in Settings › Android Auto: null on the car screen itself. */
+internal val LocalTripDemo = androidx.compose.runtime.compositionLocalOf<com.headunit.launcher.EtaInfo?> { null }
+
+/** The car's own trip card with example figures, for the settings' picture of the car screen. */
+@Composable
+internal fun CarTripExample(engine: NavEngine, eta: com.headunit.launcher.EtaInfo, fill: Boolean, oneLine: Boolean, buttonsShown: Boolean, bar: Boolean,
+    screenW: Dp, minW: Dp) {
+    val none = remember { object : CarActions { override fun search() {}; override fun places() {}; override fun nearby(kind: String) {}; override fun settings() {} } }
+    CompositionLocalProvider(LocalTripDemo provides eta, LocalCarWidth provides screenW) { TripCard(engine, none, fill = fill, oneLine = oneLine, buttonsShown = buttonsShown, bar = bar, minW = minW) }
+}
+
 /** Makes this card or button react to taps on the car screen. */
 @Composable
 internal fun Modifier.carTap(id: String, action: () -> Unit): Modifier {
+    // (the trip card drawn as an example in the settings takes no taps, and must not register any over the real ones)
+    if (LocalTripDemo.current != null) return this
     val act = androidx.compose.runtime.rememberUpdatedState(action)
     androidx.compose.runtime.DisposableEffect(id) { onDispose { CarTaps.remove(id) } }
     return this.then(Modifier.onGloballyPositioned { CarTaps.set(id, it.boundsInRoot()) { act.value() } })
@@ -1252,7 +1265,8 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
 /** [onFit]: told how the room across compares with what the figures, Add stop and End need (1 = just enough). */
 @Composable
 private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, alertAlone: Boolean, oneLine: Boolean, buttonsShown: Boolean, docked: Boolean, bar: Boolean, minW: androidx.compose.ui.unit.Dp, onFit: (Float) -> Unit) {
-    val e = engine.eta ?: return
+    val demo = LocalTripDemo.current
+    val e = demo ?: engine.eta ?: return
     val c = LocalVw.current
     val dc = if (e.noLive) c.text else delayTint(e.delayMin, c.surface)
     // the card is as wide as its figures and buttons (at least 400dp), never the whole screen: the figures used to share a row that
@@ -1274,26 +1288,31 @@ private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, 
         // pushed the card out over the road ahead); with no bar it goes with the other buttons
         val onTrip = if (buttonsShown) carTripButtonsOn(engine.prefs) else emptySet()
         val barShown = engine.showRouteBar && (!oneLine || bar)
+        // (an example has no route: a plain line with some of it done, in the route bar's place)
+        val routeBar: @Composable (Modifier, Boolean, Boolean) -> Unit = { m, thin, line ->
+            if (demo == null) RouteBar(engine, m, thin = thin, line = line)
+            else Box(m.padding(vertical = 4.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.tile)) { Box(Modifier.fillMaxWidth(0.35f).fillMaxHeight().background(c.accent)) }
+        }
         // (Horizon: the plain progress line with your arrow on it, and Add stop beside End)
         val dock = c.dock && !oneLine
         val pinOnBar = barShown && "stop" in onTrip && !dock
         // "Faster route found" across the top of the card (it was a box of its own floating above it)
         // (roadworks already have their line on the turn card; only whether there is a turn is read here, not its distance)
         val turnUp by remember { derivedStateOf { engine.turn != null } }
-        if (dock) DockAlertStrip(engine, car = true, hide = turnUp && engine.incidentAhead?.label == "Roadworks" && engine.alert?.kind == "incident" && engine.alert?.text?.startsWith(L.t("Roadworks")) == true)
+        if (dock && demo == null) DockAlertStrip(engine, car = true, hide = turnUp && engine.incidentAhead?.label == "Roadworks" && engine.alert?.kind == "incident" && engine.alert?.text?.startsWith(L.t("Roadworks")) == true)
         // ([alertAlone]: no room for both on a tiny split screen, so the warning takes the card's place for the few seconds it's up)
         if (dock && alertAlone && engine.alert != null) return@Column
-        FasterStrip(engine, if (dock) Modifier.fillMaxWidth() else w)
-        if (dock) { if (barShown) RouteBar(engine, Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 9.dp), line = true) }
+        if (demo == null) FasterStrip(engine, if (dock) Modifier.fillMaxWidth() else w)
+        if (dock) { if (barShown) routeBar(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 9.dp), false, true) }
         else if (pinOnBar) Row(w.padding(start = 16.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            RouteBar(engine, Modifier.weight(1f), thin = true)
+            routeBar(Modifier.weight(1f), true, false)
             Box(Modifier.padding(start = 8.dp).size(32.dp).clip(carShape(32.dp)).background(c.line).carTap("tripstop") { actions.stops() },
                 contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.text, modifier = Modifier.size(19.dp))
             }
-        } else if (barShown) RouteBar(engine, w.padding(start = 16.dp, end = 16.dp, top = 6.dp), thin = true)
+        } else if (barShown) routeBar(w.padding(start = 16.dp, end = 16.dp, top = 6.dp), true, false)
         // stops on the way: the next one and when you get there, over the figures for the whole trip (tap for the stops card)
-        val nextStop = engine.via.firstOrNull()
+        val nextStop = if (demo != null) null else engine.via.firstOrNull()
         if (nextStop != null) Row((if (dock) Modifier.fillMaxWidth() else w).carTap("trip-stop") { actions.stops() }.padding(start = 16.dp, end = 16.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val n = engine.via.size
             // (sized from the text, so it grows with Text size instead of the number spilling out of it)
@@ -1329,7 +1348,7 @@ private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, 
             CarStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) "+${e.delayMin} min" else L.t("left"), dc, m, share)
             CarStat(e.arrive, L.t("arrive"), c.text, m, share)
             CarStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, m, share)
-            engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), if (p < 10) Bad else if (p < 20) Warn else Good, m, share) }
+            (if (demo != null) null else engine.evCardPct())?.let { p -> CarStat("$p%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), if (p < 10) Bad else if (p < 20) Warn else Good, m, share) }
         }
         // the whole route, and other routes (as in the app): Android Auto has no room left for them among its own buttons
         val small: @Composable (androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit, androidx.compose.ui.unit.Dp) -> Unit = { icon, id, act, sz ->
@@ -1375,7 +1394,7 @@ private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, 
                 Row(Modifier.weight(1f).clipToBounds().onSizeChanged { if (it.width != roomW) roomW = it.width }.carTap("trip-figs") { actions.stops() }.wrapContentWidth(Alignment.Start, unbounded = true)
                     .graphicsLayer { val k = if (figsW > 0 && roomW in 1 until figsW) (roomW.toFloat() / figsW).coerceAtLeast(0.7f) else 1f; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }.onSizeChanged { figsDp = it.width / dens.density; if (it.width != figsW) figsW = it.width }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     DockFigures(e.arrive, Geo.fmtDur(e.secs), Geo.fmtDist(e.dist, engine.imperial), e.delayMin, e.noLive, car = true)
-                    engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival"), if (p < 10) Bad else if (p < 20) Warn else Good) }
+                    (if (demo != null) null else engine.evCardPct())?.let { p -> CarStat("$p%", L.t("on arrival"), if (p < 10) Bad else if (p < 20) Warn else Good) }
                 }
                 if ("stop" in on) Box(Modifier.size(bs).clip(carShape(bs)).background(c.tile).carTap("tripstop") { actions.stops() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(bs * 0.52f))
@@ -1395,7 +1414,7 @@ private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, 
                 val s2 = minOf(sz * 0.88f, (maxWidth - 8.dp * (rest.size - 1)) / rest.size)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { restButtons(s2) }
             }
-            if (!carDrivingOnly) LiveFuelLine(engine, Modifier.padding(start = 18.dp, end = 12.dp, top = 6.dp))
+            if (!carDrivingOnly && demo == null) LiveFuelLine(engine, Modifier.padding(start = 18.dp, end = 12.dp, top = 6.dp))
             androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
             return@Column
         }
@@ -1455,7 +1474,7 @@ private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, 
             if (on.isNotEmpty()) Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { buttons(40.dp) }
         }
         // what the trip has cost so far (#316; not on the one-line card of a short screen)
-        if (!oneLine && !carDrivingOnly) LiveFuelLine(engine, Modifier.padding(start = 16.dp, end = 12.dp, bottom = 8.dp))
+        if (!oneLine && !carDrivingOnly && demo == null) LiveFuelLine(engine, Modifier.padding(start = 16.dp, end = 12.dp, bottom = 8.dp))
     }
 }
 

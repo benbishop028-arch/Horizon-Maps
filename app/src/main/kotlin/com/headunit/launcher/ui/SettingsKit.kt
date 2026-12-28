@@ -318,6 +318,16 @@ internal fun WrappedChoices(options: List<Pair<String, String>>, value: String, 
     }
 }
 
+/** Where a percentage sits on a slider with 100% in the middle (0 to 1), and back again, in the slider's own steps counted from 100%. */
+internal object SliderScale {
+    fun place(v: Float, lo: Float, hi: Float): Float = (if (v <= 100f) 0.5f * (v - lo) / (100f - lo) else 0.5f + 0.5f * (v - 100f) / (hi - 100f)).coerceIn(0f, 1f)
+    fun value(p: Float, lo: Float, hi: Float, steps: Int): Float {
+        val raw = if (p <= 0.5f) lo + (100f - lo) * p * 2f else 100f + (hi - 100f) * (p - 0.5f) * 2f
+        val step = if (steps > 0) (hi - lo) / (steps + 1) else 1f
+        return (100f + Math.round((raw - 100f) / step) * step).coerceIn(lo, hi)
+    }
+}
+
 /** A slider with its value shown beside it; the value is saved when you let go. */
 @Composable
 internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, sub: String? = null, steps: Int = 0, reset: Float? = null, live: Boolean = false, ends: Pair<String, String>? = null, onDone: (Int) -> Unit) {
@@ -329,9 +339,13 @@ internal fun SSlider(title: String, value: Float, range: ClosedFloatingPointRang
             Text("${v.roundToInt()}$unit", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             if (reset != null && v.roundToInt() != reset.roundToInt()) SButton(L.t("Reset")) { v = reset; onDone(reset.roundToInt()) }
         }
+        // a percentage with 100% inside its range has 100% in the middle of the bar, on every such slider, each half covering its own side
+        val centred = unit == "%" && range.start < 100f && range.endInclusive > 100f
         Slider(
-            value = v, onValueChange = { v = it; if (live) onDone(it.roundToInt()) }, onValueChangeFinished = { onDone(v.roundToInt()) },
-            valueRange = range, steps = steps,
+            value = if (centred) SliderScale.place(v, range.start, range.endInclusive) else v,
+            onValueChange = { v = if (centred) SliderScale.value(it, range.start, range.endInclusive, steps) else it; if (live) onDone(v.roundToInt()) },
+            onValueChangeFinished = { onDone(v.roundToInt()) },
+            valueRange = if (centred) 0f..1f else range, steps = if (centred) 0 else steps,
             colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.tile),
         )
         // (what each end means, under the slider)
