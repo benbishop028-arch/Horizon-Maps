@@ -11,6 +11,9 @@ import android.content.Context
  */
 object DeviceClass {
     @Volatile private var value: Boolean? = null
+    /** For the problem report: what makes it a weaker one ("": nothing does). */
+    @Volatile var why = ""
+        private set
 
     /** True for a strong device (before it has been worked out, true: the settings read it only once the app has started). */
     fun strong(): Boolean = value ?: true
@@ -30,9 +33,17 @@ object DeviceClass {
             val mi = ActivityManager.MemoryInfo()
             am.getMemoryInfo(mi)
             // (a "4 GB" unit reports a little under: 3.5 GiB counts)
-            mi.totalMem >= 3_758_096_384L && !am.isLowRamDevice && Runtime.getRuntime().availableProcessors() >= 6 &&
-                !hot(ctx).also { h -> quick = !h && mi.totalMem >= 7_000_000_000L && maxHz(ctx) >= 89f }
-        } catch (e: Throwable) { false }
+            val cores = Runtime.getRuntime().availableProcessors()
+            why = when {
+                mi.totalMem < 3_758_096_384L -> "memory"
+                am.isLowRamDevice -> "low-memory device"
+                cores < 6 -> "$cores cores"
+                hot(ctx) -> "ran hot ${today() - ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(HOT_DAY, today())} days ago, counts for $COOL_AFTER days"
+                else -> ""
+            }
+            quick = why.isEmpty() && mi.totalMem >= 7_000_000_000L && maxHz(ctx) >= 89f
+            why.isEmpty()
+        } catch (e: Throwable) { why = "couldn't tell"; false }
     }
 
     private const val FILE = "device_class"

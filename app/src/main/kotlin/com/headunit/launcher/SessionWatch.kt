@@ -246,7 +246,7 @@ object SessionWatch {
     fun report(ctx: Context): String {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         return buildString {
-            appendLine("Chip: ${Build.HARDWARE} / ${Build.BOARD}${if (Build.VERSION.SDK_INT >= 31) " / " + Build.SOC_MODEL else ""} · safer drawing step ${p.getInt(LEVEL, 0)} · ${if (DeviceClass.strong()) "strong" else "weaker"} device · map sharpness: ${Prefs(ctx).mapSharpness()}%")
+            appendLine("Chip: ${Build.HARDWARE} / ${Build.BOARD}${if (Build.VERSION.SDK_INT >= 31) " / " + Build.SOC_MODEL else ""} · safer drawing step ${p.getInt(LEVEL, 0)} · ${if (DeviceClass.strong()) "strong device" else "weaker device (${DeviceClass.why})"} · map sharpness: ${Prefs(ctx).mapSharpness()}%")
             p.getString(REPORT, null)?.let { appendLine(it) }
         }
     }
