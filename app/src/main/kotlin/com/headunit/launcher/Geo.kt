@@ -925,6 +925,9 @@ object TomTomRest {
         val cum = DoubleArray(pts.size)
         for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
         val insArr = r.optJSONObject("guidance")?.optJSONArray("instructions") ?: r.optJSONArray("instructions") ?: JSONArray()
+        // (TomTom's own metres don't quite match ours: see [RouteMetres])
+        val said = r.optJSONObject("summary")?.optDouble("lengthInMeters", 0.0) ?: 0.0
+        fun own(i: JSONObject) = RouteMetres.own(if (i.has("routeOffsetInMeters")) i.getDouble("routeOffsetInMeters") else i.optDouble("offsetInMeters", 0.0), i.optInt("pointIndex", -1), cum, said)
         // (where each step came from an exit instruction inside a roundabout rather than the roundabout's own: see below)
         val fromExit = HashSet<Int>()
         val steps0 = (0 until insArr.length()).map {
@@ -946,7 +949,7 @@ object TomTomRest {
                 man = Geo.roundName(ang)
             }
             Step(
-                if (i.has("routeOffsetInMeters")) i.getDouble("routeOffsetInMeters") else i.optDouble("offsetInMeters", 0.0),
+                own(i),
                 man, street,
                 i.optString("message").ifBlank { i.optString("instructionMessage") },
                 rx, i.optString("exitNumber"), i.optString("signpostText"),
@@ -1050,10 +1053,10 @@ object TomTomRest {
             TollPolicy.countries((0 until secs.length()).mapNotNull { secs.optJSONObject(it) }.map {
                 TollPolicy.Sec(it.optString("sectionType"), it.optInt("startPointIndex", -1), it.optInt("endPointIndex", -1), it.optString("countryCode")) })
         } catch (e: Exception) { emptySet() }
-        val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
+        val len = cum.lastOrNull()?.takeIf { it > 0 } ?: said
         val clock = YourPace.clock((0 until insArr.length()).mapNotNull {
             val i = insArr.optJSONObject(it) ?: return@mapNotNull null
-            if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) i.optDouble("routeOffsetInMeters") to i.optDouble("travelTimeInSeconds") else null
+            if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) own(i) to i.optDouble("travelTimeInSeconds") else null
         }, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, true)
         return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.tunnels = tunnelSecs; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn }
     }

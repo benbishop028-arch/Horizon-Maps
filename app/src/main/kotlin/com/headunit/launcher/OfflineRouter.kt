@@ -1246,9 +1246,9 @@ object OfflineRouter {
             steps += Step(cum[gi], man, street, m.optString("instruction"), if (man.startsWith("ROUNDABOUT")) exits else 0, exitNo, toward, rbTurn = turn)
         }
         val sum = trip.optJSONObject("summary")
-        val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
         val time = sum?.optDouble("time", 0.0) ?: 0.0
-        return Route(pts, cum, steps, if (len > 0) len else cum.last(), time, 0.0, sev = HorizonTraffic.room(pts))
+        // (as long as its own line, which your place on it and its turns are measured by, not the router's figure: see [RouteMetres])
+        return Route(pts, cum, steps, cum.last(), time, 0.0, sev = HorizonTraffic.room(pts))
             .also { it.clock = YourPace.clock(marks, it.len, time, false) }
     }
 }

@@ -6317,9 +6317,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (and about a quarter of a second for the GPS's own smoothing and the picture reaching the screen)
             mLate = if (simMode == 0 && sp > 1.0) fixLate + 0.25 else 0.0
             if (onR && r != null && s != null) {
-                if (glideRoute !== r || gPos == null) { glideRoute = r; gProg = s.progress; gPos = s.point; gHead = p.heading }
+                // (a new route while you stand still starts from its own distance: it used to keep the old route's until you moved off)
+                val fresh = glideRoute !== r || gPos == null
+                if (fresh) { glideRoute = r; gProg = s.progress; gPos = s.point; gHead = p.heading }
                 // standing still: the arrow stays where it stopped instead of creeping along with the GPS wander
-                if (!isStill || glideRoute !== r) mProg = s.progress
+                if (!isStill || fresh) mProg = s.progress
                 glideOnRoute = true; mAhead = null
             } else {
                 glideRoute = null; glideOnRoute = false

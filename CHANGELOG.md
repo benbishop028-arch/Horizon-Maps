@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Fixed
+- Long drives: turns, voice and the distance left no longer fall behind the map, by up to 300 m after 100 km on TomTom routes (thanks to joebGer19, #786)
+
 ## 1.0.1512 — 28 Dec 2026
 
 ### Fixed
