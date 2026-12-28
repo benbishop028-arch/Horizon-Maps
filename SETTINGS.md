@@ -39,6 +39,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 
 **Screen**
 - **Full screen**: hides the status and navigation bars. Turn off if your head unit's own bar (climate, home button) gets covered.
+- **Keep clear of the camera when sideways**: on by default. Off lets the buttons and cards use the edge where the camera is, so it may cover part of one.
 - **Keep the screen on**, and **Keep the screen on without a route** (on a phone it otherwise stays on only while you navigate; uses more battery).
 
 ## Map look

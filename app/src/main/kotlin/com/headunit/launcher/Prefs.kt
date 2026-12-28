@@ -585,6 +585,8 @@ internal object PreferenceKeys {
     const val TILT_CAR = "tiltcar"
     /** Full screen: the status and navigation bars hidden (off keeps a head unit's own bars showing). */
     const val FULLSCREEN = "fullscreen"
+    /** Sideways, keep the cards and buttons clear of the camera notch (on by default, GitHub #766). */
+    const val KEEP_CAMERA = "keepcam"
     const val NSW_FUEL_SECRET = "nswsecret"
     const val VOICE_ROADS = "voiceroads"
     /** Directions that name the traffic lights or stop sign at the turn ("At the traffic lights, turn right"), on the card and in the voice. */

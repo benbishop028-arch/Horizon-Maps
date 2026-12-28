@@ -20,6 +20,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.systemBars
@@ -570,10 +572,13 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
 internal fun SafeArea(prefs: Prefs, content: @Composable () -> Unit) {
     // (the cards, buttons and screens stay clear of the camera; the map itself reaches round it in full screen: see bleedCutout)
     val full = prefs.b(PreferenceKeys.FULLSCREEN, true)
-    val ins = if (full) notchInsets() else notchInsets().union(WindowInsets.systemBars)
-    androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).windowInsetsPadding(ins),
-    ) { content() }
+    val keep = prefs.b(PreferenceKeys.KEEP_CAMERA, true)
+    val ins = if (full) notchInsets(keep) else notchInsets(keep).union(WindowInsets.systemBars)
+    androidx.compose.runtime.CompositionLocalProvider(LocalKeepCamera provides keep) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).windowInsetsPadding(ins),
+        ) { content() }
+    }
 }
 
 
@@ -585,8 +590,14 @@ internal object NotchUi { var reach by androidx.compose.runtime.mutableStateOf(f
  * by itself, and the last gap from full screen would stay (a second black strip when Full screen was switched off).
  */
 @Composable
-private fun notchInsets(): WindowInsets =
-    if (android.os.Build.VERSION.SDK_INT >= 35 || NotchUi.reach) WindowInsets.displayCutout else WindowInsets(0, 0, 0, 0)
+private fun notchInsets(keep: Boolean): WindowInsets {
+    if (android.os.Build.VERSION.SDK_INT < 35 && !NotchUi.reach) return WindowInsets(0, 0, 0, 0)
+    // switched off: a notch at the side (the phone held sideways) is used; one at the top stays clear, or it would hide the turn
+    return if (keep) WindowInsets.displayCutout else WindowInsets.displayCutout.only(WindowInsetsSides.Vertical)
+}
+
+/** Settings › "Keep clear of the camera when sideways", handed down from SafeArea so the map's bleed matches it. */
+private val LocalKeepCamera = androidx.compose.runtime.compositionLocalOf { true }
 
 /**
  * Lets the map run under the camera notch in full screen: the screen's contents are kept clear of the notch, and this stretches the
@@ -595,7 +606,7 @@ private fun notchInsets(): WindowInsets =
 @Composable
 internal fun Modifier.bleedCutout(on: Boolean): Modifier {
     if (!on) return this
-    val ins = notchInsets()
+    val ins = notchInsets(LocalKeepCamera.current)
     val d = androidx.compose.ui.platform.LocalDensity.current
     val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     val l = ins.getLeft(d, dir); val t = ins.getTop(d); val rr = ins.getRight(d, dir); val b = ins.getBottom(d)

@@ -38,6 +38,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Dim the screen in tunnels", "While your route goes through a tunnel, day or night, so the screen doesn't dazzle", "Brightness", 13),
     SettingRef("Dim the screen at night", "", "Brightness", 13),
     SettingRef("Full screen", "Hide the status and navigation bars", "Screen", 13),
+    SettingRef("Keep clear of the camera when sideways", "Turn off to let the buttons and cards use the edge where the camera is. It may cover part of one", "Screen", 13),
     SettingRef("Keep the screen on", "", "Screen", 13),
     SettingRef("Keep the screen on without a route", "On a phone the screen stays on only while you navigate.", "Screen", 13),
     SettingRef("Day and night", "", "Day and night", 0),
