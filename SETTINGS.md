@@ -137,7 +137,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Traffic lights**, and **Traffic light size**.
 - **Speed cameras and roadworks**: their icons on the map (the warnings are under [Alerts](#alerts)). **Speed camera size**, **Hazard sign size** (roadworks, closures and hazards) and **Limit sign size on the route** (the speed limit signs where the limit changes).
 - **Zebra crossings**: painted on the road, with Belisha beacons at zebras: on your route, and round you in towns when there's no route. **3D Belisha beacons** off shows flat pictures instead.
-- **Stop signs**: STOP and Give Way signs and yellow box junctions on your route, with a short chime before STOP signs (where OpenStreetMap has them).
+- **Stop signs**: STOP and Give Way signs and yellow box junctions on your route, with the distance beside the next one and a short chime before STOP signs (where OpenStreetMap has them).
 - **Number-plate cameras**: Flock and other automatic number-plate cameras from OpenStreetMap. Map only, no alerts.
 
 **Places on the map**
@@ -268,7 +268,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **How early to warn**: how far ahead you first hear about roadworks, traffic and accidents: 1, 2 or 8 km (½, 1 or 5 miles), a bit sooner at speed. A second warning comes about 500 m before each one, and closed roads always warn from 8 km.
 - **Roadworks and incidents**, **Roadworks warnings** (off stops the roadworks warning line and voice; accidents and closures still warn) and **Police warnings** (the same, for police directing traffic).
 - **Wrong-way warning**: if you turn the wrong way into a one-way street.
-- **Speed bumps**, **Sharp bends** (striped yellow on the route, with a comfortable speed before each), **Schools at school-run times**, **Level crossings and fords**.
+- **Speed bumps** (a chime and the distance beside the next bump; bumps close together get one, at the first), **Sharp bends** (striped yellow on the route, with a comfortable speed before each), **Schools at school-run times**, **Level crossings and fords**.
 
 **Zones and reminders**
 - **Clean Air Zones and ULEZ**: a warning before you enter a low emission, clean air or charging zone, in the countries the app has zones for.

@@ -1600,23 +1600,67 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    /** Standard inverted Give Way triangle: red border, white face and legible two-line label. */
+    /** The Give Way sign: a triangle pointing down, red with a white middle. (It used to point up, the shape of a warning sign.) */
     private fun giveWayBitmap(): Bitmap {
         val s = 72
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        fun triangle(inset: Float): Path = Path().apply {
-            moveTo(s / 2f, 4f + inset)
-            lineTo(s - 4f - inset, s - 7f - inset)
-            lineTo(4f + inset, s - 7f - inset)
-            close()
+        fun p(col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+        val red = Path().apply { moveTo(4f, 9f); lineTo(68f, 9f); lineTo(36f, 66f); close() }
+        c.drawPath(red, p(0xFFFFFFFF.toInt()).apply { style = Paint.Style.STROKE; strokeWidth = 5f; strokeJoin = Paint.Join.ROUND })
+        c.drawPath(red, p(0xFFD71920.toInt()))
+        c.drawPath(Path().apply { moveTo(17f, 16.5f); lineTo(55f, 16.5f); lineTo(36f, 50.5f); close() }, p(0xFFFFFFFF.toInt()))
+        return bmp
+    }
+
+    // ---- the distance beside the next STOP or Give Way sign or speed bump: one small pill, over the sign itself ----
+    private class SignPill(val at: LL, val kind: String, val text: String, val sub: String, val diamond: Boolean)
+    private var signPill: SignPill? = null
+    private var signPillKey = ""
+    private fun signPillFeats(): FeatureCollection = FeatureCollection.fromFeatures(signPill?.let { listOf(Feature.fromGeometry(Point.fromLngLat(it.at.lon, it.at.lat))) } ?: emptyList())
+
+    /** Writes [text] beside the sign at [at] (null takes it away); [sub]: a smaller line under it. Nothing happens when it hasn't changed. */
+    fun setSignPill(at: LL?, kind: String = "", text: String = "", sub: String = "", diamond: Boolean = false) {
+        val key = if (at == null) "" else "${at.lat},${at.lon}|$kind|$text|$sub|$diamond"
+        if (key == signPillKey) return
+        signPillKey = key
+        main0.post {
+            val moved = signPill?.at != at
+            signPill = at?.let { SignPill(it, kind, text, sub, diamond) }
+            try {
+                // (the picture first, so the new place never shows the last sign's)
+                signPill?.let { p -> val b = signPillBitmap(p); val st = style; if (st != null) addImg(st, "dl-signpill", b) else { mirImgs["dl-signpill"] = b; mirror?.image("dl-signpill", b) } }
+                if (moved) srcM("dl-signpill")?.featureCollection(signPillFeats())
+            } catch (e: Throwable) { }
         }
-        c.drawPath(triangle(0f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f; strokeJoin = Paint.Join.ROUND })
-        c.drawPath(triangle(3f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD71920.toInt() })
-        c.drawPath(triangle(9f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF202020.toInt(); textSize = 9.5f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
-        c.drawText("GIVE", s / 2f, 43f, tp)
-        c.drawText("WAY", s / 2f, 53f, tp)
+    }
+
+    /** The signs' pictures, kept: the pill is drawn again at each step of its distance. */
+    private val signPillArt = HashMap<String, Bitmap>()
+    /**
+     * The pill: the sign, and the distance to its right. Drawn at the signs' own scale (72 pixels to a plain sign's width), with the sign in
+     * the middle of the picture, so it stands where the sign does. The picture stays the same size while the distance counts down.
+     */
+    private fun signPillBitmap(p: SignPill): Bitmap {
+        val art = signPillArt.getOrPut(if (p.diamond && p.kind == "bump") "bump-d" else p.kind) { when (p.kind) { "stop" -> stopBitmap(); "give" -> giveWayBitmap(); else -> speedBumpBitmap(p.diamond) } }
+        val night = nightStyle
+        val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFFFFFFFF.toInt() else 0xFF16181D.toInt(); textSize = 44f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFFB9C0CC.toInt() else 0xFF5A6270.toInt(); textSize = 32f }
+        val sign = 77f; val h = 103f; val pad = 10f; val gap = 18f; val end = 34f
+        val subW = if (p.sub.isEmpty()) 0f else small.measureText(p.sub)
+        val room = maxOf(big.measureText("0000 yd"), big.measureText(p.text), subW)
+        val half = Math.ceil((sign / 2 + gap + room + end + pad).toDouble()).toInt()
+        val bmp = Bitmap.createBitmap(half * 2, (h + pad * 2).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val x0 = half - sign / 2 - 15f
+        val x1 = half + sign / 2 + gap + maxOf(big.measureText(p.text), subW) + end
+        c.drawRoundRect(x0, pad, x1, pad + h, h / 2, h / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (night) 0xFF1F232B.toInt() else 0xFFFFFFFF.toInt(); setShadowLayer(7f, 0f, 3f, 0x55000000)
+        })
+        c.drawBitmap(art, null, android.graphics.RectF(half - sign / 2, pad + (h - sign) / 2, half + sign / 2, pad + (h + sign) / 2), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        val tx = half + sign / 2 + gap; val mid = pad + h / 2
+        if (p.sub.isEmpty()) c.drawText(p.text, tx, mid - (big.descent() + big.ascent()) / 2f, big)
+        else { c.drawText(p.text, tx, mid + 1f, big); c.drawText(p.sub, tx, mid + 35f, small) }
         return bmp
     }
 
@@ -3360,6 +3404,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, SymbolLayer("dl-bump", "dl-bumps").inSlot(TOP).iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-bump") { signSize("dl-bump", SIGN_SMALL) }).minZoom(14.0))
+        // the distance beside the next of them, over the plain sign (drawn at the same scale, so sized by the STOP sign's picture)
+        signPill?.let { addImg(st, "dl-signpill", signPillBitmap(it)) }
+        addS(st, GeoJsonSource.Builder("dl-signpill").featureCollection(keep("dl-signpill", signPillFeats())).build())
+        addL(st, SymbolLayer("dl-signpill-l", "dl-signpill").inSlot(TOP).iconImage("dl-signpill").iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-signpill-l") { signSize("dl-stop", SIGN_SMALL) }).minZoom(10.0))
         // a GPX track you're looking at or driving (GitHub #153): pink, under the routes, with its start (green) and end (red)
         addS(st, GeoJsonSource.Builder("dl-track").featureCollection(trackFeatures()).build())
         addL(st, ln("dl-track-line", "dl-track").filter(Expression.eq(Expression.geometryType(), Expression.literal("LineString")))
@@ -5012,7 +5062,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // ---- data from the engine ----
     fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null, unknown: BooleanArray? = null) {
         main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainUnknown = unknown; mainOff = 0; pushRoute(); pushSignals()
-        if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setClosed(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
+        if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setClosed(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()); setSignPill(null) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
         try { MapLibreEngine.setPoiQuiet(on) } catch (e: Throwable) { }

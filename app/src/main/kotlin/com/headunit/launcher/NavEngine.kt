@@ -390,6 +390,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The route's speed bumps in runs ([BumpWarn]), worked out once for each time the route's warnings are placed. */
     private var bumpRuns: List<BumpWarn.Run> = emptyList()
     private var bumpRunsFor: Any? = null
+    /** Which sign or bump ahead has its distance beside it on the map; made again with [bumpRuns]. */
+    private var nextSign: NextSign? = null
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
     private var crossShownSig = 0
@@ -9811,7 +9813,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (hzWinRoute !== r) {
             rawHz = emptyList(); hzWinRoute = r; hzWinEnd = -1.0; hzRetryAt = 0L
             placed = null; placedSig = 0
-            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1
+            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1; nextSign = null; map.setSignPill(null)
         }
         barProgress = progress
         val d = dest
@@ -10007,7 +10009,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val key = "stop${Math.round(h.poi.pos.lat * 1e5)},${Math.round(h.poi.pos.lon * 1e5)}"
             if (!hzAlerted.add(key)) continue
             chime(android.media.ToneGenerator.TONE_PROP_ACK)
-            raiseAlert("stop", L.t("Stop sign ahead"), 4000)
+            // (the map says it, with the distance beside the sign; a pop-up only when you've moved the map away from yourself)
+            if (!following) raiseAlert("stop", L.t("Stop sign ahead"), 4000)
         }
 
         // level crossings and fords just ahead: a sign and a spoken warning
@@ -10053,14 +10056,26 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         // speed bumps: one warning for a run of them, before the first
-        if (bumpRunsFor !== pl) { bumpRunsFor = pl; bumpRuns = BumpWarn.runs(pl.hz.filter { it.poi.kind == "bump" }.map { it.off }) }
+        if (bumpRunsFor !== pl || nextSign == null) {
+            bumpRunsFor = pl
+            fun of(kind: String) = pl.hz.filter { it.poi.kind == kind }.map { it.off to it.poi.pos }
+            val signs = prefs.b(PreferenceKeys.STOP_SIGNS, true); val bumps = of("bump")
+            bumpRuns = BumpWarn.runs(bumps.map { it.first })
+            nextSign = NextSign(if (signs) of("stop") else emptyList(), if (signs) of("give_way") else emptyList(), bumps, if (prefs.b(PreferenceKeys.BUMPS, true)) bumpRuns else emptyList())
+        }
+        // the distance beside the next STOP or Give Way sign or speed bump
+        nextSign?.let { ns ->
+            val i = ns.next(max(progress, if (glideOnRoute && glideRoute === r) gProg else 0.0), sp)
+            if (i == null) map.setSignPill(null)
+            else map.setSignPill(i.pos, i.kind, NextSign.label(ns.metres, imperial, Geo.yards), if (i.run > 0.0) L.t("for {0}", Geo.fmtDist(i.run, imperial)) else "", i.kind == "bump" && BumpWarn.diamond(countryCode()))
+        }
         if (sp > 6.7 && bumpRuns.isNotEmpty() && prefs.b(PreferenceKeys.BUMPS, true)) {
             // (from where your arrow is on the road, not where the last position was measured, which is up to a second behind)
             val at = max(progress, if (glideOnRoute && glideRoute === r) gProg else 0.0)
             BumpWarn.due(bumpRuns, at, sp)?.let { run ->
                 if (hzAlerted.add("bumps${Math.round(run.from)}")) {
                     chime(android.media.ToneGenerator.TONE_PROP_ACK)
-                    raiseAlert("bump", if (run.count == 1) L.t("Speed bump ahead") else L.t("Speed bumps for {0}", Geo.fmtDist(run.to - run.from, imperial)), 6000)
+                    if (!following) raiseAlert("bump", if (run.count == 1) L.t("Speed bump ahead") else L.t("Speed bumps for {0}", Geo.fmtDist(run.to - run.from, imperial)), 6000)
                 }
             }
         }
