@@ -66,9 +66,12 @@ internal fun WhenCard(engine: NavEngine, arrive: Boolean, onClose: () -> Unit) {
     val today = remember { Calendar.getInstance() }
     fun midnight(from: Calendar, days: Int) = (from.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0); add(Calendar.DAY_OF_YEAR, days) }
     var day by remember { mutableIntStateOf((0 until DAYS).firstOrNull { PlannedReminder.sameDay(midnight(today, it).timeInMillis, first.timeInMillis) } ?: 0) }
-    var hour by remember { mutableIntStateOf(first.get(Calendar.HOUR_OF_DAY)) }
-    var minute by remember { mutableIntStateOf(first.get(Calendar.MINUTE)) }
-    val ms = remember(day, hour, minute) { midnight(today, day).apply { set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute) }.timeInMillis }
+    // where the wheels are this moment (what the button takes), and where they last came to rest (what the card shows: nothing on it
+    // changes while one is spinning)
+    val live = remember { intArrayOf(first.get(Calendar.HOUR_OF_DAY), first.get(Calendar.MINUTE)) }
+    var rest by remember { mutableIntStateOf(live[0] * 60 + live[1]) }
+    fun at(d: Int, mins: Int) = midnight(today, d).apply { set(Calendar.HOUR_OF_DAY, mins / 60); set(Calendar.MINUTE, mins % 60) }.timeInMillis
+    val ms = remember(day, rest) { at(day, rest) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(10_000); now = System.currentTimeMillis() } }
     val ok = ms > now
@@ -79,14 +82,15 @@ internal fun WhenCard(engine: NavEngine, arrive: Boolean, onClose: () -> Unit) {
 
     val head: @Composable () -> Unit = { LookHeader(L.t(if (arrive) "Arrive by" else "Schedule route"), sub = engine.dest?.name, onClose = onClose, lead = { PlaceBadge(Icons.Rounded.Schedule, c.accent, 44.dp, 24.dp, 0.18f) }) }
     val days: @Composable () -> Unit = { DayStrip(day, { midnight(today, it).timeInMillis }) { day = it } }
-    val wheels: @Composable () -> Unit = { TimeWheels(hour, minute, { hour = it }, { minute = it }) }
+    val wheels: @Composable () -> Unit = { TimeWheels(live) { rest = live[0] * 60 + live[1] } }
     val foot: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!arrive && trip > 0L && ok) Text(L.t("Arrive about ") + PlannedReminder.time(ms + trip), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            // (a time that's already gone: the line keeps its place, so the card doesn't jump)
+            if (!arrive && trip > 0L) Text(if (ok) L.t("Arrive about ") + PlannedReminder.time(ms + trip) else " ", maxLines = 1, overflow = TextOverflow.Ellipsis, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(L.t(if (arrive) "Horizon Nav works out when to leave with the traffic expected then, checks again half an hour before, and reminds you 10 minutes before and when it's time to go (while the app is open)."
                 else if (told) "Horizon Nav reminds you when it's time to set off, even when it's closed. The reminder can come a few minutes early or late."
                 else "Notifications are switched off for Horizon Nav, so it can only remind you while it's open."), color = if (told) c.sub else Warn, fontSize = 13.sp)
-            LookDialogButtons(L.t(if (arrive) "Plan it" else "Schedule"), { if (ms > System.currentTimeMillis()) { onClose(); if (arrive) engine.planArriveBy(ms) else engine.schedulePlanned(ms) } }, enabled = ok,
+            LookDialogButtons(L.t(if (arrive) "Plan it" else "Schedule"), { val t = at(day, live[0] * 60 + live[1]); if (t > System.currentTimeMillis()) { onClose(); if (arrive) engine.planArriveBy(t) else engine.schedulePlanned(t) } }, enabled = ok,
                 others = if (arrive) emptyList() else listOf(L.t("Save without a time") to { onClose(); engine.savePlan() }))
         }
     }
@@ -125,7 +129,7 @@ private fun DayStrip(day: Int, at: (Int) -> Long, onPick: (Int) -> Unit) {
 
 /** The hours and minutes (and AM/PM) as wheels to flick, the chosen ones in the blue band across the middle. */
 @Composable
-private fun TimeWheels(hour: Int, minute: Int, onHour: (Int) -> Unit, onMinute: (Int) -> Unit) {
+private fun TimeWheels(live: IntArray, onRest: () -> Unit) {
     val c = LocalVw.current
     val h24 = remember { Clock.is24() }
     val half = remember { val f = SimpleDateFormat("a", java.util.Locale.getDefault()); listOf(9, 15).map { h -> f.format(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, h) }.time) } }
@@ -134,25 +138,26 @@ private fun TimeWheels(hour: Int, minute: Int, onHour: (Int) -> Unit, onMinute: 
         // (hours, then minutes, left to right, in every language)
         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (h24) Wheel(24, hour, { it.toString().padStart(2, '0') }, true, onHour)
-                else Wheel(12, hour % 12, { (if (it == 0) 12 else it).toString() }, true) { onHour(it + hour / 12 * 12) }
+                if (h24) Wheel(24, live[0], { it.toString().padStart(2, '0') }, true, { live[0] = it }, onRest)
+                else Wheel(12, live[0] % 12, { (if (it == 0) 12 else it).toString() }, true, { live[0] = it + live[0] / 12 * 12 }, onRest)
                 Text(":", color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Wheel(12, minute / 5, { (it * 5).toString().padStart(2, '0') }, true) { onMinute(it * 5) }
-                if (!h24) Wheel(2, hour / 12, { half[it] }, false) { onHour(hour % 12 + it * 12) }
+                Wheel(12, live[1] / 5, { (it * 5).toString().padStart(2, '0') }, true, { live[1] = it * 5 }, onRest)
+                if (!h24) Wheel(2, live[0] / 12, { half[it] }, false, { live[0] = live[0] % 12 + it * 12 }, onRest)
             }
         }
     }
 }
 
-/** One wheel of [n] choices, three rows high; [loop]: it goes round and round. */
+/** One wheel of [n] choices, three rows high; [loop]: it goes round and round. [onPick]: each one passed; [onRest]: it has stopped. */
 @Composable
-private fun Wheel(n: Int, start: Int, label: (Int) -> String, loop: Boolean, onPick: (Int) -> Unit) {
+private fun Wheel(n: Int, start: Int, label: (Int) -> String, loop: Boolean, onPick: (Int) -> Unit, onRest: () -> Unit) {
     val c = LocalVw.current
     val st = rememberLazyListState(if (loop) n * 200 + start else start)
     val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { ROW.toPx() }
     val mid by remember(rowPx) { derivedStateOf { st.firstVisibleItemIndex + if (st.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0 } }
     val pick by rememberUpdatedState(onPick)
-    LaunchedEffect(rowPx) { snapshotFlow { mid }.collect { pick(it % n) } }
+    val rested by rememberUpdatedState(onRest)
+    LaunchedEffect(rowPx) { snapshotFlow { mid to st.isScrollInProgress }.collect { (i, moving) -> pick(i % n); if (!moving) rested() } }
     val scope = rememberCoroutineScope()
     LazyColumn(Modifier.width(76.dp).height(ROW * 3), state = st, contentPadding = PaddingValues(vertical = ROW), flingBehavior = rememberSnapFlingBehavior(st), horizontalAlignment = Alignment.CenterHorizontally) {
         items(if (loop) n * 400 else n) { i ->

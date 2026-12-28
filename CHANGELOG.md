@@ -10,6 +10,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Settings search: finds settings by their American names too, so "highway" or "freeway" finds Avoid motorways, and you can say "avoid highways"
 
+### Fixed
+- Scheduling a route: the panel no longer jumps while you spin the time. The arrival time updates once the wheels stop
+
 ## 1.0.1494 — 28 Dec 2026
 
 ### New
