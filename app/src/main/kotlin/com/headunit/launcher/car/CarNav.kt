@@ -945,7 +945,16 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
     /** Report (police, crash, hazard...): opens the "Report here" screen. It has the Search button's place. */
     private fun reportAction(): Action = (if (playCar) Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt()))
         else if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_report)) else Action.Builder().setTitle(L.t("Report")))
-        .setOnClickListener { screenManager.push(ReportScreen(carContext, holder)) }.build()
+        .setOnClickListener { screenManager.push(ReportScreen(carContext, holder)) }.stayUp().build()
+
+    /** Report doesn't fade with Android Auto's other buttons (#768), where the car's Android Auto can do that. */
+    private fun Action.Builder.stayUp(): Action.Builder {
+        if (carContext.carAppApiLevel >= 5 && holder.engine?.prefs?.b(PreferenceKeys.CAR_REPORT_KEEP, true) != false) {
+            setFlags(Action.FLAG_IS_PERSISTENT)
+            com.headunit.launcher.ui.CarButtons.stays = true
+        }
+        return this
+    }
 
     /**
      * The Google Play edition's row with no route: small icons for sound, Report, Places and Settings (four at most, so sound makes way
@@ -961,7 +970,10 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         if (sound && e?.prefs?.b(PreferenceKeys.CAR_SOUND_BTN, true) != false) strip.addAction(Action.Builder()
             .setIcon(icon(when (e?.soundMode ?: 0) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }))
             .setOnClickListener { holder.engine?.cycleSound(); try { screenManager.top.invalidate() } catch (x: Exception) { } }.build())
-        button(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt())) { screenManager.push(ReportScreen(carContext, holder)) }
+        strip.addAction(Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt())).setOnClickListener {
+            if (besidePanel) screenManager.popToRoot()
+            screenManager.push(ReportScreen(carContext, holder))
+        }.stayUp().build())
         button(icon(R.drawable.ic_car_star)) { screenManager.push(PlacesScreen(carContext, holder)) }
         button(icon(R.drawable.ic_car_settings)) { openSettings() }
         return strip
@@ -970,6 +982,8 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
     override fun onGetTemplate(): Template {
         // (Android Auto brings its buttons back up when they're laid out again)
         com.headunit.launcher.ui.CarButtons.poke()
+        // (set again below when the row gets a Report button that stays up)
+        com.headunit.launcher.ui.CarButtons.stays = false
         val e = holder.engine
         val guiding = e != null && e.route != null && !e.previewing
         val strip = ActionStrip.Builder()

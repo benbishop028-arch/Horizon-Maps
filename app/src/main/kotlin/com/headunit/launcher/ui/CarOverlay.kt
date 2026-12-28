@@ -333,6 +333,8 @@ object CarButtons {
     var upAt by androidx.compose.runtime.mutableLongStateOf(0L)
         private set
     fun cameUp() { upAt = android.os.SystemClock.uptimeMillis() }
+    /** Android Auto's row holds a button that doesn't fade (Report, #768): the row's room is then never given up. */
+    var stays by androidx.compose.runtime.mutableStateOf(false)
     /** The right edge of the part of the screen that stays free with every one of Android Auto's buttons up, in pixels (0: not known). */
     var stableRight by androidx.compose.runtime.mutableIntStateOf(0)
     /**
@@ -466,8 +468,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val speedScale = speedScale0 * tallK * (if (tile) 0.7f else if (short) 0.85f else 1f)
         val insL = with(dens) { (a?.left ?: 0).toDp() }
         // (whether Android Auto's own buttons are up: they fold away about ten seconds after they came, on a car screen worked by touch)
-        var stripShown by remember { mutableStateOf(true) }
-        LaunchedEffect(CarButtons.upAt) { stripShown = true; kotlinx.coroutines.delay(12_500L); stripShown = false }
+        var stripTimed by remember { mutableStateOf(true) }
+        LaunchedEffect(CarButtons.upAt) { stripTimed = true; kotlinx.coroutines.delay(12_500L); stripTimed = false }
+        // (a button that doesn't fade keeps its row: the cards and the speed never move up into it)
+        val stripShown = stripTimed || CarButtons.stays
         val aaTouch = engine.prefs.b(PreferenceKeys.CAR_TAPS_SEEN, false)
         // (on a tall screen the cards take the room of the buttons once those have hidden, the whole screen being the map's)
         val folded = portrait && aaTouch && !stripShown && a != null && a.height() > hPx * 0.75f
@@ -643,7 +647,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         //            It's right in the top right corner itself, where Android Auto's own buttons come up, and makes way while
         //            they're showing: a touch brings them up and they fold away again by themselves about ten seconds later
         //            (see CarButtons). The same with or without a route
-        val speedCorner = carSpeedPos == "top" && !portrait
+        // (not with a button that stays up in that corner: the speed then goes under it)
+        val speedCorner = carSpeedPos == "top" && !portrait && !CarButtons.stays
         val speedUnderTurn = !portrait && showTurn && carSpeedPos == "middle"
         // Android Auto's split screen, with Settings › Android Auto › Trip card in split screen on "Column on the left": the trip
         // card is a narrow column under the turn card instead of a bar along the bottom, leaving the road ahead of the car clear
@@ -866,7 +871,9 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val below = if (showTurn && turnH > 0) with(dens) { turnH.toDp() } + 10.dp else if (engine.route == null && topBlockH > 0) with(dens) { topBlockH.toDp() } + 10.dp else 0.dp
         // (a narrow split screen has no room beside the turn card: squeezed in there the alert was a sliver that couldn't be read, so it goes under it)
         val alertSide = if (showTurn && turnW > 0) left + with(dens) { turnW.toDp() } + 10.dp else 0.dp
-        val sideOn = sideRow && stripUp && !previewing && !arriving && !settingsOpen && !searching && !stopsOpen && !choosing && !placesOpen && !CarReportCard.open &&
+        // (with the cards on the right Report is the app's own button, down the left: it stays too, on its own, #768)
+        val reportStays = engine.prefs.b(PreferenceKeys.CAR_REPORT_KEEP, true)
+        val sideOn = sideRow && (stripUp || reportStays) && !previewing && !arriving && !settingsOpen && !searching && !stopsOpen && !choosing && !placesOpen && !CarReportCard.open &&
             !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open)
         val alertUnder = !portrait && showTurn && turnW > 0 && maxWidth - alertSide - maxOf(rightTop, maxWidth * 0.30f) < 200.dp
         // (the trip figures in a column under the turn card can leave no room at all under them, and the warning went off the bottom of the
@@ -921,7 +928,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val sideUnder = if (portrait) below + (if (!guiding && !small && soundBtn) 62.dp * buttonScale else 0.dp) else 0.dp
         AnimatedVisibility(sideOn, Modifier.align(al(Alignment.TopEnd)).pads(end = insL + edge, top = top + sideUnder).onSizeChanged { sideH = it.height; sideW = it.width }, enter = fadeIn(), exit = fadeOut()) {
             val room = (maxHeight - top - sideUnder - bottom - with(dens) { farSpeedH.toDp() } - 10.dp).coerceAtLeast(1.dp)
-            CompositionLocalProvider(LocalDensity provides Density(dens.density * buttonScale, dens.fontScale)) { SideButtons(engine, actions, guiding, room / buttonScale) }
+            CompositionLocalProvider(LocalDensity provides Density(dens.density * buttonScale, dens.fontScale)) { SideButtons(engine, actions, guiding, room / buttonScale, reportOnly = !stripUp) }
         }
         // quick reports (the flag on the trip card): top right, beside Android Auto's own buttons (GitHub #290)
         if (!carDrivingOnly && CarReportCard.open && guiding && !covered && !arriving) {
@@ -1497,9 +1504,9 @@ private fun ImmRound(icon: androidx.compose.ui.graphics.vector.ImageVector, id: 
  * while navigating; Report and Places (and the voice, in the Google Play edition) otherwise. No taller than [room].
  */
 @Composable
-private fun SideButtons(engine: NavEngine, actions: CarActions, guiding: Boolean, room: Dp) {
+private fun SideButtons(engine: NavEngine, actions: CarActions, guiding: Boolean, room: Dp, reportOnly: Boolean = false) {
     val c = LocalVw.current
-    val list = if (guiding) listOf("overview", "routes", "report")
+    val list = if (reportOnly) listOf("report") else if (guiding) listOf("overview", "routes", "report")
         else listOfNotNull(if (carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)) "sound" else null, "report", "places")
     val sz = ((room - 8.dp) / list.size).coerceIn(38.dp, 54.dp)
     Column(Modifier.panel(6.dp, RoundedCornerShape((sz + 8.dp) / 2), c.surface).padding(4.dp)) {

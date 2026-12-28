@@ -346,6 +346,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Android Auto app info", "", "Setting it up", 14),
     SettingRef("Not showing in Android Auto?", "", "Setting it up", 14),
     SettingRef("Search bar and places on the map", "Off for a car with a rotary knob: the full map, with Search, Home and Work under Places (★)", "Setting it up", 14),
+    SettingRef("Keep the Report button showing", "On Android Auto, Report stays up when the other buttons fade. Needs a recent version of Android Auto", "Setting it up", 14),
     SettingRef("Sound button on the map", "Sound on / Alerts only / Muted, when not navigating.", "Setting it up", 14),
     SettingRef("Use the car's GPS", "Off uses only the phone's GPS for your position and direction. Try off if the arrow turns sideways or lags behind", "Location", 14),
     SettingRef("Phone battery on the car screen", "The phone's battery level beside the speedometer on Android Auto", "Phone battery", 14),

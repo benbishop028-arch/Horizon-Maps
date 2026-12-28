@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
+- Android Auto: the Report button now stays on screen when the other buttons fade, on recent versions of Android Auto. Switch it off in Settings › Android Auto (thanks to joebGer19, #768)
 - Use the whole screen sideways: turn off Settings › Screen & theme › Keep clear of the camera when sideways and the buttons and cards go right to the edge (thanks to shoman94, #766)
 
 ### Improved
