@@ -66,6 +66,13 @@ test("only usable items are taken, and never for longer than our own last", asyn
   assert.ok(!JSON.stringify(db.raw.prepare("SELECT * FROM reports").all()).includes("someone"));
 });
 
+test("Pusula's names for the kinds of report are turned into ours, and a low ramp is left out", async () => {
+  const theirs = ["crash", "hazard", "police", "construction", "closure", "lane_closure", "stalled_vehicle", "low_ramp", "speed_camera"];
+  await read(theirs.map((type, i) => item({ id: type, type, lat: LAT + i * 0.01 })));
+  const got = (await box()).sort((a, b) => a.lat - b.lat).map(r => r.type);
+  assert.deepEqual(got, ["accident", "hazard", "police", "construction", "road_closure", "hazard", "broken_down", "mobile_camera"]);
+});
+
 test("times in milliseconds or written out, and a plain list, are understood", async () => {
   await P.readPartner(env, "pusula", T0, answer([item({ created: (T0 - 60) * 1000, expires: new Date((T0 + 600) * 1000).toISOString() })]));
   const [r] = await box();

@@ -20,11 +20,16 @@ export const PARTNER_LIMITS = {
   out: 5000,                // reports in our own list
 };
 
-// Their report types, turned into ours. Anything not listed is left out. (Ours to begin with, until they send their list.)
+// Their report types, turned into ours. Anything not listed is left out. Pusula's list, as their developer sent it on
+// 28 December 2026. A lane closed is a hazard (the road is still open). "low_ramp" is left out: it is a fixed thing about the
+// road, and every report here runs out.
 export const PARTNERS = {
   pusula: {
     url: env => env.PUSULA_FEED_URL, key: env => env.PUSULA_FEED_KEY, sendKey: env => env.PUSULA_SEND_KEY,
-    types: Object.fromEntries(Object.keys(TYPES).map(t => [t, t])),
+    types: {
+      police: "police", crash: "accident", hazard: "hazard", construction: "construction", closure: "road_closure",
+      lane_closure: "hazard", stalled_vehicle: "broken_down", speed_camera: "mobile_camera",
+    },
   },
 };
 
