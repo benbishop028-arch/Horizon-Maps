@@ -60,7 +60,7 @@ interface NavMirror {
      * files (the part in your colour, then the rest), the colour and whether it replaces the paint, the size in screen pixels per model
      * unit, and how self-lit each part is.
      */
-    fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double, turn: Double = 0.0) {}
+    fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double, turn: Double = 0.0, carPx: Double = 0.0) {}
 
     // ---- the camera: a second map that [ownsCamera] is moved and read directly, and the map underneath no longer works it out ----
     /** Whether [y] on the screen is above the horizon: nothing on the ground in front of the camera is, so a place there is behind you. */

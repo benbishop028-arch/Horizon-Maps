@@ -291,9 +291,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
     }
     private fun bump(kind: Int) { val v = verNow.copyOf(); v[kind]++; verNow = v }
 
-    /** The full 3D car or arrow under your position. */
-    /** The full 3D car or arrow: [body] and [parts] are the app's model files, or [body] your own model's file (a full path, no [parts]); [turn] in degrees. */
-    class Car(val body: String, val parts: String, val colour: Int, val tint: Boolean, val pxPerUnit: Double, val glowBody: Double, val glowParts: Double, val turn: Double = 0.0)
+    /** The full 3D car or arrow: [body] and [parts] are the app's model files, or [body] your own model's file (a full path, no [parts]); [turn] in degrees; [carPx]: screen pixels for each metre of a car (0: the arrow), see [CarGrow]. */
+    class Car(val body: String, val parts: String, val colour: Int, val tint: Boolean, val pxPerUnit: Double, val glowBody: Double, val glowParts: Double, val turn: Double = 0.0, val carPx: Double = 0.0)
     /** Your own model: 0 being read, 1 ready, 2 couldn't be read. Told to [onOwn] (any thread). */
     @Volatile var ownState = 0; private set
     @Volatile var onOwn: ((Int) -> Unit)? = null
@@ -520,6 +519,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
      */
     /** How far from the camera the middle of the map is (set by the 3D layer with each frame; 0: not known). */
     var midW = 0f
+    /** The map's short side, in the pixels it is drawn with (set with [midW]). */
+    var shortPx = 0.0
 
     /** How tall the map is, in pixels (set by the 3D layer). */
     var viewH = 0
@@ -586,7 +587,9 @@ internal class StreetModels(private val ctx: android.content.Context) {
             // (the same size on screen at every zoom, as Mapbox's "viewport" models)
             // (and wherever it is on the screen: farther up a tilted map everything is drawn smaller, which is made up for, CroniX-Business #780)
             val at = anchor(lat, lon)
-            val mpu = (c.pxPerUnit / density / Math.max(ppm, 1e-9)).toFloat() * evenSize(at[15], midW)
+            val even = evenSize(at[15], midW)
+            // (and a car is never smaller than a real one on that road, zoomed in close: see [CarGrow])
+            val mpu = (c.pxPerUnit / density / Math.max(ppm, 1e-9) * CarGrow.of(c.carPx, ppm * density / even, shortPx)).toFloat() * even
             GLES20.glUniform3f(uScale, mpu, mpu, mpu)
             if (carVbo == 0) { val ids = IntArray(1); GLES20.glGenBuffers(1, ids, 0); carVbo = ids[0] }
             carInst.position(0); carInst.put(0f); carInst.put(0f); carInst.put(Math.toRadians(meH + c.turn).toFloat()); carInst.put(0f); carInst.position(0)

@@ -221,13 +221,13 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         street?.set(i, pts, k)
         try { map.triggerRepaint() } catch (e: Throwable) { }
     }
-    override fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double, turn: Double) {
-        if (elsewhere { car(body, parts, colour, tint, pxPerUnit, glowBody, glowParts, turn) }) return
+    override fun car(body: String?, parts: String?, colour: Int, tint: Boolean, pxPerUnit: Double, glowBody: Double, glowParts: Double, turn: Double, carPx: Double) {
+        if (elsewhere { car(body, parts, colour, tint, pxPerUnit, glowBody, glowParts, turn, carPx) }) return
         // (your own model is a file, read in the background: the flat arrow shows until it's ready, and stays if it can't be read)
         val own = body != null && body.startsWith("/")
         val ok = body != null && parts != null && body != "own"
         val sm = street
-        street?.car = if (ok) StreetModels.Car(body!!, parts!!, colour, tint, pxPerUnit, glowBody, glowParts, turn) else null
+        street?.car = if (ok) StreetModels.Car(body!!, parts!!, colour, tint, pxPerUnit, glowBody, glowParts, turn, carPx) else null
         carMissing = body == "own" || (own && sm?.ownState != 1)
         sm?.onOwn = if (own) { st -> ui.post { if (street === sm && sm.car?.body == body) { carMissing = st != 1; arrowShown(arrowOn); try { map.triggerRepaint() } catch (e: Throwable) { } } } } else null
         arrowShown(arrowOn)

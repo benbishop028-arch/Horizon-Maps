@@ -1918,7 +1918,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun modelMask(p: LL, h: Double): android.graphics.Path? {
         val tilt = try { camState().pitch } catch (e: Throwable) { tiltNow }
         val t = Math.toRadians(tilt)
-        val k = modelPxPerCarUnit()
+        val k = modelPxPerCarUnit() * carGrow
         val a = pxFor(Point.fromLngLat(p.lon, p.lat))
         val f = Furniture.offset(p, h, 20.0)
         val b = pxFor(Point.fromLngLat(f.lon, f.lat))
@@ -1963,8 +1963,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val cosT = Math.cos(Math.toRadians(tilt)).coerceAtLeast(0.2)
         val bmp = spriteBmp
         val reachPx: Double = when {
-            modelOn -> modelPxPerCarUnit() * (if (carLike) 2.3 else 0.85) * cosT
-            locatorStyle != "flat" && bmp != null -> (drawnRadius(bmp) * spriteSize() * 0.8).toDouble()
+            modelOn -> modelPxPerCarUnit() * carGrow * (if (carLike) 2.3 else 0.85) * cosT
+            locatorStyle != "flat" && bmp != null -> drawnRadius(bmp) * spriteSize() * 0.8 * carGrow
             else -> ((flatArrow?.let { drawnRadius(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale } ?: 0f) * cosT)
         }
         val a = pxFor(Point.fromLngLat(p.lon, p.lat))
@@ -5506,10 +5506,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun pulseBase(): Double {
         val pr = max(0.1, pixelRatioUsed.toDouble())
         return when {
-            modelOn -> if (carLike) modelGlowRadius() else modelPxPerUnit() * 0.95 / pr
+            modelOn -> if (carLike) modelGlowRadius() * carGrow else modelPxPerUnit() * 0.95 / pr
             locatorStyle == "flat" -> (if (theme == "immersive") 0.25 * 164.0 else 0.625 * 54.75) * arrowScale
             locatorStyle == "arrow" -> 119.7 * spriteSize() / pr
-            else -> 20.0 * arrowScale
+            else -> 20.0 * arrowScale * carGrow
         }
     }
 
@@ -6117,11 +6117,28 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         (bottom - h / 2f).coerceAtLeast(0f)
     }
 
+    /** How much bigger than usual your car is drawn now, zoomed in close ([CarGrow]; 1 for the arrows). */
+    private var carGrow = 1.0
+    private fun growNow(p: LL): Double {
+        // (one of the car's metres in screen pixels: the picture is drawn a little larger than the 3D car)
+        val carPx = if (modelOn) (if (carLike) modelPxPerCarUnit() else 0.0) else if (locatorStyle == "car") 300.0 / 4.4 * 0.6 * spriteSize() else 0.0
+        if (carPx <= 0.0) return 1.0
+        val cam = camState()
+        // (never at driving zoom, so nothing is worked out for it there)
+        if (cam.zoom < 16.0) return 1.0
+        // (straight across the screen, where the tilt doesn't squash it)
+        val o = Furniture.offset(p, cam.bearing + 90.0, 20.0)
+        val a = pxFor(Point.fromLngLat(p.lon, p.lat)); val b = pxFor(Point.fromLngLat(o.lon, o.lat))
+        return CarGrow.of(carPx, Math.hypot(b.x - a.x, b.y - a.y) / 20.0, minOf(mapView.width, mapView.height).toDouble())
+    }
+
     /** Puts the locator view on the car's spot on screen (called after every camera move and every move of the car). */
     fun placeLocator() {
-        try { placeBeam() } catch (e: Throwable) { }
         val v = locatorView
         val p = me
+        carGrow = if (p == null || style == null) 1.0 else try { growNow(p) } catch (e: Throwable) { 1.0 }
+        val grow = carGrow.toFloat()
+        try { placeBeam() } catch (e: Throwable) { }
         val bmp = spriteBmp
         fun gone(x: android.view.View) { if (x.visibility != android.view.View.GONE) x.visibility = android.view.View.GONE }
         if (p == null || style == null) { gone(v); gone(roadView); mirrorArrow(true); return }
@@ -6148,7 +6165,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         // (the car picture sits ahead of your position now, turning about its rear wheels: its back is nearer)
                         else if (locatorStyle != "flat" && bmp != null) drawnBelowCentre(bmp) * spriteSize() * (if (locatorStyle == "car") 0.4f else 1f)
                         else flatArrow?.let { drawnBelowCentre(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale * Math.cos(Math.toRadians(tilt)).toFloat() } ?: 0f
-            roadView.translationY = pt.y + maxOf(discHalf, below) + 3f * dens
+            // (a car grown with the road pushes it down, but not off the bottom of the screen; never higher than under a car of the usual size)
+            val usual = pt.y + maxOf(discHalf, below) + 3f * dens
+            roadView.translationY = if (grow <= 1f) usual else maxOf(usual, minOf(pt.y + maxOf(discHalf, below * grow) + 3f * dens, mapView.height - (viewInset?.bottom ?: 0) - rh - 4f * dens))
             // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
             // (faded rather than switched, and only when the answer changes, so it doesn't blink as a light comes and goes at the edge)
             // (Android Auto's cards along the bottom: it moves over a little, or steps aside, rather than being half covered)
@@ -6182,8 +6201,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val r = Math.toRadians(spriteRel)
             ox = (d * Math.sin(r)).toFloat(); oy = (-d * Math.cos(r) * cosT).toFloat()
         }
-        v.translationX = pt.x - w / 2f + ox
-        v.translationY = pt.y - h / 2f + oy
+        // (grown by the view's own scale: a new layout size would lay the screen out again with every frame of a zoom)
+        if (v.scaleX != grow) { v.scaleX = grow; v.scaleY = grow }
+        v.translationX = pt.x - w / 2f + ox * grow
+        v.translationY = pt.y - h / 2f + oy * grow
         v.rotation = spriteRot.toFloat()
         if (v.visibility != android.view.View.VISIBLE) v.visibility = android.view.View.VISIBLE
     }
@@ -7569,7 +7590,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (your own model goes as its file, keeping its own colours)
             if (modelShape == "own") {
                 val f = OwnModel.file(ctx)
-                if (f == null) m.car("own", "own", 0, false, 0.0, 0.0, 0.0) else m.car(f.absolutePath, "", -1, false, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, 0.2, ownTurn)
+                if (f == null) m.car("own", "own", 0, false, 0.0, 0.0, 0.0) else m.car(f.absolutePath, "", -1, false, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, 0.2, ownTurn, modelPxPerCarUnit())
                 return
             }
             val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); else -> { val dn = if (nightStyle) "night" else "day"; "arrow_fill_$dn" to "arrow_base_$dn" } }
@@ -7577,7 +7598,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val tint = !modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)
             // (only a little self-lit there, unlike on this map: lit by the light, its shape and bevels show; the disc under the arrow
             // keeps its own colour)
-            m.car(a, b, col, tint, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, if (car) (if (modelGlow) 0.4 else 0.2) else 1.0)
+            m.car(a, b, col, tint, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, if (car) (if (modelGlow) 0.4 else 0.2) else 1.0, carPx = if (car) modelPxPerCarUnit() else 0.0)
         } catch (e: Throwable) { }
     }
     /** For a source made with its data: the data, also kept for the second map. */
