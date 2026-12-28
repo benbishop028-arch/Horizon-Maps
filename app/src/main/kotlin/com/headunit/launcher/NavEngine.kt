@@ -1648,7 +1648,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun handleLocationInner(l: Location, first: Boolean) {
         // a spot chosen with "Start from here" stands in for you until you're really on the move
         if (startFrom != null && simMode == 0) {
-            if (l.hasSpeed() && l.speed > 4f) startFrom = null else return
+            if (l.hasSpeed() && l.speed > 4f) { startFrom = null; realFix = null }
+            else { realFix = Fix(LL(l.latitude, l.longitude), realFix?.heading ?: 0.0, 0.0, 0.0, l.accuracy.toDouble()); return }
         }
         run {
             val t = System.currentTimeMillis()
@@ -7675,7 +7676,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var startFrom by mutableStateOf<Place?>(null)
         private set
 
+    /** Where you really are, while [startFrom] stands in for it, to go back to. */
+    private var realFix: Fix? = null
+
+    /** The start picked from the route choice's From line (desko1973, #637), or null for where you are: the routes are worked out again. */
+    fun planFrom(p: Place?) {
+        if (p == null && startFrom == null) return
+        if (p == null) clearStartFrom() else {
+            if (startFrom == null) realFix = fix
+            startFrom = p
+            onPosition(Fix(p.pos, fix?.heading ?: 0.0, 0.0, 0.0), true)
+        }
+        if (previewing) dest?.let { startRoute(it, departMin, keepVia = true) }
+    }
+
     fun hereStartFrom() {
+        if (startFrom == null) realFix = fix
         val h = here ?: return
         here = null
         val dropped = h.place.name == L.t("Dropped pin")
@@ -7686,7 +7702,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Back to the GPS: its next fix takes over. */
-    fun clearStartFrom() { startFrom = null }
+    fun clearStartFrom() {
+        if (startFrom == null) return
+        startFrom = null
+        // (straight away, not at the next fix: a phone indoors can be a while without one)
+        realFix?.let { onPosition(it, true) }; realFix = null
+    }
 
     fun hereGo(asStop: Boolean) {
         val h = here ?: return
