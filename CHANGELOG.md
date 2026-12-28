@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1494 — 28 Dec 2026
+
 ### New
 - Schedule routes: when you plan a route from another address, the button now lets you pick a day and time, and you're reminded when it's time to leave, even with the app closed. Schedule as many as you like, or save one without a time. A Demo route button plays it through first
 
