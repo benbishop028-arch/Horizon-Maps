@@ -26,3 +26,14 @@ PARTNER_SEND = "off"
 # Where trip links point (live trip sharing): this server's own address on hrznmaps.com. Added once in the Cloudflare dashboard, not here:
 # Workers > horizon-maps-keys > Settings > Domains & Routes > Add > Custom domain.
 TRIP_SITE = "https://trip.hrznmaps.com"
+# HERE live traffic for Plus (here.js). It also needs the secret HERE_KEY. Changing these in the Cloudflare dashboard works at once, but copy
+# the change here too, or the next deploy puts these values back.
+HERE_TRAFFIC = "off"
+# The most map squares from HERE in a calendar month (UTC), everyone together. Then the traffic stops until the next month. (30,000 are free.)
+HERE_MONTH_CAP = "500000"
+# The most squares for one subscriber in a day (UTC). One look at the map is about 3 to 5.
+HERE_DAY_LIMIT = "750"
+# HERE's traffic along a route as a list, for arrival times later. The app doesn't use it yet, and it costs far more: leave it off.
+HERE_ROUTES = "off"
+HERE_ROUTES_MONTH_CAP = "4500"
+HERE_ROUTES_DAY_LIMIT = "60"

@@ -24,6 +24,48 @@ The keys never leave the server. The app only ever holds tokens that stop workin
 `GET /weather?lat=..&lon=..` (`weather.js`): the forecast for the Google Play version, from MET Norway (CC BY 4.0, paid apps included). Everyone in the
 same 0.1 degree square shares an answer for half an hour. Nothing about who asked is kept.
 
+## HERE live traffic (Plus)
+
+`GET /here/tile/<z>/<x>/<y>` (`here.js`): one square of the map with the traffic on its roads, from HERE's Traffic Vector Tile API v2. For Plus
+subscribers on Google Play only, on phones and Android Auto: **never on a head unit fitted in a car** (HERE's Platform Terms, 3.c.i). The server
+can't tell what it is talking to, so that check is the app's job. **It is off until it is set up.**
+
+`POST /here/flow` is HERE's Traffic API v7: the roads round the car or along a route as a list, with their normal speeds too. It costs about 25 times as
+much for each request, the app doesn't use it, and it has a switch and limits of its own (`HERE_ROUTES...`). It is kept for arrival times later.
+
+**Setting it up:** in the Cloudflare dashboard, Workers > `horizon-maps-keys` > Settings > Variables and secrets:
+1. Add, type **Secret**, name `HERE_KEY`, value: the API key of the HERE app "horizon-traffic". Never put it in a file here.
+2. Set `HERE_TRAFFIC` to `on` (and in `wrangler.toml`, or the next deploy switches it off again).
+3. Open `/health`: `here` should say `on, 0% of the monthly cap used`. (That page never asks HERE anything, so it uses nothing up. A wrong key
+   only shows when the app asks for traffic.)
+
+**The settings** (in the same place, and in `wrangler.toml`; a change works at once):
+- `HERE_TRAFFIC`: `on` or `off`. Off stops the traffic on the map straight away.
+- `HERE_MONTH_CAP`: the most squares in a calendar month (UTC), everyone together. Then traffic stops until the 1st.
+- `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). One look at the map is about 3 to 5.
+- `HERE_ROUTES`, `HERE_ROUTES_MONTH_CAP`, `HERE_ROUTES_DAY_LIMIT`: the same for the route lists. Leave them off.
+- Missing, 0 or mistyped (even `500,000`, with a comma) means no requests at all, never "no limit".
+
+Both counts are kept in D1, so a restart doesn't clear them, and each request is counted before it is sent. If the database doesn't answer,
+nothing is sent. A request HERE fails to answer still counts.
+
+**What may be asked for:** squares from zoom 7 to 12 (6 km across or more in Britain; closer in, the app stretches the last one). For the lists, a circle of 100 m to 10 km, or a route of up to 300 points and 400 km, 10 to 200 m each side. (HERE's own limits are 50 km,
+300 points, 500 km and 5 km.) They are at the top of `here.js`. Only HERE's standard coverage is asked for: "deep coverage" (more small streets) is charged differently.
+
+**Price** (HERE's own table, 28 December 2026, before tax; check here.com/get-started/pricing). Every request is one transaction:
+- squares: 30,000 a month free, then EUR 0.095 ($0.12) per 1,000 up to 5 million. So a cap of 500,000 is at most about EUR 45 a month.
+- route lists: 5,000 a month free, then EUR 2.33 ($2.92) per 1,000 up to 200,000, then EUR 1.87 ($2.33) up to a million.
+
+**HERE's terms, and what must stay true** (Platform Terms of 14 November 2026):
+- One request from a phone is one request to HERE, and its answer goes to that phone only (3.c.xi). Never share or keep answers as the TomTom incidents are.
+- Never use HERE's answers to build, check, compare or improve our own traffic (`server/traffic`) or anyone else's, or in anything with AI (3.c.vi to x), nor
+  send them to Pusula Maps or anyone else (3.c.ix).
+- Credit HERE wherever it is shown (2.a, 8.a), and let people read HERE's End User Terms (3.b).
+- Keep the monthly totals for three years (6.a): the table `here_month` has them.
+
+**What is stored (privacy):** the month's total, and today's count for each subscriber under a code that changes every day and is deleted the next day. The
+place asked about is passed to HERE without anything about the phone, and is never kept or logged.
+
 ## Live trip sharing
 
 `trips.js` (the requests), `trip-page.js` (the web page a link opens) and `trip-text.js` (its words, in the app's languages). The app

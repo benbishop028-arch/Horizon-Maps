@@ -12,10 +12,11 @@
 // GET  /partner                    whether reports are swapped with another app yet: { get, send } (for the app's first-time setup).
 // GET  /partner/reports            our own drivers' reports for another app's server, with its key (off until set up; see partners.js).
 // /trips, /t/<id>                 live trip sharing: see trips.js.
+// GET  /here/tile/<z>/<x>/<y>     HERE live traffic for Plus subscribers (off until switched on): see here.js. (POST /here/flow: the same as a list.)
 // GET  /weather?lat=..&lon=..      the weather, for the Google Play version: see weather.js.
 // Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
 //
-// Secrets (set with `wrangler secret put NAME`): TOMTOM_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT, and (only while old Mapbox
+// Secrets (set with `wrangler secret put NAME`): TOMTOM_KEY, HERE_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT, and (only while old Mapbox
 // versions of the app are still in use) MAPBOX_USER, MAPBOX_SECRET.
 // The keys never leave this server: the app only ever sees hour-long tokens.
 
@@ -23,6 +24,7 @@ import * as R from "./reports.js";
 import * as P from "./partners.js";
 import { trips, cleanTrips } from "./trips.js";
 import { weather } from "./weather.js";
+import { hereTile, hereFlow, cleanHere, hereHealth } from "./here.js";
 
 const PACKAGE = "com.headunit.nav.play";
 const PRODUCT = "horizon_plus";
@@ -45,6 +47,11 @@ export default {
       if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) return await reports(req, env, url, ctx);
       if (url.pathname === "/trips" || url.pathname.startsWith("/trips/") || url.pathname.startsWith("/t/"))
         return await trips(req, env, url, () => reportInstall(env, req.headers.get("x-report-session")));
+      if (url.pathname.startsWith("/here/")) {
+        const s = req.headers.get("x-plus-session"), who = await verify(env, s) ? String(s).split(".")[0] : null, code = text => hmac(env, text);
+        if (url.pathname === "/here/flow") return await hereFlow(req, env, who, code);
+        return await hereTile(req, env, url.pathname, who, code);
+      }
       if (url.pathname === "/weather") return await weather(req, url);
       if (url.pathname === "/health") return await health(env);
       if (url.pathname === "/") return new Response("Horizon Maps key server", { status: 200 });
@@ -63,6 +70,7 @@ export default {
     await R.cleanUp(env.DB, now);
     try { await P.forgetPartners(env); } catch (e) { /* tried again next time */ }
     try { await cleanTrips(env.DB, now); } catch (e) { /* never stops the reports' own work */ }
+    try { await cleanHere(env.DB, now); } catch (e) { /* tried again next time */ }
     for (const feed of FEEDS) {
       try { await R.ingest(env.DB, feed.source, await feed.fetch(env, now), now); } catch (e) { /* one feed failing never stops the rest */ }
     }
@@ -120,6 +128,7 @@ async function health(env) {
   if (!env.DB) out.reports = "no database bound (see README.md, Shared road reports)";
   else { try { await R.ensureSchema(env.DB); await env.DB.prepare("SELECT 1").first(); out.reports = "ok"; } catch (e) { out.reports = "the database did not answer"; } }
   if (env.DB) try { out.partners = await P.partnerHealth(env); } catch (e) { out.partners = "the database did not answer"; }
+  try { out.here = await hereHealth(env); out.hereRoutes = await hereHealth(env, "flow"); } catch (e) { out.here = "the database did not answer"; }
   healthCache = { at: Date.now(), body: out };
   return json(out);
 }
