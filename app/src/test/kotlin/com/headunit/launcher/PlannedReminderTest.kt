@@ -25,9 +25,23 @@ class PlannedReminderTest {
 
     @Test fun theNotificationShowsOnceAndOnlyRoundItsTime() {
         val p = trip()
-        assertFalse(PlannedReminder.due(p, leave - 10 * 60_000L, ""))
-        assertTrue(PlannedReminder.due(p, leave - 5 * 60_000L, "")); assertTrue(PlannedReminder.due(p, leave + 60_000L, ""))
-        assertFalse(PlannedReminder.due(p, leave, leave.toString())); assertFalse(PlannedReminder.due(p, leave + PlannedReminder.KEEP_MS, ""))
-        assertFalse(PlannedReminder.due(trip(by = leave + 3_600_000L), leave, "")); assertFalse(PlannedReminder.due(null, leave, ""))
+        assertFalse(PlannedReminder.due(p, leave - 10 * 60_000L, emptySet()))
+        assertTrue(PlannedReminder.due(p, leave - 5 * 60_000L, emptySet())); assertTrue(PlannedReminder.due(p, leave + 60_000L, emptySet()))
+        assertFalse(PlannedReminder.due(p, leave, setOf(p.id))); assertFalse(PlannedReminder.due(p, leave + PlannedReminder.KEEP_MS, emptySet()))
+        assertFalse(PlannedReminder.due(trip(by = leave + 3_600_000L), leave, emptySet()))
+    }
+
+    @Test fun severalTripsAreKeptAndRemindedInTurn() {
+        fun t(id: Long, at: Long, by: Long = 0L) = NavEngine.PlannedTrip(Place("P$id", "", LL(50.0, -1.0)), by, at, id = id)
+        val list = listOf(t(1, leave + 7_200_000L), t(2, leave), t(3, leave - 60_000L, by = leave + 60_000L))
+        val back = PlannedReminder.readAll(PlannedReminder.writeAll(list))
+        assertEquals(listOf(3L, 2L, 1L), back.map { it.id })
+        val now = leave - 3_600_000L
+        assertEquals(2L, PlannedReminder.next(back, now, emptySet())!!.id)
+        assertEquals(1L, PlannedReminder.next(back, now, setOf(2L))!!.id)
+        assertEquals(1L, PlannedReminder.next(back, leave + 1, emptySet())!!.id)
+        assertNull(PlannedReminder.next(back, now, setOf(1L, 2L)))
+        assertTrue(PlannedReminder.readAll("[]").isEmpty()); assertTrue(PlannedReminder.readAll("").isEmpty()); assertTrue(PlannedReminder.readAll("{}").isEmpty())
+        assertEquals(1, PlannedReminder.readAll(PlannedReminder.write(trip())).size)
     }
 }

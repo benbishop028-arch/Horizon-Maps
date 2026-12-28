@@ -5,7 +5,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
-- Schedule a route: when you plan a route from another address, the button now lets you pick a day and time, and you're reminded when it's time to leave, even with the app closed. Or save it without a time. A Demo route button plays it through first
+- Schedule routes: when you plan a route from another address, the button now lets you pick a day and time, and you're reminded when it's time to leave, even with the app closed. Schedule as many as you like, or save one without a time. A Demo route button plays it through first
+
+### Improved
+- Arrive by: pick the day and time by swiping instead of tapping plus and minus, and plan more than one trip at once
 
 ### Fixed
 - The question about sharing your reports on Android Auto: on a small screen the trip card no longer covers part of it

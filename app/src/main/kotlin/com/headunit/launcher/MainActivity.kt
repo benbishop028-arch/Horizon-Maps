@@ -323,7 +323,8 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 var n = 0
                 while (engine.fix == null && n < 20) { kotlinx.coroutines.delay(500); n++ }
-                if (engine.route == null || engine.previewing) engine.startPlanned()
+                val p = engine.plannedTrips.firstOrNull { it.id == i.getLongExtra(PlannedReminder.EXTRA_ID, 0L) }
+                if (p != null && (engine.route == null || engine.previewing)) engine.startPlanned(p)
                 engine.plannedOpening = false
             }
             return

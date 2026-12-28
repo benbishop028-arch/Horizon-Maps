@@ -311,7 +311,7 @@ internal object PreferenceKeys {
     const val PARKPROMPT = "parkprompt"
     const val PLACE_HOME = "place_home"
     const val PLANNED = "planned"
-    /** The scheduled trip (by its time to leave) whose notification has been shown, so it isn't shown twice. */
+    /** The scheduled trips (their numbers) whose notification has been shown, so none is shown twice. */
     const val PLANNED_TOLD = "planned_told"
     const val POLICEALERTS = "policealerts"
     /** Warnings for the traffic service's "Police directing traffic" incidents (on by default; Settings > Alerts > Hazards). */

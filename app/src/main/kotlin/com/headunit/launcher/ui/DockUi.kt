@@ -543,7 +543,7 @@ internal fun DockInside(content: @Composable () -> Unit) {
 @Composable
 private fun SavedTripSlot(engine: NavEngine, modifier: Modifier) {
     // (a trip planned for later too: it was only in the recent places, which start folded)
-    if (!engine.cruising && engine.planned != null) Box(modifier) { DockInside { PlannedCard(engine) } }
+    if (!engine.cruising && engine.plannedTrips.isNotEmpty()) Box(modifier) { DockInside { PlannedCard(engine) } }
     if (engine.cruising || engine.prefs.s(PreferenceKeys.SAVED_TRIP, "").isBlank() || com.headunit.launcher.SavedTrip.get(engine.prefs) == null) return
     Box(modifier) { DockInside { SavedTripCard(engine) } }
 }

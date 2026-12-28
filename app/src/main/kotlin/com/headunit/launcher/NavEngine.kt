@@ -323,20 +323,24 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Roads you asked to avoid on this trip (as boxes). */
     private val sessionAvoid = ArrayList<Pair<LL, LL>>()
 
-    /** A trip planned with "arrive by": where, when to be there, and when to leave (kept until it starts or is cancelled). */
-    class PlannedTrip(val dest: Place, val arriveBy: Long, val leaveBy: Long,
+    /** A trip planned with "arrive by" or "Schedule route": where, when to be there, and when to leave (kept until it starts or is cancelled). */
+    class PlannedTrip(val dest: Place, /** 0: only a time to leave. */ val arriveBy: Long, val leaveBy: Long,
                       /** The stops and the road picked, and the name of the place it was planned from ("": where you are). */
-                      val stops: List<Place> = emptyList(), val road: String = "", val from: String = "") {
+                      val stops: List<Place> = emptyList(), val road: String = "", val from: String = "",
+                      /** Which one it is, for its reminder and its card. */
+                      val id: Long = leaveBy) {
         /** Planned with "Schedule route": only a time to leave. */
         val scheduled: Boolean get() = arriveBy <= 0L
         /** When it's too late to be any use, and goes. */
         val until: Long get() = if (scheduled) leaveBy + PlannedReminder.KEEP_MS else arriveBy
     }
-    /** It's time to leave on the planned trip: the question on the phone's screen. */
-    var plannedAsk by mutableStateOf(false)
+    /** Every planned trip, the next one to leave first. */
+    var plannedTrips by mutableStateOf<List<PlannedTrip>>(emptyList())
+        private set
+    /** The scheduled trips whose time to leave has come: the question on the phone's screen, one at a time. */
+    var plannedDue by mutableStateOf<List<Long>>(emptyList())
     /** Its notification has just been tapped, and its route opens as soon as there is a position: no second reminder meanwhile. */
     var plannedOpening = false
-    var planned by mutableStateOf<PlannedTrip?>(null)
     private var plannedJob: Job? = null
     /** A good place to fill up on a long trip (cheapest around the middle of the route, or the quickest detour). */
     var fuelSuggestion by mutableStateOf<Nearby?>(null)
@@ -806,11 +810,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (following && !previewing && !stoppedOverview && chain == null) map.setTilt(if (tilt3d) 55.0 else 0.0)
         }
         try {
-            planned = PlannedReminder.read(prefs.s(PreferenceKeys.PLANNED, "{}"))?.takeIf { it.until > System.currentTimeMillis() }
+            plannedTrips = PlannedReminder.readAll(prefs.s(PreferenceKeys.PLANNED, "")).filter { it.until > System.currentTimeMillis() }
             // (a phone that has been restarted has forgotten its reminder)
-            planned?.let { PlannedReminder.arm(ctx, it) }
+            PlannedReminder.arm(ctx, prefs, plannedTrips)
         } catch (e: Exception) { }
-        if (planned != null) watchPlanned()
+        if (plannedTrips.isNotEmpty()) watchPlanned()
         // the world's speed cameras: read straight away, downloaded once and refreshed every two weeks (tried again while there's no signal)
         scope.launch {
             withContext(Dispatchers.IO) { SpeedCams.load(ctx) }
@@ -9337,13 +9341,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val from = fix?.pos ?: map.center() ?: return
         val r = route
         val viaPts = routeVia()
+        val viaNow = via; val road = route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty()
         scope.launch {
             val leave = withContext(Dispatchers.IO) {
                 try { if (hasKey && online()) TomTomRest.departureFor(apiKey, from, d.pos, viaPts, arriveMs)?.let { atMyPace(it, arriveMs, from, d.pos, r) } else null } catch (e: Exception) { null }
             } ?: (arriveMs - ((r?.time ?: 1800.0) * 1000).toLong() - 5 * 60_000L)
-            val p = PlannedTrip(d, arriveMs, leave)
-            planned = p
-            savePlanned()
+            syncPlanned()
+            putPlanned(plannedTrips + PlannedTrip(d, arriveMs, leave, viaNow, road, id = System.currentTimeMillis()))
             // back to the map, where the planned card shows the leave time
             if (previewing) endRoute()
             val f = Clock.format()
@@ -9355,10 +9359,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** "Schedule route", for a trip planned from somewhere else (or for later): kept with its stops and road until [leaveMs]. */
     fun schedulePlanned(leaveMs: Long) {
         val d = dest ?: return
-        val p = PlannedTrip(d, 0L, leaveMs, via, route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty(), startFrom?.name.orEmpty())
-        planned = p
-        savePlanned()
-        PlannedReminder.arm(ctx, p)
+        syncPlanned()
+        putPlanned(plannedTrips + PlannedTrip(d, 0L, leaveMs, via, route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty(), startFrom?.name.orEmpty(), System.currentTimeMillis()))
         if (previewing) endRoute()
         clearStartFrom()
         toast(L.t("Planned for {0}. I'll remind you.", PlannedReminder.time(leaveMs)), 4000)
@@ -9372,56 +9374,70 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         clearStartFrom()
     }
 
-    fun cancelPlanned() { planned = null; plannedAsk = false; savePlanned(); plannedJob?.cancel(); try { PlannedReminder.cancel(ctx) } catch (e: Exception) { } }
+    fun cancelPlanned(p: PlannedTrip) {
+        syncPlanned()
+        putPlanned(plannedTrips.filter { it.id != p.id })
+        PlannedReminder.hide(ctx, p.id)
+    }
 
-    /** Starts the planned trip now: its route choice, from where you are, with its stops and the way picked. */
-    fun startPlanned() {
-        val p = planned ?: return
-        cancelPlanned()
+    /** The trips as last kept: the other screen (phone or car) may have added or cancelled one. */
+    private fun syncPlanned() {
+        val raw = prefs.s(PreferenceKeys.PLANNED, "")
+        if (raw == plannedRaw) return
+        plannedRaw = raw; plannedTrips = PlannedReminder.readAll(raw)
+        plannedDue = plannedDue.filter { d -> plannedTrips.any { it.id == d } }
+    }
+
+    /** The planned trips changed: kept, the next one's reminder set, and any question about one that's gone taken away. */
+    private fun putPlanned(list: List<PlannedTrip>) {
+        plannedTrips = list.sortedBy { it.leaveBy }
+        plannedDue = plannedDue.filter { d -> list.any { it.id == d } }
+        plannedRaw = PlannedReminder.writeAll(plannedTrips)
+        prefs.put(PreferenceKeys.PLANNED, plannedRaw)
+        PlannedReminder.arm(ctx, prefs, plannedTrips)
+    }
+    private var plannedRaw = prefs.s(PreferenceKeys.PLANNED, "")
+
+    /** Starts a planned trip now: its route choice, from where you are, with its stops and the way picked. */
+    fun startPlanned(p: PlannedTrip) {
+        cancelPlanned(p)
         clearStartFrom()
         if (p.stops.isEmpty() && p.road.isBlank()) startRoute(p.dest)
         else { via = p.stops; startRoute(p.dest, keepVia = true, preferVia = p.road) }
     }
 
-    private fun savePlanned() {
-        val p = planned
-        prefs.put(PreferenceKeys.PLANNED, if (p == null) "{}" else PlannedReminder.write(p))
-    }
-
-    /** Checks the planned trip twice a minute: refreshes the leave time with live traffic half an hour before, and gives the reminders. */
+    /** Checks the planned trips twice a minute: refreshes "arrive by" leave times with live traffic half an hour before, and gives the reminders. */
     private fun watchPlanned() {
-        plannedJob?.cancel()
+        if (plannedJob?.isActive == true) return
         plannedJob = scope.launch {
-            var warned0 = false; var refreshed = false
-            // (planned for a few minutes from now: "leave in 10 minutes" would be wrong)
-            var warned10 = planned?.let { it.leaveBy - System.currentTimeMillis() < 9 * 60_000L } == true
+            val warned0 = HashSet<Long>(); val refreshed = HashSet<Long>(); val warned10 = HashSet<Long>(); val seen = HashSet<Long>()
             while (true) {
-                val p = planned ?: break
+                // (one added, cancelled or started on the other screen)
+                syncPlanned()
                 val now = System.currentTimeMillis()
-                // (cancelled or started on the other screen)
-                if (prefs.s(PreferenceKeys.PLANNED, "{}").length < 5) { planned = null; plannedAsk = false; break }
-                if (now > p.until) { cancelPlanned(); break }
-                if (!p.scheduled && !refreshed && now > p.leaveBy - 35 * 60_000L && hasKey && online()) {
-                    refreshed = true
-                    val from = fix?.pos
-                    if (from != null) {
-                        val l = withContext(Dispatchers.IO) { try { TomTomRest.departureFor(apiKey, from, p.dest.pos, emptyList(), p.arriveBy)?.let { atMyPace(it, p.arriveBy, from, p.dest.pos, null) } } catch (e: Exception) { null } }
-                        if (l != null && planned === p) { planned = PlannedTrip(p.dest, p.arriveBy, l); savePlanned() }
-                    }
+                if (plannedTrips.any { now > it.until }) putPlanned(plannedTrips.filter { now <= it.until })
+                if (plannedTrips.isEmpty()) break
+                for (p in plannedTrips) if (!p.scheduled && p.id !in refreshed && now > p.leaveBy - 35 * 60_000L && hasKey && online()) {
+                    refreshed += p.id
+                    val from = fix?.pos ?: continue
+                    val l = withContext(Dispatchers.IO) { try { TomTomRest.departureFor(apiKey, from, p.dest.pos, p.stops.map { it.pos }, p.arriveBy)?.let { atMyPace(it, p.arriveBy, from, p.dest.pos, null) } } catch (e: Exception) { null } }
+                    if (l != null && plannedTrips.any { it.id == p.id })
+                        putPlanned(plannedTrips.map { if (it.id == p.id) PlannedTrip(p.dest, p.arriveBy, l, p.stops, p.road, p.from, p.id) else it })
                 }
-                val cur = planned ?: break
                 val busyDriving = route != null && !previewing || plannedOpening
-                if (!busyDriving && !warned10 && now >= cur.leaveBy - 10 * 60_000L && now < cur.leaveBy) {
-                    warned10 = true
-                    raiseAlert("plan", L.t("Leave in 10 minutes for {0}", cur.dest.name), 7000)
-                    speak(L.t("Leave in about 10 minutes for {0}", cur.dest.name), true)
-                }
-                if (!busyDriving && !warned0 && now >= cur.leaveBy) {
-                    warned0 = true
-                    chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
-                    raiseAlert("plan", L.t("Time to leave for {0}", cur.dest.name), 8000)
-                    speak(L.t("It's time to leave for {0}", cur.dest.name), true)
-                    if (cur.scheduled && !isCar) { plannedAsk = true; if (!appVisible) PlannedReminder.show(ctx, cur) }
+                for (cur in plannedTrips) {
+                    // (planned for a few minutes from now: "leave in 10 minutes" would be wrong)
+                    if (seen.add(cur.id) && cur.leaveBy - now < 9 * 60_000L) warned10 += cur.id
+                    if (!busyDriving && now >= cur.leaveBy - 10 * 60_000L && now < cur.leaveBy && warned10.add(cur.id)) {
+                        raiseAlert("plan", L.t("Leave in 10 minutes for {0}", cur.dest.name), 7000)
+                        speak(L.t("Leave in about 10 minutes for {0}", cur.dest.name), true)
+                    }
+                    if (!busyDriving && now >= cur.leaveBy && warned0.add(cur.id)) {
+                        chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+                        raiseAlert("plan", L.t("Time to leave for {0}", cur.dest.name), 8000)
+                        speak(L.t("It's time to leave for {0}", cur.dest.name), true)
+                        if (cur.scheduled && !isCar) { plannedDue = plannedDue + cur.id; if (!appVisible) PlannedReminder.show(ctx, cur) }
+                    }
                 }
                 delay(30_000)
             }

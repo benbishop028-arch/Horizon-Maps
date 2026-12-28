@@ -200,7 +200,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     // (also while a walking route is looked for after Walk was tapped, so the drive doesn't start meanwhile)
     // (and with Walk or Cycle chosen: those start only when Start is tapped)
     // (nor from another start than where you are: that is planning, not leaving)
-    val hold = arriveBy || picking || engine.startFrom != null || engine.voiceHold || engine.flyingOver || engine.walkFinding || engine.tripMode != "drive" || engine.planned?.dest?.let { p -> engine.dest?.let { d -> Geo.dist(p.pos, d.pos) < 50.0 } } == true
+    val hold = arriveBy || picking || engine.startFrom != null || engine.voiceHold || engine.flyingOver || engine.walkFinding || engine.tripMode != "drive" || engine.dest?.let { d -> engine.plannedTrips.any { Geo.dist(it.dest.pos, d.pos) < 50.0 } } == true
     val autoStart = engine.prefs.b(PreferenceKeys.AUTO_START_ROUTE, true)
     val countdownMs = engine.prefs.i(PreferenceKeys.AUTO_START_SECONDS, 10).coerceIn(3, 30) * 1000
     LaunchedEffect(engine.active, engine.routes, hold, autoStart, countdownMs, engine.tripMode, browsing) {
@@ -209,11 +209,11 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         progress.animateTo(1f, tween(countdownMs, easing = LinearEasing))
         if (!engine.stopMode && engine.tripMode == "drive") engine.beginNavigation()
     }
-    if (arriveBy) ArriveByDialog(engine) { arriveBy = false }
+    if (arriveBy) WhenDialog(engine, arrive = true) { arriveBy = false }
     // planned from somewhere else: there's nothing to start here, so the button schedules or saves it
     val elsewhere = engine.startFrom != null
     var scheduling by remember { mutableStateOf(false) }
-    if (scheduling) ScheduleDialog(engine) { scheduling = false }
+    if (scheduling) WhenDialog(engine, arrive = false) { scheduling = false }
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     // a phone held sideways: too short for the panel across the bottom (it covered nearly all the map, GitHub), so it becomes a
     // column down the left with the route fitted beside it. (Head units are wider than 1000, so they keep the usual layout.)

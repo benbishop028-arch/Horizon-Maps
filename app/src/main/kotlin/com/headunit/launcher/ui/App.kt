@@ -405,8 +405,10 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered)
                 }
                 // (someone already sharing their reports: with Pusula Maps too? Once, over the map, parked, and only when that swap is running)
-                if (setupDone && !settings && !carOn) PartnerAsk(engine, busy = engine.askShare || whatsNewVisible || donateVisible || playInviteVisible)
-                if (setupDone && !carOn) PlannedAsk(engine)
+                // (in the map screen's own colours: these two are asked from outside it)
+                val askLook = LocalVw.current.let { b -> remember(b) { navVw(b) } }
+                if (setupDone && !settings && !carOn) androidx.compose.runtime.CompositionLocalProvider(LocalVw provides askLook) { PartnerAsk(engine, busy = engine.askShare || whatsNewVisible || donateVisible || playInviteVisible) }
+                if (setupDone && !carOn) androidx.compose.runtime.CompositionLocalProvider(LocalVw provides askLook) { PlannedAsk(engine) }
                 if (!setupDone) {
                     SetupScreen(prefs, engine) { settings = false }
                 } else if (!settings && carOn && !phoneMap) {
