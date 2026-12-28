@@ -981,7 +981,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun showAlert(a: AlertInfo) {
         alert = a
         val t = ++alertToken
-        scope.launch { delay(a.ms); if (t == alertToken) { alert = null; nextAlert() } }
+        val stayCam = (a.kind == "camera" && cameraDist != null || a.kind == "mycam" && myDist != null) && prefs.b(PreferenceKeys.CAM_POPUP_STAY, false)
+        scope.launch { delay(if (stayCam) 5 * 60_000L else a.ms); if (t == alertToken) { alert = null; nextAlert() } }
     }
     /** Takes the pop-up on screen away (a bend you're through), and shows the next one waiting, if any. */
     private fun clearAlert(prefix: String) {
@@ -5009,7 +5010,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** The app's own speed cameras: fetched round you, drawn, and warned about as you come up to one. */
     private fun checkCameras(p: Fix, now: Long) {
-        if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
+        if (!camerasOn()) { cameraDist = null; if (prefs.b(PreferenceKeys.CAM_POPUP_STAY, false)) clearAlert("camera"); if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
         val cp = camPos
         if (now - camAt > 120000 && (cp == null || Geo.dist(cp, p.pos) > 2500)) {
             camAt = now; camPos = p.pos
@@ -5068,6 +5069,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (best != null && bestOff < 0.0) bestD = max(0.0, bestD - p.speed * (fixLate + 0.5))
         camOnRoute = bestOff
         cameraDist = if (best != null) bestD.toInt() else null
+        if (best == null && prefs.b(PreferenceKeys.CAM_POPUP_STAY, false)) clearAlert("camera")
         val red = best != null && Overpass.isRedLight(best)
         if (cameraRed != red) cameraRed = red
         if (best != null) {
@@ -6886,7 +6888,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (last == null || Geo.dist(last, p.pos) >= 25.0) zoneTrail += p.pos
             if (zoneTrail.size >= 1200) endZone(null)
         }
-        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) myDist = null; return }
+        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) { myDist = null; if (prefs.b(PreferenceKeys.CAM_POPUP_STAY, false)) clearAlert("mycam") }; return }
         val reach = CamWarn.at(prefs.s(PreferenceKeys.CAM_WARN, "normal"), p.speed)
         val r = route
         val a: MyCams.Ahead?
@@ -6900,7 +6902,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         } else a = if (p.speed > 3.0) MyCams.ahead(MyCams.list, p.pos, p.heading, reach) else if (myDist != null) return else null
         // (one of the app's own cameras at the same place says it already)
         val cam = cameraDist
-        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) myDist = null; return }
+        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) { myDist = null; if (prefs.b(PreferenceKeys.CAM_POPUP_STAY, false)) clearAlert("mycam") }; return }
         if (myIsZone != a.item.zone) myIsZone = a.item.zone
         myDist = a.dist.toInt()
         if (p.speed < 2.0) return

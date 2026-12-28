@@ -122,6 +122,8 @@ internal object PreferenceKeys {
     const val CAM_HOW = "camhow"
     /** The camera banner on screen as you come up to one (#436). */
     const val CAM_POPUP = "campopup"
+    /** Keep the camera pop-up banner on screen until you pass the camera, instead of hiding it after a few seconds. */
+    const val CAM_POPUP_STAY = "campopupstay"
     /** How far before a camera you are warned: "normal" (500 m) or "far" (1 km), see [CamWarn]. */
     const val CAM_WARN = "camwarn"
     /** Upright screen: the trip sheet is slim; these keep a part of it showing all the time (all off to start with). */

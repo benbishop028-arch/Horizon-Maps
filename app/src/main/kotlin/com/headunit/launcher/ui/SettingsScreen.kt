@@ -1041,6 +1041,7 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SChoice(L.t("Camera warning distance"), if (engine.imperial) listOf("normal" to "0.3 mi", "far" to "0.6 mi") else listOf("normal" to "500 m", "far" to "1 km"),
             prefs.s(PreferenceKeys.CAM_WARN, "normal"), L.t("How far before a speed camera you're warned. A bit sooner at high speed"), def = "normal") { prefs.put(PreferenceKeys.CAM_WARN, it) }
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SToggle(prefs, L.t("Camera pop-up"), PreferenceKeys.CAM_POPUP, true, L.t("The banner on screen as you come up to one. The camera badge on the map shows either way"))
+        if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true) && prefs.b(PreferenceKeys.CAM_POPUP, true)) SToggle(prefs, L.t("Keep pop-up until past"), PreferenceKeys.CAM_POPUP_STAY, false, L.t("Keeps the camera banner on screen until you pass it, instead of hiding it after a few seconds"))
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SToggle(prefs, L.t("Off where they're banned"), "cambanobey", true, L.t("France, Germany and Switzerland don't allow camera warnings, so they switch off there by themselves"))
         SToggle(prefs, L.t("Average speed checks"), "avgzones", true, L.t("Shows your average against the limit"), sign = "avg")
     }

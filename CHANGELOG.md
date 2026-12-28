@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Keep camera pop-up until past: optional toggle under Settings › Alerts › Cameras (shown when Camera pop-up is on) to keep the speed camera banner on screen until you pass the camera, instead of hiding it after a few seconds
+
 ## 1.0.1512 — 28 Dec 2026
 
 ### Fixed
