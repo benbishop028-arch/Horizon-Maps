@@ -157,3 +157,45 @@ Built on the server (`server/partners.js`) and in the app, both switched off; th
   written yes from Pusula Maps' developer to the ground rules (own drivers only, nothing about who, deleted when they run out).
 - On the day: add the "What's new" line about it.
 - Agreed on both sides (28 December 2026): share the reports, and a tap on one says which app it came from. Horizon's part of that is done.
+
+### Ground rules both developers agree in writing
+
+- Only reports made by our own drivers are sent, never ones received from the other.
+- Nothing that identifies a driver is sent, and neither of us tries to work it out.
+- Reports are deleted when they run out, and are not passed on or sold.
+- Each app follows the law on police and camera warnings in the countries it is used in.
+- Each app has a privacy policy that says this.
+- Either of us can stop at any time.
+
+### Draft wording, for the day sending is switched on (not published)
+
+#### Privacy policy
+
+Add this after the "Reports from other drivers" paragraph:
+
+> - **Sharing reports with Pusula Maps:** Horizon swaps road reports with Pusula Maps, another navigation app run by a different developer. This only happens to your reports if you say yes to it: it is a separate choice from sharing with Horizon drivers, and it is off until you do. For each report you agreed to share, Pusula Maps' server gets the type of report, its position, which way you were going if that is known, when it was made, when it runs out, how many drivers said it is still there or gone, and a number for that one report. It does not get your random ID, your name, your email, your internet address, your route or your speed. Pusula Maps shows these reports to its own drivers and must delete them when they run out. You can turn this off at any time in Settings > Alerts > Reports from other drivers; reports you make after that are not sent. Reports from Pusula Maps' drivers may also show on your map. The app never contacts Pusula Maps itself: the two servers talk to each other. [Link to Pusula Maps' own privacy policy.]
+
+In "The short version", after "it keeps those reports until they run out", add:
+
+> , and it passes them to Pusula Maps only if you say yes to that as well.
+
+Change "Last updated" to the day you publish it.
+
+#### Google Play Data safety form
+
+- Location > Precise location: "Collected" as now. Change "Shared" to **Yes**. Purpose: App functionality. Users can choose: Yes (optional).
+- App activity > Other user-generated content (the report type), if it is listed there now: same change, "Shared" to **Yes**, App functionality, optional.
+- Nothing else changes: no name, email, device ID or usage data is passed on.
+
+Google does have an exception where data a user clearly agreed to pass on need not be called "shared". Saying Yes is the safer answer, and it matches the policy above.
+
+## To pick up later (noted 28 December 2026)
+
+- **#764:** post there when Play open testing is ready to join, as promised. The issue is closed, so it is easy to forget.
+- **When open testing starts:** reword the GitHub app's Play invite (`ui/PlayInvite.kt`) and its translations; put the new store
+  pictures up once that version is on Play; check TomTom's terms allow the API key box in the Play version.
+- **Reddit:** check the latest comments have had a reply (avoiding motorways, US wording, voice commands).
+- **Waiting on others:** #751 (Android Auto), #752 (battery use), and the rest of a freeze report sent on Reddit.
+- **Small jobs:** Ireland's welcome message names each county, and could name just the country; decide whether to delete the old
+  `shots` folder on storage (look inside first).
+- **Parked:** the Met Office rain forecast test for the UK.
