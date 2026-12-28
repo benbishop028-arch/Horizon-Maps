@@ -46,6 +46,13 @@ class TileRoadsTest {
         assertEquals(180.0 / 16384, n[0].lon, 1e-9); assertEquals(0.0, n[0].lat, 1e-9); assertEquals(360.0 / 16384, n[1].lon, 1e-9)
     }
 
+    @Test fun readsTheMotorwayJunctions() {
+        val at = intArrayOf(9, z(2048), z(4096))
+        val n = TileRoads.readJunctions(layer("transportation_name", listOf("subclass", "name", "ref"), listOf("junction", "Rzeszów Wschód", "", "footway"),
+            listOf(Triple(1, intArrayOf(0, 0, 1, 1), at), Triple(1, intArrayOf(0, 3, 1, 1), at), Triple(1, intArrayOf(0, 0), at))), 8192, 8192, 14)
+        assertEquals(1, n.size); assertEquals("Rzeszów Wschód", n[0].name); assertEquals("", n[0].ref); assertEquals(180.0 / 16384, n[0].lon, 1e-9)
+    }
+
     @Test fun aHotSpellIsForgottenAfterTwoWeeks() {
         assertTrue(DeviceClass.stillHot(100, 110)); assertFalse(DeviceClass.stillHot(100, 115)); assertFalse(DeviceClass.stillHot(-1, 5))
     }

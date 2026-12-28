@@ -16,6 +16,8 @@ class TurnInfo(
     val sign: String = "",
     /** The junction number at a motorway exit ("9"), when the route data has it. */
     val exitNo: String = "",
+    /** The junction's name (Rzeszów Wschód) at an exit with no number, when the map has it. */
+    val exitName: String = "",
     /** At a roundabout: heading in, the exit you take and the other exits (degrees), for the roundabout diagram. */
     val rbIn: Double = -1.0, val rbOut: Double = -1.0, val rbExits: List<Double> = emptyList(),
     /** How far the turn after this one comes after it (for "then" on the card). */

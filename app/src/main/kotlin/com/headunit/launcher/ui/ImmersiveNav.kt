@@ -2301,15 +2301,17 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
     }
 }
 
-/** What the badge beside the distance says: "Exit 44", or just "Exit" when it has no number; blank when it's no exit. */
-private fun exitLabel(t: com.headunit.launcher.TurnInfo, ukSign: Boolean): String =
-    if (t.exitNo.isNotBlank()) L.t("Exit {0}", t.exitNo) else if (ukSign && Geo.isExit(t.maneuver)) L.t("Exit") else ""
+/** What the badge beside the distance says: "Exit 44", or "Exit Rzeszów Wschód" where junctions have names
+ *  (unless it goes on a line of its own: [below]), or just "Exit"; blank when it's no exit. */
+private fun exitLabel(t: com.headunit.launcher.TurnInfo, ukSign: Boolean, below: Boolean = false): String =
+    if (t.exitNo.isNotBlank()) L.t("Exit {0}", t.exitNo) else if (ukSign && Geo.isExit(t.maneuver)) L.t("Exit") + (if (t.exitName.isNotBlank() && !below) " " + t.exitName else "") else ""
 
 @Composable
-private fun ExitBadge(t: com.headunit.launcher.TurnInfo, ukSign: Boolean, modifier: Modifier = Modifier) {
-    val label = exitLabel(t, ukSign).ifBlank { return }
+private fun ExitBadge(t: com.headunit.launcher.TurnInfo, ukSign: Boolean, modifier: Modifier = Modifier, below: Boolean = false, tooLong: () -> Unit = {}) {
+    val label = exitLabel(t, ukSign, below).ifBlank { return }
     val shape = RoundedCornerShape(5.dp)
     Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
+        onTextLayout = { if (it.hasVisualOverflow && !below && t.exitName.isNotBlank()) tooLong() },
         modifier = modifier.clip(shape).background(Color(0xFF202124)).border(1.dp, Color.White.copy(alpha = 0.9f), shape).padding(horizontal = 7.dp, vertical = 3.dp))
 }
 
@@ -2353,6 +2355,9 @@ internal fun ImmTurnCard(
     // (worked out once per sign, not on every distance update)
     val signPlaces = remember(t.sign, t.street, ukSign) { if (ukSign) junctionSignPlaces(t.sign, t.street) else "" }
     var placesBelow by remember(signPlaces) { mutableStateOf(false) }
+    // (a junction's name too long for the badge: on its own line, above the places on the sign)
+    var exitBelow by remember(t.exitName) { mutableStateOf(t.exitName.length > 18) }
+    val exitLine = if (exitBelow && ukSign && t.exitNo.isBlank() && Geo.isExit(t.maneuver)) t.exitName else ""
     val rowBg = TealDeep
     val thenIcon = t.thenManeuver != null && engine.prefs.s(PreferenceKeys.THEN_STYLE, "row") == "icon"
     // (Horizon: the mini card under it grows with it, so the two stay together)
@@ -2411,12 +2416,12 @@ internal fun ImmTurnCard(
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RollText(Geo.fmtNear(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold)
-                    ExitBadge(t, ukSign, Modifier.padding(start = 10.dp))
+                    ExitBadge(t, ukSign, Modifier.padding(start = 10.dp), exitBelow) { exitBelow = true }
                     // (with the places underneath, the road's number says enough: its name was cut short beside the exit)
                     val no = if (signPlaces.isNotEmpty() && engine.ukRoadBadges) roadRefRx.find(t.street)?.value else null
                     RoadLine(no ?: if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 10.dp), ref = if (t.landmark.isBlank()) t.ref else "")
                 }
-                if (signPlaces.isNotEmpty()) Text(signPlaces, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (signPlaces.isNotEmpty() || exitLine.isNotEmpty()) Text(listOf(exitLine, signPlaces).filter { it.isNotEmpty() }.joinToString(" · "), color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
         // anything under the writing (the Then line, lanes, lane advice, hazards): if not, the room above and below is balanced
@@ -2437,12 +2442,12 @@ internal fun ImmTurnCard(
                 // at traffic lights or a stop sign: that in big ("At the lights"), and the distance moves down beside the road name
                 val lmk = t.landmark.isNotBlank()
                 val chipsRow: @Composable () -> Unit = {
-                    if (t.tag.isNotBlank() && t.tag != exitLabel(t, ukSign)) Text(t.tag, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    if (t.tag.isNotBlank() && t.tag != exitLabel(t, ukSign, exitBelow)) Text(t.tag, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 2.dp))
                     if (!ukSign && t.sign.isNotBlank() && t.sign != t.street) Text(t.sign, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 130.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E8E55)).padding(horizontal = 7.dp, vertical = 2.dp))
                     // Keep the exit number visually separate from the green/yellow A-road number badge.
-                    ExitBadge(t, ukSign)
+                    ExitBadge(t, ukSign, below = exitBelow) { exitBelow = true }
                 }
                 if (lmk) Text(t.landmark, color = Color.White, fontSize = if (compact) 24.sp else 31.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // the distance and the exit (roundabout exit, motorway junction, sign) on the top line; the road number and street underneath (#511)
@@ -2460,6 +2465,7 @@ internal fun ImmTurnCard(
                     else RollText(distText, Color.White, if (compact) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
                     chipsRow()
                 }
+                if (exitLine.isNotEmpty()) Text(exitLine, color = Color.White, fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.heightIn(min = if (compact) 20.dp else 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (lmk) chipsRow()
                     RoadLine(if (lmk) Geo.fmtNear(t.dist, engine.imperial) + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, if (compact) 16.sp else 19.sp, ref = if (!lmk) t.ref else "")

@@ -8614,11 +8614,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // going round a roundabout: the roundabout symbol stays until you leave it, instead of jumping to the next turn as soon as
             // you drive in (GitHub #512). The distance and road are still those of the next turn.
             val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && cur.off - it.off < 250.0 }
+            val jn = if (cur.exitNo.isBlank() && Geo.isExit(cur.maneuver) && inRb == null) junctionAt(r, cur.off, d) else null
             val newTurn = TurnInfo(
                 d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) nxt?.maneuver else null,
                 if (thenOn && nxt != null) L.t("Then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + (if (nxt.street.isNotBlank()) L.t(" onto {0}", nxt.street) else "")) else "",
                 laneSec, Geo.stepTag(inRb ?: cur), if (thruSec != null) Geo.laneAdvice(thruSec, "STRAIGHT") else laneAdv, (inRb ?: cur).roundExit, cur.sign,
-                exitNo = cur.exitNo, rbIn = (inRb ?: cur).rbIn, rbOut = (inRb ?: cur).rbOut, rbExits = (inRb ?: cur).rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
+                exitNo = cur.exitNo.ifBlank { jn?.ref.orEmpty() }, exitName = jn?.name.orEmpty(), rbIn = (inRb ?: cur).rbIn, rbOut = (inRb ?: cur).rbOut, rbExits = (inRb ?: cur).rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
                 sides = cur.sides,
                 thenStreet = if (thenOn) nxt?.street.orEmpty() else "",
                 ref = cur.ref, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
@@ -8628,7 +8629,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             )
             // only publish a new turn card when something a driver can see changed (about 3 m of distance), so the screen is not redrawn four times a second for nothing
             val ot = turn
-            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
+            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || ot.exitName != newTurn.exitName || ot.exitNo != newTurn.exitNo || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
             val word = Geo.maneuverText(cur.maneuver, cur.roundExit)
             // (Settings > Sound > Say road names off: just the direction, "In 200 metres, turn left")
             val tail = if (arriving || cur.street.isBlank() || !prefs.b(PreferenceKeys.VOICE_ROADS, true)) "" else L.t(" onto {0}", cur.street)
@@ -10838,6 +10839,27 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         while (i < r.pts.size && r.cum[i] < prog) { pts += r.pts[i]; i++ }
         pts += pointAt(r, prog).first
         map.setDone(pts); doneShown = true
+    }
+
+    private var junctionFor: Pair<Route, Int>? = null
+    private var junctionTryAt = 0L
+    @Volatile private var junctionVal: Pair<Pair<Route, Int>, TileRoads.Junction?>? = null
+
+    /** The map's junction at an exit the route has no number for (see [JunctionNames]); looked up once per exit, in the background. */
+    private fun junctionAt(r: Route, off: Double, d: Double): TileRoads.Junction? {
+        val key = r to off.toInt()
+        junctionVal?.let { if (it.first.first === r && it.first.second == key.second) return it.second }
+        if (d > JunctionNames.FROM) return null
+        val now = android.os.SystemClock.uptimeMillis()
+        val same = junctionFor?.let { it.first === r && it.second == key.second } == true
+        if (same && now < junctionTryAt) return null
+        junctionFor = key; junctionTryAt = now + 20_000L
+        val p = RouteLimitsAhead.pointAt(r, off) ?: return null
+        scope.launch(Dispatchers.IO) {
+            val all = StreetEnds.junctions(ctx, p, JunctionNames.REACH) ?: return@launch
+            junctionVal = key to JunctionNames.pick(p, all)
+        }
+        return null
     }
 
     private fun pointAt(r: Route, d: Double): Pair<LL, Double> {

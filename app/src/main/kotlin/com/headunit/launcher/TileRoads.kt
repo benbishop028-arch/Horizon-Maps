@@ -101,6 +101,30 @@ internal object TileRoads {
         return out
     }
 
+    /** A motorway junction: its name and number ("" for either it hasn't got). */
+    class Junction(val name: String, val ref: String, val lat: Double, val lon: Double)
+
+    /** The junctions within [reachM] metres of a place, or null while a tile there can't be had. Background threads only. (See [JunctionNames].) */
+    fun junctions(tiles: BuildingTiles, lat: Double, lon: Double, reachM: Double): List<Junction>? {
+        val d = reachM / (40075016.686 * Math.max(0.05, Math.cos(Math.toRadians(lat))) / (1 shl tiles.Z))
+        val fx = tileX(lon, tiles.Z); val fy = tileY(lat, tiles.Z); val out = ArrayList<Junction>(); val c = LL(lat, lon)
+        for (x in Math.floor(fx - d).toInt()..Math.floor(fx + d).toInt()) for (y in Math.floor(fy - d).toInt()..Math.floor(fy + d).toInt())
+            readJunctions(tiles.bytes(x, y) ?: return null, x, y, tiles.Z).filterTo(out) { Geo.dist(LL(it.lat, it.lon), c) <= reachM }
+        return out
+    }
+
+    fun readJunctions(tile: ByteArray, tx: Int, ty: Int, z: Int): List<Junction> {
+        val out = ArrayList<Junction>()
+        BuildingMesh.features(tile, setOf("transportation_name")) { _, extent, type, tag, geom ->
+            if (type != 1 || tag("subclass") != "junction") return@features
+            val name = (tag("name") as? String).orEmpty().trim(); val ref = tag("ref")?.toString().orEmpty().trim()
+            if (name.isEmpty() && ref.isEmpty()) return@features
+            val g = BuildingMesh.points(geom()); var i = 0
+            while (i + 1 < g.size) { out += Junction(name, ref, tileLat(ty + g[i + 1] / extent.toDouble(), z), tileLon(tx + g[i] / extent.toDouble(), z)); i += 2 }
+        }
+        return out
+    }
+
     fun readStreets(tile: ByteArray, tx: Int, ty: Int, z: Int): Streets {
         val named = ArrayList<StreetEnds.Street>(); val roads = ArrayList<DoubleArray>()
         BuildingMesh.features(tile, setOf("transportation", "transportation_name")) { layer, extent, type, tag, geom ->
