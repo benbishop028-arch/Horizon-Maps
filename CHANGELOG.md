@@ -8,6 +8,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto: the Report button now stays on screen when the other buttons fade, on recent versions of Android Auto. Switch it off in Settings › Android Auto (thanks to joebGer19, #768)
 - Use the whole screen sideways: turn off Settings › Screen & theme › Keep clear of the camera when sideways and the buttons and cards go right to the edge (thanks to shoman94, #766)
 - STOP signs, Give Way signs and speed bumps: the next one on your route shows how far away it is, right beside the sign on the map, instead of a pop-up. Bumps in a row get one alert, saying how long they go on for (thanks to JMonkeyy64)
+- Camera warning distance: choose to be warned 500 m or 1 km before speed cameras, in Settings › Alerts (thanks to rookie2009)
 
 ### Improved
 - Android Auto in left-hand drive cars: the turn and trip cards are back on the left unless you choose otherwise, in Settings › Android Auto › Turn card (thanks to joebGer19, #769)
@@ -21,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto split screen: on a narrow part of the screen the cards fit inside it with an even gap, the demo drive's buttons no longer cover the turn card, and the road name moves clear of the cards or steps aside (thanks to JMonkeyy64)
 - Demo drive: at 2× and 4× the speedometer shows a normal driving speed instead of up to 389 km/h, and the speed warnings follow it (thanks to JMonkeyy64)
 - Give Way signs on the map now point down, like the real sign
+- Speed cameras: the warning could come as late as 200 m before the camera when the connection was slow or missing. It now comes at about 500 m, or sooner at speed (thanks to rookie2009)
 - Parking and other places nearby: "Paid", "Free", "Car park" and similar words are now in your language (thanks to JMonkeyy64)
 - First-time setup: "Unpaved roads" now shows as ticked when they're being avoided, which they are unless you change it
 - Roadworks and traffic: the distance is now to where they start, not to the middle or the end of a long stretch, and pieces of one jam are announced once (thanks to SelfmadestromDE, #771)

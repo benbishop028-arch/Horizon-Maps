@@ -13,7 +13,7 @@ private val basics: Map<Int, List<String>> = mapOf(
     6 to listOf("Lane guidance on the turn card", "Next turn on the turn card", "Lanes on the map", "Route bar on the trip card", "Parking near your destination"),
     20 to listOf("Your speed next to the limit", "Speed limit and speedometer size", "Show speed limits", "Upcoming speed limits", "Warn when over the limit", "Warn when over by", "Say when the limit changes"),
     9 to listOf("Speed position", "Turn card", "Trip card", "Speedometer", "Card size", "Button size", "Text size"),
-    7 to listOf("Speed cameras", "Average speed checks", "Roadworks and incidents", "How early to warn", "Speed bumps", "Sharp bends", "Schools at school-run times", "Show reports from other drivers"),
+    7 to listOf("Speed cameras", "Camera warning distance", "Average speed checks", "Roadworks and incidents", "How early to warn", "Speed bumps", "Sharp bends", "Schools at school-run times", "Show reports from other drivers"),
     8 to listOf("Spoken guidance", "Say road names", "Voice and language", "Volume", "Chime volume", "Voice boost"),
     5 to listOf("Vehicle", "Avoid toll roads", "Avoid motorways", "Avoid ferries", "Avoid unpaved roads", "Offer faster routes", "Auto-start route countdown"),
     10 to listOf("Home", "Work", "Add a place", "Import Google Maps", "My routes", "Recent destinations", "Suggest where you're going", "Pair a phone"),

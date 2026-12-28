@@ -48,6 +48,8 @@ internal object CamRoads {
     private val asked = java.util.concurrent.ConcurrentHashMap<Long, Long>()
     private val exec by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "cam-roads").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } } }
 
+    fun knows(c: LL): Boolean = known.containsKey(Overpass.camKey(c))
+
     /** The roads by [c], or null while they aren't known: then they are looked up in the background, again after half a minute if that failed. */
     fun by(ctx: Context, c: LL): List<Near>? {
         val k = Overpass.camKey(c); known[k]?.let { return it }
