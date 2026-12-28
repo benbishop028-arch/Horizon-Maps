@@ -14,6 +14,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from
 
 ### Fixed
+- Android Auto: the turn and trip cards no longer stay small for the rest of the drive after one busy junction, they go back to full size a few seconds later. The side they're on is now easier to find: Settings › Android Auto › Turn card (thanks to joebGer19, #769)
 - Settings examples: Day / Night now changes the cards too, the Turn & trip cards and Speed & limits examples are no longer squashed, and the Android Auto one looks like your car screen
 - Android Auto: after a split screen or the app list, the speed and your arrow no longer stay further in than before (thanks to shoman94, #767)
 

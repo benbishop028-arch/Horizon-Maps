@@ -263,6 +263,8 @@ internal object ScreenFit {
      */
     fun needsRoom(coverShare: Float, portrait: Boolean): Boolean = !portrait && coverShare > TIGHT_AT
     const val TIGHT_AT = 0.34f
+    /** Is there clearly room for full size again? [coverShare] as drawn now, at [scale] of it. */
+    fun roomAgain(coverShare: Float, scale: Float): Boolean = coverShare / scale.coerceAtLeast(0.1f) < TIGHT_AT * 0.85f
 
     /**
      * How much smaller to draw the turn card and the trip card when together they are [needPx] tall and the screen has [roomPx] for them,
@@ -270,6 +272,16 @@ internal object ScreenFit {
      */
     fun squeeze(now: Float, needPx: Float, roomPx: Float): Float =
         if (roomPx <= 0f || needPx <= roomPx) now else minOf(now, maxOf(0.6f, now * roomPx / needPx - 0.01f))
+
+    /**
+     * The size to give the cards back once there is room for it again (a junction with lanes and a sign is past), or [now] while there
+     * isn't, or the difference would be too small to be worth a change. One crowded moment used to leave them small for the whole drive (#769).
+     */
+    fun unsqueeze(now: Float, needPx: Float, roomPx: Float): Float {
+        if (now >= 1f || needPx <= 0f || roomPx <= 0f) return now
+        val fits = minOf(1f, now * roomPx / needPx - 0.01f)
+        return if (fits >= minOf(1f, now + 0.08f)) fits else now
+    }
 
     /**
      * How much smaller to draw what's on the trip card so it fits across, in steps of 5% (so a figure changing by a digit doesn't resize the

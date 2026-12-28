@@ -413,14 +413,14 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
     BoxWithConstraints(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalCarWidth provides maxWidth) {
         val dens = LocalDensity.current
         // making room (ScreenFit.needsRoom): when the cards on the left cover too much of the map, they're drawn a size smaller and
-        // the optional cards (services, car parks, advice) are left off. Kept until the screen or the size settings change, so it
-        // can't go back and forth as they shrink
+        // the optional cards (services, car parks, advice) are left off. Given back only when there's clearly room, so it can't go
+        // back and forth as they shrink
         val cardSize0 = engine.prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100).coerceIn(70, 150)
         // (the trip card's own size, #662: the same as Card size until it's set)
         val tripSize0 = engine.prefs.i(PreferenceKeys.CAR_TRIP_SIZE, cardSize0).coerceIn(70, 150)
         var tight by remember(maxWidth.value.toInt(), maxHeight.value.toInt(), cardSize0, tripSize0, sizeScale) { mutableStateOf(false) }
         // the turn card and the trip card taller together than the screen (big sizes on a short screen): both a little smaller, so they
-        // don't run into each other (#662). Kept like [tight], so they don't change size as you drive
+        // don't run into each other (#662). Given back a few seconds after there's room again (#769)
         var squeeze by remember(maxWidth.value.toInt(), maxHeight.value.toInt(), cardSize0, tripSize0, sizeScale) { mutableStateOf(1f) }
         androidx.compose.runtime.SideEffect { if (engine.carTight != tight) engine.carTight = tight }
         // (left-hand drive: Android Auto's buttons, up for a few seconds after a touch, take the top of the cards' own side meanwhile)
@@ -705,15 +705,43 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             val cover = turnW.toFloat() * (aboveH + bottomColH) / (wPx * hPx).coerceAtLeast(1f)
             if (com.headunit.launcher.ScreenFit.needsRoom(cover, portrait)) tight = true
         }
-        LaunchedEffect(turnH, bottomColH, portrait, placesOpen, tripCol, alertAlone, stripUp, mir) {
+        // (and back to full size once they'd cover clearly less than that, not only for one crowded junction, #769)
+        LaunchedEffect(tight, turnW, aboveH, bottomColH, portrait) {
+            if (!tight || turnW == 0 || placesOpen) return@LaunchedEffect
+            kotlinx.coroutines.delay(5_000)
+            val cover = turnW.toFloat() * (aboveH + bottomColH) / (wPx * hPx).coerceAtLeast(1f)
+            if (com.headunit.launcher.ScreenFit.roomAgain(cover, room0)) tight = false
+        }
+        // (what the turn card is showing, without the distance: a size that turned out not to fit isn't tried again until this changes)
+        val turnIs by remember { derivedStateOf { engine.turn?.let { "${it.maneuver}|${it.street}|${it.sign}|${it.thenText}|${it.lanes != null}" }.orEmpty() } }
+        val grew = remember { arrayOf("", "") }
+        // (inside an average speed check its line stays, whatever the room: it went just before the end camera, magnazan #486)
+        // (two with a lorry's limit showing too: that one comes first and must stay as well)
+        val inCheck = engine.avgInfo?.let { !it.ahead } == true
+        val extraKeep = if (inCheck) (if (engine.lorryWarn != null) 2 else 1) else 0
+        val showing = "$turnIs|$extraWhat"
+        LaunchedEffect(turnH, bottomColH, portrait, placesOpen, tripCol, alertAlone, stripUp, mir, extraMax) {
             if (portrait || placesOpen || tripCol || !guiding || !showTurn || turnH == 0 || bottomColH == 0) return@LaunchedEffect
             kotlinx.coroutines.delay(300)
             // (a warning on the trip card makes it taller for a few seconds; one in its place is shorter than it, so that counts)
             if (alertOnTrip && engine.alert != null && !alertAlone) return@LaunchedEffect
             val need = turnH + bottomColH + with(dens) { 8.dp.toPx() }; val have = with(dens) { (maxHeight - topTarget - bottom).toPx() }
+            // (the extra lines on the turn card go first, one at a time, see below)
+            if (need > have && extraMax > extraKeep) return@LaunchedEffect
+            if (need > have && grew[0] == showing) grew[1] = showing
             if (mir && stripUp) squeezeUp = com.headunit.launcher.ScreenFit.squeeze(squeezeUp, need, have)
             else if (squeezeUp < 1f) squeezeUp = 1f
             else squeeze = com.headunit.launcher.ScreenFit.squeeze(squeeze, need, have)
+        }
+        LaunchedEffect(turnH, bottomColH, portrait, placesOpen, tripCol, alertAlone, stripUp, mir, squeeze, squeezeUp, showing) {
+            if ((squeeze >= 1f && squeezeUp >= 1f) || portrait || placesOpen || tripCol || !guiding || !showTurn || turnH == 0 || bottomColH == 0) return@LaunchedEffect
+            kotlinx.coroutines.delay(5_000)
+            if ((alertOnTrip && engine.alert != null) || grew[1] == showing) return@LaunchedEffect
+            val need = turnH + bottomColH + with(dens) { 8.dp.toPx() }; val have = with(dens) { (maxHeight - topTarget - bottom).toPx() }
+            val up = mir && stripUp && squeezeUp < 1f
+            val now = if (up) squeezeUp else squeeze
+            val back = com.headunit.launcher.ScreenFit.unsqueeze(now, need, have)
+            if (back > now) { grew[0] = showing; if (up) squeezeUp = back else squeeze = back }
         }
         val extraFreePx = with(dens) { (maxHeight - top - bottom - 12.dp).toPx() } - bottomColH - aboveH - (if (tripCol) tripColH else 0) - (if (speedUnderTurn) speedUnderH else 0)
         // (judged a moment after each change, once the card has been laid out again: judged straight away, the card's height was
@@ -722,10 +750,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             kotlinx.coroutines.delay(150)
             val step = with(dens) { 48.dp.toPx() }
             val need = if (grownH[0] > aboveH) (grownH[0] - aboveH) + with(dens) { 8.dp.toPx() } else step
-            // (inside an average speed check its line stays, whatever the room: it went just before the end camera, magnazan #486)
-            // (two with a lorry's limit showing too: that one comes first and must stay as well)
-            val inCheck = engine.avgInfo?.let { !it.ahead } == true
-            val keep = if (inCheck) (if (engine.lorryWarn != null) 2 else 1) else 0
+            val keep = extraKeep
             if (extraMax > extraCap) extraMax = extraCap
             else if (extraMax < keep) extraMax = minOf(keep, extraCap)
             else if (extraFreePx < 0f && extraMax > keep) { grownH[0] = maxOf(grownH[0], aboveH); extraMax -= 1 }

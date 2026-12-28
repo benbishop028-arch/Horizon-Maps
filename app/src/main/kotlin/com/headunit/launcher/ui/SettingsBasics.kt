@@ -18,7 +18,7 @@ private val basics: Map<Int, List<String>> = mapOf(
     5 to listOf("Vehicle", "Avoid toll roads", "Avoid motorways", "Avoid ferries", "Avoid unpaved roads", "Offer faster routes", "Auto-start route countdown"),
     10 to listOf("Home", "Work", "Add a place", "Import Google Maps", "My routes", "Recent destinations", "Suggest where you're going", "Pair a phone"),
     11 to listOf("Your fuel", "Suggest a fuel stop on long trips", "Fuel economy (miles per gallon)", "Fuel use (litres per 100 km)", "Efficiency (miles per kWh)", "Efficiency (km per kWh)", "Usable battery (kWh)"),
-    14 to listOf("Not showing in Android Auto?", "Overall size on the car screen", "Speedometer", "Trip card", "Use the car's GPS", "Microphone"),
+    14 to listOf("Not showing in Android Auto?", "Overall size on the car screen", "Turn card", "Speedometer", "Trip card", "Use the car's GPS", "Microphone"),
 )
 
 /** Settings that only show once one of the basics is set a certain way: they stay beside it. (Not all are in the settings search.) */
