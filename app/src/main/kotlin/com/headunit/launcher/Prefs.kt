@@ -66,6 +66,8 @@ internal object PreferenceKeys {
     const val MAIN_BUTTON_SIZE = "mainbuttonsize"
     const val MAIN_ARROW_SIZE = "mainarrowsize"
     const val CAR_CARD_SIZE = "carcardsize"
+    /** The trip card's own size on Android Auto (%); follows [CAR_CARD_SIZE] until it is set (lucslav #662). */
+    const val CAR_TRIP_SIZE = "cartripsize"
     /** The turn card's arrow, height and width (%), on the phone / head unit and on Android Auto (ZarulOfficial #317). */
     const val TURN_ARROW = "turnarrow"
     const val TURN_HEIGHT = "turnheight"

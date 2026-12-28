@@ -418,7 +418,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the overall size.
 - **Overall size on the car screen**, **Speedometer and speed-limit sign size** and **Speed-limit sign size**.
 - **Full turn card when the turn is far off** (on): the turn card stays the same size; off shows one slim line while the turn is still far off.
-- **Card size**, **Turn arrow size**, **Turn card width**, **Turn card height**, **Button size**, **Bar height** (the search bar), **Text size**, **Navigation arrow size** and **Road name size**.
+- **Card size**, **Trip card size** (the arrival time's card on its own), **Turn arrow size**, **Turn card width**, **Turn card height**, **Button size**, **Bar height** (the search bar), **Text size**, **Navigation arrow size** and **Road name size**.
 
 ## Performance
 *Smoothness on slower head units, demo*

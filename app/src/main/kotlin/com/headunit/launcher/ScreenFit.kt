@@ -242,6 +242,23 @@ internal object ScreenFit {
      */
     fun needsRoom(coverShare: Float, portrait: Boolean): Boolean = !portrait && coverShare > TIGHT_AT
     const val TIGHT_AT = 0.34f
+
+    /**
+     * How much smaller to draw the turn card and the trip card when together they are [needPx] tall and the screen has [roomPx] for them,
+     * [now] being what it is already (1 = full size). Only ever gets smaller, down to 60%.
+     */
+    fun squeeze(now: Float, needPx: Float, roomPx: Float): Float =
+        if (roomPx <= 0f || needPx <= roomPx) now else minOf(now, maxOf(0.6f, now * roomPx / needPx - 0.01f))
+
+    /**
+     * How much smaller to draw what's on the trip card so it fits across, in steps of 5% (so a figure changing by a digit doesn't resize the
+     * card). [share]: the room across over the room needed, as drawn at [now].
+     */
+    fun tripFit(now: Float, share: Float): Float {
+        val want = (now * share).coerceIn(0.6f, 1f)
+        val step = kotlin.math.floor(want * 20f + 0.001f) / 20f
+        return if (want < now - 0.001f || want >= minOf(1f, now + 0.07f)) step else now
+    }
     /** How much smaller the cards are drawn while making room. */
     const val TIGHT_SCALE = 0.9f
 

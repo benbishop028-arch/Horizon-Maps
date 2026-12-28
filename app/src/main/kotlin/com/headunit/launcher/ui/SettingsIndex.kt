@@ -353,6 +353,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Full turn card when the turn is far off", "Off: one slim line while the turn is still far off, so more map shows", "Sizes on the car screen", 14),
     SettingRef("Car screen size", "Compact, Standard, Large or Extra large: quick choices for the overall size", "Sizes on the car screen", 14),
     SettingRef("Card size", "", "Sizes on the car screen", 14),
+    SettingRef("Trip card size", "", "Sizes on the car screen", 14),
     SettingRef("Turn arrow size", "The arrow on the turn card", "Sizes on the car screen", 14),
     SettingRef("Turn card width", "How far the turn card reaches across the map", "Sizes on the car screen", 14),
     SettingRef("Turn card height", "The room above and below the writing", "Sizes on the car screen", 14),

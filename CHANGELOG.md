@@ -34,6 +34,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Street names no longer sit on your route: names of crossing roads, and of your own road spelt another way, could still be written over the line
 - Labels on other routes in Android Auto stay off your arrow and the turn card, and are smaller on a tall screen (thanks to Murky-Obligation-379)
 - Round car screens on Android Auto (Mini): the turn card, the trip card, the speed and your arrow stay inside the circle, instead of sliding under the car's own controls in the corner. Settings › Android Auto › Round screen turns it on or off by hand (thanks to SanStarko, #763)
+- Android Auto card sizes: with a bigger Card size the arrival time was cut off, and on short screens the trip card covered the turn card. Both now always fit, and Settings › Android Auto › Trip card size sets the arrival time's card on its own (thanks to lucslav, #662)
 
 ## 1.0.1475 — 27 Dec 2026
 
