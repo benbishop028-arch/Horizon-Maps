@@ -55,7 +55,7 @@ object WalkRoutes {
         val lang = when (L.lang) { "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "mk", "sq" -> "en-GB"; "bs" -> "hr-HR"; "nb" -> "no-NO"; "esar", "esmx" -> "es-MX"
             "zh" -> "zh-TW"; "zhhk" -> "zh-HK"; "zhs" -> "zh-CN"; else -> L.locale.toLanguageTag() }
         val loc = String.format(Locale.US, "%.6f,%.6f:%.6f,%.6f", from.lat, from.lon, to.lat, to.lon)
-        val body = get("https://api.tomtom.com/routing/1/calculateRoute/$loc/json?key=${enc(key)}&travelMode=${if (bike) "bicycle" else "pedestrian"}&routeRepresentation=polyline&instructionsType=text&language=${enc(lang)}")
+        val body = get("https://api.tomtom.com/routing/1/calculateRoute/$loc/json?key=${enc(key)}&travelMode=${if (bike) "bicycle" else "pedestrian"}&routeRepresentation=polyline&coordinatePrecision=full&instructionsType=text&language=${enc(lang)}")
         val r = JSONObject(body).getJSONArray("routes").getJSONObject(0)
         val pts = ArrayList<LL>()
         val legs = r.optJSONArray("legs")

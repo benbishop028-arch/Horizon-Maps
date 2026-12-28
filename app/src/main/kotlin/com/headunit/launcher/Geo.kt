@@ -605,13 +605,16 @@ object TomTomRest {
         val prefs = avoids.joinToString("") { "&avoid=$it" } + (if (routeType != "fastest") "&routeType=$routeType" else "")
         // the direction you are travelling stops the route sending you the wrong way down the road you are on (used when rerouting)
         val hd = if (headingDeg >= 0) "&vehicleHeading=${headingDeg.toInt() % 360}" else ""
-        val classic = "$CLASSIC/$loc/json?key=$k&maxAlternatives=$n&traffic=true&routeRepresentation=polyline&instructionsType=text$prefs$hd${Vehicle.tomtom()}"
+        val plain = "$CLASSIC/$loc/json?key=$k&maxAlternatives=$n&traffic=true&routeRepresentation=polyline&instructionsType=text$prefs$hd${Vehicle.tomtom()}"
+        // (the line's points to the centimetre: rounded to about a metre, as they come otherwise, it zigzagged a little on straight streets,
+        // CroniX-Business #782. The last try goes without, in case a server ever refuses that)
+        val classic = "$plain&coordinatePrecision=full"
         val attempts = ArrayList<String>()
         if (quick) {
             // rerouting: only two quick tries, so a weak signal does not leave you waiting through ten slow requests
             attempts += "$classic$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
             attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
-            attempts += classic
+            attempts += plain
         } else {
         if (dep.isNotEmpty()) {
             attempts += "$classic$dep$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
@@ -624,7 +627,7 @@ object TomTomRest {
         attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic"
-        attempts += classic
+        attempts += plain
         // the Orbis fallback cannot take areas to avoid, so it is only used for ordinary requests
         // (nor a lorry's size: a lorry gets no route rather than a car's one under a low bridge)
         // (nor for the toll-free route: it can't be told to keep off toll roads, so its route could have them)

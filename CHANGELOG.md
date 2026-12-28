@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Route line: smoother close in on TomTom routes, without small zigzags on straight streets (thanks to CroniX-Business, #782)
+
 ### Fixed
 - Long drives: turns, voice and the distance left no longer fall behind the map, by up to 300 m after 100 km on TomTom routes (thanks to joebGer19, #786)
 - Android Auto: the map no longer stays in day colours after dark when Android Auto itself has gone dark (thanks to joebGer19, #785)
