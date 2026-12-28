@@ -1074,13 +1074,17 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_settings)).setOnClickListener { openSettings() }.build())
             }
         }
+        // (with words on them the buttons reach further left: the cards go under the row where they'd meet)
+        val row = strip.build()
+        val words = row.actions.map { it.title?.toString().orEmpty() }
+        com.headunit.launcher.ui.CarButtons.rowDp = if (guiding && words.any { it.isNotEmpty() }) com.headunit.launcher.ScreenFit.stripWidth(words) else 0f
         val mapStrip = ActionStrip.Builder()
             .addAction(Action.PAN)
             .addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_plus)).setOnClickListener { e?.zoom(0.7) }.build())
             .addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_minus)).setOnClickListener { e?.zoom(-0.7) }.build())
             .addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_recenter)).setOnClickListener { e?.recenter(byUser = true) }.build())
             .build()
-        val b = NavigationTemplate.Builder().setActionStrip(strip.build()).setMapActionStrip(mapStrip)
+        val b = NavigationTemplate.Builder().setActionStrip(row).setMapActionStrip(mapStrip)
         // the turn card, trip figures and the "working out the route" spinner are the app's own, drawn on the map (see CarOverlay):
         // Android Auto's own loading card took the top-left corner and pushed the app's cards aside. The turns still go to Android
         // Auto through updateTrip, for the car's dashboard display and notifications.

@@ -230,7 +230,7 @@ class ClusterSurface(private val carContext: CarContext) : SurfaceCallback {
         m.setMe(pos, bearing)
         // further out than before (it was too close to be much use, GitHub), a little closer with a route for the next turn, easing out
         // at speed so there's more road ahead, and Closer / Further from the car's settings
-        val kmh = (e?.fix?.speed ?: 0.0) * 3.6
+        val kmh = (e?.shownSpeed ?: 0.0) * 3.6
         val speedOut = ((kmh - 50.0) / 70.0).coerceIn(0.0, 1.0) * 0.8
         val user = prefs.i(PreferenceKeys.CLUSTER_ZOOM, 0).coerceIn(-2, 1) * 0.7
         // (closer as a turn comes up, as on the main screen: a little in the last 300 m, #430)

@@ -1404,7 +1404,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val cardBoost: Double get() = if (!onCar) 1.0 else if (carTall) 1.35 else 1.95
     private val carTall: Boolean by lazy { try { val dm = ctx.resources.displayMetrics; dm.heightPixels > dm.widthPixels } catch (e: Throwable) { false } }
     /** The car screen's cards as parts of the screen (left, top, right, bottom): the turn card and what is along the bottom. */
-    val covers = Array(3) { FloatArray(4) }
+    val covers = Array(6) { FloatArray(4) }
     private val limBoost: Double get() = if (onCar) minOf(limScale * 1.5, maxOf(limScale, 2.5)) else limScale
     /** How much bigger the 3D traffic lights are drawn than the rest of the street furniture (a little over it at 100%: they were easy to miss). */
     private val lightK: Double get() = 1.15 * lightScale * carBoost
@@ -6120,7 +6120,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             roadView.translationY = pt.y + maxOf(discHalf, below) + 3f * dens
             // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
             // (faded rather than switched, and only when the answer changes, so it doesn't blink as a light comes and goes at the edge)
-            val roadHide = signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)
+            // (Android Auto's cards along the bottom: it moves over a little, or steps aside, rather than being half covered)
+            val nx = com.headunit.launcher.ScreenFit.nameClear(roadView.translationX, roadView.translationY, rw.toFloat(), rh.toFloat(), covers, 3,
+                mapView.width.toFloat(), mapView.height.toFloat(), 6f * dens)
+            if (!nx.isNaN()) roadView.translationX = nx
+            val roadHide = nx.isNaN() || signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)
             if (roadHide != roadHidden) { roadHidden = roadHide; roadView.animate().cancel(); roadView.animate().alpha(if (roadHide) 0f else 1f).setDuration(180L).start() }
             if (roadView.visibility != android.view.View.VISIBLE) roadView.visibility = android.view.View.VISIBLE
         }

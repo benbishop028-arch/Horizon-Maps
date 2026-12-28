@@ -16,6 +16,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from
 
 ### Fixed
+- Android Auto split screen: on a narrow part of the screen the cards fit inside it with an even gap, the demo drive's buttons no longer cover the turn card, and the road name moves clear of the cards or steps aside (thanks to JMonkeyy64)
+- Demo drive: at 2× and 4× the speedometer shows a normal driving speed instead of up to 389 km/h, and the speed warnings follow it (thanks to JMonkeyy64)
+- Parking and other places nearby: "Paid", "Free", "Car park" and similar words are now in your language (thanks to JMonkeyy64)
 - First-time setup: "Unpaved roads" now shows as ticked when they're being avoided, which they are unless you change it
 - Roadworks and traffic: the distance is now to where they start, not to the middle or the end of a long stretch, and pieces of one jam are announced once (thanks to SelfmadestromDE, #771)
 - Android Auto: the turn and trip cards no longer stay small for the rest of the drive after one busy junction, they go back to full size a few seconds later. The side they're on is now easier to find: Settings › Android Auto › Turn card (thanks to joebGer19, #769)

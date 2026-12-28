@@ -780,10 +780,10 @@ object Overpass {
         return if (sym.isNotEmpty()) "$sym$amount/$per" else "$amount ${m.groupValues[3]}/$per".trim()
     }
 
-    /** Opening hours made short: "open 24 h", or the hours as mapped when they're short enough to read at a glance. */
+    /** Opening hours made short: "Open 24 hours", or the hours as mapped when they're short enough to read at a glance. */
     fun hoursText(raw: String?): String? {
         val v = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        if (v == "24/7" || v.equals("Mo-Su 00:00-24:00", true)) return "open 24 h"
+        if (v == "24/7" || v.equals("Mo-Su 00:00-24:00", true)) return L.t("Open 24 hours")
         return if (v.length <= 22) v else null
     }
 
@@ -825,22 +825,22 @@ object Overpass {
                     }
                     if (maxKw > 0) extra += "${Math.round(maxKw)} kW"
                     if (sockets.isNotEmpty()) extra += sockets.take(3).joinToString(", ")
-                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += "$it points" }
+                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += L.t("{0} points", it) }
                     tags.optString("operator").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
                 }
                 "parking" -> {
                     // the price where it's mapped ("£1.80/hr"), else just paid or free; then opening hours and spaces
                     val charge = priceText(tags.optString("charge"))
-                    if (charge != null) extra += charge else when (tags.optString("fee")) { "yes" -> extra += "Paid"; "no" -> extra += "Free" }
+                    if (charge != null) extra += charge else when (tags.optString("fee")) { "yes" -> extra += L.t("Paid"); "no" -> extra += L.t("Free") }
                     hoursText(tags.optString("opening_hours"))?.let { extra += it }
-                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += "$it spaces" }
-                    when (tags.optString("parking")) { "multi-storey" -> extra += "Multi-storey"; "underground" -> extra += "Underground" }
+                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += L.t("{0} spaces", it) }
+                    when (tags.optString("parking")) { "multi-storey" -> extra += L.t("Multi-storey"); "underground" -> extra += L.t("Underground") }
                 }
                 "lorrypark" -> {
-                    if (tags.optString("highway") == "services") extra += "Services"
+                    if (tags.optString("highway") == "services") extra += L.t("Services")
                     hoursText(tags.optString("opening_hours"))?.let { extra += it }
-                    (tags.optString("capacity:hgv").ifBlank { tags.optString("capacity") }).takeIf { it.isNotBlank() }?.let { extra += "$it spaces" }
-                    if (tags.optString("shower") == "yes" || tags.optString("amenity:shower") == "yes") extra += "Showers"
+                    (tags.optString("capacity:hgv").ifBlank { tags.optString("capacity") }).takeIf { it.isNotBlank() }?.let { extra += L.t("{0} spaces", it) }
+                    if (tags.optString("shower") == "yes" || tags.optString("amenity:shower") == "yes") extra += L.t("Showers")
                     priceText(tags.optString("charge"))?.let { extra += it }
                 }
                 "food", "coffee" -> {
@@ -848,14 +848,15 @@ object Overpass {
                     tags.optString("opening_hours").takeIf { it.isNotBlank() }?.let { extra += it }
                 }
                 "toilets" -> {
-                    when (tags.optString("fee")) { "yes" -> extra += "Paid"; "no" -> extra += "Free" }
-                    if (tags.optString("wheelchair") == "yes") extra += "Accessible"
+                    when (tags.optString("fee")) { "yes" -> extra += L.t("Paid"); "no" -> extra += L.t("Free") }
+                    if (tags.optString("wheelchair") == "yes") extra += L.t("Accessible")
                 }
                 else -> {
                     tags.optString("operator").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
                 }
             }
-            out += Nearby(Place(name, tags.optString("addr:street"), pos), Geo.dist(c, pos), extra.joinToString(" · "))
+            // (one with no name goes by its kind, in your language)
+            out += Nearby(Place(if (name == label) L.t(label) else name, tags.optString("addr:street"), pos), Geo.dist(c, pos), extra.joinToString(" · "))
         }
         return out
     }

@@ -187,5 +187,6 @@ internal object I18nUs {
         "take the {0} exit at the roundabout" to "take the {0} exit at the traffic circle",
         "{0} kilometres" to "{0} kilometers",
         "{0} metres" to "{0} meters",
+        "Multi-storey" to "Parking garage",
     )
 }

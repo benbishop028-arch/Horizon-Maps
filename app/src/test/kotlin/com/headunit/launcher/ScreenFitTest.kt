@@ -323,4 +323,22 @@ class ScreenFitTest {
         assertFalse(ScreenFit.wholeAgain(1280, 660, 760, 580))
         assertFalse(ScreenFit.wholeAgain(0, 0, 1180, 580))
     }
+
+    /** A narrow part of Android Auto's split screen stacks its cards; the wide part keeps them beside the map (JMonkeyy64). */
+    @Test fun narrowSplitScreenIsUpright() {
+        assertTrue(ScreenFit.uprightTile(435f, 720f)); assertTrue(ScreenFit.uprightTile(272f, 480f))
+        assertFalse(ScreenFit.uprightTile(832f, 720f)); assertFalse(ScreenFit.uprightTile(756f, 720f)); assertFalse(ScreenFit.uprightTile(652f, 720f))
+    }
+
+    /** The road name under the arrow isn't half covered by the cards beside it. */
+    @Test fun roadNameKeepsClearOfTheCards() {
+        val cards = arrayOf(floatArrayOf(0f, 0.7f, 0.4f, 1f), floatArrayOf(0.7f, 0.8f, 0.8f, 1f), FloatArray(4))
+        fun at(x: Float, y: Float, w: Float) = ScreenFit.nameClear(x, y, w, 30f, cards, 0, 1000f, 1000f, 10f)
+        assertEquals(450f, at(450f, 900f, 100f), 0.01f)          // clear already
+        assertEquals(380f, at(380f, 600f, 100f), 0.01f)          // above the cards
+        assertEquals(410f, at(380f, 900f, 200f), 0.01f)          // moved over a little
+        assertTrue(at(350f, 900f, 300f).isNaN())                  // no room between them
+        assertTrue(at(260f, 900f, 200f).isNaN())                  // too far from your arrow
+        assertEquals(350f, ScreenFit.nameClear(350f, 900f, 300f, 30f, cards, 2, 1000f, 1000f, 10f), 0.01f)
+    }
 }

@@ -179,7 +179,7 @@ val LocalSpeedDemo = androidx.compose.runtime.staticCompositionLocalOf<SpeedDemo
 @Composable @androidx.compose.runtime.ReadOnlyComposable
 fun shownLimit(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.limit else engine.speedLimit }
 @Composable @androidx.compose.runtime.ReadOnlyComposable
-fun shownSpeed(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.speed else engine.fix?.speed }
+fun shownSpeed(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.speed else engine.shownSpeed }
 @Composable @androidx.compose.runtime.ReadOnlyComposable
 fun shownNext(engine: com.headunit.launcher.NavEngine): Pair<Double, Double>? = if (LocalSpeedDemo.current != null || !engine.prefs.b(com.headunit.launcher.PreferenceKeys.NEXT_LIMIT_SPEED, true)) null else engine.nextLimit
 @Composable @androidx.compose.runtime.ReadOnlyComposable

@@ -2143,7 +2143,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun parkAt(n: Nearby, startNow: Boolean = true) {
         val d = dest
         parkingNear = emptyList()
-        val park = Place(n.place.name, "Car park" + (if (d != null) " near ${d.name}" else ""), n.place.pos)
+        val park = Place(n.place.name, if (d != null) L.t("Parking near {0}", d.name) else L.t("Car park"), n.place.pos)
         startRoute(park, startNow = startNow)
         parkingFor = route
         // once you've parked there, the arrival card offers the walk on to where you were really going
@@ -4914,22 +4914,23 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         run {
             val lim = speedLimit
+            val v = p.speed / demoTimes
             val tolUnits = prefs.s(PreferenceKeys.TRAFFIC_WARNING, "5").toIntOrNull() ?: 5
             val tol = tolUnits * (if (imperial) 0.44704 else 0.27778)
-            val over = prefs.b(PreferenceKeys.SPEEDWARN, true) && lim != null && !limitEstimated && p.speed > lim + tol && p.speed > 4.0
+            val over = prefs.b(PreferenceKeys.SPEEDWARN, true) && lim != null && !limitEstimated && v > lim + tol && v > 4.0
             overLimit = over
             run {
                 // (towns: limits up to 60 km/h, or 40 mph; the margin is in your units, or a share of the limit)
                 val town = lim != null && lim <= (if (imperial) 40.5 * 0.44704 else 60.5 / 3.6)
                 val m = prefs.s(if (town) PreferenceKeys.FLASH_TOWN else PreferenceKeys.FLASH_OUT, if (town) "10" else "15").toIntOrNull() ?: 10
                 val margin = if (lim == null) 0.0 else if (prefs.b(PreferenceKeys.FLASH_PCT, false)) lim * m / 100.0 else m * (if (imperial) 0.44704 else 0.27778)
-                val fl = prefs.b(PreferenceKeys.FLASH_OVER, true) && lim != null && !limitEstimated && p.speed > 4.0 &&
-                    (if (flashOver) p.speed > lim + margin - 0.5 else p.speed > lim + margin)
+                val fl = prefs.b(PreferenceKeys.FLASH_OVER, true) && lim != null && !limitEstimated && v > 4.0 &&
+                    (if (flashOver) v > lim + margin - 0.5 else v > lim + margin)
                 if (fl != flashOver) flashOver = fl
             }
             // one chime on going over, like other navigation apps, not one every 9 s for as long as you're over (TheDMAl #327).
             // It's ready again once you're back at the limit, or the limit changes
-            if (lim == null || p.speed <= lim || lim != beepLim) { beepArmed = true; beepLim = lim }
+            if (lim == null || v <= lim || lim != beepLim) { beepArmed = true; beepLim = lim }
             if (over && beepArmed && soundMode != 2 && prefs.b(PreferenceKeys.LIMIT_SOUNDS, true) && now - lastBeep > 9000) {
                 lastBeep = now; beepArmed = false
                 speedChime()
@@ -4940,8 +4941,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // dropped 5 below it, whatever the limit says
             val top = (prefs.s(PreferenceKeys.ALERT_TOP_SPEED, "0").toIntOrNull() ?: 0) * (if (imperial) 0.44704 else 0.27778)
             if (top > 0) {
-                if (p.speed < top - (if (imperial) 2.2 else 1.4)) topArmed = true
-                else if (p.speed >= top && topArmed && soundMode != 2 && now - lastBeep > 4000) {
+                if (v < top - (if (imperial) 2.2 else 1.4)) topArmed = true
+                else if (v >= top && topArmed && soundMode != 2 && now - lastBeep > 4000) {
                     topArmed = false; lastBeep = now
                     speedChime()
                     if (prefs.b(PreferenceKeys.SAY_TOP_SPEED, true)) scope.launch { delay(450); speak(L.t("Slow down"), true) }
@@ -5091,7 +5092,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             tripLast = p.pos
             if (p.speed > 1.0) tripMoveSec += 1
-            if (p.speed > tripTop) tripTop = p.speed
+            if (p.speed / demoTimes > tripTop) tripTop = p.speed / demoTimes
             val lp = tripPts.lastOrNull()
             if (lp == null || Geo.dist(lp, p.pos) > tripGap) {
                 tripPts.add(p.pos)
@@ -9941,7 +9942,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
                 avgLastProg = progress
                 val secs = (now - avgEnterAt) / 1000.0
-                val avg = if (secs > 4.0) (progress - avgEnterProg) / secs else sp
+                val avg = if (secs > 4.0) (progress - avgEnterProg) / secs / demoTimes else sp / demoTimes
                 // the check's own limit, unless the road you're on has a lower one signed (a mapping slip shouldn't ever tell you
                 // to go faster than the sign beside you)
                 val roadLim = speedLimit?.takeIf { !limitEstimated }
@@ -9957,7 +9958,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // at the limit, less the time used so far, spread over what's left
                 val left = cur.end - progress
                 val safe = if (lim != null && secs > 4.0) {
-                    val allowed = (cur.end - avgEnterProg) / lim - secs
+                    val allowed = (cur.end - avgEnterProg) / lim - secs * demoTimes
                     if (allowed > 1.0) left / allowed else 0.0
                 } else null
                 avgInfo = AvgInfo(avg, lim, left, over, false, 0.0, safe, lenM = cur.end - cur.start)
@@ -10517,6 +10518,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val demoSpeed = (if (td < 150) 7.0 else if (td < 400) 13.0 else if (td < 1200) 20.0 else 27.0) * simMode
                 simDist = min(cur.len, simDist + demoSpeed)
                 val (pt, hd) = pointAt(cur, simDist)
+                demoTimes = max(1, simMode)
                 onPosition(Fix(pt, hd, demoSpeed, 0.0), false)
                 if (simDist >= cur.len) break
                 delay(1000)
@@ -10525,11 +10527,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
+    /** How many times faster than real the demo drive was going at the last position: the speed shown, and its warnings, leave it out. */
+    private var demoTimes = 1
+    /** Your speed to show, m/s: at 4x the demo's speedometer read 389 km/h. */
+    val shownSpeed: Double? get() = fix?.let { it.speed / demoTimes }
+
     /** Ends simulation and returns the engine to the latest genuine GPS position. */
     private fun finishSim(cancelJob: Boolean = true) {
         if (cancelJob) simJob?.cancel()
         simJob = null
         simMode = 0
+        demoTimes = 1
 
         // Restore the matcher baseline from before the simulated drive. Resetting to index zero
         // would be wrong for a demo started part-way through a real journey; keeping the demo's

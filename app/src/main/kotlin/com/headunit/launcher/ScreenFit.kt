@@ -358,6 +358,31 @@ internal object ScreenFit {
         return if (out[2] - out[0] < rad * 0.7f || out[3] - out[1] < rad * 0.6f) intArrayOf(l, t, r, b) else out
     }
 
+    /**
+     * Android Auto's split screen: is the app's part of it ([tileW] of a screen [h] high) clearly taller than wide? Then the cards stack across
+     * it, as on an upright screen: sized for the whole screen beside it, they ran off its edge.
+     */
+    fun uprightTile(tileW: Float, h: Float): Boolean = tileW > 0f && h > tileW * 1.25f
+
+    /**
+     * Where the road name under your arrow starts from the left so the cards ([cards]: left, top, right, bottom as parts of a screen [sw] x [sh])
+     * don't cover it: [x] if it's clear, moved over a little if that's enough, or NaN when there's no room for it. [w] x [h] at [y], in pixels.
+     */
+    fun nameClear(x: Float, y: Float, w: Float, h: Float, cards: Array<FloatArray>, from: Int, sw: Float, sh: Float, gap: Float): Float {
+        var lo = 0f; var hi = sw; val mid = x + w / 2f; var hit = false
+        for (i in from until cards.size) {
+            val c = cards[i]
+            if (c[2] - c[0] < 0.02f || c[3] - c[1] < 0.02f || y >= c[3] * sh || y + h <= c[1] * sh) continue
+            if ((c[0] + c[2]) / 2f * sw < mid) lo = maxOf(lo, c[2] * sw + gap) else hi = minOf(hi, c[0] * sw - gap)
+            hit = true
+        }
+        if (!hit || (x >= lo && x + w <= hi)) return x
+        if (hi - lo < w) return Float.NaN
+        val to = x.coerceIn(lo, hi - w)
+        // (still under your arrow, or it looks like another road's name)
+        return if (kotlin.math.abs(to - x) > w * 0.4f) Float.NaN else to
+    }
+
     /** About how wide Android Auto's row of buttons with these [titles] is, in its dp (measured: 457 for Start, Demo, Next route, Cancel). */
     fun stripWidth(titles: List<String>): Float = titles.sumOf { it.length * 10 + 60 } + 12f
 
