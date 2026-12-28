@@ -576,6 +576,8 @@ internal object PreferenceKeys {
     const val VOICE_CHANNEL = "voicechan"
     /** The music is paused while the voice speaks, instead of lowered (bluelions25 #338: lowered, but not low enough). */
     const val VOICE_PAUSES_MUSIC = "voicepausesmusic"
+    /** Whether beeps and spoken alerts lower (or pause) the music. Off plays them over the music; turn-by-turn directions still lower it. */
+    const val ALERT_DUCK = "alertduck"
     /** The voice is made into a sound file and played by the app itself, like the chimes (bluelions25 #331). */
     const val VOICE_VIA_APP = "voiceviaapp"
     /** How much louder the voice the app plays itself is made, in dB (0 to 18; Mirrrik #362). */

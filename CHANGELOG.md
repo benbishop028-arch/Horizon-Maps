@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Option to keep music at full volume during alerts: turn off Settings › Sound & voice › Lower the music for alerts to play beeps and spoken alerts (such as speed cameras and speed limits) without turning the music down; spoken directions still lower it
+
 ## 1.0.1512 — 28 Dec 2026
 
 ### Fixed
