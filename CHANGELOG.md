@@ -9,11 +9,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Use the whole screen sideways: turn off Settings › Screen & theme › Keep clear of the camera when sideways and the buttons and cards go right to the edge (thanks to shoman94, #766)
 
 ### Improved
+- Roadworks, traffic and accidents: you're warned about 2 km (1 mile) before and again just before, instead of once up to 8 km ahead, and told how long the stretch is. Once you're in it the card shows how much is left. Choose how early in Settings › Alerts › How early to warn (thanks to SelfmadestromDE, #771)
 - Settings: every size slider now has 100% in the middle, the usual size always reads 100% (Button size said 140% on head units), and the example turn can be folded away sideways too
 - Settings › Layout & buttons: position choices that only work sideways are no longer offered on an upright screen
 - Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from
 
 ### Fixed
+- Roadworks and traffic: the distance is now to where they start, not to the middle or the end of a long stretch, and pieces of one jam are announced once (thanks to SelfmadestromDE, #771)
 - Android Auto: the turn and trip cards no longer stay small for the rest of the drive after one busy junction, they go back to full size a few seconds later. The side they're on is now easier to find: Settings › Android Auto › Turn card (thanks to joebGer19, #769)
 - Settings examples: Day / Night now changes the cards too, the Turn & trip cards and Speed & limits examples are no longer squashed, and the Android Auto one looks like your car screen
 - Android Auto: after a split screen or the app list, the speed and your arrow no longer stay further in than before (thanks to shoman94, #767)

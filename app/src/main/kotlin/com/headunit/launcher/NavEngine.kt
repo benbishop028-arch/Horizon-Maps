@@ -179,7 +179,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var cameraRed by mutableStateOf(false)
     var incidentAhead by mutableStateOf<IncidentAhead?>(null)
     private var incAt = 0L
-    private var incMatches: List<Triple<Incident, Double, String>> = emptyList()
+    private var incMatches: List<OnRoute> = emptyList()
+    /** The same as they're warned about, pieces of one jam put together. */
+    private var holdUps: List<HoldUp> = emptyList()
     private var routeCams: List<Pair<LL, Double>> = emptyList()
     private var camsRoute: Route? = null
     private var camsAt = 0L
@@ -187,7 +189,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var hzProgress = 0.0
     private var policeSig = 0
     private val policeAlerted = HashSet<Long>()
-    private val incAlerted = HashSet<String>()
+    /** The warnings each has had: 1 the first, 2 the one close to it as well. */
+    private val incAlerted = HashMap<String, Int>()
     private val nearbyState = mutableStateOf<List<Nearby>>(emptyList())
     /** The places found by a round button (Fuel, Food...): also shown on the map as numbered pins (see [drawNearby]). */
     var nearby: List<Nearby>
@@ -4465,7 +4468,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         cancelWaiting()
         map.stopFly()
         faster = null; resume = null; prefs.put(PreferenceKeys.RESUME, "{}")
-        incMatches = emptyList(); incidentAhead = null; incAt = 0L; incAlerted.clear()
+        incMatches = emptyList(); holdUps = emptyList(); incidentAhead = null; incAt = 0L; incAlerted.clear()
         routeCams = emptyList(); camsRoute = null; camsAt = 0L; camsCount = -1; hazardSig = 0; policeSig = 0; map.setHazards(emptyList())
         clearRouteLimitIfNeeded(); routeFracBase = 0f
         via = emptyList(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
@@ -7832,7 +7835,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * route (not a closed side road that just meets it at a junction), and once per closure, so a closure with no way round (the
      * only road to where you're going) doesn't keep rerouting.
      */
-    private fun avoidClosuresAhead(r: Route, found: List<Triple<Incident, Double, String>>, progress: Double) {
+    private fun avoidClosuresAhead(r: Route, found: List<OnRoute>, progress: Double) {
         var hit: Incident? = null
         for ((inc, off, _) in found) {
             if (!inc.cat.equals("roadclosed", true) || inc.id in closuresAvoided) continue
@@ -7955,45 +7958,26 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                                 else -> emptyList()
                             }
                             val list = base + withoutDuplicates(dg, base)
-                            val out = ArrayList<Triple<Incident, Double, String>>()
+                            val out = ArrayList<OnRoute>()
                             for (inc in list) {
                                 if (inc.id.startsWith(RoadEvents.ID)) {
-                                    RoadEvents.match(inc, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (off, it) -> out += Triple(it, off, incidentLabel(it)) }
+                                    RoadEvents.match(inc, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (off, it) ->
+                                        out += OnRoute(it, off, incidentLabel(it), if (it.pts.size < 2) off else HoldUps.extent(it.pts, r.pts, r.cum, off - 1, r.len)?.second ?: off)
+                                    }
                                     continue
                                 }
-                                var bestOff = -1.0
                                 // A point incident has no direction metadata: require it to be very close to this route.
                                 // A line incident must also follow the route's direction; nearby parallel roads are not enough.
-                                val line = inc.pts
-                                val threshold = if (line.size >= 2) 32.0 else 20.0
-                                var bestD = threshold
-                                for (j in line.indices) {
-                                    val q = line[j]
-                                    val incHeading = when {
-                                        line.size < 2 -> null
-                                        j < line.lastIndex -> Geo.bearing(q, line[j + 1])
-                                        else -> Geo.bearing(line[j - 1], q)
-                                    }
-                                    for (k in 0 until r.pts.lastIndex) {
-                                        if (r.cum[k + 1] < progress - 200 || r.cum[k] > progress + 40_000) continue
-                                        val d = Geo.dist(r.pts[k], q)
-                                        if (d >= bestD) continue
-                                        if (incHeading != null) {
-                                            val routeHeading = Geo.bearing(r.pts[k], r.pts[k + 1])
-                                            if (abs(angDiff(incHeading, routeHeading)) > 65.0) continue
-                                        }
-                                        bestD = d
-                                        bestOff = r.cum[k]
-                                    }
-                                }
-                                if (bestOff >= 0) out += Triple(inc, bestOff, incidentLabel(inc))
+                                // Measured to where it begins (it was to its nearest point, so often its middle or end, #771)
+                                HoldUps.extent(inc.pts, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (a, b) -> out += OnRoute(inc, a, incidentLabel(inc), b) }
                             }
                             out
                         }
                     } catch (e: Exception) { null }
                 }
                 if (found != null) {
-                    incMatches = found
+                    val joined = HoldUps.joined(found)
+                    incMatches = found; holdUps = joined
                     try { applyIncidentSev(r, found) } catch (e: Exception) { }
                     if (route === r && !previewing && simMode == 0) try { avoidClosuresAhead(r, found, curProgress) } catch (e: Exception) { }
                 }
@@ -8003,16 +7987,32 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val worksOn = prefs.b("roadworkswarn", true)
         // "Police warnings" off: the traffic service's "Police directing traffic" gives no line, pop-up or voice (desko1973, #569)
         val policeOn = prefs.b(PreferenceKeys.POLICE_WARN, true)
-        val next = incMatches.filter { it.second > progress - 30 && (worksOn || !it.first.cat.contains("work", true)) && (policeOn || !isPolice(it.first)) }.minByOrNull { it.second }
-        if (next == null) { incidentAhead = null; return }
-        val d = max(0.0, next.second - progress)
-        if (d > 15_000) { incidentAhead = null; return }
-        incidentAhead = IncidentAhead(next.third, d, next.first.delaySec)
-        if (d < 8000 && incAlerted.add(next.first.id)) {
-            val mins = next.first.delaySec / 60
-            val sx = if (mins >= 2) L.t(", about {0} minutes delay", mins) else ""
-            raiseAlert(if (next.first.cat == "jam") "jam" else "incident", L.t("{0} ahead, {1}", L.t(next.third), Geo.fmtDist(d, imperial)) + sx, 7000)
-            speak(L.t("{0} ahead in {1}{2}", L.t(next.third), Geo.spoken(d, imperial), sx), true)
+        val list = holdUps.filter { (worksOn || !it.inc.cat.contains("work", true)) && (policeOn || !isPolice(it.inc)) && !it.over(progress) }
+        val how = prefs.s(PreferenceKeys.HOLDUP_WARN, "normal"); val speed = fix?.speed ?: 0.0
+        val show = HoldUps.shown(list, progress, max(HoldUps.firstAt("normal", imperial), speed * 60.0))
+        incidentAhead = show?.let { h -> val left = if (h.inside(progress)) h.end - progress else null; IncidentAhead(h.label, max(0.0, h.start - progress), h.delaySec, left) }
+        // twice: in good time, and again just before it (it was once, up to 8 km ahead: Erik, #771). One at a time, the nearest first
+        for (h in list) {
+            val d = h.start - progress; val done = h.ids.maxOf { incAlerted[it] ?: 0 }
+            val inside = h.inside(progress)
+            // (already in it with nothing said, having just joined the road: it isn't ahead any more)
+            val stage = if (inside) (if (done == 0) 2 else 0) else HoldUps.due(max(0.0, d), speed, how, imperial, HoldUps.closed(h.inc), done)
+            if (stage == 0) continue
+            for (id in h.ids) incAlerted[id] = if (inside) 2 else HoldUps.said(stage, d, speed)
+            val kind = if (h.inc.cat == "jam") "jam" else "incident"
+            if (inside) {
+                val left = h.end - progress
+                if (left < HoldUps.LONG_M) continue
+                raiseAlert(kind, L.t("{0} for the next {1}", L.t(h.label), Geo.fmtDist(left, imperial)), 7000)
+                speak(L.t("{0} for the next {1}", L.t(h.label), Geo.spoken(left, imperial)), true)
+            } else {
+                val mins = h.delaySec / 60
+                val sx = if (mins >= 2 && done == 0) L.t(", about {0} minutes delay", mins) else ""
+                val len = h.end - h.start
+                raiseAlert(kind, L.t("{0} ahead, {1}", L.t(h.label), Geo.fmtDist(max(0.0, d), imperial)) + (if (sx.isEmpty() && h.long && done == 0) L.t(", {0} long", Geo.fmtDist(len, imperial)) else sx), 7000)
+                speak(L.t("{0} ahead in {1}{2}", L.t(h.label), Geo.spoken(max(0.0, d), imperial), (if (h.long && done == 0) L.t(", {0} long", Geo.spoken(len, imperial)) else "") + sx), true)
+            }
+            break
         }
     }
 
@@ -8030,7 +8030,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Colours the stretch of road around each live incident amber (slow) or red (heavy), on top of the route's own traffic data. */
-    private fun applyIncidentSev(r: Route, found: List<Triple<Incident, Double, String>>) {
+    private fun applyIncidentSev(r: Route, found: List<OnRoute>) {
         if (sevBaseRoute !== r) { sevBase = r.sev.copyOf(); sevBaseRoute = r }
         val base = sevBase ?: return
         if (base.size != r.sev.size) return

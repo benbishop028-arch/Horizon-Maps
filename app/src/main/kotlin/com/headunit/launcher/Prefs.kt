@@ -286,6 +286,7 @@ internal object PreferenceKeys {
     const val HABITS = "habits"
     const val HAZARDRADAR = "hazardradar"
     const val INCIDENTS = "incidents"
+    const val HOLDUP_WARN = "holdupwarn"
     const val KEEPON = "keepon"
     /** Phone: keep the screen on with no route too, for watching the traffic on the map (#369). */
     const val KEEPON_NOROUTE = "keepon_noroute"

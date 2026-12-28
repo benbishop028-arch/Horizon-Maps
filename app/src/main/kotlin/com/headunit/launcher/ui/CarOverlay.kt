@@ -766,7 +766,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     engine.turn?.let { t -> ImmTurnCard(engine, t, compact = compact, car = true, slim = slimNow,
                         footer = {
                             if (incShown || camShown) Column(Modifier.fillMaxWidth().background(turnCardDeep(engine)).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (incShown && inc != null) CarHazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
+                                if (incShown && inc != null) CarHazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.left ?: inc.dist, engine.imperial), left = inc.left != null)
                                 if (camShown && cam != null) CarHazardLine("camera", engine.camName(), Geo.fmtNear(cam.toDouble(), engine.imperial))
                             }
                             // a lorry's limit ahead, an average speed check (magnazan, #177), the next services, car parks near the
@@ -981,7 +981,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             val hazards: @Composable () -> Unit = {
                 // (only when there's no turn card to carry them)
                 if (!showTurn && (incShown || camShown)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (incShown && inc != null) HazardBadge("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
+                    if (incShown && inc != null) HazardBadge("incident", L.t(inc.label), inc.left?.let { "${Geo.fmtDist(it, engine.imperial)} ${L.t("left")}" } ?: Geo.fmtDist(inc.dist, engine.imperial))
                     if (camShown && cam != null) HazardBadge("camera", engine.camName(), Geo.fmtNear(cam.toDouble(), engine.imperial))
                 }
             }
@@ -1524,10 +1524,10 @@ private fun CarStat(value: String, label: String, color: Color, modifier: Modifi
 
 /** One hazard along the bottom of the car turn card: its road sign, what it is and how far. */
 @Composable
-private fun CarHazardLine(kind: String, label: String, dist: String) {
+private fun CarHazardLine(kind: String, label: String, dist: String, left: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         AlertSign(com.headunit.launcher.AlertInfo(kind, label), 22.dp)
-        Text("$label " + (if (dist == L.t("Now")) L.t("now") else L.t("in {0}", dist)), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Text(hazardLineText(label, dist, left), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
 }

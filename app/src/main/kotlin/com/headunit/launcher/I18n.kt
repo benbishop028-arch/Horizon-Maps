@@ -979,6 +979,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nStartFrom.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSavedTrip.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPartner.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nHoldUps.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNotch.rows(code))
         for (code in m.keys) addOwn(m, code, I18nReportKeep.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSideways.rows(code))

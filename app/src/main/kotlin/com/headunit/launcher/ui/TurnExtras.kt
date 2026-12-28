@@ -237,16 +237,20 @@ internal fun RouteHazardLines(engine: NavEngine) {
     val camShown = cam != null && !engine.camPopup && engine.avgInfo == null
     if (!incShown && !camShown) return
     Column(Modifier.fillMaxWidth().background(turnCardDeep(engine)).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (incShown && inc != null) HazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
+        if (incShown && inc != null) HazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.left ?: inc.dist, engine.imperial), left = inc.left != null)
         if (camShown && cam != null) HazardLine("camera", engine.camName(), Geo.fmtNear(cam.toDouble(), engine.imperial))
     }
 }
 
+/** "Roadworks in 2 km", or "Roadworks · 3 km left" once you're in them ([left]). */
+internal fun hazardLineText(label: String, dist: String, left: Boolean): String =
+    if (left) "$label · $dist ${L.t("left")}" else "$label " + (if (dist == L.t("Now")) L.t("now") else L.t("in {0}", dist))
+
 @Composable
-private fun HazardLine(kind: String, label: String, dist: String) {
+private fun HazardLine(kind: String, label: String, dist: String, left: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         AlertSign(com.headunit.launcher.AlertInfo(kind, label), 22.dp)
-        Text("$label " + (if (dist == L.t("Now")) L.t("now") else L.t("in {0}", dist)), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Text(hazardLineText(label, dist, left), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
 }

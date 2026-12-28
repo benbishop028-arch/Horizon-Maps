@@ -125,6 +125,7 @@ internal object I18nUs {
         "Roadworks" to "Road work",
         "Roadworks and incidents" to "Road work and incidents",
         "Roadworks warnings" to "Road work warnings",
+        "Roadworks, traffic and accidents. You're warned again just before each one, and closed roads always warn early" to "Road work, traffic and accidents. You're warned again just before each one, and closed roads always warn early",
         "Roadworks, closures and hazard signs on the map" to "Road work, closures and hazard signs on the map",
         "Route line colour" to "Route line color",
         "Routes are timed no faster than this: for vans, lorries or towing. Off uses normal road speeds" to "Routes are timed no faster than this: for vans, trucks or towing. Off uses normal road speeds",

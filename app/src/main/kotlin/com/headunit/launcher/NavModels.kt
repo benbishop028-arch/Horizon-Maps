@@ -73,7 +73,7 @@ class RadarItem(val kind: String, val dist: Double, val label: String)
 /** "Work · 23 min · light traffic": where you are probably going now, with the live time. */
 /** [begin]: an appointment from your calendar, when it starts; [leaveBy]: when to set off for it (0: not known). */
 class Prediction(val place: Place, val title: String, val mins: Int, val delayMin: Int, val note: String, val begin: Long = 0L, val leaveBy: Long = 0L)
-class IncidentAhead(val label: String, val dist: Double, val delaySec: Int)
+class IncidentAhead(val label: String, val dist: Double, val delaySec: Int, /** Metres of it still to go, once you're in it. */ val left: Double? = null)
 class EtaInfo(val arrive: String, val dist: Double, val secs: Double, val delayMin: Int, /** No live traffic in it, so a clear road isn't known to be clear. */ val noLive: Boolean = false)
 /** A stop on the way: when you get there, how far it is along the route (m) and how long that takes (s). */
 class StopEta(val place: Place, val arrive: String, val dist: Double, val secs: Double)

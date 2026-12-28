@@ -223,6 +223,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Welcome to a new state or country", "A message when you cross a border into another state, region, province or country", "Hazards", 7),
     SettingRef("Other warnings as pop-ups", "Schools, average speed checks, weather and the rest. Off, only speed cameras, speed bumps, stop signs, sharp bends and traffic jams pop up", "Hazards", 7),
     SettingRef("Roadworks and incidents", "", "Hazards", 7),
+    SettingRef("How early to warn", "Roadworks, traffic and accidents. You're warned again just before each one, and closed roads always warn early", "Hazards", 7),
     SettingRef("Roadworks warnings", "The warning line and voice for roadworks", "Hazards", 7),
     SettingRef("Police warnings", "The warning line and voice for police directing traffic", "Hazards", 7),
     SettingRef("Wrong-way warning", "If you turn the wrong way into a one-way street", "Hazards", 7),

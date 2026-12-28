@@ -1047,6 +1047,9 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Other warnings as pop-ups"), PreferenceKeys.ALL_POPUPS, false, L.t("Schools, average speed checks, weather and the rest. Off, only speed cameras, speed bumps, stop signs, sharp bends and traffic jams pop up"))
         SToggle(prefs, L.t("Welcome to a new state or country"), PreferenceKeys.WELCOME, true, L.t("A message when you cross into another state, region or country. Said out loud too while navigating"))
         SToggle(prefs, L.t("Roadworks and incidents"), "incidents", true)
+        // (the distances themselves, so there's no guessing what "early" means: Erik, #771)
+        if (prefs.b("incidents", true)) SChoice(L.t("How early to warn"), if (engine.imperial) listOf("near" to "½ mi", "normal" to "1 mi", "early" to "5 mi") else listOf("near" to "1 km", "normal" to "2 km", "early" to "8 km"),
+            prefs.s(PreferenceKeys.HOLDUP_WARN, "normal"), L.t("Roadworks, traffic and accidents. You're warned again just before each one, and closed roads always warn early"), def = "normal") { prefs.put(PreferenceKeys.HOLDUP_WARN, it) }
         if (prefs.b("incidents", true)) SToggle(prefs, L.t("Roadworks warnings"), "roadworkswarn", true, L.t("Turn off to stop the warning line and voice for roadworks. Accidents and closures still warn"))
         if (prefs.b("incidents", true)) SToggle(prefs, L.t("Police warnings"), PreferenceKeys.POLICE_WARN, true, L.t("Turn off to stop the warning line and voice for police directing traffic. They stay on the map"))
         SToggle(prefs, L.t("Wrong-way warning"), "wrongway", true, L.t("If you turn the wrong way into a one-way street"), sign = "wrongway")
