@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 - Tolls in Italy: the route cards now show about what the motorway tolls cost for a car, next to the fuel cost, so you can compare them with the route without tolls. Where only part of the toll is known, the card says "Toll over" that amount. The rates update by themselves, without a new version of the app (thanks to ToX82, #814)
+- Tunnel code for lorries: with Hazardous goods on, choose your load's ADR tunnel code (B to E) in Settings › Routes › Vehicle, and online routes keep out of tunnels closed to it (thanks to cornedewit-droid, #677)
 
 ### Improved
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)

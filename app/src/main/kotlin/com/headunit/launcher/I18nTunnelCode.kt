@@ -1,0 +1,61 @@
+package com.headunit.launcher
+
+/** Settings › Routes › Vehicle › Tunnel code (ADR). */
+internal object I18nTunnelCode {
+    private val en = listOf(
+        "Tunnel code (ADR)",
+        "The code on your transport papers. Online routes keep out of tunnels closed to it",
+    )
+    private val t = mapOf(
+        "nl" to listOf("Tunnelcode (ADR)", "De code op uw vervoersdocumenten. Online routes mijden tunnels die voor deze code gesloten zijn"),
+        "de" to listOf("Tunnelcode (ADR)", "Der Code in deinen Beförderungspapieren. Online-Routen meiden Tunnel, die dafür gesperrt sind"),
+        "fr" to listOf("Code tunnel (ADR)", "Le code indiqué sur vos documents de transport. Les itinéraires en ligne évitent les tunnels interdits à ce code"),
+        "es" to listOf("Código de túnel (ADR)", "El código de tus documentos de transporte. Las rutas en línea evitan los túneles cerrados a ese código"),
+        "esar" to listOf("Código de túnel (ADR)", "El código de tus documentos de transporte. Las rutas en línea evitan los túneles cerrados a ese código"),
+        "esmx" to listOf("Código de túnel (ADR)", "El código de tus documentos de transporte. Las rutas en línea evitan los túneles cerrados a ese código"),
+        "it" to listOf("Codice galleria (ADR)", "Il codice sui documenti di trasporto. I percorsi online evitano le gallerie vietate a quel codice"),
+        "pt" to listOf("Código de túnel (ADR)", "O código nos seus documentos de transporte. Os percursos online evitam os túneis fechados a esse código"),
+        "ptbr" to listOf("Código de túnel (ADR)", "O código nos seus documentos de transporte. As rotas online evitam os túneis fechados para esse código"),
+        "pl" to listOf("Kod tunelu (ADR)", "Kod z dokumentów przewozowych. Trasy online omijają tunele zamknięte dla tego kodu"),
+        "th" to listOf("รหัสอุโมงค์ (ADR)", "รหัสในเอกสารขนส่งของคุณ เส้นทางออนไลน์จะเลี่ยงอุโมงค์ที่ห้ามรหัสนี้"),
+        "ja" to listOf("トンネルコード (ADR)", "運送書類に記載のコード。オンラインのルートは、このコードが通行できないトンネルを避けます"),
+        "id" to listOf("Kode terowongan (ADR)", "Kode pada dokumen angkutan Anda. Rute online menghindari terowongan yang tertutup untuk kode itu"),
+        "bg" to listOf("Тунелен код (ADR)", "Кодът от превозните ви документи. Онлайн маршрутите избягват тунелите, затворени за него"),
+        "sl" to listOf("Koda predora (ADR)", "Koda na vaših prevoznih listinah. Spletne poti se izognejo predorom, zaprtim za to kodo"),
+        "ro" to listOf("Cod de tunel (ADR)", "Codul din documentele de transport. Rutele online evită tunelurile închise pentru acest cod"),
+        "eu" to listOf("Tunel-kodea (ADR)", "Zure garraio-agirietako kodea. Lineako ibilbideek kode horri itxitako tunelak saihesten dituzte"),
+        "zh" to listOf("隧道代碼（ADR）", "運輸文件上的代碼。線上路線會避開禁止此代碼通行的隧道"),
+        "zhhk" to listOf("隧道代碼（ADR）", "運輸文件上的代碼。網上路線會避開禁止此代碼通行的隧道"),
+        "zhs" to listOf("隧道代码（ADR）", "运输单据上的代码。在线路线会避开禁止此代码通行的隧道"),
+        "el" to listOf("Κωδικός σήραγγας (ADR)", "Ο κωδικός στα έγγραφα μεταφοράς σας. Οι διαδρομές online αποφεύγουν τις σήραγγες που είναι κλειστές για αυτόν"),
+        "cs" to listOf("Kód tunelu (ADR)", "Kód z vašich přepravních dokladů. Online trasy se vyhnou tunelům, které jsou pro něj uzavřené"),
+        "fi" to listOf("Tunnelikoodi (ADR)", "Kuljetusasiakirjojesi koodi. Verkkoreitit välttävät tunneleita, jotka on suljettu tältä koodilta"),
+        "sk" to listOf("Kód tunela (ADR)", "Kód z vašich prepravných dokladov. Online trasy sa vyhnú tunelom, ktoré sú preň uzavreté"),
+        "da" to listOf("Tunnelkode (ADR)", "Koden på dine transportpapirer. Onlineruter undgår tunneler, der er lukket for den"),
+        "hr" to listOf("Kod tunela (ADR)", "Kod iz tvojih prijevoznih dokumenata. Internetske rute izbjegavaju tunele zatvorene za taj kod"),
+        "bs" to listOf("Kod tunela (ADR)", "Kod iz tvojih prijevoznih dokumenata. Online rute izbjegavaju tunele zatvorene za taj kod"),
+        "sr" to listOf("Kod tunela (ADR)", "Kod iz tvojih transportnih dokumenata. Onlajn rute izbegavaju tunele zatvorene za taj kod"),
+        "ms" to listOf("Kod terowong (ADR)", "Kod pada dokumen pengangkutan anda. Laluan dalam talian mengelakkan terowong yang ditutup untuk kod itu"),
+        "hu" to listOf("Alagútkód (ADR)", "A fuvarokmányaidon szereplő kód. Az online útvonalak elkerülik az előtte lezárt alagutakat"),
+        "tr" to listOf("Tünel kodu (ADR)", "Taşıma belgelerinizdeki kod. Çevrimiçi rotalar bu koda kapalı tünellerden kaçınır"),
+        "ar" to listOf("رمز النفق (ADR)", "الرمز المدوّن في وثائق النقل. تتجنب المسارات عبر الإنترنت الأنفاق المغلقة أمام هذا الرمز"),
+        "he" to listOf("קוד מנהרה (ADR)", "הקוד שבמסמכי ההובלה שלך. מסלולים מקוונים נמנעים ממנהרות הסגורות לקוד הזה"),
+        "ur" to listOf("سرنگ کوڈ (ADR)", "آپ کی نقل و حمل کی دستاویزات پر درج کوڈ۔ آن لائن راستے اس کوڈ کے لیے بند سرنگوں سے بچتے ہیں"),
+        "sv" to listOf("Tunnelkod (ADR)", "Koden på dina transporthandlingar. Onlinerutter undviker tunnlar som är stängda för den"),
+        "kn" to listOf("ಸುರಂಗ ಕೋಡ್ (ADR)", "ನಿಮ್ಮ ಸಾರಿಗೆ ದಾಖಲೆಗಳಲ್ಲಿರುವ ಕೋಡ್. ಈ ಕೋಡ್‌ಗೆ ಮುಚ್ಚಿದ ಸುರಂಗಗಳನ್ನು ಆನ್‌ಲೈನ್ ಮಾರ್ಗಗಳು ತಪ್ಪಿಸುತ್ತವೆ"),
+        "mr" to listOf("बोगदा कोड (ADR)", "तुमच्या वाहतूक कागदपत्रांवरील कोड. ऑनलाइन मार्ग या कोडसाठी बंद असलेले बोगदे टाळतात"),
+        "nb" to listOf("Tunnelkode (ADR)", "Koden på transportdokumentene dine. Nettruter unngår tunneler som er stengt for den"),
+        "ru" to listOf("Код туннеля (ADR)", "Код из ваших транспортных документов. Онлайн-маршруты обходят туннели, закрытые для него"),
+        "uk" to listOf("Код тунелю (ADR)", "Код із ваших транспортних документів. Онлайн-маршрути оминають тунелі, закриті для нього"),
+        "vi" to listOf("Mã đường hầm (ADR)", "Mã trên giấy tờ vận chuyển của bạn. Tuyến đường trực tuyến tránh các đường hầm cấm mã này"),
+        "ml" to listOf("ടണൽ കോഡ് (ADR)", "നിങ്ങളുടെ ഗതാഗത രേഖകളിലെ കോഡ്. ഈ കോഡിന് അടച്ച തുരങ്കങ്ങൾ ഓൺലൈൻ റൂട്ടുകൾ ഒഴിവാക്കുന്നു"),
+        "ta" to listOf("சுரங்கக் குறியீடு (ADR)", "உங்கள் போக்குவரத்து ஆவணங்களில் உள்ள குறியீடு. இந்தக் குறியீட்டுக்கு மூடப்பட்ட சுரங்கங்களை ஆன்லைன் வழிகள் தவிர்க்கும்"),
+        "te" to listOf("సొరంగం కోడ్ (ADR)", "మీ రవాణా పత్రాలపై ఉన్న కోడ్. ఈ కోడ్‌కు మూసివేసిన సొరంగాలను ఆన్‌లైన్ మార్గాలు తప్పిస్తాయి"),
+        "ko" to listOf("터널 코드 (ADR)", "운송 서류에 적힌 코드입니다. 온라인 경로는 이 코드의 통행이 금지된 터널을 피합니다"),
+        "ca" to listOf("Codi de túnel (ADR)", "El codi dels teus documents de transport. Les rutes en línia eviten els túnels tancats a aquest codi"),
+        "mk" to listOf("Код за тунел (ADR)", "Кодот од вашите транспортни документи. Онлајн маршрутите ги избегнуваат тунелите затворени за него"),
+        "sq" to listOf("Kodi i tunelit (ADR)", "Kodi në dokumentet e transportit. Rrugët online shmangin tunelet e mbyllura për këtë kod"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

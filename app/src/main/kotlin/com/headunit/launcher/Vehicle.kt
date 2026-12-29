@@ -19,6 +19,9 @@ object Vehicle {
     @Volatile var weightT10 = 440
     @Volatile var axleT10 = 115
     @Volatile var hazmat = false
+    /** The hazardous load's ADR tunnel code, "B" to "E"; "" when not set (#677). */
+    @Volatile var adr = ""
+    val ADR_CODES = listOf("B", "C", "D", "E")
     /** Your top speed for arrival times in metres a second, 0 when off (GitHub #134): vans, lorries, towing. */
     @Volatile var topSpeedMs = 0.0
     /** Valhalla's soft preference for higher-class roads; online providers do not currently support this setting. */
@@ -38,6 +41,7 @@ object Vehicle {
         weightT10 = prefs.i(PreferenceKeys.LORRY_WEIGHT, 440).coerceIn(35, 1000)
         axleT10 = prefs.i(PreferenceKeys.LORRY_AXLE, 115).coerceIn(10, 300)
         hazmat = prefs.b(PreferenceKeys.LORRY_HAZMAT, false)
+        adr = prefs.s(PreferenceKeys.LORRY_ADR, "any").takeIf { it in ADR_CODES }.orEmpty()
         preferMainRoads = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
         val top = prefs.i(PreferenceKeys.TOP_SPEED, 0)
         topSpeedMs = if (top <= 0) 0.0 else if (prefs.s(PreferenceKeys.TOP_SPEED_UNIT, "mph") == "mph") top * 0.44704 else top / 3.6
@@ -58,6 +62,7 @@ object Vehicle {
         sb.append("&vehicleWeight=").append(weightT10 * 100)
         sb.append("&vehicleAxleWeight=").append(axleT10 * 100)
         if (hazmat) sb.append("&vehicleLoadType=otherHazmatGeneral")
+        if (hazmat && adr in ADR_CODES) sb.append("&vehicleAdrTunnelRestrictionCode=").append(adr)
         return sb.toString() + tomtomTop()
     }
 

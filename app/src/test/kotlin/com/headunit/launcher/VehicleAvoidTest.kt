@@ -35,4 +35,14 @@ class VehicleAvoidTest {
     @Test fun `not miles round to miss a little gravel`() {
         assertTrue(Vehicle.worthGravel(3600.0, 900.0)); assertFalse(Vehicle.worthGravel(1000.0, 900.0)); assertFalse(Vehicle.worthGravel(1000.0, 0.0))
     }
+
+    @Test fun `the tunnel code goes with a lorry's hazardous load only`() {
+        try {
+            Vehicle.lorry = true; Vehicle.hazmat = true; Vehicle.adr = "C"
+            assertTrue(Vehicle.tomtom().contains("&vehicleAdrTunnelRestrictionCode=C"))
+            Vehicle.adr = ""; assertFalse(Vehicle.tomtom().contains("Tunnel"))
+            Vehicle.adr = "C"; Vehicle.hazmat = false; assertFalse(Vehicle.tomtom().contains("Tunnel"))
+            Vehicle.hazmat = true; Vehicle.lorry = false; assertFalse(Vehicle.tomtom().contains("Tunnel"))
+        } finally { Vehicle.adr = ""; Vehicle.hazmat = false }
+    }
 }

@@ -507,6 +507,8 @@ internal object PreferenceKeys {
     const val LORRY_WEIGHT = "lorryt"
     const val LORRY_AXLE = "lorryaxle"
     const val LORRY_HAZMAT = "lorryhaz"
+    /** The load's ADR tunnel code: "any" (not set), or "B" to "E" (#677). */
+    const val LORRY_ADR = "lorryadr"
     const val NORTH_UP_CAR = "northupcar"
     /** Stopped for 30 s: the map pulls back to a top-down view of the traffic round you. */
     const val STOPPED_OVERVIEW = "stopview"

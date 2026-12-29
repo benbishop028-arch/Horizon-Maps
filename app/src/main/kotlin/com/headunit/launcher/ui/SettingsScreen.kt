@@ -842,6 +842,8 @@ private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
             SStep(L.t("Weight"), L.t("Fully loaded"), prefs, PreferenceKeys.LORRY_WEIGHT, 440, 35, 600, 5) { tonnes(it) }
             SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.LORRY_AXLE, 115, 50, 200, 5) { tonnes(it) }
             SToggle(prefs, L.t("Hazardous goods"), PreferenceKeys.LORRY_HAZMAT, false, L.t("Avoids tunnels and roads closed to hazardous loads"))
+            if (prefs.b(PreferenceKeys.LORRY_HAZMAT, false)) SChoice(L.t("Tunnel code (ADR)"), listOf("any" to L.t("Any")) + Vehicle.ADR_CODES.map { it to it }, prefs.s(PreferenceKeys.LORRY_ADR, "any"),
+                L.t("The code on your transport papers. Online routes keep out of tunnels closed to it")) { prefs.put(PreferenceKeys.LORRY_ADR, it) }
         }
     }
 }

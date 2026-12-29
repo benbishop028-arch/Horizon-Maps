@@ -312,7 +312,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 *Vehicle, avoid, choosing, starting*
 
 **Vehicle**
-- **Vehicle**: car or lorry. For a lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
+- **Vehicle**: car or lorry. For a lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads). With Hazardous goods on, **Tunnel code (ADR)** (B, C, D or E) keeps online routes out of tunnels closed to that code.
 - **Top speed for arrival times**: routes are timed no faster than this, for vans, lorries or towing.
 - **Learn my usual pace**: times how long clear roads really take you, and after about half an hour of driving adjusts arrival times to match. It stays on this device, and turning it off forgets it.
 
