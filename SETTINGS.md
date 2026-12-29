@@ -51,6 +51,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
   - On a head unit: *Auto* (the head unit's own night mode once it has switched, sun times until then), *Headlights* (follows the head unit's night mode when it switches with your lights), *Sun times* or *My times*.
   - Or always *Day*, *Night*, *Dusk* or *Dawn*.
 - **Night looks like dusk**: at night the map keeps the softer evening light instead of going fully dark.
+- **App colours** (Android 12 and later): Horizon's own colours, or System to match the cards and buttons to your wallpaper. The map keeps its own colours.
 - **Lights signal is reversed** (with *Headlights*): turn on if it says your lights are on when they're off.
 - **Night starts at** / **Day starts at** (with *My times*): on a 24-hour clock, for example 19:30 and 06:45.
 - **Dim the map in tunnels**.

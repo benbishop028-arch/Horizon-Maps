@@ -26,7 +26,34 @@ data class Vw(
     val rich: Boolean = false,
     /** Settings › Screen › App theme › Horizon: the map's own layout with floating capsules (see DockUi.kt). Never on the car screen. */
     val dock: Boolean = false,
+    /** Settings › Map style › App colours › System: the wallpaper's colours, which take the place of the theme's own (see [navVw]). Null: not used. */
+    val you: You? = null,
 )
+
+/** The colours Android makes from the wallpaper, as the app uses them (#676). */
+data class You(val bg: Color, val surface: Color, val surface2: Color, val text: Color, val sub: Color, val accent: Color, val line: Color)
+
+/** [c] darkened until white writing on it reads well: at night Android's own button colour is a pale one, meant for dark writing. */
+internal fun underWhite(c: Color): Color {
+    var k = 0f
+    while (k < 0.9f && 1.05f / (androidx.compose.ui.graphics.lerp(c, Color.Black, k).luminance() + 0.05f) < 4f) k += 0.04f
+    return androidx.compose.ui.graphics.lerp(c, Color.Black, k)
+}
+
+@Composable
+private fun systemColours(dark: Boolean): You? {
+    if (android.os.Build.VERSION.SDK_INT < 31 || !com.headunit.launcher.AppLook.system) return null
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    // (worked out once, and again when the phone's look changes)
+    return androidx.compose.runtime.remember(dark, ctx, conf) {
+        try {
+            val s = if (dark) androidx.compose.material3.dynamicDarkColorScheme(ctx) else androidx.compose.material3.dynamicLightColorScheme(ctx)
+            You(s.background, if (dark) s.surfaceContainer else s.surfaceContainerLowest, if (dark) s.surfaceContainerHighest else s.surfaceContainerHigh,
+                s.onSurface, s.onSurfaceVariant, underWhite(s.primary), s.outlineVariant.copy(alpha = 0.5f))
+        } catch (e: Throwable) { null }
+    }
+}
 
 val DarkVw = Vw(true, Color(0xFF08090B), Color(0xFF232326), Color(0xFF303034), Color(0xFFF4F5F7), Color(0xFF9A9AA3), Color(0xFF3FA9F5), Color(0xFF3C3C41), Color(0xFF2A2A2D), Color(0xFF151517))
 val LightVw = Vw(false, Color(0xFFB0B8C8), Color(0xFFE6E9F0), Color(0xFFD9DDE7), Color(0xFF14171C), Color(0xFF59616D), Color(0xFF0B79D0), Color(0xFFBCC2CB), Color(0xFFD9DDE3), Color(0xFFE8EBEF))
@@ -168,7 +195,7 @@ object NightWatch {
 @Composable
 fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
     // (read here, so every screen under this one is redrawn when the App theme setting changes)
-    var v = (if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock)
+    var v = (if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock, you = systemColours(dark))
     // text that sits directly on the background always takes whichever of white or near-black reads best
     run {
         fun cr(a: Color, b: Color): Float {

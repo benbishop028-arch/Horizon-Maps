@@ -142,7 +142,7 @@ private sealed interface NoteRow {
  */
 @Composable
 internal fun WhatsNewDialog(dark: Boolean, version: String, notes: String, all: List<com.headunit.launcher.ReleaseNotes.Version>, onClose: () -> Unit) {
-    val v = navVw((if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock))
+    val v = navVw((if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock, you = LocalVw.current.you))
     val conf = LocalConfiguration.current
     val wide = conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 640
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {

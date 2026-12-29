@@ -459,6 +459,8 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
             SFieldItem(L.t("Day starts at"), prefs.s(PreferenceKeys.DAY_FROM, "07:00"), L.t("24-hour clock, for example 06:45"), placeholder = "07:00") { prefs.put(PreferenceKeys.DAY_FROM, it.trim()) }
         }
         SToggle(prefs, L.t("Dim the map in tunnels"), "tunneldim", true)
+        if (com.headunit.launcher.AppLook.canSystem) SChoice(L.t("App colours"), listOf("horizon" to "Horizon", "system" to L.t("System")), prefs.s(PreferenceKeys.APP_COLOURS, "horizon"),
+            L.t("System matches the cards and buttons to your wallpaper. The map keeps its own colours")) { prefs.put(PreferenceKeys.APP_COLOURS, it) }
     }
     SGroup(L.t("Colours and lettering")) {
         val shown = com.headunit.launcher.MapThemes.theme(prefs)

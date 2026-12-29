@@ -6,6 +6,8 @@ package com.headunit.launcher
  */
 internal object I18nUs {
     fun rows(): List<Pair<String, String>> = listOf(
+        "App colours" to "App colors",
+        "System matches the cards and buttons to your wallpaper. The map keeps its own colours" to "System matches the cards and buttons to your wallpaper. The map keeps its own colors",
         " before you arrive, car parks close by with the walk from each" to " before you arrive, parking lots close by with the walk from each",
         " towards {0}" to " toward {0}",
         "+ Lorry park" to "+ Truck stop",

@@ -440,6 +440,8 @@ internal object PreferenceKeys {
     const val MOONLIT = "moonlit"
     /** Night looks like dusk: the map keeps the evening light at night instead of going fully dark (off to start with). */
     const val NIGHT_AS_DUSK = "nightasdusk"
+    /** The app's cards and buttons: "horizon" (its own colours) or "system" (from the wallpaper), #676. */
+    const val APP_COLOURS = "appcolours"
     /** Light and weather (Settings > Map look): night brightness and moon strength in percent (100 as Mapbox / as first made). */
     const val NIGHT_BRIGHT = "nightbright"
     /** How bright the day map is (%), as Night brightness is for the night one: the map options panel's slider sets whichever is showing. */
@@ -646,6 +648,9 @@ internal object AppLook {
     val rich: Boolean get() = false
     /** Horizon, the standard look (on the phone, the head unit and Android Auto); Classic is the other one. */
     val dock: Boolean get() = prefs?.s(PreferenceKeys.APP_STYLE, "dock") != "classic"
+    /** The cards and buttons in the colours Android makes from the wallpaper (Material You, Android 12 and later), #676. */
+    val system: Boolean get() = canSystem && prefs?.s(PreferenceKeys.APP_COLOURS, "horizon") == "system"
+    val canSystem: Boolean get() = android.os.Build.VERSION.SDK_INT >= 31
 }
 
 class Prefs(ctx: Context) {

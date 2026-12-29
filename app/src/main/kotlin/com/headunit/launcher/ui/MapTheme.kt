@@ -27,14 +27,16 @@ val NavEngine.immersive: Boolean get() = prefs.s(PreferenceKeys.MAP_THEME, "imme
 
 /** Surface of floating pills and chips: near-black at night, white by day. */
 @Composable
-fun immSurface(): Color = LocalVw.current.let { if (it.dark) (if (it.dock) Color(0xFF14161D) else if (it.rich) Color(0xFF1D1E23) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
+fun immSurface(): Color = LocalVw.current.let { if (it.you != null) it.you.surface else if (it.dark) (if (it.dock) Color(0xFF14161D) else if (it.rich) Color(0xFF1D1E23) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
 
 /**
  * The palette shared by the map screen and the settings: soft charcoal-blue at night, clean white by day,
  * with a Google-like blue accent.
  */
 fun navVw(c: Vw): Vw =
-    if (c.rich) richVw(c)
+    if (c.you != null) c.you.let { y -> c.copy(bg = y.bg, panel = y.surface, surface = y.surface, surface2 = y.surface2, tile = y.surface2, text = y.text, sub = y.sub,
+        accent = y.accent, line = y.line, onBg = y.text, onBgSub = y.sub) }
+    else if (c.rich) richVw(c)
     else if (c.dock) dockVw(c)
     else if (c.dark) c.copy(
         bg = Color(0xFF10131C), panel = Color(0xFF181C29),
@@ -53,7 +55,9 @@ fun navVw(c: Vw): Vw =
  * Real blur is too slow for a head unit, so this is a tinted see-through look; text keeps full contrast.
  */
 fun glassVw(c: Vw): Vw =
-    if (c.rich) {
+    if (c.you != null) c.copy(surface = c.you.surface.copy(alpha = if (c.dark) 0.76f else 0.85f), tile = c.you.surface2.copy(alpha = if (c.dark) 0.6f else 0.7f),
+        line = if (c.dark) Color(0x33FFFFFF) else Color(0x26000000))
+    else if (c.rich) {
         if (c.dark) c.copy(surface = Color(0xC71D1E23), tile = Color(0x992A2C33), line = Color(0x33FFFFFF))
         else c.copy(surface = Color(0xD9FFFFFF), tile = Color(0xB3F0F1F4), line = Color(0x1F141A26))
     }

@@ -1,0 +1,62 @@
+package com.headunit.launcher
+
+/** Settings › Map style › App colours. */
+internal object I18nAppColours {
+    private val en = listOf(
+        "App colours",
+        "System",
+        "System matches the cards and buttons to your wallpaper. The map keeps its own colours",
+    )
+    private val t = mapOf(
+        "nl" to listOf("App-kleuren", "Systeem", "Systeem stemt de kaarten en knoppen af op je achtergrond. De landkaart houdt haar eigen kleuren"),
+        "de" to listOf("App-Farben", "System", "System passt Karten und Tasten an dein Hintergrundbild an. Die Landkarte behält ihre eigenen Farben"),
+        "fr" to listOf("Couleurs de l'appli", "Système", "Système assortit les panneaux et les boutons à votre fond d'écran. La carte garde ses propres couleurs"),
+        "es" to listOf("Colores de la app", "Sistema", "Sistema adapta las tarjetas y los botones a tu fondo de pantalla. El mapa conserva sus colores"),
+        "esar" to listOf("Colores de la app", "Sistema", "Sistema adapta las tarjetas y los botones a tu fondo de pantalla. El mapa conserva sus colores"),
+        "esmx" to listOf("Colores de la app", "Sistema", "Sistema adapta las tarjetas y los botones a tu fondo de pantalla. El mapa conserva sus colores"),
+        "it" to listOf("Colori dell'app", "Sistema", "Sistema abbina schede e pulsanti al tuo sfondo. La mappa mantiene i suoi colori"),
+        "pt" to listOf("Cores da app", "Sistema", "Sistema adapta os cartões e os botões ao seu fundo. O mapa mantém as suas cores"),
+        "ptbr" to listOf("Cores do app", "Sistema", "Sistema combina os cartões e botões com seu papel de parede. O mapa mantém suas próprias cores"),
+        "pl" to listOf("Kolory aplikacji", "System", "System dopasowuje karty i przyciski do tapety. Mapa zachowuje własne kolory"),
+        "th" to listOf("สีของแอป", "ระบบ", "ระบบจะปรับสีการ์ดและปุ่มให้เข้ากับวอลเปเปอร์ แผนที่ยังใช้สีเดิม"),
+        "ja" to listOf("アプリの色", "システム", "「システム」ではカードとボタンが壁紙の色に合います。地図の色は変わりません"),
+        "id" to listOf("Warna aplikasi", "Sistem", "Sistem menyesuaikan kartu dan tombol dengan wallpaper Anda. Peta tetap memakai warnanya sendiri"),
+        "bg" to listOf("Цветове на приложението", "Система", "„Система“ съобразява картите и бутоните с вашия тапет. Картата запазва своите цветове"),
+        "sl" to listOf("Barve aplikacije", "Sistem", "Sistem prilagodi kartice in gumbe vašemu ozadju. Zemljevid ohrani svoje barve"),
+        "ro" to listOf("Culorile aplicației", "Sistem", "Sistem potrivește cardurile și butoanele cu fundalul tău. Harta își păstrează culorile"),
+        "eu" to listOf("Aplikazioaren koloreak", "Sistema", "Sistemak txartelak eta botoiak zure horma-paperera egokitzen ditu. Mapak bere koloreei eusten die"),
+        "zh" to listOf("應用程式色彩", "系統", "「系統」會讓卡片和按鈕配合您的桌布。地圖保留自己的色彩"),
+        "zhhk" to listOf("應用程式色彩", "系統", "「系統」會讓卡片和按鈕配合您的桌布。地圖保留自己的色彩"),
+        "zhs" to listOf("应用颜色", "系统", "“系统”会让卡片和按钮与您的壁纸相配。地图保留自己的颜色"),
+        "el" to listOf("Χρώματα εφαρμογής", "Σύστημα", "Το Σύστημα ταιριάζει τις κάρτες και τα κουμπιά με την ταπετσαρία σας. Ο χάρτης κρατά τα δικά του χρώματα"),
+        "cs" to listOf("Barvy aplikace", "Systém", "Systém sladí karty a tlačítka s vaší tapetou. Mapa si ponechá vlastní barvy"),
+        "fi" to listOf("Sovelluksen värit", "Järjestelmä", "Järjestelmä sovittaa kortit ja painikkeet taustakuvaasi. Kartta pitää omat värinsä"),
+        "sk" to listOf("Farby aplikácie", "Systém", "Systém zladí karty a tlačidlá s vašou tapetou. Mapa si ponechá vlastné farby"),
+        "da" to listOf("Appens farver", "System", "System tilpasser kort og knapper til din baggrund. Landkortet beholder sine egne farver"),
+        "hr" to listOf("Boje aplikacije", "Sustav", "Sustav usklađuje kartice i gumbe s tvojom pozadinom. Karta zadržava svoje boje"),
+        "bs" to listOf("Boje aplikacije", "Sistem", "Sistem usklađuje kartice i dugmad s tvojom pozadinom. Karta zadržava svoje boje"),
+        "sr" to listOf("Boje aplikacije", "Sistem", "Sistem usklađuje kartice i dugmad sa tvojom pozadinom. Mapa zadržava svoje boje"),
+        "ms" to listOf("Warna aplikasi", "Sistem", "Sistem memadankan kad dan butang dengan kertas dinding anda. Peta kekal dengan warnanya sendiri"),
+        "hu" to listOf("Az alkalmazás színei", "Rendszer", "A Rendszer a háttérképedhez igazítja a kártyákat és a gombokat. A térkép megtartja a saját színeit"),
+        "tr" to listOf("Uygulama renkleri", "Sistem", "Sistem, kartları ve düğmeleri duvar kâğıdınıza uydurur. Harita kendi renklerini korur"),
+        "ar" to listOf("ألوان التطبيق", "النظام", "يطابق خيار النظام البطاقات والأزرار مع خلفية شاشتك. تحتفظ الخريطة بألوانها"),
+        "he" to listOf("צבעי האפליקציה", "מערכת", "מערכת מתאימה את הכרטיסים והכפתורים לטפט שלך. המפה שומרת על הצבעים שלה"),
+        "ur" to listOf("ایپ کے رنگ", "سسٹم", "سسٹم کارڈز اور بٹنوں کو آپ کے وال پیپر سے ملاتا ہے۔ نقشہ اپنے رنگ برقرار رکھتا ہے"),
+        "sv" to listOf("Appens färger", "System", "System anpassar kort och knappar efter din bakgrundsbild. Kartan behåller sina egna färger"),
+        "kn" to listOf("ಆ್ಯಪ್ ಬಣ್ಣಗಳು", "ಸಿಸ್ಟಂ", "ಸಿಸ್ಟಂ ಕಾರ್ಡ್‌ಗಳು ಮತ್ತು ಬಟನ್‌ಗಳನ್ನು ನಿಮ್ಮ ವಾಲ್‌ಪೇಪರ್‌ಗೆ ಹೊಂದಿಸುತ್ತದೆ. ನಕ್ಷೆ ತನ್ನದೇ ಬಣ್ಣಗಳನ್ನು ಉಳಿಸಿಕೊಳ್ಳುತ್ತದೆ"),
+        "mr" to listOf("अॅपचे रंग", "सिस्टम", "सिस्टम कार्ड आणि बटणे तुमच्या वॉलपेपरशी जुळवते. नकाशा स्वतःचे रंग ठेवतो"),
+        "nb" to listOf("Appens farger", "System", "System tilpasser kort og knapper til bakgrunnsbildet ditt. Kartet beholder sine egne farger"),
+        "ru" to listOf("Цвета приложения", "Система", "«Система» подбирает карточки и кнопки под ваши обои. Карта сохраняет свои цвета"),
+        "uk" to listOf("Кольори застосунку", "Система", "«Система» добирає картки й кнопки до ваших шпалер. Мапа зберігає власні кольори"),
+        "vi" to listOf("Màu ứng dụng", "Hệ thống", "Hệ thống phối màu các thẻ và nút theo hình nền của bạn. Bản đồ giữ màu riêng"),
+        "ml" to listOf("ആപ്പ് നിറങ്ങൾ", "സിസ്റ്റം", "സിസ്റ്റം കാർഡുകളും ബട്ടണുകളും നിങ്ങളുടെ വാൾപേപ്പറിനോട് യോജിപ്പിക്കുന്നു. മാപ്പ് സ്വന്തം നിറങ്ങൾ നിലനിർത്തുന്നു"),
+        "ta" to listOf("ஆப்ஸ் நிறங்கள்", "சிஸ்டம்", "சிஸ்டம் கார்டுகளையும் பட்டன்களையும் உங்கள் வால்பேப்பருக்கு ஏற்ப மாற்றும். வரைபடம் தன் நிறங்களை வைத்திருக்கும்"),
+        "te" to listOf("యాప్ రంగులు", "సిస్టమ్", "సిస్టమ్ కార్డ్‌లు, బటన్‌లను మీ వాల్‌పేపర్‌కు సరిపోల్చుతుంది. మ్యాప్ తన సొంత రంగులను ఉంచుకుంటుంది"),
+        "ko" to listOf("앱 색상", "시스템", "시스템을 선택하면 카드와 버튼이 배경화면에 맞춰집니다. 지도는 원래 색상을 유지합니다"),
+        "ca" to listOf("Colors de l'app", "Sistema", "Sistema adapta les targetes i els botons al teu fons de pantalla. El mapa conserva els seus colors"),
+        "mk" to listOf("Бои на апликацијата", "Систем", "„Систем“ ги усогласува картичките и копчињата со вашата позадина. Мапата ги задржува своите бои"),
+        "sq" to listOf("Ngjyrat e aplikacionit", "Sistemi", "Sistemi përshtat kartat dhe butonat me sfondin tënd. Harta ruan ngjyrat e veta"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

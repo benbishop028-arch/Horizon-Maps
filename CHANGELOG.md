@@ -8,6 +8,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Tolls in Italy: the route cards now show about what the motorway tolls cost for a car, next to the fuel cost, so you can compare them with the route without tolls. Where only part of the toll is known, the card says "Toll over" that amount. The rates update by themselves, without a new version of the app (thanks to ToX82, #814)
 - Tunnel code for lorries: with Hazardous goods on, choose your load's ADR tunnel code (B to E) in Settings › Routes › Vehicle, and online routes keep out of tunnels closed to it (thanks to cornedewit-droid, #677)
 - Stops in GPX files: named waypoints saved in the file now show on the map as numbered stops, and on the track's card with how far along each is. Import a file again to get its stops (thanks to JoCarBin, #710)
+- App colours: choose System in Settings › Map style to match the app's cards and buttons to your wallpaper, on Android 12 and later (thanks to millienmax, #676)
 
 ### Improved
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)

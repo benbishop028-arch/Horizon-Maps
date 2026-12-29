@@ -47,6 +47,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Lights signal is reversed", "Turn on if it says on with your lights off", "Day and night", 0),
     SettingRef("Night looks like dusk", "The softer evening light at night instead of fully dark", "Day and night", 0),
     SettingRef("Dim the map in tunnels", "", "Day and night", 0),
+    SettingRef("App colours", "System matches the cards and buttons to your wallpaper. The map keeps its own colours", "Day and night", 0),
     SettingRef("Colours", "Horizon, Twilight, Ember, Mono, High Contrast, Match my car, Custom", "Colours and lettering", 0),
     SettingRef("Car's lighting colour", "The map, mostly at night, takes a hint of it", "Colours and lettering", 0),
     SettingRef("How strong", "How much of the car's lighting colour the map takes", "Colours and lettering", 0),
