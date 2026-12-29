@@ -80,6 +80,9 @@ While navigating, Horizon keeps an ongoing notification showing the next turn, a
 | `EXTRA_TITLE` | Distance to the next turn · what to do | `300 m · Turn left` |
 | `EXTRA_TEXT` | The road to turn onto (or the sign's destination) | `High Street` |
 | `EXTRA_SUB_TEXT` | Arrival time, when known | `Arrive 14:32` |
+| Extra `com.headunit.nav.SPEED_LIMIT` (int) | The speed limit here, in the user's units. Missing when it isn't known | `50` |
+| Extra `com.headunit.nav.SPEED_LIMIT_UNIT` | `km/h` or `mph` | `km/h` |
+| Extra `com.headunit.nav.SPEED_LIMIT_ESTIMATED` (boolean) | `true` when the limit is a guess from the kind of road | `false` |
 | Large icon | The turn arrow as a picture | (bitmap) |
 | Small icon | The turn arrow as an icon | (icon) |
 
@@ -87,7 +90,7 @@ Notes:
 
 - The text is in the user's chosen language and units (miles or km, 12 or 24-hour clock), exactly as Horizon shows it, so show
   it as it comes rather than parsing it.
-- It's updated when the distance shown, the turn, the road or the arrival time changes, at most about once a second.
+- It's updated when the distance shown, the turn, the road, the arrival time or the speed limit changes, at most about once a second.
 - With no next turn to show (or the setting off), the notification says only that Horizon is navigating. When the route ends,
   it goes away, or, while Android Auto is connected, goes back to a plain notification without a turn (check `category` and
   whether the title has a distance, rather than only whether the notification exists).

@@ -201,19 +201,19 @@ class NavService : Service() {
          * the system (Android drops apps that update notifications too fast).
          * [on] false (the setting is off) keeps the plain "Navigating to ..." notification.
          */
-        fun update(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean) {
+        fun update(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean, limit: Double? = null, limitGuess: Boolean = false) {
             if (!running) return
             // (posted on a thread of its own, and skipped while the last post is still going: the system's notification service can
             // stall for seconds on a hot phone, and called from the car screen's tick that froze the whole screen, Dotancom #489)
             if (!posting.compareAndSet(false, true)) return
-            try { postExec.execute { try { updateNow(ctx, t, eta, imperial, left, roundaboutClockwise, on) } finally { posting.set(false) } } }
+            try { postExec.execute { try { updateNow(ctx, t, eta, imperial, left, roundaboutClockwise, on, limit, limitGuess) } finally { posting.set(false) } } }
             catch (e: Throwable) { posting.set(false) }
         }
 
         private val postExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nav-notify").apply { isDaemon = true } }
         private val posting = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        private fun updateNow(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean) {
+        private fun updateNow(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean, limit: Double?, limitGuess: Boolean) {
             try {
                 val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (!on || t == null) {
@@ -230,7 +230,9 @@ class NavService : Service() {
                 val res = arrowRes(t.maneuver, left, roundaboutClockwise)
                 val round = t.maneuver.startsWith("ROUNDABOUT", true)
                 val shape = if (round) TurnPicture.key(t, roundaboutClockwise) else ""
-                val sig = "$dist|$doing|$road|$arrive|$res|$shape"
+                // (the speed limit in your units, for car launchers that show their own sign, iam-malc #791)
+                val lim = if (limit != null && limit > 0.0) Math.round(limit * (if (imperial) 2.23694 else 3.6)).toInt() else 0
+                val sig = "$dist|$doing|$road|$arrive|$res|$shape|$lim|$limitGuess"
                 if (sig == lastSig) return
                 val now = SystemClock.elapsedRealtime()
                 val sameTurn = lastSig.substringAfter('|') == sig.substringAfter('|')
@@ -249,6 +251,11 @@ class NavService : Service() {
                     .setShowWhen(false)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
+                if (lim > 0) b.addExtras(android.os.Bundle().apply {
+                    putInt("com.headunit.nav.SPEED_LIMIT", lim)
+                    putString("com.headunit.nav.SPEED_LIMIT_UNIT", if (imperial) "mph" else "km/h")
+                    putBoolean("com.headunit.nav.SPEED_LIMIT_ESTIMATED", limitGuess)
+                })
                 if (arrive.isNotBlank()) b.setSubText(L.t("Arrive {0}", arrive))
                 // (a roundabout with its real way out, as on the turn card)
                 val picture = (if (round) roundArrow(t, roundaboutClockwise, shape) else null) ?: bigArrow(ctx, res)
