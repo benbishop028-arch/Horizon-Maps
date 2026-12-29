@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Tolls in Italy: the route cards now show about what the motorway tolls cost for a car, next to the fuel cost, so you can compare them with the route without tolls. Where only part of the toll is known, the card says "Toll over" that amount. The rates update by themselves, without a new version of the app (thanks to ToX82, #814)
+
 ### Fixed
 - Offline routes that stopped just before a town over a border: with both areas downloaded, the route now goes all the way there (thanks to toas-koas, #731, #792)
 - Roundabout pictures: the arrow points where your exit really is, and only roads that are there are drawn, on online routes too (thanks to desko1973, #803)

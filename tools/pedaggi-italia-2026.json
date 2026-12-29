@@ -1,0 +1,988 @@
+{
+ "descrizione": "Pedaggi autostradali italiani 2026: euro al km per l'utente, IVA 22% e quota ANAS incluse",
+ "valido": "2026-01-01/2026-12-31",
+ "raccolto": "2026-12-28",
+ "calcolo": "somma di km x tariffa, poi arrotondamento unico ai 10 centesimi; a ogni casello si aggiungono in genere 1-3 km di svincoli e raccordi",
+ "classi": {
+  "3": "3 assi",
+  "4": "4 assi",
+  "5": "5 o piu assi",
+  "A": "2 assi, altezza al primo asse fino a 1,30 m",
+  "B": "2 assi, oltre 1,30 m"
+ },
+ "origine": {
+  "ufficiale_2026": "pubblicata dalla societa per il 2026",
+  "ufficiale_2025_piu_aumento": "tariffa ufficiale 2024/2025 piu l'aumento 2026",
+  "convenzione_confermata_2026": "tariffa della convenzione regionale, confermata dal calcolatore ufficiale 2026",
+  "ricavata_dai_pedaggi_ufficiali": "non pubblicata come elenco: dedotta confrontando i pedaggi ufficiali casello per casello con i km reali"
+ },
+ "societa": [
+  {
+   "id": "aspi",
+   "nome": "Autostrade per l'Italia",
+   "strade": [
+    "A1",
+    "A4 Milano-Brescia",
+    "A7 Serravalle-Genova",
+    "A8",
+    "A9",
+    "A10 Genova-Savona",
+    "A11",
+    "A12 Genova-Sestri L.",
+    "A12 Roma-Civitavecchia",
+    "A13",
+    "A14",
+    "A16",
+    "A23 Udine-Tarvisio",
+    "A26",
+    "A27",
+    "A30"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "pianura: 5 classi; montagna: classi A e 5, sulle differenze fra caselli (scarto massimo 0,18 euro in classe A)",
+   "fonti": [
+    "https://www.autostrade.it/it/servizi-al-cliente/pedaggio/come-si-calcola-il-pedaggio",
+    "https://www.itpspa.it/tronco-a21/info-pedaggio/",
+    "https://www.concessionideltirreno.it/info-pedaggio-a12/"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.10615,
+     "4": 0.16108,
+     "5": 0.19034,
+     "A": 0.07869,
+     "B": 0.08054
+    },
+    "montagna": {
+     "3": 0.1232,
+     "4": 0.18922,
+     "5": 0.22437,
+     "A": 0.09315,
+     "B": 0.09536
+    }
+   },
+   "trattiMontagna": [
+    {
+     "strada": "A1",
+     "da": "Bologna Casalecchio",
+     "a": "Firenze Nord",
+     "km": [
+      195.5,
+      280.8
+     ]
+    },
+    {
+     "strada": "A7",
+     "da": "Serravalle Scrivia",
+     "a": "Genova Ovest",
+     "km": [
+      84.5,
+      133
+     ]
+    },
+    {
+     "strada": "A10",
+     "da": "Genova",
+     "a": "Savona",
+     "km": [
+      0,
+      45
+     ]
+    },
+    {
+     "strada": "A12",
+     "da": "Genova",
+     "a": "Sestri Levante",
+     "km": [
+      0,
+      48.7
+     ]
+    },
+    {
+     "strada": "A14",
+     "da": "Pescara Chieti",
+     "a": "Vasto Sud",
+     "km": [
+      380,
+      454.6
+     ]
+    },
+    {
+     "strada": "A16",
+     "da": "Baiano",
+     "a": "Candela",
+     "km": [
+      26,
+      128
+     ]
+    },
+    {
+     "strada": "A23",
+     "da": "Carnia",
+     "a": "confine di Stato",
+     "km": [
+      60,
+      119.9
+     ]
+    },
+    {
+     "strada": "A26",
+     "da": "Genova Voltri",
+     "a": "Alessandria Sud",
+     "km": [
+      0,
+      59.5
+     ]
+    },
+    {
+     "strada": "A26",
+     "da": "Arona",
+     "a": "Gravellona Toce",
+     "km": [
+      165.5,
+      197.1
+     ]
+    },
+    {
+     "strada": "A27",
+     "da": "Vittorio Veneto Sud",
+     "a": "Pian di Vedoia",
+     "km": [
+      52.3,
+      82.5
+     ]
+    }
+   ],
+   "origineTratti": "ricavata_dai_pedaggi_ufficiali",
+   "note": "Tutto il resto e pianura. Le barriere Ugovizza, Belluno, Lago Maggiore e Firenze Ovest fanno pagare anche il tratto dopo il casello. A16 prima di Baiano: non verificata."
+  },
+  {
+   "id": "a22",
+   "nome": "Autostrada del Brennero",
+   "strade": [
+    "A22"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.0146,
+   "controllo": "montagna: 5 classi; pianura: classi A e 5, sulle differenze fra caselli",
+   "fonti": [
+    "https://www.autobrennero.it/media/fzulutir/it_tariffe-a22_2026.pdf",
+    "https://www.itpspa.it/tronco-a21/info-pedaggio/",
+    "https://www.concessionideltirreno.it/info-pedaggio-a12/"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.08901,
+     "4": 0.13277,
+     "5": 0.15607,
+     "A": 0.06412,
+     "B": 0.06564
+    },
+    "montagna": {
+     "3": 0.10289,
+     "4": 0.15565,
+     "5": 0.18378,
+     "A": 0.07592,
+     "B": 0.0777
+    }
+   },
+   "trattiMontagna": [
+    {
+     "strada": "A22",
+     "da": "Affi",
+     "a": "Brennero",
+     "km": [
+      108,
+      313
+     ]
+    }
+   ],
+   "origineTratti": "ricavata_dai_pedaggi_ufficiali"
+  },
+  {
+   "id": "satap_a4",
+   "nome": "SATAP",
+   "strade": [
+    "A4 Torino-Milano"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "5 classi",
+   "fonti": [
+    "https://www.satapweb.it/info-pedaggio-a4/"
+   ],
+   "tariffe": {
+    "Torino-Novara Est": {
+     "3": 0.17598,
+     "4": 0.27652,
+     "5": 0.33006,
+     "A": 0.13794,
+     "B": 0.1413
+    },
+    "Novara Est-Milano": {
+     "3": 0.18025,
+     "4": 0.28355,
+     "5": 0.33853,
+     "A": 0.14155,
+     "B": 0.14499
+    }
+   }
+  },
+  {
+   "id": "brescia_padova",
+   "nome": "Autostrada Brescia Verona Vicenza Padova",
+   "strade": [
+    "A4 Brescia-Padova",
+    "A31"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "5 classi",
+   "note": "Nell'app (tolls-it.json) la classe A e 0,0765, non la tariffa pubblicata: i km tariffari sono piu di quelli di strada. Verona Est-Padova Ovest costa 5,30 su 75 km tariffari, e con 0,07006 sui 67 km di strada veniva 4,72. Taratura su questo solo pedaggio.",
+   "fonti": [
+    "https://www.a4holding.it/web/a4-brescia-padova/pedaggi-e-pagamenti"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.09592,
+     "4": 0.14418,
+     "5": 0.16988,
+     "A": 0.07006,
+     "B": 0.07163
+    }
+   }
+  },
+  {
+   "id": "itp_a21",
+   "nome": "Ivrea Torino Piacenza",
+   "strade": [
+    "A21 Torino-Piacenza"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0,
+   "controllo": "montagna: 5 classi; pianura: no",
+   "fonti": [
+    "https://www.itpspa.it/tronco-a21/info-pedaggio/",
+    "https://www.concessionideltirreno.it/info-pedaggio-a12/"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.116,
+     "4": 0.17739,
+     "5": 0.2101,
+     "A": 0.08703,
+     "B": 0.08912
+    },
+    "montagna": {
+     "3": 0.13482,
+     "4": 0.20844,
+     "5": 0.24773,
+     "A": 0.103,
+     "B": 0.10549
+    }
+   },
+   "note": "Villanova-Asti Ovest torna solo con la tariffa di montagna, contando 32 km da Torino. Fine del tratto di montagna incerta (fra Asti e Alessandria).",
+   "trattiMontagna": [
+    {
+     "strada": "A21",
+     "da": "Torino",
+     "a": "Asti Est",
+     "km": [
+      0,
+      39
+     ]
+    }
+   ],
+   "origineTratti": "ricavata_dai_pedaggi_ufficiali"
+  },
+  {
+   "id": "itp_a5",
+   "nome": "Ivrea Torino Piacenza",
+   "strade": [
+    "A5 Torino-Quincinetto",
+    "A4/A5 Ivrea-Santhia",
+    "A55"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0,
+   "controllo": "no",
+   "fonti": [
+    "https://www.itpspa.it/tronco-a55-a5/info-pedaggio/"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.12382,
+     "4": 0.18654,
+     "5": 0.21398,
+     "A": 0.08375,
+     "B": 0.08568
+    }
+   },
+   "note": "Le barriere della A55 hanno importi fissi, non raccolti."
+  },
+  {
+   "id": "sav",
+   "nome": "Societa Autostrade Valdostane",
+   "strade": [
+    "A5 Quincinetto-Aosta"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "coincide con i 3 decimali pubblicati dalla societa",
+   "fonti": [
+    "https://www.sav-a5.it/info-pedaggio/",
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.30003,
+     "4": 0.47122,
+     "5": 0.54614,
+     "A": 0.21595,
+     "B": 0.22126
+    }
+   }
+  },
+  {
+   "id": "rav",
+   "nome": "Raccordo Autostradale Valle d'Aosta",
+   "strade": [
+    "A5 Aosta-Monte Bianco"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "5 classi",
+   "fonti": [
+    "https://www.ravspa.it/servizi/tariffe-pedaggio"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.52039,
+     "4": 0.82714,
+     "5": 0.96134,
+     "A": 0.29354,
+     "B": 0.39071
+    }
+   }
+  },
+  {
+   "id": "sat",
+   "nome": "Societa Autostrada Tirrenica",
+   "strade": [
+    "A12 Livorno-S. Pietro in Palazzi",
+    "A12 Civitavecchia-Tarquinia"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.tirrenica.it/pedaggio"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.29587,
+     "4": 0.46447,
+     "5": 0.53818,
+     "A": 0.21277,
+     "B": 0.21803
+    }
+   },
+   "fissiClasseA": {
+    "Collesalvetti-Rosignano Marittimo": 6.6,
+    "Collesalvetti-San Pietro in Palazzi": 7.2,
+    "Rosignano-San Pietro in Palazzi": 1,
+    "Civitavecchia-Tarquinia": 1.1
+   }
+  },
+  {
+   "id": "brebemi",
+   "nome": "Brebemi",
+   "strade": [
+    "A35"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "Carta dei servizi 2026 Brebemi"
+   ],
+   "tariffe": {
+    "unica": {
+     "3": 0.33883,
+     "4": 0.53872,
+     "5": 0.6457,
+     "A": 0.23169,
+     "B": 0.27654
+    }
+   },
+   "note": "IVA inclusa; la carta non dice se la quota ANAS e compresa."
+  },
+  {
+   "id": "serravalle",
+   "nome": "Milano Serravalle",
+   "strade": [
+    "A7 Milano-Serravalle"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0.015,
+   "controllo": "5 classi sulla matrice ufficiale 2026",
+   "fonti": [
+    "https://www.serravalle.it/index.php/pagine/pedaggio"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.0959,
+     "4": 0.14414,
+     "5": 0.16987,
+     "A": 0.07005,
+     "B": 0.07161
+    }
+   },
+   "fissiClasseA": {
+    "A50 Terrazzano": 3.5,
+    "A51 Vimercate": 2.1,
+    "A52 Sesto San Giovanni": 2.7
+   },
+   "note": "La matrice 2026 stampa ancora la tariffa unitaria 2024: gli importi tornano solo aggiungendo l'1,5%."
+  },
+  {
+   "id": "pedemontana_lombarda",
+   "nome": "Autostrada Pedemontana Lombarda",
+   "strade": [
+    "A36",
+    "A59",
+    "A60"
+   ],
+   "origine": "ufficiale_2026",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.pedemontana.com/it/informazioni-generali/tariffe"
+   ],
+   "tariffe": {
+    "A36 tratta A": {
+     "1": 0.16496,
+     "2": 0.20675,
+     "3": 0.28371,
+     "4": 0.30864
+    },
+    "A36 tratta B1": {
+     "1": 0.18372,
+     "2": 0.23049,
+     "3": 0.31487,
+     "4": 0.34277
+    },
+    "A59 e A60": {
+     "1": 0.15745,
+     "2": 0.19725,
+     "3": 0.27124,
+     "4": 0.29498
+    }
+   },
+   "note": "Classi free-flow 1-4. IVA aggiunta da noi; la pagina non parla della quota ANAS."
+  },
+  {
+   "id": "cav",
+   "nome": "Concessioni Autostradali Venete",
+   "strade": [
+    "A4 Padova Est-Mestre",
+    "A57",
+    "Passante di Mestre"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/nfsmitgov/files/media/documentazione/2025-03/CAV.pdf",
+    "https://moveo.telepass.com/autostrade-aumenti-pedaggi/"
+   ],
+   "tariffe": {
+    "A4 Padova Est-A57": {
+     "3": 0.0909,
+     "4": 0.13584,
+     "5": 0.15982,
+     "A": 0.06576,
+     "B": 0.06723
+    },
+    "A57": {
+     "3": 0.09349,
+     "4": 0.1401,
+     "5": 0.16497,
+     "A": 0.06795,
+     "B": 0.06952
+    },
+    "Passante": {
+     "3": 0.17748,
+     "4": 0.26941,
+     "5": 0.31847,
+     "A": 0.13171,
+     "B": 0.13481
+    }
+   }
+  },
+  {
+   "id": "teem",
+   "nome": "Tangenziale Esterna",
+   "strade": [
+    "A58"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://moveo.telepass.com/autostrade-aumenti-pedaggi/"
+   ],
+   "tariffe": {
+    "unica": {
+     "3": 0.30938,
+     "4": 0.48851,
+     "5": 0.58404,
+     "A": 0.23434,
+     "B": 0.25037
+    }
+   }
+  },
+  {
+   "id": "asti_cuneo",
+   "nome": "Asti-Cuneo",
+   "strade": [
+    "A33"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://www.asticuneo.it/comunicato-allutenza-tariffe-2026/"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.27472,
+     "4": 0.35895,
+     "5": 0.41517,
+     "A": 0.13541,
+     "B": 0.16881
+    },
+    "free-flow": {
+     "1": 0.13541,
+     "2": 0.16881,
+     "3": 0.27472,
+     "4": 0.4105
+    }
+   }
+  },
+  {
+   "id": "strada_parchi",
+   "nome": "Strada dei Parchi",
+   "strade": [
+    "A24",
+    "A25"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0,
+   "controllo": "5 classi",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://moveo.telepass.com/autostrade-aumenti-pedaggi/"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.13682,
+     "4": 0.21166,
+     "5": 0.25161,
+     "A": 0.10466,
+     "B": 0.10714
+    }
+   }
+  },
+  {
+   "id": "autovia_padana",
+   "nome": "Autovia Padana",
+   "strade": [
+    "A21 Piacenza-Brescia"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://moveo.telepass.com/autostrade-aumenti-pedaggi/"
+   ],
+   "tariffe": {
+    "Piacenza-Brescia": {
+     "3": 0.10732,
+     "4": 0.16304,
+     "5": 0.19267,
+     "A": 0.07967,
+     "B": 0.08156
+    },
+    "Ospitaletto-Montichiari": {
+     "3": 0.16762,
+     "4": 0.26262,
+     "5": 0.3132,
+     "A": 0.11833,
+     "B": 0.13395
+    }
+   },
+   "note": "Ospitaletto-Montichiari, classe A: il valore pubblicato (0,08965 netto) e basso rispetto alla classe B, forse un refuso."
+  },
+  {
+   "id": "salt_a15",
+   "nome": "SALT",
+   "strade": [
+    "A15 Parma-La Spezia"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://moveo.telepass.com/autostrade-aumenti-pedaggi/"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.18929,
+     "4": 0.29226,
+     "5": 0.33733,
+     "A": 0.13282,
+     "B": 0.13608
+    }
+   }
+  },
+  {
+   "id": "cdt_a12",
+   "nome": "Concessioni del Tirreno",
+   "strade": [
+    "A12 Sestri Levante-Livorno",
+    "A11/A12 Viareggio-Lucca",
+    "A15 Fornola-La Spezia"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0,
+   "controllo": "5 classi Sestri-Livorno",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://www.concessionideltirreno.it/comunicato-allutenza-tariffe-2026-2/",
+    "https://www.itpspa.it/tronco-a21/info-pedaggio/",
+    "https://www.concessionideltirreno.it/info-pedaggio-a12/"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.14179,
+     "4": 0.2155,
+     "5": 0.24777,
+     "A": 0.09721,
+     "B": 0.09948
+    },
+    "montagna": {
+     "3": 0.20168,
+     "4": 0.31227,
+     "5": 0.36066,
+     "A": 0.14212,
+     "B": 0.14558
+    }
+   },
+   "note": "Sarzana-Livorno e pianura. A15 Fornola-La Spezia: non verificata.",
+   "trattiMontagna": [
+    {
+     "strada": "A12",
+     "da": "Sestri Levante",
+     "a": "Albiano Magra",
+     "km": [
+      48.7,
+      93
+     ]
+    },
+    {
+     "strada": "A11/A12",
+     "da": "Viareggio",
+     "a": "Lucca Ovest"
+    }
+   ],
+   "origineTratti": "ricavata_dai_pedaggi_ufficiali"
+  },
+  {
+   "id": "cdt_a10",
+   "nome": "Concessioni del Tirreno",
+   "strade": [
+    "A10 Savona-Ventimiglia"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://www.concessionideltirreno.it/comunicato-allutenza-tariffe-2026/"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.24601,
+     "4": 0.32075,
+     "5": 0.37051,
+     "A": 0.12872,
+     "B": 0.15049
+    }
+   }
+  },
+  {
+   "id": "fiori_a6",
+   "nome": "Autostrada dei Fiori",
+   "strade": [
+    "A6 Torino-Savona"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0.015,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://www.autostradadeifiori.it/comunicato-allutenza-tariffe-2026/"
+   ],
+   "tariffe": {
+    "montagna": {
+     "3": 0.13758,
+     "4": 0.2087,
+     "5": 0.23991,
+     "A": 0.09404,
+     "B": 0.09624
+    }
+   }
+  },
+  {
+   "id": "alto_adriatico",
+   "nome": "Autostrade Alto Adriatico",
+   "strade": [
+    "A4 Venezia-Trieste",
+    "A23 Palmanova-Udine",
+    "A28",
+    "A34",
+    "A57"
+   ],
+   "origine": "ufficiale_2025_piu_aumento",
+   "aumento2026": 0,
+   "controllo": "no",
+   "fonti": [
+    "https://www.mit.gov.it/documentazione/oneri-per-luso-delle-infrastrutture-ex-direttiva-199962ce",
+    "https://moveo.telepass.com/autostrade-aumenti-pedaggi/"
+   ],
+   "tariffe": {
+    "pianura": {
+     "3": 0.10547,
+     "4": 0.15991,
+     "5": 0.18898,
+     "A": 0.07812,
+     "B": 0.07997
+    }
+   },
+   "note": "La societa annuncia tariffe invariate anche per il 2027."
+  },
+  {
+   "id": "spv",
+   "nome": "Superstrada Pedemontana Veneta",
+   "strade": [
+    "SPV Montecchio Maggiore-Spresiano"
+   ],
+   "origine": "convenzione_confermata_2026",
+   "aumento2026": null,
+   "controllo": "5 classi",
+   "fonti": [
+    "https://superstradapedemontanaveneta.it/calcolatore-pedaggi/",
+    "https://it.wikipedia.org/wiki/Superstrada_Pedemontana_Veneta"
+   ],
+   "tariffe": {
+    "unica": {
+     "3": 0.2255,
+     "4": 0.3573,
+     "5": 0.42755,
+     "A": 0.1642,
+     "B": 0.1835
+    }
+   },
+   "note": "Colceresa-Bassano Ovest gratuita dal 19/10/2026 fino a fine lavori al ponte Rivarotta. Con telepedaggio, sconto del 60% nei feriali sui tragitti interni fino a 25 km (massimo 2 al giorno): non calcolato."
+  },
+  {
+   "id": "cas",
+   "nome": "Consorzio Autostrade Siciliane",
+   "strade": [
+    "A18 Messina-Catania",
+    "A20 Messina-Palermo"
+   ],
+   "origine": "ricavata_dai_pedaggi_ufficiali",
+   "aumento2026": 0.015,
+   "controllo": "5 classi sulla A18; solo classe A sulla A20",
+   "fonti": [
+    "https://www.ilsicilia.it",
+    "https://www.tcftv.it"
+   ],
+   "tariffe": {
+    "A18 Messina-Giardini": {
+     "3": 0.11137,
+     "4": 0.14133,
+     "5": 0.16074,
+     "A": 0.0556,
+     "B": 0.06388
+    },
+    "A18 Giardini-Catania": {
+     "3": 0.07912,
+     "4": 0.10041,
+     "5": 0.1142,
+     "A": 0.0395,
+     "B": 0.04539
+    },
+    "A20": {
+     "3": 0.1193,
+     "4": 0.15141,
+     "5": 0.17219,
+     "A": 0.05956,
+     "B": 0.06844
+    }
+   },
+   "note": "Classe A dalle tariffe 2025 piu 1,5%; le altre classi ricavate dal rapporto fra i pedaggi ufficiali. Da Messina Nord si pagano circa 15 km in piu (tratto prima del casello)."
+  }
+ ],
+ "importiFissi": [
+  {
+   "nome": "SITAF A32, Avigliana",
+   "importi": {
+    "3": 10.5,
+    "4": 13.7,
+    "5": 15.9,
+    "A": 5.5,
+    "B": 6.5
+   },
+   "fonte": "https://www.sitaf.it/tariffe-e-abbonamenti-a32/"
+  },
+  {
+   "nome": "SITAF A32, Salbertrand",
+   "importi": {
+    "3": 14.4,
+    "4": 18.8,
+    "5": 21.7,
+    "A": 7.5,
+    "B": 8.8
+   },
+   "fonte": "https://www.sitaf.it/tariffe-e-abbonamenti-a32/"
+  },
+  {
+   "nome": "Tangenziale di Napoli",
+   "importi": {
+    "auto": 1.05
+   }
+  },
+  {
+   "nome": "A3 Napoli-Salerno",
+   "importi": {
+    "A": 2.3
+   },
+   "note": "Con telepedaggio, sotto i 30 km, da 0,80 a 2,30."
+  },
+  {
+   "nome": "Traforo del Monte Bianco, lato Italia",
+   "importi": {
+    "1": [
+     56.4,
+     70.4
+    ],
+    "2": [
+     74.7,
+     93.8
+    ],
+    "3": [
+     204.8,
+     318.8
+    ],
+    "4": [
+     411.6,
+     646.5
+    ],
+    "moto": [
+     37.3,
+     46.9
+    ]
+   },
+   "note": "Andata, andata e ritorno.",
+   "fonte": "https://tunnelmb.net/public/files/301/3_01-carta-dei-servizi-ita-2026.pdf"
+  },
+  {
+   "nome": "Traforo del Frejus, lato Italia",
+   "importi": {
+    "1": [
+     56.4,
+     70.4
+    ],
+    "2": [
+     74.7,
+     93.8
+    ]
+   },
+   "note": "Andata, andata e ritorno."
+  },
+  {
+   "nome": "Gran San Bernardo, lato Italia",
+   "importi": {
+    "A2": [
+     33.5,
+     53.5
+    ]
+   },
+   "note": "Andata, andata e ritorno. Dal 01/02/2026."
+  },
+  {
+   "nome": "Barriera Milano Nord (A8)",
+   "importi": {
+    "auto": 1.9
+   },
+   "note": "Altroconsumo 2026: Malpensa-Milano 1,90; Varese-Milano Nord 3,60 (con Gallarate Nord).",
+   "fonte": "https://www.altroconsumo.it/auto-e-moto/automobili/news/aumenti-pedaggi-autostrade-2026"
+  },
+  {
+   "nome": "Barriera Gallarate Nord (A8)",
+   "importi": {
+    "auto": 1.7
+   },
+   "note": "Come sopra.",
+   "fonte": "https://www.altroconsumo.it/auto-e-moto/automobili/news/aumenti-pedaggi-autostrade-2026"
+  },
+  {
+   "nome": "Casello di Gallarate (A8)",
+   "importi": {
+    "auto": 0.8
+   },
+   "note": "Fonte non ufficiale.",
+   "fonte": "https://costochilometrico.it/"
+  },
+  {
+   "nome": "Barriera Como Grandate (A9)",
+   "importi": {
+    "auto": 2.4
+   },
+   "note": "Fonte non ufficiale, uguale all'importo della stampa ticinese per il 2024.",
+   "fonte": "https://costochilometrico.it/"
+  },
+  {
+   "nome": "Barriere tangenziali di Milano: Terrazzano, Vimercate, Sesto San Giovanni",
+   "importi": {
+    "Terrazzano": 3.5,
+    "Vimercate": 2.1,
+    "Sesto San Giovanni": 2.7
+   }
+  }
+ ],
+ "mancanti": [
+  {
+   "nome": "Barriere A12 Roma-Civitavecchia",
+   "strade": [
+    "A12"
+   ],
+   "note": "Importo fisso per barriera: fonti in disaccordo."
+  },
+  {
+   "nome": "Barriere della tangenziale di Torino",
+   "strade": [
+    "A55"
+   ],
+   "note": "Importo fisso per barriera: fonti in disaccordo."
+  }
+ ]
+}
