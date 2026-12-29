@@ -13,6 +13,8 @@ internal object ItalyTolls {
     /** How near the route passes a barrier it goes through, and how far that can be from a toll stretch. */
     private const val BARRIER_M = 80.0
     private const val BARRIER_FROM_TOLL_M = 2000.0
+    /** Near a barrier again within this far along the route is still the same time through it (a slip road looping round it). */
+    private const val SAME_PASS_M = 5000.0
     /** Toll road with no known rate that's too short to matter. */
     private const val UNKNOWN_M = 500.0
 
@@ -21,7 +23,8 @@ internal object ItalyTolls {
         fun has(p: LL) = p.lat in south..north && p.lon in west..east
     }
 
-    class Barrier(val at: LL, val eur: Double)
+    /** [back]: through it and back again, where that's less than paying twice (the tunnels' return ticket). */
+    class Barrier(val at: LL, val eur: Double, val back: Double = 2 * eur)
 
     /** [updated]: the day the rates were last changed (2026-12-29), so the newer of two files can be told. */
     class Rates(val updated: String, val endKm: Double, val roads: Map<String, List<Zone>>, val flat: Map<String, Double>, val barriers: List<Barrier>)
@@ -32,7 +35,11 @@ internal object ItalyTolls {
     /** [eur] is what's known of it; [part]: some of the way has a toll that isn't. */
     class Cost(val eur: Double, val part: Boolean)
 
+    /** In the box round Italy, which holds some of its neighbours too: [isItaly] tells for sure, once there's a route. */
     fun inItaly(p: LL) = p.lat in 35.4..47.2 && p.lon in 6.6..18.6
+
+    /** A country as TomTom writes it (ITA; two letters in case it ever does). */
+    fun isItaly(country: String) = country == "ITA" || country == "IT"
 
     private val number = Regex("(?:^|[^A-Z0-9])(A\\d+(?:/A\\d+)?|SPV)(?!\\d)")
 
@@ -61,7 +68,7 @@ internal object ItalyTolls {
                 }
             },
             flat.keys().asSequence().associateWith { flat.getDouble(it) },
-            (0 until booths.length()).map { n -> booths.getJSONArray(n).let { Barrier(LL(it.getDouble(1), it.getDouble(2)), it.getDouble(3)) } },
+            (0 until booths.length()).map { n -> booths.getJSONArray(n).let { Barrier(LL(it.getDouble(1), it.getDouble(2)), it.getDouble(3), it.optDouble(4, 2 * it.getDouble(3))) } },
         )
     } catch (e: Exception) { null }
 
@@ -73,21 +80,25 @@ internal object ItalyTolls {
         if (pts.size < 2) return null
         val stretches = tolls.map { Span(it.from.coerceIn(0, pts.lastIndex), it.to.coerceIn(0, pts.lastIndex)) }.filter { it.to > it.from }.sortedBy { it.from }
         if (stretches.isEmpty()) return null
-        val italy = countries.filter { it.name == "ITA" || it.name == "IT" }
+        val italy = countries.filter { isItaly(it.name) }
         val motorways = signs.mapNotNull { s -> roadOf(s.name)?.let { Span(s.from.coerceIn(0, pts.lastIndex), s.to, it) } }.sortedBy { it.from }
 
         var eur = 0.0
         var unknownM = 0.0
-        val used = HashSet<String>()
+        val used = HashSet<String>()   // the roads of this trip, for those that take a fixed amount each time
         var tripStart = 0.0     // the rate where the trip began and where it is now, for the kilometres to and from the booths
         var tripNow = 0.0
+        fun endTrip() {
+            eur += (tripStart + tripNow) * rates.endKm + used.sumOf { rates.flat[it] ?: 0.0 }
+            tripStart = 0.0; tripNow = 0.0; used.clear()
+        }
         var done = 0            // up to which point it's counted (stretches can overlap)
         var sign = -1
         var road: String? = null
         for ((k, s) in stretches.withIndex()) {
             val newTrip = k == 0 || cum[s.from] - cum[done] > SAME_TRIP_M
             if (newTrip) {
-                eur += (tripStart + tripNow) * rates.endKm; tripStart = 0.0; tripNow = 0.0
+                endTrip()
                 while (sign < motorways.lastIndex && motorways[sign + 1].from <= s.from) sign++
                 // (the slip road it starts with has no number: it's the motorway's it leads to)
                 road = (motorways.getOrNull(sign)?.takeIf { it.to > s.from }
@@ -106,18 +117,22 @@ internal object ItalyTolls {
             }
             done = maxOf(done, s.to)
         }
-        eur += (tripStart + tripNow) * rates.endKm
-        for ((road, once) in rates.flat) if (road in used) eur += once
-        for (b in rates.barriers) if (passes(b.at, pts, cum, stretches)) eur += b.eur
+        endTrip()
+        for (b in rates.barriers) {
+            val times = passes(b.at, pts, cum, stretches)
+            eur += (times / 2) * b.back + (times % 2) * b.eur
+        }
         return Cost(Math.round(eur * 10.0) / 10.0, unknownM > UNKNOWN_M)
     }
 
-    /** Whether the route goes through the barrier at [p], on a toll stretch or just before or after one. */
-    private fun passes(p: LL, pts: List<LL>, cum: DoubleArray, tolls: List<Span>): Boolean {
+    /** How many times the route goes through the barrier at [p], on a toll stretch or just before or after one (there and back is two). */
+    private fun passes(p: LL, pts: List<LL>, cum: DoubleArray, tolls: List<Span>): Int {
         val mLat = 111195.0
         val mLon = mLat * cos(Math.toRadians(p.lat))
         val dLat = BARRIER_M / mLat
         val dLon = BARRIER_M / mLon
+        var times = 0
+        var lastAt = Double.NEGATIVE_INFINITY   // how far along the route it was last near it
         for (i in 0 until pts.lastIndex) {
             val a = pts[i]; val b = pts[i + 1]
             if ((a.lat < p.lat - dLat && b.lat < p.lat - dLat) || (a.lat > p.lat + dLat && b.lat > p.lat + dLat) ||
@@ -127,8 +142,10 @@ internal object ItalyTolls {
             val len2 = dx * dx + dy * dy
             val t = if (len2 > 0.0) (-(ax * dx + ay * dy) / len2).coerceIn(0.0, 1.0) else 0.0
             if (hypot(ax + t * dx, ay + t * dy) > BARRIER_M) continue
-            if (tolls.any { cum[i + 1] > cum[it.from] - BARRIER_FROM_TOLL_M && cum[i] < cum[it.to] + BARRIER_FROM_TOLL_M }) return true
+            if (tolls.none { cum[i + 1] > cum[it.from] - BARRIER_FROM_TOLL_M && cum[i] < cum[it.to] + BARRIER_FROM_TOLL_M }) continue
+            if (cum[i] - lastAt > SAME_PASS_M) times++
+            lastAt = cum[i + 1]
         }
-        return false
+        return times
     }
 }

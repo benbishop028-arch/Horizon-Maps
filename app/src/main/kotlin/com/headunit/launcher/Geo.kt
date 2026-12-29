@@ -652,19 +652,24 @@ object TomTomRest {
         // the toll sections (usage-based tolls and vignettes), so a route with tolls is known and a toll-free one can be offered:
         // only when that's on (or a car's tolls in Italy can be worked out) and not rerouting, each request with lanes tried first
         // with them. Refused, and then taken without them, they're not asked again (a refusal can also mean no route at all, which
-        // says nothing about them)
+        // says nothing about them). The road numbers go on top of those and are given up first, so a server that refuses only
+        // them still tells where the tolls are
         val italy = !quick && !Vehicle.lorry && (listOf(from, to) + via).any { ItalyTolls.inItaly(it) }
         val shields = italy && shieldSecOk
-        val tollQ = "&sectionType=toll&sectionType=tollVignette" + (if (tollCountries.isEmpty() && !italy) "" else "&sectionType=country") + (if (shields) "&sectionType=roadShields" else "")
+        val tollQ = "&sectionType=toll&sectionType=tollVignette" + (if (tollCountries.isEmpty() && !italy) "" else "&sectionType=country")
+        val shieldQ = "&sectionType=roadShields"
         if (tollSecOk && ((offerNoToll && !quick) || italy || tollCountries.isNotEmpty())) {
             val withTolls = ArrayList<String>()
-            for (u in attempts) { if (u.contains("sectionType=lanes")) withTolls += u + tollQ; withTolls += u }
+            for (u in attempts) {
+                if (u.contains("sectionType=lanes")) { if (shields) withTolls += u + tollQ + shieldQ; withTolls += u + tollQ }
+                withTolls += u
+            }
             attempts.clear(); attempts.addAll(withTolls)
         }
         // (the toll-free route: only requests that bring the toll sections, so its answer is known to have none, and two tries at
         // most, as it's asked for after the routes are already found)
         if (noToll) {
-            val withTolls = attempts.filter { it.endsWith(tollQ) }.take(2)
+            val withTolls = attempts.filter { it.endsWith(if (shields) tollQ + shieldQ else tollQ) }.take(2)
             if (withTolls.isEmpty()) return emptyList<Route>() to false
             attempts.clear(); attempts.addAll(withTolls)
         }
@@ -675,12 +680,14 @@ object TomTomRest {
         var last: IOException? = null
         var refused: String? = null
         var tollRefused = false
+        var shieldRefused = false
         var applied = false
         for ((idx, u) in attempts.withIndex()) {
             try {
                 body = if (avoidJson != null && u.startsWith(CLASSIC)) post(u, avoidJson, connectMs, readMs)
                 else get(u, connectMs, readMs)
                 tollRefused = refused == u + tollQ
+                shieldRefused = refused == u + shieldQ
                 applied = departAtMs > 0 && u.contains("departAt="); break
             }
             catch (e: IOException) {
@@ -688,8 +695,9 @@ object TomTomRest {
                 val m = e.message ?: ""
                 refused = if (m.startsWith("HTTP 400")) u else null
                 if (noToll && !m.startsWith("HTTP 400")) break
-                // (a request with the toll sections refused: the same one without them comes next and tells whether it was them)
-                if (u.endsWith(tollQ)) { if (!m.startsWith("HTTP") || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) break; continue }
+                // (a request with the toll sections refused: the same one without them comes next and tells whether it was them;
+                // the same for the road numbers)
+                if (u.endsWith(tollQ) || u.endsWith(shieldQ)) { if (!m.startsWith("HTTP") || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) break; continue }
                 if (m.startsWith("HTTP 400") && u.contains("sectionType=tunnel")) tunnelSecOk = false
                 else if (m.startsWith("HTTP 400") && u.contains("sectionType=speedLimit")) speedSecOk = false
                 // no signal, a bad key or too many requests: trying the other request variants cannot help (and only uses up the quota)
@@ -707,8 +715,8 @@ object TomTomRest {
         }
         val arr = JSONObject(body).optJSONArray("routes") ?: JSONArray()
         val got = (0 until arr.length()).map { parse(arr.getJSONObject(it), italy) }
-        // (refused with the toll sections and then a route without them: this server won't give them, or first of all the road numbers)
-        if (tollRefused && got.isNotEmpty()) { if (shields) shieldSecOk = false else tollSecOk = false }
+        // (refused with the toll sections, or the road numbers, and then a route without them: this server won't give them)
+        if (got.isNotEmpty()) { if (shieldRefused) shieldSecOk = false; if (tollRefused) tollSecOk = false }
         return got to applied
     }
 
@@ -1074,7 +1082,6 @@ object TomTomRest {
 
     /** What the tolls cost a car, from the route's toll, country and road number sections; the road numbers in its directions when it has none of those. */
     private fun italyTolls(r: JSONObject, pts: List<LL>, cum: DoubleArray, insArr: JSONArray, metres: (JSONObject) -> Double): ItalyTolls.Cost? {
-        val rates = ItalyTollRates.get() ?: return null
         val tolls = ArrayList<ItalyTolls.Span>(); val lands = ArrayList<ItalyTolls.Span>(); val signs = ArrayList<ItalyTolls.Span>()
         val secs = r.optJSONArray("sections") ?: return null
         for (n in 0 until secs.length()) {
@@ -1092,6 +1099,9 @@ object TomTomRest {
                 }
             }
         }
+        // (a route near Italy that never enters it, in Slovenia or Switzerland: the rates aren't read or looked for)
+        if (lands.none { ItalyTolls.isItaly(it.name) }) return null
+        val rates = ItalyTollRates.get() ?: return null
         if (signs.isEmpty()) {
             val turns = (0 until insArr.length()).mapNotNull { insArr.optJSONObject(it) }
             val at = turns.map { t -> cum.binarySearch(metres(t)).let { if (it < 0) -it - 1 else it }.coerceAtMost(pts.lastIndex) }

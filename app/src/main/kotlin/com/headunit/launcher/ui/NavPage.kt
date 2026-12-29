@@ -1381,7 +1381,12 @@ internal fun smallUnitPrices(c: java.util.Currency): Boolean = c.currencyCode in
 /** An amount of money in [cur] (by default [moneyCurrency]), written the phone's way ("£2.10", "₹225.40"). */
 internal fun formatMoney(prefs: com.headunit.launcher.Prefs, amount: Double, cur: java.util.Currency = moneyCurrency(prefs)): String {
     val loc = if (cur.currencyCode == "GBP") java.util.Locale.UK else java.util.Locale.getDefault()
-    return java.text.NumberFormat.getCurrencyInstance(loc).apply { currency = cur }.format(amount)
+    // (the currency's own decimals: a phone set for yen would write euros without their cents)
+    val decimals = cur.defaultFractionDigits
+    return java.text.NumberFormat.getCurrencyInstance(loc).apply {
+        currency = cur
+        if (decimals >= 0) { minimumFractionDigits = decimals; maximumFractionDigits = decimals }
+    }.format(amount)
 }
 
 

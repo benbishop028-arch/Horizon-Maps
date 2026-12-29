@@ -1,5 +1,5 @@
 {
- "about": "Italian motorway tolls for a car (class A) in 2026: euros a km with VAT and the ANAS share; each road's zones as [rate, south, west, north, east], the first that fits counts (? = not known); flat = euros once a trip; booths = barriers with a fixed amount, or the stretch beyond them. Sources and other classes: tools/pedaggi-italia-2026.json. Tolls change every 1 January: change the numbers and the updated day here, and the app picks them up by itself.",
+ "about": "Italian motorway tolls for a car (class A) in 2026: euros a km with VAT and the ANAS share; each road's zones as [rate, south, west, north, east], the first that fits counts (? = not known); flat = euros once a trip; booths = barriers with a fixed amount, or the stretch beyond them (a second amount: there and back, where a return ticket costs less than two). Sources and other classes: tools/pedaggi-italia-2026.json. Tolls change every 1 January: change the numbers and the updated day here, and the app picks them up by itself.",
  "format": 1,
  "updated": "2026-12-29",
  "rates": {
@@ -92,8 +92,8 @@
   ["Avigliana", 45.0946, 7.394, 5.5],
   ["Salbertrand", 45.0582, 6.8662, 7.5],
   ["Firenze Ovest", 43.8262, 11.1619, 0.35],
-  ["Monte Bianco", 45.8174, 6.9524, 56.4],
-  ["Fréjus", 45.1944, 6.6742, 56.4],
-  ["Gran San Bernardo", 45.8499, 7.1611, 33.5]
+  ["Monte Bianco", 45.8174, 6.9524, 56.4, 70.4],
+  ["Fréjus", 45.1944, 6.6742, 56.4, 70.4],
+  ["Gran San Bernardo", 45.8499, 7.1611, 33.5, 53.5]
  ]
 }

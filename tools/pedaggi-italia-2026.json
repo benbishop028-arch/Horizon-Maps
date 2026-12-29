@@ -239,6 +239,7 @@
    "origine": "ufficiale_2026",
    "aumento2026": 0.015,
    "controllo": "5 classi",
+   "note": "Nell'app (tolls-it.json) la classe A e 0,0765, non la tariffa pubblicata: i km tariffari sono piu di quelli di strada. Verona Est-Padova Ovest costa 5,30 su 75 km tariffari, e con 0,07006 sui 67 km di strada veniva 4,72. Taratura su questo solo pedaggio.",
    "fonti": [
     "https://www.a4holding.it/web/a4-brescia-padova/pedaggi-e-pagamenti"
    ],

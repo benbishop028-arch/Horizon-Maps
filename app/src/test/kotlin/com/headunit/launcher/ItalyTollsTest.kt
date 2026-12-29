@@ -15,7 +15,7 @@ class ItalyTollsTest {
 
     /** A route due north along 11° E from [south], a point every [step] degrees (0.01 is 1.11 km). */
     private fun north(south: Double, points: Int, step: Double = 0.01, east: Double = 11.0) = List(points) { LL(south + it * step, east) }
-    private fun metres(pts: List<LL>) = DoubleArray(pts.size).also { for (i in 1 until pts.size) it[i] = it[i - 1] + (pts[i].lat - pts[i - 1].lat) * 111195.0 }
+    private fun metres(pts: List<LL>) = DoubleArray(pts.size).also { for (i in 1 until pts.size) it[i] = it[i - 1] + kotlin.math.abs(pts[i].lat - pts[i - 1].lat) * 111195.0 }
     private fun span(from: Int, to: Int, name: String = "") = ItalyTolls.Span(from, to, name)
     private fun cost(pts: List<LL>, tolls: List<ItalyTolls.Span>, signs: List<ItalyTolls.Span>, countries: List<ItalyTolls.Span> = listOf(span(0, maxOf(0, pts.lastIndex), "ITA")), with: ItalyTolls.Rates = rates) =
         ItalyTolls.cost(with, pts, metres(pts), tolls, countries, signs)
@@ -78,6 +78,17 @@ class ItalyTollsTest {
         assertEquals(0.9, cost(through, listOf(span(0, 10)), signs)!!.eur, 0.001)
     }
 
+    @Test fun thereAndBackPaysTheBarrierTwice() {
+        val pts = north(43.0, 101).let { it + it.reversed() }   // 222.4 km at 0.08
+        val tolls = listOf(span(0, pts.lastIndex)); val signs = listOf(span(0, pts.lastIndex, "A1"))
+        assertEquals(17.8 + 2.8, cost(pts, tolls, signs)!!.eur, 0.001)
+        // (a tunnel's return ticket costs less than two single ones)
+        val tunnel = ItalyTolls.read("""{"format": 1, "updated": "", "rates": {"flat": 0.08}, "roads": {"A1": [["flat"]]}, "flat": {}, "end_km": 0,
+            "booths": [["Tunnel", 43.5, 11.0, 56.4, 70.4]]}""")!!
+        assertEquals(17.8 + 70.4, cost(pts, tolls, signs, with = tunnel)!!.eur, 0.001)
+        assertEquals(8.9 + 56.4, cost(north(43.0, 101), listOf(span(0, 100)), listOf(span(0, 100, "A1")), with = tunnel)!!.eur, 0.001)
+    }
+
     @Test fun theBoothsAreCountedOnceATrip() {
         val far = ItalyTolls.Rates("", 10.0, rates.roads, emptyMap(), emptyList())
         val pts = north(42.0, 101)
@@ -91,6 +102,8 @@ class ItalyTollsTest {
     @Test fun aFixedAmountForTheWholeRoad() {
         val pts = north(40.8, 11)
         assertEquals(1.1, cost(pts, listOf(span(0, 3), span(5, 9)), listOf(span(0, 10, "A56")))!!.eur, 0.001)
+        // (off it for 7.8 km and on again: paid again)
+        assertEquals(2.1, cost(north(40.8, 21), listOf(span(0, 3), span(10, 14)), listOf(span(0, 20, "A56")))!!.eur, 0.001)
     }
 
     @Test fun saysWhenPartOfItIsNotKnown() {
