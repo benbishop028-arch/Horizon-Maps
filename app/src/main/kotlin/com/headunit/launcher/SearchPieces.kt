@@ -37,6 +37,10 @@ object SearchPieces {
     private const val DAY = 24 * 3600_000L
     private const val MAX_BYTES = 180_000_000L
     private const val PER_SEARCH = 4
+    /** Round you: the squares always fetched, and those also fetched when nothing by that name is in them ([fetchFor], wide). */
+    private const val NEAR_KM = 3.0
+    private const val WIDE_KM = 10.0
+    private const val PER_WIDE = 8
 
     /** Where the files are (a test puts its own here). */
     internal var base = BuildConfig.SEARCH_FILES.trim().trimEnd('/')
@@ -123,7 +127,8 @@ object SearchPieces {
             }
             val main = mains(ctx, a, home, near)
             val t = townIn(main, q, near)
-            val here = files(squares(ctx, a, near, country, 3.0))
+            // (the ones further out only where an earlier search has fetched them)
+            val here = files(squares(ctx, a, near, country, WIDE_KM, PER_WIDE))
             // a city or town of just that name, before the shops and streets near you that have it in theirs
             town(main, SearchQuery.words(q), near, 2)?.let { b -> out += OfflineSearchDb.Hit(Place(b.name, b.sub, b.pos), -50.0, exact = true) }
             // ("rue de diekirch" is a street near you, before it's any "rue de..." in Diekirch)
@@ -162,15 +167,15 @@ object SearchPieces {
     }
     private fun group(ctx: Context, cc: String, built: String) = File(root(ctx), "all-${cc.lowercase()}/main-$built-osm.sqlite")
 
-    /** The squares within [km] of [at], in every area that has some, the nearest first and at most [PER_SEARCH] in each. */
-    private fun squares(ctx: Context, a: PieceAreas, at: LL, country: String, km: Double): List<Some> =
-        around(a, at, country).mapNotNull { x -> current(ctx, x.id)?.let { ix -> Some(dir(ctx, ix), ix, near(ix, at, km, PER_SEARCH)) } }.filter { it.pieces.isNotEmpty() }
+    /** The squares within [km] of [at], in every area that has some, the nearest first and at most [max] in each. */
+    private fun squares(ctx: Context, a: PieceAreas, at: LL, country: String, km: Double, max: Int = PER_SEARCH): List<Some> =
+        around(a, at, country).mapNotNull { x -> current(ctx, x.id)?.let { ix -> Some(dir(ctx, ix), ix, near(ix, at, km, max)) } }.filter { it.pieces.isNotEmpty() }
 
     /**
      * Fetches what a search needs and hasn't got: the country's list, the squares round you ([skipNear]: not those), and those of a town
-     * that was typed. True when something new arrived. Never throws; after a failure it leaves the storage alone for a minute.
+     * that was typed. [wide]: the squares further round you instead, unless a town was typed. True when something new arrived. Never throws; after a failure it leaves the storage alone for a minute.
      */
-    fun fetchFor(ctx: Context, q: String, near: LL, country: String, skipNear: Boolean, alive: () -> Boolean): Boolean {
+    fun fetchFor(ctx: Context, q: String, near: LL, country: String, skipNear: Boolean, wide: Boolean = false, alive: () -> Boolean): Boolean {
         if (Net.offline || now() < retryAt) return false
         synchronized(fetching) {
             if (!alive() || now() < retryAt) return false
@@ -194,8 +199,13 @@ object SearchPieces {
                     if (ix.towns) File(dir(ctx, ix), "towns-osm.sqlite").let { f -> if (!f.exists()) { get("${x.id}/${ix.built}/towns.gz", f); new = true } }
                 }
                 val want = ArrayList<Some>()
-                if (!skipNear) want += squares(ctx, a, near, country, 3.0)
-                townIn(mains(ctx, a, home, near), q, near)?.let { lists(it.pos); want += squares(ctx, a, it.pos, country, reach(it.kind)) }
+                val main = mains(ctx, a, home, near)
+                val t = townIn(main, q, near)
+                if (wide) {
+                    if (skipNear || t != null || synchronized(reading) { town(main, SearchQuery.words(q), near, 2) } != null) return new
+                    want += squares(ctx, a, near, country, WIDE_KM, PER_WIDE)
+                } else if (!skipNear) want += squares(ctx, a, near, country, NEAR_KM)
+                t?.let { lists(it.pos); want += squares(ctx, a, it.pos, country, reach(it.kind)) }
                 for (w in want) for (x in w.pieces) for (k in OfflineSearchDb.KINDS) {
                     val f = File(w.d, "${x.name}-$k.sqlite")
                     if (!x.has(k) || f.exists()) continue

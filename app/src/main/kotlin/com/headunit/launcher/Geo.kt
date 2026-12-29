@@ -1272,7 +1272,7 @@ object OsmSearch {
                 val street = listOf(pr.optString("housenumber"), pr.optString("street")).filter { it.isNotBlank() }.joinToString(" ")
                 val name = pr.optString("name").ifBlank { street }.ifBlank { pr.optString("city") }
                 if (name.isBlank()) continue
-                val sub = listOf(if (name != street) street else "", pr.optString("city").takeIf { it != name } ?: "", pr.optString("postcode"),
+                val sub = listOf(if (name != street) street else "", pr.optString("city").takeIf { it != name } ?: "", if (ukRoad(pr.optString("osm_key"), pr.optString("countrycode"))) "" else pr.optString("postcode"),
                     pr.optString("county").takeIf { pr.optString("city").isBlank() } ?: "").filter { it.isNotBlank() }.joinToString(", ")
                 val p = Place(name, sub, LL(co.getDouble(1), co.getDouble(0)))
                 if (out.none { it.name == p.name && Geo.dist(it.pos, p.pos) < 60 }) out += p
@@ -1296,7 +1296,8 @@ object OsmSearch {
             for (i in 0 until arr.length()) {
                 val x = arr.getJSONObject(i)
                 val disp = x.optString("display_name")
-                val p = Place(x.optString("name").ifBlank { disp.substringBefore(',') }, disp.substringAfter(", ", ""), LL(x.getDouble("lat"), x.getDouble("lon")))
+                val under = disp.substringAfter(", ", "").let { if (x.optString("category") == "highway") withoutUkPostcode(it) else it }
+                val p = Place(x.optString("name").ifBlank { disp.substringBefore(',') }, under, LL(x.getDouble("lat"), x.getDouble("lon")))
                 if (out.none { Geo.dist(it.pos, p.pos) < 60 }) out += p
             }
         } catch (e: Exception) { refused(e) }
@@ -1304,6 +1305,12 @@ object OsmSearch {
         if (!anyOk) throw IOException("no signal")
         return out
     }
+
+    // a road in the UK can have several postcodes, and the one the search services give for a whole road is only the nearest to its
+    // middle: often the next road's. A house keeps its own
+    internal fun ukRoad(key: String, country: String) = key == "highway" && country.equals("gb", true)
+    private val UK_POSTCODE = Regex(", [A-Z]{1,2}[0-9][A-Z0-9]? [0-9][A-Z]{2}(?=, United Kingdom$|$)")
+    internal fun withoutUkPostcode(s: String) = s.replace(UK_POSTCODE, "")
 
     /** Waits for its turn: Nominatim allows one request a second. Background threads only. */
     fun nominatimTurn() = synchronized(this) {

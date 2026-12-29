@@ -8,6 +8,13 @@ internal object NearSearch {
     /** [place]: the top result is a shop, business or the like, not a town, street or address (those are rightly far away). */
     fun wanted(near: LL?, found: List<Place>, place: Boolean): Boolean = near != null && place && found.isNotEmpty() && found.none { Geo.dist(it.pos, near) < FAR_M }
 
+    /** Whether something round here has every word typed in its name (a house number aside). True when that can't be told: no position, or a postcode. */
+    fun hasNear(q: String, near: LL?, found: List<Place>): Boolean {
+        val p = SearchQuery.parse(q)
+        if (near == null || p == null || p.words.isEmpty() || SearchPieces.firstPart(SearchQuery.words(q)) != null) return true
+        return found.any { Geo.dist(it.pos, near) < FAR_M && SearchQuery.missing(p, SearchQuery.words(it.name)) == 0 }
+    }
+
     /** The nearby ones first, then the rest of what was found. */
     fun merge(by: List<Place>, into: MutableList<Place>) {
         val new = by.filter { b -> into.none { it.name.equals(b.name, true) && Geo.dist(it.pos, b.pos) < 60.0 } }

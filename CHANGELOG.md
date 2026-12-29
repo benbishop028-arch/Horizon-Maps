@@ -18,6 +18,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Fixed
 - Offline routes that stopped just before a town over a border: with both areas downloaded, the route now goes all the way there (thanks to toas-koas, #731, #792)
 - Roundabout pictures: the arrow points where your exit really is, and only roads that are there are drawn, on online routes too (thanks to desko1973, #803)
+- Searching for a road near you: roads a few kilometres away are found without adding the town, instead of only ones of the same name far away
+- Postcodes in search: a UK road no longer shows the postcode of the road next to it. Houses still show their own
 
 ## 1.0.1517 — 29 Dec 2026
 
