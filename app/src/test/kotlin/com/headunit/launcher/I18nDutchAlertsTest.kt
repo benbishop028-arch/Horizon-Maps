@@ -35,7 +35,11 @@ class I18nDutchAlertsTest {
     @Test fun reviewedSettingsAndReportsHaveClearLabels() {
         val nl = L.tableFor("nl")
         assertEquals("Weergeven op de kaart", nl["Shown on the map"])
-        assertEquals("Als de afslag dichtbij is", nl["When close"])
+        assertEquals("Als afslagen kort op elkaar volgen", nl["When close"])
+        assertEquals("Tijdens routebegeleiding dimt het scherm in tunnels, overdag en 's nachts, zodat het niet verblindt.", nl["While your route goes through a tunnel, day or night, so the screen doesn't dazzle"])
+        assertEquals("Uit: geen waarschuwingsbalk, pop-up of gesproken melding voor wegwerkzaamheden. Ze blijven zichtbaar op de kaart. Ongevallen en afsluitingen worden nog gemeld.", nl["Turn off to stop the warning line and voice for roadworks. Accidents and closures still warn"])
+        assertEquals("Met Zachter en Donker is de routelijn minder fel op een donkere kaart, ongeacht de kleur.", nl["Softer and Dark take the glare off a dark map, in any colour"])
+        assertEquals("Kies het bestand Saved Places.json uit Google Takeout. De opgeslagen plaatsen worden toegevoegd aan Je plaatsen of de gekozen map.", nl["Choose a Saved Places.json file from Google Takeout. The places go where you chose above"])
         assertEquals("Automatische 3D-routevoorvertoning", nl["Fly along a new route"])
         assertEquals("3D-knipperbollen bij zebrapaden", nl["3D Belisha beacons"])
         assertEquals("Super (E5)", nl["Super"])

@@ -207,7 +207,7 @@ internal object I18nLeftOver {
         "Pop-up als de limiet verandert",
         "De banner met de nieuwe limiet. Uit laat alleen het bord bij je snelheidsmeter over, dat pulseert, en het bord op de route verderop",
         "Waarschuwingen voor wegwerkzaamheden",
-        "Uit: geen visuele of gesproken waarschuwingen voor wegwerkzaamheden. Ongevallen en afsluitingen worden wel gemeld.",
+        "Uit: geen waarschuwingsbalk, pop-up of gesproken melding voor wegwerkzaamheden. Ze blijven zichtbaar op de kaart. Ongevallen en afsluitingen worden nog gemeld.",
         "Melding",
         "Wekker",
         "Beltoon",

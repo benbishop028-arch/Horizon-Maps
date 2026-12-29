@@ -5,6 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Improved
+- Dutch: clearer and more natural navigation, alert and settings wording (#805).
 - Route line: smoother close in on TomTom routes, without small zigzags on straight streets (thanks to CroniX-Business, #782)
 - Android Auto: the Report button is the same yellow triangle whichever side the cards are on (thanks to joebGer19, #784)
 - Your car on the map: zoomed in close, it now grows with the road instead of looking tiny in its lane (thanks to CroniX-Business, #779)
