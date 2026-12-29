@@ -1225,9 +1225,10 @@ object MapLibreEngine {
                     val drawn = (view.renderView as? android.view.SurfaceView)?.holder?.surfaceFrame
                     val dw = drawn?.width() ?: 0; val dh = drawn?.height() ?: 0
                     if (dw > 0 && dh > 0 && view.width > 0 && dw < view.width) {
-                        overlay.pxRatio = (if (pixelRatio > 0f) pixelRatio else ctx.resources.displayMetrics.density) * dw / view.width
+                        overlay.fullRatio = if (pixelRatio > 0f) pixelRatio else ctx.resources.displayMetrics.density
+                        overlay.pxRatio = overlay.fullRatio * dw / view.width
                         overlay.viewHeightPx = dh; overlay.viewWidthPx = dw
-                    } else { overlay.pxRatio = pixelRatio; overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width }
+                    } else { overlay.pxRatio = pixelRatio; overlay.fullRatio = 0f; overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width }
                     // (the camera's padding is in the view's pixels, not the smaller picture's: measured against the picture, the buildings sat
                     // too low and slid over the roads whenever Map sharpness was below Full)
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt,

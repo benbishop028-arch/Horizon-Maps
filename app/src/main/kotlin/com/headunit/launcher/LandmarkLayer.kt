@@ -118,6 +118,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
      * the sizes here (the arrow, line widths, the edge of the view) have to follow the map's scale, not the screen's.
      */
     @Volatile var pxRatio = 0f
+    /** The same with Map sharpness at Full (0: the same as [pxRatio]): your car or arrow is measured in the view's own pixels, so it's sized by this one. */
+    @Volatile var fullRatio = 0f
+    private val fullDens: Float get() = if (fullRatio > 0f) fullRatio else pxDens
     private val pxDens: Float get() = if (pxRatio > 0f) pxRatio else context.resources.displayMetrics.density
 
     /** Our own 3D buildings (the map's are switched off where these are made): see [BuildingTiles]. [onBuildings] is told when the area changes. */
@@ -2563,7 +2566,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glDepthMask(true); GLES20.glDepthFunc(GLES20.GL_LESS); GLES20.glColorMask(true, true, true, true)
         GLES20.glClearDepthf(1f); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
-        try { street.draw(a, carZoom, carPpm, pxDens.toDouble(), false, true, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
+        try { street.draw(a, carZoom, carPpm, fullDens.toDouble(), false, true, stLight, stSun, stShade, night, hz, stFog) } catch (e: Throwable) { }
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(0)
     }
@@ -3580,7 +3583,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         // your full 3D car or arrow: drawn later in this frame by the map's top layer ([CarOnTop]), so it is over everything, the route
         // and its turn arrows too (as Mapbox's own location marker is); drawn here only if that layer isn't in the map
         if (stAnchor != null && street.car != null) {
-            carAnchor = stAnchor; street.midW = wc.toFloat(); street.shortPx = Math.min(wp, hp) * density; carZoom = zoom - mapZoomShift; carPpm = worldSize / (40075016.686 * Math.cos(Math.toRadians(street.atLat))); carHaze = hz; carFrame = frames
+            carAnchor = stAnchor; street.midW = wc.toFloat(); street.shortPx = Math.min(wp, hp) * fullDens; carZoom = zoom - mapZoomShift; carPpm = worldSize / (40075016.686 * Math.cos(Math.toRadians(street.atLat))); carHaze = hz; carFrame = frames
             if (!carOnTopAdded) drawCar()
         }
         // leave things tidy for the map's next layers (and a clean depth buffer again, so the labels after us aren't hidden by ours)
