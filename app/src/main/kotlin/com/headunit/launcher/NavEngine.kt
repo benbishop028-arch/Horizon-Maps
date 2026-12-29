@@ -2640,7 +2640,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         updateCheckInFlight = true
         if (manual) updateStatus = L.t("Checking…")
         scope.launch {
-            val u = try { withContext(Dispatchers.IO) { Updater.check() }.also { lastUpdateWorked = true } } catch (e: Exception) { lastUpdateWorked = false; if (manual) updateStatus = L.t("Couldn't check: no connection"); return@launch } finally { updateCheckInFlight = false }
+            val u = try { withContext(Dispatchers.IO) { Updater.check() }.also { lastUpdateWorked = true } } catch (e: Exception) { lastUpdateWorked = false; if (manual) updateStatus = L.t("Couldn't check: no connection") + (if (Net.offline) " (" + L.t("Offline mode") + ")" else ""); return@launch } finally { updateCheckInFlight = false }
             prefs.put(PreferenceKeys.UPDATE_LAST_CHECK, now.toString())
             if (u == null) { if (manual) updateStatus = L.t("You have the latest version"); return@launch }
             if (manual) updateStatus = L.t("Version {0} is available", u.version)
