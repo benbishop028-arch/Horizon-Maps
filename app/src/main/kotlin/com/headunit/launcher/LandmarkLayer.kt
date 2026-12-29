@@ -1876,7 +1876,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         val kind = wxKind; if (kind == 0) return
         val H = viewHeightPx; val W = viewWidthPx
         if (H <= 0 || W <= 0) return
-        if (kind == 1) { rainLook.draw(W, H, cam?.tilt ?: 50.0, wxHeavy, lk[MapLight.NIGHTNESS], DeviceClass.strong(), DeviceClass.strong()); if (rainLook.note.isNotEmpty()) skyNote = rainLook.note; return }
+        // (drops that bend the map need a copy of it in every frame: elsewhere the copy was up to a tenth of a second old, so while driving they
+        // showed torn, left-behind bits of the route line, shoman94 #807; there they're the plain drops, which also cost far less)
+        if (kind == 1) { rainLook.draw(W, H, cam?.tilt ?: 50.0, wxHeavy, lk[MapLight.NIGHTNESS], DeviceClass.strong(), DeviceClass.quick()); if (rainLook.note.isNotEmpty()) skyNote = rainLook.note; return }
         if (wxProg == 0) {
             if (wxTried) return
             wxTried = true

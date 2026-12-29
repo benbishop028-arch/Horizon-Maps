@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - 3D car and arrow: they keep their size when you move a tilted map by hand, instead of shrinking towards the top (thanks to CroniX-Business, #780)
 - Road name under your arrow: city streets that also have a road number (like Heron Road in Ottawa) show their name instead of just the number, and the name now shows without a route even with speed limits switched off or no signal (thanks to AdventurousLack7619 and mariogrc)
 - 3D car and arrow: no longer drawn too big when Map sharpness is below 100% (thanks to stingone, #812)
+- Rain on the map: the raindrops no longer tear up the route line while you drive (thanks to shoman94, #807)
 
 ## 1.0.1512 — 28 Dec 2026
 

@@ -21,11 +21,11 @@ internal class RainLook {
     private var aP = 0; private var aC = 0; private var uFall = 0; private var uDown = 0; private var uSize = 0; private var uAsp = 0
     private var uCol = 0; private var uVig = 0; private var uEdge = -1; private var uMap = 0
     // the picture behind the drops
-    private var tex = 0; private var texW = 0; private var texH = 0; private var noCopy = false; private var copiedAt = 0L
+    private var tex = 0; private var texW = 0; private var texH = 0; private var noCopy = false
     var note = ""; private set
 
     /** The drawing context has gone (or is new): everything is made again. */
-    fun forget() { prog = 0; tried = 0; vbo = 0; tex = 0; texW = 0; texH = 0; noCopy = false; copiedAt = 0L }
+    fun forget() { prog = 0; tried = 0; vbo = 0; tex = 0; texW = 0; texH = 0; noCopy = false }
 
     /** The layer is being removed (its context is current). */
     fun free() {
@@ -47,13 +47,9 @@ internal class RainLook {
     /** Copies what is drawn so far into [tex]; false if this graphics chip can't (then the drops are plain ones). */
     private fun copy(W: Int, H: Int): Boolean {
         if (noCopy) return false
-        val now = android.os.SystemClock.uptimeMillis()
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         if (tex == 0) { val id = IntArray(1); GLES20.glGenTextures(1, id, 0); tex = id[0] }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
-        // (the last copy is still good enough, except on a fast phone)
-        if (tex != 0 && W == texW && H == texH && !DeviceClass.quick() && now - copiedAt < COPY_MS) return true
-        copiedAt = now
         if (W != texW || H != texH) {
             var n = 0; while (GLES20.glGetError() != GLES20.GL_NO_ERROR && n++ < 8) { }
             GLES20.glCopyTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB, 0, 0, W, H, 0)
@@ -144,7 +140,6 @@ internal class RainLook {
 
     companion object {
         const val MAX = 2_100
-        private const val COPY_MS = 95L
         /** How many drops: more on a wider screen ([asp]: its width over its height), though an upright phone isn't left with only a few; less on a slower device. */
         fun count(heavy: Boolean, strong: Boolean, asp: Float): Int =
             (Math.sqrt(asp.toDouble()).toFloat() * (if (heavy) 1360f else 850f) * (if (strong) 1f else 0.75f)).toInt().coerceIn(40, MAX)
