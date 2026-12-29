@@ -24,6 +24,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Road name under your arrow: city streets that also have a road number (like Heron Road in Ottawa) show their name instead of just the number, and the name now shows without a route even with speed limits switched off or no signal (thanks to AdventurousLack7619 and mariogrc)
 - 3D car and arrow: no longer drawn too big when Map sharpness is below 100% (thanks to stingone, #812)
 - Rain on the map: the raindrops no longer tear up the route line while you drive (thanks to shoman94, #807)
+- Live traffic: a route that was planned from your downloaded map now gets live traffic once there's signal, instead of saying "No live traffic" for the whole trip (thanks to toas-koas, #776)
 
 ## 1.0.1512 — 28 Dec 2026
 

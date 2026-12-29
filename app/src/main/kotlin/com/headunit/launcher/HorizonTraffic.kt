@@ -172,8 +172,8 @@ internal object HorizonTraffic {
         for (i in 0..n) { val y = i < n && yes(i); if (y && from < 0) from = i else if (!y && from >= 0) { out += from to i; from = -1 } }
         return out
     }
-    /** Somewhere to put our colours on a route planned on the device (empty when they aren't on offer, as such a route has none of its own). */
-    fun room(pts: List<LL>) = IntArray(if (offered) max(0, pts.size - 1) else 0)
+    /** Somewhere to put traffic colours on a route planned on the device: ours, or live ones that arrive once there's signal (#776). */
+    fun room(pts: List<LL>) = IntArray(max(0, pts.size - 1))
     /** Puts our colours on a route just planned. */
     fun colour(r: Route) {
         if (r.sev.isEmpty()) return

@@ -8343,26 +8343,30 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val rs = try { withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true) } }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
                 if (route !== cur) return@launch
-                rs.firstOrNull()?.let { fresh -> refreshTraffic(cur, fresh, at) }
+                val fresh = rs.firstOrNull() ?: return@launch
+                // (a route from the device's own roads has its own points: matched by closeness, away from the main thread)
+                val near = if (cur.noLive && !fresh.noLive) withContext(Dispatchers.Default) { SameRoad.levels(fresh.pts, fresh.sev, cur.pts, cur.sev.size) } else null
+                if (route !== cur) return@launch
+                refreshTraffic(cur, fresh, at, near)
             } catch (e: Exception) { }
             finally { trafficBusy = false }
         }
     }
 
     /** Copies the latest traffic colouring from a fresh request for the same road onto the route being driven, so amber and red stay current. */
-    private fun refreshTraffic(cur: Route, fresh: Route, at: Double = curProgress) {
+    private fun refreshTraffic(cur: Route, fresh: Route, at: Double = curProgress, near: IntArray? = null) {
         if (fresh.sev.isEmpty() || cur.sev.isEmpty()) return
         fun key(p: LL) = Math.round(p.lat * 1e4) * 1000003L + Math.round(p.lon * 1e4)
         val m = HashMap<Long, Int>(fresh.sev.size * 2)
         for (i in fresh.sev.indices) m[key(fresh.pts[i])] = fresh.sev[i]
-        var hit = 0
+        fun level(i: Int): Int? = m[key(cur.pts[i])] ?: near?.getOrNull(i)?.takeIf { it >= 0 }
         val own = ownOf(cur)
         val base = IntArray(cur.sev.size)
-        for (i in cur.sev.indices) { val v = m[key(cur.pts[i])]; if (v != null) { base[i] = v; hit++ } else base[i] = own[i] }
+        for (i in cur.sev.indices) base[i] = level(i) ?: own[i]
         // only trust it when it is the same road: a good share of the points still ahead must line up with the fresh route
         val firstAhead = max(0, idxAt(cur, at))
         var ahead = 0; var match = 0
-        for (i in firstAhead until cur.sev.size) { ahead++; if (m.containsKey(key(cur.pts[i]))) match++ }
+        for (i in firstAhead until cur.sev.size) { ahead++; if (level(i) != null) match++ }
         if (ahead > 0 && match < ahead * 0.6) return
         // fresh offsets count from where you were when it was asked, so shift them onto the full route
         if (fresh.len > 0) {
