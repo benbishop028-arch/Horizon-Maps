@@ -180,7 +180,7 @@ private fun PlusPlans(plan: String, onPick: (String) -> Unit) {
             val on = o === pick; val fg = if (on) onAccent() else c.text
             Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if (on) c.accent else Color.Transparent).clickable { onPick(o.plan) }.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(o.price, color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (o.plan == "yearly") L.t("a year · save 20%") else L.t("a month"), color = fg, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Text(if (o.plan == "yearly") Plus.yearWords(L.t("a year · save 20%"), Plus.saving(Plus.offers)) else L.t("a month"), color = fg, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
         }
     }

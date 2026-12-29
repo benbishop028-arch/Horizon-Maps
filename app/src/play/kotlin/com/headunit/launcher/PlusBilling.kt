@@ -69,7 +69,7 @@ object PlusBilling {
                 val phases = pick.pricingPhases.pricingPhaseList
                 val paid = phases.lastOrNull { it.priceAmountMicros > 0L } ?: continue
                 val trial = phases.firstOrNull { it.priceAmountMicros == 0L }?.billingPeriod?.let { days(it) } ?: 0
-                out += Plus.Offer(plan, paid.formattedPrice, trial, pd to pick.offerToken)
+                out += Plus.Offer(plan, paid.formattedPrice, trial, pd to pick.offerToken, paid.priceAmountMicros, paid.priceCurrencyCode)
             }
             main.post { Plus.offers = out; Plus.problem = if (out.isEmpty()) L.t("Plus isn't on sale yet") else "" }
         }

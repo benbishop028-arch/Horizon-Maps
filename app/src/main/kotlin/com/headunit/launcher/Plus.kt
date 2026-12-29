@@ -29,7 +29,17 @@ object Plus {
     @Volatile var purchaseToken = ""
     @Volatile var productId = ""
 
-    class Offer(val plan: String, val price: String, val trialDays: Int, val handle: Any)
+    /** [micros], [currency]: the price as a figure, to compare the plans by. */
+    class Offer(val plan: String, val price: String, val trialDays: Int, val handle: Any, val micros: Long = 0L, val currency: String = "")
+
+    /** How many per cent a year costs less than twelve months, rounded down; 0 when it isn't known or isn't less. */
+    fun saving(all: List<Offer>): Int {
+        val m = all.firstOrNull { it.plan == "monthly" } ?: return 0; val y = all.firstOrNull { it.plan == "yearly" } ?: return 0
+        if (m.micros <= 0L || y.micros <= 0L || m.currency != y.currency) return 0
+        return ((m.micros * 12 - y.micros) * 100 / (m.micros * 12)).toInt().coerceAtLeast(0)
+    }
+    /** "a year · save 20%" in any language, with the real [percent], or only "a year" when there's nothing to save. */
+    fun yearWords(words: String, percent: Int): String = if (percent <= 0) words.substringBefore(" · ") else words.replace("20", percent.toString())
 
     /** True on the Play edition without Plus: the OpenStreetMap version. */
     val free: Boolean get() = offered && !active
