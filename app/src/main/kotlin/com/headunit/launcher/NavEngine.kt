@@ -2938,7 +2938,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** With Plus, the house HERE knows when nothing else has it ([HereSearch]), in front of [l]. Only on a full search. */
     private suspend fun withHere(q: String, near: LL?, l: List<Place>, typed: Boolean): List<Place> {
-        if (typed || !HereSearch.wanted(q, near, l)) return l
+        if (typed) return l
+        val want = HereSearch.wanted(q, near, l); HereSearch.pressed(want)
+        if (!want) return l
         val got = withContext(Dispatchers.IO) { HereDevice.check(ctx, prefs); if (HereSearch.on()) HereSearch.find(q, near, countryCode()) else emptyList() }
         for (g in got) HereSearch.standIn(q, g, l)?.let { HereSearch.pair(g, it) }
         return if (got.isEmpty()) l else got + l.filter { o -> got.none { it.sameAddress(o) } }
@@ -3033,8 +3035,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         null
     }
 
+    /** What search was last pressed for, and when: the as-you-type search of the same words, which waits for a pause, doesn't then take its place. */
+    private var pressedFor = ""
+    private var pressedAt = 0L
+
     fun search(text: String, typed: Boolean = false) {
         val q = PlaceWords.withoutNear(text) ?: text
+        if (!typed) { pressedFor = text; pressedAt = android.os.SystemClock.elapsedRealtime() }
+        else if (text == pressedFor && android.os.SystemClock.elapsedRealtime() - pressedAt < 5_000L && (searchJob?.isActive == true || results.isNotEmpty())) return
         val gen = ++searchGen
         // (stopped before anything else: with the box just cleared, a search still running put its results back up)
         searchJob?.cancel()
@@ -8430,7 +8438,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val stamp = if (here) HereTraffic.stamp.intValue else HorizonTraffic.stamp.intValue
         // (HERE's switched off or no longer allowed: its colours go from the route line too)
         if (!on && ownTrafficHere) {
-            ownTrafficHere = false; cur.sev.fill(0); ownSev = null; sevBase = null
+            ownTrafficHere = false; cur.live = null; cur.sev.fill(0); ownSev = null; sevBase = null
             try { applyIncidentSev(cur, incMatches) } catch (e: Exception) { }
             lastDraw = 0L
         }
@@ -8441,8 +8449,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch {
             // (HERE's: where it says nothing the line just stays blue)
             val u = if (here) null else BooleanArray(cur.sev.size)
-            val now = withContext(Dispatchers.Default) { try { if (here) HereTraffic.levels(cur.pts, cur.sev.size) else HorizonTraffic.levels(cur.pts, cur.sev.size, u) } catch (e: Exception) { null } } ?: return@launch
+            var live: RouteLive? = null
+            val now = withContext(Dispatchers.Default) { try { if (here) { val k = cur.clock; val even = cur.freeFlow / max(1.0, cur.len)
+                HereTraffic.look(cur.pts, cur.cum, cur.sev.size) { p -> if (k != null) k.at(p) / k.scale else p * even }.also { live = it.live }.levels } else HorizonTraffic.levels(cur.pts, cur.sev.size, u) } catch (e: Exception) { null } } ?: return@launch
             if (route !== cur) { ownTrafficStamp = -1; return@launch }
+            cur.live = live
             ownSev = now.copyOf(); ownSevRoute = cur
             sevBase = now.copyOf(); sevBaseRoute = cur
             now.copyInto(cur.sev); cur.unknown = u
@@ -8686,7 +8697,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val span = max(1.0, d.end - d.off)
             d.secs * ((d.end - max(p, d.off)) / span).coerceIn(0.0, 1.0)
         }
-        return NavigationPolicy.remainingSegmentTime(r.cum, r.segmentTimes, p) ?: (r.freeFlow * frac + ahead)
+        return NavigationPolicy.remainingSegmentTime(r.cum, r.segmentTimes, p) ?: (r.freeFlow * frac + ahead + liveChange(r, p)).coerceAtLeast(0.0)
+    }
+
+    /** What HERE's live traffic does to the time left from [p] metres along (0 without it). */
+    private fun liveChange(r: Route, p: Double): Double {
+        val l = r.live ?: return 0.0
+        val usual = if (r.baseTime > 0) min(r.clock?.scale ?: 1.0, r.time / r.baseTime) else 1.0
+        return l.change(p, r.freeFlow, r.len, usual)
     }
 
     /** Arrival estimates for intermediate stops while choosing between route options (#405). */
@@ -8733,19 +8751,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val span = max(1.0, d.end - d.off)
                 d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
             }
+            val liveLate = r.live?.late(progress) ?: 0.0
             // plus live incidents' hold-ups that the route's own traffic doesn't know about (a jam announced but not in the time)
             // (only what goes beyond the delay the route already has: the same jam was being counted twice, once in the route's
             // traffic and again as an incident, which could nearly double the time, GitHub #514)
             val incAhead = if (incDelaysRoute !== r) 0.0 else max(0.0, incDelays.sumOf { d ->
                 val span = max(1.0, d.end - d.off)
                 d.secs * ((d.end - max(progress, d.off)) / span).coerceIn(0.0, 1.0)
-            } - ahead)
-            val ahead2 = ahead + incAhead
+            } - ahead - liveLate)
+            val ahead2 = ahead + incAhead + liveLate
             // Mapbox supplies a duration for each road segment. Sum the time still ahead on those segments rather than
             // spreading the whole route's free-flow time evenly by distance (which made ETA wrong on mixed-speed roads).
             // Those segment durations already include traffic, so add only separately detected incident delays here.
             val segmentRemaining = NavigationPolicy.remainingSegmentTime(r.cum, r.segmentTimes, progress)
-            var secs = (segmentRemaining ?: (r.freeFlow * frac + ahead)) + incAhead
+            var secs = (segmentRemaining ?: (r.freeFlow * frac + ahead + liveChange(r, progress)).coerceAtLeast(0.0)) + incAhead
             // Keep the delay figure separate from travel time; it is the traffic delay still ahead, not a second addition.
             var delayMin = Math.round(ahead2 / 60.0).toInt()
             // the time left is smoothed over about half a minute, so a traffic figure that flips back and forth between route
@@ -8763,7 +8782,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             etaSmoothSecs = secs; etaSmoothAt = nowMs; etaSmoothFor = r
             val arrive = Clock.hm(nowMs + (secs * 1000).toLong())
             if (isEv) evPlanStart(r)
-            eta = EtaInfo(arrive, rem, secs, delayMin, r.noLive && delayMin < 1)
+            eta = EtaInfo(arrive, rem, secs, delayMin, r.noLive && delayMin < 1 && (r.live?.share ?: 0.0) < 0.25)
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
             if (via.isEmpty()) { if (stopEtas.isNotEmpty()) stopEtas = emptyList() }

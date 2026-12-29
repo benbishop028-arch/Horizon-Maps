@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.asinh
 import kotlin.math.atan
@@ -57,7 +58,7 @@ internal object HereTraffic {
     private const val MOST_BYTES = 3 * 1024 * 1024
 
     /** One road one way: [pts] is lat, lon, lat, lon... [level] is how it moves (1 freely, 0 not at all). [both]: the other way is there too, so it is drawn at the side. [kmh]: the speed on it, -1 when HERE gives only how it moves. */
-    class Line(val pts: DoubleArray, val level: Double, val closed: Boolean, val left: Boolean, val both: Boolean, val minZoom: Double, val kmh: Double = -1.0)
+    class Line(val pts: DoubleArray, val level: Double, val closed: Boolean, val left: Boolean, val both: Boolean, val minZoom: Double, val kmh: Double = -1.0, /** From one of the large squares, so drawn only roughly. */ val coarse: Boolean = false)
     class Square(val lines: List<Line>, val at: Long)
 
     private val held = LinkedHashMap<Long, Square>()
@@ -237,7 +238,7 @@ internal object HereTraffic {
             var back = 0; for (i in 2 until r.pts.size step 2) if (java.util.Arrays.binarySearch(steps, step(r.pts, i, i - 2)) >= 0) back++
             val pts = DoubleArray(r.pts.size)
             for (i in pts.indices step 2) { pts[i] = Math.toDegrees(atan(sinh(PI * (1 - 2 * (y + r.pts[i + 1] / extent) / size)))); pts[i + 1] = (x + r.pts[i] / extent) / size * 360 - 180 }
-            out += Line(pts, r.level, r.closed, r.left, back * 2 >= r.pts.size / 2 - 1, r.minZoom, r.kmh)
+            out += Line(pts, r.level, r.closed, r.left, back * 2 >= r.pts.size / 2 - 1, r.minZoom, r.kmh, z < NEAR)
         }
     }
     private fun step(p: IntArray, a: Int, b: Int): Long = ((p[a].toLong() and 0xFFFF) shl 48) or ((p[a + 1].toLong() and 0xFFFF) shl 32) or ((p[b].toLong() and 0xFFFF) shl 16) or (p[b + 1].toLong() and 0xFFFF)
@@ -289,25 +290,72 @@ internal object HereTraffic {
     }
     private fun five(d: Double) = Math.round(d * 1e5) / 1e5
 
-    /** The route's colours, one for each of its [n] steps: 0 none, 1 slow, 2 very slow. All 0 when HERE's lines don't tell the two directions apart. */
-    fun levels(pts: List<LL>, n: Int): IntArray {
-        val out = IntArray(n); val s = shot
-        if (!s.eachWay) return out
+    /** What HERE says about a route: [levels] is the colour of each of its steps (0 none, 1 slow, 2 very slow), [live] the time it costs (null: it says nothing about it). */
+    class Look(val levels: IntArray, val live: RouteLive?)
+
+    /**
+     * HERE's traffic on the route [pts] ([cum] metres along), for its first [n] steps. [base]: the seconds the road usually takes with no traffic from
+     * its start to so many metres along. Nothing when HERE's lines don't tell the two directions apart.
+     */
+    fun look(pts: List<LL>, cum: DoubleArray, n: Int, base: (Double) -> Double): Look {
+        val out = IntArray(n); val s = shot; val m = minOf(n, pts.size - 1)
+        onRoute = ""
+        if (!s.eachWay || m < 1 || cum.size < pts.size) return Look(out, null)
         // (only the roads round the route are sorted for looking up: all of them would be a lot of memory on a small phone)
         val cells = HashSet<Long>()
         fun cell(lat: Double, lon: Double, i: Int = 0, j: Int = 0) = (floor(lat * 100).toLong() + i) * 100_000L + floor(lon * 100).toLong() + j
         for (i in pts.indices) {
-            val a = pts[maxOf(0, i - 1)]; val b = pts[i]; val m = floor(Geo.dist(a, b) / 500).toInt() + 1
-            for (k in 1..m) { val lat = a.lat + (b.lat - a.lat) * k / m; val lon = a.lon + (b.lon - a.lon) * k / m; for (x in -1..1) for (y in -1..1) cells += cell(lat, lon, x, y) }
+            val a = pts[maxOf(0, i - 1)]; val b = pts[i]; val c = floor(Geo.dist(a, b) / 500).toInt() + 1
+            for (k in 1..c) { val lat = a.lat + (b.lat - a.lat) * k / c; val lon = a.lon + (b.lon - a.lon) * k / c; for (x in -1..1) for (y in -1..1) cells += cell(lat, lon, x, y) }
         }
-        val by = s.lines.filter { l -> (l.pts.indices step 2).any { cell(l.pts[it], l.pts[it + 1]) in cells } }
-        if (by.isEmpty()) return out
-        val r = HorizonTraffic.Roads("", Array(by.size) { by[it].pts }, "", false)
-        var all = 0.0; var on = 0.0; var fast = 0.0
-        for (i in 0 until minOf(n, pts.size - 1)) { val p = r.at(pts[i], pts[i + 1]); val d = Geo.dist(pts[i], pts[i + 1]); all += d; if (p >= 0) { on += d; if (by[p].kmh >= 0) fast += d }; if (p >= 0) out[i] = by[p].level.let { if (it < 0.4) 2 else if (it < 0.75) 1 else 0 } }
-        if (all > 0) onRoute = ", on the route: ${Math.round(on / all * 100)}% has traffic, ${Math.round(fast / all * 100)}% a speed"
-        return out
+        // (a long straight road has no points of its own in between)
+        fun by(l: Line): Boolean { for (i in 0 until l.pts.size step 2) { if (cell(l.pts[i], l.pts[i + 1]) in cells) return true
+            if (i > 0) { val x = l.pts[i] - l.pts[i - 2]; val y = l.pts[i + 1] - l.pts[i - 1]; val c = floor(maxOf(abs(x), abs(y)) / 0.008).toInt(); for (k in 1..c) if (cell(l.pts[i] - x * k / (c + 1), l.pts[i + 1] - y * k / (c + 1)) in cells) return true } }
+            return false }
+        val near = s.lines.filter { by(it) }
+        // HERE rounds its lines to the square's own grid: about 3 m in the fine squares and 25 m in the large ones, with the bends cut besides
+        val groups = listOf(near.filter { !it.coarse } to 40.0, near.filter { it.coarse } to 75.0).filter { it.first.isNotEmpty() }
+            .map { (l, r) -> l to HorizonTraffic.Roads("", Array(l.size) { l[it].pts }, "", false, r) }
+        val got = arrayOfNulls<Line>(m); val sure = BooleanArray(m)
+        for (i in 0 until m) {
+            for ((l, r) in groups) { val p = r.at(pts[i], pts[i + 1], 20.0); if (p >= 0) { got[i] = l[p]; sure[i] = true; break } }
+            if (got[i] == null) for ((l, r) in groups) { val p = r.at(pts[i], pts[i + 1]); if (p >= 0) { got[i] = l[p]; break } }
+        }
+        // (a side road running beside a main one for a moment isn't the main one: a loose match has to go on for a while)
+        var a = 0
+        while (a < m) {
+            if (got[a] == null) { a++; continue }
+            var b = a; var tight = 0.0
+            while (b < m && got[b] != null) { if (sure[b]) tight += cum[b + 1] - cum[b]; b++ }
+            val len = cum[b] - cum[a]
+            if (len < 400.0 && tight < len / 2) for (i in a until b) if (!sure[i]) got[i] = null
+            a = b
+        }
+        val delays = ArrayList<DelaySeg>(); val cover = ArrayList<DelaySeg>(); var covered = 0.0; var close = 0.0; var fast = 0.0
+        for (i in 0 until m) {
+            val l = got[i] ?: continue; val from = cum[i]; val to = cum[i + 1]; val d = to - from
+            out[i] = if (l.level < 0.4) 2 else if (l.level < 0.75) 1 else 0
+            if (d <= 0) continue
+            covered += d; if (sure[i]) close += d; if (l.kmh >= 0) fast += d
+            join(cover, from, to, 0.0)
+            if (l.closed) continue
+            val usual = (base(to) - base(from)).coerceAtLeast(0.0); if (usual <= 0) continue
+            // (HERE's own speed; without one, a share of the usual speed by how it moves)
+            val now = if (l.kmh >= 0) d / (l.kmh / 3.6).coerceAtLeast(0.8) else usual / l.level.coerceAtLeast(0.1)
+            // (a little under the usual speed isn't traffic)
+            if (now > usual * 1.12) join(delays, from, to, now - usual)
+        }
+        val all = cum[m] - cum[0]
+        if (all > 0) onRoute = ", on the route: ${Math.round(covered / all * 100)}% has traffic (${Math.round(close / all * 100)}% within 20 m), ${Math.round(fast / all * 100)}% a speed"
+        return Look(out, if (covered <= 0) null else RouteLive(delays.toTypedArray(), cover.toTypedArray(), if (all > 0) covered / all else 0.0))
     }
+    /** Adds a stretch to [l], as part of the one before when it goes on from it. */
+    private fun join(l: ArrayList<DelaySeg>, from: Double, to: Double, secs: Double) {
+        val p = l.lastOrNull()
+        if (p != null && from - p.end < 0.5 && (secs == 0.0 || to - p.off < 300.0)) l[l.size - 1] = DelaySeg(p.off, to, p.secs + secs) else l += DelaySeg(from, to, secs)
+    }
+    /** For the tests: these squares as if they had just been asked for. */
+    internal fun hold(l: Map<Long, List<Line>>) { shot = Shot(l.map { it.key to Square(it.value, 0L) }) }
     @Volatile private var onRoute = ""
 
     /** How many of [lines] come with a speed, the slow ones apart: "812 of 900 roads (slow 40 of 41)". */

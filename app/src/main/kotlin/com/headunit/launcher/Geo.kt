@@ -81,6 +81,8 @@ class Route(
     @Volatile var from: String = ""
     /** Planned from the device's own roads, with no live traffic in it: the trip card says so. (False once fresh traffic is copied on.) */
     @Volatile var noLive: Boolean = false
+    /** HERE's live traffic on it (Plus), for the time left; null: none. In memory only, and never learnt from. */
+    @Volatile var live: RouteLive? = null
     /** One of your own saved routes (Settings › Places & trips › My routes, #321): its name ("" for a normal route), its id, and the
      *  points along it the route goes through. */
     @Volatile var mine: String = ""
@@ -122,6 +124,20 @@ class LimitSec(val off: Double, val end: Double, val ms: Double)
 
 /** A stretch of route [off]..[end] metres from the start that is slowed by [secs] seconds. */
 class DelaySeg(val off: Double, val end: Double, val secs: Double)
+
+/** Live traffic on a route: what it adds ([delays]) and the stretches it knows about ([cover], [share] of the route's length). */
+class RouteLive(val delays: Array<DelaySeg>, val cover: Array<DelaySeg>, val share: Double) {
+    /** The seconds still to lose from [p] metres along. */
+    fun late(p: Double): Double { var s = 0.0; for (d in delays) if (d.end > p) s += d.secs * ((d.end - max(p, d.off)) / max(1.0, d.end - d.off)); return s }
+    /** The metres it knows about from [p] on. */
+    fun known(p: Double): Double { var s = 0.0; for (d in cover) if (d.end > p) s += d.end - max(p, d.off); return s }
+    /**
+     * What to add to the time left from [p] on. [time], [len]: the whole route's own; [usual]: how much of an allowance for the usual traffic that has in
+     * it (1.15 is 15% more), which comes off where the real traffic is known.
+     */
+    fun change(p: Double, time: Double, len: Double, usual: Double): Double =
+        late(p) - if (usual > 1.0 && len > 0) time * (known(p) / len) * (1.0 - 1.0 / usual) else 0.0
+}
 
 object Geo {
     fun rad(d: Double) = d * PI / 180.0

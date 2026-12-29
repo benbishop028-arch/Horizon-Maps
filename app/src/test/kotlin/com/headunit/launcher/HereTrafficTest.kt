@@ -65,6 +65,42 @@ class HereTrafficTest {
         repeat(3000) { val b = ok.copyOf(); repeat(3) { b[r.nextInt(b.size)] = r.nextInt().toByte() }; try { HereTraffic.decode(b, 11, 1, 1) } catch (e: IllegalStateException) { } }
     }
 
+    // ---- the time left
+    // a road due north, 10 km, a point every 100 m, at 20 m/s with no traffic
+    private val road = (0..100).map { LL(51.0 + it * 0.1 / 111.195, -1.0) }
+    private val along = DoubleArray(101).also { for (i in 1..100) it[i] = it[i - 1] + Geo.dist(road[i - 1], road[i]) }
+    private fun hereRoad(from: Int, to: Int, kmh: Double, level: Double, east: Double = 0.0, coarse: Boolean = false, closed: Boolean = false): List<HereTraffic.Line> {
+        val lon = -1.0 + east / (111195 * Math.cos(Math.toRadians(51.0)))
+        val up = doubleArrayOf(road[from].lat, lon, road[to].lat, lon); val down = doubleArrayOf(up[2], up[3], up[0], up[1])
+        return listOf(HereTraffic.Line(up, level, closed, true, true, 5.0, kmh, coarse), HereTraffic.Line(down, 0.05, false, true, true, 5.0, 3.0, coarse))
+    }
+    private fun look(l: List<HereTraffic.Line>): HereTraffic.Look { HereTraffic.hold(mapOf(HereTraffic.key(11, 1, 1) to l)); return HereTraffic.look(road, along, 100) { it / 20.0 } }
+
+    @Test fun `a slow stretch adds what it really costs, and the queue the other way nothing`() {
+        // 2 km at 18 km/h (5 m/s): 400 s instead of 100
+        val k = look(hereRoad(0, 40, 72.0, 1.0) + hereRoad(40, 60, 18.0, 0.45) + hereRoad(60, 100, 70.0, 1.0)); val l = k.live!!
+        assertEquals(300.0, l.late(0.0), 20.0); assertEquals(1.0, l.share, 0.02); assertEquals(150.0, l.late(along[50]), 20.0); assertEquals(0.0, l.late(along[62]), 0.01)
+        assertEquals(1, k.levels[50]); assertEquals(0, k.levels[10])
+        // (no speed given: by how it moves, 0.45 of the usual speed)
+        assertEquals(122.0, look(hereRoad(40, 60, -1.0, 0.45)).live!!.late(0.0), 10.0)
+        // closed isn't slow
+        assertEquals(0.0, look(hereRoad(40, 60, 0.0, 0.0, closed = true)).live!!.late(0.0), 0.0)
+    }
+    @Test fun `roughly drawn lines still count, other roads don't`() {
+        assertEquals(1.0, look(hereRoad(0, 100, 72.0, 1.0, east = 30.0)).live!!.share, 0.02)
+        assertEquals(1.0, look(hereRoad(0, 100, 72.0, 1.0, east = 60.0, coarse = true)).live!!.share, 0.02)
+        assertNull(look(hereRoad(0, 100, 72.0, 1.0, east = 60.0)).live)
+        // beside it for 200 m only
+        assertNull(look(hereRoad(50, 52, 10.0, 0.2, east = 30.0)).live)
+        assertNull(look(emptyList()).live)
+    }
+    @Test fun `the allowance for usual traffic comes off only where the real traffic is known`() {
+        val l = RouteLive(arrayOf(DelaySeg(1000.0, 2000.0, 60.0)), arrayOf(DelaySeg(0.0, 5000.0, 0.0)), 0.5)
+        // 1150 s with 15% in it over 10 km: half is known, so half of the 150 comes off
+        assertEquals(60.0 - 75.0, l.change(0.0, 1150.0, 10_000.0, 1.15), 0.01); assertEquals(0.0, l.change(6000.0, 1150.0, 10_000.0, 1.15), 0.01)
+        assertEquals(30.0, l.change(1500.0, 1150.0, 10_000.0, 0.9), 0.01)
+    }
+
     // ---- how much is asked for
     private val here = LL(50.9097, -1.4044)
     @Test fun `round the car it is always four squares, and the car is well inside them`() {

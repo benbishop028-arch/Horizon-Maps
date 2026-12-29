@@ -41,7 +41,7 @@ internal object HorizonTraffic {
     }
 
     /** The roads in numbered pieces, each one way. */
-    class Roads(val version: String, val lines: Array<DoubleArray>, val two: String, val left: Boolean) {
+    class Roads(val version: String, val lines: Array<DoubleArray>, val two: String, val left: Boolean, /** How far off a road can be drawn, in metres. */ private val reach: Double = 20.0) {
         private val k = cos(Math.toRadians(lines.firstOrNull()?.get(0) ?: 51.0)) * 111320.0
         private val grid = HashMap<Long, MutableList<DoubleArray>>()
         private fun cell(x: Int, y: Int) = x.toLong() * 1_000_003L + y
@@ -50,16 +50,16 @@ internal object HorizonTraffic {
                 val ax = l[j - 1] * k; val ay = l[j - 2] * 111320.0; val bx = l[j + 1] * k; val by = l[j] * 111320.0
                 if (hypot(bx - ax, by - ay) < 0.01) continue
                 val s = doubleArrayOf(i.toDouble(), ax, ay, bx, by)
-                for (x in floor((min(ax, bx) - 25) / 250).toInt()..floor((max(ax, bx) + 25) / 250).toInt())
-                    for (y in floor((min(ay, by) - 25) / 250).toInt()..floor((max(ay, by) + 25) / 250).toInt()) grid.getOrPut(cell(x, y)) { ArrayList(4) } += s
+                for (x in floor((min(ax, bx) - reach - 5) / 250).toInt()..floor((max(ax, bx) + reach + 5) / 250).toInt())
+                    for (y in floor((min(ay, by) - reach - 5) / 250).toInt()..floor((max(ay, by) + reach + 5) / 250).toInt()) grid.getOrPut(cell(x, y)) { ArrayList(4) } += s
             }
         }
         /** The piece the middle of [a]-[b] is on, going the same way, or -1. */
-        fun at(a: LL, b: LL): Int {
+        fun at(a: LL, b: LL, within: Double = reach): Int {
             val ax = a.lon * k; val ay = a.lat * 111320.0; val dx = b.lon * k - ax; val dy = b.lat * 111320.0 - ay; val d = hypot(dx, dy)
             if (d < 0.1) return -1
             val x = ax + dx / 2; val y = ay + dy / 2
-            var best = -1; var near = 20.0
+            var best = -1; var near = within
             for (s in grid[cell(floor(x / 250).toInt(), floor(y / 250).toInt())] ?: return -1) {
                 val ex = s[3] - s[1]; val ey = s[4] - s[2]; val e = hypot(ex, ey)
                 if ((ex * dx + ey * dy) / (e * d) < 0.82) continue   // (within about 35 degrees)

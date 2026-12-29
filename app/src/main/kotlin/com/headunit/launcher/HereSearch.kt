@@ -125,6 +125,9 @@ internal object HereSearch {
     @Volatile private var last: Last? = null
     @Volatile private var waitUntil = 0L
     @Volatile private var asked = 0
+    @Volatile private var pressed = 0
+    @Volatile private var missing = 0
+    fun pressed(house: Boolean) { pressed++; if (house) missing++ }
     @Volatile private var problem = ""
 
     /** Asks HERE. Empty when it has nothing, is off, used up or can't be reached: the search carries on without it. Off the main thread. */
@@ -146,5 +149,5 @@ internal object HereSearch {
     }
 
     /** For the problem report: never what was searched for. */
-    fun report(): String = "HERE addresses: " + (if (on()) "on" else "off") + " · $asked asked" + (if (problem.isEmpty()) "" else " · $problem")
+    fun report(): String = "HERE addresses: " + (if (on()) "on" else "off") + " · search pressed $pressed times, $missing for a house number not found · $asked asked" + (if (problem.isEmpty()) "" else " · $problem")
 }
