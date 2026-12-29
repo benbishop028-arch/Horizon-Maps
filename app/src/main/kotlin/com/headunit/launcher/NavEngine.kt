@@ -2499,7 +2499,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val steps = RouteGuidancePolicy.guidanceSteps(r.steps, r.mine.isNotBlank() || drivingMine.isNotBlank())
         steps.forEachIndexed { i, s0 ->
             if (s0.off <= prog + 4) return@forEachIndexed
-            val s = Geo.exitNamed(s0)
+            val s = withShape(r, Geo.exitNamed(s0))
             val arriving = s.maneuver.uppercase().startsWith("ARRIVE")
             val road = s.street.ifBlank { s.sign }
             val text = if (arriving) L.t("Arrive at {0}", dest?.name ?: L.t("your destination"))
@@ -8676,13 +8676,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // countdown runs to there (the start of the slip road), not to the far end of it. The turn itself comes after.
             val split = slipSplit(r, k, realCur, progress, ins)
             val onApproach = split != null && progress < split - 3.0
-            val cur = Geo.exitNamed(if (onApproach) realCur.copy(off = split!!, maneuver = if (splitLeft) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT", roundExit = 0, exitNo = "") else realCur)
+            val cur = withShape(r, Geo.exitNamed(if (onApproach) realCur.copy(off = split!!, maneuver = if (splitLeft) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT", roundExit = 0, exitNo = "") else realCur))
             // (its own keys, so the turn at the end of the slip road still gets its spoken call-outs and arrow afterwards)
             val sk = if (onApproach) "s$k" else "$k"
             val d = max(0.0, cur.off - progress)
+            if (d < 2500.0) { roundaboutShape(r, realCur); ins.getOrNull(k + 1)?.let { roundaboutShape(r, it) } }
             val arriving = cur.maneuver.uppercase().startsWith("ARRIVE")
             val side = if (arriving) arrivalSide(r, cur.maneuver) else ""
-            val nxt = if (onApproach) realCur else ins.getOrNull(k + 1)
+            val nxt = (if (onApproach) realCur else ins.getOrNull(k + 1))?.let { withShape(r, it) }
             val street = if (arriving) (dest?.name ?: L.t("Destination")) + (if (side.isNotEmpty()) L.t(" · on the $side") else "") else cur.street.ifBlank { Geo.maneuverText(cur.maneuver, cur.roundExit).replaceFirstChar { it.uppercase() } }
             // several lane sections can touch one junction (the road often widens on the approach): use the one with the most lanes, then the nearest to the junction
             // on motorways and dual carriageways the lanes are looked at (and shown, and spoken) much earlier, as there's further to move over
@@ -8754,7 +8755,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val lm = lmVal
             // going round a roundabout: the roundabout symbol stays until you leave it, instead of jumping to the next turn as soon as
             // you drive in (GitHub #512). The distance and road are still those of the next turn.
-            val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && cur.off - it.off < 250.0 }
+            val inRb = ins.getOrNull(k - 1)?.let { withShape(r, it) }?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && cur.off - it.off < 250.0 }
             val jn = if (cur.exitNo.isBlank() && Geo.isExit(cur.maneuver) && inRb == null) junctionAt(r, cur.off, d) else null
             val newTurn = TurnInfo(
                 d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) nxt?.maneuver else null,
@@ -8770,7 +8771,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             )
             // only publish a new turn card when something a driver can see changed (about 3 m of distance), so the screen is not redrawn four times a second for nothing
             val ot = turn
-            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || ot.exitName != newTurn.exitName || ot.exitNo != newTurn.exitNo || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
+            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || ot.exitName != newTurn.exitName || ot.exitNo != newTurn.exitNo || ot.rbIn != newTurn.rbIn || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
             val word = Geo.maneuverText(cur.maneuver, cur.roundExit)
             // (Settings > Sound > Say road names off: just the direction, "In 200 metres, turn left")
             val tail = if (arriving || cur.street.isBlank() || !prefs.b(PreferenceKeys.VOICE_ROADS, true)) "" else L.t(" onto {0}", cur.street)
@@ -10738,6 +10739,28 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (not known: asked again next time round, and the last town goes once it's 500 m behind)
             if (a != null) { roadAreaAt = at; roadArea = a } else if (last == null || Geo.dist(last, at) > 500.0) roadArea = ""
         }
+    }
+
+    // the real shapes of the roundabouts ahead (see [RoundaboutShape]), by how far along the route they are; null: asked, and not known
+    private var rbRoute: Route? = null
+    private val rbShapes = HashMap<Double, RoundaboutShape.Shape?>()
+
+    /** Works out the shape of the roundabout [st] in the background, once, where the route itself doesn't give it (#803). Main thread. */
+    private fun roundaboutShape(r: Route, st: Step) {
+        if (rbRoute !== r) { rbRoute = r; rbShapes.clear() }
+        if (st.rbIn >= 0 || !st.maneuver.startsWith("ROUNDABOUT", true) || rbShapes.containsKey(st.off)) return
+        rbShapes[st.off] = null
+        val clockwise = roundaboutClockwise
+        scope.launch {
+            val s = withContext(Dispatchers.IO) { try { RoundaboutShape.of(ctx, r, st.off, clockwise) } catch (e: Exception) { null } } ?: return@launch
+            if (rbRoute === r && RoundaboutShape.agrees(s, st)) rbShapes[st.off] = s
+        }
+    }
+
+    private fun withShape(r: Route, st: Step): Step {
+        if (st.rbIn >= 0 || rbRoute !== r || !st.maneuver.startsWith("ROUNDABOUT", true)) return st
+        val s = rbShapes[st.off] ?: return st
+        return st.copy(rbIn = s.into, rbOut = s.out, rbExits = s.others)
     }
 
     private var laneKey: Pair<Double, LaneSec>? = null
