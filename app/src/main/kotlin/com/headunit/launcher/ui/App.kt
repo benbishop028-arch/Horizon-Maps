@@ -289,6 +289,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
     LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
+    val poiSize = prefs.s(PreferenceKeys.POI_SIZE, "normal")
+    androidx.compose.runtime.LaunchedEffect(poiSize) { com.headunit.launcher.MapLibreEngine.setPoiSize(poiSize) }
     // (Horizon Maps Plus: Plus starting or ending, loads the right map)
     val plusOn = com.headunit.launcher.Plus.active
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)

@@ -142,6 +142,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 
 **Places on the map**
 - **Petrol stations**, **Chargers** and **Car parks**: clear icons that stay on while you drive, on every screen.
+- **Place icon size** (*Small*, *Normal* or *Large*): how big the icons for petrol, chargers, car parks, shops and other places are.
 
 **Saved places**
 - **Saved places on the map**: Home, Work, favourites and starred places; tap one to go there. **Saved places icons** sets their size.

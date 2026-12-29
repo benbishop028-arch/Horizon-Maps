@@ -86,6 +86,20 @@ object MapExtras {
     @Volatile var evAll = true
     /** On a route: only the places that help a driver (see [QUIET_KEEP]), so bus stops, offices and small shops don't crowd the road ahead. */
     @Volatile var quiet = false
+    /** Settings › Places on the map › Place icon size: "small", "normal" or "large" (see [poiIconSize]). */
+    @Volatile var poiSize = "normal"
+    // The circles' widths at the normal size, in the app's units: what a driver looks for stands out (desko1973 #806, Inaccurate21 #813).
+    private const val BIG = 30.0
+    private const val USUAL = 24.0
+    /** Every circle's width at the small size, and before there was a choice. */
+    private const val SMALL = 20.0
+    private fun poiWidth(big: Boolean, size: String) = when (size) { "small" -> SMALL; "large" -> (if (big) BIG else USUAL) * 1.35; else -> if (big) BIG else USUAL }
+    private fun byWidth(size: String, of: (Double, Double) -> Any): JSONArray = a("match", a("coalesce", a("get", "class"), "x"), a("fuel", "parking"),
+        of(poiWidth(true, size), BIG), of(poiWidth(false, size), USUAL))
+    /** How much the circle pictures, made at the normal size, are scaled. (A charger's class is "fuel" too.) */
+    fun poiIconSize(size: String = poiSize): JSONArray = byWidth(size) { w, made -> w / made }
+    /** How far under its circle a place's name starts, in letter heights. */
+    fun poiNameOffset(size: String = poiSize): JSONArray = byWidth(size) { w, _ -> a("literal", a(0, Math.round((w / 2 + 1.4) / 12 * 100) / 100.0)) }
     /** The classes of place still shown on a route: somewhere to fill up, park, eat or sleep, and the well-known landmarks of a town. */
     private val QUIET_KEEP = listOf("fuel", "charging_station", "parking", "fast_food", "supermarket", "hospital", "railway", "airport", "ferry_terminal",
         "stadium", "museum", "castle", "attraction", "zoo", "theatre", "university", "lodging")
@@ -169,7 +183,7 @@ object MapExtras {
         // (a charger's class is "fuel" too in the map's data: only its subclass tells it from a petrol station)
         val kind = a("case", a("==", a("get", "subclass"), "charging_station"), "charging_station", a("coalesce", a("get", "class"), "x"))
         lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", kind))
-        lay.put("text-anchor", "top").put("text-offset", a(0, 0.95)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
+        lay.put("icon-size", poiIconSize()).put("text-anchor", "top").put("text-offset", poiNameOffset()).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
         val byCat = if (dark) a("match", cat, "food", "#F2B04E", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
             else a("match", cat, "food", "#B26A00", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
         val col = if (dark) a("match", kind, "fuel", "#FF8A7E", "charging_station", "#6BD48A", "parking", "#86B3FF", "grocery", "#A5D06C", "supermarket", "#A5D06C", byCat)
@@ -205,7 +219,8 @@ object MapExtras {
             "health" -> if (dark) 0xFFE47A7A else 0xFFD94848; "edu" -> if (dark) 0xFFC79A70 else 0xFFA06A3A; "travel" -> if (dark) 0xFF9C9BEA else 0xFF6A64D6
             "fun" -> if (dark) 0xFFD98BCD else 0xFFB8559F; else -> if (dark) 0xFFA3A9B6 else 0xFF6F7682
         }.toInt()
-        val size = Math.round(20 * density)
+        val wide = if (p[3] == "fuel" || p[3] == "charging_station" || p[3] == "parking") BIG else USUAL
+        val size = Math.round(wide * density).toInt()
         val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp); val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val r = size / 2f
@@ -214,7 +229,7 @@ object MapExtras {
         paint.color = fill; c.drawCircle(r, r, r - Math.max(1f, 1.2f * density), paint)
         // the icon: dark on the night map's circles, white on the day map's (as Mapbox's)
         paint.color = if (dark && !own) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt()
-        drawVector(c, glyphFor(p[3], p[2]), r, r, 13 * density, paint)
+        drawVector(c, glyphFor(p[3], p[2]), r, r, (wide * 0.65).toFloat() * density, paint)
         return bmp
     }
 

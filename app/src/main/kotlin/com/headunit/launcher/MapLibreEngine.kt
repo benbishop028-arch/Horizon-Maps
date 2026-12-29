@@ -109,12 +109,17 @@ object MapLibreEngine {
     }
     /** On a route: fewer places on the map (see MapExtras.quiet). */
     fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
+    /** Settings › Places on the map › Place icon size. */
+    fun setPoiSize(size: String) { if (size != MapExtras.poiSize) { MapExtras.poiSize = size; poiVersion.intValue++ } }
     /** Goes up when the places settings change: every open map (the phone's and the car's) then redoes its places. */
     private val poiVersion = mutableIntStateOf(0)
     private fun applyPoi(st: Style) {
         try {
-            for ((id, base) in MapExtras.poiBase) (st.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)
-                ?.setFilter(Expression.raw(MapExtras.poiFilter(base, MapExtras.parkingAll).toString()))
+            val size = Expression.raw(MapExtras.poiIconSize().toString()); val under = Expression.raw(MapExtras.poiNameOffset().toString())
+            for ((id, base) in MapExtras.poiBase) (st.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)?.let { l ->
+                l.setFilter(Expression.raw(MapExtras.poiFilter(base, MapExtras.parkingAll).toString()))
+                l.setProperties(PropertyFactory.iconSize(size), PropertyFactory.textOffset(under))
+            }
         } catch (e: Throwable) { }
     }
 

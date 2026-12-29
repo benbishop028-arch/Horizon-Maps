@@ -966,6 +966,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nCredits.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSkyNote.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRouteGlow.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nIconSize.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSettingsPages.rows(code))
         for (code in m.keys) addOwn(m, code, I18nDock.rows(code))
         for (code in m.keys) addOwn(m, code, I18nGreenLane.rows(code))

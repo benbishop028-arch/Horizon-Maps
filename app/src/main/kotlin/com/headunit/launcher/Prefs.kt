@@ -258,6 +258,8 @@ internal object PreferenceKeys {
     const val POI_FUEL = "poifuel"
     const val POI_EV = "poiev"
     const val POI_PARK = "poipark"
+    /** How big the place icons are on the map: "small" (as they were before #806), "normal" or "large". */
+    const val POI_SIZE = "poisize"
     /** A portrait screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom. */
     const val PORTRAIT_SHEET = "portraitsheet"
     const val DATASNOOZE = "datasnooze"

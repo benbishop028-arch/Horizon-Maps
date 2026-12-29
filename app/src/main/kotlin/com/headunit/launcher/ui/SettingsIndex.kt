@@ -116,6 +116,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Petrol stations", "Clear icons that stay on while you drive, on every screen", "Places on the map", 3),
     SettingRef("Chargers", "Clear icons that stay on while you drive, on every screen", "Places on the map", 3),
     SettingRef("Car parks", "Clear icons that stay on while you drive, on every screen", "Places on the map", 3),
+    SettingRef("Place icon size", "", "Places on the map", 3),
     SettingRef("Saved places on the map", "Home, Work, favourites and starred places. Tap one to go there", "Saved places", 3),
     SettingRef("Saved places icons", "", "Saved places", 3),
     SettingRef("What's here", "Holding on the map shows the road, limit and area", "Holding on the map", 3),

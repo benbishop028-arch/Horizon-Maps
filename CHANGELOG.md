@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Dutch: clearer and more natural wording for directions, alerts and settings (thanks to mronion212, #805)
 - Check for updates: if it can't check because Offline mode is on, it now says so (thanks to nonoclub, #810)
 - Your places: names and groups can be up to 60 letters long instead of 24 (thanks to luis-knd, #804)
+- Places on the map: petrol stations, chargers and car parks have icons half as big again, and shops and other places a little bigger. Choose Small, Normal or Large in Settings › On the map › Place icon size (thanks to desko1973, #806, Inaccurate21, #813, and Dotancom, #794)
 
 ### Fixed
 - Long drives: turns, voice and the distance left no longer fall behind the map, by up to 300 m after 100 km on TomTom routes (thanks to joebGer19, #786)

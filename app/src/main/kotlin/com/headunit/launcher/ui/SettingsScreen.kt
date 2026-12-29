@@ -645,6 +645,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Petrol stations"), PreferenceKeys.POI_FUEL, true)
         SToggle(prefs, L.t("Chargers"), PreferenceKeys.POI_EV, true)
         SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
+        SChoice(L.t("Place icon size"), listOf("small" to L.t("Small"), "normal" to L.t("Normal"), "large" to L.t("Large")), prefs.s(PreferenceKeys.POI_SIZE, "normal"), def = "normal") { prefs.put(PreferenceKeys.POI_SIZE, it) }
     }
     SGroup(L.t("Saved places")) {
         SToggle(prefs, L.t("Saved places on the map"), PreferenceKeys.FAVS_ON_MAP, true, L.t("Home, Work, favourites and starred places. Tap one to go there"))
