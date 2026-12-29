@@ -12,8 +12,8 @@ class GpxStopsTest {
         assertEquals(2224.0, got[0].off, 25.0); assertEquals(8896.0, got[1].off, 60.0)
     }
 
-    @Test fun `never more than fifty`() {
-        assertEquals(50, GpxStore.stopsOn(track, (0 until 300).map { "p$it" to LL(40.0 + it * 0.0003, -3.0) }).size)
+    @Test fun `never more than twenty-five`() {
+        assertEquals(25, GpxStore.stopsOn(track, (0 until 300).map { "p$it" to LL(40.0 + it * 0.0003, -3.0) }).size)
         assertEquals(0, GpxStore.stopsOn(track.take(1), listOf("a" to track[0])).size)
     }
 }

@@ -142,7 +142,7 @@ object GpxStore {
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { GpxStop(it.optString("name"), LL(it.optDouble("lat"), it.optDouble("lon")), it.optDouble("off", 0.0)) }
     }
 
-    /** The named waypoints [marks] within 1 km of the track [pts], in the order you reach them, 50 at most: some files hold hundreds from elsewhere. */
+    /** The named waypoints [marks] within 1 km of the track [pts], in the order you reach them, 25 at most: some files hold hundreds, and each pin is a picture kept in memory. */
     internal fun stopsOn(pts: List<LL>, marks: List<Pair<String, LL>>): List<GpxStop> {
         if (pts.size < 2) return emptyList()
         val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
@@ -157,7 +157,7 @@ object GpxStore {
                 if (d < best) { best = d; off = cum[i] + t * (cum[i + 1] - cum[i]) }
             }
             if (Math.sqrt(best) * 111_195.0 <= 1000.0) GpxStop(name.take(60), at, off) else null
-        }.sortedBy { it.off }.take(50)
+        }.sortedBy { it.off }.take(25)
     }
 
     /**
