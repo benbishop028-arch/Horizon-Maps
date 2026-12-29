@@ -672,6 +672,11 @@ object MapLibreEngine {
             val l = layers.getJSONObject(i); val id = l.optString("id")
             if (id in hidden || id.startsWith("landuse-") || id.startsWith("landcover-") || id.contains("-casing")) continue
             if (id.startsWith("road-") && l.optString("type") == "line") l.optJSONObject("paint")?.put("line-opacity", 0.5)
+            // (names: white with a thin dark edge. The map's own grey letters in a thick white edge were hard to read over photos, #778)
+            if (l.optString("type") == "symbol" && "shield" !in id) l.optJSONObject("paint")?.let { p -> if (p.has("text-halo-color")) {
+                p.put("text-color", "#FFFFFF").put("text-halo-color", "#1B2233").put("text-halo-width", 1.3)
+                if (id == "road-label") l.optJSONObject("layout")?.put("text-font", JSONArray().put("Noto Sans Bold"))
+            } }
             out.put(l)
             if (id == "background") out.put(JSONObject().put("id", "satellite").put("type", "raster").put("source", "satellite")
                 .put("paint", JSONObject().put("raster-fade-duration", 200)))
