@@ -3,11 +3,11 @@ package com.headunit.launcher
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A place you saved yourself under your own name ("Mum's", "Gym"). */
-/** [pinned]: shown in the row next to Home and Work (the star in Settings › Places & trips › Your places, GitHub bijindas). */
 /** The longest name for a saved place or a group; rows with less room shorten it with dots. */
 const val PLACE_NAME_MAX = 60
 
+/** A place you saved yourself under your own name ("Mum's", "Gym"). */
+/** [pinned]: shown in the row next to Home and Work (the star in Settings › Places & trips › Your places, GitHub bijindas). */
 class LabeledPlace(val label: String, val place: Place, val group: String = "", val pinned: Boolean = true)
 
 /** Saved places (home, work, your own labelled places, favourites, recents), stored as JSON in [Prefs]. */
