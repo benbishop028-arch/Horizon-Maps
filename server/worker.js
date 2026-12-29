@@ -147,12 +147,22 @@ async function subscriptionActive(env, purchaseToken) {
   // Only a token Google says it doesn't know means "no subscription". Any other problem (Google busy, the service account not set
   // up yet) is an error, so the app keeps what it had instead of switching a paying person's Plus off.
   if (r.status === 400 || r.status === 404 || r.status === 410) return false;
-  if (!r.ok) throw new Error("Google Play check: HTTP " + r.status);
+  if (!r.ok) throw new Error("Google Play check: HTTP " + r.status + await googleReason(r));
   const s = await r.json();
   // (a subscription that has been cancelled, so it won't renew, still works until the end of what was paid for: the expiry check below)
   const okState = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"].includes(s.subscriptionState);
   const okProduct = (s.lineItems || []).some(li => li.productId === PRODUCT && (li.expiryTime ? Date.parse(li.expiryTime) > Date.now() : s.subscriptionState !== "SUBSCRIPTION_STATE_CANCELED"));
   return okState && okProduct;
+}
+
+// Google's own short code for a refusal, like " (permissionDenied, UNAUTHENTICATED)". Only such single words, never its message, which can
+// name the account or the project.
+async function googleReason(r) {
+  try {
+    const e = (await r.json()).error || {};
+    const words = [...(e.errors || []).map(x => x.reason), e.status, ...(e.details || []).map(x => x.reason)].filter(w => typeof w === "string" && /^[A-Za-z_]{3,60}$/.test(w));
+    return words.length ? " (" + [...new Set(words)].slice(0, 4).join(", ") + ")" : "";
+  } catch (e) { return ""; }
 }
 
 let cachedGoogle = { token: "", until: 0 };

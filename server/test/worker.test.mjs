@@ -83,3 +83,20 @@ test("TomTom and Mapbox are gone: no way through, and an old version of the app 
   const free = await post("/session", { install: "dddddddddddddddddddddd", map: "maplibre" });
   assert.equal(free.status, 200); assert.deepEqual(await free.json(), { expiresIn: 3600, plus: false, checked: false });
 });
+
+test("a refusal from Google Play says why in one or two words, and nothing more", async () => {
+  const { privateKey } = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const pem = "-----BEGIN PRIVATE KEY-----\n" + Buffer.from(await crypto.subtle.exportKey("pkcs8", privateKey)).toString("base64") + "\n-----END PRIVATE KEY-----";
+  const was = globalThis.fetch; let answer;
+  env.GOOGLE_SERVICE_ACCOUNT = JSON.stringify({ client_email: "someone@project.test", private_key: pem });
+  globalThis.fetch = async u => String(u).includes("oauth2") ? Response.json({ access_token: "t", expires_in: 3600 }) : answer();
+  const ask = () => post("/session", { install: "eeeeeeeeeeeeeeeeeeeeee", purchaseToken: "x", map: "maplibre" });
+  try {
+    answer = () => Response.json({ error: { code: 401, message: "someone@project.test may not", status: "UNAUTHENTICATED", errors: [{ reason: "permissionDenied", message: "secret" }], details: [{ reason: "has spaces in it" }] } }, { status: 401 });
+    let r = await ask(); assert.equal(r.status, 500); assert.deepEqual(await r.json(), { error: "Google Play check: HTTP 401 (permissionDenied, UNAUTHENTICATED)" });
+    answer = () => new Response("<html>", { status: 503 });
+    r = await ask(); assert.deepEqual(await r.json(), { error: "Google Play check: HTTP 503" });
+    answer = () => Response.json({ error: { code: 400, errors: [{ reason: "invalid" }] } }, { status: 400 });
+    r = await ask(); assert.equal(r.status, 200); assert.equal((await r.json()).plus, false);
+  } finally { globalThis.fetch = was; delete env.GOOGLE_SERVICE_ACCOUNT; }
+});
