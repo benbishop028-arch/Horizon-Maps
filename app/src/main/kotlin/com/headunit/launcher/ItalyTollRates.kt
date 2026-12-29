@@ -14,7 +14,7 @@ internal object ItalyTollRates {
 
     @Volatile var appCtx: Context? = null
     private var rates: ItalyTolls.Rates? = null
-    private var looked = false
+    private var lookedMs = 0L   // when this run of the app last looked (the file below tells for the runs before it)
 
     /** The rates to use, or null if they can't be read. Reads files: never on the main thread. */
     @Synchronized fun get(): ItalyTolls.Rates? {
@@ -25,8 +25,10 @@ internal object ItalyTollRates {
             try { ctx.assets.open(NAME).bufferedReader().use { it.readText() } } catch (e: Exception) { null },
             try { if (file.exists()) file.readText() else null } catch (e: Exception) { null },
         ).mapNotNull { ItalyTolls.read(it) }.maxByOrNull { it.updated }.also { rates = it }
-        if (!looked && System.currentTimeMillis() - lookedAt.lastModified() !in 0..WEEK_MS) {
-            looked = true
+        // (a head unit can keep the app running for weeks: it looks again then too, not only when the app starts)
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - (if (lookedMs > 0L) lookedMs else lookedAt.lastModified()) !in 0..WEEK_MS) {
+            lookedMs = nowMs
             try { lookedAt.writeText("") } catch (e: Exception) { }
             kotlin.concurrent.thread(isDaemon = true, name = "toll-rates") { refresh(file) }
         }
