@@ -884,6 +884,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nYards.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRadarNear.rows(code))
         for (code in m.keys) addOwn(m, code, I18nAlertDuck.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nCamPopupStay.rows(code))
         for (code in m.keys) addOwn(m, code, I18nHeavy.rows(code))
         for (code in m.keys) addOwn(m, code, I18nAdvice.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadEvents.rows(code))

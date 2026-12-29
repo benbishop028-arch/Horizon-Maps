@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 - Music at full volume during alerts: turn off Settings › Sound & voice › Lower the music for alerts, and beeps and spoken alerts such as speed cameras play over your music without turning it down. Spoken directions still lower it (thanks to ahmaddxb, #788)
+- Camera pop-up until you're past: turn on Settings › Alerts › Cameras › Keep pop-up until past, and the speed camera banner stays until you pass the camera instead of going after a few seconds (thanks to ahmaddxb, #790)
 
 ### Improved
 - Route line: smoother close in on TomTom routes, without small zigzags on straight streets (thanks to CroniX-Business, #782)

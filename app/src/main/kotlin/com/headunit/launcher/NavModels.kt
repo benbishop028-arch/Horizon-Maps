@@ -56,7 +56,9 @@ class AlertInfo(val kind: String, val text: String, val ms: Long = 5000,
     /** A small line under the text ("From Horizon · 12 min ago"), or "". */
     val sub: String = "",
     /** The letters on its sign: "TX" when you cross into Texas, "" for a flag. */
-    val code: String = "")
+    val code: String = "",
+    /** Mapped or personal camera pop-up held until passed (distinguished from shared camera reports). */
+    val stay: Boolean = false)
 
 /** A lorry's limit ahead that it's over: [title] "Low bridge", the [sign] text ("4.1m"), how far, and the line under it. */
 class LorryWarn(val kind: String, val title: String, val sign: String, val dist: Double, val detail: String)

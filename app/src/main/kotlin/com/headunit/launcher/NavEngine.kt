@@ -958,14 +958,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * in (by email). One that comes while another is showing waits its turn, and is dropped if it has waited too long to still be
      * true. A camera takes over from the one showing (that one comes back after it: a bend's only if you're not through it yet).
      */
-    fun raiseAlert(kind: String, text: String, ms: Long = 5000, force: Boolean = false, voteId: String = "", sub: String = "", code: String = "") {
+    fun raiseAlert(kind: String, text: String, ms: Long = 5000, force: Boolean = false, voteId: String = "", sub: String = "", code: String = "", stay: Boolean = false) {
         // ([force]: other drivers' reports always pop up, so their Still there / Gone buttons can be reached)
         if (!force && !popupAllowed(kind)) return
         // (on foot or on a bike the driving warnings, cameras and speed limits, aren't for you)
         if (walk != null && !isCar) return
         // (the waiting list is only touched on the main thread)
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms, force, voteId, sub, code) }; return }
-        val a = AlertInfo(kind, text, ms, voteId, sub, code)
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms, force, voteId, sub, code, stay) }; return }
+        val a = AlertInfo(kind, text, ms, voteId, sub, code, stay)
         val cur = alert
         when {
             cur == null || cur.kind == kind -> showAlert(a)
@@ -981,13 +981,19 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun showAlert(a: AlertInfo) {
         alert = a
         val t = ++alertToken
-        scope.launch { delay(a.ms); if (t == alertToken) { alert = null; nextAlert() } }
+        scope.launch { delay(if (a.stay) 5 * 60_000L else a.ms); if (t == alertToken) { alert = null; nextAlert() } }
     }
     /** Takes the pop-up on screen away (a bend you're through), and shows the next one waiting, if any. */
     private fun clearAlert(prefix: String) {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { clearAlert(prefix) }; return }
         alertQueue.removeAll { it.first.kind.startsWith(prefix) }
         if (alert?.kind?.startsWith(prefix) == true) { alertToken++; alert = null; nextAlert() }
+    }
+    /** Clears only a camera alert held until passed (never shared mobile-camera reports, which also use kind "camera"). */
+    private fun clearHeldAlert(kind: String) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { clearHeldAlert(kind) }; return }
+        alertQueue.removeAll { it.first.kind == kind && it.first.stay }
+        if (alert?.let { it.kind == kind && it.stay } == true) { alertToken++; alert = null; nextAlert() }
     }
     private fun nextAlert() {
         scope.launch {
@@ -997,8 +1003,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val now = System.currentTimeMillis()
             while (alertQueue.isNotEmpty()) {
                 val (a, at) = alertQueue.removeFirst()
-                // (a bend's "take it at" stays true until you're through it, which takes it off the list; the rest go stale)
-                if (a.kind.startsWith("bend") || now - at < (if (a.kind == "bump" || a.kind == "stop") 3_000L else 12_000L)) { showAlert(a); return@launch }
+                // (a bend's "take it at" stays true until you're through it; held camera alerts stay valid while still ahead)
+                val stillValid = when {
+                    a.kind.startsWith("bend") -> true
+                    a.stay && a.kind == "camera" -> cameraDist != null
+                    a.stay && a.kind == "mycam" -> myDist != null
+                    else -> now - at < (if (a.kind == "bump" || a.kind == "stop") 3_000L else 12_000L)
+                }
+                if (stillValid) { showAlert(a); return@launch }
             }
         }
     }
@@ -5009,7 +5021,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** The app's own speed cameras: fetched round you, drawn, and warned about as you come up to one. */
     private fun checkCameras(p: Fix, now: Long) {
-        if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
+        if (!camerasOn()) { cameraDist = null; clearHeldAlert("camera"); if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
         val cp = camPos
         if (now - camAt > 120000 && (cp == null || Geo.dist(cp, p.pos) > 2500)) {
             camAt = now; camPos = p.pos
@@ -5062,12 +5074,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val side = d * kotlin.math.sin(Math.toRadians(diff))
                 if (diff < 80.0 && side < (if (d < 150.0) 40.0 else 30.0) && camFacesUs(c, p.heading, d, p.speed, warnAt)) { best = c; bestD = d }
             }
-        }
+        } else if (cameraDist != null) return
         soon?.let { CamRoads.by(ctx, it) }
         // (with no route: less what you've driven since the position was measured)
         if (best != null && bestOff < 0.0) bestD = max(0.0, bestD - p.speed * (fixLate + 0.5))
         camOnRoute = bestOff
         cameraDist = if (best != null) bestD.toInt() else null
+        if (best == null) clearHeldAlert("camera")
         val red = best != null && Overpass.isRedLight(best)
         if (cameraRed != red) cameraRed = red
         if (best != null) {
@@ -5078,7 +5091,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (camAlerted.add(best)) {
                 if (camChime) chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
                 val ahead = L.t(if (red) "Red-light camera ahead" else "Speed camera ahead")
-                if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("camera", ahead)
+                if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("camera", ahead, stay = prefs.b(PreferenceKeys.CAM_POPUP_STAY, false))
                 if (how == "both" || how == "voice") speak(ahead, true)
                 // first seen already close (just joined the road): the spoken warning is enough, no beep straight after it
                 if (bestD <= max(80.0, p.speed * 4.0)) camNearBeeped.add(best) }
@@ -6888,7 +6901,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (last == null || Geo.dist(last, p.pos) >= 25.0) zoneTrail += p.pos
             if (zoneTrail.size >= 1200) endZone(null)
         }
-        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) myDist = null; return }
+        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
         val reach = CamWarn.at(prefs.s(PreferenceKeys.CAM_WARN, "normal"), p.speed)
         val r = route
         val a: MyCams.Ahead?
@@ -6902,7 +6915,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         } else a = if (p.speed > 3.0) MyCams.ahead(MyCams.list, p.pos, p.heading, reach) else if (myDist != null) return else null
         // (one of the app's own cameras at the same place says it already)
         val cam = cameraDist
-        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) myDist = null; return }
+        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
         if (myIsZone != a.item.zone) myIsZone = a.item.zone
         myDist = a.dist.toInt()
         if (p.speed < 2.0) return
@@ -6915,7 +6928,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (how == "both" || how == "chime") chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
         val zone = a.item.zone
         val lim = if (a.item.kmh > 0) mySpeed(a.item.kmh) else ""
-        if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("mycam", L.t(if (zone) "Your speed-check zone" else "Your speed camera"), 7000, sub = listOf(lim, a.item.road).filter { it.isNotBlank() }.joinToString(" · "))
+        if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("mycam", L.t(if (zone) "Your speed-check zone" else "Your speed camera"), 7000, sub = listOf(lim, a.item.road).filter { it.isNotBlank() }.joinToString(" · "), stay = prefs.b(PreferenceKeys.CAM_POPUP_STAY, false))
         if (how == "both" || how == "voice") speak(if (a.inside) L.t("Your speed-check zone") else L.t(if (zone) "Your speed-check zone ahead" else "Your speed camera ahead"), true)
     }
 

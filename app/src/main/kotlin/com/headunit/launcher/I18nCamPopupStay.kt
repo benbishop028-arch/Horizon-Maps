@@ -1,0 +1,61 @@
+package com.headunit.launcher
+
+/** Settings › Alerts › Cameras › Keep pop-up until past. */
+internal object I18nCamPopupStay {
+    private val en = listOf(
+        "Keep pop-up until past",
+        "Keeps the camera banner on screen until you pass it, instead of hiding it after a few seconds",
+    )
+    private val t = mapOf(
+        "nl" to listOf("Pop-up houden tot voorbij", "Houdt de flitserbanner op het scherm tot je er voorbij bent, in plaats van hem na enkele seconden te verbergen"),
+        "de" to listOf("Einblendung bis vorbei behalten", "Lässt das Blitzer-Banner auf dem Bildschirm, bis du daran vorbei bist, statt es nach einigen Sekunden auszublenden"),
+        "fr" to listOf("Garder la bannière jusqu'au passage", "Garde la bannière radar à l'écran jusqu'à ce que vous l'ayez dépassé, au lieu de la masquer après quelques secondes"),
+        "es" to listOf("Mantener el aviso hasta pasarla", "Mantiene el aviso del radar en pantalla hasta que lo pases, en lugar de ocultarlo tras unos segundos"),
+        "esar" to listOf("Mantener el aviso hasta pasarla", "Mantiene el aviso del radar en pantalla hasta que lo pases, en lugar de ocultarlo tras unos segundos"),
+        "esmx" to listOf("Mantener el aviso hasta pasarla", "Mantiene el aviso de la cámara en pantalla hasta que la pases, en lugar de ocultarlo tras unos segundos"),
+        "it" to listOf("Mantieni avviso finché non passi", "Mantiene il banner dell'autovelox sullo schermo finché non lo superi, invece di nasconderlo dopo pochi secondi"),
+        "pt" to listOf("Manter aviso até passar", "Mantém o aviso de radar no ecrã até o ultrapassar, em vez de o esconder após alguns segundos"),
+        "ptbr" to listOf("Manter aviso até passar", "Mantém o aviso de radar na tela até você passar por ele, em vez de escondê-lo após alguns segundos"),
+        "pl" to listOf("Trzymaj baner do minięcia", "Pozostawia baner fotoradaru na ekranie, aż go miniesz, zamiast ukrywać go po kilku sekundach"),
+        "th" to listOf("แสดงแบนเนอร์จนกว่าจะผ่าน", "คงแบนเนอร์กล้องไว้บนหน้าจอจนกว่าคุณจะขับผ่าน แทนที่จะซ่อนหลังจากไม่กี่วินาที"),
+        "ja" to listOf("通過するまでバナーを表示", "数秒後に消さずに、カメラを通過するまでバナーを画面に表示し続けます"),
+        "id" to listOf("Tampilkan banner hingga lewat", "Mempertahankan banner kamera di layar hingga Anda melewatinya, alih-alih menyembunyikannya setelah beberapa detik"),
+        "bg" to listOf("Задържане на банера до подминаване", "Оставя банера за камерата на екрана, докато я подминете, вместо да го скрива след няколко секунди"),
+        "sl" to listOf("Obdrži pasico do mimo", "Pasica radarja ostane na zaslonu, dokler ga ne prevozite, namesto da se skrije po nekaj sekundah"),
+        "ro" to listOf("Păstrează bannerul până treci", "Păstrează bannerul camerei pe ecran până treci de ea, în loc să îl ascundă după câteva secunde"),
+        "eu" to listOf("Mantendu oharra pasatu arte", "Radarraren oharra pantailan mantentzen du pasatu arte, segundo batzuk igaro ondoren ezkutatu beharrean"),
+        "zh" to listOf("通過前持續顯示橫幅", "將測速照相橫幅保留在畫面上直到通過為止，而不是幾秒後隱藏"),
+        "zhhk" to listOf("通過前持續顯示橫幅", "將測速照相橫幅保留在畫面上直到通過為止，而不是幾秒後隱藏"),
+        "zhs" to listOf("通过前持续显示横幅", "将测速摄像头横幅保留在屏幕上直到通过为止，而不是几秒后隐藏"),
+        "el" to listOf("Διατήρηση ειδοποίησης μέχρι να περάσετε", "Κρατά την ειδοποίηση κάμερας στην οθόνη μέχρι να την περάσετε, αντί να την κρύβει μετά από λίγα δευτερόλεπτα"),
+        "cs" to listOf("Ponechat upozornění do minutí", "Ponechá banner radaru na obrazovce, dokud ho neminete, místo aby ho po pár sekundách skryl"),
+        "fi" to listOf("Pidä ilmoitus ohi ajamiseen asti", "Pitää kamerailmoituksen näytöllä kunnes ajat sen ohi, sen sijaan että se piilotettaisiin muutaman sekunnin kuluttua"),
+        "sk" to listOf("Nechať upozornenie do minutia", "Nechá banner radaru na obrazovke, kým ho neminiete, namiesto toho, aby ho po pár sekundách skryl"),
+        "da" to listOf("Behold banner indtil forbi", "Beholder kamerabanneret på skærmen, indtil du har passeret det, i stedet for at skjule det efter få sekunder"),
+        "hr" to listOf("Zadrži natpis dok ne prođeš", "Zadržava natpis kamere na zaslonu dok je ne prođeš, umjesto da ga sakrije nakon nekoliko sekundi"),
+        "bs" to listOf("Zadrži natpis dok ne prođeš", "Zadržava natpis kamere na ekranu dok je ne prođeš, umjesto da ga sakrije nakon nekoliko sekundi"),
+        "sr" to listOf("Zadrži natpis dok ne prođeš", "Zadržava natpis kamere na ekranu dok je ne prođeš, umesto da ga sakrije nakon nekoliko sekundi"),
+        "ms" to listOf("Kekalkan sepanduk sehingga melepasi", "Mengekalkan sepanduk kamera pada skrin sehingga anda melepasi kamera, bukannya menyembunyikannya selepas beberapa saat"),
+        "hu" to listOf("Értesítés megtartása elhaladásig", "A kamera sávja a képernyőn marad, amíg el nem haladsz mellette, ahelyett hogy néhány másodperc után eltűnne"),
+        "tr" to listOf("Geçene kadar uyarıyı tut", "Birkaç saniye sonra gizlemek yerine, kamerayı geçene kadar kamera bandını ekranda tutar"),
+        "ar" to listOf("إبقاء التنبيه حتى تجاوز الكاميرا", "يبقي شريط الكاميرا على الشاشة حتى تتجاوزها، بدلاً من إخفائه بعد بضع ثوانٍ"),
+        "he" to listOf("השאר התרעה עד למעבר", "משאיר את באנר המצלמה על המסך עד שעוברים אותה, במקום להסתיר אותו אחרי כמה שניות"),
+        "ur" to listOf("گزرنے تک بینر رکھیں", "کیمرے کے بینر کو چند سیکنڈ بعد چھپانے کے بجائے اس کے پاس سے گزرنے تک اسکرین پر رکھتا ہے"),
+        "sv" to listOf("Behåll bannern tills du passerat", "Behåller kamerabannern på skärmen tills du kört förbi den, i stället för att dölja den efter några sekunder"),
+        "kn" to listOf("ದಾಟುವವರೆಗೆ ಬ್ಯಾನರ್ ಇರಿಸಿ", "ಕೆಲವು ಸೆಕೆಂಡುಗಳ ನಂತರ ಮರೆಮಾಡುವ ಬದಲು, ನೀವು ಕ್ಯಾಮೆರಾ ದಾಟುವವರೆಗೆ ಬ್ಯಾನರ್ ಅನ್ನು ಪರದೆಯ ಮೇಲೆ ಇರಿಸುತ್ತದೆ"),
+        "mr" to listOf("पुढे जाईपर्यंत बॅनर ठेवा", "काही सेकंदांनंतर लपवण्याऐवजी कॅमेरा ओलांडेपर्यंत बॅनर स्क्रीनवर ठेवतो"),
+        "nb" to listOf("Behold banneret til du har passert", "Beholder kamerabanneret på skjermen til du har kjørt forbi det, i stedet for å skjule det etter noen sekunder"),
+        "ru" to listOf("Держать баннер до проезда", "Оставляет баннер камеры на экране, пока вы её не проедете, вместо того чтобы скрывать его через несколько секунд"),
+        "uk" to listOf("Тримати банер до проїзду", "Залишає банер камери на екрані, доки ви її не проїдете, замість того щоб ховати його за кілька секунд"),
+        "vi" to listOf("Giữ biểu ngữ cho đến khi đi qua", "Giữ biểu ngữ camera trên màn hình cho đến khi bạn đi qua, thay vì ẩn đi sau vài giây"),
+        "ml" to listOf("കടന്നുപോകുന്നതുവരെ ബാനർ നിലനിർത്തുക", "കുറച്ച് സെക്കൻഡുകൾക്ക് ശേഷം മറയ്ക്കുന്നതിന് പകരം, ക്യാമറ കടന്നുപോകുന്നതുവരെ ബാനർ സ്ക്രീനിൽ നിലനിർത്തുന്നു"),
+        "ta" to listOf("கடக்கும் வரை பேனரை வைத்திரு", "சில விநாடிகளில் மறைப்பதற்குப் பதிலாக, கேமராவைக் கடக்கும் வரை பேனரைத் திரையில் வைத்திருக்கும்"),
+        "te" to listOf("దాటేవరకు బ్యానర్ ఉంచండి", "కొన్ని సెకన్ల తర్వాత దాచడానికి బదులుగా, మీరు కెమెరాను దాటేవరకు బ్యానర్‌ను స్క్రీన్‌పై ఉంచుతుంది"),
+        "ko" to listOf("지나갈 때까지 배너 유지", "몇 초 후 숨기는 대신 카메라를 지나갈 때까지 배너를 화면에 유지합니다"),
+        "ca" to listOf("Mantén l'avís fins a passar-la", "Manté l'avís del radar a la pantalla fins que el passis, en lloc d'amagar-lo al cap d'uns segons"),
+        "mk" to listOf("Задржи го банерот додека не поминеш", "Го држи банерот за камерата на екранот додека не ја поминеш, наместо да го скрие по неколку секунди"),
+        "sq" to listOf("Mbaje shiritin derisa ta kalosh", "E mban shiritin e kamerës në ekran derisa ta kalosh, në vend që ta fshehë pas disa sekondash"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}
