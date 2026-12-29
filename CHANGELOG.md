@@ -11,6 +11,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - App colours: choose System in Settings › Map style to match the app's cards and buttons to your wallpaper, on Android 12 and later (thanks to millienmax, #676)
 - Live traffic with Horizon Maps Plus (Google Play version): slow, queuing and closed roads show in colour around you and along your route, from HERE. It works on phones and Android Auto, not on car head units
 - House numbers with Horizon Maps Plus (Google Play version): when the free maps don't have a house number, pressing search finds it with HERE. It works on phones and Android Auto, not on car head units. A saved one is kept as the address with its road's place on the free maps, and the exact house is looked up again when you set off
+- Save the exact spot: when you arrive at a saved address the maps only know roughly (marked "Approximate"), the arrival card can save the spot where you stopped
 
 ### Improved
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)

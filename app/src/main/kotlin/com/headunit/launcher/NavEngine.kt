@@ -3748,6 +3748,34 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var finishedDrive by mutableStateOf<FinishedDrive?>(null)
         private set
 
+    /** Arrived at a saved address that is only kept roughly ([HereSearch.keep]): the arrival card offers to keep the spot you stopped at instead. */
+    class ExactSpot(val name: String, val kept: Place, val at: LL)
+    var exactSpot by mutableStateOf<ExactSpot?>(null)
+        private set
+    /** The exact spot was saved, for the arrival card to say so. */
+    var exactSaved by mutableStateOf(false)
+        private set
+    private fun spotFor(d: Place?): ExactSpot? {
+        exactSaved = false
+        val f = fix ?: return null
+        // (really there, by the GPS: not a demo drive, and not parked streets away)
+        if (d == null || simMode != 0 || startFrom != null || Geo.dist(f.pos, d.pos) > 150.0) return null
+        // (it may have been set off to under the name Home or one of your own)
+        val k = HereSearch.keep(d) ?: return null
+        val saved = listOfNotNull(places.slot("home"), places.slot("work")) + places.customs().map { it.place } + places.favourites()
+        val own = if (HereSearch.kept(k) != null) k else saved.firstOrNull { it.pos == k.pos && HereSearch.kept(it) != null && (it.name == k.name || it.name == k.sub) } ?: return null
+        return ExactSpot(places.approxName(own) ?: return null, own, f.pos)
+    }
+    /** "Save this exact spot?" on the arrival card: where you have stopped, from the GPS. */
+    fun saveExactSpot() {
+        val s = exactSpot ?: return
+        if (exactSaved) return
+        // (parked a few metres further on since the card came up)
+        val at = fix?.takeIf { it.speed < 1.5 && Geo.dist(it.pos, s.at) < 100.0 }?.pos ?: s.at
+        places.setExact(s.kept, at)
+        exactSaved = true
+    }
+
     private fun noteDriven(p: LL) {
         if (navStartMs <= 0L || previewing || route == null || simMode != 0) return
         val last = drivenPts.lastOrNull()
@@ -8946,13 +8974,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val a = ArrivalInfo(dest, dest?.name ?: "Destination", dd, secsT, if (secsT > 0) dd / secsT else 0.0, sideA, if (liveFuelOn()) fuelCostOf(dd) else null)
                 try { finishDriven(dest?.let { HereSearch.keep(it) }?.name ?: L.t("Destination")) } catch (e: Exception) { }
                 // how long it really took, for next time ([JourneyTimes]; offline routes, real drives only)
-                val tf = tripFrom; val td = dest?.pos
+                val tf = tripFrom; val td = dest?.let { HereSearch.keep(it) }?.pos
                 if (tripBase > 0 && tf != null && td != null && simMode == 0 && (isCar || !RouteSync.carConnected())) {
                     val b = tripBase; val st = navStartMs
                     scope.launch(Dispatchers.IO) { try { JourneyTimes.record(ctx, tf, td, st, b, secsT) } catch (e: Exception) { } }
                 }
                 tripBase = 0.0
                 arrival = a
+                exactSpot = try { spotFor(dest) } catch (e: Exception) { null }
                 evPieceEnd()
                 navStartMs = 0L
                 arrivalMoment(a)
@@ -9424,7 +9453,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Closes the arrival card and goes back to following the car. */
     fun dismissArrival() {
-        arrival = null; arrivalParking = null; finishedDrive = null; walkOn = null
+        arrival = null; arrivalParking = null; finishedDrive = null; walkOn = null; exactSpot = null
         if (route == null) {
             // The arrival camera deliberately leaves the locator at the destination view. The route glide can
             // still hold its last route-projected point when the route ends, so rebuild every position anchor

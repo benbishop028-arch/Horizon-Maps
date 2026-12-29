@@ -195,6 +195,19 @@ class PlaceStore(private val prefs: Prefs) {
     }
 
     fun recents(): List<Place> = readList("places_recent")
+
+    private fun keptAs(p: Place, k: Place) = p.pos == k.pos && HereSearch.kept(p).let { it != null && it.substringBefore(',').equals(HereSearch.kept(k)?.substringBefore(','), true) }
+    /** What the address [k] is saved as (Home, Work, one of Your places or a favourite) while only its street or postcode is known ([HereSearch.keep]); null when it isn't saved, or is exact. */
+    fun approxName(k: Place): String? = if (HereSearch.kept(k) == null) null
+        else if (slot("home")?.let { keptAs(it, k) } == true) L.t("Home") else if (slot("work")?.let { keptAs(it, k) } == true) L.t("Work")
+        else customs().firstOrNull { keptAs(it.place, k) }?.label ?: favourites().firstOrNull { keptAs(it, k) }?.name
+    /** Puts the saved address [k] at [at], the spot you stopped at, everywhere it is saved. */
+    fun setExact(k: Place, at: LL) {
+        fun fixed(p: Place) = if (keptAs(p, k)) HereSearch.exact(p, at) else p
+        for (s in listOf("home", "work")) slot(s)?.let { p -> if (keptAs(p, k)) setSlot(s, fixed(p)) }
+        writeCustoms(customs().map { LabeledPlace(it.label, fixed(it.place), it.group, it.pinned) })
+        for (l in listOf("places_fav", "places_recent", "places_seen")) writeList(l, readList(l).map { fixed(it) })
+    }
     /** Takes one place off the recent list (it's still remembered for searching without signal). */
     fun removeRecent(p: Place) = writeList("places_recent", recents().filterNot { same(it, p) })
     fun clearSlot(name: String) = prefs.put("place_$name", "")

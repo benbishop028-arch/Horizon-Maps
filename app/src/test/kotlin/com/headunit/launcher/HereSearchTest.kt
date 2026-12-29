@@ -68,4 +68,12 @@ class HereSearchTest {
         assertEquals(1, HereSearch.read("""{"items":[${item("12", "12 High Street, Town")}]}""", "High Street 12, Town", "12").size)
         HereSearch.remember(listOf(hereAt("x"))); assertTrue(HereSearch.gave(LL(50.93 + 0.2 / 111.2, -1.37))); assertFalse(HereSearch.gave(LL(50.95, -1.37)))
     }
+
+    @Test fun anExactSpotIsNoLongerApproximate() {
+        for (p in listOf(at("12 High Street", "Approximate, Town"), at("Mum", "12 High Street, Town, Approximate"), at("12 SO17 1BJ", "Approximate"))) {
+            val x = HereSearch.exact(p, here)
+            assertEquals(p.name, x.name); assertEquals(here, x.pos); assertFalse(x.sub, "Approximate" in x.sub); assertNull(HereSearch.kept(x))
+        }
+        assertEquals("Town", HereSearch.exact(at("12 High Street", "Approximate, Town"), here).sub)
+    }
 }

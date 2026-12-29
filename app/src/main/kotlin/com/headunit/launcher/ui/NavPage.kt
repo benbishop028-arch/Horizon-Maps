@@ -721,8 +721,27 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
                 Text(L.t("Go"), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
+        // a saved address known only by its street or postcode: the spot you stopped at can be kept as its exact place
+        val spot = engine.exactSpot
+        spot?.let { s ->
+            val done = engine.exactSaved
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).clickable(enabled = !done) { engine.saveExactSpot() }
+                    .then(if (car && !done) Modifier.carTap("arr-spot") { engine.saveExactSpot() } else Modifier)
+                    .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (done) Icons.Rounded.Check else Icons.Rounded.MyLocation, null, tint = if (done) Good else c.accent, modifier = Modifier.size(26.dp))
+                Column(Modifier.padding(horizontal = 12.dp).weight(1f)) {
+                    Text(L.t(if (done) "Exact spot saved" else "Save this exact spot?"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (done) s.name else s.name + " · " + L.t("Approximate"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (!done) Text(L.t("Save"), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         // the way you drove, kept as one of your routes (#321): named on the phone; on the car screen (no typing) with the name it suggests
-        engine.finishedDrive?.let { d ->
+        // (on a short car screen one or the other, so the card still fits)
+        if (!(compact && spot != null)) engine.finishedDrive?.let { d ->
             var naming by remember { mutableStateOf(false) }
             Row(
                 Modifier.clip(RoundedCornerShape(20.dp)).background(c.accent).clickable { if (car) engine.saveMyRoute(d.suggested) else naming = true }

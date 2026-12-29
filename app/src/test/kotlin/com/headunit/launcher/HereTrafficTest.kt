@@ -114,7 +114,7 @@ class HereTrafficTest {
 
     private val codes = ("nl de fr es esar esmx it pt ptbr pl th ja id bg sl ro eu zh zhhk zhs el cs fi sk da hr bs sr ms hu tr ar he ur sv kn mr nb ru uk vi ml ta te ko ca mk sq").split(" ")
     @Test fun `its words are in every language`() {
-        for (c in codes) { val r = I18nHere.rows(c); assertEquals(c, 6, r.size); assertTrue(c, r.all { it.second.isNotBlank() && it.second != it.first }) }
+        for (c in codes) { val r = I18nHere.rows(c); assertEquals(c, 8, r.size); assertTrue(c, r.all { it.second.isNotBlank() && it.second != it.first }) }
         assertTrue(I18nHere.rows("en").isEmpty())
     }
 }
