@@ -304,6 +304,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Voice channel**: if you hear the beeps but not the voice, choose *Media* (some head units don't play the navigation channel). If the voice shares the music's volume, try *Notification*, *Alarm* or *Ringtone*.
 - **Voice comes out of**: *Phone speaker* keeps directions on the phone while music plays over Bluetooth (not for Android Auto).
 - **Pause the music for the voice**: stops the music instead of lowering it.
+- **Lower the music for alerts**: off plays beeps and spoken alerts (such as speed cameras and speed limits) over your music without turning it down; spoken directions still lower it.
 - **Play the voice like the chimes**: turn on if the music is lowered for the beeps but not for the voice.
 
 ## Routes & vehicle

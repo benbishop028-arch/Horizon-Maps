@@ -255,6 +255,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Voice channel", "If you hear the beeps but not the spoken directions", "Voice not working?", 8),
     SettingRef("Voice comes out of", "The phone speaker instead of Bluetooth", "Voice not working?", 8),
     SettingRef("Pause the music for the voice", "Stop the music while the directions are spoken, instead of lowering it", "Voice not working?", 8),
+    SettingRef("Lower the music for alerts", "Off plays the beeps and spoken alerts over your music without turning it down", "Voice not working?", 8),
     SettingRef("Play the voice like the chimes", "If the music is lowered for the beeps but not for the spoken directions", "Voice not working?", 8),
     SettingRef("Vehicle", "Car or lorry: routes for a lorry's height, width, length and weight", "Vehicle", 5),
     SettingRef("Hazardous goods", "Lorry routes that avoid roads closed to hazardous loads", "Vehicle", 5),

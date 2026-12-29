@@ -1105,6 +1105,7 @@ private fun SoundSection(prefs: Prefs, engine: NavEngine) {
         if (android.os.Build.VERSION.SDK_INT >= 28 && !engine.isCar) SChoice(L.t("Voice comes out of"), listOf("auto" to L.t("Automatic"), "phone" to L.t("Phone speaker")), prefs.s(PreferenceKeys.VOICE_OUT, "auto"),
             L.t("Phone speaker keeps the directions and chimes on the phone while music plays over Bluetooth. Not for Android Auto, which uses the car's speakers"), def = "auto") { prefs.put(PreferenceKeys.VOICE_OUT, it) }
         SToggle(prefs, L.t("Pause the music for the voice"), PreferenceKeys.VOICE_PAUSES_MUSIC, false, L.t("Stops the music while the directions are spoken and carries on after, instead of just lowering it. For when lowering isn't enough: how far the music drops is up to your music app"))
+        SToggle(prefs, L.t("Lower the music for alerts"), PreferenceKeys.ALERT_DUCK, true, L.t("Off plays the beeps and spoken alerts (such as speed cameras and speed limits) over your music without turning it down. Spoken directions still lower the music"))
         SToggle(prefs, L.t("Play the voice like the chimes"), PreferenceKeys.VOICE_VIA_APP, false, L.t("Turn on if the music is lowered for the beeps but not for the spoken directions: some head units only lower it for sound the app plays itself"))
     }
 }

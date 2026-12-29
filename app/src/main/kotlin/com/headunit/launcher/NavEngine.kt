@@ -1894,7 +1894,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val attrs = android.media.AudioAttributes.Builder()
                     .setUsage(voiceUsage)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-                fr = takeFocus("beep")
+                if (prefs.b(PreferenceKeys.ALERT_DUCK, true)) fr = takeFocus("beep")
                 val t = android.media.AudioTrack.Builder().setAudioAttributes(attrs)
                     .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
                         .setSampleRate(22050).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
@@ -10280,7 +10280,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // The speech engine plays the voice from its own process, and some head units only lower the music for sound the navigation
     // app plays itself (the chimes were lowered for, the voice wasn't). With this on, the voice is made into a short sound file and
     // played here, on the voice channel, like a chime. A direction still cuts off what's being said; an alert waits its turn.
-    private class ViaItem(val id: String, val file: java.io.File, var ready: Boolean = false, var failed: Boolean = false, val text: String)
+    private class ViaItem(val id: String, val file: java.io.File, var ready: Boolean = false, var failed: Boolean = false, val text: String, val duck: Boolean = true)
     private val viaQueue = java.util.ArrayDeque<ViaItem>()
     private var viaPlayer: android.media.MediaPlayer? = null
     private var viaGain: android.media.audiofx.LoudnessEnhancer? = null
@@ -10290,7 +10290,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private val viaMain = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Queues [text] to be made into a file and played; false if that couldn't be started (then it's spoken as usual). */
-    private fun speakViaApp(text: String, alert: Boolean): Boolean {
+    private fun speakViaApp(text: String, alert: Boolean, shouldDuck: Boolean): Boolean {
         val t = tts ?: return false
         val dir = java.io.File(ctx.cacheDir, "voice").apply { mkdirs() }
         val item = synchronized(viaQueue) {
@@ -10300,14 +10300,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (never more than a few waiting: a backlog would be out of date by the time it's heard)
             while (viaQueue.size >= 4) viaQueue.pollFirst()?.let { try { it.file.delete() } catch (e: Exception) { } }
             val id = "file${++viaSeq}"
-            ViaItem(id, java.io.File(dir, "$id.wav"), text = text).also { viaQueue.addLast(it); viaBusy = true }
+            ViaItem(id, java.io.File(dir, "$id.wav"), text = text, duck = shouldDuck).also { viaQueue.addLast(it); viaBusy = true }
         }
         val r = try { t.synthesizeToFile(text, null, item.file, item.id) } catch (e: Exception) { TextToSpeech.ERROR }
         if (r != TextToSpeech.SUCCESS) { synchronized(viaQueue) { viaQueue.remove(item); viaBusy = viaQueue.isNotEmpty() || viaPlayer != null }; return false }
         // (a speech engine that never says the file is made mustn't hold up everything after it: after 6 s it's said the usual way)
         viaMain.postDelayed({
             val stuck = synchronized(viaQueue) { if (!item.ready && viaQueue.remove(item)) true else false }
-            if (stuck) { try { item.file.delete() } catch (e: Exception) { }; try { tts?.speak(item.text, TextToSpeech.QUEUE_ADD, null, "nav") } catch (e: Exception) { }; playNextVia() }
+            if (stuck) { if (item.duck) duck() else if (viaPlayer == null) unduck(); try { item.file.delete() } catch (e: Exception) { }; try { tts?.speak(item.text, TextToSpeech.QUEUE_ADD, null, "nav") } catch (e: Exception) { }; playNextVia() }
         }, 6_000L)
         return true
     }
@@ -10324,6 +10324,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val f = viaQueue.firstOrNull()
             if (f == null) { viaBusy = false; null } else if (!f.ready) null else viaQueue.pollFirst()
         } ?: return
+        // Release a prior direction's focus hold before starting a queued non-ducking alert (or re-acquire if needed).
+        if (item.duck) duck() else unduck()
         if (item.failed || !item.file.exists() || item.file.length() < 100) {
             // (the file couldn't be made: said the usual way instead)
             try { item.file.delete() } catch (e: Exception) { }
@@ -10398,12 +10400,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         lastSpoken = text; lastSpokenAt = nowMs
         val ch = prefs.s(PreferenceKeys.VOICE_CHANNEL, "nav")
         if (ch != voiceChan) { voiceChan = ch; try { tts?.setAudioAttributes(speechAttrs) } catch (e: Exception) { } }
-        duck()
+        val shouldDuck = !alert || prefs.b(PreferenceKeys.ALERT_DUCK, true)
+        if (shouldDuck) duck()
         // a direction cuts off whatever is being said; an alert waits its turn, so a speed limit or camera call can no longer
         // cut a direction off half way (with limits changing often in town, some directions were never heard)
         val mode = if (alert) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH
         val parts = try { foreignParts(text) } catch (e: Exception) { null }
-        if (parts == null && (prefs.b(PreferenceKeys.VOICE_VIA_APP, false) || phoneSpeaker() != null) && speakViaApp(text, alert)) return
+        if (parts == null && (prefs.b(PreferenceKeys.VOICE_VIA_APP, false) || phoneSpeaker() != null) && speakViaApp(text, alert, shouldDuck)) return
         if (parts == null) { tts?.speak(text, mode, null, "nav"); return }
         // a street name in letters the voice can't read (Hebrew names with an English voice, say): it used to be skipped. Each such
         // part is said in the phone's voice for those letters, and the rest in the usual voice (Dotancom). Each part takes the

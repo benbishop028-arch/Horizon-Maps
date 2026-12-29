@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Music at full volume during alerts: turn off Settings › Sound & voice › Lower the music for alerts, and beeps and spoken alerts such as speed cameras play over your music without turning it down. Spoken directions still lower it (thanks to ahmaddxb, #788)
+
 ### Improved
 - Route line: smoother close in on TomTom routes, without small zigzags on straight streets (thanks to CroniX-Business, #782)
 - Android Auto: the Report button is the same yellow triangle whichever side the cards are on (thanks to joebGer19, #784)
