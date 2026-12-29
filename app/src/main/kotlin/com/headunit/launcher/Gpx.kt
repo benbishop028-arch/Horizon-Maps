@@ -69,7 +69,7 @@ object GpxStore {
 
     /** Files a track in a group ("" for none). */
     fun setGroup(c: Context, id: String, group: String) {
-        val g = group.trim().take(24)
+        val g = group.trim().take(PLACE_NAME_MAX)
         try {
             val f = File(dir(c), "$id.json")
             val o = JSONObject(f.readText()).put("group", g)
@@ -80,7 +80,7 @@ object GpxStore {
 
     /** Renames a group: every track in it moves to the new name. */
     fun renameGroup(c: Context, from: String, to: String) {
-        val t = to.trim().take(24)
+        val t = to.trim().take(PLACE_NAME_MAX)
         if (t.isBlank() || t == from) return
         for (tr in tracks.filter { it.group == from }) setGroup(c, tr.id, t)
     }

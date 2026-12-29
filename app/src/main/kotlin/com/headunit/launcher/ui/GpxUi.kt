@@ -108,7 +108,7 @@ internal fun GpxGroup(engine: NavEngine, onShown: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (g in groups) if (g != t.group) SButton(g) { GpxStore.setGroup(ctx, t.id, g); filing = null; openGs = openGs + g }
-                        SField(newName, { newName = it.take(24) }, placeholder = L.t("New group"), width = 180.dp)
+                        SField(newName, { newName = it.take(com.headunit.launcher.PLACE_NAME_MAX) }, placeholder = L.t("New group"), width = 180.dp)
                         if (newName.isNotBlank()) SButton(L.t("Add"), primary = true) { GpxStore.setGroup(ctx, t.id, newName); openGs = openGs + newName.trim(); filing = null }
                         if (t.group.isNotBlank()) SButton(L.t("No group")) { GpxStore.setGroup(ctx, t.id, ""); filing = null }
                         SButton(L.t("Cancel")) { filing = null }
@@ -122,7 +122,7 @@ internal fun GpxGroup(engine: NavEngine, onShown: () -> Unit) {
             if (renaming == g) {
                 var t by remember(g) { mutableStateOf(g) }
                 SItem(L.t("Rename {0}", g)) {
-                    SField(t, { t = it.take(24) }, width = 220.dp)
+                    SField(t, { t = it.take(com.headunit.launcher.PLACE_NAME_MAX) }, width = 220.dp)
                     SButton(L.t("Save"), primary = true) { GpxStore.renameGroup(ctx, g, t); if (isOpen) openGs = openGs - g + t.trim(); renaming = null }
                 }
             } else SItem((if (isOpen) "▾ " else "▸ ") + g, if (inG.size == 1) L.t("1 track") else L.t("{0} tracks", inG.size),

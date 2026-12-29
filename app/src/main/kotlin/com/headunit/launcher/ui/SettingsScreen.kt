@@ -1178,7 +1178,7 @@ private fun PlacesSection(engine: NavEngine) {
                 if (renaming == lp.label) {
                     var t by remember(lp.label) { mutableStateOf(lp.label) }
                     SItem(L.t("Rename {0}", lp.label)) {
-                        SField(t, { t = it.take(24) }, width = 220.dp)
+                        SField(t, { t = it.take(com.headunit.launcher.PLACE_NAME_MAX) }, width = 220.dp)
                         SButton(L.t("Save"), primary = true) { pl.renameCustom(lp.label, t); renaming = null }
                     }
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1201,7 +1201,7 @@ private fun PlacesSection(engine: NavEngine) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (g in groups) if (g != lp.group) SButton(g) { pl.setGroup(lp.label, g); grouping = null; openGroups = openGroups + g }
-                        SField(newName, { newName = it.take(24) }, placeholder = L.t("New group"), width = 180.dp)
+                        SField(newName, { newName = it.take(com.headunit.launcher.PLACE_NAME_MAX) }, placeholder = L.t("New group"), width = 180.dp)
                         if (newName.isNotBlank()) SButton(L.t("Add"), primary = true) { pl.setGroup(lp.label, newName); openGroups = openGroups + newName.trim(); grouping = null }
                         if (lp.group.isNotBlank()) SButton(L.t("No group")) { pl.setGroup(lp.label, ""); grouping = null }
                         SButton(L.t("Cancel")) { grouping = null }
@@ -1216,7 +1216,7 @@ private fun PlacesSection(engine: NavEngine) {
             if (renamingGroup == g) {
                 var t by remember(g) { mutableStateOf(g) }
                 SItem(L.t("Rename {0}", g)) {
-                    SField(t, { t = it.take(24) }, width = 220.dp)
+                    SField(t, { t = it.take(com.headunit.launcher.PLACE_NAME_MAX) }, width = 220.dp)
                     SButton(L.t("Save"), primary = true) { pl.renameGroup(g, t); if (open) openGroups = openGroups - g + t.trim(); renamingGroup = null }
                 }
             } else SItem((if (open) "▾ " else "▸ ") + g, if (inG.size == 1) L.t("1 place") else L.t("{0} places", inG.size),
@@ -1229,7 +1229,7 @@ private fun PlacesSection(engine: NavEngine) {
         mine.forEachIndexed { i, lp -> if (lp.group.isBlank()) placeRow(i, lp, false) } }
         SItem(L.t("Add a place")) { SButton(L.t("Add"), primary = true) { adding = true } }
         SChoice(L.t("Import Google Maps into"), listOf("none" to L.t("Your places"), "google" to L.t("Google Maps folder"), "named" to L.t("A folder I name")), importInto) { importInto = it }
-        if (importInto == "named") SItem(L.t("New group")) { SField(importFolder, { importFolder = it.take(24) }, placeholder = L.t("New group"), width = 220.dp) }
+        if (importInto == "named") SItem(L.t("New group")) { SField(importFolder, { importFolder = it.take(com.headunit.launcher.PLACE_NAME_MAX) }, placeholder = L.t("New group"), width = 220.dp) }
         SItem(L.t("Import Google Maps"), L.t("Choose a Saved Places.json file from Google Takeout. The places go where you chose above")) {
             SButton(if (importingGoogle) L.t("Importing…") else L.t("Choose"), primary = true) {
                 if (!importingGoogle) {

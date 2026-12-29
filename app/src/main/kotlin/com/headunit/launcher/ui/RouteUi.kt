@@ -989,7 +989,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
             // [slot] "home" or "work": setting Home or Work from Settings (no name to type, it's saved straight into that slot)
             LookDialogTitle(if (slot == "home") L.t("Set Home") else if (slot == "work") L.t("Set Work") else if (preset != null) L.t("Save this place") else L.t("Add a place"),
                 if (slot == "home") Icons.Rounded.Home else if (slot == "work") Icons.Rounded.Work else Icons.Rounded.AddLocationAlt)
-            if (slot == null) SField(label, { label = it.take(24) }, placeholder = L.t("Name, e.g. Mum's, Gym, Office 2"), width = 476.dp, fill = true)
+            if (slot == null) SField(label, { label = it.take(com.headunit.launcher.PLACE_NAME_MAX) }, placeholder = L.t("Name, e.g. Mum's, Gym, Office 2"), width = 476.dp, fill = true)
             val pk = picked
             if (pk != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Place, null, tint = c.accent, modifier = Modifier.size(22.dp))
@@ -1016,7 +1016,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                         .clickable(enabled = fixNow != null) {
                             val f = engine.fix ?: return@clickable
                             picked = hereNow?.takeIf { Geo.dist(it.pos, f.pos) < 100.0 } ?: Place(L.t("Your location"), "", f.pos)
-                            if (slot == null && label.isBlank()) label = picked?.name.orEmpty().take(24)
+                            if (slot == null && label.isBlank()) label = picked?.name.orEmpty().take(com.headunit.launcher.PLACE_NAME_MAX)
                         }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         PlaceBadge(Icons.Rounded.MyLocation, c.accent, 36.dp, 20.dp, 0.25f)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
@@ -1031,7 +1031,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                             if (address.isNotBlank()) dialogScope.launch {
                                 val spot = try { engine.addressSpot(address) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
                                 if (spot == null) { q = address; engine.toast(L.t("Couldn't find that address on the map"), 4000) }
-                                else { picked = Place(who.ifBlank { spot.name }, address, spot.pos, com.headunit.launcher.ContactPlaces.MARK + spot.name, spot.onStreet); if (slot == null && label.isBlank()) label = who.take(24) }
+                                else { picked = Place(who.ifBlank { spot.name }, address, spot.pos, com.headunit.launcher.ContactPlaces.MARK + spot.name, spot.onStreet); if (slot == null && label.isBlank()) label = who.take(com.headunit.launcher.PLACE_NAME_MAX) }
                             }
                         }
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { pickContact() }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1045,7 +1045,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
                     itemsIndexed(found.take(6)) { _, p ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-                            picked = p; found = emptyList(); if (label.isBlank()) label = p.name.take(24)
+                            picked = p; found = emptyList(); if (label.isBlank()) label = p.name.take(com.headunit.launcher.PLACE_NAME_MAX)
                         }.padding(horizontal = 12.dp, vertical = 9.dp)) {
                             Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
