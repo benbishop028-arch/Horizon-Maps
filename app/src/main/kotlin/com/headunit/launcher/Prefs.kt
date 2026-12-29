@@ -738,11 +738,14 @@ class Prefs(ctx: Context) {
 /** The map source: always OpenStreetMap's data, drawn in the app's own colours. */
 fun Prefs.mapSource(): String = "osm"
 
-/** Whether Android Auto has its cards on the right: on the left unless chosen otherwise ("auto": by the driving side, see [NavEngine.mirrored]). */
+/** Whether the driver sits on the right: as chosen in Settings ("lhd"/"rhd"), or by the country; false until that's known. */
+internal fun driverOnRight(drive: String, country: String): Boolean = when (drive) { "lhd" -> false; "rhd" -> true; else -> country.uppercase() in KEEP_LEFT }
+
+/** Whether Android Auto has its cards on the right: on the left unless chosen otherwise ("auto": on the driver's side, joebGer19 #811). */
 fun Prefs.carCardsRight(): Boolean = when (s(PreferenceKeys.CAR_CARDS_SIDE, "left")) {
     "left" -> false
     "right" -> true
-    else -> when (s(PreferenceKeys.DRIVE, "")) { "lhd" -> true; "rhd" -> false; else -> s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in KEEP_LEFT } }
+    else -> driverOnRight(s(PreferenceKeys.DRIVE, ""), s(PreferenceKeys.COUNTRYDETECTED, ""))
 }
 
 /**

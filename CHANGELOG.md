@@ -31,6 +31,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Live traffic: a route that was planned from your downloaded map now gets live traffic once there's signal, instead of saying "No live traffic" for the whole trip (thanks to toas-koas, #776)
 - Problem reports: "Send on GitHub" no longer fails as too long, whatever language you write in (thanks to Dotancom, #794)
 - Keyboard: it no longer slides up by itself over your saved places, on the main screen or in Start from; it waits for a tap on the search box (thanks to desko1973, #800, #802)
+- Android Auto: with Turn card on By steering wheel, the cards are now on the driver's side, not the passenger's (thanks to joebGer19, #811)
 
 ## 1.0.1512 — 28 Dec 2026
 

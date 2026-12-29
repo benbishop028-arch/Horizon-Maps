@@ -1082,7 +1082,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      *  side unless Settings > Screen and sizes > Card positions puts the turn card on a side of its own. */
     val layoutMirrored: Boolean get() = if (isCar) carMirrored else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> mirrored }
     /** The same for the Android Auto screen, which has its own choice (Settings › Android Auto › Card positions). */
-    val carMirrored: Boolean get() = when (prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left")) { "left" -> false; "right" -> true; else -> mirrored }
+    val carMirrored: Boolean get() = when (prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left")) { "left" -> false; "right" -> true; else -> driverOnRight(prefs.s(PreferenceKeys.DRIVE, ""), detectedCountry) }
 
     /** The speed limit sign to draw: the white "SPEED LIMIT" board in the US, "MAXIMUM" in Canada, the red roundel elsewhere. */
     /** UK road numbers as little signs on the turn card (karthikeyansr): in the UK, the Isle of Man and the Channel Islands. */
