@@ -105,9 +105,9 @@ object SearchPieces {
     /**
      * What's on the device already. A town at the end of what was typed comes first ("tesco leeds" looks for Tesco in Leeds), then round
      * [near], then the country's towns. [skipNear]: a downloaded area has been searched for those already. [country]: the one you're
-     * searching in, for a place where two areas meet.
+     * searching in, for a place where two areas meet. [house]: a house number and the postcode it is in ([q] is that postcode).
      */
-    fun search(ctx: Context, q: String, near: LL, country: String, skipNear: Boolean, alive: () -> Boolean): List<Place> {
+    fun search(ctx: Context, q: String, near: LL, country: String, skipNear: Boolean, house: Pair<String, String>? = null, alive: () -> Boolean): List<Place> {
         val p = SearchQuery.parse(q) ?: return emptyList()
         synchronized(reading) {
             if (!alive()) return emptyList()
@@ -129,6 +129,8 @@ object SearchPieces {
             val t = townIn(main, q, near)
             // (the ones further out only where an earlier search has fetched them)
             val here = files(squares(ctx, a, near, country, WIDE_KM, PER_WIDE))
+            if (house != null) for (f in ((if (t != null) files(squares(ctx, a, t.pos, country, reach(t.kind))) else emptyList()) + here).distinct())
+                db(f)?.let { d -> try { OfflineSearchDb.houseIn(d, house.first, house.second) } catch (e: Exception) { null } }?.let { x -> out += OfflineSearchDb.Hit(x, -200.0, exact = true) }
             // a city or town of just that name, before the shops and streets near you that have it in theirs
             town(main, SearchQuery.words(q), near, 2)?.let { b -> out += OfflineSearchDb.Hit(Place(b.name, b.sub, b.pos), -50.0, exact = true) }
             // ("rue de diekirch" is a street near you, before it's any "rue de..." in Diekirch)

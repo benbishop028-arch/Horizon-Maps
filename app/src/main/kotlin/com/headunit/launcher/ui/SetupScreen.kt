@@ -386,7 +386,7 @@ private fun HomeWorkStep(engine: NavEngine) {
             engine.results.take(5).forEach { p ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-                        engine.places.setSlot(slot, p); which = null; q = ""; engine.results = emptyList(); rev++
+                        if (engine.keepable(p)) { engine.places.setSlot(slot, p); which = null; q = ""; engine.results = emptyList(); rev++ }
                     }.padding(horizontal = 14.dp, vertical = 9.dp),
                 ) {
                     Column {

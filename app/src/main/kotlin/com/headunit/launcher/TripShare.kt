@@ -68,7 +68,7 @@ internal object TripShare {
         starting = true; failed = false
         scope.launch {
             val made = withContext(Dispatchers.IO) { try {
-                val b = body(s, true).put("town", townAt(s.end)).put("total", s.left.toLong()).put("mi", s.imperial)
+                val b = body(s, true).put("town", townAt(if (HereSearch.gave(s.end)) LL(Math.round(s.end.lat * 100) / 100.0, Math.round(s.end.lon * 100) / 100.0) else s.end)).put("total", s.left.toLong()).put("mi", s.imperial)
                 val a = SharedReportSync.trip(prefs, "POST", "/trips", b, true)
                 if (a != null && a.first == 201) JSONObject(a.second).let { On(it.getString("id"), it.getString("key"), it.getString("url"), s.end.lat, s.end.lon) } else null
             } catch (e: Exception) { null } }

@@ -215,6 +215,12 @@ object OfflineSearchDb {
             }
         }
 
+    /** The house [num] in postcode [pc] ("12", "SO17 1BJ"). It reads the whole list of houses, so only for the small squares ([SearchPieces]), not a whole country's file. */
+    internal fun houseIn(db: SQLiteDatabase, num: String, pc: String): Place? =
+        db.rawQuery("SELECT p.name, p.area, a.lat, a.lon FROM addr a JOIN place p ON p.id = a.street WHERE a.pc = ? AND a.num = ? LIMIT 1", arrayOf(pc, num)).use { c ->
+            if (!c.moveToNext()) null else Place(num.uppercase() + " " + c.getString(0), listOf(pc, c.getString(1) ?: "").filter { it.isNotBlank() }.joinToString(", "), LL(c.getInt(2) / 1e5, c.getInt(3) / 1e5))
+        }
+
     private fun postcodes(db: SQLiteDatabase, key: String, mark: String): List<Place> {
         val out = ArrayList<Place>()
         db.rawQuery("SELECT label, lat, lon FROM postcode WHERE key >= ? AND key < ? ORDER BY key LIMIT 4", arrayOf(key, "$key~")).use { c ->

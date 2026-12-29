@@ -108,6 +108,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
                     if (com.headunit.launcher.HereTraffic.offered) SItem(L.t("Live traffic"), com.headunit.launcher.HereTraffic.CREDIT + ". " + L.t("Tap to read HERE's End User Terms"),
                         onClick = { openLink(ctx, com.headunit.launcher.HereTraffic.TERMS) })
+                    if (com.headunit.launcher.HereTraffic.offered) SItem(L.t("Address"), com.headunit.launcher.HereSearch.CREDIT + ". " + L.t("Tap to read HERE's End User Terms"),
+                        onClick = { openLink(ctx, com.headunit.launcher.HereTraffic.TERMS) })
                     if (com.headunit.launcher.HorizonTraffic.offered) SItem(L.t("Live traffic"), com.headunit.launcher.HorizonTraffic.CREDIT,
                         onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
                     if (com.headunit.launcher.RoadEvents.base.isNotBlank()) SItem(L.t("Roadworks and incidents"), com.headunit.launcher.RoadEvents.CREDIT,

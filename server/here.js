@@ -1,10 +1,12 @@
-// HERE live traffic for Horizon Maps Plus (Google Play, phones and Android Auto only). Off until it is switched on; see README.md.
+// HERE live traffic and house numbers for Horizon Maps Plus (Google Play, phones and Android Auto only). Off until it is switched on; see README.md.
 //
 // GET  /here/tile/<z>/<x>/<y>   (header X-Plus-Session)   one square of the map with its traffic lines, as a vector tile
 //                               (layer traffic_flow: kind, congestion, speed in km/h). Switched on with HERE_TRAFFIC.
 // POST /here/flow               the roads round the car or along a route as a list, with their normal speeds too. Dearer, and not used by the
 //                               app: kept for arrival times later, with a switch of its own, HERE_ROUTES. Positions in 100 000ths of a degree:
 //   { "circle": [lat, lon], "r": metres }   or   { "line": [lat, lon, lat, lon, ...], "r": metres }
+// POST /here/find               one house number our own search files haven't got, when search is pressed (never as you type). Switched on with
+//                               HERE_SEARCH: { "q": what was typed, "at": [lat, lon] in 100ths of a degree (about 1 km), "cc": "GBR", "lang": "en" }
 // The answers are HERE's own, passed straight on. A square is 6 km across or more in Britain, so its address says only roughly where; a route or
 // a circle is in the body, never in the address.
 //
@@ -17,6 +19,7 @@
 const TILE = "https://traffic.vector.hereapi.com/v2/traffictiles/flow/mc";
 export const ZOOM = [7, 12];              // the squares that may be asked for: closer in, the app stretches the last one (fewer requests)
 const FLOW = "https://data.traffic.hereapi.com/v7/flow";
+const FIND = "https://geocode.search.hereapi.com/v1/geocode";
 const WAIT = 12000;                       // ms before giving up on HERE
 const BODY = 12000;                       // characters: more than the longest route the app may send
 export const CIRCLE = [100, 10000];       // metres: smallest and largest circle
@@ -28,8 +31,8 @@ const say = (error, status, more = {}) => new Response(JSON.stringify({ error })
 /** A setting that is a whole number. Missing or mistyped is 0, which means no requests: a typing mistake must never mean no limit. */
 const number = v => /^\d{1,9}$/.test(String(v ?? "").trim()) ? Number(v) : 0;
 
-/** HERE counts and charges for the squares and the lists apart, so each has its own switch and limits. */
-const KINDS = { tile: ["HERE_TRAFFIC", "HERE_MONTH_CAP", "HERE_DAY_LIMIT"], flow: ["HERE_ROUTES", "HERE_ROUTES_MONTH_CAP", "HERE_ROUTES_DAY_LIMIT"] };
+/** HERE counts and charges for the squares, the lists and the addresses apart, so each has its own switch and limits. */
+const KINDS = { tile: ["HERE_TRAFFIC", "HERE_MONTH_CAP", "HERE_DAY_LIMIT"], flow: ["HERE_ROUTES", "HERE_ROUTES_MONTH_CAP", "HERE_ROUTES_DAY_LIMIT"], find: ["HERE_SEARCH", "HERE_SEARCH_MONTH_CAP", "HERE_SEARCH_DAY_LIMIT"] };
 export function settings(env, kind) {
   const [on, month, day] = KINDS[kind];
   return { kind, on: String(env[on] || "").trim().toLowerCase() === "on" && !!env.HERE_KEY && !!env.DB, month: number(env[month]), day: number(env[day]) };
@@ -58,6 +61,21 @@ export function readArea(b) {
   }
   if (!(far > 0) || far > LENGTH) return null;
   return { type: "corridor", corridor: polyline(l), radius: b.r };
+}
+
+/** The question for HERE's address search, or null when it isn't a house number or makes no sense. */
+export function readFind(b) {
+  if (!b || typeof b !== "object" || typeof b.q !== "string") return null;
+  const q = b.q.trim();
+  if (q.length < 4 || q.length > 120 || !/\d/.test(q) || !/\p{L}/u.test(q) || /[\u0000-\u001f\u007f]/.test(q)) return null;
+  const p = new URLSearchParams({ q, types: "houseNumber", limit: "5" });
+  if (b.at !== undefined) {
+    if (!Array.isArray(b.at) || b.at.length !== 2 || !b.at.every(Number.isInteger) || Math.abs(b.at[0]) > 9000 || Math.abs(b.at[1]) > 18000) return null;
+    p.set("at", b.at.map(v => (v / 100).toFixed(2)).join(","));
+  }
+  if (b.cc !== undefined) { if (!/^[A-Z]{3}$/.test(b.cc)) return null; p.set("in", "countryCode:" + b.cc); }
+  if (b.lang !== undefined) { if (!/^[a-z]{2}(-[A-Z]{2})?$/.test(b.lang)) return null; p.set("lang", b.lang); }
+  return p.toString();
 }
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -132,8 +150,8 @@ async function pass(env, s, install, code, now, get, address, init, type) {
   catch (e) { return say("unavailable", 424); }   // (not counted, so not sent)
   if (full) return say(full, 429, { "retry-after": String(until(full, now)) });
   let r;
-  // (only the area goes to HERE: nothing about the phone, not even its internet address)
-  try { r = await get(address + "?apiKey=" + encodeURIComponent(env.HERE_KEY), { ...init, signal: AbortSignal.timeout(WAIT) }); }
+  // (only the area or the address goes to HERE: nothing about the phone, not even its internet address)
+  try { r = await get(address + (address.includes("?") ? "&" : "?") + "apiKey=" + encodeURIComponent(env.HERE_KEY), { ...init, signal: AbortSignal.timeout(WAIT) }); }
   catch (e) { return say("no answer", 424); }
   if (r.status === 204) return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });   // (no traffic known in that square)
   if (r.status !== 200) { try { await r.body?.cancel(); } catch (e) { } return say("refused", 424); }
@@ -161,4 +179,16 @@ export async function hereFlow(req, env, install, code, get = fetch, now = Math.
   if (text.length <= BODY) try { area = readArea(JSON.parse(text)); } catch (e) { /* not JSON */ }
   if (!area) return say("bad area", 400);
   return pass(env, s, install, code, now, get, FLOW, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ in: area, locationReferencing: ["shape"] }) }, "application/json");
+}
+
+export async function hereFind(req, env, install, code, get = fetch, now = Math.floor(Date.now() / 1000)) {
+  if (req.method !== "POST") return say("POST only", 405);
+  if (!install) return say("not a Plus session", 401);
+  const s = settings(env, "find");
+  if (!s.on) return say("off", 403);
+  const text = await req.text();
+  let ask = null;
+  if (text.length <= 1000) try { ask = readFind(JSON.parse(text)); } catch (e) { /* not JSON */ }
+  if (!ask) return say("bad address", 400);
+  return pass(env, s, install, code, now, get, FIND + "?" + ask, {}, "application/json");
 }

@@ -10,10 +10,12 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Stops in GPX files: named waypoints saved in the file now show on the map as numbered stops, and on the track's card with how far along each is. Import a file again to get its stops (thanks to JoCarBin, #710)
 - App colours: choose System in Settings › Map style to match the app's cards and buttons to your wallpaper, on Android 12 and later (thanks to millienmax, #676)
 - Live traffic with Horizon Maps Plus (Google Play version): slow, queuing and closed roads show in colour around you and along your route, from HERE. It works on phones and Android Auto, not on car head units
+- House numbers with Horizon Maps Plus (Google Play version): when the free maps don't have a house number, pressing search finds it with HERE. It works on phones and Android Auto, not on car head units. A saved one is kept as the address with its road's place on the free maps, and the exact house is looked up again when you set off
 
 ### Improved
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)
 - Google Play version: routes, search and maps no longer use TomTom, so there is no API key to add. The GitHub version keeps it
+- Search with a house number and a UK postcode, such as "12 SO17 1BJ": it finds the house where the maps have it, or the middle of the postcode
 
 ### Fixed
 - Offline routes that stopped just before a town over a border: with both areas downloaded, the route now goes all the way there (thanks to toas-koas, #731, #792)

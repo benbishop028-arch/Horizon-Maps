@@ -11,6 +11,7 @@
 // GET  /partner/reports            our own drivers' reports for another app's server, with its key (off until set up; see partners.js).
 // /trips, /t/<id>                 live trip sharing: see trips.js.
 // GET  /here/tile/<z>/<x>/<y>     HERE live traffic for Plus subscribers (off until switched on): see here.js. (POST /here/flow: the same as a list.)
+// POST /here/find                 a house number from HERE, for Plus subscribers: see here.js.
 // GET  /weather?lat=..&lon=..      the weather, for the Google Play version: see weather.js.
 // Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
 //
@@ -21,7 +22,7 @@ import * as R from "./reports.js";
 import * as P from "./partners.js";
 import { trips, cleanTrips } from "./trips.js";
 import { weather } from "./weather.js";
-import { hereTile, hereFlow, cleanHere, hereHealth } from "./here.js";
+import { hereTile, hereFlow, hereFind, cleanHere, hereHealth } from "./here.js";
 
 const PACKAGE = "com.headunit.nav.play";
 const PRODUCT = "horizon_plus";
@@ -40,6 +41,7 @@ export default {
       if (url.pathname.startsWith("/here/")) {
         const s = req.headers.get("x-plus-session"), who = await verify(env, s) ? String(s).split(".")[0] : null, code = text => hmac(env, text);
         if (url.pathname === "/here/flow") return await hereFlow(req, env, who, code);
+        if (url.pathname === "/here/find") return await hereFind(req, env, who, code);
         return await hereTile(req, env, url.pathname, who, code);
       }
       if (url.pathname === "/weather") return await weather(req, url);
@@ -108,7 +110,7 @@ async function health(env) {
   if (!env.DB) out.reports = "no database bound (see README.md, Shared road reports)";
   else { try { await R.ensureSchema(env.DB); await env.DB.prepare("SELECT 1").first(); out.reports = "ok"; } catch (e) { out.reports = "the database did not answer"; } }
   if (env.DB) try { out.partners = await P.partnerHealth(env); } catch (e) { out.partners = "the database did not answer"; }
-  try { out.here = await hereHealth(env); out.hereRoutes = await hereHealth(env, "flow"); } catch (e) { out.here = "the database did not answer"; }
+  try { out.here = await hereHealth(env); out.hereRoutes = await hereHealth(env, "flow"); out.hereSearch = await hereHealth(env, "find"); } catch (e) { out.here = "the database did not answer"; }
   healthCache = { at: Date.now(), body: out };
   return json(out);
 }

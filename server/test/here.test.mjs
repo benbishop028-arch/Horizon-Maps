@@ -138,7 +138,7 @@ test("nothing is logged, and the settings in wrangler.toml are whole, with the d
   const code = readFileSync(new URL("../here.js", import.meta.url), "utf8"), toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   assert.ok(!/console\.|caches\./.test(code));
   assert.match(toml, /^HERE_TRAFFIC = "(on|off)"$/m); assert.match(toml, /^HERE_ROUTES = "off"$/m);
-  for (const k of ["HERE_MONTH_CAP", "HERE_DAY_LIMIT", "HERE_ROUTES_MONTH_CAP", "HERE_ROUTES_DAY_LIMIT"]) assert.match(toml, new RegExp(`^${k} = "\\d+"$`, "m"));
+  for (const k of ["HERE_MONTH_CAP", "HERE_DAY_LIMIT", "HERE_ROUTES_MONTH_CAP", "HERE_ROUTES_DAY_LIMIT", "HERE_SEARCH_MONTH_CAP", "HERE_SEARCH_DAY_LIMIT"]) assert.match(toml, new RegExp(`^${k} = "\\d+"$`, "m"));
   assert.ok(!/HERE_KEY\s*=/.test(toml));
 });
 
@@ -195,4 +195,48 @@ test("squares and lists have their own switches and limits, and a used-up one sa
     assert.equal(all.filter(x => x.status === 200).length, 3); assert.equal(all.filter(x => x.status === 429).length, 9);
     const wait2 = Number(all.find(x => x.status === 429).headers.get("retry-after")); assert.ok(wait2 > 0 && wait2 <= 31 * 86400);
   }, square);
+});
+
+// ------------------------------------------------------------------ house numbers
+const find = (env, body, s = session(), method = "POST") => worker.fetch(new Request("https://x.test/here/find", { method, headers: { "x-plus-session": s, "cf-connecting-ip": "1.2.3.4" }, ...(method === "POST" ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}) }), env, {});
+const SEARCH = { HERE_SEARCH: "on", HERE_SEARCH_MONTH_CAP: "100", HERE_SEARCH_DAY_LIMIT: "50" };
+const house = { q: "12 High St & Co, Town", at: [5093, -137], cc: "GBR", lang: "en" };
+const found = () => new Response('{"items":[]}', { headers: { "content-type": "application/json", etag: "x" } });
+
+test("a house number is asked once, for Plus only, with a rough position and nothing about the phone", async () => {
+  const env = setUp(SEARCH); cacheUsed = 0;
+  const asked = await withHere(async () => {
+    const r = await find(env, house);
+    assert.equal(r.status, 200); assert.equal(await r.text(), '{"items":[]}');
+    assert.deepEqual(Object.fromEntries(r.headers), { "cache-control": "no-store", "content-type": "application/json" });
+    for (const s of ["", "x", session("r:" + ME), session(ME, 1000)]) assert.equal((await find(env, house, s)).status, 401);
+    assert.equal((await find(env, null, session(), "GET")).status, 405);
+  }, found);
+  assert.equal(asked.length, 1); assert.equal(cacheUsed, 0); assert.deepEqual(Object.keys(asked[0].o), ["signal"]);
+  const u = new URL(asked[0].u);
+  assert.equal(u.origin + u.pathname, "https://geocode.search.hereapi.com/v1/geocode");
+  assert.deepEqual(Object.fromEntries(u.searchParams), { q: house.q, types: "houseNumber", limit: "5", at: "50.93,-1.37", in: "countryCode:GBR", lang: "en", apiKey: KEY });
+  assert.equal(env.DB.raw.prepare("SELECT n FROM here_month WHERE kind = 'find'").get().n, 1);
+});
+
+test("house numbers: odd questions are refused before HERE is asked", async () => {
+  const env = setUp(SEARCH);
+  const asked = await withHere(async () => {
+    for (const b of ["", "x", "[]", "null", {}, { q: 12 }, { q: "12" }, { q: "1234" }, { q: "High Street" }, { q: "12 " + "a".repeat(130) }, { q: "12 a\nb street" }, { ...house, at: [50.93, -1.37] },
+      { ...house, at: [9001, 0] }, { ...house, at: [1] }, { ...house, cc: "gb" }, { ...house, cc: "GBR,USA" }, { ...house, lang: "en&x=1" }, { ...house, pad: "x".repeat(1000) }])
+      assert.equal((await find(env, b)).status, 400, JSON.stringify(b).slice(0, 60));
+  }, found);
+  assert.equal(asked.length, 0);
+});
+
+test("house numbers have their own switch and limits", async () => {
+  const env = setUp({ ...SEARCH, HERE_SEARCH_DAY_LIMIT: "2", HERE_TRAFFIC: "off" });
+  await withHere(async () => {
+    assert.equal((await find({ ...env, HERE_SEARCH: "off" }, house)).status, 403);
+    assert.equal((await find(env, house)).status, 200); assert.equal((await find(env, house)).status, 200);
+    assert.equal((await find(env, house)).status, 429);
+    assert.equal((await find({ ...env, HERE_SEARCH_DAY_LIMIT: "9", HERE_SEARCH_MONTH_CAP: "2" }, house, session("c".repeat(22)))).status, 429);
+    assert.equal((await tile({ ...env, HERE_TRAFFIC: "on" })).status, 200, "the addresses used up take nothing from the squares");
+  }, found);
+  await withHere(async () => { const r = await find({ ...env, HERE_SEARCH_DAY_LIMIT: "9" }, house); assert.equal(r.status, 424); assert.deepEqual(await r.json(), { error: "refused" }); }, () => new Response("bad " + KEY, { status: 403 }));
 });

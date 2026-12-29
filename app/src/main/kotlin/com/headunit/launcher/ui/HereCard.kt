@@ -192,7 +192,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 RoundAction(if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder, L.t("Save"), if (saved) Color(0xFFFFC83D) else c.text) {
                     saved = engine.hereSave()
                     // just saved: a box to name it straight away (not while moving: no typing while driving)
-                    naming = if (saved && !moving && !engine.isCar) engine.places.favourites().firstOrNull { Geo.dist(it.pos, h.place.pos) < 60.0 }?.name else null
+                    naming = if (saved && !moving && !engine.isCar) (com.headunit.launcher.HereSearch.keep(h.place) ?: h.place).let { k -> engine.places.favourites().firstOrNull { Geo.dist(it.pos, k.pos) < 60.0 } }?.name else null
                 }
                 if (!moving && !d?.phone.isNullOrBlank()) RoundAction(Icons.Rounded.Phone, L.t("Call"), c.text) {
                     try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + d!!.phone.replace(" ", ""))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
@@ -202,12 +202,14 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(w)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                 }
                 RoundAction(Icons.Rounded.Share, L.t("Share"), c.text) {
-                    val link = String.format(java.util.Locale.US, "https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=18/%.6f/%.6f", h.place.pos.lat, h.place.pos.lon, h.place.pos.lat, h.place.pos.lon)
+                    // (an address from HERE: where the app's own maps have it, not HERE's position)
+                    val at = com.headunit.launcher.HereSearch.keep(h.place)?.pos
+                    val link = if (at == null) "" else String.format(java.util.Locale.US, "https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=18/%.6f/%.6f", at.lat, at.lon, at.lat, at.lon)
                     val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "$title\n$link")
                     try { ctx.startActivity(android.content.Intent.createChooser(i, L.t("Share")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                 }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
-                if (!engine.isCar && engine.myCamsOn()) {
+                if (!engine.isCar && engine.myCamsOn() && !com.headunit.launcher.HereSearch.from(h.place)) {
                     RoundAction(Icons.Rounded.CameraAlt, L.t("Add camera"), Color(com.headunit.launcher.MyCamArt.TEAL)) { engine.addMyCameraAt(h.place.pos) }
                     RoundAction(Icons.Rounded.Straighten, L.t(if (engine.zoneStart == null) "Start zone" else "End zone here"), Color(com.headunit.launcher.MyCamArt.TEAL)) {
                         val start = engine.zoneStart == null
@@ -215,12 +217,12 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     }
                 }
                 // (not on a head unit with no web browser, where it couldn't open)
-                if (!moving && !engine.isCar && canFix) RoundAction(Icons.Rounded.Edit, L.t("Fix map"), c.text) { fixing = true }
+                if (!moving && !engine.isCar && canFix && !com.headunit.launcher.HereSearch.from(h.place)) RoundAction(Icons.Rounded.Edit, L.t("Fix map"), c.text) { fixing = true }
             }
             if (fixing && !moving) FixMapDialog(engine, h.place.pos) { fixing = false }
             naming?.let { cur ->
                 fun keep() {
-                    engine.places.favourites().firstOrNull { Geo.dist(it.pos, h.place.pos) < 60.0 }?.let { engine.places.renameFavourite(it, cur) }
+                    (com.headunit.launcher.HereSearch.keep(h.place) ?: h.place).let { k -> engine.places.favourites().firstOrNull { Geo.dist(it.pos, k.pos) < 60.0 } }?.let { engine.places.renameFavourite(it, cur) }
                     naming = null
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 6.dp).clip(RoundedCornerShape(12.dp)).background(c.tile).padding(horizontal = 10.dp, vertical = 8.dp),

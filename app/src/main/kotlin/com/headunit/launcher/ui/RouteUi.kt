@@ -1055,7 +1055,8 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
             }
             LookDialogButtons(L.t("Save"), {
                 val p = picked
-                if (p != null && slot != null) { engine.places.setSlot(slot, p); engine.toast(if (slot == "home") L.t("Home saved") else L.t("Work saved"), 2500); close() }
+                if (p != null && !engine.keepable(p)) { }
+                else if (p != null && slot != null) { engine.places.setSlot(slot, p); engine.toast(if (slot == "home") L.t("Home saved") else L.t("Work saved"), 2500); close() }
                 else if (p != null) { engine.places.addCustom(label, p); engine.toast(L.t("Saved as {0}", label.trim().ifBlank { p.name }), 2500); close() }
             }, enabled = pk != null, others = listOf(L.t("Cancel") to { close() }))
         }

@@ -38,10 +38,16 @@ class PlaceStore(private val prefs: Prefs) {
         prefs.put(key, a.toString())
     }
 
-    private fun same(a: Place, b: Place) = Geo.dist(a.pos, b.pos) < 60
+    // (two houses kept at the middle of the same street are two places: see HereSearch.keep)
+    private fun same(a: Place, b: Place): Boolean {
+        if (Geo.dist(a.pos, b.pos) >= 60) return false
+        val x = HereSearch.kept(a)?.substringBefore(','); val y = HereSearch.kept(b)?.substringBefore(',')
+        return x == null || y == null || x.equals(y, true)
+    }
 
     fun slot(name: String): Place? = readOne("place_$name")
-    fun setSlot(name: String, p: Place) = prefs.put("place_$name", enc(p).toString())
+    // (an address from HERE is never kept, here or below: the app's own place for it is, see HereSearch.keep)
+    fun setSlot(name: String, place: Place) { val p = HereSearch.keep(place) ?: return; prefs.put("place_$name", enc(p).toString()) }
 
 
     /** Your own labelled places, in the order you added them (shown as pills after Home and Work). */
@@ -61,7 +67,8 @@ class PlaceStore(private val prefs: Prefs) {
     }
 
     /** Saves [p] as [label]; a place already saved there (or a label already used) is replaced. */
-    fun addCustom(label: String, p: Place) {
+    fun addCustom(label: String, place: Place) {
+        val p = HereSearch.keep(place) ?: return
         val l = label.trim().take(PLACE_NAME_MAX).ifBlank { p.name.take(PLACE_NAME_MAX) }
         // (a place saved again keeps the group it was in)
         val old = customs().firstOrNull { it.label.equals(l, true) || same(it.place, p) }
@@ -98,8 +105,9 @@ class PlaceStore(private val prefs: Prefs) {
     fun customAt(p: Place): LabeledPlace? = customs().firstOrNull { same(it.place, p) }
 
     fun favourites(): List<Place> = readList("places_fav")
-    fun isFavourite(p: Place) = favourites().any { same(it, p) }
-    fun toggleFavourite(p: Place): Boolean {
+    fun isFavourite(place: Place): Boolean { val p = HereSearch.keep(place) ?: return false; return favourites().any { same(it, p) } }
+    fun toggleFavourite(place: Place): Boolean {
+        val p = HereSearch.keep(place) ?: return false
         val cur = favourites()
         return if (cur.any { same(it, p) }) {
             writeList("places_fav", cur.filterNot { same(it, p) }); false
@@ -181,7 +189,9 @@ class PlaceStore(private val prefs: Prefs) {
     fun renameFavourite(p: Place, name: String) {
         val n = name.trim().take(40)
         if (n.isEmpty()) return
-        writeList("places_fav", favourites().map { if (same(it, p)) it.copy(name = n) else it })
+        writeList("places_fav", favourites().map { if (!same(it, p)) it
+            // (the address stays under the new name, so it can still be looked up)
+            else it.copy(name = n, sub = HereSearch.kept(it)?.let { a -> a + ", " + L.t("Approximate") } ?: it.sub) })
     }
 
     fun recents(): List<Place> = readList("places_recent")
@@ -192,7 +202,8 @@ class PlaceStore(private val prefs: Prefs) {
     fun clearFavourites() = prefs.put(PreferenceKeys.PLACES_FAVOURITES, "")
     /** Forgets recent destinations and the places remembered for searching without signal. */
     fun clearHistory() { prefs.put(PreferenceKeys.PLACES_RECENT, ""); prefs.put(PreferenceKeys.PLACES_SEEN, "") }
-    fun addRecent(p: Place) {
+    fun addRecent(place: Place) {
+        val p = HereSearch.keep(place) ?: return
         writeList("places_recent", (listOf(p) + recents().filterNot { same(it, p) }).take(8))
         // everywhere you have routed to is also kept for searching without signal
         writeList("places_seen", (listOf(p) + readList("places_seen").filterNot { same(it, p) }).take(600))

@@ -395,10 +395,10 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (d != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val fav = engine.places.isFavourite(d)
             PanelChip(if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, L.t("Favourite"), fav, tint = if (fav) Warn else null) {
-                engine.toast(if (engine.places.toggleFavourite(d)) L.t("Saved to favourites") else L.t("Removed from favourites"), 2000)
+                if (fav || engine.keepable(d)) engine.toast(if (engine.places.toggleFavourite(d)) L.t("Saved to favourites") else L.t("Removed from favourites"), 2000)
             }
-            PanelChip(Icons.Rounded.Home, L.t("Set as home"), false) { engine.places.setSlot("home", d); engine.toast(L.t("Home set to {0}", d.name), 2500) }
-            PanelChip(Icons.Rounded.Work, L.t("Set as work"), false) { engine.places.setSlot("work", d); engine.toast(L.t("Work set to {0}", d.name), 2500) }
+            PanelChip(Icons.Rounded.Home, L.t("Set as home"), false) { if (engine.keepable(d)) { engine.places.setSlot("home", d); engine.toast(L.t("Home set to {0}", d.name), 2500) } }
+            PanelChip(Icons.Rounded.Work, L.t("Set as work"), false) { if (engine.keepable(d)) { engine.places.setSlot("work", d); engine.toast(L.t("Work set to {0}", d.name), 2500) } }
             // Save route: the destination, the stops and the road picked, to plan again later (the star already saves the place)
             val rawRoutes = engine.prefs.s(PreferenceKeys.PLACES_ROUTES, "[]")
             val routeSaved = remember(rawRoutes, engine.active, engine.routes, engine.via) { engine.routeIsSaved() }
@@ -752,8 +752,8 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             a.place?.let { p ->
                 var fav by remember { mutableStateOf(engine.places.isFavourite(p)) }
-                Pill(if (fav) L.t("Saved") else L.t("Save place"), fav, { fav = engine.places.toggleFavourite(p) },
-                    if (car) Modifier.carTap("arr-save") { fav = engine.places.toggleFavourite(p) } else Modifier)
+                Pill(if (fav) L.t("Saved") else L.t("Save place"), fav, { if (fav || engine.keepable(p)) fav = engine.places.toggleFavourite(p) },
+                    if (car) Modifier.carTap("arr-save") { if (fav || engine.keepable(p)) fav = engine.places.toggleFavourite(p) } else Modifier)
             }
             // the way back to where this trip started (home, if it started there)
             if (engine.tripFrom != null && engine.prefs.b(PreferenceKeys.ROUTEBACK, true)) Pill(L.t("Route back"), false, { engine.routeBack() },

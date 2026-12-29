@@ -23,6 +23,9 @@ can't tell what it is talking to, so that check is the app's job. **It is off un
 `POST /here/flow` is HERE's Traffic API v7: the roads round the car or along a route as a list, with their normal speeds too. It costs about 25 times as
 much for each request, the app doesn't use it, and it has a switch and limits of its own (`HERE_ROUTES...`). It is kept for arrival times later.
 
+`POST /here/find` is HERE's Geocoding & Search API v7, for a house number our own search files haven't got. The app asks only when search is pressed,
+never as you type, and sends what was typed with the position rounded to about 1 km. It has its own switch and limits (`HERE_SEARCH...`).
+
 **Setting it up:** in the Cloudflare dashboard, Workers > `horizon-maps-keys` > Settings > Variables and secrets:
 1. Add, type **Secret**, name `HERE_KEY`, value: the API key of the HERE app "horizon-traffic". Never put it in a file here.
 2. Set `HERE_TRAFFIC` to `on` (and in `wrangler.toml`, or the next deploy switches it off again).
@@ -34,6 +37,7 @@ much for each request, the app doesn't use it, and it has a switch and limits of
 - `HERE_MONTH_CAP`: the most squares in a calendar month (UTC), everyone together. Then traffic stops until the 1st.
 - `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). One look at the map is about 3 to 5.
 - `HERE_ROUTES`, `HERE_ROUTES_MONTH_CAP`, `HERE_ROUTES_DAY_LIMIT`: the same for the route lists. Leave them off.
+- `HERE_SEARCH`, `HERE_SEARCH_MONTH_CAP`, `HERE_SEARCH_DAY_LIMIT`: the same for house numbers, one lookup each.
 - Missing, 0 or mistyped (even `500,000`, with a comma) means no requests at all, never "no limit".
 
 Both counts are kept in D1, so a restart doesn't clear them, and each request is counted before it is sent. If the database doesn't answer,
@@ -44,12 +48,15 @@ nothing is sent. A request HERE fails to answer still counts.
 
 **Price** (HERE's own table, 28 December 2026, before tax; check here.com/get-started/pricing). Every request is one transaction:
 - squares: 30,000 a month free, then EUR 0.095 ($0.12) per 1,000 up to 5 million. So a cap of 500,000 is at most about EUR 45 a month.
+- house numbers: 30,000 a month free, then EUR 0.70 per 1,000 up to 5 million. The cap is 30,000, so they are free until it is raised.
 - route lists: 5,000 a month free, then EUR 2.33 ($2.92) per 1,000 up to 200,000, then EUR 1.87 ($2.33) up to a million.
 
 **HERE's terms, and what must stay true** (Platform Terms of 14 November 2026):
 - One request from a phone is one request to HERE, and its answer goes to that phone only (3.c.xi). Never share or keep the answers.
 - Never use HERE's answers to build, check, compare or improve our own traffic (`server/traffic`) or anyone else's, or in anything with AI (3.c.vi to x), nor
   send them to Pusula Maps or anyone else (3.c.ix).
+- What HERE finds is never saved by the app. A saved address (recents, favourites, Home...) is the typed number with the street and position from our own maps,
+  marked "Approximate", and HERE is asked again on setting off to it: one more lookup (`HereSearch.keep`).
 - Credit HERE wherever it is shown (2.a, 8.a), and let people read HERE's End User Terms (3.b).
 - Keep the monthly totals for three years (6.a): the table `here_month` has them.
 
