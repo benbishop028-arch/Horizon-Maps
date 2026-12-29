@@ -20,6 +20,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Search with a house number and a UK postcode, such as "12 SO17 1BJ": it finds the house where the maps have it, or the middle of the postcode
 
 ### Fixed
+- Offline routes over a border: with both areas downloaded, the route now takes the main road across instead of a mountain track
+- Average speed checks that didn't show: they now come with the app's own list for the whole world, so they show without signal and no longer depend on a busy map server (thanks to RichRatsch, #820)
 - Offline routes that stopped just before a town over a border: with both areas downloaded, the route now goes all the way there (thanks to toas-koas, #731, #792)
 - Roundabout pictures: the arrow points where your exit really is, and only roads that are there are drawn, on online routes too (thanks to desko1973, #803)
 - Searching for a road near you: roads a few kilometres away are found without adding the town, instead of only ones of the same name far away

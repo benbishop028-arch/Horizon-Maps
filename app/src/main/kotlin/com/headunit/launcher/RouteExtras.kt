@@ -62,6 +62,60 @@ object AvgCache {
     }
 }
 
+/**
+ * Every average speed check in the world, from OpenStreetMap, in one small file made each week by .github/scripts/cameras/averages.py: they show with no signal,
+ * and don't wait for the busy free map servers, which often didn't answer in time (still asked until the file has come).
+ */
+object AvgList {
+    /** [starts], [ends]: lat, lon, lat, lon... in 1/100000 degree. [limit] as it's mapped. */
+    class Zone(val id: Long, val name: String, val limit: String, val starts: IntArray, val ends: IntArray)
+    @Volatile private var zones: List<Zone>? = null
+    val ready: Boolean get() = zones != null
+    private fun file(ctx: android.content.Context) = java.io.File(ctx.filesDir, "averages-world.json.gz")
+
+    internal fun read(gz: ByteArray): List<Zone> {
+        val a = JSONObject(java.util.zip.GZIPInputStream(gz.inputStream()).use { String(it.readBytes(), Charsets.UTF_8) }).getJSONArray("zones")
+        fun ints(j: org.json.JSONArray) = IntArray(j.length() / 2 * 2) { j.getInt(it) }
+        return List(a.length()) { i -> a.getJSONArray(i).let { Zone(it.getLong(0), it.getString(1), it.getString(2), ints(it.getJSONArray(3)), ints(it.getJSONArray(4))) } }
+    }
+    /** Reads the list kept on this device, if there is one (blocking, as is [fetch]). */
+    @Synchronized fun load(ctx: android.content.Context) {
+        if (zones != null) return
+        val f = file(ctx); if (!f.exists()) return
+        try { zones = read(f.readBytes()) } catch (e: Exception) { f.delete() }
+    }
+    fun needsRefresh(ctx: android.content.Context): Boolean = file(ctx).let { !it.exists() || System.currentTimeMillis() - it.lastModified() > 14L * 86_400_000L }
+    /** Downloads the list. Throws when it couldn't; the old one stays. */
+    @Synchronized fun fetch(ctx: android.content.Context) {
+        if (!needsRefresh(ctx)) return
+        Net.check()
+        val c = java.net.URL(BuildConfig.SEARCH_FILES.trim().trimEnd('/') + "/cameras/averages.json.gz").openConnection() as java.net.HttpURLConnection
+        val gz = try {
+            c.connectTimeout = 15_000; c.readTimeout = 30_000; c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("Accept-Encoding", "identity")
+            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+            c.inputStream.use { it.readBytes() }
+        } finally { c.disconnect() }
+        val l = read(gz); if (l.isEmpty()) throw java.io.IOException("empty")
+        val part = java.io.File(ctx.filesDir, "averages-world.part"); part.writeBytes(gz)
+        if (!part.renameTo(file(ctx))) throw java.io.IOException("not saved")
+        zones = l
+    }
+    /** The ones by this stretch of road; null until there is a list. */
+    fun near(line: List<LL>): List<AvgDef>? = zones?.let { near(it, line) }
+    internal fun near(l: List<Zone>, line: List<LL>): List<AvgDef> {
+        // (a long trip's own box would hold half a country's: only squares of about 5 km the road goes through, and those round them)
+        val by = HashSet<Long>(); fun cell(lat: Double, lon: Double) = Math.floor(lat * 20).toLong() * 10_000L + Math.floor(lon * 20).toLong()
+        for (i in line.indices) {
+            val a = line[max(0, i - 1)]; val b = line[i]; val n = (Geo.dist(a, b) / 2000.0).toInt() + 1
+            for (k in 1..n) { val y = a.lat + (b.lat - a.lat) * k / n; val x = a.lon + (b.lon - a.lon) * k / n; for (p in -1..1) for (q in -1..1) by += cell(y + p * 0.05, x + q * 0.05) }
+        }
+        fun pts(v: IntArray) = List(v.size / 2) { LL(v[it * 2] / 1e5, v[it * 2 + 1] / 1e5) }
+        return l.filter { z -> (0 until z.starts.size step 2).any { cell(z.starts[it] / 1e5, z.starts[it + 1] / 1e5) in by } }.map { z ->
+            val s = pts(z.starts); AvgDef(z.id, z.name.ifBlank { "Average speed check" }, s, pts(z.ends), z.limit.takeIf { it.isNotBlank() }?.let { Overpass.parseSpeed(it, Overpass.countryAt(s.first())) })
+        }
+    }
+}
+
 /** The same things placed on a particular route, by distance from the route start (metres). */
 class PoiOnRoute(val poi: RoutePoi, val off: Double, val side: Double)
 class AvgOnRoute(val def: AvgDef, val start: Double, val end: Double)

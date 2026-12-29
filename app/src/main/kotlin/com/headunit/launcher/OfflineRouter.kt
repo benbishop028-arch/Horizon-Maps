@@ -958,6 +958,7 @@ object OfflineRouter {
     private fun acrossTwo(ctx: Context, a: String, b: String, from: LL, to: LL, headingDeg: Double): Route {
         val da = packDir(ctx, a); val db = packDir(ctx, b)
         val ba = bounds(ctx, a); val bb = bounds(ctx, b)
+        try { overBorder(da, db, ba, bb, from, to, headingDeg)?.let { return it } } catch (e: Exception) { }
         fun inBox(x: DoubleArray?, p: LL) = x != null && p.lat >= x[0] && p.lat <= x[2] && p.lon >= x[1] && p.lon <= x[3]
         // along the straight line: the last point still inside [a]'s box, and the first inside [b]'s (the border is between)
         var tExit = 1.0; var tEntry = 0.0
@@ -987,6 +988,42 @@ object OfflineRouter {
         }
         throw IllegalStateException(L.t("Couldn't join your two offline map areas at their border. Try updating both"))
     }
+
+    /**
+     * [acrossTwo] by the best main road over the border. It used to aim straight at the destination and cross wherever that came out: from Andorra to
+     * Barcelona, over the mountain on farm tracks (4 h 44 min, where the main road takes 2 h 41). Null when none is found, and the old way is used.
+     */
+    private fun overBorder(da: File, db: File, ba: DoubleArray?, bb: DoubleArray?, from: LL, to: LL, headingDeg: Double): Route? {
+        if (ba == null || bb == null) return null
+        // (each look for a road is a tiny question, but a trip each way is not: a slow head unit stops after about 12 seconds, with the best so far)
+        val stopAt = android.os.SystemClock.elapsedRealtime() + 12_000L
+        fun late() = android.os.SystemClock.elapsedRealtime() > stopAt
+        val at = Border.crossings(Border.aims(ba, bb, from, to), from, to) { first, p, cls -> if (late()) null else roadBy(if (first) da else db, p, cls) }
+        var best: Route? = null
+        for (p in at) {
+            if (best != null && late()) break
+            val ra = try { routeIn(da, from, p, emptyList(), headingDeg) } catch (e: Exception) { continue }
+            // (a little further back when the second area doesn't have the road just there)
+            for (back in doubleArrayOf(0.0, 500.0, 1500.0, 4000.0)) {
+                val cut = ra.cum.last() - back
+                if (cut <= 0.0) break
+                val (pt, idx) = pointOn(ra, cut)
+                val rb = try { routeIn(db, pt, to, emptyList(), -1.0) } catch (e: Exception) { null } ?: continue
+                if (Geo.dist(rb.pts.first(), pt) > 60.0) continue
+                val r = join(ra, cut, pt, idx, rb)
+                if (best == null || r.time < best.time) best = r
+                break
+            }
+        }
+        return best
+    }
+
+    /** The place nearest to [p] on a road of class [cls] or bigger, in the area in folder [pd]. */
+    private fun roadBy(pd: File, p: LL, cls: String): LL? = try {
+        val l = JSONObject().put("lat", p.lat).put("lon", p.lon).put("search_filter", JSONObject().put("min_road_class", cls))
+        val req = JSONObject().put("locations", org.json.JSONArray().put(l).put(l)); Vehicle.valhalla(req)
+        JSONObject(engine(pd).routeRaw(req.toString())).optJSONObject("trip")?.optJSONArray("legs")?.optJSONObject(0)?.optString("shape")?.let { decode6(it).firstOrNull() }
+    } catch (e: Exception) { null }
 
     /**
      * Route towards a destination outside downloaded coverage, but stop at a routable point inside the

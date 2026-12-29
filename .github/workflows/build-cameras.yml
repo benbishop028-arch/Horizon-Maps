@@ -25,7 +25,7 @@ jobs:
           sparse-checkout: .github/scripts
           persist-credentials: false
       - name: Test
-        run: python3 .github/scripts/cameras/cameras_test.py
+        run: python3 .github/scripts/cameras/cameras_test.py && python3 .github/scripts/cameras/averages_test.py
       - name: Make the list and put it on the storage
         run: |
           set -eo pipefail
@@ -34,3 +34,13 @@ jobs:
           if aws s3 ls "$F" --endpoint-url "$E" > /dev/null; then aws s3 cp "$F" old.bin.gz --endpoint-url "$E" --only-show-errors; HAD="--had old.bin.gz"; fi
           python3 .github/scripts/cameras/cameras.py --out world.bin.gz $HAD | tee -a "$GITHUB_STEP_SUMMARY"
           aws s3 cp world.bin.gz "$F" --content-type application/gzip --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors
+      # (its own step: one list still goes up when the other couldn't be made)
+      - name: Make the list of average speed checks and put it on the storage
+        if: ${{ !cancelled() }}
+        run: |
+          set -eo pipefail
+          [ -n "$R2_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$R2_BUCKET" ] || { echo "::error::The storage's keys aren't set up in this repository's secrets"; exit 1; }
+          E="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"; F="s3://$R2_BUCKET/cameras/averages.json.gz"; HAD=""
+          if aws s3 ls "$F" --endpoint-url "$E" > /dev/null; then aws s3 cp "$F" old.json.gz --endpoint-url "$E" --only-show-errors; HAD="--had old.json.gz"; fi
+          python3 .github/scripts/cameras/averages.py --out averages.json.gz $HAD | tee -a "$GITHUB_STEP_SUMMARY"
+          aws s3 cp averages.json.gz "$F" --content-type application/gzip --cache-control "max-age=3600" --endpoint-url "$E" --only-show-errors

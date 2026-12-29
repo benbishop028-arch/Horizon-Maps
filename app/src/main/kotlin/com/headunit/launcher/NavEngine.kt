@@ -372,6 +372,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var avgRetryAt = 0L
     private var avgLastAt = 0L
     private var avgCacheFor: Route? = null
+    private var avgListTo = 0.0
     private var placed: Placed? = null
     private var placing = false
     private var placedSig = 0
@@ -831,6 +832,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (online()) withContext(Dispatchers.IO) { try { SpeedCams.fetch(ctx) } catch (e: Exception) { } }
                 if (SpeedCams.version != got) { camAt = 0L; camPos = null }
                 if (!SpeedCams.needsRefresh(ctx)) break
+                delay(600_000)
+            }
+        }
+        // and its average speed checks, the same way
+        scope.launch {
+            withContext(Dispatchers.IO) { AvgList.load(ctx) }
+            delay(7_000)
+            while (true) {
+                val had = AvgList.ready
+                if (online()) withContext(Dispatchers.IO) { try { AvgList.fetch(ctx) } catch (e: Exception) { } }
+                if (AvgList.ready && !had) avgCacheFor = null
+                if (!AvgList.needsRefresh(ctx)) break
                 delay(600_000)
             }
         }
@@ -10049,14 +10062,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // a lookup of the next 30 km of their own, tried again after 20 seconds if the server is busy
         if (prefs.b(PreferenceKeys.AVGZONES, true)) {
             if (avgCacheFor !== r) {
-                avgCacheFor = r
+                avgCacheFor = r; avgListTo = progress + 200_000.0
                 val whole = RouteExtras.line(r, progress, progress + 400_000.0, 2000.0, 220)
                 scope.launch {
-                    val kept = withContext(Dispatchers.IO) { AvgCache.load(ctx); AvgCache.near(whole) }
+                    val kept = withContext(Dispatchers.IO) { AvgList.load(ctx); AvgList.near(whole) ?: run { AvgCache.load(ctx); AvgCache.near(whole) } }
                     if (kept.isNotEmpty()) rawAvg = (rawAvg + kept).distinctBy { it.id }.takeLast(120)
                 }
             }
-            if (!avgBusy && (progress + 8000.0 > avgWinEnd || (avgWinRoute !== r && now - avgLastAt > 45_000L)) && now > avgRetryAt && online()) {
+            // (the whole world's list has them all: nothing to ask for. It only covers the next 400 km, so it's looked at again on the way)
+            if (AvgList.ready && progress > avgListTo) { avgListTo = progress + 200_000.0; avgCacheFor = null }
+            if (!AvgList.ready && !avgBusy && (progress + 8000.0 > avgWinEnd || (avgWinRoute !== r && now - avgLastAt > 45_000L)) && now > avgRetryAt && online()) {
                 avgBusy = true; avgLastAt = now
                 val to = progress + 30_000.0
                 val line = RouteExtras.line(r, progress - 300.0, to, 250.0, 90)

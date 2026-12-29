@@ -18,7 +18,7 @@ def question(w, e):
     return ('[out:json][timeout:240];(node["highway"="speed_camera"]%s;node["enforcement"="traffic_signals"]%s;);out;'
             'rel["type"="enforcement"]["enforcement"="traffic_signals"]%s->.rl;.rl out;node(r.rl:"device");out;') % (b, b, b)
 
-def ask(w, e, tries=10):
+def ask(w, e, tries=10, question=question):
     for go in range(tries):
         for h in HOSTS:
             try:
