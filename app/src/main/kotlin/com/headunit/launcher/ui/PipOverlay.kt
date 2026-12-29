@@ -48,10 +48,15 @@ internal fun PipOverlay(engine: NavEngine) {
             }
         }
         val e = engine.eta
-        if (e != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xE61F2328)).padding(horizontal = 8.dp, vertical = 3.dp),
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        // (HERE's traffic on the map: its credit too, however small the window)
+        if (hereCreditUp(engine)) Text(com.headunit.launcher.HereTraffic.CREDIT, color = Color.White, fontSize = 8.sp, maxLines = 1,
+            modifier = Modifier.padding(4.dp).background(Color(0xCC12151C), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
+        if (e != null) Row(Modifier.fillMaxWidth().background(Color(0xE61F2328)).padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(Geo.fmtDur(e.secs), color = Color(0xFF4CD384), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
             Text(e.arrive, color = Color.White, fontSize = 12.sp, maxLines = 1)
+        }
         }
     }
 }

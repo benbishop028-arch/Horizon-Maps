@@ -1,6 +1,6 @@
 // HERE live traffic for Horizon Maps Plus (Google Play, phones and Android Auto only). Off until it is switched on; see README.md.
 //
-// GET  /here/tile/<z>/<x>/<y>   (header X-Plus-Session, as for TomTom)   one square of the map with its traffic lines, as a vector tile
+// GET  /here/tile/<z>/<x>/<y>   (header X-Plus-Session)   one square of the map with its traffic lines, as a vector tile
 //                               (layer traffic_flow: kind, congestion, speed in km/h). Switched on with HERE_TRAFFIC.
 // POST /here/flow               the roads round the car or along a route as a list, with their normal speeds too. Dearer, and not used by the
 //                               app: kept for arrival times later, with a switch of its own, HERE_ROUTES. Positions in 100 000ths of a degree:
@@ -9,7 +9,7 @@
 // a circle is in the body, never in the address.
 //
 // HERE's terms, and what keeps to them here:
-// - one request from a phone is one request to HERE: never repeated, split, shared or kept (so nothing like the TomTom incidents cache)
+// - one request from a phone is one request to HERE: never repeated, split, shared or kept
 // - what HERE answers is never read, stored, logged, or given to our own traffic (server/traffic) or to anyone else
 // - the key never leaves this server, and nothing HERE says when it refuses is passed on or logged
 // Kept in D1: how many requests this month in all, and today's count for each subscriber under a code that changes every day.

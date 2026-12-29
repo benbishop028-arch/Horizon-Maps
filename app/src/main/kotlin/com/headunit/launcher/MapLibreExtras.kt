@@ -320,6 +320,9 @@ object MapExtras {
         getJSONObject("paint").put("line-opacity", a("case", a("==", a("get", "unsure"), true), 0.45, 0.85))
     }
 
+    /** HERE's traffic ([HereTraffic]): the same layers, from lines put in by the app. */
+    fun hereLayer(l: JSONObject): JSONObject = l.apply { remove("source-layer") }
+
     /**
      * A road's colour from how fast it's moving, as a share of its usual clear-road speed. [heavy] (Settings > Only show heavier
      * traffic): a road counts as slow, and as queuing, at lower speeds, so waiting at lights in a town isn't coloured in (#722).

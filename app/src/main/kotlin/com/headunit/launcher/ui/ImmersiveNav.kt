@@ -586,6 +586,10 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val hasTurn by remember { derivedStateOf { engine.turn != null } }
         val railBelow = narrow && routing && !hudOff && hasTurn && !engine.itineraryOpen && engine.results.isEmpty() && turnBottomPx > 0f
         Box(Modifier.matchParentSize().onGloballyPositioned { boxTopPx = it.positionInRoot().y })
+        // (HERE's credit: under everything else here, and kept clear of the cards, the speed and the media bar)
+        val creditOff = remember { Array(2) { FloatArray(4) } }
+        HereCredit(engine, car = false, beside = !narrow) { listOf(engine.panelAt(0), engine.panelAt(1), engine.panelAt(2)) + creditOff }
+        fun creditOff(i: Int, r: androidx.compose.ui.geometry.Rect) { val p = creditOff[i]; p[0] = r.left / boxW; p[1] = r.top / boxH; p[2] = r.right / boxW; p[3] = r.bottom / boxH }
         // Settings › sizes › Turn card width (ZarulOfficial #317): the card size slider scales what's in the cards, this how wide they are
         // (a wide screen with no route: the column with the search bar is a little wider than the turn card, so the bar has more room)
         val turnWK = engine.prefs.i(PreferenceKeys.TURN_WIDTH, 100).coerceIn(60, 130) / 100f
@@ -1148,8 +1152,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 speedPos == "middle" -> Modifier.align(side(Alignment.CenterEnd)).sides(end = besideButtons)
                 else -> Modifier.align(side(Alignment.BottomEnd)).sides(end = if (landReach) besideButtons else 16.dp, bottom = if ((narrow || speedShareTrip) && tripPx > 0) tripH + if (narrow) 4.dp else 8.dp else 16.dp)
             }
-                .onGloballyPositioned { val t = it.boundsInParent().top.toInt(); if (it.size.height > 0 && t != speedTopPx) speedTopPx = t; if (it.size.width != speedWPx) speedWPx = it.size.width; if (it.size.height != speedHPx) speedHPx = it.size.height; lastRail[1] = it.size.height }
+                .onGloballyPositioned { creditOff(0, it.boundsInParent()); val t = it.boundsInParent().top.toInt(); if (it.size.height > 0 && t != speedTopPx) speedTopPx = t; if (it.size.width != speedWPx) speedWPx = it.size.width; if (it.size.height != speedHPx) speedHPx = it.size.height; lastRail[1] = it.size.height }
         ) {
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { creditOff[0].fill(0f) } }
             val baseSpeedDensity = LocalDensity.current
             // (sized by Settings > Screen & sizes > Speed limit and speedometer size, inside ImmSpeed)
             val speedSize = 1f
@@ -1312,8 +1317,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 }
             }
         }
-        AnimatedVisibility(mediaShow, modifier = mediaMod.onSizeChanged { mediaHPx = it.height },
+        AnimatedVisibility(mediaShow, modifier = mediaMod.onSizeChanged { mediaHPx = it.height }.onGloballyPositioned { creditOff(1, it.boundsInParent()) },
             enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(240)), exit = fadeOut(tween(200)) + androidx.compose.animation.shrinkVertically(tween(220))) {
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { creditOff[1].fill(0f) } }
             MediaBar()
         }
         if (!mediaShow && mediaHPx != 0) androidx.compose.runtime.SideEffect { mediaHPx = 0 }

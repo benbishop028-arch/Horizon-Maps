@@ -87,6 +87,8 @@ private class SetupStep(val title: String, val sub: String, val icon: ImageVecto
 
 // (asked for afresh: the language can be changed on the first one)
 private enum class Step { WELCOME, ALLOW, KEY, PLACES, DRIVING, LOOK, OFFLINE }
+/** The steps this edition has: on Google Play there is no key to add, and the choice of Plus only once it is on sale. */
+private val steps = Step.entries.filter { it != Step.KEY || com.headunit.launcher.BuildConfig.STORE != "play" || com.headunit.launcher.Plus.offered }
 
 private fun setupStep(s: Step): SetupStep = when (s) {
     Step.WELCOME -> SetupStep(L.t("Welcome to Horizon Nav"), L.t("A few quick steps and you're ready to drive"), Icons.Rounded.Navigation)
@@ -111,7 +113,7 @@ fun SetupScreen(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
 private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     val c = LocalVw.current
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val last = Step.entries.size - 1
+    val last = steps.size - 1
     fun finish() { engine.results = emptyList(); prefs.put(PreferenceKeys.SETUP_DONE, true); prefs.put(PreferenceKeys.FORCESETUP, false); onDone() }
     // While you type, the card sits above the keyboard, and only the step itself shows: it stayed in the middle of the screen, and a tall
     // keyboard covered the box being typed in (Keryfia, Reddit)
@@ -128,7 +130,7 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
         ) {
             // progress dots
             if (!typing) Row(Modifier.padding(end = BAR), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Step.entries.indices.forEach { i ->
+                steps.indices.forEach { i ->
                     val w by androidx.compose.animation.core.animateDpAsState(if (i == step) 28.dp else 8.dp, androidx.compose.animation.core.tween(220), label = "dot")
                     Box(Modifier.height(8.dp).width(w).clip(RoundedCornerShape(50)).background(if (i <= step) c.accent else c.tile))
                 }
@@ -147,7 +149,7 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                 // (the room that's left once the buttons have theirs, so they always fit)
                 modifier = Modifier.weight(1f, fill = false),
             ) { n ->
-                val s = Step.entries[n.coerceIn(0, last)]
+                val s = steps[n.coerceIn(0, last)]
                 val about = setupStep(s)
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxWidth().padding(top = if (typing) 0.dp else 22.dp).heightIn(min = if (typing) 0.dp else 300.dp, max = 680.dp).scrollBar(scroll, c.sub).verticalScroll(scroll).padding(end = BAR), verticalArrangement = Arrangement.spacedBy(14.dp)) {

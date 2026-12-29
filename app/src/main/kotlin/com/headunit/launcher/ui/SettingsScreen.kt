@@ -622,7 +622,17 @@ private fun TrafficFrom(prefs: Prefs, engine: NavEngine) {
 @Composable
 private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Traffic")) {
-        SToggle(prefs, L.t("Live traffic"), "traffic", true)
+        // (Google Play: HERE's, with Plus, on phones and Android Auto. Elsewhere it says why it isn't there)
+        val here = com.headunit.launcher.HereTraffic; var plusOpen by remember { mutableStateOf(false) }
+        if (plusOpen) PlusDialog { plusOpen = false }
+        if (!here.offered) { if (BuildConfig.STORE != "play") SToggle(prefs, L.t("Live traffic"), "traffic", true) }
+        else {
+            val ctx = LocalContext.current
+            LaunchedEffect(Unit) { com.headunit.launcher.HereDevice.check(ctx, prefs) }
+            if (!com.headunit.launcher.HereDevice.allowed) SItem(L.t("Live traffic"), L.t("Not available on this device. Live traffic is only for phones and Android Auto"))
+            else if (!com.headunit.launcher.Plus.active) SItem(L.t("Live traffic"), here.status(prefs), onClick = { plusOpen = true }) { SButton("Plus", primary = true) { plusOpen = true } }
+            else SToggle(prefs, L.t("Live traffic"), "traffic", true, here.status(prefs).ifBlank { null })
+        }
         if (com.headunit.launcher.HorizonTraffic.offered) TrafficFrom(prefs, engine)
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))
         // (with our own traffic moving roads are always green: with no colour, a road is one we know nothing about)
@@ -1941,6 +1951,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         }
     }
     // Horizon Maps on Play: the keys are the app's own (Plus) or not needed (the free OpenStreetMap version), so there's nothing to paste
+    if (BuildConfig.STORE == "play" && !com.headunit.launcher.Plus.offered) return
     if (com.headunit.launcher.Plus.offered) {
         SGroup(L.t("Map accounts")) {
             SNote(if (com.headunit.launcher.Plus.active) L.t("Plus is on: there are no keys to add.")

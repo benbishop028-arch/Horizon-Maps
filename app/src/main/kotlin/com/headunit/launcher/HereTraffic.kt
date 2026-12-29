@@ -1,0 +1,323 @@
+package com.headunit.launcher
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.math.PI
+import kotlin.math.asinh
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.math.sinh
+import kotlin.math.tan
+
+/**
+ * HERE's live traffic, for Horizon Maps Plus on phones and Android Auto (never on a head unit: see [HereDevice]). It comes as map squares
+ * through the key server, which has the key and the limits (server/here.js).
+ *
+ * The app fetches the squares itself rather than leaving it to the map, because the map would ask at every move and zoom, try again by
+ * itself after an error, and keep a copy on the device. HERE's terms, and what each square costs, need it this way: a few squares every
+ * 5 minutes round the car, or every 10 along a route, held in memory only and dropped when they are old. They are only for showing on
+ * the screen: never put them in anything that is learnt, logged, reported or sent.
+ */
+internal object HereTraffic {
+    /** Given to the map in place of a TomTom key. */
+    const val MARK = "here"
+    // (HERE's own wording and name: the same in every language)
+    const val CREDIT = "Traffic © HERE"
+    const val TERMS = "https://www.here.com/en-gb/terms/here-end-user-terms"
+
+    val offered: Boolean get() = BuildConfig.STORE == "play" && Plus.offered
+    fun on(prefs: Prefs) = offered && Plus.active && HereDevice.allowed && prefs.b(PreferenceKeys.TRAFFIC, true)
+
+    /** Goes up each time the traffic held is different. */
+    val stamp = mutableIntStateOf(0)
+    /** There is traffic to show (so the credit must be there too). */
+    var fresh by mutableStateOf(false)
+        private set
+    /** How many maps are up that show it (the phone's and the car's can both be). */
+    val maps = mutableIntStateOf(0)
+
+    private const val NEAR = 11        // the squares round the car and along the road just ahead (about 12 km across in Britain)
+    private const val FAR = 8          // the rest of a long route (about 100 km across)
+    private const val AHEAD = 25_000.0 // how much of the route ahead is in the finer squares
+    private const val MOST_NEAR = 4
+    private const val MOST_FAR = 3
+    private const val EVERY = 5 * 60_000L
+    private const val EVERY_ROUTE = 10 * 60_000L
+    private const val OLD = 15 * 60_000L
+    private const val MOST_LINES = 6000
+    private const val MOST_BYTES = 3 * 1024 * 1024
+
+    /** One road one way: [pts] is lat, lon, lat, lon... [level] is how it moves (1 freely, 0 not at all). [both]: the other way is there too, so it is drawn at the side. */
+    class Line(val pts: DoubleArray, val level: Double, val closed: Boolean, val left: Boolean, val both: Boolean, val minZoom: Double)
+    class Square(val lines: List<Line>, val at: Long)
+
+    private val held = LinkedHashMap<Long, Square>()
+    private var askedAt = 0L
+    private var waitUntil = 0L
+    private var askedFor: String? = null
+    @Volatile private var asked = 0
+    @Volatile private var problem = ""
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    // ------------------------------------------------------------------ which squares
+
+    fun key(z: Int, x: Int, y: Int): Long = (z.toLong() shl 40) or (x.toLong() shl 20) or y.toLong()
+    fun zoomOf(k: Long) = (k shr 40).toInt()
+    fun xOf(k: Long) = ((k shr 20) and 0xFFFFF).toInt()
+    fun yOf(k: Long) = (k and 0xFFFFF).toInt()
+    private fun across(p: LL, z: Int) = (p.lon + 180) / 360 * (1 shl z)
+    private fun down(p: LL, z: Int) = (1 - asinh(tan(Math.toRadians(p.lat.coerceIn(-85.0, 85.0)))) / PI) / 2 * (1 shl z)
+    private fun at(p: LL, z: Int): Long { val n = 1 shl z; return key(z, Math.floorMod(floor(across(p, z)).toInt(), n), floor(down(p, z)).toInt().coerceIn(0, n - 1)) }
+
+    /** The four squares nearest the car; [moving]: a little further the way it is going ([bearing]). */
+    fun round(p: LL, bearing: Double, moving: Boolean): List<Long> {
+        val n = 1 shl NEAR; val b = Math.toRadians(bearing)
+        val x = floor(across(p, NEAR) - 0.5 + if (moving) 0.25 * sin(b) else 0.0).toInt(); val y = floor(down(p, NEAR) - 0.5 - if (moving) 0.25 * cos(b) else 0.0).toInt()
+        return listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1).map { (i, j) -> key(NEAR, Math.floorMod(x + i, n), (y + j).coerceIn(0, n - 1)) }.distinct()
+    }
+
+    /** The squares along a route, from where [here] is on it: fine ones for the next stretch, large ones for the rest. */
+    fun along(pts: List<LL>, here: LL?): List<Long> {
+        if (pts.isEmpty()) return emptyList()
+        var from = 0
+        if (here != null) { var best = Double.MAX_VALUE; for (i in pts.indices) { val d = Geo.dist(here, pts[i]); if (d < best) { best = d; from = i } } }
+        val near = LinkedHashSet<Long>(); val far = LinkedHashSet<Long>()
+        var gone = 0.0
+        for (i in from until pts.size) {
+            // (a long straight has no points on it, so the squares it crosses are found every kilometre)
+            val a = if (i == from) pts[i] else pts[i - 1]; val b = pts[i]; val d = Geo.dist(a, b); val n = floor(d / 1000).toInt() + 1
+            for (s in 1..n) {
+                val t = s.toDouble() / n; val p = LL(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
+                if (gone + d * t <= AHEAD && (near.size < MOST_NEAR || at(p, NEAR) in near)) near += at(p, NEAR)
+                else if (at(p, NEAR) !in near) { far += at(p, FAR); if (far.size > MOST_FAR) { far.remove(far.last()); return near.toList() + far } }
+            }
+            gone += d
+        }
+        return near.toList() + far
+    }
+
+    // ------------------------------------------------------------------ keeping it fresh
+
+    /** Called every few seconds while the map is on the screen; asks only when it is time to. */
+    suspend fun poll(ctx: Context, prefs: Prefs, here: LL?, bearing: Double, speed: Double, route: Route?) {
+        HereDevice.check(ctx, prefs)
+        if (!busy.compareAndSet(false, true)) return
+        try {
+            val now = SystemClock.elapsedRealtime()
+            if (!on(prefs)) { if (held.isNotEmpty()) { held.clear(); changed() }; askedAt = 0L; askedFor = null; return }
+            if (held.values.removeAll { now - it.at > OLD }) changed()
+            if (here == null && route == null || now < waitUntil) return
+            // (the same trip planned again on the way isn't a new route)
+            val trip = route?.pts?.lastOrNull()?.let { "%.3f %.3f".format(java.util.Locale.US, it.lat, it.lon) }
+            val every = if (trip != null) EVERY_ROUTE else EVERY
+            if (askedAt != 0L && now - askedAt < every && (trip == null || trip == askedFor)) return
+            val pass = KeyServer.pass
+            if (pass.isEmpty()) { problem = "no session"; return }
+            val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { if (route != null) along(route.pts, here) else round(here!!, bearing, speed > 5) }
+            askedAt = now; askedFor = trip; problem = ""
+            var got = 0; var done = false
+            try {
+            for (k in want) {
+                if (held[k]?.let { now - it.at < EVERY - 5_000L } == true) continue
+                // (put away, or switched off, while it was asking)
+                if (!on(prefs)) break
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", 2 * 60_000L) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY) } }
+                asked++
+                if (r.lines == null) { problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); break }
+                held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime()); got++
+            }
+            done = true
+            } finally {
+                while (held.size > MOST_NEAR + MOST_FAR + 2) held.remove(held.keys.firstOrNull { it !in want } ?: break)
+                if (got > 0) changed()
+                // (the app was put away in the middle: the rest is asked for when it is back)
+                if (!done) askedAt = 0L
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = e.javaClass.simpleName; waitUntil = SystemClock.elapsedRealtime() + EVERY
+        } finally { busy.set(false) }
+    }
+    private fun changed() { shot = Shot(held.entries.map { it.key to it.value }); fresh = held.isNotEmpty(); stamp.intValue++ }
+
+    /** What is held now, for the work done off the main thread. */
+    private class Shot(val squares: List<Pair<Long, Square>>) {
+        val fine: Set<Long> = squares.map { it.first }.filter { zoomOf(it) == NEAR }.toSet()
+        /** Each square's lines, without those of a large square where there is a fine one. */
+        val lines: List<Line> by lazy {
+            val all = squares.flatMap { (k, s) -> if (zoomOf(k) == NEAR || fine.isEmpty()) s.lines else s.lines.filter { l -> val m = l.pts.size / 4 * 2; at(LL(l.pts[m], l.pts[m + 1]), NEAR) !in fine } }
+            if (all.size <= MOST_LINES) all else all.sortedBy { it.minZoom }.take(MOST_LINES)
+        }
+        /** Whether each direction has a line of its own: without that, a queue the other way could be taken for one on your route. */
+        val eachWay: Boolean by lazy { lines.count { it.both } * 10 >= lines.size && lines.isNotEmpty() }
+    }
+    @Volatile private var shot = Shot(emptyList())
+
+    private class Reply(val lines: List<Line>?, val problem: String = "", val wait: Long = 0L)
+
+    private fun fetch(k: Long, pass: String): Reply {
+        Net.check()
+        val c = URL(BuildConfig.KEY_SERVER.trimEnd('/') + "/here/tile/${zoomOf(k)}/${xOf(k)}/${yOf(k)}").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8000; c.readTimeout = 15000; c.useCaches = false
+            c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("X-Plus-Session", pass)
+            return when (val code = c.responseCode) {
+                200 -> Reply(decode(c.inputStream.use { read(it) }, zoomOf(k), xOf(k), yOf(k)))
+                204 -> Reply(emptyList())
+                else -> Reply(null, "HTTP $code", pause(code, c.getHeaderField("retry-after")))
+            }
+        } finally { c.disconnect() }
+    }
+    /** How long to leave it after a refusal. */
+    fun pause(code: Int, after: String?): Long = when (code) {
+        401 -> 2 * 60_000L   // (the session ran out: a new one is asked for)
+        403 -> 60 * 60_000L   // (switched off)
+        // (a limit used up: until it starts again, but looked at now and then as the owner may raise it)
+        429 -> ((after?.trim()?.toLongOrNull() ?: 3600L) * 1000).coerceIn(EVERY, 3 * 60 * 60_000L)
+        else -> EVERY
+    }
+    private fun read(s: java.io.InputStream): ByteArray {
+        val out = java.io.ByteArrayOutputStream(); val b = ByteArray(16384)
+        while (true) { val n = s.read(b); if (n < 0) return out.toByteArray(); if (out.size() + n > MOST_BYTES) throw IllegalStateException("too big"); out.write(b, 0, n) }
+    }
+
+    // ------------------------------------------------------------------ reading a square (a Mapbox Vector Tile: github.com/mapbox/vector-tile-spec)
+
+    private class Pb(val b: ByteArray, var i: Int, val end: Int) {
+        init { if (end > b.size || end < i) throw IllegalStateException("cut short") }
+        var tag = 0
+        fun next(): Boolean { if (i >= end) return false; tag = varint().toInt(); return true }
+        fun varint(): Long { var r = 0L; var s = 0; while (true) { if (i >= end || s > 63) throw IllegalStateException("cut short"); val x = b[i++].toInt(); r = r or ((x and 0x7F).toLong() shl s); if (x >= 0) return r; s += 7 } }
+        fun sub(): Pb { val n = varint(); if (n < 0 || n > end - i) throw IllegalStateException("cut short"); return Pb(b, i, i + n.toInt()).also { i += n.toInt() } }
+        fun text(): String = sub().let { String(it.b, it.i, it.end - it.i, Charsets.UTF_8) }
+        fun fixed(n: Int): Long { if (end - i < n) throw IllegalStateException("cut short"); var r = 0L; for (k in 0 until n) r = r or ((b[i + k].toLong() and 0xFF) shl (8 * k)); i += n; return r }
+        fun skip() { when (tag and 7) { 0 -> varint(); 1 -> fixed(8); 2 -> sub(); 5 -> fixed(4); else -> throw IllegalStateException("not a tile") } }
+    }
+
+    fun decode(bytes: ByteArray, z: Int, x: Int, y: Int): List<Line> {
+        val p = Pb(bytes, 0, bytes.size); val out = ArrayList<Line>()
+        while (p.next()) if (p.tag == 26) layer(p.sub(), z, x, y, out) else p.skip()
+        return out
+    }
+
+    private fun layer(p: Pb, z: Int, x: Int, y: Int, out: MutableList<Line>) {
+        var name = ""; val keys = ArrayList<String>(); val values = ArrayList<Any>(); val features = ArrayList<Pb>(); var extent = 4096.0
+        while (p.next()) when (p.tag) {
+            10 -> name = p.text(); 18 -> features += p.sub(); 26 -> keys += p.text(); 34 -> values += value(p.sub()); 40 -> extent = p.varint().toDouble().coerceAtLeast(1.0); else -> p.skip()
+        }
+        if (name != "traffic_flow") return
+        class Raw(val pts: IntArray, val level: Double, val closed: Boolean, val left: Boolean, val minZoom: Double)
+        val raw = ArrayList<Raw>()
+        for (f in features) {
+            var tags: Pb? = null; var shape: Pb? = null; var type = 0
+            while (f.next()) when (f.tag) { 18 -> tags = f.sub(); 24 -> type = f.varint().toInt(); 34 -> shape = f.sub(); else -> f.skip() }
+            if (type != 2 || shape == null || tags == null) continue
+            var kind = ""; var left = false; var min = 0.0
+            while (tags.i < tags.end) {
+                val k = keys.getOrNull(tags.varint().toInt()); val v = values.getOrNull(tags.varint().toInt())
+                when (k) { "kind" -> kind = v as? String ?: ""; "drives_on_left" -> left = v == true || v == "true"; "min_zoom" -> min = (v as? Number)?.toDouble() ?: 0.0 }
+            }
+            val level = level(kind) ?: continue
+            for (l in shape(shape)) raw += Raw(l, level, kind == "none", left, min)
+        }
+        // (a road whose other direction has a line on the same spot: both are then drawn a little to their own side)
+        val steps = LongArray(raw.sumOf { it.pts.size / 2 - 1 }); var n = 0
+        for (r in raw) for (i in 2 until r.pts.size step 2) steps[n++] = step(r.pts, i - 2, i)
+        steps.sort()
+        val size = (1 shl z).toDouble()
+        for (r in raw) {
+            var back = 0; for (i in 2 until r.pts.size step 2) if (java.util.Arrays.binarySearch(steps, step(r.pts, i, i - 2)) >= 0) back++
+            val pts = DoubleArray(r.pts.size)
+            for (i in pts.indices step 2) { pts[i] = Math.toDegrees(atan(sinh(PI * (1 - 2 * (y + r.pts[i + 1] / extent) / size)))); pts[i + 1] = (x + r.pts[i] / extent) / size * 360 - 180 }
+            out += Line(pts, r.level, r.closed, r.left, back * 2 >= r.pts.size / 2 - 1, r.minZoom)
+        }
+    }
+    private fun step(p: IntArray, a: Int, b: Int): Long = ((p[a].toLong() and 0xFFFF) shl 48) or ((p[a + 1].toLong() and 0xFFFF) shl 32) or ((p[b].toLong() and 0xFFFF) shl 16) or (p[b + 1].toLong() and 0xFFFF)
+
+    /** HERE's word for the traffic as a figure on the same scale as TomTom's, so the map's own colours and settings work the same. Null: not known. */
+    fun level(kind: String): Double? = when (kind) { "free" -> 1.0; "minor" -> 0.7; "slow" -> 0.45; "queuing" -> 0.2; "stationary" -> 0.05; "none" -> 0.0; else -> null }
+
+    private fun value(p: Pb): Any {
+        var v: Any = ""
+        while (p.next()) when (p.tag) {
+            10 -> v = p.text(); 21 -> v = java.lang.Float.intBitsToFloat(p.fixed(4).toInt()).toDouble(); 25 -> v = java.lang.Double.longBitsToDouble(p.fixed(8))
+            32, 40 -> v = p.varint(); 48 -> v = p.varint().let { (it ushr 1) xor -(it and 1) }; 56 -> v = p.varint() != 0L; else -> p.skip()
+        }
+        return v
+    }
+
+    private fun shape(p: Pb): List<IntArray> {
+        val out = ArrayList<IntArray>(1); var x = 0; var y = 0; var cur = IntArray(32); var n = 0
+        fun end() { if (n >= 4) out += cur.copyOf(n); n = 0 }
+        fun zig(): Int = p.varint().toInt().let { (it ushr 1) xor -(it and 1) }
+        while (p.i < p.end) {
+            val c = p.varint().toInt(); val what = c and 7; val times = c ushr 3
+            if (what != 1 && what != 2) continue
+            repeat(times) {
+                if (what == 1) end()
+                val dx = zig(); val dy = zig(); x += dx; y += dy
+                if (what == 1 || dx != 0 || dy != 0) { if (n + 2 > cur.size) cur = cur.copyOf(cur.size * 2); cur[n++] = x; cur[n++] = y }
+            }
+        }
+        end(); return out
+    }
+
+    // ------------------------------------------------------------------ for the map and the route
+
+    /** The lines for the map, with the same names inside as TomTom's so the same layers draw them. [green]: free-flowing roads too. */
+    fun geoJson(green: Boolean): String {
+        val lines = shot.lines
+        val s = StringBuilder(lines.size * 200 + 64).append("{\"type\":\"FeatureCollection\",\"features\":[")
+        var some = false
+        for (l in lines) {
+            if (l.level == 1.0 && !green) continue
+            if (some) s.append(','); some = true
+            s.append("{\"type\":\"Feature\",\"geometry\":{\"type\":\"LineString\",\"coordinates\":[")
+            for (i in l.pts.indices step 2) { if (i > 0) s.append(','); s.append('[').append(five(l.pts[i + 1])).append(',').append(five(l.pts[i])).append(']') }
+            s.append("]},\"properties\":{\"traffic_level\":").append(l.level).append(",\"road_closure\":").append(l.closed).append(",\"left_hand_traffic\":").append(l.left)
+                .append(",\"traffic_road_coverage\":\"").append(if (l.both) "one_side" else "full").append("\"}}")
+        }
+        return s.append("]}").toString()
+    }
+    private fun five(d: Double) = Math.round(d * 1e5) / 1e5
+
+    /** The route's colours, one for each of its [n] steps: 0 none, 1 slow, 2 very slow. All 0 when HERE's lines don't tell the two directions apart. */
+    fun levels(pts: List<LL>, n: Int): IntArray {
+        val out = IntArray(n); val s = shot
+        if (!s.eachWay) return out
+        // (only the roads round the route are sorted for looking up: all of them would be a lot of memory on a small phone)
+        val cells = HashSet<Long>()
+        fun cell(lat: Double, lon: Double, i: Int = 0, j: Int = 0) = (floor(lat * 100).toLong() + i) * 100_000L + floor(lon * 100).toLong() + j
+        for (i in pts.indices) {
+            val a = pts[maxOf(0, i - 1)]; val b = pts[i]; val m = floor(Geo.dist(a, b) / 500).toInt() + 1
+            for (k in 1..m) { val lat = a.lat + (b.lat - a.lat) * k / m; val lon = a.lon + (b.lon - a.lon) * k / m; for (x in -1..1) for (y in -1..1) cells += cell(lat, lon, x, y) }
+        }
+        val by = s.lines.filter { l -> (l.pts.indices step 2).any { cell(l.pts[it], l.pts[it + 1]) in cells } }
+        if (by.isEmpty()) return out
+        val r = HorizonTraffic.Roads("", Array(by.size) { by[it].pts }, "", false)
+        for (i in 0 until minOf(n, pts.size - 1)) { val p = r.at(pts[i], pts[i + 1]); if (p >= 0) out[i] = by[p].level.let { if (it < 0.4) 2 else if (it < 0.75) 1 else 0 } }
+        return out
+    }
+
+    /** The line under Settings' Live traffic switch. */
+    fun status(prefs: Prefs): String {
+        stamp.intValue
+        return when {
+            !Plus.active -> L.t("Part of Horizon Maps Plus")
+            !HereDevice.allowed -> L.t("Not available on this device. Live traffic is only for phones and Android Auto")
+            !prefs.b(PreferenceKeys.TRAFFIC, true) -> ""
+            fresh -> L.t("From HERE. Updated a few minutes ago")
+            problem.isNotEmpty() -> L.t("Not updating at the moment")
+            else -> L.t("Getting the traffic…")
+        }
+    }
+    /** For the problem report: nothing of what HERE sent, and no places. */
+    fun report() = "HERE traffic: ${if (HereDevice.allowed) "allowed" else "not on this device"} (${HereDevice.why}) · $asked squares asked for since the app started, ${held.size} held" + if (problem.isNotEmpty()) " · $problem" else ""
+}

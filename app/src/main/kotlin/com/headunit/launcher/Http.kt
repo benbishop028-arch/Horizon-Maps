@@ -15,7 +15,7 @@ object Http {
     /**
      * Sends the request and returns the status and the reply's text, whatever the status. Throws an IOException when there is no
      * connection or the reply is bigger than [maxBytes]. [what] names the service for the problem report (never put the address
-     * there: it can hold a key). [tomtomPlus] sends a TomTom request through the Horizon Maps Plus key server when that applies.
+     * there: it can hold a key).
      */
     fun request(
         url: String,
@@ -27,17 +27,14 @@ object Http {
         readMs: Int = 20_000,
         maxBytes: Int = 8 * 1024 * 1024,
         what: String = "",
-        tomtomPlus: Boolean = false,
     ): Reply {
         Net.check()
-        val via = if (tomtomPlus) KeyServer.tomtomVia(url) else null
-        val c = java.net.URL(via?.first ?: url).openConnection() as java.net.HttpURLConnection
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
             c.connectTimeout = connectMs
             c.readTimeout = readMs
             c.requestMethod = method
             c.setRequestProperty("User-Agent", UA)
-            if (via != null) c.setRequestProperty("X-Plus-Session", via.second)
             for ((k, v) in headers) c.setRequestProperty(k, v)
             if (body != null) {
                 c.doOutput = true
@@ -66,10 +63,9 @@ object Http {
         readMs: Int = 20_000,
         maxBytes: Int = 8 * 1024 * 1024,
         what: String = "",
-        tomtomPlus: Boolean = false,
         errors: (Int, String) -> IOException = { code, _ -> IOException("HTTP $code") },
     ): String {
-        val r = request(url, method, body, contentType, headers, connectMs, readMs, maxBytes, what, tomtomPlus)
+        val r = request(url, method, body, contentType, headers, connectMs, readMs, maxBytes, what)
         if (!r.ok) throw errors(r.code, r.body)
         return r.body
     }

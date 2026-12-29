@@ -8,8 +8,8 @@ import org.json.JSONObject
 
 /**
  * Horizon Maps Plus (the Google Play edition only). What is free and what Plus adds is in PLUS_PLAN.md: Plus has routes with nothing
- * downloaded, live chargers, live trip sharing and the extra cars and themes. (Until TomTom is taken out of the Play edition, Plus also
- * gets its routes, search and traffic through the key server.) None of it is in the GitHub edition, where people use their own API key.
+ * downloaded, live chargers, live trip sharing, the extra cars and themes, and HERE's live traffic on phones and Android Auto
+ * ([HereTraffic]). None of it is in the GitHub edition, where people use their own API key.
  *
  * Switched on only once the key server's address is in the build (BuildConfig.KEY_SERVER): until then the Play edition works
  * exactly as before, so the subscription can be set up without anything changing for testers.
@@ -64,18 +64,12 @@ object Plus {
 }
 
 /**
- * The key server (see server/README.md): checks a Plus subscription with Google Play and passes TomTom requests on with the
- * developer's TomTom key, which never leaves the server. The MapLibre map needs no token, so the app says so ("map": "maplibre")
- * and the server makes no Mapbox token for it; only old Mapbox versions of the app still get one. Without a Plus purchase the app
- * doesn't ask the server at all.
+ * The key server (see server/README.md): checks a Plus subscription with Google Play and gives this phone an hour-long pass for HERE's
+ * live traffic, whose key never leaves the server. Without a Plus purchase the app doesn't ask the server at all.
  */
 object KeyServer {
-    /** Stands in for a TomTom key in the app: requests carrying it go through the key server instead. */
-    const val TT = "PLUS-VIA-KEY-SERVER"
-
-    /** TomTom through the server is available (Plus, and the server said yes). */
-    @Volatile var tomtom = false
-        private set
+    /** The server said yes: this is a Plus subscriber. */
+    @Volatile private var plus = false
     @Volatile private var session = ""
     @Volatile private var until = 0L
     @Volatile private var failAt = 0L
@@ -92,6 +86,11 @@ object KeyServer {
         refreshSoon()
     }
 
+    /** The pass to send with a request ("": none, or it has run out). */
+    val pass: String get() = if (Plus.active && plus && System.currentTimeMillis() < until) session else ""
+    /** The server turned the pass down: get another. */
+    fun renew() { until = 0L; refreshSoon() }
+
     fun refreshSoon() {
         val c = appCtx ?: return; val p = prefs ?: return
         Thread { try { refresh(c, p) } catch (e: Throwable) { } }.apply { isDaemon = true; name = "key-server" }.start()
@@ -100,9 +99,9 @@ object KeyServer {
     private fun refresh(ctx: Context, p: Prefs) = synchronized(lock) {
         val now = System.currentTimeMillis()
         // nothing to check without a Plus purchase: the free version doesn't ask the server at all
-        if (Plus.purchaseToken.isBlank()) { session = ""; tomtom = false; until = 0L; handler.removeCallbacks(again); return }
+        if (Plus.purchaseToken.isBlank()) { session = ""; plus = false; until = 0L; handler.removeCallbacks(again); return }
         // (a fresh session is kept for 50 of its 60 minutes; after a failure, tried again in a minute)
-        if (now < until - 10 * 60_000L && tomtom == Plus.active) return
+        if (now < until - 10 * 60_000L && plus == Plus.active) return
         if (now - failAt < 60_000L) { later(60_000L); return }
         try {
             val body = JSONObject()
@@ -117,7 +116,7 @@ object KeyServer {
             val o = JSONObject(text)
             if (o.has("error")) throw java.io.IOException("key server: " + o.optString("error"))
             session = o.optString("session")
-            tomtom = o.optBoolean("plus", false) && session.isNotBlank()
+            plus = o.optBoolean("plus", false) && session.isNotBlank()
             // the server's word on the subscription wins (a cancelled one stops here, even before Play tells the app)
             if (Plus.active && !o.optBoolean("plus", false) && o.optBoolean("checked", false)) handler.post { Plus.set(p, false, Plus.purchaseToken, Plus.productId) }
             val secs = o.optLong("expiresIn", 3600L).coerceIn(300L, 3600L)
@@ -138,15 +137,5 @@ object KeyServer {
         val n = java.util.UUID.randomUUID().toString()
         p.put("plusinstall", n)
         return n
-    }
-
-    /**
-     * A TomTom request carrying [TT] in place of a key, sent through the key server instead (which adds the real key): its new
-     * address, and the header that proves this is a Plus subscriber. Null for any other request.
-     */
-    fun tomtomVia(url: String): Pair<String, String>? {
-        if (!url.contains("key=$TT")) return null
-        val path = url.removePrefix("https://api.tomtom.com/").replace("key=$TT&", "").replace("&key=$TT", "").replace("?key=$TT", "?")
-        return BuildConfig.KEY_SERVER.trimEnd('/') + "/tomtom/" + path to session
     }
 }

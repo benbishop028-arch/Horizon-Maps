@@ -452,11 +452,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return if (cc.isBlank() || cc in MILES_COUNTRIES) "imperial" else "metric"
     }
 
-    // Horizon Maps Plus (Play edition, once its key server is set up): Plus uses the developer's TomTom key through the key server;
-    // the free version has none (OpenStreetMap, routes from the downloaded pack). Otherwise (the GitHub edition, and Play until then) your own keys as before.
-    val apiKey: String
-        get() = if (Plus.offered) (if (Plus.active && KeyServer.tomtom) KeyServer.TT else "")
-            else prefs.s(PreferenceKeys.API_KEY, "").ifBlank { BuildConfig.TOMTOM_API_KEY }.trim()
+    // your own TomTom key in the GitHub edition; the Google Play one has none (OpenStreetMap, and routes from our own or downloaded roads)
+    val apiKey: String get() = prefs.tomTomKey()
     val hasKey: Boolean get() = apiKey.isNotEmpty() && !apiKey.startsWith("YOUR_")
 
     /**
@@ -480,6 +477,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         when {
             Plus.active -> toast(L.t("Route failed: {0}", L.t("download your area in Settings › Offline maps first")), 7000)
             Plus.offered -> toast(L.t("Route failed: {0}", L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus")), 7000)
+            BuildConfig.STORE == "play" -> toast(L.t("Route failed: {0}", L.t("download your area in Settings › Offline maps first")), 7000)
             isCar -> toast(L.t("To plan routes, add an API key in Settings, or download the offline pack"), 7000)
             else -> askTomTomKey = true
         }
@@ -2090,6 +2088,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (MapLibreEngine.lastStatus.isNotBlank()) appendLine("MapLibre: ${MapLibreEngine.lastStatus}")
             if (LaneLines.note.isNotBlank()) appendLine(LaneLines.note + (if (LaneLines.drawn >= 0) "; ${LaneLines.drawn} drawn in view" else ""))
             if (HorizonTraffic.on(prefs)) appendLine(HorizonTraffic.report())
+            if (HereTraffic.offered) appendLine(HereTraffic.report())
             appendLine("3D scenery: ${map.sceneryInfo()}")
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
             if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen}${if (CarDiag.stable.isNotBlank()) ", stable " + CarDiag.stable else ""} · ${CarDiag.shift}")
@@ -3953,8 +3952,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     val haveOffline = OfflineRouter.installed(ctx)
                     // the free version on Play plans routes from the downloaded country pack (no route service): say what's needed
                     if (Plus.free && !haveOffline) throw IllegalStateException(L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus"))
-                    // (Plus, where there are no road files yet)
-                    if (Plus.active && !hasOnline && !haveOffline) throw IllegalStateException(L.t("download your area in Settings › Offline maps first"))
+                    // (Plus, where there are no road files yet, and Google Play before Plus is on sale)
+                    if (BuildConfig.STORE == "play" && !hasOnline && !haveOffline) throw IllegalStateException(L.t("download your area in Settings › Offline maps first"))
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
                     if (!hasOnline && !haveOffline && !Plus.offered) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your API key")) }
                     if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) }
@@ -4174,7 +4173,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val f = fix
         if (f == null || simMode != 0 || previewing || busy || offCount > 0 || System.currentTimeMillis() - liveFixAt > 5000L ||
             (!isCar && RouteSync.carConnected()) || !prefs.b(PreferenceKeys.LEARN_PACE, true)) { paceTimer.stop(); return }
-        val jam = (if (r.sev.isEmpty()) 0 else r.sev.getOrElse(idxAt(r, progress)) { 0 }) > 0 || r.delays.any { progress >= it.off && progress <= it.end }
+        // (never from HERE's traffic, which may not be used to learn anything)
+        val jam = !HereTraffic.on(prefs) && (if (r.sev.isEmpty()) 0 else r.sev.getOrElse(idxAt(r, progress)) { 0 }) > 0 || r.delays.any { progress >= it.off && progress <= it.end }
         paceTimer.tick(r.clock, progress, android.os.SystemClock.elapsedRealtime(), f.speed, jam)
     }
 
@@ -8079,7 +8079,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val base = sevBase ?: return
         if (base.size != r.sev.size) return
         System.arraycopy(base, 0, r.sev, 0, base.size)
-        val hz = HorizonTraffic.on(prefs)
+        val hz = HorizonTraffic.on(prefs) || HereTraffic.on(prefs)
         val extra = ArrayList<DelaySeg>()
         val shut = ArrayList<Pair<Double, Double>>()
         val freeMs = if (r.freeFlow > 1) r.len / r.freeFlow else 13.0
@@ -8314,15 +8314,26 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // asked for straight away
     private var ownTrafficOn = false
     private var ownTrafficStamp = -1
+    private var ownTrafficHere = false
+    private var ownTrafficRoute: Route? = null
     private fun ownTraffic(cur: Route) {
-        val on = HorizonTraffic.on(prefs)
+        val here = HereTraffic.on(prefs); val on = here || HorizonTraffic.on(prefs)
         if (on != ownTrafficOn) { ownTrafficOn = on; ownTrafficStamp = -1; if (!on) { lastTrafficAt = 1L; if (cur.unknown != null) { cur.unknown = null; lastDraw = 0L } } }
-        val stamp = HorizonTraffic.stamp.intValue
-        if (!on || stamp == ownTrafficStamp || cur.sev.isEmpty()) return
+        val stamp = if (here) HereTraffic.stamp.intValue else HorizonTraffic.stamp.intValue
+        // (HERE's switched off or no longer allowed: its colours go from the route line too)
+        if (!on && ownTrafficHere) {
+            ownTrafficHere = false; cur.sev.fill(0); ownSev = null; sevBase = null
+            try { applyIncidentSev(cur, incMatches) } catch (e: Exception) { }
+            lastDraw = 0L
+        }
+        // (HERE's colours are put on a route here only, so a new route, or a changed one, needs them again)
+        if (!on || (stamp == ownTrafficStamp && (!here || ownTrafficRoute === cur)) || cur.sev.isEmpty()) return
+        ownTrafficHere = here; ownTrafficRoute = cur
         ownTrafficStamp = stamp
         scope.launch {
-            val u = BooleanArray(cur.sev.size)
-            val now = withContext(Dispatchers.Default) { try { HorizonTraffic.levels(cur.pts, cur.sev.size, u) } catch (e: Exception) { null } } ?: return@launch
+            // (HERE's: where it says nothing the line just stays blue)
+            val u = if (here) null else BooleanArray(cur.sev.size)
+            val now = withContext(Dispatchers.Default) { try { if (here) HereTraffic.levels(cur.pts, cur.sev.size) else HorizonTraffic.levels(cur.pts, cur.sev.size, u) } catch (e: Exception) { null } } ?: return@launch
             if (route !== cur) { ownTrafficStamp = -1; return@launch }
             ownSev = now.copyOf(); ownSevRoute = cur
             sevBase = now.copyOf(); sevBaseRoute = cur

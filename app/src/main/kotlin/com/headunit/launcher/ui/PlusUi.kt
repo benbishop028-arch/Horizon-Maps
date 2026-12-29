@@ -82,14 +82,18 @@ internal fun PlusDialog(onClose: () -> Unit) {
                 }
                 Text(L.t("Horizon Maps Plus"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
             }
-            val extra = listOf(L.t("Routes anywhere, with nothing to download"), L.t("See how many chargers are free right now"), L.t("Share your trip live"), L.t("More 3D cars and map themes"))
+            val traffic = L.t("Live traffic")
+            val extra = listOf(traffic, L.t("Routes anywhere, with nothing to download"), L.t("See how many chargers are free right now"), L.t("Share your trip live"), L.t("More 3D cars and map themes"))
             val both = listOf(L.t("Full 3D map with landmarks"), L.t("Directions with lanes"), L.t("Offline maps, routes and search"), L.t("Speed cameras and limits"), L.t("Satellite view"), L.t("Android Auto"))
             // what Plus adds, then what everyone has
             val lists: @Composable () -> Unit = {
                 Text(L.t("Horizon Maps is free to use. Plus adds a few extras."), color = c.sub, fontSize = 14.sp)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PlusBlue.copy(alpha = 0.12f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(L.t("What Plus adds"), color = PlusBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    for (x in extra) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Check, null, tint = PlusBlue, modifier = Modifier.size(18.dp)); Text(x, color = c.text, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp)) }
+                    for (x in extra) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Check, null, tint = PlusBlue, modifier = Modifier.size(18.dp)); Column(Modifier.padding(start = 10.dp)) {
+                        Text(x, color = c.text, fontSize = 15.sp)
+                        if (x == traffic) Text(L.t("On phones and Android Auto. Not on car head units"), color = c.sub, fontSize = 12.sp)
+                    } }
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(L.t("Always free"), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold)

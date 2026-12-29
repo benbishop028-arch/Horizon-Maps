@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.repeatOnLifecycle
 import com.headunit.launcher.L
 import com.headunit.launcher.MapLibreEngine
 import com.headunit.launcher.MapLight
@@ -32,6 +33,7 @@ import com.headunit.launcher.NavEngine
 import com.headunit.launcher.mapSharpness
 import com.headunit.launcher.OsmStyle
 import com.headunit.launcher.mapWeather
+import com.headunit.launcher.tomTomKey
 
 /** Whether the MapLibre test screen is open. In memory only, never saved (so a crash can't loop the app back into it). */
 object MapLibreTest {
@@ -66,9 +68,10 @@ private class MapLook(val style: String, val dark: Boolean, val dusk: Boolean, v
  * The MapLibre map on the main screen, in Mapbox's place: it shows the camera, your arrow, the route, the destination and the lane
  * sign the app gives the Mapbox map (which keeps working out the camera underneath, without drawing). The light follows the app's own
  * day and night, with dawn and dusk from the real sun.
+ * [here]: HERE's traffic may show on it (only where the screen also has its credit, [HereCredit]).
  */
 @Composable
-fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f, resting: Boolean = false) {
+fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f, resting: Boolean = false, here: Boolean = false) {
     // (read once: the position changes all the time and this must not redraw with it; it only places the sun and the first view)
     val start = remember { engine.fix?.pos }
     val lat = start?.lat ?: 51.5074; val lon = start?.lon ?: -0.1278
@@ -153,12 +156,16 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     if (!waiting) held[0] = now
     val look = held[0]
     // (the user's own TomTom key, if there is one: for traffic colours and sharp satellite photos)
-    val tomTomKey = engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") }
+    val tomTomKey = engine.prefs.tomTomKey().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") }
     // (no traffic on the downloaded map: there's no signal for it, or Offline mode is on)
     // (or Horizon's own traffic, with Settings › Traffic from: asked for about once a minute while the map is on screen)
     val ownTraffic = com.headunit.launcher.HorizonTraffic.on(prefs)
-    val trafficKey = (if (ownTraffic) com.headunit.launcher.HorizonTraffic.MARK else tomTomKey).takeIf { packStyle == null }
+    // (or HERE's, with Plus on Google Play. The layer is there whenever Plus is, so switching traffic on and off doesn't load the map again)
+    val hereMap = here && com.headunit.launcher.HereTraffic.offered && com.headunit.launcher.Plus.active
+    val trafficKey = (if (hereMap) com.headunit.launcher.HereTraffic.MARK else if (ownTraffic) com.headunit.launcher.HorizonTraffic.MARK else tomTomKey).takeIf { packStyle == null }
     if (ownTraffic) HorizonTrafficPoll(engine)
+    val byFoot = engine.walk != null || (engine.previewing && engine.tripMode != "drive")
+    if (hereMap && packStyle == null && !resting && !byFoot) HereTrafficPoll(engine)
     // satellite (Map options' Satellite, as for the Mapbox map): TomTom's photos with a TomTom key, otherwise the free Sentinel-2 ones.
     // Not on the downloaded map, which is shown when there's no signal for the photos
     val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && packStyle == null
@@ -167,7 +174,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             satellite = satellite, satKey = tomTomKey,
             // (also off with Settings › Live traffic off, and while navigating with "Only show traffic on your route", where the route
             // line itself shows the slow and stopped stretches)
-            hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive") || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||
+            hideTraffic = byFoot || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||
                 (prefs.b(com.headunit.launcher.PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing),
             buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), roofs = prefs.b(com.headunit.launcher.PreferenceKeys.ROOFS, true), theme = look.theme,
             paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = ownTraffic || prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),   // (our own: no colour means not known, so moving roads are always green)
@@ -182,6 +189,30 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 118.dp, bottom = 6.dp, end = 8.dp)
                 .clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 2.dp),
         )
+    }
+}
+
+/**
+ * Keeps HERE's traffic fresh while the map is on the screen, and says that it is showing (for [HereCredit]). Nothing is asked for with the
+ * app put away, the map covered, or traffic switched off.
+ */
+@Composable
+private fun HereTrafficPoll(engine: NavEngine) {
+    val ctx = LocalContext.current.applicationContext
+    val here = com.headunit.launcher.HereTraffic
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(Unit) { here.maps.intValue++; onDispose { here.maps.intValue-- } }
+    // (looked at every 15 seconds, and straight away for a new trip or when the app is back on the screen; it asks only when it is time to)
+    val trip = engine.route?.pts?.lastOrNull()
+    androidx.compose.runtime.LaunchedEffect(trip, owner) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            kotlinx.coroutines.delay(1500L)
+            while (true) {
+                val f = engine.fix
+                here.poll(ctx, engine.prefs, f?.pos, f?.heading ?: 0.0, f?.speed ?: 0.0, engine.route)
+                kotlinx.coroutines.delay(15_000L)
+            }
+        }
     }
 }
 
@@ -234,7 +265,7 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     val dawn = mode == MapLight.DAWN
     val style = remember(dark, dusk, dawn) { OsmStyle.json(dark, dusk, dawn) }
     // (live traffic colours need the user's own TomTom key; none entered: no traffic)
-    val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
+    val trafficKey = remember { engine.prefs.tomTomKey().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
     var status by remember { mutableStateOf("") }
     // (the trees are drawn by the map's landmark layer, gathered round wherever the map is)
     Box(Modifier.fillMaxSize().background(c.bg)) {

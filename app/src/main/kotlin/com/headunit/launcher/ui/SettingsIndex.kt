@@ -12,8 +12,8 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */
 private val githubHidden = setOf("Song and artwork")
 
-/** Not in the Google Play edition (no updater, no PayPal, no Android Auto workarounds). */
-private val playHidden = setOf("Find contacts in search", "Traffic from", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
+/** Not in the Google Play edition (no updater, no PayPal, no Android Auto workarounds, no TomTom key). */
+private val playHidden = setOf("API key", "Find contacts in search", "Traffic from", "Not showing in Android Auto?", "Donate", "Check for updates", "Look for updates by itself")
 
 /** Other words people look for a setting by: its American wording, whatever English is in use, and a few more. */
 internal fun settingWords(title: String): String = com.headunit.launcher.L.american(title) + " " + when (title) {

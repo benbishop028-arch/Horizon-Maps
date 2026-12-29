@@ -1,21 +1,11 @@
 # Horizon Maps Plus key server
 
-A small Cloudflare Worker that lets Plus subscribers on the Google Play edition use the developer's TomTom account without
-putting any key inside the app.
+A small Cloudflare Worker for the Google Play edition: it checks Plus subscriptions, and passes on HERE's live traffic to Plus
+subscribers without putting any key inside the app.
 
-- `POST /session`: the app asks for access. Plus subscribers (checked with Google Play) get a session for TomTom that lasts
-  one hour. The MapLibre app sends `"map": "maplibre"` and gets no Mapbox token; the free MapLibre app doesn't ask at all.
-  Older Mapbox versions of the app still get an hour-long Mapbox token while `MAPBOX_USER` and `MAPBOX_SECRET` are set (see
-  **Retiring Mapbox** below).
-- `/tomtom/...`: TomTom requests from Plus subscribers, passed on with the real TomTom key added here.
-  Traffic incident requests (`maps/orbis/traffic/incidents/details`) are shared: the box is moved to a 0.1 degree grid
-  (and made a little larger, so every phone in the square gets what it asked for) and the answer is kept for 90 seconds
-  in Cloudflare's cache, so most phones never reach TomTom. Nothing is logged. To change the time or grid, see
-  `INCIDENT_TTL`, `GRID` and `MARGIN` at the top of that part of `worker.js`. Check TomTom's terms before raising the time.
-
-- **Fair use:** each install may make 1,500 requests a day that really reach TomTom (and 120 a minute), counted in the server's
-  memory (a soft limit: a restart clears it). Past that the server answers 429 until midnight UTC. Change `DAILY_LIMIT` and
-  `BURST_LIMIT` in `worker.js`. After changing the server, run `wrangler deploy` again.
+- `POST /session`: the app asks for access. Plus subscribers (checked with Google Play) get a session that lasts one hour. Very old
+  versions of the app, from before the MapLibre map, are told to update.
+- `/here/...`: live traffic (see **HERE live traffic** below).
 
 The keys never leave the server. The app only ever holds tokens that stop working within an hour.
 
@@ -57,7 +47,7 @@ nothing is sent. A request HERE fails to answer still counts.
 - route lists: 5,000 a month free, then EUR 2.33 ($2.92) per 1,000 up to 200,000, then EUR 1.87 ($2.33) up to a million.
 
 **HERE's terms, and what must stay true** (Platform Terms of 14 November 2026):
-- One request from a phone is one request to HERE, and its answer goes to that phone only (3.c.xi). Never share or keep answers as the TomTom incidents are.
+- One request from a phone is one request to HERE, and its answer goes to that phone only (3.c.xi). Never share or keep the answers.
 - Never use HERE's answers to build, check, compare or improve our own traffic (`server/traffic`) or anyone else's, or in anything with AI (3.c.vi to x), nor
   send them to Pusula Maps or anyone else (3.c.ix).
 - Credit HERE wherever it is shown (2.a, 8.a), and let people read HERE's End User Terms (3.b).
@@ -85,8 +75,8 @@ started a trip has the second key that can change it. The random install ID is k
 Drivers report police, crashes, hazards and so on, and see what other Horizon drivers reported nearby. Both editions (GitHub
 and Play, free or Plus) use it. The code is in `reports.js`; the endpoints are in `worker.js`.
 
-- `POST /session` with `{"install": "<random id>", "want": "reports"}`: a 6-hour reports session, for anyone. No Mapbox token,
-  no Play check. It can't be used for TomTom, and a Plus session can't be used for reports.
+- `POST /session` with `{"install": "<random id>", "want": "reports"}`: a 6-hour reports session, for anyone, with
+  no Play check. It can't be used for HERE traffic, and a Plus session can't be used for reports.
 - `GET /reports?bbox=west,south,east,north` (header `X-Report-Session`): the reports in a box. Like the incidents, the box is
   moved to the 0.1 degree grid and the answer is kept 20 seconds, so many phones in one area cost one database lookup.
 - `POST /reports` with `{"type", "lat", "lon", "heading"?, "accuracy"?}`: a new report.
@@ -195,34 +185,19 @@ can be left out: reports still work.
 
 `node --test server/test/*.test.mjs` (Node 22 or later; it uses Node's own SQLite in place of D1).
 
-## Retiring Mapbox
-
-Once nearly everyone has the MapLibre version (Play Console › Statistics, by app version), remove the Mapbox secrets:
-```
-wrangler secret delete MAPBOX_USER
-wrangler secret delete MAPBOX_SECRET
-```
-then delete the `sk.` token at account.mapbox.com › Tokens. From then on, an old Mapbox version that asks is told to update,
-and the server never contacts Mapbox. `/health` shows `mapbox: not set`, which is expected.
-
 ## Setting it up (once)
 
 1. **Cloudflare**: make a free account at dash.cloudflare.com. Install Wrangler (`npm i -g wrangler`), then `wrangler login`.
-2. **Mapbox** (only while old Mapbox versions of the app are still in use): at account.mapbox.com › Tokens, create a new token with the secret scope `tokens:write` and the public
-   scopes `styles:read`, `styles:tiles`, `fonts:read`, `datasets:read`, `vision:read`. Copy it (it starts `sk.`).
-3. **TomTom**: your TomTom API key from developer.tomtom.com.
-4. **Google Play**: in Google Cloud, create a service account, download its JSON key, and in Play Console › Users and
+2. **HERE**: see **HERE live traffic** above. It can be added later.
+3. **Google Play**: in Google Cloud, create a service account, download its JSON key, and in Play Console › Users and
    permissions invite its email with "View financial data, orders and cancellation survey responses".
-5. **Secrets**: from this folder run each of these and paste the value when asked:
+4. **Secrets**: from this folder run each of these and paste the value when asked:
    ```
-   wrangler secret put MAPBOX_USER            # your Mapbox username
-   wrangler secret put MAPBOX_SECRET          # the sk. token from step 2
-   wrangler secret put TOMTOM_KEY             # step 3
    wrangler secret put SESSION_SECRET         # any long random text
-   wrangler secret put GOOGLE_SERVICE_ACCOUNT # the whole JSON file from step 4
+   wrangler secret put GOOGLE_SERVICE_ACCOUNT # the whole JSON file from step 3
    ```
-6. **Deploy**: `wrangler deploy`. It prints the server's address (like `https://horizon-maps-keys.<you>.workers.dev`).
-7. **Switch it on in the app**: put that address in `app/build.gradle.kts`, in the `play` flavour's `KEY_SERVER`.
+5. **Deploy**: `wrangler deploy`. It prints the server's address (like `https://horizon-maps-keys.<you>.workers.dev`).
+6. **Switch it on in the app**: put that address in `app/build.gradle.kts`, in the `play` flavour's `KEY_SERVER`.
 
 ## Play Console
 

@@ -854,7 +854,9 @@ object MapLibreEngine {
                 for (x in LaneShapes.standardLayers(dark, lat, lon, bridge = true)) out.put(x)
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark, bridge = true)) out.put(x)
                 // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
-                if (trafficKey == HorizonTraffic.MARK) out.put(MapExtras.horizonLayer()) else if (trafficKey != null) { out.put(MapExtras.trafficLayer()); for (x in MapExtras.closedLayers()) out.put(x) }
+                if (trafficKey == HorizonTraffic.MARK) out.put(MapExtras.horizonLayer())
+                else if (trafficKey == HereTraffic.MARK) { out.put(MapExtras.hereLayer(MapExtras.trafficLayer())); for (x in MapExtras.closedLayers()) out.put(MapExtras.hereLayer(x)) }
+                else if (trafficKey != null) { out.put(MapExtras.trafficLayer()); for (x in MapExtras.closedLayers()) out.put(x) }
             }
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
@@ -891,7 +893,7 @@ object MapLibreEngine {
         // (last, so the road you're following gets its name before the shops along it take the room)
         names?.let { withBadges.put(MapExtras.routeNameLayer(it)) }
         j.put("layers", withBadges)
-        if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, if (trafficKey == HorizonTraffic.MARK) MapExtras.horizonSource() else MapExtras.trafficSource(trafficKey))
+        if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, if (trafficKey == HorizonTraffic.MARK || trafficKey == HereTraffic.MARK) MapExtras.horizonSource() else MapExtras.trafficSource(trafficKey))
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
         j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson").put("tolerance", 0.15).put("maxzoom", 19)
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
@@ -1423,10 +1425,11 @@ object MapLibreEngine {
         LaunchedEffect(paths, trafficGreen, hills, trafficHeavy) {
             view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, LayerOpts(paths, trafficGreen, hills, trafficHeavy), dark || dusk) } }
         }
-        // (Horizon's own traffic: its lines are put in again when there is newer traffic, and whenever the map's style was loaded afresh)
-        if (trafficKey == HorizonTraffic.MARK) LaunchedEffect(HorizonTraffic.stamp.intValue, trafficGreen, styleJson, hideTraffic) {
+        // (Horizon's own traffic, or HERE's: its lines are put in again when there is newer traffic, and whenever the map's style was loaded afresh)
+        val hereKey = trafficKey == HereTraffic.MARK
+        if (hereKey || trafficKey == HorizonTraffic.MARK) LaunchedEffect(if (hereKey) HereTraffic.stamp.intValue else HorizonTraffic.stamp.intValue, trafficGreen, styleJson, hideTraffic) {
             if (hideTraffic) return@LaunchedEffect
-            val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { try { HorizonTraffic.geoJson(trafficGreen) } catch (e: Throwable) { HorizonTraffic.NONE } }
+            val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { try { if (hereKey) HereTraffic.geoJson(trafficGreen) else HorizonTraffic.geoJson(trafficGreen) } catch (e: Throwable) { HorizonTraffic.NONE } }
             view.getMapAsync { map -> map.getStyle { st -> try { (st.getSource(MapExtras.TRAFFIC) as? org.maplibre.android.style.sources.GeoJsonSource)?.setGeoJson(lines) } catch (e: Throwable) { } } }
         }
         LaunchedEffect(hideTraffic) {

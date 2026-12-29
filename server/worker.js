@@ -1,12 +1,10 @@
 // Horizon Maps Plus key server (a Cloudflare Worker). See README.md for setting it up.
 //
 // POST /session            the app asks for access. Body: { install, purchaseToken, product, package, version }.
-//                          Plus subscribers (checked with Google Play) get a session for TomTom that lasts an hour. App versions
-//                          with the MapLibre map send map:"maplibre" and get no Mapbox token. Older Mapbox versions of the app
-//                          still get an hour-long Mapbox token (Plus: the full map; free: the map engine only) until they're gone.
-// ANY  /tomtom/<path>      a TomTom request from a Plus subscriber (header X-Plus-Session), passed on with the real TomTom key.
-// POST /session {want:"reports"}   a session for shared road reports only (any edition, free or Plus; no Mapbox token).
-// GET  /reports?bbox=w,s,e,n       shared road reports in a box (header X-Report-Session). Shared on a grid, like incidents.
+//                          Plus subscribers (checked with Google Play) get a session for HERE traffic that lasts an hour.
+//                          Old Mapbox versions of the app (they don't send map:"maplibre") are told to update.
+// POST /session {want:"reports"}   a session for shared road reports only (any edition, free or Plus).
+// GET  /reports?bbox=w,s,e,n       shared road reports in a box (header X-Report-Session). Shared on a grid.
 // POST /reports                    a new report: { type, lat, lon, heading?, accuracy? }.
 // POST /reports/<id>/vote          { vote: "still_there" | "no_longer_there" }.
 // GET  /partner                    whether reports are swapped with another app yet: { get, send } (for the app's first-time setup).
@@ -16,8 +14,7 @@
 // GET  /weather?lat=..&lon=..      the weather, for the Google Play version: see weather.js.
 // Reports are kept in Cloudflare D1 (binding DB); see reports.js and README.md.
 //
-// Secrets (set with `wrangler secret put NAME`): TOMTOM_KEY, HERE_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT, and (only while old Mapbox
-// versions of the app are still in use) MAPBOX_USER, MAPBOX_SECRET.
+// Secrets (set with `wrangler secret put NAME`): HERE_KEY, SESSION_SECRET, GOOGLE_SERVICE_ACCOUNT.
 // The keys never leave this server: the app only ever sees hour-long tokens.
 
 import * as R from "./reports.js";
@@ -29,19 +26,12 @@ import { hereTile, hereFlow, cleanHere, hereHealth } from "./here.js";
 const PACKAGE = "com.headunit.nav.play";
 const PRODUCT = "horizon_plus";
 const HOUR = 3600;
-// what an hour-long Mapbox token may do: Plus gets the full map (3D, satellite, traffic) and Mapbox's routes and search;
-// the free version only what the map engine needs to start (its map itself comes from OpenStreetMap)
-const PLUS_SCOPES = ["styles:read", "styles:tiles", "fonts:read", "datasets:read", "vision:read"];
-const FREE_SCOPES = ["fonts:read"];
-// TomTom services a Plus session may use (nothing else gets through)
-const TOMTOM_PATHS = ["search/2/", "routing/1/", "traffic/services/", "maps/orbis/", "map/1/", "search/3/"];
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
       if (url.pathname === "/session" && req.method === "POST") return await session(req, env);
-      if (url.pathname.startsWith("/tomtom/")) return await tomtom(req, env, url, ctx);
       if (url.pathname === "/partner") return json(P.partnerState(env));
       if (url.pathname === "/partner/reports") return await partnerReports(req, env, ctx);
       if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) return await reports(req, env, url, ctx);
@@ -102,24 +92,14 @@ function json(o, status = 200) {
 
 // ------------------------------------------------------------------ set-up check
 // Open /health to see whether each key works. It never shows a key or a token, only "ok" or a short reason, and the answer is kept
-// for a minute so nobody can use this page to run up Mapbox, TomTom or Google requests.
+// for a minute so nobody can use this page to run up Google requests.
 let healthCache = { at: 0, body: null };
 async function health(env) {
   if (healthCache.body && Date.now() - healthCache.at < 60000) return json(healthCache.body);
   const safe = (e, prefix, fallback) => { const m = String(e && e.message || e); return m.startsWith(prefix) ? m : fallback; };
   const out = {};
-  for (const k of ["TOMTOM_KEY", "SESSION_SECRET", "GOOGLE_SERVICE_ACCOUNT"]) if (!env[k]) out[k] = "missing";
-  out.mapbox = "not set (only old Mapbox versions of the app need it)"; out.tomtom = "not checked"; out.google = "not checked";
-  if (env.MAPBOX_USER && env.MAPBOX_SECRET) {
-    try { await newMapboxToken(env, PLUS_SCOPES); out.mapbox = "ok"; }
-    catch (e) { out.mapbox = safe(e, "Mapbox token: HTTP", "could not reach Mapbox"); }
-  }
-  if (env.TOMTOM_KEY) {
-    try {
-      const r = await fetch(`https://api.tomtom.com/search/2/geocode/london.json?limit=1&key=${encodeURIComponent(env.TOMTOM_KEY)}`);
-      out.tomtom = r.ok ? "ok" : "TomTom: HTTP " + r.status;
-    } catch (e) { out.tomtom = "could not reach TomTom"; }
-  }
+  for (const k of ["SESSION_SECRET", "GOOGLE_SERVICE_ACCOUNT"]) if (!env[k]) out[k] = "missing";
+  out.google = "not checked";
   if (env.GOOGLE_SERVICE_ACCOUNT) {
     try { await googleAccessToken(env); out.google = "ok (signed in; Play permission is checked at the first purchase)"; }
     catch (e) { out.google = safe(e, "Google sign-in: HTTP", "the Google file could not be read: check it was pasted whole, from { to }"); }
@@ -139,7 +119,7 @@ async function session(req, env) {
   const body = await req.json().catch(() => ({}));
   const install = String(body.install || "").slice(0, 64);
   if (!/^[0-9a-f-]{16,64}$/i.test(install)) return json({ error: "bad install id" }, 400);
-  // shared road reports only: no Mapbox token and no Play check, so any edition can ask (with an install ID of its own, which is
+  // shared road reports only: no Play check, so any edition can ask (with an install ID of its own, which is
   // never sent together with a purchase)
   if (body.want === "reports") {
     if (!env.SESSION_SECRET) return json({ error: "not set up" }, 503);
@@ -152,41 +132,10 @@ async function session(req, env) {
     plus = await subscriptionActive(env, token);
     checked = true;
   }
-  // the MapLibre app needs no Mapbox token; old Mapbox versions still get one, while the Mapbox secrets are set
-  let out;
-  if (body.map === "maplibre") out = { mapbox: "", expiresIn: HOUR, plus, checked };
-  else {
-    if (!env.MAPBOX_USER || !env.MAPBOX_SECRET) return json({ error: "this version of the app is too old: please update" }, 410);
-    const { token: mapbox, expiresIn } = await mapboxToken(env, plus ? PLUS_SCOPES : FREE_SCOPES);
-    out = { mapbox, expiresIn, plus, checked };
-  }
+  if (body.map !== "maplibre") return json({ error: "this version of the app is too old: please update" }, 410);
+  const out = { expiresIn: HOUR, plus, checked };
   if (plus) out.session = await sign(env, install, Math.floor(Date.now() / 1000) + HOUR);
   return json(out);
-}
-
-// an hour-long public token, made from the account's secret token (Mapbox's temporary tokens can't last longer than an hour)
-// Everyone with the same scopes can share one: it is made once and handed out for 20 minutes (so thousands of phones asking cost
-// Mapbox a few token requests an hour, not one each), and the app is told how long that copy has left.
-const mapboxCache = new Map();
-async function mapboxToken(env, scopes) {
-  const key = scopes.join(",");
-  const now = Math.floor(Date.now() / 1000);
-  const hit = mapboxCache.get(key);
-  if (hit && hit.reuseUntil > now) return { token: hit.token, expiresIn: Math.max(300, hit.expires - now) };
-  const made = await newMapboxToken(env, scopes);
-  mapboxCache.set(key, { token: made.token, expires: now + HOUR, reuseUntil: now + 20 * 60 });
-  return { token: made.token, expiresIn: HOUR };
-}
-
-async function newMapboxToken(env, scopes) {
-  const expires = new Date(Date.now() + HOUR * 1000).toISOString();
-  const r = await fetch(`https://api.mapbox.com/tokens/v2/${env.MAPBOX_USER}?access_token=${env.MAPBOX_SECRET}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ expires, scopes }),
-  });
-  if (!r.ok) throw new Error("Mapbox token: HTTP " + r.status);
-  return { token: (await r.json()).token };
 }
 
 // ------------------------------------------------------------------ Google Play: is this subscription paid up?
@@ -242,7 +191,7 @@ function b64urlBytes(bytes) {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-// ------------------------------------------------------------------ TomTom, for Plus sessions
+// ------------------------------------------------------------------ signed sessions
 
 async function hmac(env, text) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -258,22 +207,15 @@ async function verify(env, s) {
   return sig === await hmac(env, install + "." + exp);
 }
 
-// ------------------------------------------------------------------ traffic incidents, shared between Plus users
+// ------------------------------------------------------------------ the grid for shared road reports
 //
-// Phones ask for the incidents in a box round them every few minutes. Everyone in the same part of town asks nearly the same
-// thing, so the box is moved to a fixed grid (every phone in the same 0.1 degree square, about 7 to 11 km, asks for the same, slightly
-// larger box) and the answer is kept for 90 seconds. Most requests then never reach TomTom, which is quicker for the phone and uses
-// far less of the TomTom allowance. The phone gets everything it asked for, plus a little more round the edges.
-//
-// Nothing is logged or stored about who asked: the kept answer is only the incidents of that square, under a key made of the
-// square and the language, and the phone's address is never passed to TomTom.
-const INCIDENT_PATH = "maps/orbis/traffic/incidents/details";
-const INCIDENT_TTL = 90;        // seconds an answer is kept
+// The box a phone asks for is moved to a fixed grid (every phone in the same 0.1 degree square, about 7 to 11 km, asks for the same,
+// slightly larger box), so one answer serves everyone there. The phone gets everything it asked for, plus a little more round the edges.
 const GRID = 0.1;               // degrees: phones within one square share an answer
 const MARGIN = 0.05;            // degrees added all round: a phone anywhere in its square still gets the whole box it asked for
-const MAX_HALF = 0.4;           // degrees: bigger requests than the app ever makes go straight through, uncached
+const MAX_HALF = 0.4;           // degrees: bigger boxes than the app ever asks for are refused
 
-function snapIncidentBox(q) {
+function snapBox(q) {
   const b = String(q.get("bbox") || "").split(",").map(Number);
   if (b.length !== 4 || b.some(v => !Number.isFinite(v))) return null;
   const [minLon, minLat, maxLon, maxLat] = b;
@@ -286,75 +228,9 @@ function snapIncidentBox(q) {
   return [f(cLon - hLon), f(cLat - hLat), f(cLon + hLon), f(cLat + hLat)];
 }
 
-// ------------------------------------------------------------------ a fair-use limit for each subscriber
-//
-// One Plus subscriber can't use up the TomTom allowance for everyone else: each install gets this many requests that really reach
-// TomTom (answers shared from the incidents cache don't count) per day (UTC), and a burst limit for a runaway loop. It is kept in
-// this server's memory, so it is a soft limit: a restart of the server clears the counts, and a very busy day spread over several
-// of Cloudflare's data centres can go a little over. That is enough to stop one phone running up a bill; for exact counts it would
-// need Cloudflare's storage (Durable Objects), which needs setting up.
-const DAILY_LIMIT = 1500;       // requests to TomTom per install per day (an ordinary day is under 150)
-const BURST_LIMIT = 120;        // per install per minute
-const usage = new Map();        // install -> { day, n, minute, m }
-
-function overLimit(install) {
-  const now = Date.now();
-  const day = Math.floor(now / 86400000), minute = Math.floor(now / 60000);
-  let u = usage.get(install);
-  if (!u || u.day !== day) { u = { day, n: 0, minute, m: 0 }; usage.set(install, u); }
-  if (u.minute !== minute) { u.minute = minute; u.m = 0; }
-  if (u.n >= DAILY_LIMIT || u.m >= BURST_LIMIT) return true;
-  u.n++; u.m++;
-  // (old days are dropped now and then, so the table can't grow without end)
-  if (usage.size > 5000) for (const [k, v] of usage) if (v.day !== day) usage.delete(k);
-  return false;
-}
-
-async function tomtom(req, env, url, ctx) {
-  const sess = req.headers.get("x-plus-session");
-  if (!await verify(env, sess)) return new Response("Not a Plus session", { status: 401 });
-  const install = String(sess).split(".")[0];
-  const path = url.pathname.slice("/tomtom/".length);
-  if (!TOMTOM_PATHS.some(p => path.startsWith(p))) return new Response("Not allowed", { status: 403 });
-  const q = new URLSearchParams(url.search);
-  q.delete("key");
-  const headers = { "content-type": req.headers.get("content-type") || "application/json" };
-  // (the traffic incidents service is told which details to send in a header of its own)
-  for (const h of ["attributes", "tomtom-api-version", "accept-language"]) { const v = req.headers.get(h); if (v) headers[h] = v; }
-
-  // incidents in a box: one shared answer for everyone in the same grid square (see above)
-  let cacheKey = null;
-  if (req.method === "GET" && path === INCIDENT_PATH) {
-    const box = snapIncidentBox(q);
-    if (box) {
-      q.set("bbox", box.join(","));
-      const parts = ["apiVersion", "timeValidity", "language", "bbox"].map(k => k + "=" + (q.get(k) || ""));
-      cacheKey = new Request("https://incidents.cache.invalid/?" + parts.join("&") + "&a=" + encodeURIComponent((headers["attributes"] || "") + "|" + (headers["tomtom-api-version"] || "")));
-      const hit = await caches.default.match(cacheKey);
-      if (hit) return new Response(hit.body, { status: 200, headers: { "content-type": hit.headers.get("content-type") || "application/json", "x-incidents": "shared" } });
-    }
-  }
-
-  // (counted here: from this point the request goes to TomTom)
-  if (overLimit(install)) return new Response("Daily limit reached for this subscription. It resets at midnight UTC.", { status: 429, headers: { "retry-after": "3600" } });
-  q.set("key", env.TOMTOM_KEY);
-  const init = { method: req.method, headers };
-  if (req.method !== "GET" && req.method !== "HEAD") init.body = await req.arrayBuffer();
-  const r = await fetch(`https://api.tomtom.com/${path}?${q}`, init);
-  const type = r.headers.get("content-type") || "application/json";
-  if (cacheKey && r.status === 200) {
-    // (only a good answer is kept; a refusal or an error is never shared)
-    const body = await r.arrayBuffer();
-    const keep = new Response(body, { status: 200, headers: { "content-type": type, "cache-control": "public, max-age=" + INCIDENT_TTL } });
-    if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(cacheKey, keep)); else await caches.default.put(cacheKey, keep);
-    return new Response(body, { status: 200, headers: { "content-type": type, "x-incidents": "fresh" } });
-  }
-  return new Response(r.body, { status: r.status, headers: { "content-type": type } });
-}
-
 // ------------------------------------------------------------------ shared road reports (see reports.js)
 
-// A reports session is "r:<install>.<expiry>.<signature>", signed like the Plus session but never accepted for TomTom.
+// A reports session is "r:<install>.<expiry>.<signature>", signed like the Plus session but never accepted for HERE traffic.
 async function reportInstall(env, s) {
   const [who, exp, sig] = String(s || "").split(".");
   if (!who || !exp || !sig || !who.startsWith("r:")) return null;
@@ -393,7 +269,7 @@ async function reports(req, env, url, ctx) {
   const off = rules[country] || [];
 
   if (url.pathname === "/reports" && req.method === "GET") {
-    const box = snapIncidentBox(url.searchParams);
+    const box = snapBox(url.searchParams);
     if (!box) return json({ error: "bbox must be west,south,east,north and under 0.8 degrees across" }, 400);
     // one shared answer for everyone in the same grid square, kept for a few seconds
     const key = new Request("https://reports.cache.invalid/?bbox=" + box.join(","));

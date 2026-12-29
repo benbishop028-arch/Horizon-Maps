@@ -776,6 +776,8 @@ fun Prefs.setCarSpeedSpot(spot: String) {
 }
 
 /** Saves a TomTom key. (It's used for search, routes and traffic; it no longer switches the map to TomTom's.) */
+/** The user's own TomTom key ("": none). The Google Play edition doesn't use TomTom at all, not even with a key kept from before. */
+fun Prefs.tomTomKey(): String = if (BuildConfig.STORE == "play") "" else s(PreferenceKeys.API_KEY, "").ifBlank { BuildConfig.TOMTOM_API_KEY }.trim()
 fun Prefs.setApiKey(k: String) {
     put(PreferenceKeys.API_KEY, k.trim())
 }

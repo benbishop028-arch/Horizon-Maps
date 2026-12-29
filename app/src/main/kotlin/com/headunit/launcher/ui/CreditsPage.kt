@@ -70,7 +70,7 @@ private fun readCreditFiles(ctx: android.content.Context): List<CreditFile> = tr
     }
 } catch (e: Exception) { emptyList() }
 
-private fun openLink(ctx: android.content.Context, url: String) {
+internal fun openLink(ctx: android.content.Context, url: String) {
     if (!url.startsWith("https://")) return
     try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
 }
@@ -106,6 +106,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                     // (only shown with Settings › Hill shading on, the one time those tiles are used)
                     if (MapLibreEngine.hillsUsed) SItem(L.t("Hill shading"), MapLibreEngine.HILLS_CREDIT,
                         onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
+                    if (com.headunit.launcher.HereTraffic.offered) SItem(L.t("Live traffic"), com.headunit.launcher.HereTraffic.CREDIT + ". " + L.t("Tap to read HERE's End User Terms"),
+                        onClick = { openLink(ctx, com.headunit.launcher.HereTraffic.TERMS) })
                     if (com.headunit.launcher.HorizonTraffic.offered) SItem(L.t("Live traffic"), com.headunit.launcher.HorizonTraffic.CREDIT,
                         onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
                     if (com.headunit.launcher.RoadEvents.base.isNotBlank()) SItem(L.t("Roadworks and incidents"), com.headunit.launcher.RoadEvents.CREDIT,

@@ -18,7 +18,7 @@ class WalkRoute(val pts: List<LL>, val steps: List<WalkStep>, val len: Double, v
  * apart from the driving routes so nothing there changes.
  */
 object WalkRoutes {
-    private fun get(url0: String): String = Http.text(url0, connectMs = 10000, readMs = 15000, what = "walking routes", tomtomPlus = true)
+    private fun get(url0: String): String = Http.text(url0, connectMs = 10000, readMs = 15000, what = "walking routes")
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 

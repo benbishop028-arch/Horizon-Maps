@@ -408,7 +408,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.mainMaps++; onDispose { MapLibreTest.mainMaps-- } }
                     PhoneMapLibreMark()
                     MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
-                    MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered)
+                    MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered, here = true)
                 }
                 // (someone already sharing their reports: with Pusula Maps too? Once, over the map, parked, and only when that swap is running)
                 // (in the map screen's own colours: these two are asked from outside it)

@@ -2098,6 +2098,6 @@ private fun CarMapLibre(engine: NavEngine, m: MapBinding, root: FrameLayout, rat
                 MapLibreTest.carShowing = false
             }
         }
-        com.headunit.launcher.ui.MapLibreNavMap(engine, androidx.compose.ui.Modifier.fillMaxSize(), ratio)
+        com.headunit.launcher.ui.MapLibreNavMap(engine, androidx.compose.ui.Modifier.fillMaxSize(), ratio, here = true)
     }
 }

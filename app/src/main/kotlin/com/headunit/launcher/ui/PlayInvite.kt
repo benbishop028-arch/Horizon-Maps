@@ -72,7 +72,7 @@ private fun playTestOpen(): Boolean = try {
     }
 } catch (e: Throwable) { false }
 
-private fun openLink(ctx: Context, url: String) {
+private fun openInvite(ctx: Context, url: String) {
     try {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
@@ -137,12 +137,12 @@ internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
         val buttons: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { openLink(ctx, PLAY_GROUP_URL) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
+                    Button(onClick = { openInvite(ctx, PLAY_GROUP_URL) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = blue, contentColor = if (dark) Color(0xFF0E1B30) else Color.White)) {
                         Text(L.t("Join the group"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Button(onClick = { if (open) { openLink(ctx, PLAY_TEST_URL); onClose(InviteClose.DONE) } }, modifier = Modifier.fillMaxWidth(),
+                        Button(onClick = { if (open) { openInvite(ctx, PLAY_TEST_URL); onClose(InviteClose.DONE) } }, modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = v.tile, contentColor = v.text)) {
                             Text(L.t("Install from Play"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
                         }

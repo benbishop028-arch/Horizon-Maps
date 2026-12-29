@@ -323,7 +323,7 @@ object TomTomRest {
 
     private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String =
         // Horizon Maps Plus: through the key server, which adds the real key
-        Http.text(url0, connectMs = connectMs, readMs = readMs, what = "TomTom", tomtomPlus = true, errors = { code, text -> httpError(code, text) })
+        Http.text(url0, connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
 
     private fun parsePlaces(arr: JSONArray, q: String, out: MutableList<Place>) {
         for (i in 0 until arr.length()) {
@@ -496,7 +496,7 @@ object TomTomRest {
     @Volatile var tollCountries: Set<String> = emptySet()
 
     private fun post(url0: String, body: String, connectMs: Int, readMs: Int): String =
-        Http.text(url0, "POST", body, "application/json", connectMs = connectMs, readMs = readMs, what = "TomTom", tomtomPlus = true, errors = { code, text -> httpError(code, text) })
+        Http.text(url0, "POST", body, "application/json", connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
 
     private fun avoidBody(rects: List<Pair<LL, LL>>): String {
         val arr = JSONArray()
@@ -870,13 +870,11 @@ object TomTomRest {
             "pt" -> "pt-PT"; "ptbr" -> "pt-BR"; "ro" -> "ro-RO"; "ru" -> "ru-RU"; "sk" -> "sk-SK"; "sv" -> "sv-SE"; "tr" -> "tr-TR"; else -> "en-GB"
         }
         val url0 = "$API/traffic/incidents/details?apiVersion=2&timeValidity=present" + (if (noLang) "" else "&language=$ttLang") + "&bbox=$minLon,$minLat,$maxLon,$maxLat"
-        // (Horizon Maps Plus: through the key server, which adds the real key)
-        val via = if (key == com.headunit.launcher.KeyServer.TT) com.headunit.launcher.KeyServer.tomtomVia("$url0&key=$key") else null
         // (TomTom turns down the whole request for a field it doesn't know: the delay is "delayInSeconds", and asking for "delay"
         // failed almost every incident check with a 400, bijindas #225)
-        val body = Http.text(via?.first ?: url0, connectMs = 15000, readMs = 25000, what = "TomTom incidents",
+        val body = Http.text(url0, connectMs = 15000, readMs = 25000, what = "TomTom incidents",
             headers = mapOf(
-                (if (via != null) "X-Plus-Session" else "TomTom-Api-Key") to (via?.second ?: key),
+                "TomTom-Api-Key" to key,
                 "Attributes" to "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,from,to,roadNumbers,events(description)))",
                 "TomTom-Api-Version" to "2"),
             errors = { code, b -> IOException("HTTP $code ${b.take(120)}") })
