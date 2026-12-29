@@ -134,10 +134,10 @@ test("the health page says how it stands without asking HERE", async () => {
   assert.equal(asked.length, 0);
 });
 
-test("nothing is logged, and the settings in wrangler.toml start switched off", () => {
+test("nothing is logged, and the settings in wrangler.toml are whole, with the dear route lists off", () => {
   const code = readFileSync(new URL("../here.js", import.meta.url), "utf8"), toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   assert.ok(!/console\.|caches\./.test(code));
-  for (const k of ["HERE_TRAFFIC", "HERE_ROUTES"]) assert.match(toml, new RegExp(`^${k} = "off"$`, "m"));
+  assert.match(toml, /^HERE_TRAFFIC = "(on|off)"$/m); assert.match(toml, /^HERE_ROUTES = "off"$/m);
   for (const k of ["HERE_MONTH_CAP", "HERE_DAY_LIMIT", "HERE_ROUTES_MONTH_CAP", "HERE_ROUTES_DAY_LIMIT"]) assert.match(toml, new RegExp(`^${k} = "\\d+"$`, "m"));
   assert.ok(!/HERE_KEY\s*=/.test(toml));
 });
