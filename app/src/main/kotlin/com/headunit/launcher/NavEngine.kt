@@ -3627,15 +3627,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val t = withContext(Dispatchers.IO) { GpxStore.read(ctx, id) }
             if (t == null || t.pts.size < 2) { toast(L.t("Couldn't read that track"), 3500); return@launch }
             shownTrack = t
-            map.setTrack(t.pts)
+            map.setTrack(t.pts); trackPins(t)
             following = false
             fitMap(t.pts, panel = false)
         }
     }
 
+    /** The stops saved in a GPX file, as numbered pins (#710). */
+    private fun trackPins(t: GpxTrack?) = map.setTrackPins(t?.stops?.map { it.pos to it.name } ?: emptyList())
+
     fun closeTrack() {
         shownTrack = null
-        map.setTrack(drivingTrack?.pts ?: emptyList(), faint = drivingTrack != null)
+        map.setTrack(drivingTrack?.pts ?: emptyList(), faint = drivingTrack != null); trackPins(drivingTrack)
         if (route == null) recenter()
     }
 
@@ -3658,7 +3661,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             via = emptyList()
             trackVia = pts; trackPassed = 0
             drivingTrack = t; shownTrack = null
-            map.setTrack(t.pts, faint = true)
+            map.setTrack(t.pts, faint = true); trackPins(t)
             startRoute(Place(t.name, L.t("End of the track"), t.pts.last()), fromTrack = true)
         }
     }
@@ -3785,7 +3788,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun stopTrackDrive() {
         if (drivingTrack == null && trackVia.isEmpty()) return
         drivingTrack = null; trackVia = emptyList(); trackPassed = 0
-        map.setTrack(shownTrack?.pts ?: emptyList())
+        map.setTrack(shownTrack?.pts ?: emptyList()); trackPins(shownTrack)
     }
 
     /** The street [p] is on, from its address ("28 Acacia Avenue"), or null when it isn't an address. */

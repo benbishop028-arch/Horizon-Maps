@@ -358,7 +358,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 
 **My routes and GPX tracks**
 - **My routes**: routes you've saved. **When a saved route fits**: offer it first, or start on it straight away.
-- **GPX tracks**: import a .gpx file, show it on the map or drive it with spoken turns.
+- **GPX tracks**: import a .gpx file, show it on the map or drive it with spoken turns. Named waypoints in the file show as numbered stops.
 
 **Send places from your phone**
 - **Pair a phone**: the head unit (**This is the car**) makes a code, and you type it on your phone (**This is your phone**). Then *Send to car* on the phone's route screen sends a place to the car.

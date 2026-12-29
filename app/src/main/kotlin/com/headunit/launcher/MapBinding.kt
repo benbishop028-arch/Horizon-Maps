@@ -6509,11 +6509,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var stopPins: List<Pair<LL, String>> = emptyList()
     private val stopPinImgs = HashSet<String>()
     fun setStopPins(stops: List<Pair<LL, String>>) { if (stops != stopPins) { stopPins = stops; pushStopPins() } }
+    /** The stops of the GPX track on the map, as the same pins (#710). */
+    private var trackPins: List<Pair<LL, String>> = emptyList()
+    fun setTrackPins(stops: List<Pair<LL, String>>) { if (stops != trackPins) { trackPins = stops; pushStopPins() } }
     private fun pushStopPins() {
         val st = style ?: return
         try {
             val fs = ArrayList<Feature>()
-            for ((i, sp) in stopPins.take(10).withIndex()) {
+            for ((i, sp) in stopPins.take(10).withIndex() + trackPins.withIndex()) {
                 val (pos, name) = sp
                 val id = "dl-stoppin-" + (i + 1) + "-" + name.hashCode()
                 if (stopPinImgs.add(id)) addImg(st, id, stopPinBitmap(i + 1, name))
