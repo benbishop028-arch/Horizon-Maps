@@ -39,6 +39,9 @@ class NextSign(stops: List<Pair<Double, LL>>, giveWays: List<Pair<Double, LL>>, 
         /** This close, the distance goes: it would sit on top of your arrow. */
         const val GONE = 8.0
 
+        /** Whether a sign [ahead] metres on is drawn on the map: from half a mile before it until just past it. */
+        fun inSight(ahead: Double): Boolean = ahead >= -30.0 && ahead <= RouteLimitsAhead.TOGETHER
+
         /** From how far the distance shows: about 7 seconds away. */
         fun reach(speed: Double): Double = (speed * 7.0).coerceIn(100.0, 200.0)
 

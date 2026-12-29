@@ -58,4 +58,9 @@ class NextSignTest {
         for (c in "nl de fr es esar esmx it pt ptbr pl th ja id bg sl ro eu zh zhhk zhs el cs fi sk da hr bs sr ms hu tr ar he ur sv kn mr nb ru uk vi ml ta te ko ca mk sq".split(" "))
             assertTrue(c, "{0}" in I18nNextSign.rows(c).single().second)
     }
+
+    @Test fun `signs are drawn from half a mile before them until just past`() {
+        org.junit.Assert.assertTrue(NextSign.inSight(800.0)); org.junit.Assert.assertTrue(NextSign.inSight(-10.0))
+        org.junit.Assert.assertFalse(NextSign.inSight(900.0)); org.junit.Assert.assertFalse(NextSign.inSight(-40.0))
+    }
 }

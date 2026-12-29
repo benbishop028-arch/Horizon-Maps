@@ -394,6 +394,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var nextSign: NextSign? = null
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
+    private var signsShownSig = -1
     private var crossShownSig = 0
     private var insCache: List<Step>? = null
     private var insFor: Route? = null
@@ -9856,7 +9857,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (hzWinRoute !== r) {
             rawHz = emptyList(); hzWinRoute = r; hzWinEnd = -1.0; hzRetryAt = 0L
             placed = null; placedSig = 0
-            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1; nextSign = null; map.setSignPill(null)
+            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1; signsShownSig = -1; nextSign = null; map.setSignPill(null)
         }
         barProgress = progress
         val d = dest
@@ -9955,11 +9956,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // Speed bumps and raised tables are also marked on the map, reusing the existing route lookup.
                     // (drawn only once close: see the hazard checks as you drive, #476)
                     bumpsShownSig = -1; map.setSpeedBumps(emptyList())
-                    // STOP and Give Way signs on the route (only where OpenStreetMap has a road-matched sign)
-                    map.setStopSigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "stop" }.take(300).map { it.poi.pos } else emptyList())
-                    map.setGiveWaySigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "give_way" }.take(300).map { it.poi.pos } else emptyList())
-                    // yellow box junctions on the route (#603), with the same switch as the signs
-                    map.setBoxJunctions(if (stopSignsOn) pl.hz.filter { it.poi.kind == "box" }.take(200).map { it.poi.pos } else emptyList())
+                    // STOP and Give Way signs and yellow box junctions (#603): drawn only once near, see the check as you drive (#799)
+                    signsShownSig = -1
                 } catch (e: Exception) { placedSig = sig } finally { placing = false }
             }
         }
@@ -10079,6 +10077,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             val sig = near?.hashCode() ?: 0
             if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList(), BumpWarn.diamond(countryCode())) }
+        }
+        // STOP and Give Way signs and box junctions from half a mile ahead, like the next speed limits: they showed all along the route
+        // (desko1973 #799). Sent to the map only when the ones in range change
+        run {
+            val on = prefs.b(PreferenceKeys.STOP_SIGNS, true)
+            fun near(h: PoiOnRoute) = (h.poi.kind == "stop" || h.poi.kind == "give_way" || h.poi.kind == "box") && NextSign.inSight(h.off - progress)
+            var sig = 0
+            if (on) for (i in pl.hz.indices) if (near(pl.hz[i])) sig = sig * 31 + i + 1
+            if (sig != signsShownSig) {
+                signsShownSig = sig
+                val l = if (on) pl.hz.filter { near(it) } else emptyList()
+                fun of(kind: String) = l.filter { it.poi.kind == kind }.map { it.poi.pos }
+                map.setStopSigns(of("stop")); map.setGiveWaySigns(of("give_way")); map.setBoxJunctions(of("box"))
+            }
         }
         // zebra and other marked crossings only once within about 500 m ahead: on Android Auto they showed from 2 km away (#510).
         // Which ones are in range is worked out without making a list; the list is made and sent to the map only when that changes
