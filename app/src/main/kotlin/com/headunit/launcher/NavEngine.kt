@@ -625,6 +625,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { OldMapCleanup.run(ctx, prefs) } catch (e: Throwable) { }
         NetHealth.appCtx = ctx.applicationContext
         BgLog.appCtx = ctx.applicationContext
+        ItalyTollRates.appCtx = ctx.applicationContext
         EuFuel.filesDir = ctx.filesDir
         Elevation.dir = java.io.File(ctx.cacheDir, "dem")
         CarTrains.filesDir = ctx.filesDir   // (the car-train lines, for Avoid car trains)   // (Italy's fuel price list is kept on the device)

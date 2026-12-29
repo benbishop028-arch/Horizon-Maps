@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Tolls in Italy: the route cards now show about what the motorway tolls cost for a car, next to the fuel cost, so you can compare them with the route without tolls. Where only part of the toll is known, the card says "Toll over" that amount. The rates are updated by themselves, without a new version of the app
+
 ### Improved
 - Route line: smoother close in on TomTom routes, without small zigzags on straight streets (thanks to CroniX-Business, #782)
 - Android Auto: the Report button is the same yellow triangle whichever side the cards are on (thanks to joebGer19, #784)

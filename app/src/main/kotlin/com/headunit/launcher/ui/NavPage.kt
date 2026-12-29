@@ -447,7 +447,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (r.noToll) {
             val extra = Math.round((r.time - rs[fastest].time) / 60.0).toInt()
             Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = delayTint(0, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else if (r.toll && rs.any { it.noToll }) Text(L.t("Tolls"), color = delayTint(1, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        } else tollLine(engine.prefs, rs, r)?.let { Text(it, color = delayTint(1, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         // roughly what this route costs in fuel (or charging), from Settings › Fuel (pc4096)
         if (mpg != null && ppl != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(13.dp))
@@ -1362,12 +1362,24 @@ internal fun moneyCurrency(prefs: com.headunit.launcher.Prefs): java.util.Curren
     return try { java.util.Currency.getInstance(java.util.Locale.getDefault()) } catch (e: Exception) { java.util.Currency.getInstance("GBP") }
 }
 
+/**
+ * What a route's card says about its tolls: about what they cost, in euros, where that's known (Italy), else just "Tolls" when a
+ * toll-free route is offered next to it. Null: nothing to say. [costs] false leaves the money out.
+ */
+internal fun tollLine(prefs: com.headunit.launcher.Prefs, rs: List<com.headunit.launcher.Route>, r: com.headunit.launcher.Route, costs: Boolean = true): String? {
+    val cost = r.tollCost
+    if (costs && cost != null && cost.eur > 0.0) {
+        val eur = formatMoney(prefs, cost.eur, java.util.Currency.getInstance("EUR"))
+        return if (cost.part) L.t("Toll over {0}", eur) else L.t("Toll ≈ {0}", eur)
+    }
+    return if (r.toll && rs.any { it.noToll }) L.t("Tolls") else null
+}
+
 /** Currencies where a litre costs under 10 of the main unit, so the price box takes pence or cents (as it always has). */
 internal fun smallUnitPrices(c: java.util.Currency): Boolean = c.currencyCode in setOf("GBP", "EUR", "USD", "CHF", "AUD", "CAD", "NZD", "GIP", "IMP", "JEP")
 
-/** An amount of money in [moneyCurrency], written the phone's way ("£2.10", "₹225.40"). */
-internal fun formatMoney(prefs: com.headunit.launcher.Prefs, amount: Double): String {
-    val cur = moneyCurrency(prefs)
+/** An amount of money in [cur] (by default [moneyCurrency]), written the phone's way ("£2.10", "₹225.40"). */
+internal fun formatMoney(prefs: com.headunit.launcher.Prefs, amount: Double, cur: java.util.Currency = moneyCurrency(prefs)): String {
     val loc = if (cur.currencyCode == "GBP") java.util.Locale.UK else java.util.Locale.getDefault()
     return java.text.NumberFormat.getCurrencyInstance(loc).apply { currency = cur }.format(amount)
 }
