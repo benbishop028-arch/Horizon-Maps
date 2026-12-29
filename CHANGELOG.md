@@ -32,6 +32,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Problem reports: "Send on GitHub" no longer fails as too long, whatever language you write in (thanks to Dotancom, #794)
 - Keyboard: it no longer slides up by itself over your saved places, on the main screen or in Start from; it waits for a tap on the search box (thanks to desko1973, #800, #802)
 - Android Auto: with Turn card on By steering wheel, the cards are now on the driver's side, not the passenger's (thanks to joebGer19, #811)
+- Next turn on the turn card: set to When close, it only shows once you're near the first of the two turns, instead of the whole way there (thanks to desko1973, #809)
 
 ## 1.0.1512 — 28 Dec 2026
 

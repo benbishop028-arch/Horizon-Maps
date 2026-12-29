@@ -393,6 +393,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Which sign or bump ahead has its distance beside it on the map; made again with [bumpRuns]. */
     private var nextSign: NextSign? = null
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
+    /** The turn the one after it is up for, so it doesn't come and go. */
+    private var thenUpFor: Step? = null
     private var bumpsShownSig = 0
     private var signsShownSig = -1
     private var crossShownSig = 0
@@ -8736,13 +8738,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (after an unnamed slip road the step's "street" is the exit sign's text, not a road: the map's own name is used then)
             onRoad = ins.getOrNull(k - 1)?.let { st -> if (st.exitNo.isNotBlank() || st.maneuver.uppercase().contains("RAMP")) "" else st.street } ?: ""
             refreshRoad()
-            // the turn after this one: only when it comes soon after it (about 15 seconds at your speed, and never less than 300 m),
+            // the turn after this one: only when you're near this one and it comes soon after it (about 15 seconds at your speed, and never less than 300 m),
             // unless set to always show or never
             val gap = if (nxt != null) nxt.off - cur.off else Double.MAX_VALUE
             val thenOn = nxt != null && !arriving && when (prefs.s(PreferenceKeys.THEN_MODE, "close")) {
                 "always" -> true
                 "off" -> false
-                else -> gap <= max(300.0, (fix?.speed ?: 0.0) * 15.0)
+                // (and only once you're near the first of them: on a long road it stood there all the way, desko1973 #809. Once up for a
+                // turn it stays, whatever your speed does)
+                else -> ThenTurn.close(gap, d, fix?.speed ?: 0.0, thenUpFor === cur).also { if (it) thenUpFor = cur }
             }
             // what's at the turn (lights or a stop sign), worked out again every 20 m or so from about 600 m out
             val lmK = "$sk|${(progress / 20).toInt()}"
