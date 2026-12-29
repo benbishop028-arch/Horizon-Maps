@@ -5,7 +5,7 @@ internal object I18nBorders {
     private val keys = listOf("Welcome to {0}", "Emergency {0}", "Welcome to a new state or country", "A message when you cross into another state, region or country. Said out loud too while navigating")
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Welkom in {0}", "Noodnummer {0}", "Welkom in een nieuwe regio of land", "Een bericht als je een andere staat, regio of een ander land binnenrijdt. Tijdens navigatie ook uitgesproken"),
+        "nl" to listOf("Welkom in {0}", "Noodnummer {0}", "Melding bij een nieuwe regio of nieuw land", "Een bericht als je een andere staat, regio of een ander land binnenrijdt. Tijdens navigatie ook uitgesproken"),
         "de" to listOf("Willkommen: {0}", "Notruf {0}", "Willkommen in neuer Region oder neuem Land", "Eine Meldung, wenn du in ein anderes Bundesland, eine andere Region oder ein anderes Land fährst. Bei aktiver Navigation auch gesprochen"),
         "fr" to listOf("Bienvenue : {0}", "Urgences {0}", "Bienvenue dans une nouvelle région ou un nouveau pays", "Un message quand vous entrez dans un autre État, une autre région ou un autre pays. Annoncé aussi à voix haute pendant la navigation"),
         "es" to listOf("Bienvenido a {0}", "Emergencias {0}", "Bienvenida a una nueva región o país", "Un mensaje al entrar en otro estado, región o país. También en voz alta durante la navegación"),

@@ -15,7 +15,7 @@ internal object I18nBasics {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Basis", "Taal en eenheden", "Ga naar", "Werkt de stem niet?", "Trage head unit? Probeer dit"),
+        "nl" to listOf("Basis", "Taal en eenheden", "Snel naar", "Werkt de stem niet?", "Trage headunit? Probeer deze opties"),
         "de" to listOf("Grundlagen", "Sprache und Einheiten", "Springen zu", "Stimme funktioniert nicht?", "Langsame Head Unit? Probier das"),
         "fr" to listOf("Les bases", "Langue et unités", "Aller à", "La voix ne fonctionne pas ?", "Autoradio lent ? Essayez ceci"),
         "es" to listOf("Lo básico", "Idioma y unidades", "Ir a", "¿No funciona la voz?", "¿Radio del coche lenta? Prueba esto"),

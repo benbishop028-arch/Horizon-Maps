@@ -14,7 +14,7 @@ internal object I18nNoToll {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Tol", "Geen tol", "Geen tol · +{0} min", "Een route zonder tol aanbieden", "Als de snelste route tolwegen gebruikt, ook een route zonder tol tonen, met hoeveel langer die duurt"),
+        "nl" to listOf("Tol", "Geen tol", "Geen tol · +{0} min", "Ook een tolvrije route aanbieden", "Als de snelste route tolwegen gebruikt, ook een route zonder tol tonen, met hoeveel langer die duurt"),
         "de" to listOf("Maut", "Keine Maut", "Keine Maut · +{0} Min.", "Route ohne Maut anbieten", "Wenn die schnellste Route Mautstraßen nutzt, auch eine Route ohne Maut zeigen, mit der zusätzlichen Fahrzeit"),
         "fr" to listOf("Péages", "Sans péage", "Sans péage · +{0} min", "Proposer un itinéraire sans péage", "Quand l'itinéraire le plus rapide a des péages, en montrer aussi un sans péage, avec le temps en plus"),
         "es" to listOf("Peajes", "Sin peajes", "Sin peajes · +{0} min", "Ofrecer una ruta sin peajes", "Cuando la ruta más rápida usa peajes, mostrar también una sin ellos, con cuánto más tarda"),

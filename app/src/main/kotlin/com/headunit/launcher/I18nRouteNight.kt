@@ -5,7 +5,7 @@ internal object I18nRouteNight {
     private val keys = listOf("Route line at night", "Softer and Dark take the glare off a dark map, in any colour", "Bright", "Softer", "Dark")
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Routelijn 's nachts", "Zachter en Donker halen de schittering van een donkere kaart, in elke kleur", "Helder", "Zachter", "Donker"),
+        "nl" to listOf("Routelijn 's nachts", "Met Zachter en Donker is de routelijn minder fel op een donkere kaart, ongeacht de kleur.", "Helder", "Zachter", "Donker"),
         "de" to listOf("Routenlinie bei Nacht", "Sanfter und Dunkel nehmen der Linie auf dunkler Karte die Blendung, in jeder Farbe", "Hell", "Sanfter", "Dunkel"),
         "fr" to listOf("Ligne d'itinéraire la nuit", "Plus douce et Sombre évitent l'éblouissement sur une carte sombre, quelle que soit la couleur", "Vive", "Plus douce", "Sombre"),
         "es" to listOf("Línea de ruta de noche", "Más suave y Oscura quitan el deslumbramiento en un mapa oscuro, con cualquier color", "Brillante", "Más suave", "Oscura"),

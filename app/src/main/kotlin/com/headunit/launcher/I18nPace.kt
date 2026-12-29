@@ -5,7 +5,7 @@ internal object I18nPace {
     private val keys = listOf("Learn my usual pace", "Arrival times adjust to how fast you usually drive. Kept on this device; turning it off forgets it")
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Mijn gebruikelijke tempo leren", "Aankomsttijden passen zich aan aan hoe snel je meestal rijdt. Blijft op dit apparaat; uitzetten wist het"),
+        "nl" to listOf("Leren van je rijsnelheid", "Aankomsttijden passen zich aan aan hoe snel je meestal rijdt. Blijft op dit apparaat; uitzetten wist het"),
         "de" to listOf("Mein übliches Tempo lernen", "Ankunftszeiten richten sich danach, wie schnell du meist fährst. Bleibt auf diesem Gerät; Ausschalten löscht es"),
         "fr" to listOf("Apprendre mon allure habituelle", "Les heures d'arrivée s'adaptent à votre vitesse habituelle. Reste sur cet appareil ; désactiver l'efface"),
         "es" to listOf("Aprender mi ritmo habitual", "Las horas de llegada se adaptan a lo rápido que sueles conducir. Se queda en este dispositivo; al desactivarlo se borra"),

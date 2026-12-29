@@ -11,7 +11,7 @@ internal object I18nChargerFilter {
     )
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Alle", "Laadsnelheid", "Verberg laadpunten die langzamer zijn dan dit. Laadpunten waarvan de snelheid onbekend is blijven zichtbaar", "Alleen deze aanbieders", "Namen gescheiden door komma's. Leeg toont alles", "Filter: {0}"),
+        "nl" to listOf("Alle", "Minimaal laadvermogen", "Laadpunten onder dit vermogen worden verborgen. Laadpunten met onbekend vermogen blijven zichtbaar.", "Alleen deze aanbieders", "Scheid namen met komma's. Laat leeg om alle aanbieders te tonen.", "Filter: {0}"),
         "de" to listOf("Alle", "Ladegeschwindigkeit", "Ladestationen ausblenden, die langsamer sind. Stationen mit unbekannter Leistung bleiben sichtbar", "Nur diese Anbieter", "Namen durch Kommas getrennt. Leer zeigt alle", "Filter: {0}"),
         "fr" to listOf("Toutes", "Vitesse de recharge", "Masquer les bornes plus lentes. Les bornes dont la puissance est inconnue restent affichées", "Seulement ces opérateurs", "Noms séparés par des virgules. Vide : tous", "Filtre : {0}"),
         "es" to listOf("Cualquiera", "Velocidad de carga", "Oculta los cargadores más lentos. Los de velocidad desconocida se siguen mostrando", "Solo estos proveedores", "Nombres separados por comas. En blanco muestra todos", "Filtro: {0}"),

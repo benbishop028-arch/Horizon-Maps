@@ -7,7 +7,7 @@ internal object I18nHoldUps {
     fun rows(code: String): List<Pair<String, String>> = WORDS[code]?.let { KEYS.zip(it) }.orEmpty()
 
     private val WORDS = mapOf(
-        "nl" to listOf("Hoe vroeg waarschuwen", "Wegwerkzaamheden, files en ongevallen. Vlak voor elk word je nog eens gewaarschuwd, en voor afgesloten wegen altijd vroeg", ", {0} lang", "{0}, nog {1}"),
+        "nl" to listOf("Waarschuwen vanaf", "Kies op welke afstand je een waarschuwing krijgt voor wegwerkzaamheden, files en ongevallen. Vlak ervoor krijg je een tweede melding. Bij een wegafsluiting word je altijd ruim van tevoren gewaarschuwd.", ", {0} lang", "{0}, nog {1}"),
         "de" to listOf("Wie früh gewarnt wird", "Baustellen, Staus und Unfälle. Kurz davor wirst du noch einmal gewarnt, vor gesperrten Straßen immer früh", ", {0} lang", "{0} auf den nächsten {1}"),
         "fr" to listOf("Distance d'avertissement", "Travaux, bouchons et accidents. Un second avertissement vient juste avant, et les routes fermées sont toujours annoncées tôt", ", sur {0}", "{0} sur les prochains {1}"),
         "es" to listOf("Con cuánta antelación avisar", "Obras, tráfico y accidentes. Se avisa otra vez justo antes, y las carreteras cortadas siempre se avisan pronto", ", {0} de largo", "{0} durante los próximos {1}"),

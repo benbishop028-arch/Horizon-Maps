@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nLiveChargers {
     private val en = listOf("{0} of {1} free", "No live info", "Live chargers")
     private val t = mapOf(
-        "nl" to listOf("{0} van {1} vrij", "Geen live-info", "Live laadpalen"),
+        "nl" to listOf("{0} van {1} vrij", "Bezetting onbekend", "Actuele beschikbaarheid van laadpunten"),
         "de" to listOf("{0} von {1} frei", "Keine Live-Daten", "Live-Ladestationen"),
         "fr" to listOf("{0} sur {1} libres", "Pas d'info en direct", "Bornes en direct"),
         "es" to listOf("{0} de {1} libres", "Sin datos en directo", "Cargadores en directo"),

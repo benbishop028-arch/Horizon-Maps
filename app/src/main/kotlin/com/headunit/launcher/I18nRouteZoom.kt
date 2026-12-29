@@ -4,7 +4,7 @@ package com.headunit.launcher
 internal object I18nRouteZoom {
     private val en = listOf("Distance behind the car", "How closely the map follows you on a route. It still comes in for turns and lanes")
     private val t = mapOf(
-        "nl" to listOf("Afstand achter de auto", "Hoe dicht de kaart je volgt op een route. Bij afslagen en rijstroken komt hij nog steeds dichterbij"),
+        "nl" to listOf("Afstand achter de auto", "Hoe ver de kaart is ingezoomd tijdens navigatie. Bij afslagen en rijstrookadvies zoomt de kaart extra in."),
         "de" to listOf("Abstand hinter dem Auto", "Wie nah dir die Karte auf einer Route folgt. Bei Abbiegungen und Fahrspuren zoomt sie weiterhin heran"),
         "fr" to listOf("Distance derrière la voiture", "À quelle distance la carte vous suit sur un itinéraire. Elle se rapproche toujours aux virages et pour les voies"),
         "es" to listOf("Distancia detrás del coche", "Lo cerca que te sigue el mapa en una ruta. Sigue acercándose en los giros y carriles"),

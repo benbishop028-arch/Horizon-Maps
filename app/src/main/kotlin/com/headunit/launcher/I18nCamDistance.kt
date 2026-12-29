@@ -7,7 +7,7 @@ internal object I18nCamDistance {
     fun rows(code: String): List<Pair<String, String>> = WORDS[code]?.let { KEYS.zip(it) }.orEmpty()
 
     private val WORDS = mapOf(
-        "nl" to listOf("Afstand cameramelding", "Hoe ver voor een flitser je gewaarschuwd wordt. Bij hoge snelheid iets eerder"),
+        "nl" to listOf("Flitswaarschuwing vanaf", "Kies op welke afstand je een flitswaarschuwing krijgt. Bij hogere snelheid krijg je de waarschuwing iets eerder."),
         "de" to listOf("Abstand der Blitzerwarnung", "Wie weit vor einem Blitzer du gewarnt wirst. Bei hohem Tempo etwas früher"),
         "fr" to listOf("Distance d'alerte radar", "À quelle distance d'un radar vous êtes averti. Un peu plus tôt à grande vitesse"),
         "es" to listOf("Distancia del aviso de radar", "A qué distancia de un radar se te avisa. Un poco antes a gran velocidad"),

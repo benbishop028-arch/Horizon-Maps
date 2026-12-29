@@ -5,7 +5,7 @@ internal object I18nDataAuto {
     private val keys = listOf("Update automatically", "Newer map data, speed limits, cameras and town names download by themselves when you're not driving. Off asks first")
 
     private val t: Map<String, List<String>> get() = mapOf(
-        "nl" to listOf("Automatisch bijwerken", "Nieuwere kaartgegevens, snelheidslimieten, flitspalen en plaatsnamen worden vanzelf gedownload als je niet rijdt. Uit vraagt het eerst"),
+        "nl" to listOf("Automatisch bijwerken", "Nieuwe kaartgegevens, snelheidslimieten, flitspalen en plaatsnamen worden automatisch gedownload als je niet rijdt. Staat deze optie uit, dan vraagt de app eerst om toestemming."),
         "de" to listOf("Automatisch aktualisieren", "Neuere Kartendaten, Tempolimits, Blitzer und Ortsnamen werden von selbst geladen, wenn du nicht fährst. Aus fragt vorher"),
         "fr" to listOf("Mettre à jour automatiquement", "Les nouvelles données de carte, limitations, radars et noms de lieux se téléchargent seuls quand vous ne roulez pas. Désactivé demande d'abord"),
         "es" to listOf("Actualizar automáticamente", "Los datos de mapa más nuevos, límites, radares y nombres de poblaciones se descargan solos cuando no conduces. Desactivado pregunta antes"),
