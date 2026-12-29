@@ -28,7 +28,7 @@ PARTNER_SEND = "off"
 TRIP_SITE = "https://trip.hrznmaps.com"
 # HERE live traffic for Plus (here.js). It also needs the secret HERE_KEY. Changing these in the Cloudflare dashboard works at once, but copy
 # the change here too, or the next deploy puts these values back.
-HERE_TRAFFIC = "off"
+HERE_TRAFFIC = "on"
 # The most map squares from HERE in a calendar month (UTC), everyone together. Then the traffic stops until the next month. (30,000 are free.)
 HERE_MONTH_CAP = "500000"
 # The most squares for one subscriber in a day (UTC). One look at the map is about 3 to 5.
