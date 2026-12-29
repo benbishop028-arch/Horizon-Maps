@@ -10658,7 +10658,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun drawnRoadNow(): String {
         val f = fix ?: return ""
-        val here = try { map.roadAt(mPos ?: f.pos, f.heading, 12.0, 35.0)?.name } catch (e: Throwable) { null }
+        // (in a tunnel the roads read off the map are the ones above it)
+        val here = if (deadReckoning) null else try { map.roadAt(mPos ?: f.pos, f.heading, 12.0, 35.0)?.name } catch (e: Throwable) { null }
         if (here == null) { drawnRoad = ""; drawnCand = ""; return "" }
         if (here == drawnRoad) drawnCand = ""
         else if (here == drawnCand || drawnRoad.isEmpty()) { drawnRoad = here; drawnCand = "" }

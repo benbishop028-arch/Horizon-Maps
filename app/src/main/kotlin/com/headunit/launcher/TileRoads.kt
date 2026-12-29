@@ -8,8 +8,8 @@ import java.util.LinkedHashMap
  * roads, that was a pause every second or two while the map moved.
  */
 internal object TileRoads {
-    /** [pts]: longitude, latitude pairs. */
-    class Line(val cls: String, val ramp: Boolean, val oneway: Int, val tunnel: Boolean, val pts: DoubleArray)
+    /** [pts]: longitude, latitude pairs. [name]: its name, or its number ("" when the map has neither), see [RoadLabel]. */
+    class Line(val cls: String, val ramp: Boolean, val oneway: Int, val tunnel: Boolean, val pts: DoubleArray, val name: String = "")
     class Area(val cls: String, val rings: List<DoubleArray>)
     class Part(val lines: List<Line>, val areas: List<Area>)
 
@@ -52,7 +52,7 @@ internal object TileRoads {
         val out = ArrayList<Part>(); var all = true
         for (x in Math.floor(fx - d).toInt()..Math.floor(fx + d).toInt()) for (y in Math.floor(fy - d).toInt()..Math.floor(fy + d).toInt()) {
             val k = "$x/$y"
-            val p = keptWide[k] ?: tiles.bytes(x, y)?.let { b -> read(b, x, y, tiles.Z).let { p -> Part(p.lines.filter { it.cls in BIG && !it.tunnel }, p.areas) }.also { keptWide[k] = it } }
+            val p = keptWide[k] ?: tiles.bytes(x, y)?.let { b -> read(b, x, y, tiles.Z, names = false).let { p -> Part(p.lines.filter { it.cls in BIG && !it.tunnel }, p.areas) }.also { keptWide[k] = it } }
             if (p == null) all = false else out += p
         }
         return out to all
@@ -139,9 +139,14 @@ internal object TileRoads {
         return Streets(named, roads)
     }
 
-    fun read(tile: ByteArray, tx: Int, ty: Int, z: Int): Part {
+    /** (the names' lines are about a metre off the roads' own at most) */
+    private const val NAME_REACH = 3.0
+
+    /** [names]: the roads' names too (not needed for the distant trees). */
+    fun read(tile: ByteArray, tx: Int, ty: Int, z: Int, names: Boolean = true): Part {
         val lines = ArrayList<Line>(); val areas = ArrayList<Area>()
-        BuildingMesh.features(tile, setOf("transportation", "landcover", "landuse")) { layer, extent, type, tag, geom ->
+        val raw = ArrayList<IntArray>(); val named = ArrayList<RoadLabel.Named>(); var unit = 1.0
+        BuildingMesh.features(tile, if (names) setOf("transportation", "landcover", "landuse", "transportation_name") else setOf("transportation", "landcover", "landuse")) { layer, extent, type, tag, geom ->
             val cls = tag("class") as? String ?: return@features
             fun geo(r: IntArray): DoubleArray {
                 val a = DoubleArray(r.size)
@@ -149,16 +154,22 @@ internal object TileRoads {
                 while (i + 1 < r.size) { a[i] = tileLon(tx + r[i] / extent.toDouble(), z); a[i + 1] = tileLat(ty + r[i + 1] / extent.toDouble(), z); i += 2 }
                 return a
             }
-            if (layer == "transportation") {
+            if (layer == "transportation_name") {
+                if (type != 2 || cls !in ROADS || cls == "rail") return@features
+                val label = RoadLabel.of(cls, (tag("name") as? String).orEmpty(), tag("ref")?.toString().orEmpty())
+                if (label.isNotEmpty()) for (l in BuildingMesh.lines(geom())) if (l.size >= 4) named += RoadLabel.Named(label, l)
+            } else if (layer == "transportation") {
                 if (type != 2 || cls !in ROADS) return@features
                 val ramp = (tag("ramp") as? Number)?.toInt() == 1; val one = (tag("oneway") as? Number)?.toInt() ?: 0
                 val tunnel = tag("brunnel") == "tunnel"
-                for (l in BuildingMesh.lines(geom())) if (l.size >= 4) lines += Line(cls, ramp, one, tunnel, geo(l))
+                for (l in BuildingMesh.lines(geom())) if (l.size >= 4) { lines += Line(cls, ramp, one, tunnel, geo(l)); raw += l }
+                unit = extent / (40075016.686 / (1 shl z) * Math.cos(Math.toRadians(tileLat(ty + 0.5, z))))
             } else if (type == 3 && (if (layer == "landcover") cls in WOODS else cls in PARKS)) {
                 // (closed, as the trees' own test of what is inside expects)
                 for (poly in BuildingMesh.polygons(geom())) areas += Area(cls, poly.map { r -> val g = geo(r); if (g[0] == g[g.size - 2] && g[1] == g[g.size - 1]) g else g + doubleArrayOf(g[0], g[1]) })
             }
         }
-        return Part(lines, areas)
+        if (named.isEmpty()) return Part(lines, areas)
+        return Part(lines.mapIndexed { i, l -> if (l.cls == "rail") l else Line(l.cls, l.ramp, l.oneway, l.tunnel, l.pts, RoadLabel.along(raw[i], named, NAME_REACH * unit)) }, areas)
     }
 }

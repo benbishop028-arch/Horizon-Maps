@@ -626,7 +626,7 @@ object MapLibreEngine {
                     if (!near || beside != (round == 0)) continue
                     // (named as the Mapbox map names its roads)
                     val cls = when (l.cls) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (l.ramp) l.cls + "_link" else l.cls; else -> l.cls }
-                    out += MapBinding.MirrorRoad(cls, l.oneway, a)
+                    out += MapBinding.MirrorRoad(cls, l.oneway, a, l.name)
                 }
                 roadsSentAt = doubleArrayOf(lat0, lon0)
                 nav.roadsFromMirror(out, LL(lat0, lon0), zoom)

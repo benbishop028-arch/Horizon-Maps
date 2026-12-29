@@ -408,8 +408,7 @@ object Overpass {
                 ?: zoneSpeed(t.optString("maxspeed").ifBlank { t.optString("zone:maxspeed").ifBlank { t.optString("source:maxspeed") } }, country)
             val ref = t.optString("ref").split(";").firstOrNull()?.trim().orEmpty()
             val nm = t.optString("name").trim()
-            val major = t.optString("highway") in setOf("motorway", "trunk", "primary", "motorway_link", "trunk_link")
-            val road = if (major && ref.isNotBlank()) ref else nm.ifBlank { ref }
+            val road = RoadLabel.of(t.optString("highway"), nm, ref)
             val names = (listOf(nm) + t.optString("ref").split(";").map { it.trim() }).filter { it.isNotBlank() }
             val sure = bDist <= 18.0 && bAligned
             // a stretch nobody has put a limit on (a bridge, a few metres by a junction) between two of the same road with the same

@@ -6811,8 +6811,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** A road line from Mapbox's road data: its points, its kind ("motorway", "primary", "street"...) and whether it's one-way. */
     class RoadPiece(val pts: List<Point>, val cls: String, val oneway: Boolean?, val name: String = "")
     @Volatile private var roadInfo: List<RoadPiece> = emptyList()
-    /** A road as the second map gives it: its kind, one-way along its line (1), against it (-1) or not (0), and its points (latitude, longitude). */
-    class MirrorRoad(val cls: String, val oneway: Int, val pts: DoubleArray)
+    /** A road as the second map gives it: its kind, one-way along its line (1), against it (-1) or not (0), its points (latitude, longitude) and its name or number. */
+    class MirrorRoad(val cls: String, val oneway: Int, val pts: DoubleArray, val name: String = "")
 
     /**
      * The road at [p] running about the way [heading] goes (within 15 m), from the roads last read off the map: its kind and whether
@@ -6871,7 +6871,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     while (i + 1 < g.size) { pts += Point.fromLngLat(g[i + 1], g[i]); i += 2 }
                     all += pts
                     // (a road that is one-way against its line is turned round, so a one-way road always runs the way it is driven)
-                    info += RoadPiece(if (r.oneway < 0) pts.asReversed() else pts, cls, r.oneway != 0)
+                    info += RoadPiece(if (r.oneway < 0) pts.asReversed() else pts, cls, r.oneway != 0, r.name)
                     if (cls in lampClasses) streets += pts
                     // each side street counted once in every square it passes through
                     if (cls == "street" || cls == "street_limited") {

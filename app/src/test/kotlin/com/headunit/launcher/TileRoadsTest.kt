@@ -56,4 +56,21 @@ class TileRoadsTest {
     @Test fun aHotSpellIsForgottenAfterTwoWeeks() {
         assertTrue(DeviceClass.stillHot(100, 110)); assertFalse(DeviceClass.stillHot(100, 115)); assertFalse(DeviceClass.stillHot(-1, 5))
     }
+
+    @Test fun roadsHaveTheirNames() {
+        val main = intArrayOf(9, z(0), z(0), 10, z(1000), z(0)); val side = intArrayOf(9, z(500), z(20), 10, z(0), z(900)); val far = intArrayOf(9, z(0), z(3000), 10, z(1000), z(0))
+        // (the names' lines are joined up differently: this one carries on past the end of the road's own)
+        val long = intArrayOf(9, z(0), z(1), 18, z(700), z(0), z(1500), z(0))
+        val tile = layer("transportation", listOf("class"), listOf("primary", "minor"), listOf(Triple(2, intArrayOf(0, 0), main), Triple(2, intArrayOf(0, 1), side), Triple(2, intArrayOf(0, 0), far))) +
+            layer("transportation_name", listOf("class", "name", "ref"), listOf("primary", "Heron Road", "16", "minor", "Side Street", "148"),
+                listOf(Triple(2, intArrayOf(0, 0, 1, 1, 2, 2), long), Triple(2, intArrayOf(0, 3, 1, 4), side), Triple(2, intArrayOf(0, 0, 2, 5), far)))
+        assertEquals(listOf("Heron Road", "Side Street", "148"), TileRoads.read(tile, 8192, 8192, 14).lines.map { it.name })
+        assertEquals(listOf("", "", ""), TileRoads.read(tile, 8192, 8192, 14, names = false).lines.map { it.name })
+    }
+
+    @Test fun namesBeforeNumbersExceptOnMotorways() {
+        assertEquals("Bank Street", RoadLabel.of("primary", "Bank Street", "31")); assertEquals("Airport Parkway", RoadLabel.of("trunk", "Airport Parkway", "79"))
+        assertEquals("A33", RoadLabel.of("primary", "", "A33;A35")); assertEquals("417", RoadLabel.of("motorway", "Queensway", "417"))
+        assertEquals("Queensway", RoadLabel.of("motorway", "Queensway", "")); assertEquals("", RoadLabel.of("minor", "", ""))
+    }
 }
