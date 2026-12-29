@@ -333,8 +333,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     }
     val typingLocked by remember { derivedStateOf { (engine.fix?.speed ?: 0.0) > 3.0 && engine.prefs.b(PreferenceKeys.DRIVELOCK, false) } }
     val focus = remember { SearchGate() }
-    // the search field has the keyboard: if it loses it just as results arrive while you're still typing, it's given back (#442)
     var searchFocused by remember { mutableStateOf(false) }
+    // (a touch on the bar that didn't lead into it, a swipe say, isn't asking for it: left standing, Android's own focus brought the
+    // keyboard up over Home and Work later on, #800)
+    LaunchedEffect(focus.asked, searchFocused) { if (focus.asked && !searchFocused) { kotlinx.coroutines.delay(1500); focus.asked = false } }
+    // the search field has the keyboard: if it loses it just as results arrive while you're still typing, it's given back (#442)
     var focusLostAt by remember { mutableStateOf(0L) }
     // (you closed the search yourself: results still on their way don't bring the keyboard back)
     var searchLeft by remember { mutableStateOf(false) }

@@ -374,8 +374,10 @@ internal fun SButton(text: String, primary: Boolean = false, danger: Boolean = f
 
 /** A text box for a key, number or address. */
 @Composable
-internal fun SField(value: String, onChange: (String) -> Unit, placeholder: String = "", password: Boolean = false, number: Boolean = false, width: Dp = 360.dp, fill: Boolean = false) {
+internal fun SField(value: String, onChange: (String) -> Unit, placeholder: String = "", password: Boolean = false, number: Boolean = false, width: Dp = 360.dp, fill: Boolean = false, onlyTapped: Boolean = false) {
     val c = LocalVw.current
+    // ([onlyTapped]: the keyboard waits for a tap, on pages with places to pick from under the box: Android gives the first box the focus by itself, #802)
+    val gate = remember { SearchGate() }
     TextField(
         value = value, onValueChange = onChange, singleLine = true,
         placeholder = { Text(placeholder, color = c.sub) },
@@ -388,7 +390,7 @@ internal fun SField(value: String, onChange: (String) -> Unit, placeholder: Stri
             focusedTextColor = c.text, unfocusedTextColor = c.text, cursorColor = c.accent,
         ),
         // [fill]: as wide as there is room for, up to [width] (so it fits a portrait screen too)
-        modifier = if (fill) Modifier.widthIn(max = width).fillMaxWidth() else Modifier.width(width),
+        modifier = (if (fill) Modifier.widthIn(max = width).fillMaxWidth() else Modifier.width(width)).then(if (onlyTapped) Modifier.opensSearch(gate).onlyWhenAsked(gate) else Modifier),
     )
 }
 

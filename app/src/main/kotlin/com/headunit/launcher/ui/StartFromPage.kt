@@ -57,7 +57,7 @@ internal fun StartFromContent(engine: NavEngine, to: Boolean = false, onClose: (
             RoundBtn(Icons.Rounded.Close, onClose, size = 44.dp)
         }
         Spacer(Modifier.height(10.dp))
-        SField(q, { q = it }, placeholder = L.t("Type an address or place"), width = 524.dp, fill = true)
+        SField(q, { q = it }, placeholder = L.t("Type an address or place"), width = 524.dp, fill = true, onlyTapped = true)
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f, fill = !wide)) {
             val res = found
