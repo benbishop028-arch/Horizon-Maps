@@ -39,6 +39,20 @@ class HereTrafficTest {
         assertTrue(HereTraffic.decode(ByteArray(0), 1, 1, 0).isEmpty())
     }
 
+    @Test fun `the speed is read where there is one`() {
+        fun road(vararg tags: Long) = Out().sub(2, Out().also { o -> tags.forEach { o.v(it) } }.bytes).num(3, 2).sub(4, line(0, 0, 9, 9)).bytes
+        val l = Out().sub(1, "traffic_flow".toByteArray()).num(15, 2)
+        for (t in listOf(longArrayOf(0, 0, 1, 2), longArrayOf(0, 1, 1, 3), longArrayOf(0, 0), longArrayOf(0, 0, 1, 4))) l.sub(2, road(*t))
+        l.sub(3, "kind".toByteArray()).sub(3, "speed".toByteArray())
+        // slow, free, 17 (a whole number), 48.5 (a double), 9999 (nonsense)
+        l.sub(4, Out().sub(1, "slow".toByteArray()).bytes).sub(4, Out().sub(1, "free".toByteArray()).bytes).sub(4, Out().num(5, 17).bytes)
+        val d = java.nio.ByteBuffer.allocate(9).order(java.nio.ByteOrder.LITTLE_ENDIAN).put(25.toByte()).putDouble(48.5).array()
+        l.sub(4, d).sub(4, Out().num(5, 9999).bytes).num(5, 4096)
+        val got = HereTraffic.decode(Out().sub(3, l.bytes).bytes, 11, 1015, 685)
+        assertEquals(listOf(17.0, 48.5, -1.0, -1.0), got.map { it.kmh })
+        assertEquals("2 of 4 roads (slow 1 of 3)", HereTraffic.speeds(got))
+    }
+
     @Test fun `a road drawn once for each way is known as that`() {
         val got = HereTraffic.decode(square("slow" to intArrayOf(0, 0, 50, 0, 100, 0), "free" to intArrayOf(100, 0, 50, 0, 0, 0), "free" to intArrayOf(0, 500, 90, 500)), 11, 1015, 685)
         assertEquals(listOf(true, true, false), got.map { it.both })

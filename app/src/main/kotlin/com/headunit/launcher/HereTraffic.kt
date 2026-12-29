@@ -56,8 +56,8 @@ internal object HereTraffic {
     private const val MOST_LINES = 6000
     private const val MOST_BYTES = 3 * 1024 * 1024
 
-    /** One road one way: [pts] is lat, lon, lat, lon... [level] is how it moves (1 freely, 0 not at all). [both]: the other way is there too, so it is drawn at the side. */
-    class Line(val pts: DoubleArray, val level: Double, val closed: Boolean, val left: Boolean, val both: Boolean, val minZoom: Double)
+    /** One road one way: [pts] is lat, lon, lat, lon... [level] is how it moves (1 freely, 0 not at all). [both]: the other way is there too, so it is drawn at the side. [kmh]: the speed on it, -1 when HERE gives only how it moves. */
+    class Line(val pts: DoubleArray, val level: Double, val closed: Boolean, val left: Boolean, val both: Boolean, val minZoom: Double, val kmh: Double = -1.0)
     class Square(val lines: List<Line>, val at: Long)
 
     private val held = LinkedHashMap<Long, Square>()
@@ -213,19 +213,20 @@ internal object HereTraffic {
             10 -> name = p.text(); 18 -> features += p.sub(); 26 -> keys += p.text(); 34 -> values += value(p.sub()); 40 -> extent = p.varint().toDouble().coerceAtLeast(1.0); else -> p.skip()
         }
         if (name != "traffic_flow") return
-        class Raw(val pts: IntArray, val level: Double, val closed: Boolean, val left: Boolean, val minZoom: Double)
+        class Raw(val pts: IntArray, val level: Double, val closed: Boolean, val left: Boolean, val minZoom: Double, val kmh: Double)
         val raw = ArrayList<Raw>()
         for (f in features) {
             var tags: Pb? = null; var shape: Pb? = null; var type = 0
             while (f.next()) when (f.tag) { 18 -> tags = f.sub(); 24 -> type = f.varint().toInt(); 34 -> shape = f.sub(); else -> f.skip() }
             if (type != 2 || shape == null || tags == null) continue
-            var kind = ""; var left = false; var min = 0.0
+            var kind = ""; var left = false; var min = 0.0; var kmh = -1.0
             while (tags.i < tags.end) {
                 val k = keys.getOrNull(tags.varint().toInt()); val v = values.getOrNull(tags.varint().toInt())
-                when (k) { "kind" -> kind = v as? String ?: ""; "drives_on_left" -> left = v == true || v == "true"; "min_zoom" -> min = (v as? Number)?.toDouble() ?: 0.0 }
+                when (k) { "kind" -> kind = v as? String ?: ""; "drives_on_left" -> left = v == true || v == "true"; "min_zoom" -> min = (v as? Number)?.toDouble() ?: 0.0
+                    "speed" -> kmh = ((v as? Number)?.toDouble() ?: (v as? String)?.toDoubleOrNull())?.takeIf { it in 0.0..300.0 } ?: -1.0 }
             }
             val level = level(kind) ?: continue
-            for (l in shape(shape)) raw += Raw(l, level, kind == "none", left, min)
+            for (l in shape(shape)) raw += Raw(l, level, kind == "none", left, min, kmh)
         }
         // (a road whose other direction has a line on the same spot: both are then drawn a little to their own side)
         val steps = LongArray(raw.sumOf { it.pts.size / 2 - 1 }); var n = 0
@@ -236,7 +237,7 @@ internal object HereTraffic {
             var back = 0; for (i in 2 until r.pts.size step 2) if (java.util.Arrays.binarySearch(steps, step(r.pts, i, i - 2)) >= 0) back++
             val pts = DoubleArray(r.pts.size)
             for (i in pts.indices step 2) { pts[i] = Math.toDegrees(atan(sinh(PI * (1 - 2 * (y + r.pts[i + 1] / extent) / size)))); pts[i + 1] = (x + r.pts[i] / extent) / size * 360 - 180 }
-            out += Line(pts, r.level, r.closed, r.left, back * 2 >= r.pts.size / 2 - 1, r.minZoom)
+            out += Line(pts, r.level, r.closed, r.left, back * 2 >= r.pts.size / 2 - 1, r.minZoom, r.kmh)
         }
     }
     private fun step(p: IntArray, a: Int, b: Int): Long = ((p[a].toLong() and 0xFFFF) shl 48) or ((p[a + 1].toLong() and 0xFFFF) shl 32) or ((p[b].toLong() and 0xFFFF) shl 16) or (p[b + 1].toLong() and 0xFFFF)
@@ -302,9 +303,16 @@ internal object HereTraffic {
         val by = s.lines.filter { l -> (l.pts.indices step 2).any { cell(l.pts[it], l.pts[it + 1]) in cells } }
         if (by.isEmpty()) return out
         val r = HorizonTraffic.Roads("", Array(by.size) { by[it].pts }, "", false)
-        for (i in 0 until minOf(n, pts.size - 1)) { val p = r.at(pts[i], pts[i + 1]); if (p >= 0) out[i] = by[p].level.let { if (it < 0.4) 2 else if (it < 0.75) 1 else 0 } }
+        var all = 0.0; var on = 0.0; var fast = 0.0
+        for (i in 0 until minOf(n, pts.size - 1)) { val p = r.at(pts[i], pts[i + 1]); val d = Geo.dist(pts[i], pts[i + 1]); all += d; if (p >= 0) { on += d; if (by[p].kmh >= 0) fast += d }; if (p >= 0) out[i] = by[p].level.let { if (it < 0.4) 2 else if (it < 0.75) 1 else 0 } }
+        if (all > 0) onRoute = ", on the route: ${Math.round(on / all * 100)}% has traffic, ${Math.round(fast / all * 100)}% a speed"
         return out
     }
+    @Volatile private var onRoute = ""
+
+    /** How many of [lines] come with a speed, the slow ones apart: "812 of 900 roads (slow 40 of 41)". */
+    fun speeds(lines: List<Line>): String { val slow = lines.filter { it.level < 0.75 && !it.closed }
+        return "${lines.count { it.kmh >= 0 }} of ${lines.size} roads (slow ${slow.count { it.kmh >= 0 }} of ${slow.size})" }
 
     /** The line under Settings' Live traffic switch. */
     fun status(prefs: Prefs): String {
@@ -318,6 +326,7 @@ internal object HereTraffic {
             else -> L.t("Getting the traffic…")
         }
     }
-    /** For the problem report: nothing of what HERE sent, and no places. */
-    fun report() = "HERE traffic: ${if (HereDevice.allowed) "allowed" else "not on this device"} (${HereDevice.why}) · $asked squares asked for since the app started, ${held.size} held" + if (problem.isNotEmpty()) " · $problem" else ""
+    /** For the problem report: only counts, nothing of what HERE sent, and no places. */
+    fun report() = "HERE traffic: ${if (HereDevice.allowed) "allowed" else "not on this device"} (${HereDevice.why}) · $asked squares asked for since the app started, ${held.size} held" +
+        shot.squares.let { q -> if (q.isEmpty()) "" else " · with a speed: near " + speeds(q.filter { zoomOf(it.first) == NEAR }.flatMap { it.second.lines }) + ", further " + speeds(q.filter { zoomOf(it.first) != NEAR }.flatMap { it.second.lines }) + onRoute } + if (problem.isNotEmpty()) " · $problem" else ""
 }
