@@ -313,6 +313,30 @@ class MainActivity : ComponentActivity() {
         try { finishAndRemoveTask() } catch (e: Exception) { }
     }
 
+    /** The file a "Open with" or "Share" handed over (a GPX track from a browser, WhatsApp or a file manager), or null. */
+    private fun gpxFileOf(i: android.content.Intent): android.net.Uri? {
+        val u = when (i.action) {
+            android.content.Intent.ACTION_VIEW -> i.data
+            android.content.Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(i, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            else -> null
+        } ?: return null
+        return u.takeIf { it.scheme == "content" || it.scheme == "file" }
+    }
+
+    /** Adds the track to your routes and shows it on the map, as if it had been imported in Settings (#824, #841). */
+    private fun openGpx(uri: android.net.Uri) {
+        val app = applicationContext
+        lifecycleScope.launch {
+            val why = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try { GpxStore.tracksNow(app); GpxStore.import(app, uri) } catch (e: Throwable) { "That isn't a GPX file" }
+            }
+            if (why != null) { engine.toast(L.t(why), 3500); return@launch }
+            engine.toast(L.t("Track imported"), 3500)
+            // (not over a route you're already driving)
+            if (!engine.driving()) GpxStore.tracks.firstOrNull()?.let { engine.externalTick++; engine.showTrack(it.id) }
+        }
+    }
+
     /** A destination shared from another app (a Google Maps link, a geo: link or an address). */
     private fun handleShared(i: android.content.Intent?) {
         // the Close button on the notification (desko1973, #439): as Close Horizon Nav in the app's menu
@@ -329,6 +353,8 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        val file = i?.let { gpxFileOf(it) }
+        if (file != null) { openGpx(file); return }
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true
