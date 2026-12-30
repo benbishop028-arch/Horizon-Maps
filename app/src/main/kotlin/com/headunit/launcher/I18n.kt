@@ -878,6 +878,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nReportTap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTrip.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusHeadUnit.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nPhoneBatteryPlace.rows(code))
         for (code in m.keys) addOwn(m, code, I18nChimeTurns.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusSplit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSeason.rows(code))

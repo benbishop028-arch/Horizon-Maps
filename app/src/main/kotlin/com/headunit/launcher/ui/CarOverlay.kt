@@ -606,6 +606,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         var sideW by remember { mutableStateOf(0) }
         var farSpeedH by remember { mutableStateOf(0) }
         var turnH by remember { mutableStateOf(0) }
+        var speedHPx by remember { mutableStateOf(0) }
         var turnW by remember { mutableStateOf(0) }
         // the turn card and what's under it, without the lane picture, and the cards along the bottom on the same side: the lane
         // picture gets the room left between them
@@ -1149,6 +1150,16 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 val speedMod = if (speedCorner) Modifier.align(al(Alignment.TopEnd)).pads(end = if (mir) maxOf(insL, cornerGap) else if (splitView) insR + 6.dp else cornerGap, top = maxOf(if (splitView) insT + 6.dp else cornerGap, sideEnd), start = 34.dp, bottom = bottom)
                     else if (speedTopRight) Modifier.align(al(Alignment.TopEnd)).pads(end = speedEnd, top = if (mir) maxOf(insT + edge, sideEnd) else top + 72.dp, start = 34.dp, bottom = bottom)
                     else Modifier.align(al(Alignment.BottomEnd)).pads(end = speedEnd, bottom = speedBottom, start = 34.dp, top = 20.dp)
+                // the phone's battery away from the speed, in the corner chosen (#856)
+                val battAt = engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed")
+                if (battAt != "speed" && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
+                    val speedTall = with(dens) { speedHPx.toDp() }
+                    Box(when (battAt) {
+                        "tl" -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).padding(start = insL + edge, top = insT + edge + with(dens) { (if (turnH > 0 && engine.turn != null) turnH else topBlockH).toDp() } + 10.dp)
+                        "br" -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.BottomRight).padding(end = insR + 8.dp, bottom = speedBottom + speedTall + 8.dp)
+                        else -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight).padding(end = insR + 8.dp, top = insT + 72.dp)
+                    }) { PhoneBattery(engine) }
+                }
                 // Card positions (Settings > Android Auto): the trip card in the middle or on the right, along the bottom
                 if (tripDocked) Box(
                     Modifier.align(Alignment.BottomStart).padding(start = insL, end = insR, bottom = dockBottom).fillMaxWidth(),
@@ -1165,7 +1176,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         .onGloballyPositioned { engine.bottomCover = ((vT + vH - it.boundsInRoot().top) / vH).coerceIn(0f, 0.6f).toDouble(); cover(5, it.boundsInRoot()) }
                 ) { CoverGone(engine, 5); CompositionLocalProvider(LocalDensity provides Density(dens.density * tripScale, dens.fontScale)) { TripCard(engine, actions, alertAlone = alertAlone, fill = false, oneLine = small, buttonsShown = !tile, bar = !slim) } }
                 // (in the top corner it makes way for Android Auto's buttons, and for the routes box, which opens there)
-                if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && !mir && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onGloballyPositioned { cover(4, it.boundsInRoot()) }.onSizeChanged { val up = speedTopRight || speedCorner; speedW = if (up) 0 else it.width; farSpeedH = if (up) 0 else it.height }) {
+                if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && !mir && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onSizeChanged { speedHPx = it.height }.onGloballyPositioned { cover(4, it.boundsInRoot()) }.onSizeChanged { val up = speedTopRight || speedCorner; speedW = if (up) 0 else it.width; farSpeedH = if (up) 0 else it.height }) {
                     CoverGone(engine, 4)
                     val availableFit = minOf(1f, (maxWidth.value / 220f).coerceAtLeast(0.25f), (maxHeight.value / 150f).coerceAtLeast(0.25f))
                     val fittedScale = requestedSpeedScale * availableFit * (if (tile) 0.7f else if (short) 0.85f else 1f)

@@ -438,6 +438,9 @@ internal object PreferenceKeys {
     const val ROADS_MOBILE = "roadsmobile"
     /** The phone's battery level beside the speedometer on the car screen (off unless chosen; joel941703-hash #430). */
     const val CAR_PHONE_BATTERY = "carphonebattery"
+    /** Where the phone's battery shows on the car screen ("speed", "tr", "br", "tl") and its size in per cent (#856). */
+    const val CAR_BATTERY_AT = "carbatteryat"
+    const val CAR_BATTERY_SIZE = "carbatterysize"
     /** Moonlight at night: a low blue light with long shadows in place of Mapbox's flat night light. */
     const val MOONLIT = "moonlit"
     /** Night looks like dusk: the map keeps the evening light at night instead of going fully dark (off to start with). */

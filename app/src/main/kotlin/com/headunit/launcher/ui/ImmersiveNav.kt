@@ -1956,13 +1956,13 @@ internal fun ImmSpeed(engine: NavEngine) {
     }
     // the phone's battery level with the speedometer on the car screen (Settings › Android Auto › Phone battery), the same way
     // (joel941703-hash #430)
-    if (shownCar(engine) && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
+    if (shownCar(engine) && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false) && engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed") == "speed") {
         val atTop = LocalSpeedAtTop.current
         val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !LocalVw.current.dock
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
-            if (!atTop) PhoneBattery()
+            if (!atTop) PhoneBattery(engine)
             ImmSpeedOnly(engine)
-            if (atTop) PhoneBattery()
+            if (atTop) PhoneBattery(engine)
         }
         return
     }
@@ -1971,7 +1971,7 @@ internal fun ImmSpeed(engine: NavEngine) {
 
 /** The phone's battery level in a small pill, with a bolt while it's charging. Read once a minute (a sticky system broadcast, no receiver kept). */
 @Composable
-private fun PhoneBattery() {
+internal fun PhoneBattery(engine: NavEngine) {
     val c = LocalVw.current
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var level by remember { mutableStateOf(-1) }
@@ -1993,9 +1993,14 @@ private fun PhoneBattery() {
     if (level < 0) return
     // a bigger number, and a colour that says something: green charging, amber under 30%, red under 15% (joel941703-hash, #451)
     val col = if (charging) Good else if (level <= 15) Bad else if (level <= 30) Warn else c.text
-    Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
-        Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+    // (its own size, Settings > Android Auto, #856)
+    val base = LocalDensity.current
+    val size = engine.prefs.i(PreferenceKeys.CAR_BATTERY_SIZE, 100).coerceIn(60, 200) / 100f
+    CompositionLocalProvider(LocalDensity provides Density(base.density * size, base.fontScale)) {
+        Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
+            Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        }
     }
 }
 

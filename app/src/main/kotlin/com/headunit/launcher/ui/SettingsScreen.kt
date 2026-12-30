@@ -1780,6 +1780,12 @@ private fun AndroidAutoSection(prefs: Prefs) {
         }
         SGroup(L.t("Phone battery")) {
             SToggle(prefs, L.t("Phone battery on the car screen"), PreferenceKeys.CAR_PHONE_BATTERY, false, L.t("The phone's battery level beside the speedometer"))
+            if (prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
+                SChoice(L.t("Phone battery position"), listOf("speed" to L.t("By the speed"), "tr" to L.t("Top right"), "br" to L.t("Bottom right"), "tl" to L.t("Top left")),
+                    prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed"), def = "speed") { prefs.put(PreferenceKeys.CAR_BATTERY_AT, it) }
+                SChoice(L.t("Phone battery size"), listOf("80" to L.t("Small"), "100" to L.t("Normal"), "140" to L.t("Large")),
+                    prefs.i(PreferenceKeys.CAR_BATTERY_SIZE, 100).toString(), def = "100") { prefs.put(PreferenceKeys.CAR_BATTERY_SIZE, it.toInt()) }
+            }
         }
         SGroup(L.t("Voice search on the car screen"), footer = L.t("With the microphone allowed, the microphone button on the car screen listens straight away. Without it, the button opens Android Auto's search screen, which has a microphone of its own.")) {
             SItem(L.t("Microphone"), if (micOk) L.t("Allowed") else L.t("Not allowed")) {

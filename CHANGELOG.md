@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 
+- Phone battery on Android Auto: choose which corner it sits in and how big it is, in Settings › Android Auto (#856)
 - Chimes for turns: a new sound choice that plays a short chime before each turn instead of speaking it, while warnings are still spoken (thanks to bitDealer, #839)
 - Time to the next turn: when it's more than 5 minutes away, the turn card shows how long that is and the time you'll get there (#820)
 
