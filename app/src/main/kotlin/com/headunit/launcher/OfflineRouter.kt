@@ -1151,7 +1151,7 @@ object OfflineRouter {
     /** Another way that takes [other] seconds is worth offering next to one of [best]: not one that's far longer. */
     internal fun worthOffering(best: Double, other: Double): Boolean = other > 0.0 && other <= best * 1.4 + 180.0
 
-    /** The best route first, then with [others] up to two other ways (trips without stops, not too long: a slow head unit plans those too). */
+    /** The best route first, then with [others] up to two other ways (trips without stops, up to [othersUpTo]). */
     private fun routesIn(pd: File, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
         if (!installedIn(pd) && !File(pd, "valhalla.json").exists()) throw IllegalStateException(L.t("No offline pack installed"))
         val locs = org.json.JSONArray()
@@ -1228,7 +1228,7 @@ object OfflineRouter {
             throw IllegalStateException(L.t("No offline route found. Check both places are inside your downloaded maps"))
         }
         val best = routeOf(o.getJSONObject("trip"))
-        if (!others || via.isNotEmpty() || best.len > OTHERS_MAX_M) return listOf(best)
+        if (!others || via.isNotEmpty() || best.len > othersUpTo(DeviceClass.strong())) return listOf(best)
         // (asked for on its own, once the best route is there: nothing that goes wrong here can cost you that one)
         val more = try {
             val a = ask(JSONObject((if (kept != null) strict else req).toString()).put("alternates", 2))?.optJSONArray("alternates")
@@ -1237,7 +1237,8 @@ object OfflineRouter {
         return listOf(best) + more.filter { worthOffering(best.time, it.time) }
     }
 
-    private const val OTHERS_MAX_M = 150_000.0
+    /** The longest trip that other ways are looked for on, in metres. They take about as long again as the route itself, so less on a weaker device. */
+    internal fun othersUpTo(strong: Boolean) = if (strong) 1_500_000.0 else 400_000.0
 
     /** One of the engine's routes as the app's own. */
     private fun routeOf(trip: JSONObject): Route {

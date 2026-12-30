@@ -17,6 +17,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)
 - Google Play version: routes, search and maps no longer use TomTom, so there is no API key to add. The GitHub version keeps it
+- Long trips: routes planned on your device now come with other ways to choose from on trips over 150 km (93 miles) too
 - Search with a house number and a UK postcode, such as "12 SO17 1BJ": it finds the house where the maps have it, or the middle of the postcode
 
 ### Fixed
