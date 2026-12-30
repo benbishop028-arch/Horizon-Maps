@@ -1,4 +1,4 @@
-# Horizon Maps Plus: the plan without TomTom
+# Horizon Plus: the plan without TomTom
 
 Agreed with the owner on 23 December 2026: build ideas 1, 3, 4, 7 and 8 below. **Rule: nothing that's free today moves behind Plus.**
 TomTom is being removed from the Google Play version. The GitHub version has no Plus, and keeps its box for your own API key.

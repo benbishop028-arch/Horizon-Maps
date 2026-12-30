@@ -1656,12 +1656,12 @@ object I18nMl {
         "from {0} a month" to "മാസത്തിന് {0} മുതൽ",
         "3D map and satellite, live traffic, smarter routes and full search." to "3D മാപ്പും സാറ്റലൈറ്റും, തത്സമയ ട്രാഫിക്, മികച്ച റൂട്ടുകൾ, പൂർണ്ണ തിരയൽ.",
         "OpenStreetMap map, search and routes (from a downloaded country pack). No traffic. Upgrade any time." to "OpenStreetMap മാപ്പ്, തിരയൽ, റൂട്ടുകൾ (ഡൗൺലോഡ് ചെയ്ത രാജ്യ പായ്ക്കിൽ നിന്ന്). ട്രാഫിക് ഇല്ല. എപ്പോൾ വേണമെങ്കിലും അപ്ഗ്രേഡ് ചെയ്യാം.",
-        "Horizon Maps Plus is on" to "Horizon Maps Plus ഓണാണ്",
-        "Get Horizon Maps Plus" to "Horizon Maps Plus നേടുക",
+        "Horizon Plus is on" to "Horizon Plus ഓണാണ്",
+        "Get Horizon Plus" to "Horizon Plus നേടുക",
         "Thanks for subscribing · tap to manage" to "സബ്സ്ക്രൈബ് ചെയ്തതിന് നന്ദി · നിയന്ത്രിക്കാൻ ടാപ്പ് ചെയ്യുക",
         "3D map, satellite, live traffic and smarter routes" to "3D മാപ്പ്, സാറ്റലൈറ്റ്, തത്സമയ ട്രാഫിക്, മികച്ച റൂട്ടുകൾ",
         "How you'd like to navigate" to "നിങ്ങൾ എങ്ങനെ നാവിഗേറ്റ് ചെയ്യാൻ ആഗ്രഹിക്കുന്നു",
-        "Horizon Maps Plus or the free version" to "Horizon Maps Plus അല്ലെങ്കിൽ സൗജന്യ പതിപ്പ്",
+        "Horizon Plus or the free version" to "Horizon Plus അല്ലെങ്കിൽ സൗജന്യ പതിപ്പ്",
         "Plus is on: everything's ready, with no keys to set up." to "Plus ഓണാണ്: എല്ലാം തയ്യാറാണ്, കീകളൊന്നും സജ്ജമാക്കേണ്ടതില്ല.",
         "With the free version, download your country in the Offline pack step: it's what plans your routes." to "സൗജന്യ പതിപ്പിൽ, ഓഫ്‌ലൈൻ പായ്ക്ക് ഘട്ടത്തിൽ നിങ്ങളുടെ രാജ്യം ഡൗൺലോഡ് ചെയ്യുക: അതാണ് നിങ്ങളുടെ റൂട്ടുകൾ ആസൂത്രണം ചെയ്യുന്നത്.",
         "Plus is on: the map, search, routes and traffic use Horizon Maps' own accounts, so there are no keys to add." to "Plus ഓണാണ്: മാപ്പും തിരയലും റൂട്ടുകളും ട്രാഫിക്കും Horizon Maps-ന്റെ സ്വന്തം അക്കൗണ്ടുകൾ ഉപയോഗിക്കുന്നു, അതിനാൽ കീകൾ ചേർക്കേണ്ടതില്ല.",
@@ -1683,7 +1683,7 @@ object I18nMl {
         "Saved places icons" to "സേവ് ചെയ്ത സ്ഥലങ്ങളുടെ ഐക്കണുകൾ",
         "Upcoming speed limits" to "വരാനിരിക്കുന്ന വേഗപരിധികൾ",
         "The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away" to "റൂട്ടിലെ അടുത്ത പരിധി, മാറുന്നിടത്ത് മാപ്പിലെ ബോർഡായും നിങ്ങളുടെ ബോർഡിനടുത്ത് ദൂരത്തോടെ ചെറുതായും, ഏകദേശം 800 മീ മുമ്പേ",
-        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Maps Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "സൗജന്യ പതിപ്പ് OpenStreetMap ഉപയോഗിക്കുന്നു, നിങ്ങൾ ഡൗൺലോഡ് ചെയ്ത രാജ്യ പായ്ക്കിൽ നിന്നുള്ള റൂട്ടുകളോടെ. Horizon Maps Plus വിശദമായ 3D കെട്ടിടങ്ങളും അടയാള സ്ഥലങ്ങളും സാറ്റലൈറ്റും തത്സമയ ട്രാഫിക്കും ചേർക്കുന്നു, കീകളൊന്നും സജ്ജമാക്കാതെ.",
+        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "സൗജന്യ പതിപ്പ് OpenStreetMap ഉപയോഗിക്കുന്നു, നിങ്ങൾ ഡൗൺലോഡ് ചെയ്ത രാജ്യ പായ്ക്കിൽ നിന്നുള്ള റൂട്ടുകളോടെ. Horizon Plus വിശദമായ 3D കെട്ടിടങ്ങളും അടയാള സ്ഥലങ്ങളും സാറ്റലൈറ്റും തത്സമയ ട്രാഫിക്കും ചേർക്കുന്നു, കീകളൊന്നും സജ്ജമാക്കാതെ.",
         "In rain or snow" to "മഴയിലോ മഞ്ഞിലോ",
         "A greyer, softer daylight when it's raining or snowing where you are" to "നിങ്ങൾ ഉള്ളിടത്ത് മഴയോ മഞ്ഞോ പെയ്യുമ്പോൾ കൂടുതൽ ചാരനിറമുള്ള, മൃദുവായ പകൽവെളിച്ചം",
         "A pale wash over the map and a thick haze in fog or mist. Off shows those as a plain overcast day" to "മൂടൽമഞ്ഞിൽ മാപ്പിന് മുകളിൽ മങ്ങിയ ആവരണവും കട്ടിയുള്ള മൂടലും. ഓഫ് ആണെങ്കിൽ സാധാരണ മേഘാവൃത ദിവസമായി കാണിക്കും",
@@ -1749,7 +1749,7 @@ object I18nMl {
         "Share" to "പങ്കിടുക",
         "Start here" to "ഇവിടെ നിന്ന് ആരംഭിക്കുക",
         "Go · {0}" to "പോകുക · {0}",
-        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus" to "ആദ്യം ക്രമീകരണങ്ങൾ › ഓഫ്‌ലൈൻ മാപ്പുകൾ എന്നതിൽ നിങ്ങളുടെ രാജ്യം ഡൗൺലോഡ് ചെയ്യുക (സൗജന്യ പതിപ്പ് അതിൽ നിന്നാണ് റൂട്ടുകൾ ആസൂത്രണം ചെയ്യുന്നത്), അല്ലെങ്കിൽ Horizon Maps Plus നേടുക",
+        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Plus" to "ആദ്യം ക്രമീകരണങ്ങൾ › ഓഫ്‌ലൈൻ മാപ്പുകൾ എന്നതിൽ നിങ്ങളുടെ രാജ്യം ഡൗൺലോഡ് ചെയ്യുക (സൗജന്യ പതിപ്പ് അതിൽ നിന്നാണ് റൂട്ടുകൾ ആസൂത്രണം ചെയ്യുന്നത്), അല്ലെങ്കിൽ Horizon Plus നേടുക",
     )
 
 }

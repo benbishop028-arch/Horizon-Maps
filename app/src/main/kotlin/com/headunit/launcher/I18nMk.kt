@@ -1651,12 +1651,12 @@ object I18nMk {
         "from {0} a month" to "од {0} месечно",
         "3D map and satellite, live traffic, smarter routes and full search." to "3D мапа и сателит, сообраќај во живо, попаметни рути и целосно пребарување.",
         "OpenStreetMap map, search and routes (from a downloaded country pack). No traffic. Upgrade any time." to "Мапа, пребарување и рути од OpenStreetMap (од преземен пакет за земјата). Без сообраќај. Надградете кога сакате.",
-        "Horizon Maps Plus is on" to "Horizon Maps Plus е вклучен",
-        "Get Horizon Maps Plus" to "Земи Horizon Maps Plus",
+        "Horizon Plus is on" to "Horizon Plus е вклучен",
+        "Get Horizon Plus" to "Земи Horizon Plus",
         "Thanks for subscribing · tap to manage" to "Благодариме за претплатата · допрете за управување",
         "3D map, satellite, live traffic and smarter routes" to "3D мапа, сателит, сообраќај во живо и попаметни рути",
         "How you'd like to navigate" to "Како би сакале да навигирате",
-        "Horizon Maps Plus or the free version" to "Horizon Maps Plus или бесплатната верзија",
+        "Horizon Plus or the free version" to "Horizon Plus или бесплатната верзија",
         "Plus is on: everything's ready, with no keys to set up." to "Plus е вклучен: сè е подготвено, без клучеви за поставување.",
         "With the free version, download your country in the Offline pack step: it's what plans your routes." to "Со бесплатната верзија, преземете ја вашата земја во чекорот Офлајн пакет: тој ги планира вашите рути.",
         "Plus is on: the map, search, routes and traffic use Horizon Maps' own accounts, so there are no keys to add." to "Plus е вклучен: мапата, пребарувањето, рутите и сообраќајот ги користат сметките на Horizon Maps, па нема клучеви за додавање.",
@@ -1678,7 +1678,7 @@ object I18nMk {
         "Saved places icons" to "Икони на зачуваните места",
         "Upcoming speed limits" to "Претстојни ограничувања на брзината",
         "The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away" to "Следното ограничување на вашата рута, како знак на мапата каде што се менува и мал до вашиот знак за ограничување со растојанието, од околу половина милја",
-        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Maps Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "Бесплатната верзија користи OpenStreetMap, со рути од вашиот преземен пакет за земјата. Horizon Maps Plus додава детални 3D згради и знаменитости, сателит и сообраќај во живо, без клучеви за поставување.",
+        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "Бесплатната верзија користи OpenStreetMap, со рути од вашиот преземен пакет за земјата. Horizon Plus додава детални 3D згради и знаменитости, сателит и сообраќај во живо, без клучеви за поставување.",
         "In rain or snow" to "При дожд или снег",
         "A greyer, softer daylight when it's raining or snowing where you are" to "Посива, помека дневна светлина кога врне дожд или снег каде што сте",
         "A pale wash over the map and a thick haze in fog or mist. Off shows those as a plain overcast day" to "Бледа завеса над мапата и густа измаглица при магла. Исклучено ги прикажува како обичен облачен ден",
@@ -1747,7 +1747,7 @@ object I18nMk {
         "Share" to "Сподели",
         "Start here" to "Почни тука",
         "Go · {0}" to "Оди · {0}",
-        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus" to "прво преземете ја вашата земја во Поставки › Офлајн мапи (бесплатната верзија планира рути од неа), или земете Horizon Maps Plus"
+        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Plus" to "прво преземете ја вашата земја во Поставки › Офлајн мапи (бесплатната верзија планира рути од неа), или земете Horizon Plus"
     )
 
 }

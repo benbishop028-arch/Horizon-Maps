@@ -1,6 +1,6 @@
 package com.headunit.launcher
 
-/** The Horizon Maps Plus screen, its banner in Settings and the first-time choice (Play edition). */
+/** The Horizon Plus screen, its banner in Settings and the first-time choice (Play edition). */
 internal object I18nPlusAdds {
     private val en = listOf(
         "Horizon Maps is free to use. Plus adds live traffic and online routes.",

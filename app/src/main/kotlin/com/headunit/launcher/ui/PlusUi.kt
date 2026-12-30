@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +57,7 @@ import com.headunit.launcher.L
 import com.headunit.launcher.Plus
 import com.headunit.launcher.PlusBilling
 
-// Horizon Maps Plus (Play edition only, once the key server is set up): the subscribe screen, the setup choice between Plus and
+// Horizon Plus (Play edition only, once the key server is set up): the subscribe screen, the setup choice between Plus and
 // the free OpenStreetMap version, and the banner at the top of Settings. The page is laid out as the mockup agreed on 29 December.
 
 private val PlusBlue = Color(0xFF3C7BFF)
@@ -129,7 +131,7 @@ internal fun PlusDialog(onClose: () -> Unit) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(17.dp)).background(c.tile).pressClick(onClose), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.ArrowBack, L.t("Back"), tint = c.text, modifier = Modifier.size(24.dp))
                 }
-                Text(L.t("Horizon Maps Plus"), color = c.onBg, fontSize = Look.T_BIG, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp))
+                Text(L.t("Horizon Plus"), color = c.onBg, fontSize = Look.T_BIG, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp))
             }
             // (on a wide screen the plans are beside the list; on a phone they stay at the bottom while it scrolls)
             if (wide) Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -199,13 +201,61 @@ private fun PlusPlans(plan: String, onPick: (String) -> Unit) {
         color = c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 9.dp))
 }
 
+/** What it costs a month ("from" only when there is another plan too); blank until Google Play has said. */
+internal fun plusPrice(): String {
+    val m = Plus.offers.firstOrNull { it.plan == "monthly" }?.price ?: return ""
+    return if (Plus.offers.size > 1) L.t("from {0} a month", m) else L.t("{0} a month", m)
+}
+
+/** What Plus adds, inside the setup's own card. As the mockup agreed on 30 December. */
+@Composable
+internal fun PlusInSetup() {
+    KnowDevice()
+    val here = HereDevice.allowed
+    val c = LocalVw.current
+    // (a grey panel on the setup's white card, as the choices are)
+    Column(Modifier.fillMaxWidth().clip(Look.CardShape).background(c.tile).padding(horizontal = 14.dp, vertical = 2.dp).clipToBounds()) { androidx.compose.runtime.CompositionLocalProvider(LocalRowLines provides true) {
+        // (moved up by a line's height: the first row's hairline is cut off)
+        Column(Modifier.fillMaxWidth().offset(y = (-1).dp)) {
+        if (here) {
+            PlusRow(Icons.Rounded.Traffic, PlusOrange, L.t("Live traffic"), L.t("On the map and in your arrival times"))
+            PlusRow(Icons.Rounded.AltRoute, PlusOrange, L.t("Faster routes"), L.t("Suggests another way when it saves time"))
+            PlusRow(Icons.Rounded.PinDrop, PlusMap, L.t("Better address search"), L.t("Finds many more house numbers"))
+        }
+        PlusRow(Icons.Rounded.Route, PlusMap, L.t("Routes without downloads"), L.t("No need to download an area first"))
+        PlusRow(Icons.Rounded.EvStation, PlusGreen, L.t("Live chargers"), L.t("How many are free now, on supported networks"))
+        PlusRow(Icons.Rounded.ShareLocation, PlusTeal, L.t("Live trip sharing"), L.t("A link with your position and arrival time"))
+        PlusRow(Icons.Rounded.Palette, PlusGrey, L.t("More cars and map themes"), L.t("{0} extra 3D cars and {1} extra themes", 8, 6))
+    } } }
+    if (!here) Text(L.t("Live traffic") + " · " + L.t("Better address search") + ": " + L.t("On phones and Android Auto. Not on car head units"), color = c.sub, fontSize = 13.sp)
+}
+
+/** The buttons under it: subscribe, or back to the choice. */
+@Composable
+internal fun PlusSetupButtons(onClose: () -> Unit) {
+    val c = LocalVw.current; val ctx = LocalContext.current
+    var plan by remember { mutableStateOf("monthly") }
+    // (with a yearly plan as well: the same two to choose from as on the full page)
+    if (Plus.offers.size > 1) PlusPlans(plan) { plan = it }
+    else {
+        val o = Plus.offers.firstOrNull()
+        if (o == null) Text(Plus.problem.ifBlank { L.t("Getting prices from Google Play…") }, color = c.sub, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        else {
+            LookPrimaryButton(if (o.trialDays > 0) L.t("Start {0}-day free trial", o.trialDays) else L.t("Subscribe")) { ctx.activity()?.let { PlusBilling.buy(it, o) } }
+            Text(if (o.trialDays > 0) L.t("Then {0} a month. Cancel any time in Google Play.", o.price) else L.t("Renews automatically. Cancel any time in Google Play, and you keep everything that's free."),
+                color = c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 7.dp))
+        }
+    }
+    LookTextButton(L.t("Not now"), onClick = onClose)
+}
+
 /** First-run setup: Plus or the free version. */
 @Composable
 internal fun PlusChoice(onPlus: () -> Unit, onFree: () -> Unit) {
     val c = LocalVw.current
-    val monthly = Plus.offers.firstOrNull { it.plan == "monthly" }?.price
-    ChoiceCard(Icons.Rounded.AutoAwesome, L.t("Horizon Maps Plus"), if (monthly != null) L.t("from {0} a month", monthly) else "",
-        L.t("Adds routes with nothing to download, live chargers, trip sharing, and more cars and themes."), Plus.active, PlusBlue, onPlus)
+    KnowDevice()
+    ChoiceCard(Icons.Rounded.AutoAwesome, L.t("Horizon Plus"), plusPrice(),
+        if (HereDevice.allowed) L.t("Adds live traffic, faster routes, better address search, and routes with nothing to download.") else L.t("Adds routes with nothing to download, live chargers, trip sharing, and more cars and themes."), Plus.active, PlusBlue, onPlus)
     ChoiceCard(Icons.Rounded.Map, L.t("Free"), "", L.t("Full 3D map, directions, search and satellite. Download your area to plan routes. Upgrade any time."), !Plus.active, Good, onFree)
     @Suppress("UNUSED_VARIABLE") val unused = c
 }
@@ -240,7 +290,7 @@ internal fun PlusBanner(onClick: () -> Unit) {
             Icon(Icons.Rounded.AutoAwesome, null, tint = PlusBlue, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(if (Plus.active) L.t("Horizon Maps Plus is on") else L.t("Get Horizon Maps Plus"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (Plus.active) L.t("Horizon Plus is on") else L.t("Get Horizon Plus"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(if (Plus.active) L.t("Thanks for subscribing · tap to manage") else L.t("Routes with nothing to download, live chargers and more"), color = c.sub, fontSize = 11.sp)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = PlusBlue, modifier = Modifier.size(20.dp))

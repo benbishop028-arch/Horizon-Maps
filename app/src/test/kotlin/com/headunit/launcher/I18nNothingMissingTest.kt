@@ -9,7 +9,7 @@ import org.junit.Test
 class I18nNothingMissingTest {
     // (names, the same in every language)
     private val names = setOf(
-        "Horizon", "Twilight", "Mono", "Ember", "Synthwave", "Horizon Maps Plus", "HORIZON NAV  /  UPDATE", "USA",
+        "Horizon", "Twilight", "Mono", "Ember", "Synthwave", "Horizon Plus", "HORIZON NAV  /  UPDATE", "USA",
         "Google Maps", "K7P-4QX-M2D", "AAEnabler", "Horizon Nav", "SUV", "LPG", "Horizon Nav {0}",
     )
 

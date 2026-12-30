@@ -192,7 +192,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = narrowS && !showList) { showList = true }
     // the Google Play testers invitation, opened from the banner at the top of the list
     var playInvite by remember { mutableStateOf(false) }
-    // Horizon Maps Plus (Play edition, once its key server is set up)
+    // Horizon Plus (Play edition, once its key server is set up)
     var plusOpen by remember { mutableStateOf(false) }
     if (plusOpen) PlusDialog { plusOpen = false }
     if (playInvite) PlayInviteDialog(c.dark) { how ->

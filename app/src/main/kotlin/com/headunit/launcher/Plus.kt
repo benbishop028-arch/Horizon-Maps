@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
 /**
- * Horizon Maps Plus (the Google Play edition only). What is free and what Plus adds is in PLUS_PLAN.md: Plus has routes with nothing
+ * Horizon Plus (the Google Play edition only). What is free and what Plus adds is in PLUS_PLAN.md: Plus has routes with nothing
  * downloaded, live chargers, live trip sharing, the extra cars and themes, and HERE's live traffic on phones and Android Auto
  * ([HereTraffic]). None of it is in the GitHub edition, where people use their own API key.
  *

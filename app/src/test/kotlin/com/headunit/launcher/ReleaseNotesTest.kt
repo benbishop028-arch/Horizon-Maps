@@ -71,7 +71,7 @@ class ReleaseNotesTest {
         val file = listOf("CHANGELOG.md", "../CHANGELOG.md").map { java.io.File(it) }.first { it.exists() }
         val next = file.readText().substringAfter("## Unreleased").substringBefore("\n## ")
         val heads = { play: Boolean -> ReleaseNotes.forEdition(next, play).lines().filter { it.startsWith("- ") }.map { it.substringBefore(": ") } }
-        assertTrue(ReleaseNotes.forEdition(next, false).lines().filter { "Horizon Maps Plus" in it }.toString(), "Horizon Maps Plus" !in ReleaseNotes.forEdition(next, false))
+        assertTrue(ReleaseNotes.forEdition(next, false).lines().filter { "Horizon Plus" in it }.toString(), "Horizon Plus" !in ReleaseNotes.forEdition(next, false))
         assertTrue(heads(false).none { "Google Play" in it }); assertTrue(heads(true).none { "GitHub" in it })
     }
 

@@ -478,7 +478,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun cantPlan() {
         when {
             Plus.active -> toast(L.t("Route failed: {0}", L.t("download your area in Settings › Offline maps first")), 7000)
-            Plus.offered -> toast(L.t("Route failed: {0}", L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus")), 7000)
+            Plus.offered -> toast(L.t("Route failed: {0}", L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Plus")), 7000)
             BuildConfig.STORE == "play" -> toast(L.t("Route failed: {0}", L.t("download your area in Settings › Offline maps first")), 7000)
             isCar -> toast(L.t("To plan routes, add an API key in Settings, or download the offline pack"), 7000)
             else -> askTomTomKey = true
@@ -643,7 +643,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         Net.offline = prefs.b(PreferenceKeys.OFFLINE_MODE, false)
         // 12 or 24-hour clock times: the device's own setting unless Settings picks one
         try { Clock.init(ctx, prefs) } catch (e: Exception) { }
-        // Horizon Maps Plus (Play edition, once the key server is set up; nothing otherwise): what Play says this person has,
+        // Horizon Plus (Play edition, once the key server is set up; nothing otherwise): what Play says this person has,
         // and the key server's tokens
         try { KeyServer.start(ctx, prefs); PlusBilling.start(ctx, prefs) } catch (e: Throwable) { }
         // an older pack on the unit goes into its own area folder (it's the area that was chosen then)
@@ -4088,7 +4088,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     roadRoutes(from, target, routeVia(), -1.0, to.name, !startNow) { plan == planGen }?.let { usedOffline = true; return@withContext it }
                     val haveOffline = OfflineRouter.installed(ctx)
                     // the free version on Play plans routes from the downloaded country pack (no route service): say what's needed
-                    if (Plus.free && !haveOffline) throw IllegalStateException(L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus"))
+                    if (Plus.free && !haveOffline) throw IllegalStateException(L.t("download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Plus"))
                     // (Plus, where there are no road files yet, and Google Play before Plus is on sale)
                     if (BuildConfig.STORE == "play" && !hasOnline && !haveOffline) throw IllegalStateException(L.t("download your area in Settings › Offline maps first"))
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)

@@ -1,4 +1,4 @@
-// HERE live traffic and house numbers for Horizon Maps Plus (Google Play, phones and Android Auto only). Off until it is switched on; see README.md.
+// HERE live traffic and house numbers for Horizon Plus (Google Play, phones and Android Auto only). Off until it is switched on; see README.md.
 //
 // GET  /here/tile/<z>/<x>/<y>   (header X-Plus-Session)   one square of the map with its traffic lines, as a vector tile
 //                               (layer traffic_flow: kind, congestion, speed in km/h; layer traffic_incidents: roadworks, closures...). Switched on with HERE_TRAFFIC.

@@ -358,7 +358,7 @@ object TomTomRest {
     })
 
     private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String =
-        // Horizon Maps Plus: through the key server, which adds the real key
+        // Horizon Plus: through the key server, which adds the real key
         Http.text(url0, connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
 
     private fun parsePlaces(arr: JSONArray, q: String, out: MutableList<Place>) {

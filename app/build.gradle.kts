@@ -114,7 +114,7 @@ android {
             buildConfigField("Boolean", "SELF_UPDATE", "false")
             buildConfigField("String", "STORE", "\"play\"")
             buildConfigField("Boolean", "TRYOUT", "false")
-            // The Horizon Maps Plus key server (see server/README.md). Without its address Plus is switched off. For now it is only in
+            // The Horizon Plus key server (see server/README.md). Without its address Plus is switched off. For now it is only in
             // builds made with -PplusOn, which the build workflow adds for Google Play's internal testing and nothing else. When Plus
             // goes on sale: put the address here for every build.
             buildConfigField("String", "KEY_SERVER", if (project.hasProperty("plusOn")) "\"https://horizon-maps-keys.benbishop028.workers.dev\"" else "\"\"")

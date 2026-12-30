@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Horizon Plus in the first-time setup. */
+internal object I18nPlusSetup {
+    private val en = listOf("{0} a month", "On the map and in your arrival times", "Adds live traffic, faster routes, better address search, and routes with nothing to download.")
+    private val t: Map<String, List<String>> get() = mapOf(
+        "nl" to listOf("{0} per maand", "Op de kaart en in je aankomsttijden", "Voegt actuele verkeersinformatie, snellere routes, beter adressen zoeken en routes zonder downloads toe."),
+        "de" to listOf("{0} pro Monat", "Auf der Karte und in deinen Ankunftszeiten", "Bietet Live-Verkehr, schnellere Routen, bessere Adresssuche und Routen ohne Download."),
+        "fr" to listOf("{0} par mois", "Sur la carte et dans vos heures d'arrivée", "Ajoute le trafic en direct, des itinéraires plus rapides, une meilleure recherche d'adresses et des itinéraires sans téléchargement."),
+        "es" to listOf("{0} al mes", "En el mapa y en tus horas de llegada", "Añade tráfico en directo, rutas más rápidas, mejor búsqueda de direcciones y rutas sin descargar nada."),
+        "esar" to listOf("{0} por mes", "En el mapa y en tus horas de llegada", "Agrega tráfico en vivo, rutas más rápidas, mejor búsqueda de direcciones y rutas sin descargar nada."),
+        "esmx" to listOf("{0} por mes", "En el mapa y en tus horas de llegada", "Agrega tráfico en vivo, rutas más rápidas, mejor búsqueda de direcciones y rutas sin descargar nada."),
+        "it" to listOf("{0} al mese", "Sulla mappa e negli orari di arrivo", "Aggiunge traffico in tempo reale, percorsi più veloci, una ricerca indirizzi migliore e percorsi senza scaricare nulla."),
+        "pt" to listOf("{0} por mês", "No mapa e nas suas horas de chegada", "Acrescenta trânsito em tempo real, rotas mais rápidas, melhor pesquisa de moradas e rotas sem transferir nada."),
+        "ptbr" to listOf("{0} por mês", "No mapa e nos seus horários de chegada", "Traz trânsito em tempo real, rotas mais rápidas, busca de endereços melhor e rotas sem baixar nada."),
+        "pl" to listOf("{0} miesięcznie", "Na mapie i w czasie przyjazdu", "Dodaje ruch na żywo, szybsze trasy, lepsze wyszukiwanie adresów i trasy bez pobierania."),
+        "th" to listOf("{0} ต่อเดือน", "บนแผนที่และในเวลาถึงของคุณ", "เพิ่มการจราจรสด เส้นทางที่เร็วกว่า การค้นหาที่อยู่ที่ดีขึ้น และเส้นทางที่ไม่ต้องดาวน์โหลด"),
+        "ja" to listOf("月額 {0}", "地図と到着時刻に反映", "リアルタイム交通情報、より速いルート、より正確な住所検索、ダウンロード不要のルートが使えます。"),
+        "id" to listOf("{0} per bulan", "Di peta dan di waktu tiba Anda", "Menambahkan lalu lintas langsung, rute lebih cepat, pencarian alamat yang lebih baik, dan rute tanpa mengunduh."),
+        "bg" to listOf("{0} на месец", "На картата и в часа на пристигане", "Добавя трафик на живо, по-бързи маршрути, по-добро търсене на адреси и маршрути без изтегляне."),
+        "sl" to listOf("{0} na mesec", "Na zemljevidu in v času prihoda", "Doda promet v živo, hitrejše poti, boljše iskanje naslovov in poti brez prenosa."),
+        "ro" to listOf("{0} pe lună", "Pe hartă și în orele de sosire", "Adaugă trafic în timp real, rute mai rapide, căutare mai bună a adreselor și rute fără descărcare."),
+        "eu" to listOf("{0} hilean", "Mapan eta zure iristeko orduetan", "Zuzeneko trafikoa, ibilbide azkarragoak, helbideen bilaketa hobea eta deskargarik gabeko ibilbideak gehitzen ditu."),
+        "zh" to listOf("每月 {0}", "顯示在地圖上，並計入抵達時間", "加入即時路況、更快的路線、更準確的地址搜尋，以及免下載的路線。"),
+        "zhhk" to listOf("每月 {0}", "顯示在地圖上，並計入到達時間", "加入即時交通、更快的路線、更準確的地址搜尋，以及免下載的路線。"),
+        "zhs" to listOf("每月 {0}", "显示在地图上，并计入到达时间", "增加实时路况、更快的路线、更准确的地址搜索，以及免下载的路线。"),
+        "el" to listOf("{0} τον μήνα", "Στον χάρτη και στις ώρες άφιξης", "Προσθέτει ζωντανή κίνηση, ταχύτερες διαδρομές, καλύτερη αναζήτηση διευθύνσεων και διαδρομές χωρίς λήψη."),
+        "cs" to listOf("{0} měsíčně", "Na mapě a v časech příjezdu", "Přidává živou dopravu, rychlejší trasy, lepší hledání adres a trasy bez stahování."),
+        "fi" to listOf("{0} kuukaudessa", "Kartalla ja saapumisajoissa", "Lisää reaaliaikaisen liikenteen, nopeammat reitit, paremman osoitehaun ja reitit ilman latauksia."),
+        "sk" to listOf("{0} mesačne", "Na mape a v časoch príchodu", "Pridáva živú dopravu, rýchlejšie trasy, lepšie vyhľadávanie adries a trasy bez sťahovania."),
+        "da" to listOf("{0} om måneden", "På kortet og i dine ankomsttider", "Tilføjer livetrafik, hurtigere ruter, bedre adressesøgning og ruter uden download."),
+        "hr" to listOf("{0} mjesečno", "Na karti i u vremenima dolaska", "Dodaje promet uživo, brže rute, bolje pretraživanje adresa i rute bez preuzimanja."),
+        "bs" to listOf("{0} mjesečno", "Na karti i u vremenima dolaska", "Dodaje saobraćaj uživo, brže rute, bolju pretragu adresa i rute bez preuzimanja."),
+        "sr" to listOf("{0} месечно", "На мапи и у временима доласка", "Додаје саобраћај уживо, брже руте, бољу претрагу адреса и руте без преузимања."),
+        "ms" to listOf("{0} sebulan", "Pada peta dan dalam masa ketibaan anda", "Menambah trafik langsung, laluan lebih pantas, carian alamat yang lebih baik dan laluan tanpa muat turun."),
+        "hu" to listOf("{0} havonta", "A térképen és az érkezési időkben", "Élő forgalmat, gyorsabb útvonalakat, jobb címkeresést és letöltés nélküli útvonalakat ad."),
+        "tr" to listOf("Ayda {0}", "Haritada ve varış saatlerinizde", "Canlı trafik, daha hızlı rotalar, daha iyi adres araması ve indirme gerektirmeyen rotalar ekler."),
+        "ar" to listOf("{0} شهريًا", "على الخريطة وفي أوقات وصولك", "يضيف حركة المرور المباشرة ومسارات أسرع وبحثًا أفضل عن العناوين ومسارات دون تنزيل."),
+        "he" to listOf("{0} לחודש", "על המפה ובשעות ההגעה שלך", "מוסיף תנועה בזמן אמת, מסלולים מהירים יותר, חיפוש כתובות טוב יותר ומסלולים ללא הורדה."),
+        "ur" to listOf("{0} ماہانہ", "نقشے پر اور آپ کے پہنچنے کے اوقات میں", "لائیو ٹریفک، تیز تر راستے، پتوں کی بہتر تلاش اور بغیر ڈاؤن لوڈ کے راستے شامل کرتا ہے۔"),
+        "sv" to listOf("{0} per månad", "På kartan och i dina ankomsttider", "Lägger till livetrafik, snabbare rutter, bättre adressökning och rutter utan nedladdning."),
+        "kn" to listOf("ತಿಂಗಳಿಗೆ {0}", "ನಕ್ಷೆಯಲ್ಲಿ ಮತ್ತು ನಿಮ್ಮ ತಲುಪುವ ಸಮಯಗಳಲ್ಲಿ", "ಲೈವ್ ಟ್ರಾಫಿಕ್, ವೇಗದ ಮಾರ್ಗಗಳು, ಉತ್ತಮ ವಿಳಾಸ ಹುಡುಕಾಟ ಮತ್ತು ಡೌನ್‌ಲೋಡ್ ಇಲ್ಲದ ಮಾರ್ಗಗಳನ್ನು ಸೇರಿಸುತ್ತದೆ."),
+        "mr" to listOf("महिन्याला {0}", "नकाशावर आणि तुमच्या पोहोचण्याच्या वेळांमध्ये", "थेट वाहतूक, जलद मार्ग, पत्त्यांचा चांगला शोध आणि डाउनलोडशिवाय मार्ग जोडते."),
+        "nb" to listOf("{0} per måned", "På kartet og i ankomsttidene dine", "Legger til sanntidstrafikk, raskere ruter, bedre adressesøk og ruter uten nedlasting."),
+        "ru" to listOf("{0} в месяц", "На карте и во времени прибытия", "Добавляет пробки в реальном времени, более быстрые маршруты, улучшенный поиск адресов и маршруты без загрузки."),
+        "uk" to listOf("{0} на місяць", "На карті та в часі прибуття", "Додає затори наживо, швидші маршрути, кращий пошук адрес і маршрути без завантаження."),
+        "vi" to listOf("{0} mỗi tháng", "Trên bản đồ và trong giờ đến của bạn", "Thêm giao thông trực tiếp, lộ trình nhanh hơn, tìm địa chỉ tốt hơn và lộ trình không cần tải xuống."),
+        "ml" to listOf("മാസം {0}", "മാപ്പിലും എത്തുന്ന സമയത്തിലും", "തത്സമയ ട്രാഫിക്, വേഗമേറിയ വഴികൾ, മെച്ചപ്പെട്ട വിലാസ തിരയൽ, ഡൗൺലോഡ് വേണ്ടാത്ത വഴികൾ എന്നിവ ചേർക്കുന്നു."),
+        "ta" to listOf("மாதம் {0}", "வரைபடத்திலும் சென்றடையும் நேரத்திலும்", "நேரடி போக்குவரத்து, வேகமான வழிகள், சிறந்த முகவரி தேடல், பதிவிறக்கம் தேவையில்லாத வழிகள் ஆகியவற்றைச் சேர்க்கிறது."),
+        "te" to listOf("నెలకు {0}", "మ్యాప్‌లో మరియు మీ చేరుకునే సమయాల్లో", "లైవ్ ట్రాఫిక్, వేగవంతమైన మార్గాలు, మెరుగైన చిరునామా శోధన, డౌన్‌లోడ్ అవసరం లేని మార్గాలను జోడిస్తుంది."),
+        "ko" to listOf("월 {0}", "지도와 도착 시간에 표시", "실시간 교통정보, 더 빠른 경로, 더 나은 주소 검색, 다운로드 없는 경로를 더해 줍니다."),
+        "ca" to listOf("{0} al mes", "Al mapa i a les teves hores d'arribada", "Afegeix trànsit en directe, rutes més ràpides, millor cerca d'adreces i rutes sense baixar res."),
+        "mk" to listOf("{0} месечно", "На мапата и во времето на пристигнување", "Додава сообраќај во живо, побрзи рути, подобро пребарување адреси и рути без преземање."),
+        "sq" to listOf("{0} në muaj", "Në hartë dhe në oraret e mbërritjes", "Shton trafikun e drejtpërdrejtë, itinerare më të shpejta, kërkim më të mirë të adresave dhe itinerare pa shkarkim."),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

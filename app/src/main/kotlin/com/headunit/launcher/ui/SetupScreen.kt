@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
@@ -114,6 +115,9 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
     val c = LocalVw.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     val last = steps.size - 1
+    // (Google Play: what Plus adds, in this same card, opened from the choice)
+    var plusOpen by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(plusOpen) { plusOpen = false }
     fun finish() { engine.results = emptyList(); prefs.put(PreferenceKeys.SETUP_DONE, true); prefs.put(PreferenceKeys.FORCESETUP, false); onDone() }
     // While you type, the card sits above the keyboard, and only the step itself shows: it stayed in the middle of the screen, and a tall
     // keyboard covered the box being typed in (Keryfia, Reddit)
@@ -138,9 +142,9 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                 if (step < last) Text(L.t("Skip setup"), color = c.sub, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(50)).clickable { finish() }.padding(horizontal = 12.dp, vertical = 6.dp))
             }
             androidx.compose.animation.AnimatedContent(
-                targetState = step,
+                targetState = step to plusOpen,
                 transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
+                    val dir = if (targetState.first > initialState.first || targetState.second && !initialState.second) 1 else -1
                     (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)) +
                         androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(260)) { dir * it / 12 }) togetherWith
                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
@@ -148,26 +152,27 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                 label = "setup",
                 // (the room that's left once the buttons have theirs, so they always fit)
                 modifier = Modifier.weight(1f, fill = false),
-            ) { n ->
+            ) { (n, plus) ->
                 val s = steps[n.coerceIn(0, last)]
                 val about = setupStep(s)
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxWidth().padding(top = if (typing) 0.dp else 22.dp).heightIn(min = if (typing) 0.dp else 300.dp, max = 680.dp).scrollBar(scroll, c.sub).verticalScroll(scroll).padding(end = BAR), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (!typing) Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(54.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                            Icon(about.icon, null, tint = c.accent, modifier = Modifier.size(28.dp))
+                            Icon(if (plus) Icons.Rounded.AutoAwesome else about.icon, null, tint = c.accent, modifier = Modifier.size(28.dp))
                         }
                         // (Horizon Maps on Play: the keys step is the choice between Plus and the free version)
                         val plusStep = s == Step.KEY && com.headunit.launcher.Plus.offered
                         Column(Modifier.padding(start = 16.dp)) {
-                            Text(if (plusStep) L.t("How you'd like to navigate") else about.title, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Text(if (plusStep) L.t("Horizon Maps Plus or the free version") else about.sub, color = c.sub, fontSize = 14.sp)
+                            Text(if (plus) L.t("Horizon Plus") else if (plusStep) L.t("How you'd like to navigate") else about.title, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            val sub = if (plus) (if (com.headunit.launcher.Plus.active) L.t("Plus is on. Thank you for supporting Horizon Maps!") else plusPrice()) else if (plusStep) L.t("Horizon Plus or the free version") else about.sub
+                            if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 14.sp)
                         }
                     }
                     when (s) {
                         Step.WELCOME -> WelcomeStep(prefs, engine)
                         Step.ALLOW -> PermissionStep(prefs, engine)
-                        Step.KEY -> if (com.headunit.launcher.Plus.offered) PlusStep() else KeyStep(prefs, engine)
+                        Step.KEY -> if (com.headunit.launcher.Plus.offered) { if (plus) PlusInSetup() else PlusStep { plusOpen = true } } else KeyStep(prefs, engine)
                         Step.PLACES -> HomeWorkStep(engine)
                         Step.DRIVING -> DrivingStep(prefs)
                         Step.LOOK -> LookStep(prefs, engine)
@@ -177,9 +182,10 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
             }
             // (the one look: the way on as a big button across the bottom, Back under it in plain words)
             if (!typing) Column(Modifier.fillMaxWidth().padding(top = 18.dp, end = BAR), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (step < last) LookPrimaryButton(if (step == 0) L.t("Get started") else L.t("Next")) { engine.results = emptyList(); step++ }
+                if (plusOpen && !com.headunit.launcher.Plus.active) { PlusSetupButtons { plusOpen = false }; return@Column }
+                if (step < last) LookPrimaryButton(if (step == 0) L.t("Get started") else L.t("Next")) { engine.results = emptyList(); plusOpen = false; step++ }
                 else LookPrimaryButton(L.t("Start driving")) { finish() }
-                if (step > 0) LookTextButton(L.t("Back")) { engine.results = emptyList(); step-- }
+                if (step > 0) LookTextButton(L.t("Back")) { engine.results = emptyList(); if (plusOpen) plusOpen = false else step-- }
             }
         }
     }
@@ -343,11 +349,9 @@ private fun KeyStep(prefs: Prefs, engine: NavEngine) {
 
 /** Horizon Maps on Play: Plus (opens the subscribe screen) or the free OpenStreetMap version (a country pack, next steps). */
 @Composable
-private fun PlusStep() {
+private fun PlusStep(onPlus: () -> Unit) {
     val c = LocalVw.current
-    var open by remember { mutableStateOf(false) }
-    if (open) PlusDialog { open = false }
-    PlusChoice(onPlus = { open = true }, onFree = {})
+    PlusChoice(onPlus = onPlus, onFree = {})
     Text(if (com.headunit.launcher.Plus.active) L.t("Plus is on: everything's ready, with no keys to set up.")
         else L.t("With the free version, download your country in the Offline pack step: it's what plans your routes."), color = c.sub, fontSize = 13.sp)
 }

@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * A house number from HERE, for Horizon Maps Plus on phones and Android Auto (never on a head unit: see [HereDevice]), when the app's own
+ * A house number from HERE, for Horizon Plus on phones and Android Auto (never on a head unit: see [HereDevice]), when the app's own
  * search files and OpenStreetMap haven't got it. There is no free list of every house in the UK. Asked through the key server, which has
  * the key and the limits (server/here.js), when search is pressed or you stop for a moment while typing, never for each letter.
  *

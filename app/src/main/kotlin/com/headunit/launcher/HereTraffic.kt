@@ -23,7 +23,7 @@ import kotlin.math.sinh
 import kotlin.math.tan
 
 /**
- * HERE's live traffic, for Horizon Maps Plus on phones and Android Auto (never on a head unit: see [HereDevice]). It comes as map squares
+ * HERE's live traffic, for Horizon Plus on phones and Android Auto (never on a head unit: see [HereDevice]). It comes as map squares
  * through the key server, which has the key and the limits (server/here.js).
  *
  * The app fetches the squares itself rather than leaving it to the map, because the map would ask at every move and zoom, try again by
@@ -605,7 +605,7 @@ internal object HereTraffic {
     fun status(prefs: Prefs): String {
         stamp.intValue
         return when {
-            !Plus.active -> L.t("Part of Horizon Maps Plus")
+            !Plus.active -> L.t("Part of Horizon Plus")
             !HereDevice.allowed -> L.t("Not available on this device. Live traffic is only for phones and Android Auto")
             !prefs.b(PreferenceKeys.TRAFFIC, true) -> ""
             fresh -> L.t("From HERE. Updated a few minutes ago")

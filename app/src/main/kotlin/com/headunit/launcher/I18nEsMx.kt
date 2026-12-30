@@ -1649,12 +1649,12 @@ object I18nEsMx {
         "from {0} a month" to "desde {0} por mes",
         "3D map and satellite, live traffic, smarter routes and full search." to "Mapa 3D y satélite, tráfico en vivo, rutas más inteligentes y búsqueda completa.",
         "OpenStreetMap map, search and routes (from a downloaded country pack). No traffic. Upgrade any time." to "Mapa, búsqueda y rutas de OpenStreetMap (con un paquete de país descargado). Sin tráfico. Mejora cuando quieras.",
-        "Horizon Maps Plus is on" to "Horizon Maps Plus está activado",
-        "Get Horizon Maps Plus" to "Consigue Horizon Maps Plus",
+        "Horizon Plus is on" to "Horizon Plus está activado",
+        "Get Horizon Plus" to "Consigue Horizon Plus",
         "Thanks for subscribing · tap to manage" to "Gracias por suscribirte · toca para administrar",
         "3D map, satellite, live traffic and smarter routes" to "Mapa 3D, satélite, tráfico en vivo y rutas más inteligentes",
         "How you'd like to navigate" to "Cómo quieres navegar",
-        "Horizon Maps Plus or the free version" to "Horizon Maps Plus o la versión gratuita",
+        "Horizon Plus or the free version" to "Horizon Plus o la versión gratuita",
         "Plus is on: everything's ready, with no keys to set up." to "Plus está activado: todo listo, sin claves que configurar.",
         "With the free version, download your country in the Offline pack step: it's what plans your routes." to "Con la versión gratuita, descarga tu país en el paso Paquete sin conexión: es lo que planea tus rutas.",
         "Plus is on: the map, search, routes and traffic use Horizon Maps' own accounts, so there are no keys to add." to "Plus está activado: el mapa, la búsqueda, las rutas y el tráfico usan las cuentas de Horizon Maps, así que no hay claves que agregar.",
@@ -1676,7 +1676,7 @@ object I18nEsMx {
         "Saved places icons" to "Íconos de lugares guardados",
         "Upcoming speed limits" to "Próximos límites de velocidad",
         "The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away" to "El siguiente límite de tu ruta, como señal en el mapa donde cambia y pequeña junto a tu señal con la distancia, desde unos 800 m",
-        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Maps Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "La versión gratuita usa OpenStreetMap, con rutas de tu paquete de país descargado. Horizon Maps Plus suma edificios y monumentos 3D detallados, el satélite y el tráfico en vivo, sin claves que configurar.",
+        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "La versión gratuita usa OpenStreetMap, con rutas de tu paquete de país descargado. Horizon Plus suma edificios y monumentos 3D detallados, el satélite y el tráfico en vivo, sin claves que configurar.",
         "In rain or snow" to "Con lluvia o nieve",
         "A greyer, softer daylight when it's raining or snowing where you are" to "Una luz de día más gris y suave cuando llueve o nieva donde estás",
         "A pale wash over the map and a thick haze in fog or mist. Off shows those as a plain overcast day" to "Un velo pálido sobre el mapa y una bruma espesa con niebla. Desactivado se muestra como un día nublado normal",
@@ -1742,7 +1742,7 @@ object I18nEsMx {
         "Share" to "Compartir",
         "Start here" to "Salir de aquí",
         "Go · {0}" to "Ir · {0}",
-        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus" to "descarga primero tu país en Ajustes › Mapas sin conexión (la versión gratuita planea las rutas con él) o consigue Horizon Maps Plus",
+        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Plus" to "descarga primero tu país en Ajustes › Mapas sin conexión (la versión gratuita planea las rutas con él) o consigue Horizon Plus",
     )
 
 }

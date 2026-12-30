@@ -1648,12 +1648,12 @@ object I18nUk {
         "from {0} a month" to "від {0} на місяць",
         "3D map and satellite, live traffic, smarter routes and full search." to "3D-мапа й супутник, затори в реальному часі, розумніші маршрути й повний пошук.",
         "OpenStreetMap map, search and routes (from a downloaded country pack). No traffic. Upgrade any time." to "Мапа, пошук і маршрути OpenStreetMap (із завантаженого пакета країни). Без заторів. Оновитися можна будь-коли.",
-        "Horizon Maps Plus is on" to "Horizon Maps Plus увімкнено",
-        "Get Horizon Maps Plus" to "Отримати Horizon Maps Plus",
+        "Horizon Plus is on" to "Horizon Plus увімкнено",
+        "Get Horizon Plus" to "Отримати Horizon Plus",
         "Thanks for subscribing · tap to manage" to "Дякуємо за підписку · торкніться, щоб керувати",
         "3D map, satellite, live traffic and smarter routes" to "3D-мапа, супутник, затори в реальному часі й розумніші маршрути",
         "How you'd like to navigate" to "Як ви хочете користуватися навігацією",
-        "Horizon Maps Plus or the free version" to "Horizon Maps Plus чи безкоштовна версія",
+        "Horizon Plus or the free version" to "Horizon Plus чи безкоштовна версія",
         "Plus is on: everything's ready, with no keys to set up." to "Plus увімкнено: усе готово, ключі налаштовувати не потрібно.",
         "With the free version, download your country in the Offline pack step: it's what plans your routes." to "У безкоштовній версії завантажте свою країну на кроці «Офлайн-пакет»: саме за ним прокладаються маршрути.",
         "Plus is on: the map, search, routes and traffic use Horizon Maps' own accounts, so there are no keys to add." to "Plus увімкнено: мапа, пошук, маршрути й затори використовують облікові записи Horizon Maps, тож ключі додавати не потрібно.",
@@ -1675,7 +1675,7 @@ object I18nUk {
         "Saved places icons" to "Значки збережених місць",
         "Upcoming speed limits" to "Найближчі обмеження швидкості",
         "The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away" to "Наступне обмеження на маршруті: знак на карті там, де воно змінюється, і маленький біля вашого знака з відстанню, приблизно за 800 м",
-        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Maps Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "Безкоштовна версія використовує OpenStreetMap, а маршрути — із завантаженого пакета країни. Horizon Maps Plus додає детальні 3D-будівлі й пам’ятки, супутник і затори в реальному часі, без налаштування ключів.",
+        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "Безкоштовна версія використовує OpenStreetMap, а маршрути — із завантаженого пакета країни. Horizon Plus додає детальні 3D-будівлі й пам’ятки, супутник і затори в реальному часі, без налаштування ключів.",
         "In rain or snow" to "У дощ або сніг",
         "A greyer, softer daylight when it's raining or snowing where you are" to "Сіріше, м’якше денне світло, коли там, де ви є, іде дощ або сніг",
         "A pale wash over the map and a thick haze in fog or mist. Off shows those as a plain overcast day" to "Бліда пелена над мапою і густий серпанок у тумані. Вимкнено показує це як звичайний хмарний день",
@@ -1741,7 +1741,7 @@ object I18nUk {
         "Share" to "Поділитися",
         "Start here" to "Почати звідси",
         "Go · {0}" to "Їхати · {0}",
-        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus" to "спершу завантажте свою країну в Налаштування › Офлайн-мапи (безкоштовна версія прокладає маршрути за нею) або отримайте Horizon Maps Plus",
+        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Plus" to "спершу завантажте свою країну в Налаштування › Офлайн-мапи (безкоштовна версія прокладає маршрути за нею) або отримайте Horizon Plus",
     )
 
 }

@@ -14,7 +14,7 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 
 /**
- * Google Play's billing for Horizon Maps Plus: one subscription ("horizon_plus") with two base plans, "monthly" and "yearly",
+ * Google Play's billing for Horizon Plus: one subscription ("horizon_plus") with two base plans, "monthly" and "yearly",
  * each with a free-trial offer for people who haven't had one. Asks Play what this person has whenever the app starts (and after
  * a purchase), and tells [Plus]. Off until the key server is set up ([Plus.offered]).
  */

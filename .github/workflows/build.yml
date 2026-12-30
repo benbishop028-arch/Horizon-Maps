@@ -416,8 +416,8 @@ jobs:
           NEW_ALIAS: ${{ secrets.NEW_SIGNING_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          # (Horizon Maps Plus is only switched on in builds for internal testing, until it goes on sale)
-          PLUS=""; if [ "$SEND_TO_PLAY" = "internal testing" ]; then PLUS="-PplusOn"; echo "::notice::Horizon Maps Plus is switched ON in this Play build. Don't promote it to another track."; fi
+          # (Horizon Plus is only switched on in builds for internal testing, until it goes on sale)
+          PLUS=""; if [ "$SEND_TO_PLAY" = "internal testing" ]; then PLUS="-PplusOn"; echo "::notice::Horizon Plus is switched ON in this Play build. Don't promote it to another track."; fi
           gradle :app:bundlePlayRelease -PwithPlay $PLUS
           AAB="$(find app/build/outputs/bundle/playRelease -name '*.aab' -print -quit)"
           [ -n "$AAB" ] || { echo "ERROR: no Play bundle was built"; exit 1; }

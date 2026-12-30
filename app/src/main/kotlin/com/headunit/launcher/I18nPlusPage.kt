@@ -1,6 +1,6 @@
 package com.headunit.launcher
 
-/** The Horizon Maps Plus page: what each part of it does. ("Google Play" and "Android Auto" are names.) */
+/** The Horizon Plus page: what each part of it does. ("Google Play" and "Android Auto" are names.) */
 internal object I18nPlusPage {
     private val en = listOf("Slow roads are coloured on the map", "Arrival times with traffic", "Delays ahead are added to your time left", "Faster routes", "Suggests another way when it saves time", "Search and routes", "Better address search", "Finds many more house numbers", "Routes without downloads", "No need to download an area first", "How many are free now, on supported networks", "Live trip sharing", "A link with your position and arrival time", "More cars and map themes", "{0} extra 3D cars and {1} extra themes", "On your phone and Android Auto", "Then {0} a month. Cancel any time in Google Play.", "Then {0} a year. Cancel any time in Google Play.")
     private val t: Map<String, List<String>> get() = mapOf(

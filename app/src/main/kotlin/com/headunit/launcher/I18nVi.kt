@@ -1648,12 +1648,12 @@ object I18nVi {
         "from {0} a month" to "từ {0} mỗi tháng",
         "3D map and satellite, live traffic, smarter routes and full search." to "Bản đồ 3D và vệ tinh, giao thông trực tiếp, tuyến đường thông minh hơn và tìm kiếm đầy đủ.",
         "OpenStreetMap map, search and routes (from a downloaded country pack). No traffic. Upgrade any time." to "Bản đồ, tìm kiếm và tuyến đường OpenStreetMap (từ gói quốc gia đã tải). Không có giao thông. Nâng cấp bất cứ lúc nào.",
-        "Horizon Maps Plus is on" to "Horizon Maps Plus đã bật",
-        "Get Horizon Maps Plus" to "Nhận Horizon Maps Plus",
+        "Horizon Plus is on" to "Horizon Plus đã bật",
+        "Get Horizon Plus" to "Nhận Horizon Plus",
         "Thanks for subscribing · tap to manage" to "Cảm ơn bạn đã đăng ký · chạm để quản lý",
         "3D map, satellite, live traffic and smarter routes" to "Bản đồ 3D, vệ tinh, giao thông trực tiếp và tuyến đường thông minh hơn",
         "How you'd like to navigate" to "Bạn muốn dẫn đường thế nào",
-        "Horizon Maps Plus or the free version" to "Horizon Maps Plus hoặc bản miễn phí",
+        "Horizon Plus or the free version" to "Horizon Plus hoặc bản miễn phí",
         "Plus is on: everything's ready, with no keys to set up." to "Plus đã bật: mọi thứ đã sẵn sàng, không cần thiết lập khóa.",
         "With the free version, download your country in the Offline pack step: it's what plans your routes." to "Với bản miễn phí, hãy tải quốc gia của bạn ở bước Gói ngoại tuyến: đó là thứ lập tuyến đường cho bạn.",
         "Plus is on: the map, search, routes and traffic use Horizon Maps' own accounts, so there are no keys to add." to "Plus đã bật: bản đồ, tìm kiếm, tuyến đường và giao thông dùng tài khoản riêng của Horizon Maps, nên không cần thêm khóa.",
@@ -1675,7 +1675,7 @@ object I18nVi {
         "Saved places icons" to "Biểu tượng địa điểm đã lưu",
         "Upcoming speed limits" to "Giới hạn tốc độ sắp tới",
         "The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away" to "Giới hạn tiếp theo trên tuyến, là biển trên bản đồ tại chỗ thay đổi và biển nhỏ cạnh biển của bạn kèm khoảng cách, từ khoảng 800 m",
-        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Maps Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "Bản miễn phí dùng OpenStreetMap, với tuyến đường từ gói quốc gia bạn đã tải. Horizon Maps Plus thêm tòa nhà và địa danh 3D chi tiết, vệ tinh và giao thông trực tiếp, không cần thiết lập khóa.",
+        "The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up." to "Bản miễn phí dùng OpenStreetMap, với tuyến đường từ gói quốc gia bạn đã tải. Horizon Plus thêm tòa nhà và địa danh 3D chi tiết, vệ tinh và giao thông trực tiếp, không cần thiết lập khóa.",
         "In rain or snow" to "Khi mưa hoặc tuyết",
         "A greyer, softer daylight when it's raining or snowing where you are" to "Ánh sáng ban ngày xám và dịu hơn khi trời mưa hoặc tuyết ở chỗ bạn",
         "A pale wash over the map and a thick haze in fog or mist. Off shows those as a plain overcast day" to "Một lớp mờ nhạt trên bản đồ và màn sương dày khi có sương mù. Tắt sẽ hiện như một ngày âm u bình thường",
@@ -1741,7 +1741,7 @@ object I18nVi {
         "Share" to "Chia sẻ",
         "Start here" to "Bắt đầu từ đây",
         "Go · {0}" to "Đi · {0}",
-        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Maps Plus" to "hãy tải quốc gia của bạn trong Cài đặt › Bản đồ ngoại tuyến trước (bản miễn phí lập tuyến đường từ đó), hoặc nhận Horizon Maps Plus",
+        "download your country in Settings › Offline maps first (the free version plans routes from it), or get Horizon Plus" to "hãy tải quốc gia của bạn trong Cài đặt › Bản đồ ngoại tuyến trước (bản miễn phí lập tuyến đường từ đó), hoặc nhận Horizon Plus",
     )
 
 }

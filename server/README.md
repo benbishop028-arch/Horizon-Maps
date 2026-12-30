@@ -1,4 +1,4 @@
-# Horizon Maps Plus key server
+# Horizon Plus key server
 
 A small Cloudflare Worker for the Google Play edition: it checks Plus subscriptions, and passes on HERE's live traffic to Plus
 subscribers without putting any key inside the app.

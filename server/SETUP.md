@@ -1,4 +1,4 @@
-# Setting up Horizon Maps Plus: a checklist
+# Setting up Horizon Plus: a checklist
 
 Do these in order. Menu names on these sites change now and then, so if a button has a slightly different name, look for the nearest match.
 Nothing here changes the app until the very last step. `README.md` in this folder has the same steps for developers.
@@ -9,7 +9,7 @@ Nothing here changes the app until the very last step. `README.md` in this folde
 
 ## 1. The subscription in Google Play
 1. Play Console › your app › **Monetize with Play** › **Subscriptions** › **Create subscription**.
-2. Product ID: `horizon_plus` (exactly, lower case). Name: Horizon Maps Plus.
+2. Product ID: `horizon_plus` (exactly, lower case). Name: Horizon Plus.
 3. Add a base plan with ID `monthly`: renews monthly, £1.99. Activate it.
 4. Add a second base plan with ID `yearly`: renews yearly, £18.99. Activate it.
 5. On each base plan, add an **offer**: eligibility "new customer acquisition", phase "free trial", 7 days. Activate it.

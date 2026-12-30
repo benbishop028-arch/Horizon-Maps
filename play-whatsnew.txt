@@ -1,4 +1,4 @@
-• Horizon Maps Plus: live traffic, closures, faster routes and more house numbers, on phones and Android Auto
+• Horizon Plus: live traffic, closures, faster routes and more house numbers, on phones and Android Auto
 • No API key needed: download an area for routes
 • 3D map with over 3,000 landmarks, and a new look
 • Android Auto: search bar with a mic

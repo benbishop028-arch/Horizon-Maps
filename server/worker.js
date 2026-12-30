@@ -1,4 +1,4 @@
-// Horizon Maps Plus key server (a Cloudflare Worker). See README.md for setting it up.
+// Horizon Plus key server (a Cloudflare Worker). See README.md for setting it up.
 //
 // POST /session            the app asks for access. Body: { install, purchaseToken, product, package, version }.
 //                          Plus subscribers (checked with Google Play) get a session for HERE traffic that lasts an hour.
