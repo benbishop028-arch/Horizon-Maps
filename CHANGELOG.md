@@ -18,7 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Improved
 - Setup in the Google Play version: Horizon Plus opens inside the setup card, instead of filling the screen
-- Your places in the Google Play version: they show how long the drive takes, green, amber or red for the traffic with Plus, once the roads there are on your device
+- Your places: the saved list shows how long the drive takes, in the traffic's colour where that's known, instead of only how far it is
 - App icon: a tidier map behind the arrow, in the day and night icons
 - Arrival times on long trips: routes planned on your device now allow for the usual traffic over the whole drive, not just at the time you set off
 - Home and Work in the Google Play version: they show how long the drive takes instead of how far it is, once the roads there are on your device
@@ -29,6 +29,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Search with a house number and a UK postcode, such as "12 SO17 1BJ": it finds the house where the maps have it, or the middle of the postcode
 
 ### Fixed
+- Arriving: "Your destination is on the left" or "on the right" is said for house addresses too, instead of only "You have arrived" (thanks to banditelvis721)
+- Speed limit sign: with no signal to look up the next road, the last road's limit no longer stays up for miles (thanks to banditelvis721)
 - Offline routes over a border: with both areas downloaded, the route now takes the main road across instead of a mountain track
 - Average speed checks that didn't show: they now come with the app's own list for the whole world, so they show without signal and no longer depend on a busy map server (thanks to RichRatsch, #820)
 - Offline routes that stopped just before a town over a border: with both areas downloaded, the route now goes all the way there (thanks to toas-koas, #731, #792)

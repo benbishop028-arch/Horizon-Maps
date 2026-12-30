@@ -391,6 +391,7 @@ object TomTomRest {
                 if (!onStreet || ep.optString("type") == "main") { at = LL(la, lo); onStreet = true }
                 if (ep.optString("type") == "main") break
             }
+            if (onStreet) ArrivalSide.note(at, LL(pos.getDouble("lat"), pos.getDouble("lon")))
             val p = Place(name, sub, at, poi?.optString("url").orEmpty(), onStreet)
             if (out.none { it.name == p.name && Geo.dist(it.pos, p.pos) < 60 }) out += p
         }

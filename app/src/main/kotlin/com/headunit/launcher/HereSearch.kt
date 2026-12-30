@@ -116,6 +116,7 @@ internal object HereSearch {
                 ?: (ad.optString("houseNumber") + " " + ad.optString("street")).trim()
             val sub = listOf(if (x.optString("houseNumberType") == "interpolated") L.t("Approximate") else "", ad.optString("postalCode"),
                 ad.optString("district").takeIf { it.isNotBlank() && it != ad.optString("city") }.orEmpty(), ad.optString("city")).filter { it.isNotBlank() }.joinToString(", ")
+            x.optJSONObject("position")?.let { h -> val a1 = h.optDouble("lat"); val o1 = h.optDouble("lng"); if (!a1.isNaN() && !o1.isNaN()) ArrivalSide.note(LL(la, lo), LL(a1, o1)) }
             val p = Place(name, listOf(sub, CREDIT).filter { it.isNotBlank() }.joinToString(" · "), LL(la, lo), MARK, onStreet = true)
             if (out.none { it.name == p.name && Geo.dist(it.pos, p.pos) < 60 }) out += p
         }

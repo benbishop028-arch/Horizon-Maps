@@ -16,6 +16,15 @@ object RouteLimitsAhead {
     /** Where the sign goes: [at], or [before] when one of [lights] is so near [at] that one would cover the other. */
     fun clearOf(at: LL, before: LL, lights: List<LL>): LL = if (lights.any { Geo.dist(it, at) < 20.0 }) before else at
 
+    /**
+     * Whether a limit is too old to go on showing while new ones can't be looked up: [ms] ago, [metres] back, going [was] then and [now] now
+     * (degrees, below 0 when not known). It stayed for 3 km, so a 55 from the main road was still up in the 25 of a town (banditelvis721).
+     */
+    fun tooOld(ms: Long, metres: Double, was: Double, now: Double): Boolean {
+        val turned = was >= 0 && now >= 0 && abs(((now - was + 540.0) % 360.0) - 180.0) >= 50.0
+        return ms > 600_000L || metres > if (turned) 80.0 else 1000.0
+    }
+
     /** How close together changes have to be to be shown at once: half a mile. Further apart, each is shown on its own. */
     const val TOGETHER = 804.0
 

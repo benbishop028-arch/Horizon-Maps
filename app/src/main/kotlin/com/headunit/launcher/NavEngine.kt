@@ -173,6 +173,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var limitEstimated by mutableStateOf(false)
     private var limitOkAt = 0L
     private var limitOkPos: LL? = null
+    /** Which way you were going then (degrees; below 0: not known). */
+    private var limitOkHead = -1.0
     private var limitFails = 0
     var cameraDist by mutableStateOf<Int?>(null)
     /** The camera ahead checks traffic lights rather than speed (GitHub #529). */
@@ -3926,7 +3928,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** [p] with its route ending at [at]. A kept address going to the house HERE gave becomes that one, with its credit, so it isn't kept either. */
     private fun endingAt(p: Place, at: LL): Place = if (at == p.pos) p else streetHere[p]?.takeIf { it.pos == at }?.let { h ->
         p.copy(sub = listOf(p.sub.split(", ").filter { it != L.t("Approximate") }.joinToString(", "), HereSearch.CREDIT).filter { it.isNotBlank() }.joinToString(" · "), pos = at, web = h.web, onStreet = true).also { HereSearch.pair(it, p) }
-    } ?: p.copy(pos = at)
+    } ?: p.copy(pos = at).also { ArrivalSide.note(at, ArrivalSide.houseAt(p.pos)) }
 
     /** Where a route to [to] should end: for a house address, the nearest point on the street it's on (see [StreetEnds]). */
     private fun streetTarget(to: Place): LL {
@@ -4874,7 +4876,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // A successful live road lookup takes ownership from the route sections, so later route gaps won't erase it.
         routeLimitShown = false
         if (v > 0.0) checkLimitChange(v, r.estimated)
-        limitOkAt = System.currentTimeMillis(); limitOkPos = at
+        limitOkAt = System.currentTimeMillis(); limitOkPos = at; limitOkHead = fix?.heading ?: -1.0
     }
 
     /** While navigating a TomTom route: the posted limit for exactly where you are on it, updated with every GPS fix. */
@@ -4929,7 +4931,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 pendHits = 0; pendLimit = -2.0
                 if (abs((speedLimit ?: -1.0) - o.ms) > 0.3 || limitEstimated) { speedLimit = o.ms; limitEstimated = false; noteLimit(o.ms, "the road ahead, read earlier", false) }
                 checkLimitChange(o.ms, false)
-                limitOkAt = routeLimitAt; limitOkPos = p.pos
+                limitOkAt = routeLimitAt; limitOkPos = p.pos; limitOkHead = p.heading
                 return
             }
         }
@@ -4944,7 +4946,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         pendHits = 0; pendLimit = -2.0
         if (speedLimit != hit.ms || limitEstimated) { speedLimit = hit.ms; limitEstimated = false; noteLimit(hit.ms, "the route (" + r.from.ifBlank { "offline" } + ")", false) }
         checkLimitChange(hit.ms, false)
-        limitOkAt = routeLimitAt; limitOkPos = p.pos
+        limitOkAt = routeLimitAt; limitOkPos = p.pos; limitOkHead = p.heading
     }
 
     /** The posted limits along the current route (metres along it) from the downloaded area or OpenStreetMap, for the stretches the route has none for. */
@@ -5142,9 +5144,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         noteRoad("", hd)
                         if (!routeLimitLive()) showLimit(Overpass.Limit(-1.0, true), p.pos)
                     } else {
-                        // keep showing the last known limit through a failed lookup; only drop it once it is clearly out of date (10 minutes or 3 km)
+                        // keep showing the last known limit through a failed lookup; only drop it once it is clearly out of date (see [RouteLimitsAhead.tooOld])
                         val okPos = limitOkPos
-                        if (!routeLimitLive() && (System.currentTimeMillis() - limitOkAt > 600_000 || (okPos != null && Geo.dist(okPos, p.pos) > 3000))) { speedLimit = null; limitEstimated = false }
+                        if (!routeLimitLive() && (RouteLimitsAhead.tooOld(System.currentTimeMillis() - limitOkAt, okPos?.let { Geo.dist(it, p.pos) } ?: 0.0, limitOkHead, hd))) { speedLimit = null; limitEstimated = false }
                         // the lookup itself failed: try again soon instead of waiting until the car has moved (and let an old road name
                         // drop once it's out of date)
                         refreshRoad()
@@ -9771,19 +9773,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // office on the left). The service's is used when the place is too close to the road, or almost straight ahead, to tell
         val d = dest?.pos ?: return said
         if (r.pts.size < 2) return said
-        val b = r.pts.last()
         // the direction over the last 25 m or so (a single last segment can be a stub of a metre or two)
         val (a, _) = pointAt(r, max(0.0, r.len - 25.0))
-        if (Geo.dist(a, b) < 5.0) return said
-        val kx = cos(Geo.rad(b.lat)) * 111320.0; val ky = 110574.0
-        val vx = (b.lon - a.lon) * kx; val vy = (b.lat - a.lat) * ky
-        val wx = (d.lon - b.lon) * kx; val wy = (d.lat - b.lat) * ky
-        val vl = Math.hypot(vx, vy); val wl = Math.hypot(wx, wy)
-        if (wl < 6.0) return said
-        val cross = (vx * wy - vy * wx) / vl
-        // sideways by at least 5 m, and not within about 25° of dead ahead or behind
-        if (Math.abs(cross) < 5.0 || Math.abs(cross) / wl < 0.42) return said
-        return if (cross > 0) "left" else "right"
+        return ArrivalSide.of(a, r.pts.last(), ArrivalSide.houseAt(d)).ifEmpty { said }
     }
 
     // ---- arrive by ----
