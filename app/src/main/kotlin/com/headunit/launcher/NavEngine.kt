@@ -2058,6 +2058,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun addStop(p: Place, next: Boolean = false) {
         val d = dest ?: return
         via = if (next) listOf(p) + via else via + p
+        // (following a track: the stops in the order the track passes them, #845)
+        if (trackVia.isNotEmpty()) { val line = trackLine(); val at = trackAt(line); via = via.sortedBy { GpxStore.along(line, it.pos, at) } }
         stopMode = false
         clearNearby()
         toast(L.t("Stop added: {0}", p.name), 2500)
@@ -3858,8 +3860,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var trackVia: List<LL> = emptyList()
     private var trackPassed = 0
 
-    /** Your stops, then the track's points still ahead: what every route request goes through. */
-    fun routeVia(): List<LL> = via.map { it.pos } + trackVia.drop(trackPassed.coerceAtMost(trackVia.size))
+    /** Your stops and the track's points still ahead, in the order you come to them: what every route request goes through. */
+    fun routeVia(): List<LL> {
+        val stops = via.map { it.pos }
+        if (trackVia.isEmpty()) return stops
+        val line = trackLine()
+        return GpxStore.withStops(line, stops, trackVia.drop(trackPassed.coerceAtMost(trackVia.size)), fix?.pos, trackAt(line))
+    }
+    /** The line being followed: the whole track, or the points of one of your own routes. */
+    private fun trackLine(): List<LL> = drivingTrack?.pts?.takeIf { it.size >= 2 } ?: trackVia
+    private fun trackAt(line: List<LL>): Int = trackVia.getOrNull(trackPassed - 1)?.let { GpxStore.along(line, it) } ?: 0
 
     fun showTrack(id: String) {
         scope.launch {

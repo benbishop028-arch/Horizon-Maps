@@ -204,6 +204,39 @@ object GpxStore {
      * Points along the track for the route to go through (silently: no "stop reached"), from where it starts: one every so often,
      * at most [max] (Mapbox takes 25 points in all), never closer than 1 km, and not the very start or end.
      */
+    /** Where [p] comes along [line]: the index of its nearest point, from [from] on. */
+    fun along(line: List<LL>, p: LL, from: Int = 0): Int {
+        var best = from.coerceIn(0, maxOf(0, line.size - 1)); var bd = Double.MAX_VALUE
+        for (i in best until line.size) { val d = Geo.dist(line[i], p); if (d < bd) { bd = d; best = i } }
+        return best
+    }
+
+    /**
+     * The points still to go through on a track being driven, with your own stops among them where each comes along the track
+     * [line] (#845: they all used to go first, so a stop halfway along sent you there and then back to the start). The stops keep
+     * their order. [from]: how far along the track you are. A stop well off the track and nearer than its start, while you're
+     * still on the way to the start, comes before it.
+     */
+    fun withStops(line: List<LL>, stops: List<LL>, track: List<LL>, here: LL?, from: Int = 0): List<LL> {
+        if (stops.isEmpty() || line.isEmpty()) return stops + track
+        val out = ArrayList<LL>(stops.size + track.size)
+        val toStart = here != null && from == 0 && track.firstOrNull() == line.first()
+        var at = from
+        var k = 0
+        val where = stops.map { s ->
+            val i = along(line, s, at)
+            if (toStart && Geo.dist(line[i], s) > 1000.0 && Geo.dist(here!!, s) < Geo.dist(here, line.first())) -1 else i.also { at = it }
+        }
+        var t = from
+        for (p in track) {
+            t = along(line, p, t)
+            while (k < stops.size && where[k] <= t) out += stops[k++]
+            out += p
+        }
+        while (k < stops.size) out += stops[k++]
+        return out
+    }
+
     fun viaPoints(pts: List<LL>, max: Int = 18): List<LL> {
         if (pts.size < 3) return emptyList()
         var len = 0.0

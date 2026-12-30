@@ -18,6 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 
+- GPX tracks: a stop added while following one is now visited where it comes along the track, not before its start (thanks to prozorowicz-leszek, #845)
 - Report button on Android Auto: the triangle stays yellow in day mode instead of turning black (thanks to joebGer19, #784)
 - GPX files: "Open with" and "Share" from your browser, messages or file manager now add the track and show it on the map (thanks to JoCarBin and prozorowicz-leszek, #824, #841)
 - Search from a launcher: a launcher's Search button now opens the search box, ready to type (thanks to iam-malc, #844)
