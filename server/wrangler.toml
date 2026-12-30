@@ -31,7 +31,7 @@ TRIP_SITE = "https://trip.hrznmaps.com"
 HERE_TRAFFIC = "on"
 # The most map squares from HERE in a calendar month (UTC), everyone together. Then the traffic stops until the next month. (30,000 are free.)
 HERE_MONTH_CAP = "500000"
-# The most squares for one subscriber in a day (UTC). One look at the map is about 3 to 5.
+# The most squares for one subscriber in a day (UTC). The app asks for about 14 every 5 minutes with no route, and up to 21 every 10 minutes with one.
 HERE_DAY_LIMIT = "750"
 # HERE's traffic along a route as a list, for arrival times later. The app doesn't use it yet, and it costs far more: leave it off.
 HERE_ROUTES = "off"

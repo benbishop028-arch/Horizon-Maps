@@ -112,20 +112,29 @@ class HereTrafficTest {
 
     // ---- how much is asked for
     private val here = LL(50.9097, -1.4044)
-    @Test fun `round the car it is always four squares, and the car is well inside them`() {
+    @Test fun `round the car there are small squares with it well inside, and a few larger ones`() {
         for (i in 0 until 200) { val p = LL(50.0 + i * 0.013, -3.0 + i * 0.017)
-            for (moving in listOf(false, true)) { val k = HereTraffic.round(p, i * 7.0, moving); assertEquals(4, k.size); assertTrue(k.all { HereTraffic.zoomOf(it) == 11 })
-                val x = (p.lon + 180) / 360 * 2048; assertTrue(k.any { HereTraffic.xOf(it) == Math.floor(x).toInt() }) } }
+            for (moving in listOf(false, true)) { val k = HereTraffic.round(p, i * 7.0, moving); assertEquals(k.size, k.toSet().size)
+                assertEquals(12, k.count { HereTraffic.zoomOf(it) == 13 }); assertTrue(k.count { HereTraffic.zoomOf(it) == 10 } in 1..4)
+                val x = (p.lon + 180) / 360 * 8192; assertTrue(k.take(4).any { HereTraffic.xOf(it) == Math.floor(x).toInt() } || moving)
+                assertTrue(k.any { HereTraffic.zoomOf(it) == 13 && HereTraffic.xOf(it) == Math.floor(x).toInt() }) } }
     }
-    @Test fun `a route is never more than seven squares, however long, and starts at the car`() {
+    @Test fun `a route is never more than twenty-one squares, however long, and starts at the car`() {
         val far = (0..400).map { LL(50.9 + it * 0.02, -1.4 + it * 0.01) }
-        val all = HereTraffic.along(far, null); assertTrue(all.size in 4..7); assertEquals(all.size, all.toSet().size)
-        assertTrue(all.count { HereTraffic.zoomOf(it) == 11 } <= 4); assertTrue(all.count { HereTraffic.zoomOf(it) == 8 } <= 3)
+        val all = HereTraffic.along(far, null); assertTrue(all.size in 10..21); assertEquals(all.size, all.toSet().size)
+        assertTrue(all.count { HereTraffic.zoomOf(it) == 13 } <= 14); assertTrue(all.count { HereTraffic.zoomOf(it) == 10 } == 4); assertTrue(all.count { HereTraffic.zoomOf(it) == 8 } <= 3)
         assertFalse(all.first() == HereTraffic.along(far, far[300]).first())
-        assertTrue(HereTraffic.along(listOf(here, LL(50.915, -1.40)), here).all { HereTraffic.zoomOf(it) == 11 })
+        assertTrue(HereTraffic.along(listOf(here, LL(50.915, -1.40)), here).let { k -> k.size <= 5 && k.all { HereTraffic.zoomOf(it) != 8 } })
         assertTrue(HereTraffic.along(emptyList(), here).isEmpty())
         // (one straight line with no points along it: the squares between are still found)
         assertTrue(HereTraffic.along(listOf(here, LL(52.5, -1.40)), here).size > 3)
+    }
+    @Test fun `only the part of a large square's line outside the small ones is used`() {
+        val l = HereTraffic.Line(DoubleArray(12) { if (it % 2 == 0) 51.0 + it else -1.0 }, 1.0, false, true, true, 5.0, 60.0, true)
+        fun cut(w: (LL) -> Boolean) = ArrayList<HereTraffic.Line>().also { HereTraffic.outside(l, it, w) }
+        assertTrue(l === cut { true }.single()); assertTrue(cut { false }.isEmpty())
+        val two = cut { it.lat < 53.5 || it.lat > 57.5 }; assertEquals(listOf(4, 6), two.map { it.pts.size }.sorted()); assertTrue(two.all { it.coarse && it.kmh == 60.0 })
+        assertEquals(51.0, two.minOf { it.pts[0] }, 0.0); assertEquals(61.0, two.maxOf { it.pts[it.pts.size - 2] }, 0.0)
     }
     @Test fun `a refusal is left alone for a good while`() {
         for (c in listOf(400, 403, 424, 429, 500, 503)) assertTrue("$c", HereTraffic.pause(c, null) >= 5 * 60_000L)

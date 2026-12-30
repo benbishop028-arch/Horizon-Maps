@@ -160,15 +160,15 @@ test("a square goes to HERE once, with nothing about the phone, and comes back u
   assert.equal(env.DB.raw.prepare("SELECT n FROM here_month WHERE kind = 'tile'").get().n, 3);
 });
 
-test("squares: only Plus, only real ones, and only zooms 7 to 12", async () => {
+test("squares: only Plus, only real ones, and only zooms 7 to 13", async () => {
   const env = setUp();
   const asked = await withHere(async () => {
     for (const s of ["", "x", session("r:" + ME), session(ME, 1000), session() + "x"]) assert.equal((await tile(env, undefined, s)).status, 401, s);
     assert.equal((await tile(env, undefined, undefined, { method: "POST" })).status, 405);
-    for (const at of ["6/1/1", "13/1/1", "11/2048/0", "11/0/2048", "11/1", "11/1/1/1", "11/1/x", "11/-1/1", "11/1.5/1", "", "11/1/1.pbf"]) assert.equal((await tile(env, at)).status, 400, at);
+    for (const at of ["6/1/1", "14/1/1", "11/2048/0", "11/0/2048", "11/1", "11/1/1/1", "11/1/x", "11/-1/1", "11/1.5/1", "", "11/1/1.pbf"]) assert.equal((await tile(env, at)).status, 400, at);
   }, square);
   assert.equal(asked.length, 0);
-  const good = await withHere(async () => { for (const at of ["7/0/0", "12/4095/4095"]) assert.equal((await tile(env, at + "?apiKey=mine")).status, 200, at); }, square);
+  const good = await withHere(async () => { for (const at of ["7/0/0", "13/8191/8191"]) assert.equal((await tile(env, at + "?apiKey=mine")).status, 200, at); }, square);
   assert.ok(good.every(a => a.u.endsWith("/omv?apiKey=" + KEY)));
 });
 

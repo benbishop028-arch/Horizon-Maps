@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.async
 import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.asinh
@@ -46,11 +47,17 @@ internal object HereTraffic {
     /** How many maps are up that show it (the phone's and the car's can both be). */
     val maps = mutableIntStateOf(0)
 
-    private const val NEAR = 11        // the squares round the car and along the road just ahead (about 12 km across in Britain)
-    private const val FAR = 8          // the rest of a long route (about 100 km across)
-    private const val AHEAD = 25_000.0 // how much of the route ahead is in the finer squares
-    private const val MOST_NEAR = 4
+    // HERE puts more roads in a smaller square: only motorways and the like in one 100 km across, most A roads in one of 25 km, and the
+    // rest of the main roads only in one of 3 km (tried round Southampton, December 2026)
+    private const val NEAR = 13        // round the car and along the road just ahead (about 3 km across in Britain)
+    private const val MID = 10         // round those (about 25 km)
+    private const val FAR = 8          // the rest of a long route (about 100 km)
+    private const val AHEAD = 25_000.0 // how much of the route ahead is in the small squares
+    private const val AROUND = 6_000.0 // with no route: how far round the car the middle squares reach at least, in metres
+    private const val MOST_NEAR = 14
+    private const val MOST_MID = 4
     private const val MOST_FAR = 3
+    private const val AT_ONCE = 4      // how many are asked for at the same time
     private const val EVERY = 5 * 60_000L
     private const val EVERY_ROUTE = 10 * 60_000L
     private const val OLD = 15 * 60_000L
@@ -79,19 +86,24 @@ internal object HereTraffic {
     private fun down(p: LL, z: Int) = (1 - asinh(tan(Math.toRadians(p.lat.coerceIn(-85.0, 85.0)))) / PI) / 2 * (1 shl z)
     private fun at(p: LL, z: Int): Long { val n = 1 shl z; return key(z, Math.floorMod(floor(across(p, z)).toInt(), n), floor(down(p, z)).toInt().coerceIn(0, n - 1)) }
 
-    /** The four squares nearest the car; [moving]: a little further the way it is going ([bearing]). */
+    /** The small squares nearest the car (four by four without the corners), then the middle ones round them; [moving]: a little further the way it is going ([bearing]). */
     fun round(p: LL, bearing: Double, moving: Boolean): List<Long> {
         val n = 1 shl NEAR; val b = Math.toRadians(bearing)
-        val x = floor(across(p, NEAR) - 0.5 + if (moving) 0.25 * sin(b) else 0.0).toInt(); val y = floor(down(p, NEAR) - 0.5 - if (moving) 0.25 * cos(b) else 0.0).toInt()
-        return listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1).map { (i, j) -> key(NEAR, Math.floorMod(x + i, n), (y + j).coerceIn(0, n - 1)) }.distinct()
+        val x = floor(across(p, NEAR) - 0.5 + if (moving) 0.8 * sin(b) else 0.0).toInt(); val y = floor(down(p, NEAR) - 0.5 - if (moving) 0.8 * cos(b) else 0.0).toInt()
+        val out = LinkedHashSet<Long>()
+        // (the middle four first, so what is nearest shows first)
+        for (ring in 0..1) for (i in -1..2) for (j in -1..2) { val edge = (if (i < 0 || i > 1) 1 else 0) + (if (j < 0 || j > 1) 1 else 0); if (edge == ring) out += key(NEAR, Math.floorMod(x + i, n), (y + j).coerceIn(0, n - 1)) }
+        val la = AROUND / 111_195.0; val lo = la / cos(Math.toRadians(p.lat.coerceIn(-80.0, 80.0)))
+        out += at(p, MID); for (i in intArrayOf(-1, 1)) for (j in intArrayOf(-1, 1)) out += at(LL(p.lat + la * i, p.lon + lo * j), MID)
+        return out.toList()
     }
 
-    /** The squares along a route, from where [here] is on it: fine ones for the next stretch, large ones for the rest. */
+    /** The squares along a route, from where [here] is on it: small ones for the next stretch, middle ones for longer, large ones for the rest. */
     fun along(pts: List<LL>, here: LL?): List<Long> {
         if (pts.isEmpty()) return emptyList()
         var from = 0
         if (here != null) { var best = Double.MAX_VALUE; for (i in pts.indices) { val d = Geo.dist(here, pts[i]); if (d < best) { best = d; from = i } } }
-        val near = LinkedHashSet<Long>(); val far = LinkedHashSet<Long>()
+        val near = LinkedHashSet<Long>(); val mid = LinkedHashSet<Long>(); val far = LinkedHashSet<Long>()
         var gone = 0.0
         for (i in from until pts.size) {
             // (a long straight has no points on it, so the squares it crosses are found every kilometre)
@@ -99,11 +111,13 @@ internal object HereTraffic {
             for (s in 1..n) {
                 val t = s.toDouble() / n; val p = LL(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
                 if (gone + d * t <= AHEAD && (near.size < MOST_NEAR || at(p, NEAR) in near)) near += at(p, NEAR)
-                else if (at(p, NEAR) !in near) { far += at(p, FAR); if (far.size > MOST_FAR) { far.remove(far.last()); return near.toList() + far } }
+                // (the middle ones from the start: they have the main roads beside the route too)
+                if (mid.size < MOST_MID || at(p, MID) in mid) mid += at(p, MID)
+                else { far += at(p, FAR); if (far.size > MOST_FAR) { far.remove(far.last()); return near.toList() + mid + far } }
             }
             gone += d
         }
-        return near.toList() + far
+        return near.toList() + mid + far
     }
 
     // ------------------------------------------------------------------ keeping it fresh
@@ -127,18 +141,19 @@ internal object HereTraffic {
             askedAt = now; askedFor = trip; problem = ""
             var got = 0; var done = false
             try {
-            for (k in want) {
-                if (held[k]?.let { now - it.at < EVERY - 5_000L } == true) continue
+            for (some in want.filter { k -> held[k]?.let { now - it.at < EVERY - 5_000L } != true }.chunked(AT_ONCE)) {
                 // (put away, or switched off, while it was asking)
                 if (!on(prefs)) break
-                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", 2 * 60_000L) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY) } }
-                asked++
-                if (r.lines == null) { problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); break }
-                held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime()); got++
+                val all = kotlinx.coroutines.coroutineScope { some.map { k -> async(kotlinx.coroutines.Dispatchers.IO) {
+                    k to try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", 2 * 60_000L) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY) } } }.map { it.await() } }
+                asked += all.size
+                for ((k, r) in all) if (r.lines != null) { held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime()); got++ }
+                val r = all.firstOrNull { it.second.lines == null }?.second ?: continue
+                problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); break
             }
             done = true
             } finally {
-                while (held.size > MOST_NEAR + MOST_FAR + 2) held.remove(held.keys.firstOrNull { it !in want } ?: break)
+                while (held.size > MOST_NEAR + MOST_MID + MOST_FAR) held.remove(held.keys.firstOrNull { it !in want } ?: break)
                 if (got > 0) changed()
                 // (the app was put away in the middle: the rest is asked for when it is back)
                 if (!done) askedAt = 0L
@@ -150,16 +165,30 @@ internal object HereTraffic {
 
     /** What is held now, for the work done off the main thread. */
     private class Shot(val squares: List<Pair<Long, Square>>) {
-        val fine: Set<Long> = squares.map { it.first }.filter { zoomOf(it) == NEAR }.toSet()
-        /** Each square's lines, without those of a large square where there is a fine one. */
+        private val zooms = squares.map { zoomOf(it.first) }.distinct()
+        private val keys: Set<Long> = squares.map { it.first }.toSet()
+        /** Each square's lines, without the parts of a larger square's that a smaller one held has too. */
         val lines: List<Line> by lazy {
-            val all = squares.flatMap { (k, s) -> if (zoomOf(k) == NEAR || fine.isEmpty()) s.lines else s.lines.filter { l -> val m = l.pts.size / 4 * 2; at(LL(l.pts[m], l.pts[m + 1]), NEAR) !in fine } }
+            val all = ArrayList<Line>()
+            for ((k, s) in squares) { val finer = zooms.filter { it > zoomOf(k) }; if (finer.isEmpty()) all += s.lines else for (l in s.lines) outside(l, all) { p -> finer.none { at(p, it) in keys } } }
             if (all.size <= MOST_LINES) all else all.sortedBy { it.minZoom }.take(MOST_LINES)
         }
         /** How many lines have the other direction's on the same spot. None of a motorway's do: its two sides are drawn apart. */
         val paired: Int by lazy { lines.count { it.both } }
     }
     @Volatile private var shot = Shot(emptyList())
+
+    /** Adds the parts of [l] to [out] whose steps' middles are [wanted]: the line itself when that is all of it. */
+    internal fun outside(l: Line, out: MutableList<Line>, wanted: (LL) -> Boolean) {
+        val n = l.pts.size / 2; var from = -1
+        fun end(to: Int) { if (from == 0 && to == n - 1) out += l
+            else if (from >= 0) out += Line(l.pts.copyOfRange(from * 2, to * 2 + 2), l.level, l.closed, l.left, l.both, l.minZoom, l.kmh, l.coarse); from = -1 }
+        for (i in 0 until n - 1) {
+            val yes = wanted(LL((l.pts[i * 2] + l.pts[i * 2 + 2]) / 2, (l.pts[i * 2 + 1] + l.pts[i * 2 + 3]) / 2))
+            if (yes) { if (from < 0) from = i } else end(i)
+        }
+        end(n - 1)
+    }
 
     private class Reply(val lines: List<Line>?, val problem: String = "", val wait: Long = 0L)
 
@@ -314,7 +343,7 @@ internal object HereTraffic {
             if (i > 0) { val x = l.pts[i] - l.pts[i - 2]; val y = l.pts[i + 1] - l.pts[i - 1]; val c = floor(maxOf(abs(x), abs(y)) / 0.008).toInt(); for (k in 1..c) if (cell(l.pts[i] - x * k / (c + 1), l.pts[i + 1] - y * k / (c + 1)) in cells) return true } }
             return false }
         val near = s.lines.filter { by(it) }
-        // HERE rounds its lines to the square's own grid: about 3 m in the fine squares and 25 m in the large ones, with the bends cut besides
+        // HERE rounds its lines to the square's own grid: under 1 m in the small squares, 6 m in the middle ones and 25 m in the large ones, with the bends cut besides
         val groups = listOf(near.filter { !it.coarse } to 40.0, near.filter { it.coarse } to 75.0).filter { it.first.isNotEmpty() }
             .map { (l, r) -> l to HorizonTraffic.Roads("", Array(l.size) { l[it].pts }, "", false, r) }
         val got = arrayOfNulls<Line>(m); val sure = BooleanArray(m)

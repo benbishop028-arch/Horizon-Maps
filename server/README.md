@@ -35,7 +35,7 @@ never as you type, and sends what was typed with the position rounded to about 1
 **The settings** (in the same place, and in `wrangler.toml`; a change works at once):
 - `HERE_TRAFFIC`: `on` or `off`. Off stops the traffic on the map straight away.
 - `HERE_MONTH_CAP`: the most squares in a calendar month (UTC), everyone together. Then traffic stops until the 1st.
-- `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). One look at the map is about 3 to 5.
+- `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). The app asks for about 14 every 5 minutes with no route, and up to 21 every 10 minutes with one.
 - `HERE_ROUTES`, `HERE_ROUTES_MONTH_CAP`, `HERE_ROUTES_DAY_LIMIT`: the same for the route lists. Leave them off.
 - `HERE_SEARCH`, `HERE_SEARCH_MONTH_CAP`, `HERE_SEARCH_DAY_LIMIT`: the same for house numbers, one lookup each.
 - Missing, 0 or mistyped (even `500,000`, with a comma) means no requests at all, never "no limit".
@@ -43,7 +43,7 @@ never as you type, and sends what was typed with the position rounded to about 1
 Both counts are kept in D1, so a restart doesn't clear them, and each request is counted before it is sent. If the database doesn't answer,
 nothing is sent. A request HERE fails to answer still counts.
 
-**What may be asked for:** squares from zoom 7 to 12 (6 km across or more in Britain; closer in, the app stretches the last one). For the lists, a circle of 100 m to 10 km, or a route of up to 300 points and 400 km, 10 to 200 m each side. (HERE's own limits are 50 km,
+**What may be asked for:** squares from zoom 7 to 13 (3 km across or more in Britain; many main roads are only in the ones from 13 on). For the lists, a circle of 100 m to 10 km, or a route of up to 300 points and 400 km, 10 to 200 m each side. (HERE's own limits are 50 km,
 300 points, 500 km and 5 km.) They are at the top of `here.js`. Only HERE's standard coverage is asked for: "deep coverage" (more small streets) is charged differently.
 
 **Price** (HERE's own table, 28 December 2026, before tax; check here.com/get-started/pricing). Every request is one transaction:
