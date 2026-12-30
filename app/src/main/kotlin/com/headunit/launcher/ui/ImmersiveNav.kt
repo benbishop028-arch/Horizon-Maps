@@ -173,6 +173,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.headunit.launcher.Geo
+import com.headunit.launcher.ThenTurn
 import com.headunit.launcher.LL
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.TripShare
@@ -2548,7 +2549,7 @@ internal fun ImmTurnCard(
                 // (bigger on the car screen, where it was hard to see on a small head unit, fahadfadi #589; both follow Turn arrow size)
                 if (rbShort) ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 48.dp else 42.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitNumber = t.thenExit, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 else ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 40.dp else 28.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-                BadgedLine(if (rbShort) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, if (car) 15.sp else 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
+                BadgedLine(if (rbShort) ThenTurn.street(t.thenStreet) else t.thenText, engine.ukRoadBadges, if (car) 15.sp else 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
                     // on the car screen a long street name wraps onto a second line before it's cut short (fjunakovic, #248)
                     maxLines = if (car) 2 else 1)
             }
@@ -2575,7 +2576,7 @@ internal fun ImmTurnCard(
             }.panel(6.dp, RoundedCornerShape(24.dp), TealDeep).padding(start = 16.dp, end = 20.dp, top = under + 7.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) (if (rb) 44.dp else 38.dp) else if (rb) 36.dp else 27.dp) * arrowK).centredArrow(t.thenManeuver, null), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise,
                 exitNumber = if (rb) t.thenExit else 0, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-            BadgedLine(if (rb) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 16.sp, Color.White, Modifier.padding(start = 9.dp), maxLines = if (car) 2 else 1)
+            BadgedLine(if (rb) ThenTurn.street(t.thenStreet) else t.thenText, engine.ukRoadBadges, 16.sp, Color.White, Modifier.padding(start = 9.dp), maxLines = if (car) 2 else 1)
         }
     }
     }
@@ -4191,7 +4192,7 @@ private fun exampleTurn(): com.headunit.launcher.TurnInfo {
     return remember(L.locale) {
         com.headunit.launcher.TurnInfo(
             500.0, "A38", "TURN_RIGHT", "TURN_LEFT",
-            L.t("Then {0}", Geo.maneuverText("TURN_LEFT") + L.t(" onto {0}", "B4123")),
+            ThenTurn.followUp("TURN_LEFT", Geo.maneuverText("TURN_LEFT"), L.t(" onto {0}", "B4123")),
             com.headunit.launcher.LaneSec(0.0, 1.0, listOf(
                 com.headunit.launcher.Lane(listOf("LEFT"), null), com.headunit.launcher.Lane(listOf("STRAIGHT"), null),
                 com.headunit.launcher.Lane(listOf("RIGHT"), "RIGHT"))),
