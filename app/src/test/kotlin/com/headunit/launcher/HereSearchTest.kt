@@ -76,4 +76,12 @@ class HereSearchTest {
         }
         assertEquals("Town", HereSearch.exact(at("12 High Street", "Approximate, Town"), here).sub)
     }
+
+    @Test fun typingAsksOnlyForEnoughOfAnAddressAndNotAgainAndAgain() {
+        for (q in listOf("12 Hi", "12 Hig", "High Street", "12", "", "12 SO17 1")) assertFalse(q, HereSearch.mayType(q, 1000))
+        assertTrue(HereSearch.mayType("71 SO17 1BJ", 1000))
+        for (i in 1..3) assertTrue(HereSearch.mayType("72 High Street", 1000L * i))
+        assertFalse(HereSearch.mayType("72 High Street T", 5000)); assertTrue(HereSearch.mayType("73 High Street", 5000))
+        assertTrue(HereSearch.mayType("72 High Street", 11 * 60_000L))
+    }
 }

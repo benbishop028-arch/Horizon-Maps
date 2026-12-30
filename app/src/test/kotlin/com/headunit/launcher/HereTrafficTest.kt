@@ -182,6 +182,27 @@ class HereTrafficTest {
         assertEquals(listOf("here-a", "here-a", "here-d"), got.map { HereTraffic.whole(it.id) }); assertEquals(3, got.map { it.id }.toSet().size); assertEquals("rte~1", HereTraffic.whole("rte~1"))
         HereTraffic.hold(emptyMap())
     }
+    @Test fun `a clear road that is slower than thought isn't called traffic`() {
+        // (clear, but at half the speed the route was planned with: it counts in the time only)
+        val clear = look(hereRoad(40, 60, 36.0, 1.0)); assertTrue(clear.live!!.late(0.0) > 30.0); assertEquals(0.0, clear.live!!.late(0.0, jam = true), 0.0)
+        assertTrue(clear.live!!.counted(0.0).all { it.secs == 0.0 }); assertTrue(clear.levels.all { it == 0 })
+        val slow = look(hereRoad(40, 60, 36.0, 0.45)).live!!; assertEquals(slow.late(0.0), slow.late(0.0, jam = true), 1e-6)
+        HereTraffic.hold(emptyMap())
+    }
+    @Test fun `a closed road with nothing said about it gets one sign`() {
+        fun l(lat: Double, closed: Boolean = true) = HereTraffic.Line(doubleArrayOf(lat, -1.0, lat + 0.001, -1.0), 0.0, closed, true, false, 0.0)
+        val k = HereTraffic.key(13, 1, 1)
+        HereTraffic.hold(mapOf(k to listOf(l(51.0), l(51.001), l(51.02), l(51.04, false), l(51.06), l(60.0))),
+            mapOf(k to listOf(HereTraffic.Event("a", "roadClosed", listOf(LL(51.02, -1.0), LL(51.021, -1.0)), 0, 0), HereTraffic.Event("b", "roadWorks", listOf(LL(51.06, -1.0), LL(51.061, -1.0)), 0, 0))))
+        val got = HereTraffic.closedLines(-1.1, 50.9, -0.9, 51.1, now = 1000)
+        assertEquals(listOf(51.0, 51.06), got.map { it.pts[0].lat }); assertTrue(got.all { it.cat == "roadClosed" && it.id.startsWith(HereTraffic.ID) })
+        HereTraffic.hold(emptyMap())
+    }
+    @Test fun `the report counts what HERE calls the roads`() {
+        fun l(level: Double, full: Double, closed: Boolean = false) = HereTraffic.Line(doubleArrayOf(51.0, -1.0, 51.1, -1.0), level, closed, true, false, 0.0, full = full)
+        assertEquals("clear 3 (over a quarter full 2, over 40% 1, not given 0), a little slow 1, slow 1, queuing 1, stopped 1, closed 1",
+            HereTraffic.kinds(listOf(l(1.0, 0.1), l(1.0, 0.3), l(1.0, 0.5), l(0.7, 0.5), l(0.45, 0.6), l(0.2, 0.8), l(0.05, 0.9), l(0.0, 1.0, true))))
+    }
     @Test fun `a refusal is left alone for a good while`() {
         for (c in listOf(400, 403, 424, 429, 500, 503)) assertTrue("$c", HereTraffic.pause(c, null) >= 5 * 60_000L)
         assertEquals(3 * 3600_000L, HereTraffic.pause(429, "2000000")); assertEquals(5 * 60_000L, HereTraffic.pause(429, "1"))

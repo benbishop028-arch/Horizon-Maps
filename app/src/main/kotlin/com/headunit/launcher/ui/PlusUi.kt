@@ -66,6 +66,13 @@ private fun android.content.Context.activity(): android.app.Activity? {
     return null
 }
 
+/** Works out whether this is a phone or a car's screen, for what Plus has here. */
+@Composable
+private fun KnowDevice() {
+    val ctx = LocalContext.current.applicationContext
+    androidx.compose.runtime.LaunchedEffect(Unit) { try { HereDevice.check(ctx, com.headunit.launcher.Prefs(ctx)) } catch (e: Exception) { } }
+}
+
 /** Google Play's own page for managing (or cancelling) the subscription. */
 internal fun openPlusManage(ctx: android.content.Context) {
     try {
@@ -81,6 +88,8 @@ internal fun PlusDialog(onClose: () -> Unit) {
     val c = LocalVw.current
     val wide = LocalConfiguration.current.let { it.screenWidthDp >= 720 && it.screenWidthDp > it.screenHeightDp }
     // (HERE's traffic and addresses aren't allowed on a screen fitted in a car, so they aren't offered as this device's own there)
+    // (in the first-time setup nothing has looked at which kind of device this is yet: a phone was shown the head unit's page)
+    KnowDevice()
     val here = HereDevice.allowed
     var plan by remember { mutableStateOf("monthly") }
     val traffic: @Composable () -> Unit = {

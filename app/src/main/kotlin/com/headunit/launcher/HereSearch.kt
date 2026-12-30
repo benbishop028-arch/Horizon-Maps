@@ -6,7 +6,7 @@ import org.json.JSONObject
 /**
  * A house number from HERE, for Horizon Maps Plus on phones and Android Auto (never on a head unit: see [HereDevice]), when the app's own
  * search files and OpenStreetMap haven't got it. There is no free list of every house in the UK. Asked through the key server, which has
- * the key and the limits (server/here.js), only when search is pressed, not as you type.
+ * the key and the limits (server/here.js), when search is pressed or you stop for a moment while typing, never for each letter.
  *
  * What HERE finds is never kept or sent to another device or service. What is kept instead ([keep]) is the address that was typed, with where the
  * app's own maps have that street or postcode, marked "Approximate"; setting off to it asks HERE again for the house ([again]).
@@ -154,6 +154,24 @@ internal object HereSearch {
             read(r.body, q, house).also { last = Last(ask, now, it); remember(it) }
         } catch (e: Exception) { problem = e.javaClass.simpleName; emptyList() }
     }
+
+    /** The last answer when it already has the house in [q], a few letters further on: nothing new is asked for. */
+    fun already(q: String, near: LL?): List<Place>? = last?.takeIf { it.got.isNotEmpty() && android.os.SystemClock.elapsedRealtime() - it.at < 10 * 60_000L && !wanted(q, near, it.got) }?.got
+
+    /** When each house number was asked for while typing, in memory only. */
+    private val typedAt = HashMap<String, ArrayDeque<Long>>()
+    /** Whether [q], still being typed, is worth asking for: enough of a street's name or a whole postcode, and not the same number over and over. */
+    fun mayType(q: String, now: Long = android.os.SystemClock.elapsedRealtime()): Boolean {
+        val p = SearchQuery.parse(q) ?: return false; val num = p.house ?: return false
+        if (p.words.none { w -> w.count { it.isLetter() } >= 4 } && OfflinePostcodes.houseAndPostcode(q) == null) return false
+        synchronized(typedAt) {
+            typedAt.values.removeAll { d -> while (d.isNotEmpty() && now - d.first() > 10 * 60_000L) d.removeFirst(); d.isEmpty() }
+            val d = typedAt.getOrPut(num) { ArrayDeque() }
+            if (d.size >= MOST_TYPED) return false
+            d.addLast(now); return true
+        }
+    }
+    private const val MOST_TYPED = 3
 
     /** For the problem report: never what was searched for. */
     fun report(): String = "HERE addresses: " + (if (on()) "on" else "off") + " · search pressed $pressed times, $missing for a house number not found · $asked asked" + (if (problem.isEmpty()) "" else " · $problem")

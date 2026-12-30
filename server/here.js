@@ -5,7 +5,7 @@
 // POST /here/flow               the roads round the car or along a route as a list, with their normal speeds too. Dearer, and not used by the
 //                               app: kept for arrival times later, with a switch of its own, HERE_ROUTES. Positions in 100 000ths of a degree:
 //   { "circle": [lat, lon], "r": metres }   or   { "line": [lat, lon, lat, lon, ...], "r": metres }
-// POST /here/find               one house number our own search files haven't got, when search is pressed (never as you type). Switched on with
+// POST /here/find               one house number our own search files haven't got, when search is pressed or you stop typing for a moment (never for each letter). Switched on with
 //                               HERE_SEARCH: { "q": what was typed, "at": [lat, lon] in 100ths of a degree (about 1 km), "cc": "GBR", "lang": "en" }
 // The answers are HERE's own, passed straight on. A square is 3 km across or more in Britain, so its address says only roughly where; a route or
 // a circle is in the body, never in the address.

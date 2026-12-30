@@ -11,12 +11,13 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - App colours: choose System in Settings › Map style to match the app's cards and buttons to your wallpaper, on Android 12 and later (thanks to millienmax, #676)
 - Live traffic with Horizon Maps Plus (Google Play version): slow, queuing and closed roads show in colour around you and along your route, from HERE. Roadworks, closures and accidents come with it: roadworks and closures are on the map with or without a route, closed roads have a red and white line, and you get a warning before any on your route. It works on phones and Android Auto, not on car head units
 - When roads reopen with Horizon Maps Plus (Google Play version): tap a closed road or roadworks sign on the map to see when it ends, where that's known, and how far away it is. On phones
-- House numbers with Horizon Maps Plus (Google Play version): when the free maps don't have a house number, pressing search finds it with HERE. It works on phones and Android Auto, not on car head units. A saved one is kept as the address with its road's place on the free maps, and the exact house is looked up again when you set off
+- House numbers with Horizon Maps Plus (Google Play version): when the free maps don't have a house number, HERE finds it when you stop typing or press search. It works on phones and Android Auto, not on car head units. A saved one is kept as the address with its road's place on the free maps, and the exact house is looked up again when you set off
 - Save the exact spot: when you arrive at a saved address the maps only know roughly (marked "Approximate"), the arrival card can save the spot where you stopped
 - Live traffic in arrival times with Horizon Maps Plus (Google Play version): slow traffic ahead on your route is added to the time left, on phones and Android Auto
 - Faster routes with Horizon Maps Plus (Google Play version): when traffic on your route is holding you up, the app looks for a quicker way round and offers it if it saves three minutes or more. The routes you choose from before setting off show their times with traffic too. On phones and Android Auto
 
 ### Improved
+- Your places in the Google Play version: they show how long the drive takes, green, amber or red for the traffic with Plus, once the roads there are on your device
 - App icon: a tidier map behind the arrow, in the day and night icons
 - Arrival times on long trips: routes planned on your device now allow for the usual traffic over the whole drive, not just at the time you set off
 - Home and Work in the Google Play version: they show how long the drive takes instead of how far it is, once the roads there are on your device

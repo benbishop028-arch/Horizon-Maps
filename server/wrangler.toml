@@ -37,7 +37,7 @@ HERE_DAY_LIMIT = "1500"
 HERE_ROUTES = "off"
 HERE_ROUTES_MONTH_CAP = "4500"
 HERE_ROUTES_DAY_LIMIT = "60"
-# House numbers from HERE when our own search files haven't got one (Plus, only when search is pressed). 30,000 a month are free, so at this
+# House numbers from HERE when our own search files haven't got one (Plus, when search is pressed or you stop typing for a moment). 30,000 a month are free, so at this
 # cap it costs nothing.
 HERE_SEARCH = "on"
 HERE_SEARCH_MONTH_CAP = "30000"

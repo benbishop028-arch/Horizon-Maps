@@ -173,7 +173,7 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     val barPx = rememberBarPx(target, wide)
     fun place(): Float = if (wide > 0) barPx.intValue / wide.toFloat() else target
     val bins = 120
-    val levels = remember(r, r.sev.size, engine.barEvents) {
+    val levels = remember(r, r.sev.size, engine.barEvents, engine.sevTick) {
         val out = IntArray(bins)
         for (i in r.sev.indices) {
             if (i + 1 >= r.cum.size) break

@@ -23,7 +23,7 @@ can't tell what it is talking to, so that check is the app's job. **It is off un
 `POST /here/flow` is HERE's Traffic API v7: the roads round the car or along a route as a list, with their normal speeds too. It costs about 25 times as
 much for each request, the app doesn't use it, and it has a switch and limits of its own (`HERE_ROUTES...`). It is kept for arrival times later.
 
-`POST /here/find` is HERE's Geocoding & Search API v7, for a house number our own search files haven't got. The app asks only when search is pressed,
+`POST /here/find` is HERE's Geocoding & Search API v7, for a house number our own search files haven't got. The app asks only when search is pressed, or once you stop typing for a moment with a house number in it,
 never as you type, and sends what was typed with the position rounded to about 1 km. It has its own switch and limits (`HERE_SEARCH...`).
 
 **Setting it up:** in the Cloudflare dashboard, Workers > `horizon-maps-keys` > Settings > Variables and secrets:
