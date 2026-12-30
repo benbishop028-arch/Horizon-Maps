@@ -491,6 +491,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(180)) }
                     if (back.value > 0.01f) Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).graphicsLayer { alpha = back.value }.background(c.bg))
                 }
+                // the car has the map: the turns to come, in its place on the phone (#858)
+                if (carHasMap && !settings && !PipUi.on) CarTurnList(engine)
                 // a route asked for with no key and nothing downloaded: the box for one
                 if (engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
                 // no key and nothing downloaded: the roads a trip needs (asks first on mobile data, then how far it has got)
