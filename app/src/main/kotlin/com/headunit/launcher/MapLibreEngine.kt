@@ -758,6 +758,23 @@ object MapLibreEngine {
         return out
     }
 
+    /** The map's street names as chosen for the car screen (#840): "main" keeps those of the main roads, "off" none. */
+    private fun fewerStreetNames(style: String, mode: String): String {
+        if (mode != "main" && mode != "off") return style
+        val j = JSONObject(style); val layers = j.getJSONArray("layers")
+        for (i in 0 until layers.length()) {
+            val l = layers.getJSONObject(i); val id = l.optString("id")
+            if (id != "road-label" && id != MapExtras.ROUTE_NAMES) continue
+            val layout = l.optJSONObject("layout") ?: continue
+            if (mode == "off") { layout.put("visibility", "none"); continue }
+            // (the roads along your route keep theirs: that layer is left as it is)
+            val name = layout.opt("text-field") ?: continue
+            if (id == "road-label") layout.put("text-field", JSONArray().put("match").put(JSONArray().put("get").put("class"))
+                .put(JSONArray().put("motorway").put("trunk").put("primary").put("secondary")).put(name).put(""))
+        }
+        return j.toString()
+    }
+
     internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0, dawn: Boolean = false): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
@@ -929,7 +946,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, dawnLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, dawnLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, streetNames: String = "all", trafficGreen: Boolean = true, hills: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(LayerOpts(paths, trafficGreen, hills, trafficHeavy))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
@@ -1040,7 +1057,7 @@ object MapLibreEngine {
         }
         LaunchedEffect(resting) { restHook[0]?.invoke() }
         val tiltDeg = remember { mutableIntStateOf(60) }
-        val styleJson = remember(style, trafficKey, dusk, dawn, satellite, satKey, theme?.key) { withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme, lat, lon, dawn) }
+        val styleJson = remember(style, trafficKey, dusk, dawn, satellite, satKey, theme?.key, streetNames) { fewerStreetNames(withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme, lat, lon, dawn), streetNames) }
         // (read by the 3D drawing's switches, which the new style sets again once it has loaded)
         satShown = satellite
         // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing

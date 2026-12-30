@@ -383,6 +383,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Text size", "", "Sizes on the car screen", 14),
     SettingRef("Navigation arrow size", "", "Sizes on the car screen", 14),
     SettingRef("Road name size", "", "Sizes on the car screen", 14),
+    SettingRef("Street names on the map", "", "Sizes on the car screen", 14),
     SettingRef("Road name colour", "", "Sizes on the car screen", 14),
     SettingRef("Bar height", "The search bar at the top, slimmer to leave more map", "Sizes on the car screen", 14),
     SettingRef("Map sharpness", "", "Smoothness", 15),

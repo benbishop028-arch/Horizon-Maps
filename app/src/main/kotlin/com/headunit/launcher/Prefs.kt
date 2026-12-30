@@ -622,6 +622,8 @@ internal object PreferenceKeys {
     const val OFFER_NO_TOLL = "offernotoll"
     const val ROAD_NAME_SIZE = "roadnamesize"
     const val CAR_ROAD_NAME_SIZE = "carroadnamesize"
+    /** Street names on the car screen's map: "all", "main" (main roads only) or "off" (#840). */
+    const val CAR_STREET_NAMES = "carstreetnames"
     /** The road name under the arrow: "blue", or "white" (black writing and a thin black edge), in the app and on Android Auto. */
     const val ROAD_NAME_LOOK = "roadnamelook"
     const val CAR_MODEL = "carmodel"

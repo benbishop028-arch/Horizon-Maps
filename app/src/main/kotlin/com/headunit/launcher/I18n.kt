@@ -906,6 +906,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nReportTap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTrip.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusHeadUnit.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nStreetNames.rows(code))
         for (code in m.keys) addOwn(m, code, I18nVoiceLanguage.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCarTurnList.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneBatteryPlace.rows(code))

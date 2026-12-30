@@ -177,6 +177,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             hideTraffic = byFoot || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||
                 (prefs.b(com.headunit.launcher.PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing),
             buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), roofs = prefs.b(com.headunit.launcher.PreferenceKeys.ROOFS, true), theme = look.theme,
+            streetNames = if (engine.map.onCar) prefs.s(com.headunit.launcher.PreferenceKeys.CAR_STREET_NAMES, "all") else "all",
             paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = ownTraffic || prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),   // (our own: no colour means not known, so moving roads are always green)
             hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false),
             trafficHeavy = !ownTraffic && prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_HEAVY, false),

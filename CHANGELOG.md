@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 
+- Street names on Android Auto: show all, main roads only or none, in Settings, under the car screen sizes (thanks to em-pi-three, #840)
 - Head unit launchers: the navigation notification now also carries the lanes, distance and time left, the next camera and the destination, plus the speed limit with no route (thanks to iam-malc, #857)
 - Voice language: have the screens in one language and spoken directions and warnings in another, in Settings › Language (thanks to zyonee, #672)
 - Turn list on your phone: while Android Auto shows the map, your phone lists every turn still to come, with distances and times (thanks to mronion212, #858)

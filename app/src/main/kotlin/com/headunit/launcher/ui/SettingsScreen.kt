@@ -1850,6 +1850,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
             SSlider(L.t("Text size"), prefs.i(PreferenceKeys.CAR_TEXT_SIZE, 100).toFloat(), 70f..200f, "%", sub = L.t("Independent of card and button sizing"), steps = 25, reset = 100f) { prefs.put(PreferenceKeys.CAR_TEXT_SIZE, it) }
             SSlider(L.t("Navigation arrow size"), prefs.i(PreferenceKeys.CAR_ARROW_SIZE, 100).toFloat(), 30f..180f, "%", reset = 100f) { prefs.put(PreferenceKeys.CAR_ARROW_SIZE, it) }
             SSlider(L.t("Road name size"), prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).toFloat(), 70f..200f, "%", sub = L.t("The name of the road you're on, under your arrow"), steps = 12, reset = 100f) { prefs.put(PreferenceKeys.CAR_ROAD_NAME_SIZE, it) }
+            SChoice(L.t("Street names on the map"), listOf("all" to L.t("All"), "main" to L.t("Main roads only"), "off" to L.t("Off")), prefs.s(PreferenceKeys.CAR_STREET_NAMES, "all"), def = "all") { prefs.put(PreferenceKeys.CAR_STREET_NAMES, it) }
             SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
         }
     }
