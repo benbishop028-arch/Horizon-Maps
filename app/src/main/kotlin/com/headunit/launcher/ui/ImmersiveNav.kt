@@ -2450,6 +2450,7 @@ internal fun ImmTurnCard(
                     val no = if (signPlaces.isNotEmpty() && engine.ukRoadBadges) roadRefRx.find(t.street)?.value else null
                     RoadLine(no ?: if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 10.dp), ref = if (t.landmark.isBlank()) t.ref else "", lines = if (car) 2 else 1)
                 }
+                if (t.secs >= 300) Text(Geo.fmtDur(t.secs.toDouble()) + " · " + com.headunit.launcher.Clock.hm(System.currentTimeMillis() + t.secs * 1000L), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, maxLines = 1)
                 if (signPlaces.isNotEmpty() || exitLine.isNotEmpty()) Text(listOf(exitLine, signPlaces).filter { it.isNotEmpty() }.joinToString(" · "), color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = if (car) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
@@ -2507,6 +2508,12 @@ internal fun ImmTurnCard(
                 }
                 if (signPlaces.isNotEmpty() && placesBelow) Text(signPlaces, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else 15.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = if (car) 2 else 1, overflow = TextOverflow.Ellipsis)
+            }
+            // a long way to the next turn: how long that is, and the time you get there (#820)
+            if (t.secs >= 300) Column(Modifier.padding(start = 10.dp).align(Alignment.Top), horizontalAlignment = Alignment.End) {
+                Text(Geo.fmtDur(t.secs.toDouble()), color = Color.White, fontSize = if (compact) 15.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(remember(t.secs / 60) { com.headunit.launcher.Clock.hm(System.currentTimeMillis() + t.secs * 1000L) }, color = Color.White.copy(alpha = 0.8f),
+                    fontSize = if (compact) 13.sp else 15.sp, maxLines = 1, softWrap = false)
             }
             // the turn straight after, as a small arrow (the "Then" line below is used instead when that style is chosen); the arrows of both
             // follow Settings > Turn arrow size with the main one (they stayed tiny whatever it was set to, fahadfadi #589)

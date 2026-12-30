@@ -38,6 +38,8 @@ class TurnInfo(
     val thenRbIn: Double = -1.0, val thenRbOut: Double = -1.0,
     /** How far it is to the end of the lanes shown: the turn, or a junction before it that you go straight on through. */
     val laneDist: Double = dist,
+    /** Seconds until this turn, worked out from the route's own times; 0 when unknown. */
+    val secs: Int = 0,
 )
 /** Countries that use miles for road distances and speeds. */
 val MILES_COUNTRIES = setOf("GB", "US", "PR", "LR", "MM", "IM", "GG", "JE", "VG", "VI", "AG", "DM", "GD", "KN", "LC", "VC", "BS", "KY", "FK", "SH", "WS", "GU", "AS", "MP")

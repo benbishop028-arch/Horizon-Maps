@@ -4,6 +4,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+
+- Time to the next turn: when it's more than 5 minutes away, the turn card shows how long that is and the time you'll get there (#820)
+
 ### Improved
 - Subscribing on a car head unit in the Google Play version: it now says first that live traffic and better address search don't work there, and why
 
