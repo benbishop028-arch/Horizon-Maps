@@ -136,7 +136,8 @@ async function session(req, env) {
   }
   if (body.map !== "maplibre") return json({ error: "this version of the app is too old: please update" }, 410);
   const out = { expiresIn: HOUR, plus, checked };
-  if (plus) out.session = await sign(env, install, Math.floor(Date.now() / 1000) + HOUR);
+  // (made from the purchase, one way, not from the install: HERE's daily limits are then for one subscription however many devices use it)
+  if (plus) out.session = await sign(env, await hmac(env, "plus:" + token), Math.floor(Date.now() / 1000) + HOUR);
   return json(out);
 }
 

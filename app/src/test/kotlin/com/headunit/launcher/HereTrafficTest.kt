@@ -140,7 +140,27 @@ class HereTrafficTest {
         val m = 60_000L
         assertEquals(15 * m, HereTraffic.every(false, false, 0.0, 20.0)); assertEquals(5 * m, HereTraffic.every(false, true, 0.0, 0.0))
         assertEquals(5 * m, HereTraffic.every(false, false, 8.0, 50.0)); assertEquals(5 * m, HereTraffic.every(false, false, 0.0, 900.0))
-        assertEquals(10 * m, HereTraffic.every(true, false, 0.0, 0.0)); assertEquals(10 * m, HereTraffic.every(true, true, 20.0, 900.0))
+        assertEquals(5 * m, HereTraffic.every(true, false, 0.0, 0.0)); assertEquals(5 * m, HereTraffic.every(true, true, 20.0, 900.0))
+        // left in one place for hours with the map up; a queue isn't that
+        assertEquals(30 * m, HereTraffic.every(false, false, 0.0, 20.0, 4)); assertEquals(5 * m, HereTraffic.every(true, false, 0.0, 20.0, 8)); assertEquals(30 * m, HereTraffic.every(true, false, 0.0, 20.0, 9))
+        assertEquals(5 * m, HereTraffic.every(true, false, 0.0, 900.0, 50)); assertEquals(5 * m, HereTraffic.every(false, false, 9.0, 0.0, 50)); assertEquals(5 * m, HereTraffic.every(false, true, 0.0, 0.0, 50))
+    }
+    @Test fun `further along a route the small squares are only asked for where the larger ones don't know the road`() {
+        // 24 km north, with a point every 100 m
+        val pts = (0..240).map { LL(50.9 + it * 0.0009, -1.4) }; val a = HereTraffic.ahead(pts, null)
+        assertEquals(HereTraffic.along(pts, null), a.near.keys.toList() + a.wide)
+        fun road(from: Int, to: Int, zoom: Int = 10) = HereTraffic.key(zoom, 508, 342) to (from until to).flatMap { i -> listOf(0, 1).map { back ->
+            val p = doubleArrayOf(pts[i].lat, -1.4 + back * 0.0002, pts[i + 1].lat, -1.4 + back * 0.0002)
+            HereTraffic.Line(if (back == 1) doubleArrayOf(p[2], p[3], p[0], p[1]) else p, 1.0, false, true, true, 7.0, 90.0, true) } }
+        HereTraffic.hold(emptyMap()); val none = HereTraffic.further(a, pts)
+        assertTrue(none.size >= 4 && none.all { HereTraffic.zoomOf(it) == 13 && a.near.getValue(it)[0] > 8000.0 })
+        HereTraffic.hold(mapOf(road(0, 240))); assertTrue(HereTraffic.further(a, pts).isEmpty())
+        // the road is only known for the first 16 km
+        HereTraffic.hold(mapOf(road(0, 160))); val some = HereTraffic.further(a, pts)
+        assertTrue(some.isNotEmpty() && some.size < none.size && some.all { a.near.getValue(it)[1] > 15_800.0 })
+        // a small square held says nothing about what the larger ones know
+        HereTraffic.hold(mapOf(road(0, 240, 13))); assertEquals(none, HereTraffic.further(a, pts))
+        HereTraffic.hold(emptyMap())
     }
     @Test fun `roadworks and closures come with the traffic`() {
         fun road(vararg tags: Long) = Out().sub(2, Out().also { o -> tags.forEach { o.v(it) } }.bytes).num(3, 2).sub(4, line(0, 0, 4096, 4096)).bytes

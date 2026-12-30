@@ -10,6 +10,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.asinh
@@ -26,7 +28,7 @@ import kotlin.math.tan
  *
  * The app fetches the squares itself rather than leaving it to the map, because the map would ask at every move and zoom, try again by
  * itself after an error, and keep a copy on the device. HERE's terms, and what each square costs, need it this way: a few squares every
- * 5 minutes round the car, or every 10 along a route, held in memory only and dropped when they are old. They are only for showing on
+ * 5 or 10 minutes round the car or along a route, held in memory only and dropped when they are old. They are only for showing on
  * the screen: never put them in anything that is learnt, logged, reported or sent.
  */
 internal object HereTraffic {
@@ -53,6 +55,7 @@ internal object HereTraffic {
     private const val MID = 10         // round those (about 25 km)
     private const val FAR = 8          // the rest of a long route (about 100 km)
     private const val AHEAD = 25_000.0 // how much of the route ahead is in the small squares
+    private const val SURE = 8_000.0   // how much of it always is; beyond that only where the larger ones don't know the route's own roads
     private const val AROUND = 6_000.0 // with no route: how far round the car the middle squares reach at least, in metres
     private const val MOST_NEAR = 14
     private const val MOST_MID = 4
@@ -60,9 +63,11 @@ internal object HereTraffic {
     private const val MOST_MORE = 14     // for other routes, beside your own
     private const val AT_ONCE = 4      // how many are asked for at the same time
     private const val EVERY = 5 * 60_000L
-    private const val EVERY_ROUTE = 10 * 60_000L
     private const val EVERY_PARKED = 15 * 60_000L
+    private const val EVERY_LEFT = 30 * 60_000L
     private const val M = 60_000L
+    private const val BAD = 15 * M     // how long a square that can't be had or read is left alone
+    private const val OTHERS = 15 * M  // how old the squares along other routes may be
     /** From how old a square is asked for again: what is right round the car or on the route just ahead ([close]) first, the large far ones last. */
     internal fun renewFrom(zoom: Int, close: Boolean): Long = when { zoom <= FAR -> 20 * M; zoom <= MID || !close -> 10 * M; else -> 5 * M } - 45_000L
     /** From how old it is let go: long enough to be there until it is next asked for, a quarter of an hour on when just parked. */
@@ -85,6 +90,13 @@ internal object HereTraffic {
     @Volatile private var asked = 0
     @Volatile private var problem = ""
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Squares that couldn't be had or read, and until when they are left alone: one of them must not hold up the rest, or be paid for again and again. */
+    private val bad = HashMap<Long, Long>()
+    /** How many times running it was asked from the same spot, and how many times running there was no answer. */
+    private var still = 0
+    private var fails = 0
+    /** Something came that isn't shown yet. */
+    private var news = false
 
     // ------------------------------------------------------------------ which squares
 
@@ -109,79 +121,118 @@ internal object HereTraffic {
     }
 
     /** The squares along a route, from where [here] is on it: small ones for the next stretch, middle ones for longer, large ones for the rest. */
-    fun along(pts: List<LL>, here: LL?): List<Long> {
-        if (pts.isEmpty()) return emptyList()
+    fun along(pts: List<LL>, here: LL?): List<Long> = ahead(pts, here).let { it.near.keys.toList() + it.wide }
+
+    /** [near]: the small squares, each with the stretch of the route it was found for (metres from its point number [from]). [wide]: the larger ones. */
+    class Ahead(val near: Map<Long, DoubleArray>, val wide: List<Long>, val from: Int)
+
+    fun ahead(pts: List<LL>, here: LL?): Ahead {
+        if (pts.isEmpty()) return Ahead(emptyMap(), emptyList(), 0)
         var from = 0
         if (here != null) { var best = Double.MAX_VALUE; for (i in pts.indices) { val d = Geo.dist(here, pts[i]); if (d < best) { best = d; from = i } } }
-        val near = LinkedHashSet<Long>(); val mid = LinkedHashSet<Long>(); val far = LinkedHashSet<Long>()
+        val near = LinkedHashMap<Long, DoubleArray>(); val mid = LinkedHashSet<Long>(); val far = LinkedHashSet<Long>()
         var gone = 0.0
         for (i in from until pts.size) {
             // (a long straight has no points on it, so the squares it crosses are found every kilometre)
             val a = if (i == from) pts[i] else pts[i - 1]; val b = pts[i]; val d = Geo.dist(a, b); val n = floor(d / 1000).toInt() + 1
             for (s in 1..n) {
                 val t = s.toDouble() / n; val p = LL(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
-                if (gone + d * t <= AHEAD && (near.size < MOST_NEAR || at(p, NEAR) in near)) near += at(p, NEAR)
+                val m = gone + d * t
+                if (m <= AHEAD) { val k = at(p, NEAR); val r = near[k]; if (r != null) r[1] = m else if (near.size < MOST_NEAR) near[k] = doubleArrayOf(m, m) }
                 // (the middle ones from the start: they have the main roads beside the route too)
                 if (mid.size < MOST_MID || at(p, MID) in mid) mid += at(p, MID)
-                else { far += at(p, FAR); if (far.size > MOST_FAR) { far.remove(far.last()); return near.toList() + mid + far } }
+                else { far += at(p, FAR); if (far.size > MOST_FAR) { far.remove(far.last()); return Ahead(near, mid.toList() + far, from) } }
             }
             gone += d
         }
-        return near.toList() + mid + far
+        return Ahead(near, mid.toList() + far, from)
+    }
+
+    /**
+     * The small squares further on that are worth asking for: where the larger ones held already have the traffic on the route's own roads (motorways and
+     * most A roads), a small one would only add the side roads there, and it is asked for once you're nearer.
+     */
+    internal fun further(a: Ahead, pts: List<LL>): List<Long> {
+        val some = a.near.filter { it.value[0] > SURE }; if (some.isEmpty()) return emptyList()
+        val wide = Shot(shot.squares.filter { zoomOf(it.first) < NEAR })
+        if (wide.squares.isEmpty()) return some.keys.toList()
+        val end = some.values.maxOf { it[1] } + 1000.0
+        val part = ArrayList<LL>(); val cum = ArrayList<Double>(); var m = 0.0
+        for (i in a.from until pts.size) { if (part.isNotEmpty()) m += Geo.dist(pts[i - 1], pts[i]); part += pts[i]; cum += m; if (m > end) break }
+        val cover = look(part, cum.toDoubleArray(), part.size - 1, false, wide) { it * 0.05 }.live?.cover ?: return some.keys.toList()
+        return some.filter { (_, r) -> val from = r[0] - 200; val to = r[1] + 200
+            cover.sumOf { (minOf(to, it.end) - maxOf(from, it.off)).coerceAtLeast(0.0) } < (to - from) * 0.85 }.keys.toList()
     }
 
     // ------------------------------------------------------------------ keeping it fresh
 
-    /** How long until it is asked again. Parked with no route, the same roads would only be paid for again and again: less often then, but not when the map has just been [opened]. */
-    fun every(route: Boolean, opened: Boolean, speed: Double, moved: Double): Long =
-        if (route) EVERY_ROUTE else if (!opened && speed < 2.0 && moved < 200.0) EVERY_PARKED else EVERY
+    /** How long until it is looked at again; which squares are then old enough to be asked for is up to [renewFrom]. Left in one place with the map up ([still]: how many times running it was asked from there), half an hour. Parked with no route, the same roads would only be paid for again and again: less often then, but not when the map has just been [opened]. */
+    fun every(route: Boolean, opened: Boolean, speed: Double, moved: Double, still: Int = 0): Long =
+        if (opened || speed >= 2.0 || moved >= 200.0) EVERY
+        // (with a route it may be a queue: only after three quarters of an hour without moving)
+        else if (route) { if (still >= 9) EVERY_LEFT else EVERY } else if (still >= 4) EVERY_LEFT else EVERY_PARKED
 
-    /** Called every few seconds while the map is on the screen; asks only when it is time to. [opened]: the first time since it came on the screen. */
-    suspend fun poll(ctx: Context, prefs: Prefs, here: LL?, bearing: Double, speed: Double, route: Route?, opened: Boolean = false) {
+    /** Called every few seconds while the map is on the screen; asks only when it is time to. [opened]: the first time since it came on the screen. False: it was still busy, so ask again in a moment. */
+    suspend fun poll(ctx: Context, prefs: Prefs, here: LL?, bearing: Double, speed: Double, route: Route?, opened: Boolean = false): Boolean {
         HereDevice.check(ctx, prefs)
-        if (!busy.compareAndSet(false, true)) return
+        if (!busy.compareAndSet(false, true)) return false
         try {
             val now = SystemClock.elapsedRealtime()
-            if (!on(prefs)) { if (held.isNotEmpty()) { held.clear(); changed() }; askedAt = 0L; askedFor = null; return }
-            if (held.entries.removeAll { now - it.value.at > old(zoomOf(it.key)) }) changed()
-            if (here == null && route == null || now < waitUntil) return
+            if (!on(prefs)) { if (held.isNotEmpty()) { held.clear(); changed() }; askedAt = 0L; askedFor = null; return true }
+            if (held.entries.removeAll { now - it.value.at > old(zoomOf(it.key)) + (if (still >= 4) EVERY_PARKED else 0L) }) changed()
+            if (here == null && route == null || now < waitUntil) return true
             // (the same trip planned again on the way isn't a new route)
             val trip = route?.pts?.lastOrNull()?.let { "%.3f %.3f".format(java.util.Locale.US, it.lat, it.lon) }
-            val every = every(trip != null, opened, speed, askedFrom?.let { a -> here?.let { Geo.dist(a, it) } } ?: Double.MAX_VALUE)
+            val moved = askedFrom?.let { a -> here?.let { Geo.dist(a, it) } } ?: Double.MAX_VALUE
+            val every = every(trip != null, opened, speed, moved, still)
             // (a new trip, or one that has ended: the roads round the car aren't the ones along the route)
-            if (askedAt != 0L && now - askedAt < every && trip == askedFor) return
+            if (askedAt != 0L && now - askedAt < every && trip == askedFor) return true
             val pass = KeyServer.pass
-            if (pass.isEmpty()) { problem = "no session"; return }
-            val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { if (route != null) along(route.pts, here) else round(here!!, bearing, speed > 5) }
+            if (pass.isEmpty()) { problem = "no session"; return true }
+            val ahead = if (route == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ahead(route.pts, here) }
+            var want = if (ahead != null) ahead.near.filter { it.value[0] <= SURE }.keys.toList() + ahead.wide else round(here!!, bearing, speed > 5)
+            still = if (!opened && moved < 200.0 && trip == askedFor) still + 1 else 0
             askedAt = now; askedFor = trip; askedFrom = here; problem = ""
-            var got = 0; var done = false
+            var done = false
             try {
             // (with no route: the four small squares the car is in the middle of, more often than those round them)
-            got = get(want, prefs, pass, if (route != null) want.size else 4)
+            val all = get(want, prefs, pass, if (route != null) 0 else 4)
+            if (ahead != null && all) {
+                if (news) changed()
+                val more = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { further(ahead, route!!.pts) }
+                want = want + more; get(more, prefs, pass, 0)
+            }
             done = true
             } finally {
-                while (held.size > MOST_NEAR + MOST_MID + MOST_FAR) held.remove(held.keys.firstOrNull { it !in want } ?: break)
-                if (got > 0) changed()
+                while (held.size > MOST_NEAR + MOST_MID + MOST_FAR + MOST_MORE) held.remove(held.keys.firstOrNull { it !in want } ?: break)
+                if (news) changed()
                 // (the app was put away in the middle: the rest is asked for when it is back)
                 if (!done) askedAt = 0L
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = e.javaClass.simpleName; waitUntil = SystemClock.elapsedRealtime() + EVERY
         } finally { busy.set(false) }
+        return true
     }
-    /** Asks for the squares in [want] that aren't here yet or are getting old (the first [close] of them sooner). How many came; stops at the first refusal. */
-    private suspend fun get(want: List<Long>, prefs: Prefs, pass: String, close: Int = want.size): Int {
-        var got = 0; val now = SystemClock.elapsedRealtime()
-        for (some in want.filterIndexed { i, k -> held[k]?.let { now - it.at < renewFrom(zoomOf(k), i < close) } != true }.chunked(AT_ONCE)) {
+    /** Asks for the squares in [want] that aren't here yet or are getting old (the first [close] of them sooner). False when it had to stop: a refusal, no answer, or switched off. */
+    private suspend fun get(want: List<Long>, prefs: Prefs, pass: String, close: Int, renew: Long = 0L): Boolean {
+        val now = SystemClock.elapsedRealtime(); bad.values.removeAll { it <= now }
+        fun young(k: Long, close: Boolean): Boolean { val h = held[k] ?: return false; val most = if (renew > 0) renew else renewFrom(zoomOf(k), close); return now - h.at < most }
+        for (some in want.filterIndexed { i, k -> k !in bad && !young(k, i < close) }.chunked(AT_ONCE)) {
             // (put away, or switched off, while it was asking)
-            if (!on(prefs)) break
-            val all = kotlinx.coroutines.coroutineScope { some.map { k -> async(kotlinx.coroutines.Dispatchers.IO) {
-                k to try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", 2 * 60_000L) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY) } } }.map { it.await() } }
+            currentCoroutineContext().ensureActive()
+            if (!on(prefs)) return false
+            // (what has been asked for is paid for: it is kept even when the route changes or the app is put away meanwhile)
+            val all = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { some.map { k -> async(kotlinx.coroutines.Dispatchers.IO) {
+                k to try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", (2 * M shl fails.coerceAtMost(3)).coerceAtMost(EVERY_PARKED)) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY, own = true) } } }.map { it.await() } }
             asked += all.size
-            for ((k, r) in all) if (r.lines != null) { held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime(), r.events); got++ }
-            val r = all.firstOrNull { it.second.lines == null }?.second ?: continue
-            problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); break
+            for ((k, r) in all) if (r.lines != null) { held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime(), r.events); news = true } else if (r.own) bad[k] = SystemClock.elapsedRealtime() + BAD
+            val some1 = all.any { it.second.lines != null }; if (some1) fails = 0
+            // (only that square's own trouble: on with the others)
+            val r = all.firstOrNull { it.second.lines == null && !(it.second.own && some1) }?.second ?: continue
+            if (r.problem == "no answer") fails++
+            problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); return false
         }
-        return got
+        return true
     }
 
     /**
@@ -191,14 +242,20 @@ internal object HereTraffic {
     suspend fun more(prefs: Prefs, routes: List<Route>): Boolean {
         if (!on(prefs) || SystemClock.elapsedRealtime() < waitUntil || KeyServer.pass.isEmpty() || !busy.compareAndSet(false, true)) return false
         try {
-            val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { routes.flatMap { along(it.pts, null) }.distinct() }.filter { it !in held }
-                // (the large ones first: each has the most of a route in it)
-                .sortedBy { zoomOf(it) }.take(MOST_MORE)
-            if (want.isNotEmpty() && get(want, prefs, KeyServer.pass) > 0) changed()
+            val now = SystemClock.elapsedRealtime()
+            fun need(l: List<Long>) = l.distinct().filter { k -> k !in bad && held[k]?.let { now - it.at < OTHERS } != true }
+            val all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { routes.map { it to ahead(it.pts, null) } }
+            // (the large ones first: each has the most of a route in it. Then the small ones where those don't know the way's own roads)
+            val wide = need(all.flatMap { it.second.wide }).sortedBy { zoomOf(it) }.take(MOST_MORE)
+            if (get(wide, prefs, KeyServer.pass, 0, OTHERS)) {
+                if (news) changed()
+                val near = need(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { all.flatMap { (r, a) -> a.near.filter { it.value[0] <= SURE }.keys + further(a, r.pts) } }).take(MOST_MORE - wide.size)
+                get(near, prefs, KeyServer.pass, 0, OTHERS)
+            }
             return true
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return true } finally { busy.set(false) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return true } finally { if (news) changed(); busy.set(false) }
     }
-    private fun changed() { shot = Shot(held.entries.map { it.key to it.value }); fresh = held.isNotEmpty(); stamp.intValue++ }
+    private fun changed() { news = false; shot = Shot(held.entries.map { it.key to it.value }); fresh = held.isNotEmpty(); stamp.intValue++ }
 
     /** What is held now, for the work done off the main thread. */
     private class Shot(val squares: List<Pair<Long, Square>>) {
@@ -238,7 +295,7 @@ internal object HereTraffic {
         end(n - 1)
     }
 
-    private class Reply(val lines: List<Line>?, val problem: String = "", val wait: Long = 0L, val events: List<Event> = emptyList())
+    private class Reply(val lines: List<Line>?, val problem: String = "", val wait: Long = 0L, val events: List<Event> = emptyList(), /** It may be only this square that can't be had. */ val own: Boolean = false)
 
     private fun fetch(k: Long, pass: String): Reply {
         Net.check()
@@ -249,7 +306,7 @@ internal object HereTraffic {
             return when (val code = c.responseCode) {
                 200 -> { val ev = ArrayList<Event>(); Reply(decode(c.inputStream.use { read(it) }, zoomOf(k), xOf(k), yOf(k), ev), events = ev) }
                 204 -> Reply(emptyList())
-                else -> Reply(null, "HTTP $code", pause(code, c.getHeaderField("retry-after")))
+                else -> Reply(null, "HTTP $code", pause(code, c.getHeaderField("retry-after")), own = code == 400 || code == 424)
             }
         } finally { c.disconnect() }
     }
@@ -438,8 +495,9 @@ internal object HereTraffic {
      * its start to so many metres along. Nothing when HERE's lines don't tell the two directions apart: a queue the other way could then be
      * taken for one on your route.
      */
-    fun look(pts: List<LL>, cum: DoubleArray, n: Int, note: Boolean = true, base: (Double) -> Double): Look {
-        val out = IntArray(n); val s = shot; val m = minOf(n, pts.size - 1)
+    fun look(pts: List<LL>, cum: DoubleArray, n: Int, note: Boolean = true, base: (Double) -> Double): Look = look(pts, cum, n, note, shot, base)
+    private fun look(pts: List<LL>, cum: DoubleArray, n: Int, note: Boolean, s: Shot, base: (Double) -> Double): Look {
+        val out = IntArray(n); val m = minOf(n, pts.size - 1)
         if (note) onRoute = ""
         if (s.lines.isEmpty() || m < 1 || cum.size < pts.size) return Look(out, null)
         // (only the roads round the route are sorted for looking up: all of them would be a lot of memory on a small phone)

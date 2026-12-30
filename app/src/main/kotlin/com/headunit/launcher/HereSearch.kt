@@ -64,10 +64,17 @@ internal object HereSearch {
 
     /** Where HERE says the kept address [p] is, within reach of where the app's maps have its street; null to go by the app's own place. Off the main thread. */
     fun again(p: Place, address: String, country: String): Place? {
-        if (!on()) return null
-        val h = find(address, p.pos, country, SearchQuery.parse(address.substringBefore(','))?.house).filter { Geo.dist(it.pos, p.pos) < 2_500.0 }.minByOrNull { Geo.dist(it.pos, p.pos) } ?: return null
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!on() || none[address]?.let { now - it < 6 * 3600_000L } == true) return null
+        val house = SearchQuery.parse(address.substringBefore(','))?.house
+        val h = find(address, p.pos, country, house).filter { Geo.dist(it.pos, p.pos) < 2_500.0 }.minByOrNull { Geo.dist(it.pos, p.pos) }
+        // (HERE answered and hasn't got it: not asked again at every new route there)
+        if (h == null) { if (last?.ask == question(address, p.pos, country, L.locale.language)) { if (none.size > 100) none.clear(); none[address] = now }; return null }
         pair(h, p); return h
     }
+
+    /** Kept addresses HERE hasn't got, and when it said so (in memory only). */
+    private val none = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /** A house number was typed with a street or a UK postcode, and [found] hasn't got that house (one worked out from its neighbours doesn't count). */
     fun wanted(q: String, near: LL?, found: List<Place>): Boolean {

@@ -1,4 +1,5 @@
 // The report endpoints through the whole server: session, create, bbox (shared through the cache), vote.
+import { generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeD1 } from "./d1.mjs";
@@ -13,6 +14,26 @@ const worker = (await import("../worker.js")).default;
 const env = { DB: fakeD1(), SESSION_SECRET: "s3cret", REPORT_RULES: '{"CH":["police"]}' };
 const call = (path, init = {}, cf) => { const r = new Request("https://x.test" + path, init); if (cf) Object.defineProperty(r, "cf", { value: cf }); return worker.fetch(r, env, null); };
 const post = (path, body, headers = {}, cf) => call(path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) }, cf);
+
+test("a Plus session is made from the purchase, so many installs on one subscription share its daily limit", async () => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+  const e = { SESSION_SECRET: "test", GOOGLE_SERVICE_ACCOUNT: JSON.stringify({ client_email: "x@y.test", private_key: privateKey }) }, real = globalThis.fetch;
+  globalThis.fetch = async u => String(u).includes("oauth2") ? Response.json({ access_token: "t", expires_in: 3600 })
+    : Response.json({ subscriptionState: "SUBSCRIPTION_STATE_ACTIVE", lineItems: [{ productId: "horizon_plus", expiryTime: "2999-01-01T00:00:00Z" }] });
+  try {
+    const who = async (install, purchaseToken) => {
+      const r = await (await worker.fetch(new Request("https://x.test/session", { method: "POST", body: JSON.stringify({ install, purchaseToken, map: "maplibre" }) }), e, {})).json();
+      assert.equal(r.plus, true, JSON.stringify(r));
+      // (it is accepted: without a HERE key the answer is "off", not "not a Plus session")
+      assert.equal((await worker.fetch(new Request("https://x.test/here/tile/11/1015/685", { headers: { "x-plus-session": r.session } }), e, {})).status, 403);
+      return r.session.split(".")[0];
+    };
+    const a = await who("a".repeat(22), "purchase-1");
+    assert.equal(await who("b".repeat(22), "purchase-1"), a);
+    assert.notEqual(await who("a".repeat(22), "purchase-2"), a);
+    assert.ok(!a.includes("purchase") && !a.includes("aaaa"));
+  } finally { globalThis.fetch = real; }
+});
 
 test("reports need a reports session, and a Plus session check refuses it", async () => {
   assert.equal((await call("/reports?bbox=-1.5,50.8,-1.3,51.0")).status, 401);
