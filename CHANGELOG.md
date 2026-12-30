@@ -13,6 +13,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - When roads reopen with Horizon Plus (Google Play version): tap a closed road or roadworks sign on the map to see when it ends, where that's known, and how far away it is. On phones
 - House numbers with Horizon Plus (Google Play version): when the free maps don't have a house number, HERE finds it when you stop typing or press search. It works on phones and Android Auto, not on car head units. A saved one is kept as the address with its road's place on the free maps, and the exact house is looked up again when you set off
 - Save the exact spot: when you arrive at a saved address the maps only know roughly (marked "Approximate"), the arrival card can save the spot where you stopped
+- Traffic wherever you look with Horizon Plus (Google Play version): drag the map to another town and its traffic shows after a second. Zoom in close for the smaller roads. On phones and Android Auto
 - Live traffic in arrival times with Horizon Plus (Google Play version): slow traffic ahead on your route is added to the time left, on phones and Android Auto
 - Faster routes with Horizon Plus (Google Play version): when traffic on your route is holding you up, the app looks for a quicker way round and offers it if it saves three minutes or more. The routes you choose from before setting off show their times with traffic too. On phones and Android Auto
 

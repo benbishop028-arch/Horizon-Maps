@@ -7717,6 +7717,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try { camEase(CameraOptions.Builder().pitch(tilt).build(), (500L)) } catch (e: Throwable) { }
     }
 
+    /** The middle of the map on the screen. */
+    fun middle(): LL? = try { camState().center.let { LL(it.latitude(), it.longitude()) } } catch (e: Throwable) { null }
+
     fun zoomNow(): Double = try { camState().zoom } catch (e: Throwable) { Double.NaN }
 
     /** The closest this map zooms in at [tilt], on the scale the app's own zooms are in. */

@@ -198,6 +198,23 @@ class HereTrafficTest {
         assertEquals(listOf(51.0, 51.06), got.map { it.pts[0].lat }); assertTrue(got.all { it.cat == "roadClosed" && it.id.startsWith(HereTraffic.ID) })
         HereTraffic.hold(emptyMap())
     }
+    @Test fun `where you look is a few squares, large ones until zoomed in`() {
+        val c = LL(51.5074, -0.1278)
+        // (a phone's screen, 400 by 870 dp)
+        fun box(c: LL, z: Double, tall: Double = 870.0): DoubleArray { val d = 360 / Math.pow(2.0, z) / 512; val k = Math.cos(Math.toRadians(c.lat)); return doubleArrayOf(c.lon - 200 * d, c.lat - tall / 2 * d * k, c.lon + 200 * d, c.lat + tall / 2 * d * k) }
+        for ((z, want) in listOf(8.5 to 8, 9.9 to 8, 10.0 to 10, 12.9 to 10, 13.0 to 13, 17.0 to 13)) {
+            val l = HereTraffic.seen(c, z, box(c, z))
+            assertTrue("$z: ${l.size}", l.size in 1..6); assertTrue(l.all { HereTraffic.zoomOf(it) == want }); assertEquals(l.size, l.toSet().size)
+        }
+        // zoomed in on a city it is one or two large ones, and none at all for a whole country
+        assertTrue(HereTraffic.seen(c, 12.0, box(c, 12.0)).size <= 2)
+        assertEquals(emptyList<Long>(), HereTraffic.seen(c, 7.9, box(c, 7.9))); assertEquals(emptyList<Long>(), HereTraffic.seen(c, Double.NaN, box(c, 12.0)))
+        // tilted, it sees to the horizon: still only a few
+        assertEquals(8, HereTraffic.seen(c, 14.0, doubleArrayOf(-3.0, 51.4, 3.0, 54.0)).size)
+        // over the date line
+        val f = HereTraffic.seen(LL(-17.0, 179.99), 10.0, doubleArrayOf(179.7, -17.5, -179.7, -16.5))
+        assertTrue(f.map { HereTraffic.xOf(it) }.toSet() == setOf(1023, 0))
+    }
     @Test fun `a clear road that is filling up is amber`() {
         for (f in listOf(-1.0, 0.0, 0.24)) assertEquals(1.0, HereTraffic.shown(1.0, f), 0.0)
         val a = HereTraffic.shown(1.0, 0.25); assertTrue(a < 0.75 && a > 0.7)

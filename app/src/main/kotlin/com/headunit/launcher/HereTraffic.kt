@@ -67,6 +67,10 @@ internal object HereTraffic {
     private const val EVERY_LEFT = 30 * 60_000L
     private const val M = 60_000L
     private const val BAD = 15 * M     // how long a square that can't be had or read is left alone
+    private const val LOOKED = 10 * M // how old the squares where you look on the map may be
+    private const val MOST_SEEN = 8    // how many are asked for at one look
+    private const val KEPT_SEEN = 16   // and how many are held beside those round the car and along the route
+    private const val SEEN_DAY = 100   // and asked for in a day
     private const val OTHERS = 15 * M  // how old the squares along other routes may be
     /** From how old a square is asked for again: what is right round the car or on the route just ahead ([close]) first, the large far ones last. */
     internal fun renewFrom(zoom: Int, close: Boolean): Long = when { zoom <= FAR -> 20 * M; zoom <= MID || !close -> 10 * M; else -> 5 * M } - 45_000L
@@ -164,7 +168,58 @@ internal object HereTraffic {
             cover.sumOf { (minOf(to, it.end) - maxOf(from, it.off)).coerceAtLeast(0.0) } < (to - from) * 0.85 }.keys.toList()
     }
 
+    /**
+     * The squares on the screen when the map is dragged somewhere else, nearest the middle ([c]) first. [box]: west, south, east, north. The larger
+     * ones cost the same, so a whole city is one or two; the small ones only once zoomed in close.
+     */
+    fun seen(c: LL, zoom: Double, box: DoubleArray): List<Long> {
+        val z = if (zoom.isNaN()) return emptyList() else if (zoom >= NEAR) NEAR else if (zoom >= MID) MID else if (zoom >= FAR) FAR else return emptyList()
+        val n = 1 shl z; val cx = across(c, z); val cy = down(c, z)
+        // (a tilted map sees far away at its top: no further than two squares from the middle)
+        fun over(lon: Double): Double { val d = (lon - c.lon).let { if (it > 180) it - 360 else if (it < -180) it + 360 else it }; return cx + (d / 360 * n).coerceIn(-2.0, 2.0) }
+        val x0 = over(box[0]); val x1 = over(box[2]); val y0 = down(LL(box[3], c.lon), z).coerceAtLeast(cy - 2); val y1 = down(LL(box[1], c.lon), z).coerceAtMost(cy + 2)
+        if (x1 < x0 || y1 < y0) return emptyList()
+        val all = ArrayList<Pair<Long, Double>>()
+        for (x in floor(x0).toInt()..floor(x1).toInt()) for (y in floor(y0).toInt().coerceAtLeast(0)..floor(y1).toInt().coerceAtMost(n - 1)) {
+            val dx = x + 0.5 - cx; val dy = y + 0.5 - cy; all += key(z, Math.floorMod(x, n), y) to dx * dx + dy * dy
+        }
+        return all.sortedBy { it.second }.take(MOST_SEEN).map { it.first }
+    }
+
     // ------------------------------------------------------------------ keeping it fresh
+
+    /** Where on the map you last looked, away from the car: the roadworks and closures there are shown too. */
+    @Volatile var lookedAt: LL? = null
+        private set
+
+    /**
+     * The map was dragged somewhere else and left still: the squares there that aren't held yet. Once for each look: staying there asks for
+     * nothing more. False: it couldn't be asked just now, so try again in a moment.
+     */
+    suspend fun look(ctx: Context, prefs: Prefs, c: LL, zoom: Double, box: DoubleArray): Boolean {
+        if (!on(prefs)) return true
+        val now = SystemClock.elapsedRealtime()
+        if (now < waitUntil) return true
+        // (the squares round the car first)
+        if (askedAt == 0L || KeyServer.pass.isEmpty() || !busy.compareAndSet(false, true)) return false
+        try {
+            lookedAt = c
+            val want = seen(c, zoom, box).filter { k -> k !in bad && held[k]?.let { now - it.at < LOOKED } != true }
+            if (want.isEmpty()) return true
+            val p = ctx.getSharedPreferences("here", Context.MODE_PRIVATE); val today = System.currentTimeMillis() / 86_400_000L
+            val used = if (p.getLong("seen_day", 0L) == today) p.getInt("seen", 0) else 0
+            val before = asked
+            try { get(want.take((SEEN_DAY - used).coerceAtLeast(0)), prefs, KeyServer.pass, 0, LOOKED) }
+            finally {
+                val n = asked - before
+                if (n > 0) { looked += n; p.edit().putLong("seen_day", today).putInt("seen", used + n).apply() }
+                trim(want.toSet())
+            }
+            return true
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return true } finally { if (news) changed(); busy.set(false) }
+    }
+    @Volatile private var looked = 0
+    private fun trim(want: Collection<Long>) { while (held.size > MOST_NEAR + MOST_MID + MOST_FAR + MOST_MORE + KEPT_SEEN) held.remove(held.keys.firstOrNull { it !in want } ?: break) }
 
     /** How long until it is looked at again; which squares are then old enough to be asked for is up to [renewFrom]. Left in one place with the map up ([still]: how many times running it was asked from there), half an hour. Parked with no route, the same roads would only be paid for again and again: less often then, but not when the map has just been [opened]. */
     fun every(route: Boolean, opened: Boolean, speed: Double, moved: Double, still: Int = 0): Long =
@@ -204,7 +259,7 @@ internal object HereTraffic {
             }
             done = true
             } finally {
-                while (held.size > MOST_NEAR + MOST_MID + MOST_FAR + MOST_MORE) held.remove(held.keys.firstOrNull { it !in want } ?: break)
+                trim(want)
                 if (news) changed()
                 // (the app was put away in the middle: the rest is asked for when it is back)
                 if (!done) askedAt = 0L
@@ -621,6 +676,6 @@ internal object HereTraffic {
         }
     }
     /** For the problem report: only counts, nothing of what HERE sent, and no places. */
-    fun report() = "HERE traffic: ${if (HereDevice.allowed) "allowed" else "not on this device"} (${HereDevice.why}) · $asked squares asked for since the app started, ${held.size} held" +
+    fun report() = "HERE traffic: ${if (HereDevice.allowed) "allowed" else "not on this device"} (${HereDevice.why}) · $asked squares asked for since the app started ($looked of them where the map was dragged to), ${held.size} held" +
         shot.squares.let { q -> if (q.isEmpty()) "" else " · with a speed: near " + speeds(q.filter { zoomOf(it.first) == NEAR }.flatMap { it.second.lines }) + ", further " + speeds(q.filter { zoomOf(it.first) != NEAR }.flatMap { it.second.lines }) + onRoute + ", as HERE calls them: " + kinds(shot.lines) + ", happening: " + q.flatMap { it.second.events }.distinctBy { it.id }.groupingBy { it.cat }.eachCount().entries.joinToString { "${it.key} ${it.value}" }.ifEmpty { "nothing" } } + if (problem.isNotEmpty()) " · $problem" else ""
 }

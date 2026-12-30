@@ -8089,12 +8089,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val stamp = HereTraffic.stamp.intValue
         if (stamp == hereIncStamp && hereIncPos?.let { Geo.dist(it, pos) < 2000.0 } == true) return
         hereIncStamp = stamp; hereIncPos = pos
-        val dLat = 0.1; val dLon = 0.1 / kotlin.math.cos(Math.toRadians(pos.lat)).coerceAtLeast(0.2)
+        // (and where the map was dragged to)
+        val spots = listOfNotNull(pos, HereTraffic.lookedAt?.takeIf { Geo.dist(it, pos) > 5000.0 })
         scope.launch {
-            hereIncidents = withContext(Dispatchers.Default) { HereTraffic.events(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat)
-                .filter { hazardKind(it) >= 0 }.distinctBy { HereTraffic.whole(it.id) }.let { it + HereTraffic.closedLines(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) }
+            hereIncidents = withContext(Dispatchers.Default) { spots.flatMap { at ->
+                val dLat = 0.1; val dLon = 0.1 / kotlin.math.cos(Math.toRadians(at.lat)).coerceAtLeast(0.2)
+                HereTraffic.events(at.lon - dLon, at.lat - dLat, at.lon + dLon, at.lat + dLat)
+                .filter { hazardKind(it) >= 0 }.distinctBy { HereTraffic.whole(it.id) }.let { it + HereTraffic.closedLines(at.lon - dLon, at.lat - dLat, at.lon + dLon, at.lat + dLat) }
                 // (closures first, so a town full of roadworks doesn't leave them out)
-                .sortedWith(compareBy({ hazardKind(it) != 2 }, { Geo.dist(it.pts.first(), pos) })).take(80) }
+                .sortedWith(compareBy({ hazardKind(it) != 2 }, { Geo.dist(it.pts.first(), at) })).take(if (at == pos) 80 else 40) }.distinctBy { HereTraffic.whole(it.id) } }
             pushHazards(hzProgress)
         }
     }

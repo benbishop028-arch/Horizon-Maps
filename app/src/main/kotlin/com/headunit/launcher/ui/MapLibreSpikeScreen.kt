@@ -219,6 +219,23 @@ private fun HereTrafficPoll(engine: NavEngine) {
             }
         }
     }
+    // (dragged somewhere else: the traffic there, once the map has been still for a second. Not while choosing a route, in a demo drive, or with
+    // only the route's own traffic showing)
+    if (!engine.following && !engine.previewing && engine.simMode == 0 &&
+        !(engine.route != null && engine.prefs.b(com.headunit.launcher.PreferenceKeys.ROUTETRAFFICONLY, false))) androidx.compose.runtime.LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            var last: DoubleArray? = null; var still = 0; var tries = 0
+            while (true) {
+                kotlinx.coroutines.delay(500L)
+                val box = engine.map.visibleBox() ?: continue
+                if (last?.contentEquals(box) != true) { last = box; still = 0; tries = 0; continue }
+                if (++still < 2 || tries < 0) continue
+                val mid = engine.map.middle() ?: continue
+                // (busy: tried again for ten seconds, then left until the map moves)
+                tries = if (here.look(ctx, engine.prefs, mid, engine.map.zoomNow(), box) || ++tries > 20) -1 else tries
+            }
+        }
+    }
 }
 
 /** Keeps Horizon's own traffic fresh while this is on screen. */

@@ -35,7 +35,7 @@ never as you type, and sends what was typed with the position rounded to about 1
 **The settings** (in the same place, and in `wrangler.toml`; a change works at once):
 - `HERE_TRAFFIC`: `on` or `off`. Off stops the traffic on the map straight away.
 - `HERE_MONTH_CAP`: the most squares in a calendar month (UTC), everyone together. Then traffic stops until the 1st.
-- `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). The app looks every 5 minutes (15 when parked, 30 when left in one place for a long time). It asks again
+- `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). Moving the map somewhere else asks for the squares on the screen, at most 100 a day. The app looks every 5 minutes (15 when parked, 30 when left in one place for a long time). It asks again
   for a square right round the car after 5 minutes, one further out or along a route after 10 and a large far one after 20. Small squares over 8 km ahead on a route are left out
   where the larger ones already have its roads: about 50 to 95 an hour of driving with a route, 120 to 130 without. Up to 14 more when you choose between
   routes, or when a way round a queue is looked for.
