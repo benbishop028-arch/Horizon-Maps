@@ -145,7 +145,7 @@ internal object TileRoads {
     /** [names]: the roads' names too (not needed for the distant trees). */
     fun read(tile: ByteArray, tx: Int, ty: Int, z: Int, names: Boolean = true): Part {
         val lines = ArrayList<Line>(); val areas = ArrayList<Area>()
-        val raw = ArrayList<IntArray>(); val named = ArrayList<RoadLabel.Named>(); var unit = 1.0
+        val raw = ArrayList<IntArray>(); val named = ArrayList<RoadLabel.Named>(); var unit = 1.0; var extentOf = 4096.0
         BuildingMesh.features(tile, if (names) setOf("transportation", "landcover", "landuse", "transportation_name") else setOf("transportation", "landcover", "landuse")) { layer, extent, type, tag, geom ->
             val cls = tag("class") as? String ?: return@features
             fun geo(r: IntArray): DoubleArray {
@@ -162,7 +162,8 @@ internal object TileRoads {
                 if (type != 2 || cls !in ROADS) return@features
                 val ramp = (tag("ramp") as? Number)?.toInt() == 1; val one = (tag("oneway") as? Number)?.toInt() ?: 0
                 val tunnel = tag("brunnel") == "tunnel"
-                for (l in BuildingMesh.lines(geom())) if (l.size >= 4) { lines += Line(cls, ramp, one, tunnel, geo(l)); raw += l }
+                for (l in BuildingMesh.lines(geom())) if (l.size >= 4) { raw += l; lines += Line(cls, ramp, one, tunnel, geo(l)) }
+                extentOf = extent.toDouble()
                 unit = extent / (40075016.686 / (1 shl z) * Math.cos(Math.toRadians(tileLat(ty + 0.5, z))))
             } else if (type == 3 && (if (layer == "landcover") cls in WOODS else cls in PARKS)) {
                 // (closed, as the trees' own test of what is inside expects)
@@ -170,6 +171,14 @@ internal object TileRoads {
             }
         }
         if (named.isEmpty()) return Part(lines, areas)
-        return Part(lines.mapIndexed { i, l -> if (l.cls == "rail") l else Line(l.cls, l.ramp, l.oneway, l.tunnel, l.pts, RoadLabel.along(raw[i], named, NAME_REACH * unit)) }, areas)
+        fun geoAll(r: IntArray) = DoubleArray(r.size) { i -> if (i % 2 == 0) tileLon(tx + r[i] / extentOf, z) else tileLat(ty + r[i] / extentOf, z) }
+        val out = ArrayList<Line>(lines.size)
+        for ((i, l) in lines.withIndex()) {
+            if (l.cls == "rail") { out += l; continue }
+            // (looked at every 20 m or so)
+            val parts = RoadLabel.pieces(raw[i], named, NAME_REACH * unit, 20.0 * unit)
+            for ((pts, name) in parts) out += Line(l.cls, l.ramp, l.oneway, l.tunnel, if (parts.size == 1) l.pts else geoAll(pts), name)
+        }
+        return Part(out, areas)
     }
 }

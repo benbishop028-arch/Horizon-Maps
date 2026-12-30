@@ -18,4 +18,19 @@ class TrackStopsAndRoadNamesTest {
         val out = GpxStore.withStops(line, listOf(stop), listOf(line[0], line[5]), LL(51.05, -1.1))
         assertEquals(listOf(stop, line[0], line[5]), out)
     }
+
+    @Test fun aRoadIsCutWhereItsNameChanges() {
+        val road = intArrayOf(0, 0, 1000, 0)
+        val names = listOf(RoadLabel.Named("A", intArrayOf(0, 0, 500, 0)), RoadLabel.Named("B", intArrayOf(500, 0, 1000, 0)))
+        val out = RoadLabel.pieces(road, names, 3.0, 20.0)
+        assertEquals(listOf("A", "B"), out.map { it.second })
+        assertEquals(500, out[0].first[2])
+        assertEquals(1000, out[1].first[out[1].first.size - 2])
+    }
+
+    @Test fun aRoadWithOneNameStaysWhole() {
+        val road = intArrayOf(0, 0, 1000, 0)
+        val out = RoadLabel.pieces(road, listOf(RoadLabel.Named("A", road)), 3.0, 20.0)
+        assertEquals(1, out.size); assertEquals("A", out[0].second)
+    }
 }
