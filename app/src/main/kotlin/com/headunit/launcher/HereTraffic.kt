@@ -343,6 +343,13 @@ internal object HereTraffic {
         return out
     }
 
+    /**
+     * HERE calls a road clear until it is about 40% full. From a quarter full other maps show it in amber, and so does this one, or a town
+     * with traffic building up was green all over (148 of 1869 clear roads round Southampton on a weekday lunchtime).
+     */
+    internal fun shown(level: Double, full: Double): Double = if (level >= 0.75 && full >= 0.25) FILLING else level
+    private const val FILLING = 0.74
+
     private fun layer(p: Pb, z: Int, x: Int, y: Int, out: MutableList<Line>, events: MutableList<Event>?) {
         var name = ""; val keys = ArrayList<String>(); val values = ArrayList<Any>(); val features = ArrayList<Pb>(); var extent = 4096.0
         while (p.next()) when (p.tag) {
@@ -363,7 +370,7 @@ internal object HereTraffic {
                     "speed" -> kmh = ((v as? Number)?.toDouble() ?: (v as? String)?.toDoubleOrNull())?.takeIf { it in 0.0..300.0 } ?: -1.0
                     "congestion" -> full = ((v as? Number)?.toDouble() ?: (v as? String)?.toDoubleOrNull())?.takeIf { it in 0.0..1.0 } ?: -1.0 }
             }
-            val level = level(kind) ?: continue
+            val level = shown(level(kind) ?: continue, full)
             for (l in shape(shape)) raw += Raw(l, level, kind == "none", left, min, kmh, full)
         }
         // (a road whose other direction has a line on the same spot: both are then drawn a little to their own side)
@@ -596,8 +603,8 @@ internal object HereTraffic {
     /** How many roads HERE calls what, and how many of the clear ones it has as rather full all the same: to see whether slow ones are missed. */
     fun kinds(lines: List<Line>): String {
         fun n(from: Double, to: Double) = lines.count { !it.closed && it.level >= from && it.level < to }
-        val clear = lines.filter { it.level >= 0.75 && !it.closed }
-        return "clear ${clear.size} (over a quarter full ${clear.count { it.full > 0.25 }}, over 40% ${clear.count { it.full > 0.4 }}, not given ${clear.count { it.full < 0 }}), a little slow ${n(0.5, 0.75)}, " +
+        val clear = lines.filter { it.level >= FILLING && !it.closed }
+        return "clear ${clear.size} (over a quarter full ${clear.count { it.full > 0.25 }}, over 40% ${clear.count { it.full > 0.4 }}, not given ${clear.count { it.full < 0 }}), a little slow ${n(0.5, FILLING)}, " +
             "slow ${n(0.3, 0.5)}, queuing ${n(0.1, 0.3)}, stopped ${n(0.0, 0.1)}, closed ${lines.count { it.closed }}"
     }
 

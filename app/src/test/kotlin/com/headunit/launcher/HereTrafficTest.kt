@@ -198,6 +198,12 @@ class HereTrafficTest {
         assertEquals(listOf(51.0, 51.06), got.map { it.pts[0].lat }); assertTrue(got.all { it.cat == "roadClosed" && it.id.startsWith(HereTraffic.ID) })
         HereTraffic.hold(emptyMap())
     }
+    @Test fun `a clear road that is filling up is amber`() {
+        for (f in listOf(-1.0, 0.0, 0.24)) assertEquals(1.0, HereTraffic.shown(1.0, f), 0.0)
+        val a = HereTraffic.shown(1.0, 0.25); assertTrue(a < 0.75 && a > 0.7)
+        // (what HERE calls slow stays as it is)
+        for (l in listOf(0.7, 0.45, 0.2, 0.0)) assertEquals(l, HereTraffic.shown(l, 0.9), 0.0)
+    }
     @Test fun `the report counts what HERE calls the roads`() {
         fun l(level: Double, full: Double, closed: Boolean = false) = HereTraffic.Line(doubleArrayOf(51.0, -1.0, 51.1, -1.0), level, closed, true, false, 0.0, full = full)
         assertEquals("clear 3 (over a quarter full 2, over 40% 1, not given 0), a little slow 1, slow 1, queuing 1, stopped 1, closed 1",

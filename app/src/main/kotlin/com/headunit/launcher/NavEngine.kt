@@ -9359,6 +9359,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** HERE's traffic was there when the times were worked out. (It comes a few seconds after the app is opened: they're worked out again then.) */
     private var slotLive = false
     private var placeLive = false
+    /** The traffic arrives a square at a time: with a time still without its colour, it's worked out again after a minute, twice at most. */
+    private var slotAgain = 0
+    private fun lateSquares(ms: Long) = !hasOnline && slotAgain < 2 && ms > 50_000L && trafficIn() && slotMins.any { (k, v) -> v > 0 && k !in slotDelay }
     private fun trafficIn() = HereTraffic.on(prefs) && HereTraffic.fresh
     fun refreshSlotTimes() {
         if (route != null || previewing || (!hasOnline && !DeviceClass.strong())) return
@@ -9367,9 +9370,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val key = "${home?.pos?.lat},${home?.pos?.lon}|${work?.pos?.lat},${work?.pos?.lon}"
         val now = System.currentTimeMillis()
         val moved = slotMinsFrom?.let { Geo.dist(it, here) > 3000.0 } ?: true
-        if (key == slotMinsKey && !moved && now - slotMinsAt < 600_000L && !(!slotLive && trafficIn())) return
+        if (key == slotMinsKey && !moved && now - slotMinsAt < 600_000L && !(!slotLive && trafficIn()) && !lateSquares(now - slotMinsAt)) return
         if (slotMinsJob?.isActive == true) return
         if (key != slotMinsKey) slotMins.clear()
+        slotAgain = if (key == slotMinsKey && !moved && slotLive && now - slotMinsAt < 600_000L) slotAgain + 1 else 0
         slotMinsAt = now; slotMinsFrom = here; slotMinsKey = key; slotLive = trafficIn()
         slotMinsJob = scope.launch {
             for ((k, p) in listOf("home" to home, "work" to work)) {
@@ -9381,7 +9385,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     slotMins[k] = r?.let { Math.round((if (it.live != null) remainFrom(it, 0.0) else it.time) / 60.0).toInt().coerceAtLeast(1) } ?: -1
                     // (its colour says how the roads are, so only when that is known for a good part of them)
                     val l = r?.live
-                    if (l != null && l.share >= 0.5) slotDelay[k] = Math.round(l.late(0.0, jam = true) / 60.0).toInt() else slotDelay.remove(k)
+                    if (l != null && l.share >= 0.3) slotDelay[k] = Math.round(l.late(0.0, jam = true) / 60.0).toInt() else slotDelay.remove(k)
                     continue
                 }
                 val r = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
@@ -9445,7 +9449,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     if (route != null) return@launch
                     placeMins[k] = r?.let { Math.round((if (it.live != null) remainFrom(it, 0.0) else it.time) / 60.0).toInt().coerceAtLeast(1) } ?: -1
                     val l = r?.live
-                    if (l != null && l.share >= 0.5) placeDelay[k] = Math.round(l.late(0.0, jam = true) / 60.0).toInt() else placeDelay.remove(k)
+                    if (l != null && l.share >= 0.3) placeDelay[k] = Math.round(l.late(0.0, jam = true) / 60.0).toInt() else placeDelay.remove(k)
                     delay(250); continue
                 }
                 val r = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
