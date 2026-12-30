@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The card for a roadworks or closure sign tapped on the map. ({0}: a time in the first two, a day or a date in the third, a distance in the last.) */
+internal object I18nSignCard {
+    private val en = listOf("Until {0} today", "Until {0} tomorrow", "Until {0}", "{0} long")
+    private val t: Map<String, List<String>> get() = mapOf(
+        "nl" to listOf("Tot {0} vandaag", "Tot {0} morgen", "Tot {0}", "{0} lang"),
+        "de" to listOf("Bis {0} heute", "Bis {0} morgen", "Bis {0}", "{0} lang"),
+        "fr" to listOf("Jusqu'à {0} aujourd'hui", "Jusqu'à {0} demain", "Fin : {0}", "{0} de long"),
+        "es" to listOf("Hasta las {0} de hoy", "Hasta las {0} de mañana", "Hasta: {0}", "{0} de largo"),
+        "esar" to listOf("Hasta las {0} de hoy", "Hasta las {0} de mañana", "Hasta: {0}", "{0} de largo"),
+        "esmx" to listOf("Hasta las {0} de hoy", "Hasta las {0} de mañana", "Hasta: {0}", "{0} de largo"),
+        "it" to listOf("Fino alle {0} di oggi", "Fino alle {0} di domani", "Fine: {0}", "Lunghezza {0}"),
+        "pt" to listOf("Até às {0} de hoje", "Até às {0} de amanhã", "Até: {0}", "{0} de extensão"),
+        "ptbr" to listOf("Até as {0} de hoje", "Até as {0} de amanhã", "Até: {0}", "{0} de extensão"),
+        "pl" to listOf("Do {0} dzisiaj", "Do {0} jutro", "Koniec: {0}", "Długość {0}"),
+        "th" to listOf("ถึง {0} วันนี้", "ถึง {0} พรุ่งนี้", "ถึง {0}", "ยาว {0}"),
+        "ja" to listOf("今日{0}まで", "明日{0}まで", "{0}まで", "長さ{0}"),
+        "id" to listOf("Sampai {0} hari ini", "Sampai {0} besok", "Sampai {0}", "Panjang {0}"),
+        "bg" to listOf("До {0} днес", "До {0} утре", "Край: {0}", "Дължина {0}"),
+        "sl" to listOf("Do {0} danes", "Do {0} jutri", "Konec: {0}", "Dolžina {0}"),
+        "ro" to listOf("Până la {0} azi", "Până la {0} mâine", "Până: {0}", "Lungime {0}"),
+        "eu" to listOf("Gaur {0} arte", "Bihar {0} arte", "Amaiera: {0}", "{0} luze"),
+        "zh" to listOf("到今天 {0}", "到明天 {0}", "到 {0}", "長 {0}"),
+        "zhhk" to listOf("到今日 {0}", "到明日 {0}", "到 {0}", "長 {0}"),
+        "zhs" to listOf("到今天 {0}", "到明天 {0}", "到 {0}", "长 {0}"),
+        "el" to listOf("Έως {0} σήμερα", "Έως {0} αύριο", "Λήξη: {0}", "Μήκος {0}"),
+        "cs" to listOf("Do {0} dnes", "Do {0} zítra", "Konec: {0}", "Délka {0}"),
+        "fi" to listOf("Tänään klo {0} asti", "Huomenna klo {0} asti", "Päättyy: {0}", "Pituus {0}"),
+        "sk" to listOf("Do {0} dnes", "Do {0} zajtra", "Koniec: {0}", "Dĺžka {0}"),
+        "da" to listOf("Indtil {0} i dag", "Indtil {0} i morgen", "Indtil {0}", "{0} lang"),
+        "hr" to listOf("Do {0} danas", "Do {0} sutra", "Kraj: {0}", "Duljina {0}"),
+        "bs" to listOf("Do {0} danas", "Do {0} sutra", "Kraj: {0}", "Dužina {0}"),
+        "sr" to listOf("До {0} данас", "До {0} сутра", "Крај: {0}", "Дужина {0}"),
+        "ms" to listOf("Hingga {0} hari ini", "Hingga {0} esok", "Hingga {0}", "Panjang {0}"),
+        "hu" to listOf("Ma {0}-ig", "Holnap {0}-ig", "Vége: {0}", "Hossza {0}"),
+        "tr" to listOf("Bugün {0} saatine kadar", "Yarın {0} saatine kadar", "Bitiş: {0}", "Uzunluk {0}"),
+        "ar" to listOf("حتى {0} اليوم", "حتى {0} غدًا", "حتى {0}", "الطول {0}"),
+        "he" to listOf("עד {0} היום", "עד {0} מחר", "עד {0}", "אורך {0}"),
+        "ur" to listOf("آج {0} تک", "کل {0} تک", "{0} تک", "لمبائی {0}"),
+        "sv" to listOf("Till {0} i dag", "Till {0} i morgon", "Till {0}", "{0} lång"),
+        "kn" to listOf("ಇಂದು {0} ವರೆಗೆ", "ನಾಳೆ {0} ವರೆಗೆ", "{0} ವರೆಗೆ", "ಉದ್ದ {0}"),
+        "mr" to listOf("आज {0} पर्यंत", "उद्या {0} पर्यंत", "{0} पर्यंत", "लांबी {0}"),
+        "nb" to listOf("Til {0} i dag", "Til {0} i morgen", "Til {0}", "{0} lang"),
+        "ru" to listOf("До {0} сегодня", "До {0} завтра", "Окончание: {0}", "Длина {0}"),
+        "uk" to listOf("До {0} сьогодні", "До {0} завтра", "Завершення: {0}", "Довжина {0}"),
+        "vi" to listOf("Đến {0} hôm nay", "Đến {0} ngày mai", "Đến {0}", "Dài {0}"),
+        "ml" to listOf("ഇന്ന് {0} വരെ", "നാളെ {0} വരെ", "{0} വരെ", "നീളം {0}"),
+        "ta" to listOf("இன்று {0} வரை", "நாளை {0} வரை", "{0} வரை", "நீளம் {0}"),
+        "te" to listOf("ఈరోజు {0} వరకు", "రేపు {0} వరకు", "{0} వరకు", "పొడవు {0}"),
+        "ko" to listOf("오늘 {0}까지", "내일 {0}까지", "{0}까지", "길이 {0}"),
+        "ca" to listOf("Fins a les {0} d'avui", "Fins a les {0} de demà", "Fins: {0}", "{0} de llarg"),
+        "mk" to listOf("До {0} денес", "До {0} утре", "Крај: {0}", "Должина {0}"),
+        "sq" to listOf("Deri në {0} sot", "Deri në {0} nesër", "Deri: {0}", "Gjatësia {0}"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

@@ -4458,6 +4458,25 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return best
     }
 
+    /** A roadworks or closure sign was tapped. False: there is no card for it, so the tap is for whatever else is there. */
+    var onSignTap: ((LL, Boolean) -> Boolean)? = null
+
+    /** The roadworks (1) or closure (2) sign under the finger: they stand on their tip, so it is their middle that is looked at. */
+    private fun signAt(sp: android.graphics.PointF): Pair<LL, Int>? {
+        val list = hazards.filter { it.second == 1 || it.second == 2 }
+        // (they aren't drawn from further out than this)
+        if (list.isEmpty() || !(zoomNow() >= 12.0)) return null
+        val dp = mapView.resources.displayMetrics.density
+        var best: Pair<LL, Int>? = null; var bd = 26f * dp * 26f * dp
+        for (h in list) {
+            val px = try { pxFor(Point.fromLngLat(h.first.lon, h.first.lat)) } catch (e: Throwable) { continue }
+            val dx = px.x.toFloat() - sp.x; val dy = px.y.toFloat() - 18f * dp - sp.y
+            val d = dx * dx + dy * dy
+            if (d < bd) { bd = d; best = h }
+        }
+        return best
+    }
+
     fun setAlpr(list: List<Pair<LL, String>>) {
         main0.post { if (list != alprs) { alprs = list; pushAlpr() } }
     }
@@ -7315,6 +7334,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (onMineTap != null && mine.isNotEmpty()) mineAt(sp)?.let { i -> onMineTap?.invoke(i); return true }
         // one of your own reports: offer to remove it
         if (onReportTap != null) reportBadgeAt(sp)?.let { p -> onReportTap?.invoke(p); return true }
+        // roadworks or a closure: what it is and when it ends
+        if (onSignTap != null) signAt(sp)?.let { (p, k) -> if (onSignTap?.invoke(p, k == 2) == true) return true }
         if (liveLines.isEmpty()) return false
         return try {
             val dp = mapView.resources.displayMetrics.density

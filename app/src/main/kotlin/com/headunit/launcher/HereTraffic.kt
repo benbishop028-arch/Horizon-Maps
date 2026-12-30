@@ -417,7 +417,7 @@ internal object HereTraffic {
             if (e.from > now || e.to in 1 until now) continue
             if (e.pts.none { it.lon in minLon..maxLon && it.lat in minLat..maxLat }) continue
             val z = at.getOrPut(e.id) { zoomOf(k) }; if (z != zoomOf(k)) continue
-            out += Incident("$ID${e.id}~${out.size}", e.cat, "", 0, e.pts)
+            out += Incident("$ID${e.id}~${out.size}", e.cat, "", 0, e.pts, until = e.to)
         }
         return out
     }

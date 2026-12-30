@@ -526,6 +526,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 val rc = if (settings || PipUi.on) null else engine.reportCard
                 // (above the trip card on a tall screen, where that card fills the bottom)
                 val tallScreen = LocalConfiguration.current.screenHeightDp > LocalConfiguration.current.screenWidthDp
+                // roadworks or a closure tapped on the map
+                val sc = if (settings || PipUi.on) null else engine.signCard
+                if (sc != null) SignCard(engine, sc, navVw(c), Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = if (tallScreen) 170.dp else 18.dp))
                 if (rc != null) Column(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = if (tallScreen) 170.dp else 18.dp).width(300.dp)
                         .shadow(10.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(navVw(c).surface).border(1.dp, navVw(c).line, RoundedCornerShape(18.dp))

@@ -767,8 +767,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         map.onBearing = { b -> if (abs(angDiff(compassDeg, b)) >= 1.5) compassDeg = b }
         map.onAlprTap = { who -> toast(L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), 3500) }
-        map.onMineTap = { i -> if (!isCar) myCard = i }
+        map.onMineTap = { i -> if (!isCar) { signCard = null; myCard = i } }
         map.onReportTap = { p -> reportAt(p)?.let { r -> showReportCard(r) } }
+        // (only with HERE's traffic, which says when they end, and not on the car's screen)
+        map.onSignTap = { p, shut -> (!isCar && HereTraffic.on(prefs)).also { if (it) showSign(p, shut) } }
         // a shop or business tapped on the map: its preview card (it used to only say to hold on it)
         map.onPoiTap = { name, p, kind ->
             // (one of the app's own fuel / charger / car park icons can sit on the map's own label for the same place, and both
@@ -7382,10 +7384,33 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The report of yours nearest [p] (where the map was tapped), within about 60 m. */
     fun reportAt(p: LL): Report? = reportsActive().minByOrNull { Geo.dist(it.pos, p) }?.takeIf { Geo.dist(it.pos, p) < 60.0 }
 
+    /** The roadworks or closure sign tapped on the map, and where its card is on the screen (left, top, right, bottom as parts of it). */
+    var signCard by mutableStateOf<SignInfo?>(null)
+    @Volatile var signBox = FloatArray(4)
+    private var signToken = 0
+    /** Its card, which closes by itself after 15 seconds. Worked out from the traffic already on the device: nothing is asked for. */
+    private fun showSign(p: LL, shut: Boolean) {
+        val token = ++signToken
+        scope.launch {
+            val info = withContext(Dispatchers.Default) {
+                val dLat = 0.1; val dLon = 0.1 / kotlin.math.cos(Math.toRadians(p.lat)).coerceAtLeast(0.2)
+                val all = HereTraffic.events(p.lon - dLon, p.lat - dLat, p.lon + dLon, p.lat + dLat).filter { hazardKind(it) == if (shut) 2 else 1 }
+                // (the sign may be from the open data, a little way from where HERE has the same thing)
+                val it = all.minByOrNull { i -> Geo.dist(i.pts.first(), p) }?.takeIf { i -> Geo.dist(i.pts.first(), p) < 100.0 }
+                val pts = if (it == null) emptyList() else all.filter { i -> HereTraffic.whole(i.id) == HereTraffic.whole(it.id) }.flatMap { i -> i.pts }
+                fun form(want: String, plain: String) = try { android.text.format.DateFormat.getBestDateTimePattern(L.locale, want) ?: plain } catch (e: Exception) { plain }
+                SignInfo(p, shut, if (it == null) "" else SignWords.until(it.until, System.currentTimeMillis(), Clock.hmPattern(), L.locale, form("dMMM", "d MMM"), form("dMMMyyyy", "d MMM yyyy")), SignWords.span(pts))
+            }
+            if (token != signToken) return@launch
+            here = null; reportCard = null; myCard = null; signCard = info
+            delay(15_000); if (token == signToken) signCard = null
+        }
+    }
+
     /** Shows the Remove / Keep card for one of your reports; it closes by itself after 10 seconds. */
     private var reportCardToken = 0
     fun showReportCard(r: Report) {
-        reportCard = r
+        signCard = null; reportCard = r
         val token = ++reportCardToken
         scope.launch { delay(10_000); if (token == reportCardToken) reportCard = null }
     }
@@ -7748,6 +7773,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var here: HereCard?
         get() = hereState
         set(v) {
+            if (v != null) signCard = null
             val was = hereState; hereState = v; try { map.setTapPin(v?.place?.pos) } catch (e: Exception) { }
             // a different place (or none): the searched place's building goes back to normal
             val fp = focusPlace
