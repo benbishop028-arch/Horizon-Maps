@@ -1681,7 +1681,7 @@ private fun CarRoutePreview(engine: NavEngine) {
             }
         }
     }
-    val shown = remember(rs) { routesToShow(rs) }
+    val shown = remember(rs, engine.choiceTick) { routesToShow(rs) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // (three lines a route take about 84 dp, two about 58, the fuel cost 21 more, and everything round them about 160)
         // (and what the tolls cost as much again)
@@ -1712,7 +1712,7 @@ private fun CarRoutePreview(engine: NavEngine) {
                 if (engine.fuelSuggestion != null) FuelStopNote(engine, 15, Modifier.inset(if (low) 16.dp else 20.dp)) { t -> carTap("fuel-stop") { t() } }
                 for (i in shown) {
                     val r = rs[i]; val sel = i == engine.active; val shape = RoundedCornerShape(if (low) 16.dp else 20.dp)
-                    val via = viaOf(r); val delayMin = Math.round(r.delay / 60.0).toInt(); val mine = mineLine(rs, r)
+                    val via = viaOf(r); val delayMin = Math.round(r.shownDelay / 60.0).toInt(); val mine = mineLine(rs, r)
                     val way = mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays")
                     val wayTint = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub
                     val label = routeChoiceLabel(rs, i)
@@ -1720,15 +1720,15 @@ private fun CarRoutePreview(engine: NavEngine) {
                         .carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = if (low) 12.dp else 14.dp, vertical = if (low) 5.dp else 7.dp)) {
                         if (!low) Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(Geo.fmtDur(r.time), color = c.text, fontSize = if (low) 19.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            val at = fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())); val dist = Geo.fmtDist(r.len, engine.imperial)
+                            Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = if (low) 19.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            val at = fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong())); val dist = Geo.fmtDist(r.len, engine.imperial)
                             Text(if (low) "$dist · $at" else L.t("{0} · arrive {1}", dist, at), color = c.sub, fontSize = 15.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
                         }
                         Text(if (low) "$label · $way" else way, color = if (low && sel && delayMin < 1 && mine == null) c.accent else wayTint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // toll roads: which routes have them, and how much longer the toll-free one takes, as in the app
                         if (r.noToll) {
-                            val extra = Math.round((r.time - rs.minOf { it.time }) / 60.0).toInt()
+                            val extra = Math.round((r.shownTime - rs.minOf { it.shownTime }) / 60.0).toInt()
                             if (extra >= 1) Text(L.t("No tolls · +{0} min", extra), color = delayTint(0, c.surface), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else if (sel || !low || rs.any { it.noToll }) tollLine(engine.prefs, rs, r, costs = !carDrivingOnly)?.let {
                             Text(it, color = delayTint(1, c.surface), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

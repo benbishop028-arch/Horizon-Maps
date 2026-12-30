@@ -166,12 +166,12 @@ internal fun viaOf(r: com.headunit.launcher.Route): String {
 
 /** Which of the routes to show: two the same (the same minutes, the same distance give or take 1%, the same way) are shown once. */
 internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i ->
-    Math.round(rs[i].time / 60.0) == Math.round(rs[j].time / 60.0) && Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
+    Math.round(rs[i].shownTime / 60.0) == Math.round(rs[j].shownTime / 60.0) && Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
 
 /** What route [i] is called in the route choice, in the app and on the car screen. "Shortest" only when it really is shorter (by 200 m
  *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. */
 internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int): String {
-    val fastest = rs.indices.minByOrNull { rs[it].time } ?: 0
+    val fastest = rs.indices.minByOrNull { rs[it].shownTime } ?: 0
     val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
     val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
     val r = rs[i]
@@ -197,7 +197,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val c = LocalVw.current
     val rs = engine.routes.take(3)
     if (rs.isEmpty()) return
-    val fastest = rs.indices.minByOrNull { rs[it].time } ?: 0
+    val fastest = rs.indices.minByOrNull { rs[it].shownTime } ?: 0
     val progress = remember { Animatable(0f) }
     // planning an arrive-by trip (or having the picker open) stops the countdown: you are not leaving now
     var arriveBy by remember { mutableStateOf(false) }
@@ -413,7 +413,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val moreBtn: @Composable () -> Unit = {
         RoundBtn(Icons.Rounded.MoreHoriz, { openPart = if (openPart == "more") "" else "more" }, size = 46.dp, active = openPart == "more")
     }
-    val shown = remember(rs) { routesToShow(rs) }
+    val shown = remember(rs, engine.choiceTick) { routesToShow(rs) }
     fun routeLabel(i: Int): String = routeChoiceLabel(rs, i)
     // one route's figures: the time, distance and arrival, the stops, the way or the traffic, tolls, fuel and lorry limits.
     // [compact]: a row in the upright panel, with the time and distance on one line
@@ -422,12 +422,12 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val sel = i == engine.active
         Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))
+        val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong())))
         if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Geo.fmtDur(r.time), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
         } else {
-            Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Show each intermediate stop's own distance and arrival time for this route option (#405).
@@ -437,7 +437,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             Text(L.t("{0} · arrive {1}", Geo.fmtDist(stop.dist, engine.imperial), stop.arrive), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val via = viaOf(r)
-        val delayMin = Math.round(r.delay / 60.0).toInt()
+        val delayMin = Math.round(r.shownDelay / 60.0).toInt()
         val mine = mineLine(rs, r)
         Text(
             mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays"),
@@ -445,7 +445,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         )
         // toll roads: which routes have them, and how much longer the toll-free one takes (Luís Pedro Antunes)
         if (r.noToll) {
-            val extra = Math.round((r.time - rs[fastest].time) / 60.0).toInt()
+            val extra = Math.round((r.shownTime - rs[fastest].shownTime) / 60.0).toInt()
             Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = delayTint(0, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else tollLine(engine.prefs, rs, r)?.let { Text(it, color = delayTint(1, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         // roughly what this route costs in fuel (or charging), from Settings › Fuel (pc4096)
@@ -584,8 +584,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
  */
 internal fun mineLine(rs: List<com.headunit.launcher.Route>, r: com.headunit.launcher.Route): String? {
     if (r.mine.isBlank()) return null
-    val best = rs.filter { it.mine.isBlank() }.minOfOrNull { it.time } ?: return r.mine
-    val d = Math.round((r.time - best) / 60.0).toInt()
+    val best = rs.filter { it.mine.isBlank() }.minOfOrNull { it.shownTime } ?: return r.mine
+    val d = Math.round((r.shownTime - best) / 60.0).toInt()
     return r.mine + " · " + when { d > 0 -> L.t("+{0} min", d); d < 0 -> L.t("{0} min faster", -d); else -> L.t("same time") }
 }
 

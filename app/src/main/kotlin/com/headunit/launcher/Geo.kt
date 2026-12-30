@@ -81,6 +81,11 @@ class Route(
     @Volatile var from: String = ""
     /** Planned from the device's own roads, with no live traffic in it: the trip card says so. (False once fresh traffic is copied on.) */
     @Volatile var noLive: Boolean = false
+    /** On the route choice, with live traffic: what it takes now ([nowTime], 0: not known) and how much of that is delay. */
+    @Volatile var nowTime = 0.0
+    @Volatile var nowDelay = 0.0
+    val shownTime: Double get() = if (nowTime > 0) nowTime else time
+    val shownDelay: Double get() = if (nowTime > 0) nowDelay else delay
     /** HERE's live traffic on it (Plus), for the time left; null: none. In memory only, and never learnt from. */
     @Volatile var live: RouteLive? = null
     /** One of your own saved routes (Settings › Places & trips › My routes, #321): its name ("" for a normal route), its id, and the

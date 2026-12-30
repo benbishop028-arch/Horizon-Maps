@@ -13,8 +13,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - House numbers with Horizon Maps Plus (Google Play version): when the free maps don't have a house number, pressing search finds it with HERE. It works on phones and Android Auto, not on car head units. A saved one is kept as the address with its road's place on the free maps, and the exact house is looked up again when you set off
 - Save the exact spot: when you arrive at a saved address the maps only know roughly (marked "Approximate"), the arrival card can save the spot where you stopped
 - Live traffic in arrival times with Horizon Maps Plus (Google Play version): slow traffic ahead on your route is added to the time left, on phones and Android Auto
+- Faster routes with Horizon Maps Plus (Google Play version): when traffic on your route is holding you up, the app looks for a quicker way round and offers it if it saves three minutes or more. The routes you choose from before setting off show their times with traffic too. On phones and Android Auto
 
 ### Improved
+- Home and Work in the Google Play version: they show how long the drive takes instead of how far it is, once the roads there are on your device
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)
 - Google Play version: routes, search and maps no longer use TomTom, so there is no API key to add. The GitHub version keeps it
 - Long trips: routes planned on your device now come with other ways to choose from on trips over 150 km (93 miles) too

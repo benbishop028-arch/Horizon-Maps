@@ -57,6 +57,7 @@ internal object HereTraffic {
     private const val MOST_NEAR = 14
     private const val MOST_MID = 4
     private const val MOST_FAR = 3
+    private const val MOST_MORE = 14     // for other routes, beside your own
     private const val AT_ONCE = 4      // how many are asked for at the same time
     private const val EVERY = 5 * 60_000L
     private const val EVERY_ROUTE = 10 * 60_000L
@@ -150,16 +151,7 @@ internal object HereTraffic {
             askedAt = now; askedFor = trip; askedFrom = here; problem = ""
             var got = 0; var done = false
             try {
-            for (some in want.filter { k -> held[k]?.let { now - it.at < EVERY - 5_000L } != true }.chunked(AT_ONCE)) {
-                // (put away, or switched off, while it was asking)
-                if (!on(prefs)) break
-                val all = kotlinx.coroutines.coroutineScope { some.map { k -> async(kotlinx.coroutines.Dispatchers.IO) {
-                    k to try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", 2 * 60_000L) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY) } } }.map { it.await() } }
-                asked += all.size
-                for ((k, r) in all) if (r.lines != null) { held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime(), r.events); got++ }
-                val r = all.firstOrNull { it.second.lines == null }?.second ?: continue
-                problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); break
-            }
+            got = get(want, prefs, pass)
             done = true
             } finally {
                 while (held.size > MOST_NEAR + MOST_MID + MOST_FAR) held.remove(held.keys.firstOrNull { it !in want } ?: break)
@@ -169,6 +161,34 @@ internal object HereTraffic {
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = e.javaClass.simpleName; waitUntil = SystemClock.elapsedRealtime() + EVERY
         } finally { busy.set(false) }
+    }
+    /** Asks for the squares in [want] that aren't here yet or are getting old. How many came; stops at the first refusal. */
+    private suspend fun get(want: List<Long>, prefs: Prefs, pass: String): Int {
+        var got = 0; val now = SystemClock.elapsedRealtime()
+        for (some in want.filter { k -> held[k]?.let { now - it.at < EVERY - 5_000L } != true }.chunked(AT_ONCE)) {
+            // (put away, or switched off, while it was asking)
+            if (!on(prefs)) break
+            val all = kotlinx.coroutines.coroutineScope { some.map { k -> async(kotlinx.coroutines.Dispatchers.IO) {
+                k to try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", 2 * 60_000L) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY) } } }.map { it.await() } }
+            asked += all.size
+            for ((k, r) in all) if (r.lines != null) { held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime(), r.events); got++ }
+            val r = all.firstOrNull { it.second.lines == null }?.second ?: continue
+            problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); break
+        }
+        return got
+    }
+
+    /**
+     * The squares along other routes too, so that they can be compared with yours fairly: the ones not here yet, up to [MOST_MORE]. Once for each
+     * choice of routes, or each time a way round the traffic is looked for.
+     */
+    suspend fun more(prefs: Prefs, routes: List<Route>): Boolean {
+        if (!on(prefs) || SystemClock.elapsedRealtime() < waitUntil || KeyServer.pass.isEmpty() || !busy.compareAndSet(false, true)) return false
+        try {
+            val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { routes.flatMap { along(it.pts, null) }.distinct() }.filter { it !in held }.take(MOST_MORE)
+            if (want.isNotEmpty() && get(want, prefs, KeyServer.pass) > 0) changed()
+            return true
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return true } finally { busy.set(false) }
     }
     private fun changed() { shot = Shot(held.entries.map { it.key to it.value }); fresh = held.isNotEmpty(); stamp.intValue++ }
 
@@ -383,9 +403,9 @@ internal object HereTraffic {
      * its start to so many metres along. Nothing when HERE's lines don't tell the two directions apart: a queue the other way could then be
      * taken for one on your route.
      */
-    fun look(pts: List<LL>, cum: DoubleArray, n: Int, base: (Double) -> Double): Look {
+    fun look(pts: List<LL>, cum: DoubleArray, n: Int, note: Boolean = true, base: (Double) -> Double): Look {
         val out = IntArray(n); val s = shot; val m = minOf(n, pts.size - 1)
-        onRoute = ""
+        if (note) onRoute = ""
         if (s.lines.isEmpty() || m < 1 || cum.size < pts.size) return Look(out, null)
         // (only the roads round the route are sorted for looking up: all of them would be a lot of memory on a small phone)
         val cells = HashSet<Long>()
@@ -423,7 +443,7 @@ internal object HereTraffic {
         val all = cum[m] - cum[0]
         fun part(d: Double) = if (all > 0) Math.round(d / all * 100) else 0L
         val sides = ", the other way ${part(other)}%, ${s.paired} of ${s.lines.size} lines in pairs, ${near.size} near the route"
-        if (other < found * 0.1 && s.paired < 20 && s.paired * 10 < s.lines.size) { onRoute = ", on the route: not used, the two directions can't be told apart (${part(found)}% found$sides)"; return Look(out, null) }
+        if (other < found * 0.1 && s.paired < 20 && s.paired * 10 < s.lines.size) { if (note) onRoute = ", on the route: not used, the two directions can't be told apart (${part(found)}% found$sides)"; return Look(out, null) }
         val delays = ArrayList<DelaySeg>(); val cover = ArrayList<DelaySeg>(); var covered = 0.0; var close = 0.0; var fast = 0.0
         for (i in 0 until m) {
             val l = got[i] ?: continue; val from = cum[i]; val to = cum[i + 1]; val d = to - from
@@ -438,8 +458,13 @@ internal object HereTraffic {
             // (a little under the usual speed isn't traffic)
             if (now > usual * 1.12) join(delays, from, to, now - usual)
         }
-        onRoute = ", on the route: ${part(covered)}% has traffic (${part(close)}% within 20 m), ${part(fast)}% a speed$sides"
+        if (note) onRoute = ", on the route: ${part(covered)}% has traffic (${part(close)}% within 20 m), ${part(fast)}% a speed$sides"
         return Look(out, if (covered <= 0) null else RouteLive(delays.toTypedArray(), cover.toTypedArray(), if (all > 0) covered / all else 0.0))
+    }
+    /** Puts the live traffic on [r], a route planned on the device. */
+    fun put(r: Route, note: Boolean = false): Look {
+        val k = r.clock; val even = (if (r.baseTime > 0) r.baseTime else r.freeFlow) / maxOf(1.0, r.len)
+        return look(r.pts, r.cum, r.sev.size, note) { p -> if (k != null) k.at(p) / k.scale else p * even }
     }
     /** Adds a stretch to [l], as part of the one before when it goes on from it. */
     private fun join(l: ArrayList<DelaySeg>, from: Double, to: Double, secs: Double) {

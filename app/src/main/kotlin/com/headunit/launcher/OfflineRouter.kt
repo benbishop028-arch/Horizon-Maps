@@ -848,6 +848,16 @@ object OfflineRouter {
     /** Settings › Routes › Arrive on your side of the road. */
     @Volatile var curbSide = true
     @Volatile var exclude: List<List<LL>> = emptyList()
+    /** More of them, for one route only: see [round]. */
+    private var alsoExclude: List<List<LL>> = emptyList()
+
+    /** The best route that keeps out of [rings] as well (from the small road files with [pieces]). Null when there is none. Blocking. */
+    @Synchronized
+    fun round(ctx: Context, from: LL, to: LL, headingDeg: Double, rings: List<List<LL>>, pieces: Boolean): Route? {
+        alsoExclude = rings
+        return try { (if (pieces) pieceRoutes(ctx, from, to, emptyList(), headingDeg) else routes(ctx, from, to, emptyList(), headingDeg)).firstOrNull() } catch (e: Exception) { null }
+        finally { alsoExclude = emptyList() }
+    }
 
     /**
      * The last route stopped short of the destination: the destination is outside every downloaded area, so the route only goes
@@ -1163,7 +1173,7 @@ object OfflineRouter {
             .put("directions_options", JSONObject().put("units", "kilometers").put("language", "en-GB"))
         // a car, or a lorry with its size and weight (Valhalla's truck mode)
         Vehicle.valhalla(req)
-        val ex = exclude
+        val ex = exclude + alsoExclude
         if (ex.isNotEmpty()) {
             val polys = org.json.JSONArray()
             // the offline router refuses any area whose outline is over 10 km round (a big clean air zone like London's ULEZ, say),
