@@ -7,6 +7,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Subscribing on a car head unit in the Google Play version: it now says first that live traffic and better address search don't work there, and why
 
+### Fixed
+
+- A crash during setup: the app could close while you were setting Home and Work (thanks to djsocux, #825)
+
 ## 1.0.1546 — 30 Dec 2026
 
 ### New

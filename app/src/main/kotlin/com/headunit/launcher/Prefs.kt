@@ -686,10 +686,16 @@ class Prefs(ctx: Context) {
 
     private fun state(k: String): MutableState<String?> = synchronized(LOCK) { states.getOrPut(k) { mutableStateOf(raw[k]) } }
 
-    fun s(k: String, d: String) = state(k).value ?: d
-    fun b(k: String, d: Boolean) = state(k).value?.toBooleanStrictOrNull() ?: d
-    fun i(k: String, d: Int) = state(k).value?.toIntOrNull() ?: d
-    fun f(k: String, d: Float) = state(k).value?.toFloatOrNull() ?: d
+    /**
+     * The setting as screens watch it. One first asked for on another thread, or while a screen is halfway through being drawn, is
+     * newer than what that screen can see, and reading it then closed the app (#825): the value itself is given instead.
+     */
+    private fun read(k: String): String? = try { state(k).value } catch (e: IllegalStateException) { raw[k] }
+
+    fun s(k: String, d: String) = read(k) ?: d
+    fun b(k: String, d: Boolean) = read(k)?.toBooleanStrictOrNull() ?: d
+    fun i(k: String, d: Int) = read(k)?.toIntOrNull() ?: d
+    fun f(k: String, d: Float) = read(k)?.toFloatOrNull() ?: d
 
     /** Settings › Turn card colour: what you picked, or with none picked blue in the Horizon theme and the road signs' colours in Classic. */
     fun turnCardColour(): String = s(PreferenceKeys.TURN_CARD_COLOUR, "signs")
