@@ -17,6 +17,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Traffic wherever you look with Horizon Plus (Google Play version): drag the map to another town and its traffic shows after a second. Zoom in close for the smaller roads. On phones and Android Auto
 - Live traffic in arrival times with Horizon Plus (Google Play version): slow traffic ahead on your route is added to the time left, on phones and Android Auto
 - Faster routes with Horizon Plus (Google Play version): when traffic on your route is holding you up, the app looks for a quicker way round and offers it if it saves three minutes or more. The routes you choose from before setting off show their times with traffic too. On phones and Android Auto
+- Your trip: the start, your stops and the destination are now in one list. Drag stops into place, turn one into the destination, or tap Best order for the quickest way round them all. You see the new times first, and nothing changes until you tap Apply route (thanks to mronion212, #855)
 
 ### Improved
 - Route choice on phones held upright: the start and destination are at the top and the routes side by side, so much more of the map shows
@@ -30,6 +31,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Long trips: routes planned on your device now come with other ways to choose from on trips over 150 km (93 miles) too
 - Trip card: "No live traffic" is gone. It now says "No signal" instead, and only when there's no internet connection
 - Search with a house number and a UK postcode, such as "12 SO17 1BJ": it finds the house where the maps have it, or the middle of the postcode
+- Sharing your trip with Horizon Plus (Google Play version): the message now says when you'll arrive as well as giving the link, and you can choose to add where you're going (thanks to mronion212, #854)
+- Android Auto: with no route, the search folds to a round button while you drive and comes back when you park. Turn it off in Settings › Android Auto › Small search button while driving (thanks to mronion212, #843)
+- Android Auto: long road names on the turn card carry on to a second line instead of being cut off (thanks to mronion212, #843)
 - Lanes: on fast roads the route line moves into your lane earlier, and where several lanes are right for your turn it picks the one that suits the turn after it (thanks to mronion212, #846)
 
 ### Fixed

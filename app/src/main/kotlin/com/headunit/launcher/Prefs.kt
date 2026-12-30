@@ -352,6 +352,8 @@ internal object PreferenceKeys {
     const val CAR_COOL = "car_cool"
     /** Seconds without a touch before the search bar and places fold away on Android Auto ("0" = never; ZarulOfficial #315). */
     const val CAR_MAPUI_HIDE = "car_mapui_hide"
+    /** Android Auto: with no route, the search folds to its round button while you drive (mronion212, #843). */
+    const val CAR_SEARCH_FOLD = "car_search_fold"
     /** Android Auto: the sound button (Sound on / Alerts only / Muted) on the map when not navigating. */
     const val CAR_SOUND_BTN = "car_soundbtn"
     /** Android Auto: Report stays up while the other buttons fade (on by default, GitHub #768). */

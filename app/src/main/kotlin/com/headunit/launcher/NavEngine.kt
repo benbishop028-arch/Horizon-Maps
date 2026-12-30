@@ -320,8 +320,28 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var externalQuery by mutableStateOf<String?>(null)
     /** Goes up each time another app hands over a destination (closes the settings screen). */
     var externalTick by mutableIntStateOf(0)
-    /** The stops editor is open. */
-    var stopsEditor by mutableStateOf(false)
+    /** Your trip (the stops editor) is open. What was changed there and not applied goes when it closes. */
+    private var stopsShown by mutableStateOf(false)
+    var stopsEditor: Boolean
+        get() = stopsShown
+        set(v) { if (v != stopsShown) { undoTrip(); sketches = 0 }; stopsShown = v }
+    /** The trip as changed in Your trip, until Apply route (null: as the route is). */
+    var draft by mutableStateOf<TripDraft?>(null)
+        private set
+    /** Something to say under the list: that the order is the best already, say. */
+    var draftNote by mutableStateOf("")
+        private set
+    /** [draft] worked out: when you'd be at each stop and at the end. [saved]: seconds quicker than the route in use, null when they can't be compared. */
+    class TripSketch(val stops: List<StopEta>, val secs: Double, val len: Double, val arrive: String, val saved: Double?)
+    var sketch by mutableStateOf<TripSketch?>(null)
+        private set
+    /** 0: nothing going on, 1: the new times are being worked out, 2: the best order is. */
+    var sketching by mutableIntStateOf(0)
+        private set
+    private var sketchJob: Job? = null
+    private var sketches = 0
+    /** What the draft was before Best order changed it, while that's being checked. */
+    private var beforeBest: TripDraft? = null
     /** How the fuel list is sorted: "near" or "cheap". */
     var nearbySort by mutableStateOf("near")
     /** Name of the road you are on (route or map data), for the free-driving card. */
@@ -619,6 +639,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private val camNearBeeped = HashSet<LL>()
     private var drove = false
     private var stillSince = 0L
+    private val moving = OnTheMove()
+    /** On a drive, traffic lights and queues included, until the car has been parked for a few minutes (for the search on the car screen, #843). */
+    var onDrive by mutableStateOf(false)
+        private set
     private var posSavedAt = 0L
     private var tripOn = false
     private var tripT0 = 0L
@@ -2037,6 +2061,115 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun rerouteForSettings() {
         val d = dest ?: return
         startRoute(d, departMin, true, startNow = route != null && !previewing)
+    }
+
+    // ---- Your trip: changing the stops without touching the route until it's applied (mronion212, #855) ----
+    private fun tripNow(): TripDraft? = dest?.let { TripDraft(startFrom, via, it) }
+    /** The trip as it's shown in the list. */
+    val trip: TripDraft? get() = draft ?: tripNow()
+
+    fun editTrip(d: TripDraft) {
+        beforeBest = null; draftNote = ""
+        draft = d.takeIf { it != tripNow() }
+        sketchTrip()
+    }
+
+    fun undoTrip() { sketchJob?.cancel(); draft = null; draftNote = ""; sketch = null; sketching = 0; beforeBest = null }
+
+    /** A stop reached while the list is open comes off it too. */
+    fun tripMoved(was: List<Place>) { val d = draft ?: return; val n = d.passed(was, via); if (n != d) editTrip(n) }
+
+    /** The changes become the route: only now is anything driven differently. */
+    fun applyTrip() {
+        val d = draft ?: return
+        val going = driving()
+        val was = tripNow()
+        stopsEditor = false
+        if (!going) {
+            holdMode()
+            if (d.start != was?.start) {
+                if (d.start == null) clearStartFrom() else {
+                    if (startFrom == null) realFix = fix
+                    startFrom = d.start
+                    onPosition(Fix(d.start.pos, fix?.heading ?: 0.0, 0.0, 0.0), true)
+                }
+            }
+        }
+        if (d.dest !== was?.dest) stopTrackDrive()
+        via = d.stops
+        startRoute(d.dest, departMin, keepVia = true, startNow = going)
+    }
+
+    /**
+     * Works the changed trip out a moment after the last change. On the device where the roads are here; with your own TomTom key it's one
+     * request for each change, and no more than [SKETCH_MOST] while the list is open.
+     */
+    private fun sketchTrip() {
+        sketchJob?.cancel(); sketch = null
+        val d = draft ?: run { sketching = 0; return }
+        val r0 = route; val p0 = curProgress
+        sketching = 1
+        sketchJob = scope.launch {
+            delay(700)
+            val s = withContext(Dispatchers.IO) { try { sketchOf(d, r0, p0) } catch (e: Exception) { null } }
+            if (draft !== d) return@launch
+            sketching = 0
+            val before = beforeBest; beforeBest = null
+            // (the best order went by the roads alone: with the traffic there is, the order you had may be as quick after all)
+            if (before != null && s?.saved != null && s.saved < 30.0) { editTrip(before); draftNote = L.t("This is already the best order found"); return@launch }
+            sketch = s
+        }
+    }
+
+    private fun sketchOf(d: TripDraft, now: Route?, progress: Double): TripSketch? {
+        val from = d.start?.pos ?: (if (startFrom != null) realFix else fix)?.pos ?: return null
+        val stops = d.stops.map { it.pos }; val to = d.dest.pos
+        val all = listOf(from) + stops + to
+        val r = (if (roadsFor(all)) { if (!sketchRoads(all, d)) return null; withUsualTimes(OfflineRouter.pieceRoutes(ctx, from, to, stops, -1.0), to) }
+            else if (hasOnline && online()) { if (++sketches > SKETCH_MOST) return null; netRoutes(from, to, false, 0L, stops) }
+            else if (OfflineRouter.installed(ctx) && OfflineRouter.areaFor(ctx, *all.toTypedArray()) != null) offlineRoutes(from, to, stops)
+            else return null).firstOrNull() ?: return null
+        if (r.pts.size < 2 || Geo.dist(r.pts.last(), to) > 1000.0) return null
+        if (HereTraffic.on(prefs) && HereTraffic.fresh) r.live = HereTraffic.put(r).live
+        val secs = remainFrom(r, 0.0)
+        val t0 = maxOf(System.currentTimeMillis(), departAtMs)
+        val offs = offsAlong(r, d.stops, 0.0, null)
+        val etas = d.stops.mapIndexed { i, p -> val s = (secs - remainFrom(r, offs[i])).coerceAtLeast(0.0); StopEta(p, Clock.hm(t0 + (s * 1000).toLong()), offs[i], s) }
+        // (only two answers of the same kind can be compared, for a trip between the same two places)
+        val same = now != null && now.from == r.from && now.mine.isBlank() && trackVia.isEmpty() && d.start == startFrom && d.dest == dest
+        return TripSketch(etas, secs, r.len, Clock.hm(t0 + (secs * 1000).toLong()), if (same) remainFrom(now!!, if (previewing) 0.0 else progress) - secs else null)
+    }
+
+    /** The roads a changed trip needs, quietly: never a big download on mobile data just to show some times. */
+    private fun sketchRoads(all: List<LL>, d: TripDraft): Boolean {
+        val need = RoadPieces.need(ctx, all, net = online()) ?: return false
+        if (need.missing.isEmpty()) return true
+        if (!online() || need.bytes > RoadPieces.ASK_OVER && !RoadPieces.unmetered(ctx)) return false
+        RoadPieces.fetch(ctx, need, { draft === d || trip == d })
+        return true
+    }
+
+    /** Best order: the stops in the order with the least driving, the start and the destination staying as they are. */
+    fun bestOrder() {
+        val d = trip ?: return
+        if (d.stops.size < 2 || sketching == 2) return
+        sketchJob?.cancel(); draftNote = ""; sketching = 2
+        val from = d.start?.pos ?: (if (startFrom != null) realFix else fix)?.pos ?: run { sketching = 0; return }
+        val all = listOf(from) + d.stops.map { it.pos } + d.dest.pos
+        sketchJob = scope.launch {
+            val t = withContext(Dispatchers.IO) { try {
+                if (OfflineRouter.areaFor(ctx, *all.toTypedArray()) == null && RoadPieces.offered(all) && !sketchRoads(all, d)) null else OfflineRouter.times(ctx, all)
+            } catch (e: Exception) { null } }
+            if (trip != d) return@launch
+            sketching = 0
+            val now = t?.let { m -> (1 until m.size).sumOf { m[it - 1][it] } }
+            val order = t?.let { StopOrder.best(it) }
+            if (order != null) { val asDriven = draft == null; editTrip(d.ordered(order)); if (asDriven) beforeBest = d }
+            else {
+                if (draft != null && sketch == null) sketchTrip()
+                draftNote = if (now == null || !now.isFinite()) L.t("Best order needs the roads for this area on your device") else L.t("This is already the best order found")
+            }
+        }
     }
 
     /** Replaces the stops on the way (in order) and works the route out again. */
@@ -3503,7 +3636,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     fun chainGo(s: ChainSpot) { closeChain(); startRoute(s.place) }
 
-    fun chainAddStop(s: ChainSpot) { closeChain(); stopsEditor = false; if (route != null && dest != null) addStop(s.place) else startRoute(s.place) }
+    fun chainAddStop(s: ChainSpot) {
+        // (from Your trip: it joins the list there, and the route changes with Apply route)
+        val t = if (stopsEditor) trip else null
+        if (t != null) { closeChain(back = driving()); editTrip(t.with(s.place)); return }
+        closeChain(); if (route != null && dest != null) addStop(s.place) else startRoute(s.place)
+    }
 
     /** Closes "all locations"; [back] puts the map back to following you (the ✕), as it was before. */
     fun closeChain(back: Boolean = false) {
@@ -4035,6 +4173,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         via = t.stops
         startRoute(t.dest, keepVia = true, preferVia = t.road, saved = t.at)
     }
+    /** How many changed trips are worked out online while Your trip is open. */
+    private val SKETCH_MOST = 25
     private var voiceAskedAt = 0L
     /** A voice assistant has just sent a destination: the route planned for it next is held for a tap. */
     fun voiceAsked() { voiceAskedAt = android.os.SystemClock.elapsedRealtime() }
@@ -4122,7 +4262,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (departInMin > 0 && !usedOffline && !departApplied) toast(L.t("Departure time not supported here: showing live traffic"), 4000)
                 departMin = departInMin
                 departAtMs = if (!usedOffline && departApplied) departMs else 0L
-                if (to.name != "Dropped pin" && to.name != L.t("Dropped pin")) places.addRecent(to)
+                if (to.name != "Dropped pin" && to.name != L.t("Dropped pin") && to.name != L.t("Your location")) places.addRecent(to)
                 if (!keepVia) HereSearch.keep(to)?.let { habits.record(it) }
                 loadRain(to, rs[0].time)
                 loadRouteWeather(rs[0])
@@ -5285,6 +5425,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             breakNext = 7200L; tripPts = arrayListOf(p.pos); tripGap = 25.0
         }
         // ---- end of trip (stopped for two minutes) ----
+        if (startFrom == null) moving.tick(p.speed, android.os.SystemClock.elapsedRealtime()).let { if (it != onDrive) onDrive = it }
         if (p.speed > 4.0) { drove = true; stillSince = 0L }
         else if (p.speed < 0.8 && drove) {
             if (stillSince == 0L) stillSince = now
@@ -8951,8 +9092,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun stopOffsFor(r: Route, progress: Double): DoubleArray {
         if (stopOffsRoute === r && stopOffsVia === via) return stopOffs
+        val nearD = DoubleArray(via.size)
+        val offs = offsAlong(r, via, progress, nearD)
+        stopOffsRoute = r; stopOffsVia = via; stopOffs = offs; stopNear = nearD
+        return offs
+    }
+
+    private fun offsAlong(r: Route, via: List<Place>, progress: Double, nearD: DoubleArray?): DoubleArray {
         val n = minOf(r.pts.size, r.cum.size)
-        val offs = DoubleArray(via.size); val nearD = DoubleArray(via.size)
+        val offs = DoubleArray(via.size)
         // (in order along the route from where you are, so a road that passes a later stop on the way to an earlier one
         // doesn't put them the wrong way round)
         var from = 0
@@ -8960,9 +9108,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         for ((k, v) in via.withIndex()) {
             var best = from; var bd = Double.MAX_VALUE
             for (i in from until n) { val d = Geo.dist(r.pts[i], v.pos); if (d < bd) { bd = d; best = i } }
-            offs[k] = if (n > 0) r.cum[best] else 0.0; nearD[k] = bd; from = best
+            offs[k] = if (n > 0) r.cum[best] else 0.0; nearD?.set(k, bd); from = best
         }
-        stopOffsRoute = r; stopOffsVia = via; stopOffs = offs; stopNear = nearD
         return offs
     }
 
@@ -9017,7 +9164,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (via.isNotEmpty()) {
                 val near = fix?.let { f -> Geo.dist(f.pos, via[0].pos) < 80 } == true
                 val passed = !busy && stopOffsFor(r, progress).let { o -> o.isNotEmpty() && stopNear.getOrElse(0) { 1e9 } < 400.0 && progress > o[0] + 25.0 }
-                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); via = via.drop(1) }
+                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); val was = via; via = via.drop(1); tripMoved(was) }
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
@@ -11436,7 +11583,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (further back on a motorway, as far as its lanes are drawn: you need to be in the lane well before the exit, #835)
             val s0 = maxOf(0.0, minOf(cur.off - 250.0, plan.from), if (prevOff >= 0.0) prevOff + 15.0 else 0.0).let { if (oldLat != null) min(it, max(0.0, curProgress - 10.0)) else it }
             val stripStart = cur.off - greenBack
-            val ramp = if (stripStart - s0 >= 40.0) min(90.0, stripStart - s0) else max(15.0, (cur.off - s0) * 0.5)
+            val ramp = if (stripStart - s0 >= 40.0) min(if (stripStart - s0 > 300.0) 200.0 else 90.0, stripStart - s0) else max(15.0, (cur.off - s0) * 0.5)
             val fn: (Double) -> Double = { o ->
                 val f = ((o - s0) / ramp).coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
                 if (o > s1) 0.0 else (if (f < 1.0) (oldLat?.invoke(o) ?: 0.0) * (1 - f) else 0.0) + plan.lateral(o) * f

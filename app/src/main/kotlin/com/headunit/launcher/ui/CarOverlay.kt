@@ -638,7 +638,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // Settings › Places & trips › Search as a button, on the car screen too (GitHub #586): with no route, a small round search button
         // in place of the bar and the chips under it. It stays up when the rest would fold away (Hide them after); Search bar and places
         // on the map off still leaves the map clear
-        val searchBtnCar = mapUiOn && engine.prefs.b(PreferenceKeys.SEARCH_BUTTON, false)
+        // (and while driving, #843: it's back once you've parked, not at every traffic light)
+        val searchBtnCar = mapUiOn && (engine.prefs.b(PreferenceKeys.SEARCH_BUTTON, false) || engine.onDrive && engine.prefs.b(PreferenceKeys.CAR_SEARCH_FOLD, true))
         val mapUi = mapUiOn && !(uiAsleep && !CarSearch.open) && !searchBtnCar
         // (the sound button when not navigating can be left off: Settings > Android Auto)
         // (in the Google Play edition it's in Android Auto's row of buttons)

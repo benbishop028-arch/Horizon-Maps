@@ -366,6 +366,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     }
     // Leave and Stops are two small buttons inside the panel (they were two bars floating over the map above it); each opens its
     // choices in a row under it. "more" is the ⋯ button: saving the place or the route, Fly over route and Demo
+    // (a lorry park is looked for from here; everything else is in Your trip, which these buttons open)
+    val lorryStops = engine.prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
     val stopsPart: @Composable () -> Unit = {
         Pill(L.t("+ Fuel"), engine.stopMode && engine.nearbyKind == "fuel", { engine.stopMode = true; engine.loadNearby("fuel", false) })
         Pill(L.t("+ Charger"), engine.stopMode && engine.nearbyKind == "charging", { engine.stopMode = true; engine.loadNearby("charging", false) })
@@ -393,7 +395,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             if (onPhone && driving && !com.headunit.launcher.RouteSync.carOn) PanelChip(Icons.Rounded.DirectionsCar, L.t("Save for Android Auto"), false) { engine.saveForCar() }
             // (Horizon: the button beside Start does this, so the chip is only there to name the stops you have)
             if (!c.dock || engine.via.isNotEmpty()) PanelChip(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("+ Stop") else engine.via.joinToString(" › ") { it.name }, openPart == "stops") {
-                openPart = if (openPart == "stops") "" else "stops"
+                if (lorryStops) openPart = if (openPart == "stops") "" else "stops" else engine.stopsEditor = true
             }
             engine.destRain?.let { Text(it, color = Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         }
@@ -632,7 +634,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (driving) chipsPart()
         // Start, with Walk and Cycle as round buttons beside it (#199: never squeezed together)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (c.dock && driving) Box(Modifier.size(if (split) 52.dp else 60.dp).clip(RoundedCornerShape(20.dp)).background(if (openPart == "stops") c.accent.copy(alpha = 0.22f) else c.tile).clickable { openPart = if (openPart == "stops") "" else "stops" }, contentAlignment = Alignment.Center) {
+            if (c.dock && driving) Box(Modifier.size(if (split) 52.dp else 60.dp).clip(RoundedCornerShape(20.dp)).background(if (openPart == "stops") c.accent.copy(alpha = 0.22f) else c.tile).clickable { if (lorryStops) openPart = if (openPart == "stops") "" else "stops" else engine.stopsEditor = true }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(28.dp))
             }
             modeItems(Modifier.weight(1f))

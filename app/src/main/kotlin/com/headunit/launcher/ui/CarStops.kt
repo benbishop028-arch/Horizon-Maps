@@ -29,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,13 +51,13 @@ import com.headunit.launcher.Place
 
 /**
  * The stops card on the car screen (tap the trip card's figures while navigating): the stops on the way in order, each with
- * when you get there, then where you're going. Stops can be moved earlier or later and taken off; the route is worked out again
- * with Update route, as in the app's stops editor, rather than after every tap.
+ * when you get there, then where you're going. While the car is standing, stops can be moved earlier or later and taken off; the route is
+ * worked out again with Apply route, as in the app, rather than after every tap. On the move it's a list to read (#855).
  */
 object CarStops {
     /** The card is showing. */
     var open by mutableStateOf(false)
-    /** The stops as changed on the card, until Update route (null: as they are on the route). */
+    /** The stops as changed on the card, until Apply route (null: as they are on the route). */
     var draft by mutableStateOf<List<Place>?>(null)
 
     fun show() { draft = null; open = true }
@@ -83,6 +85,7 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
     LaunchedEffect(via) { CarStops.draft = null }
     val draft = CarStops.draft
     val stops = draft ?: via
+    val moving by remember { derivedStateOf { (engine.fix?.speed ?: 0.0) > 1.5 } }
     val etas = engine.stopEtas
     val rowH = if (small) 54.dp else 62.dp
     val btn = if (small) 40.dp else 46.dp
@@ -91,7 +94,7 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
     Column(modifier.panel(12.dp, Look.PanelShape, c.surface.copy(alpha = 1f)).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // the title, and the round ✕ in the corner, as the app's panels
         Row(Modifier.fillMaxWidth().height(if (small) 44.dp else 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(L.t("Stops on the way"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(L.t("Your trip"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 8.dp))
             Box(Modifier.size(btn).clip(btnShape(LocalVw.current.rich, btn)).background(c.tile).carTap("stp-back") { actions.closeSearch() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, L.t("Close"), tint = c.text, modifier = Modifier.size(24.dp))
@@ -116,6 +119,7 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
                         Text(p.name, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (line.isNotBlank()) Text(line, color = if (eta != null) Good else c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (moving) return@Row
                     StopButton("stp-up$i", Icons.Rounded.KeyboardArrowUp, L.t("Earlier"), btn, c.text, i > 0) {
                         change(stops.toMutableList().also { l -> val t = l[i]; l[i] = l[i - 1]; l[i - 1] = t })
                     }
@@ -156,13 +160,15 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
                 actions.nearby(kind)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (moving && draft == null) Text(L.t("You can change the stops while you're parked"), color = c.sub, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // (a search for the stop: what's picked there is added, without asking whether to go there instead)
-            StopPill("stp-add", L.t("Add a stop"), if (draft == null) c.accent else c.tile, if (draft == null) Color.White else c.text, Modifier.weight(1f)) {
+            if (!moving) StopPill("stp-add", L.t("Add a stop"), if (draft == null) c.accent else c.tile, if (draft == null) Color.White else c.text, Modifier.weight(1f)) {
                 CarStops.draft?.let { engine.setStops(it) }
                 actions.addStopSearch()
             }
-            if (draft != null) StopPill("stp-go", L.t("Update route"), c.accent, Color.White, Modifier.weight(1f)) {
+            if (draft != null) StopPill("stp-go", L.t("Apply route"), c.accent, Color.White, Modifier.weight(1f)) {
                 engine.setStops(draft); CarStops.draft = null
             }
         }

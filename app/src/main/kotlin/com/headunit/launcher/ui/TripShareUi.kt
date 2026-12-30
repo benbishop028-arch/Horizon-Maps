@@ -59,9 +59,13 @@ internal fun TripSharePanel(engine: NavEngine, portrait: Boolean) {
     val close = { engine.tripShareOpen = false }
     val url = TripShare.on?.url
     var sendWhenReady by remember { mutableStateOf(false) }
+    // (off each time: the link itself only ever shows the town. An address HERE found may not be passed on, so there's no choice then)
+    var naming by remember { mutableStateOf(false) }
+    val going0 = engine.dest?.takeIf { it.name.isNotBlank() && !com.headunit.launcher.HereSearch.from(it) && !com.headunit.launcher.HereSearch.gave(it.pos) }?.name.orEmpty()
+    fun words(link: String) = TripShare.message(link, engine.eta?.arrive.orEmpty(), if (naming) going0 else "")
     fun send(link: String) {
         try {
-            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, L.t("Follow my trip: {0}", link)), L.t("Send link")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words(link)), L.t("Send link")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             close()
         } catch (e: Exception) { engine.toast(L.t("No messaging app available"), 3000) }
     }
@@ -82,6 +86,17 @@ internal fun TripSharePanel(engine: NavEngine, portrait: Boolean) {
             }
             if (portrait) {
                 Text(L.t("Send someone a link. They can watch your trip in any web browser, with no app or account."), color = c.sub, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(L.t("Your message"), color = c.sub, fontSize = 13.sp)
+                    Text(words(url?.removePrefix("https://") ?: "…"), color = c.text, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (going0.isNotEmpty()) Row(Modifier.fillMaxWidth().clickable { naming = !naming }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(L.t("Say where I'm going"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (naming) L.t("Whoever gets the message can read this") else L.t("Off. Only the arrival time is sent"), color = c.sub, fontSize = 14.sp)
+                    }
+                    Switch(naming) { naming = it }
+                }
                 Fact(Icons.Rounded.MyLocation, L.t("They can see"), L.t("Where you are, the town you're going to and when you'll arrive"))
                 Fact(Icons.Rounded.Schedule, L.t("It stops by itself"), L.t("When you arrive or end the trip, and after 8 hours at most"))
                 Fact(Icons.Rounded.VisibilityOff, L.t("Then it's deleted"), L.t("Only your latest position is kept, never where you've been"))

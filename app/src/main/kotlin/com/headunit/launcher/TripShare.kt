@@ -41,6 +41,16 @@ internal object TripShare {
     /** Part of Plus. */
     val offered: Boolean get() = SharedReportSync.available && Plus.extras
 
+    /**
+     * What's sent with the link: when you'll arrive ([arrive]; "" when that isn't known yet) and the link, and with [place] where you're going.
+     * One message, so nobody has to send their arrival time as well (mronion212, #854).
+     */
+    fun message(link: String, arrive: String, place: String): String = when {
+        arrive.isBlank() -> L.t("Follow my trip: {0}", link)
+        place.isBlank() -> L.t("I'll arrive at {0}. Follow my drive on Horizon: {1}", arrive, link)
+        else -> L.t("Going to: {0}. I'll arrive at {1}. Follow my drive on Horizon: {2}", place, arrive, link)
+    }
+
     private var loaded = false
     @Volatile private var sentAt = 0L
     @Volatile private var lineAt = 0L

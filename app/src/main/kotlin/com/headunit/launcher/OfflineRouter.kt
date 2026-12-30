@@ -313,6 +313,8 @@ object OfflineRouter {
             m.put("tile_dir", d.absolutePath)
             j.optJSONObject("loki")?.put("use_connectivity", false)
         }
+        // (the times between every two stops, for the best order: allowed on longer trips than its usual 400 km)
+        j.optJSONObject("service_limits")?.let { l -> for (k in listOf("auto", "truck")) l.optJSONObject(k)?.let { if (it.optDouble("max_matrix_distance", 0.0) < 1_500_000.0) it.put("max_matrix_distance", 1_500_000.0) } }
         m.remove("timezone")
         // a big pack (all of England is 3.8 GB) mustn't be allowed to fill the phone's memory while it plans a longer route
         if (m.optLong("max_cache_size", 1L shl 30) > (192L shl 20)) m.put("max_cache_size", 192L shl 20)
@@ -879,6 +881,36 @@ object OfflineRouter {
         endsShort = false
         val d = RoadPieces.folder(ctx, listOf(from) + via + to) ?: throw IllegalStateException(L.t("No offline route"))
         return guarded { routesIn(d, from, to, via, headingDeg, others) }
+    }
+
+    /**
+     * The driving time in seconds from each of [pts] to each other one, from the roads on the device (a downloaded area with all of them, else the
+     * small road files), with your vehicle and what you avoid; infinite where there's no way. Null when they aren't here. Blocking.
+     */
+    @Synchronized
+    fun times(ctx: Context, pts: List<LL>): Array<DoubleArray>? {
+        val area = areaFor(ctx, *pts.toTypedArray())
+        val pd = (if (area != null) packDir(ctx, area) else if (installed(ctx) && installedIds(ctx).isEmpty()) dir(ctx) else RoadPieces.folder(ctx, pts)) ?: return null
+        val locs = org.json.JSONArray(); for (p in pts) locs.put(JSONObject().put("lat", p.lat).put("lon", p.lon))
+        val req = JSONObject().put("sources", locs).put("targets", locs).put("units", "kilometers")
+        Vehicle.valhalla(req)
+        fun ask() = try { timesOf(JSONObject(engine(pd).matrixRaw(req.toString())), pts.size) } catch (e: OutOfMemoryError) { closeEngine(); null } catch (e: Exception) { lastError = "times: " + e.message.orEmpty().take(150); null }
+        // (keeping off tolls or ferries altogether can leave a place with no way to it)
+        val strict = ask()
+        return if (strict != null && (1 until pts.size).all { strict[it - 1][it].isFinite() } || !Vehicle.loosen(req)) strict else ask() ?: strict
+    }
+
+    /** The engine's answer, in either of the two shapes it comes in. */
+    internal fun timesOf(o: JSONObject, n: Int): Array<DoubleArray>? {
+        val out = Array(n) { i -> DoubleArray(n) { j -> if (i == j) 0.0 else Double.POSITIVE_INFINITY } }
+        val short = o.optJSONObject("sources_to_targets")?.optJSONArray("durations")
+        val long = o.optJSONArray("sources_to_targets")
+        if (short == null && long == null) return null
+        for (i in 0 until n) for (j in 0 until n) if (i != j) {
+            val s = if (short != null) short.optJSONArray(i)?.optDouble(j, -1.0) else long?.optJSONArray(i)?.optJSONObject(j)?.optDouble("time", -1.0)
+            if (s != null && s >= 0.0) out[i][j] = s
+        }
+        return out
     }
 
     private fun guarded(plan: () -> List<Route>): List<Route> {

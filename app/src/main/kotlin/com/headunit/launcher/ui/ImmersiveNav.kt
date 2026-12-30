@@ -1436,7 +1436,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             }
         }
 
-        if (previewing) RoutePreview(engine)
+        // (Your trip has the start, the stops and the destination itself: not twice on the screen)
+        if (previewing && !engine.stopsEditor) RoutePreview(engine)
         // the arrival moment: the summary slides up from the bottom while the camera swoops down to the destination
         val curArr = engine.arrival
         val lastArr = remember { mutableStateOf(curArr) }
@@ -2446,9 +2447,9 @@ internal fun ImmTurnCard(
                     ExitBadge(t, ukSign, Modifier.padding(start = 10.dp), exitBelow) { exitBelow = true }
                     // (with the places underneath, the road's number says enough: its name was cut short beside the exit)
                     val no = if (signPlaces.isNotEmpty() && engine.ukRoadBadges) roadRefRx.find(t.street)?.value else null
-                    RoadLine(no ?: if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 10.dp), ref = if (t.landmark.isBlank()) t.ref else "")
+                    RoadLine(no ?: if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 10.dp), ref = if (t.landmark.isBlank()) t.ref else "", lines = if (car) 2 else 1)
                 }
-                if (signPlaces.isNotEmpty() || exitLine.isNotEmpty()) Text(listOf(exitLine, signPlaces).filter { it.isNotEmpty() }.joinToString(" · "), color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (signPlaces.isNotEmpty() || exitLine.isNotEmpty()) Text(listOf(exitLine, signPlaces).filter { it.isNotEmpty() }.joinToString(" · "), color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = if (car) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
         // anything under the writing (the Then line, lanes, lane advice, hazards): if not, the room above and below is balanced
@@ -2476,7 +2477,7 @@ internal fun ImmTurnCard(
                     // Keep the exit number visually separate from the green/yellow A-road number badge.
                     ExitBadge(t, ukSign, below = exitBelow) { exitBelow = true }
                 }
-                if (lmk) Text(t.landmark, color = Color.White, fontSize = if (compact) 24.sp else 31.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (lmk) Text(t.landmark, color = Color.White, fontSize = if (compact) 24.sp else 31.sp, fontWeight = FontWeight.Bold, maxLines = if (car) 2 else 1, overflow = TextOverflow.Ellipsis)
                 // the distance and the exit (roundabout exit, motorway junction, sign) on the top line; the road number and street underneath (#511)
                 else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // (Horizon: the number big and the unit smaller beside it, "0.2 mi")
@@ -2492,10 +2493,10 @@ internal fun ImmTurnCard(
                     else RollText(distText, Color.White, if (compact) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
                     chipsRow()
                 }
-                if (exitLine.isNotEmpty()) Text(exitLine, color = Color.White, fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (exitLine.isNotEmpty()) Text(exitLine, color = Color.White, fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = if (car) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.heightIn(min = if (compact) 20.dp else 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (lmk) chipsRow()
-                    RoadLine(if (lmk) Geo.fmtNear(t.dist, engine.imperial) + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, if (compact) 16.sp else 19.sp, ref = if (!lmk) t.ref else "")
+                    RoadLine(if (lmk) Geo.fmtNear(t.dist, engine.imperial) + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, if (compact) 16.sp else 19.sp, ref = if (!lmk) t.ref else "", lines = if (car) 2 else 1)
                     // the places on the junction's sign (Southampton, Portsmouth) beside the small road sign, on the same line while they
                     // fit; on a narrow card they move to one short line underneath instead of being cut off
                     if (signPlaces.isNotEmpty() && !placesBelow) Text(signPlaces, color = Color.White, fontSize = if (compact) 14.sp else 16.sp,
@@ -2504,7 +2505,7 @@ internal fun ImmTurnCard(
                         onTextLayout = { if (it.hasVisualOverflow) placesBelow = true })
                 }
                 if (signPlaces.isNotEmpty() && placesBelow) Text(signPlaces, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else 15.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    fontWeight = FontWeight.SemiBold, maxLines = if (car) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
             // the turn straight after, as a small arrow (the "Then" line below is used instead when that style is chosen); the arrows of both
             // follow Settings > Turn arrow size with the main one (they stayed tiny whatever it was set to, fahadfadi #589)
@@ -3811,8 +3812,9 @@ internal fun junctionSignPlaces(sign: String, street: String): String {
  * with yellow, B roads white with black, as on the real signs. Only in the UK ([badges]); elsewhere, and for roads with no number,
  * it's the plain white text it always was.
  */
+/** [lines]: a long name carries on to a second line on the car screen, where the card is narrow in a split screen, before it's cut short (#843). */
 @Composable
-internal fun RoadLine(text: String, badges: Boolean, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, ref: String = "") {
+internal fun RoadLine(text: String, badges: Boolean, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, ref: String = "", lines: Int = 1) {
     // a road that has only a number (E6, Rv 22, 169): its number in a rectangle, as the numbers on the map are (GitHub #598)
     if (!badges && ref.isBlank() && plainRoadNoRx.matches(text.trim())) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) { PlainRefChip(text.trim(), size) }
@@ -3821,17 +3823,17 @@ internal fun RoadLine(text: String, badges: Boolean, size: androidx.compose.ui.u
     if (ref.isNotBlank() && !badges && text.isNotBlank()) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PlainRefChip(ref, size)
-            Text(text, color = Color.White, fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(text, color = Color.White, fontSize = size, fontWeight = FontWeight.Medium, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         }
         return
     }
     val refs = if (badges) roadRefRx.findAll(text).toList().take(2) else emptyList()
-    if (refs.isEmpty()) { Text(text, color = Color.White, fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier); return }
+    if (refs.isEmpty()) { Text(text, color = Color.White, fontSize = size, fontWeight = FontWeight.Medium, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = modifier); return }
     // what's left once the numbers are taken out (and the brackets and dots that went with them)
     val rest = roadRefRx.replace(text, "").replace("()", "").replace(Regex("\\s*[·/,]\\s*(?=[·/,]|$)"), "").replace(Regex("^\\s*[·/,]\\s*"), "").trim()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (m in refs) RoadRefChip(roadRefOf(m), size)
-        if (rest.isNotBlank()) Text(rest, color = Color.White, fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (rest.isNotBlank()) Text(rest, color = Color.White, fontSize = size, fontWeight = FontWeight.Medium, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
 }
 

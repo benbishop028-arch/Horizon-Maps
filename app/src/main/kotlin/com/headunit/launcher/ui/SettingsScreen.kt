@@ -1763,6 +1763,8 @@ private fun AndroidAutoSection(prefs: Prefs) {
         SChoice(L.t("Round screen"), listOf("auto" to L.t("Automatic"), "on" to L.t("On"), "off" to L.t("Off")), prefs.s(PreferenceKeys.CAR_ROUND, "auto"),
             L.t("Keeps the cards away from the edge of a round car screen, such as a Mini's"), def = "auto") { prefs.put(PreferenceKeys.CAR_ROUND, it) }
         SToggle(prefs, L.t("Search bar and places on the map"), PreferenceKeys.CAR_MAPUI, true, L.t("Off for a car with a rotary knob: the full map, with Search, Home and Work under Places (★)"))
+        if (prefs.b(PreferenceKeys.CAR_MAPUI, true) && !prefs.b(PreferenceKeys.SEARCH_BUTTON, false)) SToggle(prefs, L.t("Small search button while driving"), PreferenceKeys.CAR_SEARCH_FOLD, true,
+            L.t("With no route, the search folds away while you drive and comes back when you park"))
         if (prefs.b(PreferenceKeys.CAR_MAPUI, true)) SChoice(L.t("Hide them after"), listOf("30" to L.t("30 s"), "60" to L.t("1 min"), "120" to L.t("2 min"), "300" to L.t("5 min"), "0" to L.t("Never")),
             prefs.s(PreferenceKeys.CAR_MAPUI_HIDE, "0"), L.t("Comes back when you touch the screen"), def = "0") { prefs.put(PreferenceKeys.CAR_MAPUI_HIDE, it) }
         SToggle(prefs, L.t("Keep the Report button showing"), PreferenceKeys.CAR_REPORT_KEEP, true, L.t("On Android Auto, Report stays up when the other buttons fade. Needs a recent version of Android Auto"))
