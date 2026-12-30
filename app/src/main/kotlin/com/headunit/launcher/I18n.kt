@@ -66,7 +66,8 @@ object L {
     fun setVoice(setting: String) {
         voice = if (setting.isBlank()) null else Voice(pick(setting), pickUs(setting))
         if (voice == null) voicePhrases = Phrases("en", emptyMap())
-        voiced { loaded(lang) }   // the words ready before the first direction
+        // the words ready before the first direction, off the main thread: building them holds up a slow head unit's start
+        if (voice != null) Thread { try { voiced { loaded(lang) } } catch (e: Throwable) { } }.apply { isDaemon = true; name = "voice-words" }.start()
     }
 
     // (declared before anything that could call t() while the app starts)

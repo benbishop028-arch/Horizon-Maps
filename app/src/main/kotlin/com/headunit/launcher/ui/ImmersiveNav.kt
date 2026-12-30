@@ -576,7 +576,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         LaunchedEffect(searchOpen, searchBusy) { if (searchOpen && !searchBusy) { delay(20_000); searchOpen = false } }
         LaunchedEffect(routing) { if (routing) { searchOpen = false; engine.homeTucked = false } }
         LaunchedEffect(searchOpen) { if (searchOpen && !typingLocked) { delay(350); focus.enter() } }
-        LaunchedEffect(engine.searchWanted) { if (engine.searchWanted > 0 && !routing && !typingLocked) { searchOpen = true; delay(500); focus.enter(); engine.searchWanted = 0 } }
+        LaunchedEffect(engine.searchWanted) {
+            if (engine.searchWanted == 0) return@LaunchedEffect
+            if (!routing && !typingLocked) { searchOpen = true; delay(500); focus.enter() }
+            engine.searchWanted = 0   // (also when it couldn't open: it mustn't pop up later on)
+        }
         // a phone held upright, on a route: the turn card takes the whole width and the map buttons go under it, instead of being
         // squeezed in beside it (the cards that come and go under the turn card still leave room for the buttons)
         var turnBottomPx by remember { mutableStateOf(0f) }
@@ -1694,8 +1698,11 @@ private fun Segments(labels: List<String>, selected: Int, onPick: (Int) -> Unit)
         for ((i, label) in labels.withIndex()) {
             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(if (i == selected) c.accent else Color.Transparent)
                 .clickable { onPick(i) }, contentAlignment = Alignment.Center) {
-                Text(label, color = if (i == selected) Color.White else c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+                // (two smaller lines for a long name such as "Chimes for turns": on one line it was cut off)
+                val long = label.length > 11 && ' ' in label
+                Text(label, color = if (i == selected) Color.White else c.text, fontSize = if (long) 11.sp else 14.sp, lineHeight = if (long) 13.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                    fontWeight = FontWeight.SemiBold, maxLines = if (long) 2 else 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    softWrap = long, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
     }

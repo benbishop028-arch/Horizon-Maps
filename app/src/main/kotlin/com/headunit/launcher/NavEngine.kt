@@ -2595,7 +2595,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             endWalk()
             walkDone = done
             chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
-            if (walkVoiceOn()) speak(L.voiced { L.t("You have arrived") })
+            if (walkVoiceOn()) turnSay(L.voiced { L.t("You have arrived") })
             return
         }
         // off the line for 8 seconds: a new walking route from here (at most every 30 seconds)
@@ -10924,7 +10924,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         applyMapLanguage()
         val r = try { setVoiceLanguage() } catch (e: Exception) { null }
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED)
-            toast(L.t("The phone's voice has no {0} installed: add it in Settings > Sound & voice > Voice and language", L.locale.getDisplayLanguage(L.locale)), 8000)
+            toast(L.t("The phone's voice has no {0} installed: add it in Settings > Sound & voice > Voice and language", L.voiced { L.locale }.getDisplayLanguage(L.locale)), 8000)
     }
 
     /** The voice's own language ("" for the app's), for screens in one language and directions in another (#672). */
@@ -10934,7 +10934,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         said.clear()
         val r = try { setVoiceLanguage() } catch (e: Exception) { null }
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED)
-            toast(L.t("The phone's voice has no {0} installed: add it in Settings > Sound & voice > Voice and language", L.voiced { L.locale.getDisplayLanguage(L.locale) }), 8000)
+            toast(L.t("The phone's voice has no {0} installed: add it in Settings > Sound & voice > Voice and language", L.voiced { L.locale }.getDisplayLanguage(L.locale)), 8000)
     }
 
     /** The map's place and road names in the app's language. */

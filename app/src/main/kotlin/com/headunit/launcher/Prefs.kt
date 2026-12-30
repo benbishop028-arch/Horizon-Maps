@@ -695,7 +695,7 @@ class Prefs(ctx: Context) {
      * The setting as screens watch it. One first asked for on another thread, or while a screen is halfway through being drawn, is
      * newer than what that screen can see, and reading it then closed the app (#825): the value itself is given instead.
      */
-    private fun read(k: String): String? = try { state(k).value } catch (e: IllegalStateException) { raw[k] }
+    private fun read(k: String): String? = try { state(k).value } catch (e: IllegalStateException) { synchronized(LOCK) { raw[k] } }
 
     fun s(k: String, d: String) = read(k) ?: d
     fun b(k: String, d: Boolean) = read(k)?.toBooleanStrictOrNull() ?: d

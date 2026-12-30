@@ -41,4 +41,9 @@ class ExternalLinksTest {
         org.junit.Assert.assertFalse(ExternalLinks.fromRecents(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         org.junit.Assert.assertFalse(ExternalLinks.fromRecents(0))
     }
+
+    @Test fun emptySearchOpensTheSearchBoxButAPlaceStaysAPlace() {
+        assertEquals("", ExternalLinks.parse("geo:0,0?q=")!!.query)
+        assertEquals(51.5007, ExternalLinks.parse("geo:51.5007,-0.1246?q=")!!.pos!!.lat, 1e-6)
+    }
 }

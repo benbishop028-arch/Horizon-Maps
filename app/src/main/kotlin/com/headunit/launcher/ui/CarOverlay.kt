@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -1013,6 +1014,21 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // (the speed set to the top goes under those buttons)
         val sideEnd = if (sideOn && !portrait) top + with(dens) { sideH.toDp() } + 8.dp else 0.dp
         if (!previewing && !arriving && !covered) {
+            // the phone's battery away from the speed, in the corner chosen (#856): under whatever is at the top of that side (the turn
+            // card, Android Auto's buttons, or the speed, [underTop0]), or this far up from the bottom ([up])
+            val battery: @Composable (Dp, Dp) -> Unit = { underTop0, up ->
+                val at = engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed")
+                if (at != "speed" && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false) && !(at == "tr" && (engine.altListOpen || CarReportCard.open))) {
+                    val withCards = (portrait && !tall) || (at == "tl") != mir
+                    val clear = if (at == "tr") top + 72.dp else top
+                    val down = if (withCards) (if (below > 0.dp) top + below else clear) else maxOf(clear, sideEnd, underTop0)
+                    Box(when (at) {
+                        "tl" -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absolutePadding(left = insL + edge, top = down)
+                        "br" -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.BottomRight).absolutePadding(right = insR + 8.dp, bottom = up)
+                        else -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight).absolutePadding(right = insR + 8.dp, top = down)
+                    }) { PhoneBattery(engine) }
+                }
+            }
             val hazards: @Composable () -> Unit = {
                 // (only when there's no turn card to carry them)
                 if (!showTurn && (incShown || camShown)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1036,11 +1052,12 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 // (on a narrow split screen it lies down: standing up it reached the turn card)
                 val speed: @Composable () -> Unit = { CompositionLocalProvider(LocalDensity provides Density(dens.density * speedScale, dens.fontScale),
                     LocalDockSpeed provides (if (upTile) 2 else LocalDockSpeed.current)) { ImmSpeed(engine) } }
+                battery(0.dp, bottom + 8.dp + with(dens) { (if (tall && !mir) (if (carSpeedSide == "left") 0 else speedHPx) else bottomColH).toDp() })
                 // the trip card under the turn card's column, as wide as it, with the speed level with it in the other corner (Card positions >
                 // Speedometer on "Left": above the trip card)
                 if (tall) {
                     val speedLeft = carSpeedSide == "left"
-                    if (!speedLeft) Box(Modifier.align(al(Alignment.BottomEnd)).pads(end = rightBottom, bottom = bottom).onGloballyPositioned { cover(1, it.boundsInRoot()) }) { speed() }
+                    if (!speedLeft) Box(Modifier.align(al(Alignment.BottomEnd)).pads(end = rightBottom, bottom = bottom).onSizeChanged { speedHPx = it.height }.onGloballyPositioned { cover(1, it.boundsInRoot()) }) { speed() }
                     Column(Modifier.align(al(Alignment.BottomStart)).pads(start = left, bottom = bottom).width(turnCardW).onSizeChanged { bottomColH = it.height }
                         .onGloballyPositioned { engine.bottomCover = ((vT + vH - it.boundsInRoot().top) / vH).coerceIn(0f, 0.6f).toDouble(); cover(2, it.boundsInRoot()) },
                         verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = if (mir) Alignment.End else Alignment.Start) {
@@ -1078,6 +1095,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 val split = splitView
                 val tripDocked = split && small && guiding && !tripCol && !placesOpen
                 var dockH by remember { mutableStateOf(0) }
+                var tripFarH by remember { mutableStateOf(0) }
                 // (right down on the edge: Android Auto leaves a small margin for the tile's rounded corners, which the bar's
                 // own rounded top doesn't need. A big bottom inset is something really covering the map, so that's kept clear)
                 val dockBottom = if (with(dens) { insB.toPx() } < hPx * 0.12f) 0.dp else insB
@@ -1150,15 +1168,15 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 val speedMod = if (speedCorner) Modifier.align(al(Alignment.TopEnd)).pads(end = if (mir) maxOf(insL, cornerGap) else if (splitView) insR + 6.dp else cornerGap, top = maxOf(if (splitView) insT + 6.dp else cornerGap, sideEnd), start = 34.dp, bottom = bottom)
                     else if (speedTopRight) Modifier.align(al(Alignment.TopEnd)).pads(end = speedEnd, top = if (mir) maxOf(insT + edge, sideEnd) else top + 72.dp, start = 34.dp, bottom = bottom)
                     else Modifier.align(al(Alignment.BottomEnd)).pads(end = speedEnd, bottom = speedBottom, start = 34.dp, top = 20.dp)
-                // the phone's battery away from the speed, in the corner chosen (#856)
-                val battAt = engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed")
-                if (battAt != "speed" && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
-                    val speedTall = with(dens) { speedHPx.toDp() }
-                    Box(when (battAt) {
-                        "tl" -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).padding(start = insL + edge, top = insT + edge + with(dens) { (if (turnH > 0 && engine.turn != null) turnH else topBlockH).toDp() } + 10.dp)
-                        "br" -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.BottomRight).padding(end = insR + 8.dp, bottom = speedBottom + speedTall + 8.dp)
-                        else -> Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight).padding(end = insR + 8.dp, top = insT + 72.dp)
-                    }) { PhoneBattery(engine) }
+                run {
+                    val speedFar = !carSpeedLeft && !speedUnderTurn
+                    val speedUp = speedTopRight || speedCorner
+                    val tall0 = with(dens) { speedHPx.toDp() } + 8.dp
+                    val tripFar = guiding && carTripAt != "auto" && !tripDocked && !tripCol && !placesOpen
+                    // (under the speed when that's at the top of the same side; above the cards or the speed at the bottom)
+                    battery(if (!speedFar || !speedUp) 0.dp else (if (speedCorner) maxOf(cornerGap, sideEnd) else top + 72.dp) + tall0,
+                        if (mir) colBottom + with(dens) { leftColH.toDp() } + 8.dp
+                        else maxOf(if (speedFar && !speedUp) speedBottom + tall0 else colBottom + 8.dp, if (tripFar) bottom + with(dens) { tripFarH.toDp() } + 8.dp else 0.dp))
                 }
                 // Card positions (Settings > Android Auto): the trip card in the middle or on the right, along the bottom
                 if (tripDocked) Box(
@@ -1172,6 +1190,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 if (guiding && carTripAt != "auto" && !tripDocked && !tripCol && !placesOpen) Box(
                     Modifier.align(if (carTripAt == "centre") Alignment.BottomCenter else al(Alignment.BottomEnd))
                         .pads(bottom = bottom, end = if (carTripAt == "right") speedEnd else 0.dp)
+                        .onSizeChanged { tripFarH = it.height }
                         // (your arrow goes above it)
                         .onGloballyPositioned { engine.bottomCover = ((vT + vH - it.boundsInRoot().top) / vH).coerceIn(0f, 0.6f).toDouble(); cover(5, it.boundsInRoot()) }
                 ) { CoverGone(engine, 5); CompositionLocalProvider(LocalDensity provides Density(dens.density * tripScale, dens.fontScale)) { TripCard(engine, actions, alertAlone = alertAlone, fill = false, oneLine = small, buttonsShown = !tile, bar = !slim) } }

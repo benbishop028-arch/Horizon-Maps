@@ -82,7 +82,7 @@ object ExternalLinks {
             // without it (or intent=navigation) the place is the new destination
             val stop = param(text, "intent").equals("add_a_stop", true)
             // "geo:0,0?q=" with nothing after it: open the search box, ready to type (a launcher's Search button, #844)
-            if (q == null && Regex("[?&]q=(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(text)) return SharedTarget(null, "", "")
+            if (q == null && ll(text.removePrefix("geo:").substringBefore('?')) == null && Regex("[?&]q=(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(text)) return SharedTarget(null, "", "")
             val qp = ll(q)
             if (qp != null) return SharedTarget(qp, label.ifBlank { "Shared location" }, null, stop)
             if (!q.isNullOrBlank()) return SharedTarget(null, q, q.replace(Regex("\\([^)]*\\)"), "").trim(), stop)
