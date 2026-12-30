@@ -2837,9 +2837,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val pts = OfflineRouter.lamps(ctx, c.lat - dLat, c.lon - dLon, c.lat + dLat, c.lon + dLon, file = "signals.tsv", maxTiles = 64)
         val onRoute = signalKept
         val out = ArrayList<Feature>()
-        for (q in pts.sortedBy { Geo.dist(LL(it[0], it[1]), c) }) {
+        // one light for each junction, the nearest to you: the one on the far side is the oncoming traffic's (#821)
+        val from = me?.takeIf { Geo.dist(it, c) < 800.0 } ?: c
+        val taken = ArrayList<LL>()
+        for (q in pts.sortedBy { Geo.dist(LL(it[0], it[1]), from) }) {
             val p = LL(q[0], q[1])
-            if (onRoute.any { Geo.dist(it, p) < 30.0 }) continue
+            if (onRoute.any { Geo.dist(it, p) < 45.0 } || taken.any { Geo.dist(it, p) < 40.0 }) continue
+            taken += p
             // (the road isn't known when the map hasn't shown it close up yet: the light then stands where it's mapped, facing north)
             val dir = roadDirAt(p)?.let { (d, oneway) -> SignalFacing.dir(d, oneway, me?.let { Geo.bearing(it, p) }) }
             val at = if (dir != null) kerb(p, dir, 4.5) else p
