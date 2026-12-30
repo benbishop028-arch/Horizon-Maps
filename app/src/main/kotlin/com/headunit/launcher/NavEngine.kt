@@ -2594,6 +2594,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         } catch (e: Exception) { true }
     }
 
+    private val signal = SignalGone()
+    /** No connection for a while now (a moment without one, going from Wi-Fi to mobile data, isn't worth saying). Looked at every 5 seconds. */
+    private fun signalGone() = signal.now(android.os.SystemClock.elapsedRealtime()) { online() }
+
     /** True on Wi-Fi or another network that isn't metered (safe for the big offline download). */
     fun onWifi(): Boolean = try {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
@@ -8795,7 +8799,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             etaSmoothSecs = secs; etaSmoothAt = nowMs; etaSmoothFor = r
             val arrive = Clock.hm(nowMs + (secs * 1000).toLong())
             if (isEv) evPlanStart(r)
-            eta = EtaInfo(arrive, rem, secs, delayMin, r.noLive && delayMin < 1 && (r.live?.share ?: 0.0) < 0.25)
+            val noLive = r.noLive && delayMin < 1
+            eta = EtaInfo(arrive, rem, secs, delayMin, noLive && (r.live?.share ?: 0.0) < 0.25, noLive && signalGone())
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
             if (via.isEmpty()) { if (stopEtas.isNotEmpty()) stopEtas = emptyList() }

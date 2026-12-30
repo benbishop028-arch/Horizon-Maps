@@ -53,7 +53,7 @@ internal fun CarConnectedScreen(engine: NavEngine, onShowMap: () -> Unit, onSett
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(engine.dest?.name ?: L.t("Your destination"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc)
+                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else if (e.noSignal) noSignalWords() else L.t("time left"), dc)
                         ImmStat(e.arrive, L.t("arrival"), c.text)
                         ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text)
                     }

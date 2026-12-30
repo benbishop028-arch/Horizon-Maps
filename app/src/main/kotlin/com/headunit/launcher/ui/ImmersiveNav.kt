@@ -1829,7 +1829,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 val evStat = evPct != null && engine.evLevelKnown && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
-                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = slim, readable = slim)
+                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else if (e.noSignal) noSignalWords() else L.t("time left"), dc, compact = slim, readable = slim)
                     ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim)
                     ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim)
                     if (evStat) ImmStat("$evPct%", L.t("battery at arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = slim, readable = slim)

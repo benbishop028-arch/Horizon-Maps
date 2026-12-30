@@ -76,7 +76,15 @@ class RadarItem(val kind: String, val dist: Double, val label: String)
 /** [begin]: an appointment from your calendar, when it starts; [leaveBy]: when to set off for it (0: not known). */
 class Prediction(val place: Place, val title: String, val mins: Int, val delayMin: Int, val note: String, val begin: Long = 0L, val leaveBy: Long = 0L)
 class IncidentAhead(val label: String, val dist: Double, val delaySec: Int, /** Metres of it still to go, once you're in it. */ val left: Double? = null)
-class EtaInfo(val arrive: String, val dist: Double, val secs: Double, val delayMin: Int, /** No live traffic in it, so a clear road isn't known to be clear. */ val noLive: Boolean = false)
+class EtaInfo(val arrive: String, val dist: Double, val secs: Double, val delayMin: Int, /** No live traffic in it, so a clear road isn't known to be clear. */ val noLive: Boolean = false, /** There is no connection either, which the trip card says. */ val noSignal: Boolean = false)
+/** Whether the connection has been gone for 10 seconds or more, asking at most every 5 seconds. */
+class SignalGone {
+    private var askedAt = -1L; private var since = -1L
+    fun now(at: Long, online: () -> Boolean): Boolean {
+        if (askedAt < 0L || at - askedAt >= 5000L) { askedAt = at; if (online()) since = -1L else if (since < 0L) since = at }
+        return since >= 0L && at - since >= 10_000L
+    }
+}
 /** A stop on the way: when you get there, how far it is along the route (m) and how long that takes (s). */
 class StopEta(val place: Place, val arrive: String, val dist: Double, val secs: Double)
 
