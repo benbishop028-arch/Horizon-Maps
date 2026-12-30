@@ -2123,6 +2123,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (lastPlanTiming.isNotBlank()) appendLine("Last route planned in: $lastPlanTiming")
             try { (if (isCar) this@NavEngine else com.headunit.launcher.car.ClusterLink.engine)?.carScreenLine()?.takeIf { it.isNotBlank() }?.let { appendLine("Car screen: $it") } } catch (e: Throwable) { }
             if (limitInfo.isNotBlank()) appendLine("Speed limit last shown: $limitInfo")
+            LimitCount.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine("Roads driven with no speed limit in the ${if (hasKey) "maps" else "free maps"}: $it") }
             try { RouteEnds.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Last routes ended:"); append(it) } } catch (e: Throwable) { }
             try { com.headunit.launcher.car.CarCardLog.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Car search card closed:"); append(it) } } catch (e: Throwable) { }
             try { GuideLog.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Guidance on the route:"); append(it) } } catch (e: Throwable) { }
@@ -5134,7 +5135,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             scope.launch {
                 try {
                     val hd = if (p.speed > 2.0) p.heading else -1.0
-                    val r = withContext(Dispatchers.IO) { lookUpLimit(look, hd, routeHere) }
+                    val drive = p.speed > 2.0 && simMode == 0
+                    val r = withContext(Dispatchers.IO) { lookUpLimit(look, hd, routeHere)?.also { if (drive) LimitCount.note(ctx, look, it) } }
                     if (r != null) {
                         if (r.wayId != 0L || r.road.isNotBlank()) noteRoad(r.road, hd); limitFails = 0
                         if (!routeLimitLive()) showLimit(r, p.pos)
