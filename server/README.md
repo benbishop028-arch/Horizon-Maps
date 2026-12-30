@@ -35,7 +35,7 @@ never as you type, and sends what was typed with the position rounded to about 1
 **The settings** (in the same place, and in `wrangler.toml`; a change works at once):
 - `HERE_TRAFFIC`: `on` or `off`. Off stops the traffic on the map straight away.
 - `HERE_MONTH_CAP`: the most squares in a calendar month (UTC), everyone together. Then traffic stops until the 1st.
-- `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). The app asks for about 14 every 5 minutes with no route, and up to 21 every 10 minutes with one.
+- `HERE_DAY_LIMIT`: the most squares for one subscriber in a day (UTC). The app asks for about 14 every 5 minutes with no route (every 15 when parked), and up to 21 every 10 minutes with one.
 - `HERE_ROUTES`, `HERE_ROUTES_MONTH_CAP`, `HERE_ROUTES_DAY_LIMIT`: the same for the route lists. Leave them off.
 - `HERE_SEARCH`, `HERE_SEARCH_MONTH_CAP`, `HERE_SEARCH_DAY_LIMIT`: the same for house numbers, one lookup each.
 - Missing, 0 or mistyped (even `500,000`, with a comma) means no requests at all, never "no limit".

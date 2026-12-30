@@ -136,6 +136,12 @@ class HereTrafficTest {
         val two = cut { it.lat < 53.5 || it.lat > 57.5 }; assertEquals(listOf(4, 6), two.map { it.pts.size }.sorted()); assertTrue(two.all { it.coarse && it.kmh == 60.0 })
         assertEquals(51.0, two.minOf { it.pts[0] }, 0.0); assertEquals(61.0, two.maxOf { it.pts[it.pts.size - 2] }, 0.0)
     }
+    @Test fun `parked it is asked less often, until you move or open the map again`() {
+        val m = 60_000L
+        assertEquals(15 * m, HereTraffic.every(false, false, 0.0, 20.0)); assertEquals(5 * m, HereTraffic.every(false, true, 0.0, 0.0))
+        assertEquals(5 * m, HereTraffic.every(false, false, 8.0, 50.0)); assertEquals(5 * m, HereTraffic.every(false, false, 0.0, 900.0))
+        assertEquals(10 * m, HereTraffic.every(true, false, 0.0, 0.0)); assertEquals(10 * m, HereTraffic.every(true, true, 20.0, 900.0))
+    }
     @Test fun `a refusal is left alone for a good while`() {
         for (c in listOf(400, 403, 424, 429, 500, 503)) assertTrue("$c", HereTraffic.pause(c, null) >= 5 * 60_000L)
         assertEquals(3 * 3600_000L, HereTraffic.pause(429, "2000000")); assertEquals(5 * 60_000L, HereTraffic.pause(429, "1"))

@@ -207,9 +207,11 @@ private fun HereTrafficPoll(engine: NavEngine) {
     androidx.compose.runtime.LaunchedEffect(trip, owner) {
         owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             kotlinx.coroutines.delay(1500L)
+            var opened = true
             while (true) {
                 val f = engine.fix
-                here.poll(ctx, engine.prefs, f?.pos, f?.heading ?: 0.0, f?.speed ?: 0.0, engine.route)
+                here.poll(ctx, engine.prefs, f?.pos, f?.heading ?: 0.0, f?.speed ?: 0.0, engine.route, opened)
+                opened = false
                 kotlinx.coroutines.delay(15_000L)
             }
         }

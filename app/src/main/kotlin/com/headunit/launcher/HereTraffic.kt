@@ -60,7 +60,8 @@ internal object HereTraffic {
     private const val AT_ONCE = 4      // how many are asked for at the same time
     private const val EVERY = 5 * 60_000L
     private const val EVERY_ROUTE = 10 * 60_000L
-    private const val OLD = 15 * 60_000L
+    private const val EVERY_PARKED = 15 * 60_000L
+    private const val OLD = 17 * 60_000L
     private const val MOST_LINES = 6000
     private const val MOST_BYTES = 3 * 1024 * 1024
 
@@ -72,6 +73,7 @@ internal object HereTraffic {
     private var askedAt = 0L
     private var waitUntil = 0L
     private var askedFor: String? = null
+    private var askedFrom: LL? = null
     @Volatile private var asked = 0
     @Volatile private var problem = ""
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -122,8 +124,12 @@ internal object HereTraffic {
 
     // ------------------------------------------------------------------ keeping it fresh
 
-    /** Called every few seconds while the map is on the screen; asks only when it is time to. */
-    suspend fun poll(ctx: Context, prefs: Prefs, here: LL?, bearing: Double, speed: Double, route: Route?) {
+    /** How long until it is asked again. Parked with no route, the same roads would only be paid for again and again: less often then, but not when the map has just been [opened]. */
+    fun every(route: Boolean, opened: Boolean, speed: Double, moved: Double): Long =
+        if (route) EVERY_ROUTE else if (!opened && speed < 2.0 && moved < 200.0) EVERY_PARKED else EVERY
+
+    /** Called every few seconds while the map is on the screen; asks only when it is time to. [opened]: the first time since it came on the screen. */
+    suspend fun poll(ctx: Context, prefs: Prefs, here: LL?, bearing: Double, speed: Double, route: Route?, opened: Boolean = false) {
         HereDevice.check(ctx, prefs)
         if (!busy.compareAndSet(false, true)) return
         try {
@@ -133,12 +139,12 @@ internal object HereTraffic {
             if (here == null && route == null || now < waitUntil) return
             // (the same trip planned again on the way isn't a new route)
             val trip = route?.pts?.lastOrNull()?.let { "%.3f %.3f".format(java.util.Locale.US, it.lat, it.lon) }
-            val every = if (trip != null) EVERY_ROUTE else EVERY
+            val every = every(trip != null, opened, speed, askedFrom?.let { a -> here?.let { Geo.dist(a, it) } } ?: Double.MAX_VALUE)
             if (askedAt != 0L && now - askedAt < every && (trip == null || trip == askedFor)) return
             val pass = KeyServer.pass
             if (pass.isEmpty()) { problem = "no session"; return }
             val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { if (route != null) along(route.pts, here) else round(here!!, bearing, speed > 5) }
-            askedAt = now; askedFor = trip; problem = ""
+            askedAt = now; askedFor = trip; askedFrom = here; problem = ""
             var got = 0; var done = false
             try {
             for (some in want.filter { k -> held[k]?.let { now - it.at < EVERY - 5_000L } != true }.chunked(AT_ONCE)) {
