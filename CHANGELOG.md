@@ -6,7 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 - Tolls in Italy: the route cards now show about what the motorway tolls cost for a car, next to the fuel cost, so you can compare them with the route without tolls. Where only part of the toll is known, the card says "Toll over" that amount. The rates update by themselves, without a new version of the app (thanks to ToX82, #814)
-- Tunnel code for lorries: with Hazardous goods on, choose your load's ADR tunnel code (B to E) in Settings › Routes › Vehicle, and online routes keep out of tunnels closed to it (thanks to cornedewit-droid, #677)
+- Tunnel code for lorries (GitHub version): with Hazardous goods on, choose your load's ADR tunnel code (B to E) in Settings › Routes › Vehicle, and online routes keep out of tunnels closed to it (thanks to cornedewit-droid, #677)
 - Stops in GPX files: named waypoints saved in the file now show on the map as numbered stops, and on the track's card with how far along each is. Import a file again to get its stops (thanks to JoCarBin, #710)
 - App colours: choose System in Settings › Map style to match the app's cards and buttons to your wallpaper, on Android 12 and later (thanks to millienmax, #676)
 - Live traffic with Horizon Maps Plus (Google Play version): slow, queuing and closed roads show in colour around you and along your route, from HERE. Roadworks, closures and accidents come with it: roadworks and closures are on the map with or without a route, closed roads have a red and white line, and you get a warning before any on your route. It works on phones and Android Auto, not on car head units
@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Faster routes with Horizon Maps Plus (Google Play version): when traffic on your route is holding you up, the app looks for a quicker way round and offers it if it saves three minutes or more. The routes you choose from before setting off show their times with traffic too. On phones and Android Auto
 
 ### Improved
+- App icon: a tidier map behind the arrow, in the day and night icons
 - Arrival times on long trips: routes planned on your device now allow for the usual traffic over the whole drive, not just at the time you set off
 - Home and Work in the Google Play version: they show how long the drive takes instead of how far it is, once the roads there are on your device
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)

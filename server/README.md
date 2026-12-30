@@ -49,7 +49,7 @@ nothing is sent. A request HERE fails to answer still counts.
 300 points, 500 km and 5 km.) They are at the top of `here.js`. Only HERE's standard coverage is asked for: "deep coverage" (more small streets) is charged differently.
 
 **Price** (HERE's own table, 28 December 2026, before tax; check here.com/get-started/pricing). Every request is one transaction:
-- squares: 30,000 a month free, then EUR 0.095 ($0.12) per 1,000 up to 5 million. So a cap of 500,000 is at most about EUR 45 a month.
+- squares: 30,000 a month free, then EUR 0.095 ($0.12) per 1,000 up to 5 million. So the cap of 1,500,000 is at most about EUR 140 a month.
 - house numbers: 30,000 a month free, then EUR 0.70 per 1,000 up to 5 million. The cap is 30,000, so they are free until it is raised.
 - route lists: 5,000 a month free, then EUR 2.33 ($2.92) per 1,000 up to 200,000, then EUR 1.87 ($2.33) up to a million.
 

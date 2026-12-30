@@ -1,9 +1,10 @@
-• 3D map with over 3,000 landmarks, and a new look (old one: Settings, App theme)
-• Android Auto: search bar with a mic, easier to read
+• Horizon Maps Plus: live traffic, closures, faster routes and more house numbers, on phones and Android Auto
+• No API key needed: download an area for routes
+• 3D map with over 3,000 landmarks, and a new look
+• Android Auto: search bar with a mic
 • Schedule trips and get a reminder to set off
-• Change the start or destination on the route screen
 • Your lane glows green before a turn
-• Speed cameras worldwide; closures and roadworks in more countries
-• Better offline search and free satellite view
-• American English
-Routes need a key or a downloaded area. Update old areas for the new search.
+• Motorway tolls in Italy
+• Better postcode search, and offline routes across borders
+• Speed cameras worldwide
+Update old areas for the new search.

@@ -66,6 +66,15 @@ class ReleaseNotesTest {
         assertEquals("", ReleaseNotes.forEdition("### Improved\n- More private on Google Play: x", play = false))
     }
 
+    /** The changelog as it is now: what's about Plus or Google Play stays off the GitHub card, and what's about GitHub off the Play one. */
+    @Test fun theChangesToComeAreSortedByEdition() {
+        val file = listOf("CHANGELOG.md", "../CHANGELOG.md").map { java.io.File(it) }.first { it.exists() }
+        val next = file.readText().substringAfter("## Unreleased").substringBefore("\n## ")
+        val heads = { play: Boolean -> ReleaseNotes.forEdition(next, play).lines().filter { it.startsWith("- ") }.map { it.substringBefore(": ") } }
+        assertTrue(ReleaseNotes.forEdition(next, false).lines().filter { "Horizon Maps Plus" in it }.toString(), "Horizon Maps Plus" !in ReleaseNotes.forEdition(next, false))
+        assertTrue(heads(false).none { "Google Play" in it }); assertTrue(heads(true).none { "GitHub" in it })
+    }
+
     @Test fun repeatedChangeIsListedOnce() {
         assertEquals("### New\n- A: one", ReleaseNotes.unseen("### New\n- A: one\n\n### New\n- A: one", ""))
     }
