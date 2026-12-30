@@ -59,7 +59,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** A button on the short message (e.g. Undo straight after a report), or null. */
     var msgAction by mutableStateOf<Pair<String, () -> Unit>?>(null)
     /** One of your reports, tapped on the map: a small card offers to remove it. */
-    var reportCard by mutableStateOf<Report?>(null)
+    var reportCard by mutableStateOf<ReportInfo?>(null)
     var busy by mutableStateOf(false)
     var previewing by mutableStateOf(false)
     var northUp by mutableStateOf(false)
@@ -773,7 +773,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.onBearing = { b -> if (abs(angDiff(compassDeg, b)) >= 1.5) compassDeg = b }
         map.onAlprTap = { who -> toast(L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), 3500) }
         map.onMineTap = { i -> if (!isCar) { signCard = null; myCard = i } }
-        map.onReportTap = { p -> reportAt(p)?.let { r -> showReportCard(r) } }
+        map.onReportTap = { p -> showReport(p) }
         // (only with HERE's traffic, which says when they end, and not on the car's screen)
         map.onSignTap = { p, shut -> (!isCar && HereTraffic.on(prefs)).also { if (it) showSign(p, shut) } }
         // a shop or business tapped on the map: its preview card (it used to only say to hold on it)
@@ -7424,10 +7424,49 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Shows the Remove / Keep card for one of your reports; it closes by itself after 10 seconds. */
     private var reportCardToken = 0
-    fun showReportCard(r: Report) {
-        signCard = null; reportCard = r
+    /** The card of the report whose sign stands at [p], which closes by itself after 15 seconds. False: there is none. */
+    private fun showReport(p: LL): Boolean {
+        val info = reportsActive().firstOrNull { it.pos == p }?.let { ReportInfo(it.kind, reportIcon(it.kind), reportName(it.kind), reportAge(it), p, own = it) }
+            ?: sharedPins.firstOrNull { it.first == p }?.let { (_, m) ->
+                val r = m.report; val kind = SharedReportLogic.kindOf(r.type); val sec = System.currentTimeMillis() / 1000L
+                // (those grouped with it too: what is said about the sign is about all of them)
+                val near = SharedReportSync.all.filter { it.type == r.type && it.expires > sec && it.id != r.id && Geo.dist(LL(it.lat, it.lon), p) < 150.0 }.map { it.id }
+                ReportInfo(kind, reportIcon(kind), reportName(kind), sharedFrom(r), p, ids = if (r.id in sharedVoted) emptyList() else listOf(r.id) + near.take(3))
+            }
+            // (roadworks and closures have their own card)
+            ?: (incMatches.map { it.inc } + nearIncidents).firstOrNull { official(it) && it.pts.firstOrNull() == p }?.let {
+                val dgt = it.id.startsWith("dgt-")
+                ReportInfo(it.cat, hazardKind(it), incidentLabel(it), L.t(if (dgt) "From the DGT (Spain)" else "From the official traffic service"), p, if (dgt) it.text else "", hide = it.id)
+            } ?: return false
+        signCard = null; myCard = null; here = null; reportCard = info
         val token = ++reportCardToken
-        scope.launch { delay(10_000); if (token == reportCardToken) reportCard = null }
+        scope.launch { delay(15_000); if (token == reportCardToken) reportCard = null }
+        return true
+    }
+    private fun official(i: Incident) = (i.id.startsWith("dgt-") || i.id.startsWith(RoadEvents.ID)) && hazardKind(i) in 3..8
+
+    /** "Hide from my map" on an official report: its sign goes, and nothing more is said about it on this device. */
+    fun hideReport(r: ReportInfo) {
+        reportCard = null; reportCardToken++
+        HiddenReports.add(prefs, listOf(r.hide)); dropHidden()
+    }
+    private var hiddenSeen = 0
+    /** Takes what was hidden (here, or on the phone's or the car's screen) off the map and out of the warnings. */
+    private fun dropHidden() {
+        if (hiddenSeen == HiddenReports.version) return
+        hiddenSeen = HiddenReports.version
+        nearIncidents = nearIncidents.filterNot { HiddenReports.has(prefs, it.id) }
+        if (incMatches.any { HiddenReports.has(prefs, it.inc.id) }) { incMatches = incMatches.filterNot { HiddenReports.has(prefs, it.inc.id) }; holdUps = HoldUps.joined(incMatches) }
+        sharedSortVersion = -1
+        pushHazards(hzProgress)
+    }
+
+    /** "Still there" or "Gone" on the card of other drivers' reports. */
+    fun voteReport(r: ReportInfo, still: Boolean) {
+        reportCard = null; reportCardToken++
+        val ids = r.ids; if (ids.isEmpty()) return
+        voteShared(ids.first(), still)
+        if (!still) for (id in ids.drop(1)) voteShared(id, false, quiet = true)
     }
 
     /** "Your report · 12 min ago" for the card. */
@@ -7471,6 +7510,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** The markers for shared reports near you (grouped and capped), worked out in the background; and those worth a warning. */
     @Volatile private var sharedMarkers: List<Pair<LL, Int>> = emptyList()
+    /** Which report each of them stands for, for a tap. */
+    private var sharedPins: List<Pair<LL, SharedMarker>> = emptyList()
     @Volatile private var sharedNear: List<SharedReport> = emptyList()
     private var sharedSortAt = 0L
     private var sharedSortPos: LL? = null
@@ -7507,13 +7548,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch(Dispatchers.IO) { SharedReportSync.send(prefs, SharedReportLogic.Waiting(r.kind, r.pos, heading, acc, r.t)) }
     }
 
+    /** "From Horizon · 12 min ago". */
+    private fun sharedFrom(r: SharedReport): String {
+        val min = ((System.currentTimeMillis() / 1000L - r.created) / 60L).toInt().coerceAtLeast(0)
+        val ago = when { min < 1 -> L.t("just now"); min < 60 -> L.t("{0} min ago", min); else -> L.t("{0} h ago", min / 60) }
+        return when (r.source) { "user" -> L.t("From Horizon · {0}", ago); "pusula" -> L.t("From Pusula Maps · {0}", ago); else -> ago }
+    }
+
     /** "Still there" or "Gone" pressed on the pop-up for another driver's report [id]. Never waits for the server. */
-    fun voteShared(id: String, still: Boolean) {
+    fun voteShared(id: String, still: Boolean, quiet: Boolean = false) {
         if (id.isBlank()) return
         // (the pop-up goes at once; a second tap on it can't vote twice)
         if (alert?.voteId == id) { alertToken++; alert = null; nextAlert() }
         if (!sharedVoted.add(id)) return
-        toast(L.t(if (still) "Thanks: confirmed" else "Thanks: marked as gone"), 2000)
+        if (!quiet) toast(L.t(if (still) "Thanks: confirmed" else "Thanks: marked as gone"), 2000)
+        // (gone from your own map at once: other drivers' votes may be needed before it goes from theirs)
+        if (!still) { HiddenReports.add(prefs, listOf(id)); sharedPins.filter { it.second.report.id == id }.map { it.first }.let { gone -> sharedMarkers = sharedMarkers.filterNot { it.first in gone } }; dropHidden() }
         scope.launch(Dispatchers.IO) {
             if (SharedReportSync.vote(prefs, id, still)) withContext(Dispatchers.Main) { sharedSortVersion = -1 }
         }
@@ -7570,18 +7620,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val own = reportsActive().map { it.kind to it.pos }
             val off = sharedOffTypes(); val rules = SharedReportSync.rules; val cc = detectedCountry
             scope.launch {
-                val (marks, near) = withContext(Dispatchers.Default) {
-                    val list = SharedReportSync.all
+                val (pins, near) = withContext(Dispatchers.Default) {
+                    val list = SharedReportSync.all.filterNot { HiddenReports.has(prefs, it.id) }
                     val sec = System.currentTimeMillis() / 1000L
                     val ok = { t: String -> SharedReportLogic.allowed(t, off, rules, cc) }
                     // (with a badge: the count when several are grouped, else a tick when confirmed; see MapBinding.setHazards)
-                    val m = SharedReportLogic.markers(list, at, sec, ok, own).map {
-                        val badge = SharedReportLogic.badge(it.count, it.report.sure)
-                        LL(it.report.lat, it.report.lon) to reportIcon(SharedReportLogic.kindOf(it.report.type)) + 16 * badge
-                    }
+                    val m = SharedReportLogic.markers(list, at, sec, ok, own).map { LL(it.report.lat, it.report.lon) to it }
                     m to SharedReportLogic.near(list, at, sec, ok)
                 }
-                sharedMarkers = marks; sharedNear = near
+                sharedPins = pins; sharedNear = near
+                sharedMarkers = pins.map { (p, m) -> p to reportIcon(SharedReportLogic.kindOf(m.report.type)) + 16 * SharedReportLogic.badge(m.count, m.report.sure) }
                 pushHazards(hzProgress)
             }
         }
@@ -7594,9 +7642,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val kind = SharedReportLogic.kindOf(r.type)
         val text = L.t(if (r.sure) "{0} reported ahead" else "{0} reported ahead, not confirmed", L.t(reportName(kind)))
         chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
-        val min = ((sec - r.created) / 60L).toInt().coerceAtLeast(0)
-        val ago = when { min < 1 -> L.t("just now"); min < 60 -> L.t("{0} min ago", min); else -> L.t("{0} h ago", min / 60) }
-        val from = when (r.source) { "user" -> L.t("From Horizon · {0}", ago); "pusula" -> L.t("From Pusula Maps · {0}", ago); else -> ago }
+        val from = sharedFrom(r)
         // (shown 9 s rather than 5, to leave time for the buttons; a report you've already voted on gets none)
         raiseAlert(if (kind == "mobilecam") "camera" else if (kind == "traffic") "jam" else "report", text, 9000, force = true,
             voteId = if (r.id in sharedVoted) "" else r.id, sub = from)
@@ -7788,7 +7834,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var here: HereCard?
         get() = hereState
         set(v) {
-            if (v != null) signCard = null
+            if (v != null) { signCard = null; reportCard = null }
             val was = hereState; hereState = v; try { map.setTapPin(v?.place?.pos) } catch (e: Exception) { }
             // a different place (or none): the searched place's building goes back to normal
             val fp = focusPlace
@@ -8104,6 +8150,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Looks them up for about 7 km round you, every 5 minutes, or sooner once you've gone 4 km. */
     private fun areaIncidents(pos: LL) {
+        dropHidden()
         try { hereAround(pos) } catch (e: Exception) { }
         val dgt = dgtOn(pos); val hz = eventsOn(pos); val tom = hasKey && !hz
         if ((!tom && !dgt && !hz) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
@@ -8126,7 +8173,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 if (tt == null && dg.isEmpty()) null else (tt ?: emptyList()) to dg + own
             } ?: return@launch
             val tt = got.first.filter { it.cat.lowercase() in setOf("roadclosed", "roadworks", "laneclosed") }
-            nearIncidents = (tt + withoutDuplicates(got.second.filter { hazardKind(it) >= 0 }, got.first)).take(80)
+            nearIncidents = (tt + withoutDuplicates(got.second.filter { hazardKind(it) >= 0 }, got.first)).filterNot { HiddenReports.has(prefs, it.id) }.take(80)
             pushHazards(hzProgress)
         }
     }
@@ -8213,7 +8260,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                                 hasKey -> try { TomTomRest.incidents(apiKey, minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { if (dg.isEmpty()) throw e else emptyList() }
                                 else -> emptyList()
                             }
-                            val known = base + withoutDuplicates(dg, base)
+                            val known = (base + withoutDuplicates(dg, base)).filterNot { HiddenReports.has(prefs, it.id) }
                             val list = if (live) known + withoutDuplicates(HereTraffic.events(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01), known) else known
                             val out = ArrayList<OnRoute>()
                             for (inc in list) {

@@ -522,32 +522,14 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // one of your own cameras or speed-check zones, being added or changed
                 val mc = if (settings || PipUi.on) null else engine.myCard
                 if (mc != null) MyCamCard(engine, mc, navVw(c), Modifier.align(Alignment.BottomCenter).padding(8.dp))
-                // one of your reports tapped on the map: what it is and when you made it, with Remove / Keep
+                // a report tapped on the map: what it is and who it's from, with its buttons
                 val rc = if (settings || PipUi.on) null else engine.reportCard
                 // (above the trip card on a tall screen, where that card fills the bottom)
                 val tallScreen = LocalConfiguration.current.screenHeightDp > LocalConfiguration.current.screenWidthDp
                 // roadworks or a closure tapped on the map
                 val sc = if (settings || PipUi.on) null else engine.signCard
                 if (sc != null) SignCard(engine, sc, navVw(c), Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = if (tallScreen) 170.dp else 18.dp))
-                if (rc != null) Column(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = if (tallScreen) 170.dp else 18.dp).width(300.dp)
-                        .shadow(10.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(navVw(c).surface).border(1.dp, navVw(c).line, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(L.t(engine.reportName(rc.kind)), color = navVw(c).text, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Text(engine.reportAge(rc), color = navVw(c).text.copy(alpha = 0.65f), fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
-                    Row {
-                        Box(
-                            Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Color(0xFFE24B4A).copy(alpha = 0.18f)).clickable { engine.removeReport(rc) }.padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(L.t("Remove"), color = if (c.dark) Color(0xFFFF8A8A) else Color(0xFFC62828), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
-                        Box(Modifier.width(8.dp))
-                        Box(
-                            Modifier.weight(1f).clip(RoundedCornerShape(50)).background(navVw(c).line).clickable { engine.reportCard = null }.padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(L.t("Keep"), color = navVw(c).text, fontSize = 15.sp) }
-                    }
-                }
+                if (rc != null) ReportCard(engine, rc, navVw(c), Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = if (tallScreen) 170.dp else 18.dp))
             }
         }
     }

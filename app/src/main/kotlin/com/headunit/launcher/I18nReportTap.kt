@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The card of a report tapped on the map. */
+internal object I18nReportTap {
+    private val en = listOf("From the DGT (Spain)", "From the official traffic service", "Hide from my map")
+    private val t: Map<String, List<String>> get() = mapOf(
+        "nl" to listOf("Van de DGT (Spanje)", "Van de officiële verkeersdienst", "Verbergen op mijn kaart"),
+        "de" to listOf("Von der DGT (Spanien)", "Vom offiziellen Verkehrsdienst", "Auf meiner Karte ausblenden"),
+        "fr" to listOf("De la DGT (Espagne)", "Du service officiel de circulation", "Masquer sur ma carte"),
+        "es" to listOf("De la DGT (España)", "Del servicio oficial de tráfico", "Ocultar en mi mapa"),
+        "esar" to listOf("De la DGT (España)", "Del servicio oficial de tránsito", "Ocultar en mi mapa"),
+        "esmx" to listOf("De la DGT (España)", "Del servicio oficial de tránsito", "Ocultar en mi mapa"),
+        "it" to listOf("Dalla DGT (Spagna)", "Dal servizio ufficiale del traffico", "Nascondi dalla mia mappa"),
+        "pt" to listOf("Da DGT (Espanha)", "Do serviço oficial de trânsito", "Ocultar no meu mapa"),
+        "ptbr" to listOf("Da DGT (Espanha)", "Do serviço oficial de trânsito", "Ocultar do meu mapa"),
+        "pl" to listOf("Z DGT (Hiszpania)", "Z oficjalnej służby drogowej", "Ukryj na mojej mapie"),
+        "th" to listOf("จาก DGT (สเปน)", "จากหน่วยงานจราจรทางการ", "ซ่อนจากแผนที่ของฉัน"),
+        "ja" to listOf("DGT(スペイン)より", "公式の交通情報より", "自分の地図で非表示にする"),
+        "id" to listOf("Dari DGT (Spanyol)", "Dari layanan lalu lintas resmi", "Sembunyikan dari peta saya"),
+        "bg" to listOf("От DGT (Испания)", "От официалната пътна служба", "Скрий от моята карта"),
+        "sl" to listOf("Od DGT (Španija)", "Od uradne prometne službe", "Skrij z mojega zemljevida"),
+        "ro" to listOf("De la DGT (Spania)", "De la serviciul oficial de trafic", "Ascunde de pe harta mea"),
+        "eu" to listOf("DGTtik (Espainia)", "Trafiko-zerbitzu ofizialetik", "Ezkutatu nire mapan"),
+        "zh" to listOf("來自 DGT(西班牙)", "來自官方交通單位", "從我的地圖隱藏"),
+        "zhhk" to listOf("來自 DGT(西班牙)", "來自官方交通部門", "從我的地圖隱藏"),
+        "zhs" to listOf("来自 DGT(西班牙)", "来自官方交通部门", "从我的地图中隐藏"),
+        "el" to listOf("Από την DGT (Ισπανία)", "Από την επίσημη υπηρεσία κυκλοφορίας", "Απόκρυψη από τον χάρτη μου"),
+        "cs" to listOf("Od DGT (Španělsko)", "Od oficiální dopravní služby", "Skrýt na mé mapě"),
+        "fi" to listOf("DGT:ltä (Espanja)", "Viralliselta liikennepalvelulta", "Piilota kartaltani"),
+        "sk" to listOf("Od DGT (Španielsko)", "Od oficiálnej dopravnej služby", "Skryť na mojej mape"),
+        "da" to listOf("Fra DGT (Spanien)", "Fra den officielle trafiktjeneste", "Skjul på mit kort"),
+        "hr" to listOf("Od DGT-a (Španjolska)", "Od službene prometne službe", "Sakrij s moje karte"),
+        "bs" to listOf("Od DGT-a (Španija)", "Od zvanične saobraćajne službe", "Sakrij s moje karte"),
+        "sr" to listOf("Од DGT-а (Шпанија)", "Од званичне саобраћајне службе", "Сакриј са моје мапе"),
+        "ms" to listOf("Daripada DGT (Sepanyol)", "Daripada perkhidmatan trafik rasmi", "Sembunyikan daripada peta saya"),
+        "hu" to listOf("A DGT-től (Spanyolország)", "A hivatalos közlekedési szolgálattól", "Elrejtés a térképemről"),
+        "tr" to listOf("DGT'den (İspanya)", "Resmi trafik hizmetinden", "Haritamdan gizle"),
+        "ar" to listOf("من DGT (إسبانيا)", "من خدمة المرور الرسمية", "إخفاء من خريطتي"),
+        "he" to listOf("מ-DGT (ספרד)", "משירות התנועה הרשמי", "הסתרה מהמפה שלי"),
+        "ur" to listOf("DGT (اسپین) سے", "سرکاری ٹریفک سروس سے", "میرے نقشے سے چھپائیں"),
+        "sv" to listOf("Från DGT (Spanien)", "Från den officiella trafiktjänsten", "Dölj på min karta"),
+        "kn" to listOf("DGT (ಸ್ಪೇನ್) ನಿಂದ", "ಅಧಿಕೃತ ಸಂಚಾರ ಸೇವೆಯಿಂದ", "ನನ್ನ ನಕ್ಷೆಯಿಂದ ಮರೆಮಾಡಿ"),
+        "mr" to listOf("DGT (स्पेन) कडून", "अधिकृत वाहतूक सेवेकडून", "माझ्या नकाशावरून लपवा"),
+        "nb" to listOf("Fra DGT (Spania)", "Fra den offisielle trafikktjenesten", "Skjul på kartet mitt"),
+        "ru" to listOf("От DGT (Испания)", "От официальной дорожной службы", "Скрыть с моей карты"),
+        "uk" to listOf("Від DGT (Іспанія)", "Від офіційної дорожньої служби", "Сховати з моєї карти"),
+        "vi" to listOf("Từ DGT (Tây Ban Nha)", "Từ cơ quan giao thông chính thức", "Ẩn khỏi bản đồ của tôi"),
+        "ml" to listOf("DGT-യിൽ നിന്ന് (സ്പെയിൻ)", "ഔദ്യോഗിക ട്രാഫിക് സേവനത്തിൽ നിന്ന്", "എന്റെ മാപ്പിൽ നിന്ന് മറയ്ക്കുക"),
+        "ta" to listOf("DGT (ஸ்பெயின்) இடமிருந்து", "அதிகாரப்பூர்வ போக்குவரத்து சேவையிலிருந்து", "என் வரைபடத்தில் மறை"),
+        "te" to listOf("DGT (స్పెయిన్) నుండి", "అధికారిక ట్రాఫిక్ సేవ నుండి", "నా మ్యాప్ నుండి దాచు"),
+        "ko" to listOf("DGT(스페인) 제공", "공식 교통 서비스 제공", "내 지도에서 숨기기"),
+        "ca" to listOf("De la DGT (Espanya)", "Del servei oficial de trànsit", "Amaga del meu mapa"),
+        "mk" to listOf("Од DGT (Шпанија)", "Од официјалната сообраќајна служба", "Сокриј од мојата мапа"),
+        "sq" to listOf("Nga DGT (Spanja)", "Nga shërbimi zyrtar i trafikut", "Fshih nga harta ime"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

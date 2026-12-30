@@ -86,6 +86,14 @@ object ReportArt {
         return bmp
     }
 
+    /** The same as a square of [n] px, for a card that rounds its corners itself. */
+    fun tile(kind: Int, n: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(n.coerceAtLeast(8), n.coerceAtLeast(8), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp); val sc = n / 40f
+        c.scale(sc, sc); c.drawRect(0f, 0f, 40f, 40f, face(colour(kind), 0f, 40f)); glyph(c, kind, colour(kind), 20f, 20f, 25f, sc)
+        return bmp
+    }
+
     /** The picture inside a pin or disc, [size] across round ([x], [y]), with a soft shadow under it. */
     private fun glyph(c: Canvas, kind: Int, fill: Int, x: Float, y: Float, size: Float, sc: Float) {
         if (kind == 2) {   // road closed: the no-entry sign's white bar on its red disc

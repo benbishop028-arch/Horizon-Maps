@@ -4438,20 +4438,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile private var alprs: List<Pair<LL, String>> = emptyList()
     /** A number-plate camera on the map was tapped: what it is. */
     var onAlprTap: ((String) -> Unit)? = null
-    /** One of your own reports (accident, police…) tapped on the map, with where it is. */
-    var onReportTap: ((LL) -> Unit)? = null
+    /** A report (accident, police…) tapped on the map, with where it is. False: there is no card for it, so the tap is for whatever else is there. */
+    var onReportTap: ((LL) -> Boolean)? = null
 
-    /** Your report badge nearest a tap, within about 28 dp of it. */
+    /** The report nearest a tap, of any kind and with or without its small badge: they stand on their tip, so it is their middle that is looked at. */
     private fun reportBadgeAt(sp: android.graphics.PointF): LL? {
-        val list = hazards.filter { it.second in 3..7 }
-        if (list.isEmpty()) return null
-        val reach = 28f * mapView.resources.displayMetrics.density
-        var best: LL? = null
-        var bd = reach * reach
+        val list = hazards.filter { it.second % 16 in 1..8 }
+        // (they aren't drawn from further out than this)
+        if (list.isEmpty() || !(zoomNow() >= 12.0)) return null
+        val dp = mapView.resources.displayMetrics.density
+        var best: LL? = null; var bd = 28f * dp * 28f * dp
         for ((p, _) in list) {
             val px = try { pxFor(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { continue }
-            val dx = px.x.toFloat() - sp.x
-            val dy = px.y.toFloat() - sp.y
+            val dx = px.x.toFloat() - sp.x; val dy = px.y.toFloat() - 18f * dp - sp.y
             val d = dx * dx + dy * dy
             if (d < bd) { bd = d; best = p }
         }
@@ -7335,8 +7334,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (onFavTap != null) favAt(sp)?.let { i -> onFavTap?.invoke(i); return true }
         // one of your own cameras or speed-check zones: its card
         if (onMineTap != null && mine.isNotEmpty()) mineAt(sp)?.let { i -> onMineTap?.invoke(i); return true }
-        // one of your own reports: offer to remove it
-        if (onReportTap != null) reportBadgeAt(sp)?.let { p -> onReportTap?.invoke(p); return true }
+        // a report: yours, another driver's or the official traffic service's
+        if (onReportTap != null) reportBadgeAt(sp)?.let { p -> if (onReportTap?.invoke(p) == true) return true }
         // roadworks or a closure: what it is and when it ends
         if (onSignTap != null) signAt(sp)?.let { (p, k) -> if (onSignTap?.invoke(p, k == 2) == true) return true }
         if (liveLines.isEmpty()) return false

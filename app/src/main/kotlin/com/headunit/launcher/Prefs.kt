@@ -529,6 +529,8 @@ internal object PreferenceKeys {
     const val LINK_LAST = "linklast"
     const val RAILFORD = "railford"
     const val REPORTS = "reports"
+    /** Official reports hidden, and other drivers' ones said to be gone, on this device (see HiddenReports). */
+    const val HIDDEN_REPORTS = "hiddenreports"
     /** Shared road reports (SharedReportSync): show other drivers' reports ("true"/"false"; unset: on, except in Lite mode), share
      *  your own ("yes"/"no"; unset: not asked yet), the types you've switched off, the random ID sent to the server, and the
      *  server's country rules as last received. */

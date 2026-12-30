@@ -480,7 +480,8 @@ class CarNavSession : Session() {
         map.onAlprTap = { who -> try { androidx.car.app.CarToast.makeText(carContext, L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (e: Exception) { } }
         // one of your own reports tapped: what it is, with Remove / Keep
         map.onReportTap = { p ->
-            try { engine.reportAt(p)?.let { r -> mapScreen?.screenManager?.push(RemoveReportScreen(carContext, engine, r)) } } catch (e: Exception) { }
+            // (exactly there: another driver's close to yours isn't yours)
+            try { engine.reportAt(p)?.takeIf { it.pos == p }?.let { r -> mapScreen?.screenManager?.push(RemoveReportScreen(carContext, engine, r)); true } ?: false } catch (e: Exception) { false }
         }
         // back in the car: the "Your car" spot on the phone isn't needed any more
         try { prefs.put(PreferenceKeys.PARKED_SPOT, "") } catch (e: Exception) { }
