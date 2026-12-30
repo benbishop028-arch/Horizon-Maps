@@ -1903,6 +1903,17 @@ private fun BasicsSection(prefs: Prefs, engine: NavEngine) {
             SNote(L.t("The whole app: directions, screens and Android Auto. Phone's language uses English when the phone's isn't one of these"))
             WrappedChoices(langs, lang) { prefs.put(PreferenceKeys.APP_LANG, it); engine.setLanguage(it); pick = false }
         }
+        // the voice in a language of its own (#672)
+        val speak = prefs.s(PreferenceKeys.VOICE_LANG, "")
+        val voices = listOf("" to L.t("Same as the app")) + L.choices
+        var pickVoice by rememberSaveable { mutableStateOf(false) }
+        SItem(L.t("Voice language"), (voices.firstOrNull { it.first == speak } ?: voices[0]).second, onClick = { pickVoice = !pickVoice }) {
+            Icon(if (pickVoice) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = LocalVw.current.sub)
+        }
+        if (pickVoice) Column(Modifier.padding(bottom = 12.dp)) {
+            SNote(L.t("Spoken directions and warnings. Your phone needs that voice installed"))
+            WrappedChoices(voices, speak) { engine.setVoiceOwn(it); pickVoice = false }
+        }
         // a language that isn't there yet: asked for on GitHub (an issue, filled in, sent from the browser)
         var langReq by remember { mutableStateOf(false) }
         SItem(L.t("Missing your language?"), L.t("Ask for it: the request goes to GitHub, where you can see when it's added")) {

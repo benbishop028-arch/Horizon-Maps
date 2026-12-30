@@ -25,6 +25,7 @@ internal fun settingWords(title: String): String = com.headunit.launcher.L.ameri
 private val allSettingsIndex = listOf(
     SettingRef("Show all settings", "Advanced settings, more settings, every setting on its page at once", "General", 18),
     SettingRef("Language", "Spoken directions in English, Dutch, German, French or Spanish (taal, Sprache, langue, idioma)", "Language", 18),
+    SettingRef("Voice language", "Spoken directions in a different language from the screens", "Language", 18),
     SettingRef("Missing your language?", "Request a language on GitHub, translation", "Language", 18),
     SettingRef("Distance and speed", "Miles or kilometres, feet or yards, mph, km/h, mi, km", "Units", 18),
     SettingRef("Clock", "12 or 24-hour times", "Units", 18),

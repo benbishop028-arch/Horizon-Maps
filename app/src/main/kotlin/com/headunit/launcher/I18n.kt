@@ -21,8 +21,10 @@ object L {
     val choices: List<Pair<String, String>> get() = listOf("en" to "English (UK)", "enus" to "English (US)") + supported.drop(1)
 
     /** American wording for the app's English ("traffic circle" for "roundabout"); [lang] is "en" either way. */
-    var us: Boolean by androidx.compose.runtime.mutableStateOf(pickUs("auto"))
-        private set
+    var us: Boolean
+        get() = speaking.get()?.us ?: appUs
+        private set(v) { appUs = v }
+    private var appUs: Boolean by androidx.compose.runtime.mutableStateOf(pickUs("auto"))
     private val usWords: Map<String, String> by lazy(LazyThreadSafetyMode.PUBLICATION) { I18nUs.rows().toMap() }
     /** [text]'s American wording, or itself where it's the same. */
     fun american(text: String): String = usWords[text] ?: text
@@ -45,13 +47,37 @@ object L {
 
     @Volatile private var phrases = Phrases("en", emptyMap())
 
+    // the voice's own language (Settings > Language > Voice language, #672): inside [voiced] everything here answers in it
+    private class Voice(val code: String, val us: Boolean)
+    @Volatile private var voice: Voice? = null
+    private val speaking = ThreadLocal<Voice?>()
+    /** Its words, kept beside the app's: swapping one table for the other at every direction would build it again each time. */
+    @Volatile private var voicePhrases = Phrases("en", emptyMap())
+
+    /** [block] worked out in the voice's language, on this thread only; as it is when the voice follows the app. */
+    fun <T> voiced(block: () -> T): T {
+        val v = voice ?: return block()
+        val was = speaking.get()
+        speaking.set(v)
+        try { return block() } finally { speaking.set(was) }
+    }
+
+    /** Sets the voice's language: a code, or "" for the app's. */
+    fun setVoice(setting: String) {
+        voice = if (setting.isBlank()) null else Voice(pick(setting), pickUs(setting))
+        if (voice == null) voicePhrases = Phrases("en", emptyMap())
+        voiced { loaded(lang) }   // the words ready before the first direction
+    }
+
     // (declared before anything that could call t() while the app starts)
     /** Every language code that has a table (all but English). */
     private val tableCodes = listOf("nl", "de", "fr", "es", "it", "pt", "pl", "th", "ja", "id", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "ta", "ko", "te", "ca", "sq", "esar", "esmx", "zhhk", "ptbr", "mk")
 
     // (a Compose state: screens showing text redraw in the new language as soon as it's changed)
-    var lang: String by androidx.compose.runtime.mutableStateOf(pick("auto"))
-        private set
+    var lang: String
+        get() = speaking.get()?.code ?: appLang
+        private set(v) { appLang = v }
+    private var appLang: String by androidx.compose.runtime.mutableStateOf(pick("auto"))
 
     /** The language as a Locale (for the voice, number formats and the route and search services). */
     val locale: Locale get() = when (lang) {
@@ -776,10 +802,11 @@ object L {
      */
     private fun loaded(code: String): Map<String, String> {
         phrases.let { if (it.code == code) return it.map }
+        voicePhrases.let { if (it.code == code) return it.map }
         synchronized(this) {
             phrases.let { if (it.code == code) return it.map }
             val built = if (code == "en") emptyMap() else build(setOf(code))[code].orEmpty()
-            phrases = Phrases(code, built)
+            if (speaking.get() != null) voicePhrases = Phrases(code, built) else phrases = Phrases(code, built)
             return built
         }
     }
@@ -878,6 +905,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nReportTap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTrip.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusHeadUnit.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nVoiceLanguage.rows(code))
         for (code in m.keys) addOwn(m, code, I18nCarTurnList.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneBatteryPlace.rows(code))
         for (code in m.keys) addOwn(m, code, I18nChimeTurns.rows(code))

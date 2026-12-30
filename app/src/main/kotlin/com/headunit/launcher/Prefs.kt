@@ -600,6 +600,8 @@ internal object PreferenceKeys {
     /** Where the voice and chimes come out: "auto" (wherever Android sends them) or "phone" (the phone's own speaker; benkkwok #314). */
     const val VOICE_OUT = "voiceout"
     const val APP_LANG = "applang"
+    /** The voice's own language, "" to speak the app's (#672). */
+    const val VOICE_LANG = "voicelang"
     const val TANKERKOENIG_KEY = "tkkey"
     /** NSW FuelCheck (Australia: New South Wales and Tasmania): the API key and secret from api.nsw.gov.au. */
     const val NSW_FUEL_KEY = "nswkey"

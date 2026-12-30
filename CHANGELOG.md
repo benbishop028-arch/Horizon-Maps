@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 
+- Voice language: have the screens in one language and spoken directions and warnings in another, in Settings › Language (thanks to zyonee, #672)
 - Turn list on your phone: while Android Auto shows the map, your phone lists every turn still to come, with distances and times (thanks to mronion212, #858)
 - Phone battery on Android Auto: choose which corner it sits in and how big it is, in Settings › Android Auto (thanks to prozorowicz-leszek, #856)
 - Chimes for turns: a new sound choice that plays a short chime before each turn instead of speaking it, while warnings are still spoken (thanks to bitDealer, #839)
