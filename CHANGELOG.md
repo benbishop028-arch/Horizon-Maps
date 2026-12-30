@@ -9,6 +9,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 
+- Compass button: tapping it while looking elsewhere on the map now only turns the map north up, without jumping back to you (thanks to Rod911, #861)
 - A crash during setup: the app could close while you were setting Home and Work (thanks to djsocux, #825)
 
 ## 1.0.1546 — 30 Dec 2026

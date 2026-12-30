@@ -4874,6 +4874,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * wherever the route left it, and the button only switched north up on and off, so it couldn't be brought round.
      */
     fun compassTap() {
+        // looking somewhere else on the map: only turn it north up. It used to jump back to you, with its own zoom and tilt (#861)
+        if (!following) { if (!northUp) toggleNorthUp() else { compassDeg = 0.0; map.resetNorth() }; return }
         // (standing still on a phone the map may only happen to point the way you last drove: that isn't following the way you face yet)
         val facingYou = following && (faceAsked || (fix?.speed ?: 0.0) > 2.0 || faceHead != null ||
             (isCar || !onPhone()) && abs(angDiff(compassDeg, gHead)) < 15.0)
