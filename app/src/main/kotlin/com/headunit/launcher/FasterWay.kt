@@ -27,7 +27,7 @@ internal object FasterWay {
         val whole = if (r.baseTime > 0) r.baseTime else r.freeFlow
         val plain = if (k != null) max(0.0, (k.at(r.len) - k.at(p)) / k.scale) else whole * rest / r.len
         val l = r.live
-        return secs(plain, (l?.known(p) ?: 0.0) / rest, l?.late(p) ?: 0.0, JourneyTimes.usualFactor(r.len / max(1.0, whole), atMs), doubt)
+        return secs(plain, (l?.known(p) ?: 0.0) / rest, l?.late(p) ?: 0.0, JourneyTimes.usualOver(r.len / max(1.0, whole), atMs, plain), doubt)
     }
 
     /**

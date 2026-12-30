@@ -130,18 +130,31 @@ class LimitSec(val off: Double, val end: Double, val ms: Double)
 /** A stretch of route [off]..[end] metres from the start that is slowed by [secs] seconds. */
 class DelaySeg(val off: Double, val end: Double, val secs: Double)
 
-/** Live traffic on a route: what it adds ([delays]) and the stretches it knows about ([cover], [share] of the route's length). */
-class RouteLive(val delays: Array<DelaySeg>, val cover: Array<DelaySeg>, val share: Double) {
+/**
+ * Live traffic on a route: what it adds ([delays]) and the stretches it knows about ([cover], [share] of the route's length). It is how the roads are
+ * now, and a jam hours away will have gone by the time you get there: so it counts in full for the next three quarters of an hour, then less and less, and not at
+ * all from three hours on, where the usual traffic is the better guess. [pace]: the route's seconds for each metre (0: everything counts in full).
+ */
+class RouteLive(val delays: Array<DelaySeg>, val cover: Array<DelaySeg>, val share: Double, val pace: Double = 0.0) {
+    /** How much what is [metres] ahead counts, 0 to 1. */
+    fun trust(metres: Double): Double = if (pace <= 0) 1.0 else ((GONE - metres * pace) / (GONE - FULL)).coerceIn(0.0, 1.0)
     /** The seconds still to lose from [p] metres along. */
-    fun late(p: Double): Double { var s = 0.0; for (d in delays) if (d.end > p) s += d.secs * ((d.end - max(p, d.off)) / max(1.0, d.end - d.off)); return s }
-    /** The metres it knows about from [p] on. */
-    fun known(p: Double): Double { var s = 0.0; for (d in cover) if (d.end > p) s += d.end - max(p, d.off); return s }
+    fun late(p: Double): Double { var s = 0.0; for (d in delays) if (d.end > p) { val a = max(p, d.off); s += d.secs * ((d.end - a) / max(1.0, d.end - d.off)) * trust((a + d.end) / 2 - p) }; return s }
+    /** The metres it knows about from [p] on, those far ahead counting for less. */
+    fun known(p: Double): Double {
+        var s = 0.0
+        for (d in cover) { var a = max(p, d.off); while (a < d.end) { val b = min(d.end, a + 5000.0); s += (b - a) * trust((a + b) / 2 - p); a = b } }
+        return s
+    }
+    /** The delays as they count from [p] metres along. */
+    fun counted(p: Double): Array<DelaySeg> = Array(delays.size) { i -> delays[i].let { DelaySeg(it.off, it.end, it.secs * trust(max(0.0, (it.off + it.end) / 2 - p))) } }
     /**
      * What to add to the time left from [p] on. [time], [len]: the whole route's own; [usual]: how much of an allowance for the usual traffic that has in
      * it (1.15 is 15% more), which comes off where the real traffic is known.
      */
     fun change(p: Double, time: Double, len: Double, usual: Double): Double =
         late(p) - if (usual > 1.0 && len > 0) time * (known(p) / len) * (1.0 - 1.0 / usual) else 0.0
+    private companion object { const val FULL = 45 * 60.0; const val GONE = 180 * 60.0 }
 }
 
 object Geo {

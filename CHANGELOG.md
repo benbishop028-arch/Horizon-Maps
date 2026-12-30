@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Faster routes with Horizon Maps Plus (Google Play version): when traffic on your route is holding you up, the app looks for a quicker way round and offers it if it saves three minutes or more. The routes you choose from before setting off show their times with traffic too. On phones and Android Auto
 
 ### Improved
+- Arrival times on long trips: routes planned on your device now allow for the usual traffic over the whole drive, not just at the time you set off
 - Home and Work in the Google Play version: they show how long the drive takes instead of how far it is, once the roads there are on your device
 - Satellite view: street and town names are white with a thin dark edge, easier to read over the photos (thanks to domekrap, #778)
 - Google Play version: routes, search and maps no longer use TomTom, so there is no API key to add. The GitHub version keeps it

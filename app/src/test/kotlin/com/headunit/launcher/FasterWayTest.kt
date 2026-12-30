@@ -41,4 +41,27 @@ class FasterWayTest {
         assertEquals("on the choice", 1000.0, r.shownTime, 0.0); r.nowTime = 1300.0; r.nowDelay = 300.0
         assertEquals(1300.0, r.shownTime, 0.0); assertEquals(300.0, r.shownDelay, 0.0)
     }
+
+    @Test fun `a jam hours away counts for less, and more as you get nearer`() {
+        val km = 1000.0
+        // (500 km at 90 km/h)
+        val l = RouteLive(arrayOf(DelaySeg(20 * km, 22 * km, 600.0), DelaySeg(168 * km, 170 * km, 600.0), DelaySeg(400 * km, 402 * km, 600.0)), arrayOf(DelaySeg(0.0, 500 * km, 0.0)), 1.0, 3600.0 / 90_000)
+        assertEquals("the near one in full, half of the one two hours away, none of the last", 900.0, l.late(0.0), 15.0)
+        assertEquals("two hours on, with a little of the last", 657.0, l.late(150 * km), 10.0)
+        assertEquals("the last in full when it's near", 600.0, l.late(380 * km), 1.0)
+        assertTrue(l.known(0.0) in 160 * km..176 * km)
+        assertEquals("a short trip is as it was", 100 * km / 2, RouteLive(emptyArray(), arrayOf(DelaySeg(0.0, 50 * km, 0.0)), 1.0, 0.04).known(0.0), 1.0)
+        assertEquals("the far one isn't worth going round yet", 1, FasterWay.spots(l.counted(0.0).drop(2).toTypedArray(), 0.0, 500 * km).size.let { if (it == 0) 1 else 0 })
+    }
+
+    @Test fun `a long trip isn't all in the rush hour it leaves in`() {
+        val at = java.util.Calendar.getInstance().apply { set(2026, 5, 10, 17, 30, 0) }.timeInMillis
+        assertEquals("short", JourneyTimes.usualFactor(25.0, at), JourneyTimes.usualOver(25.0, at, 1200.0), 0.001)
+        assertTrue(JourneyTimes.usualOver(25.0, at, 5 * 3600.0) < JourneyTimes.usualFactor(25.0, at) - 0.08)
+    }
+
+    @Test fun `each size of square is there until it is asked for again`() {
+        for (z in listOf(8, 10, 13)) for (close in listOf(true, false)) assertTrue(HereTraffic.old(z) > HereTraffic.renewFrom(z, close) + 15 * 60_000L)
+        assertTrue(HereTraffic.renewFrom(13, true) < HereTraffic.renewFrom(13, false)); assertTrue(HereTraffic.renewFrom(10, true) < HereTraffic.renewFrom(8, true))
+    }
 }

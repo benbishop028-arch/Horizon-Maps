@@ -62,7 +62,11 @@ internal object HereTraffic {
     private const val EVERY = 5 * 60_000L
     private const val EVERY_ROUTE = 10 * 60_000L
     private const val EVERY_PARKED = 15 * 60_000L
-    private const val OLD = 17 * 60_000L
+    private const val M = 60_000L
+    /** From how old a square is asked for again: what is right round the car or on the route just ahead ([close]) first, the large far ones last. */
+    internal fun renewFrom(zoom: Int, close: Boolean): Long = when { zoom <= FAR -> 20 * M; zoom <= MID || !close -> 10 * M; else -> 5 * M } - 45_000L
+    /** From how old it is let go: long enough to be there until it is next asked for, a quarter of an hour on when just parked. */
+    internal fun old(zoom: Int): Long = if (zoom <= FAR) 35 * M else 25 * M
     private const val MOST_LINES = 6000
     private const val MOST_EVENTS = 500   // in one square
     private const val MOST_BYTES = 3 * 1024 * 1024
@@ -139,7 +143,7 @@ internal object HereTraffic {
         try {
             val now = SystemClock.elapsedRealtime()
             if (!on(prefs)) { if (held.isNotEmpty()) { held.clear(); changed() }; askedAt = 0L; askedFor = null; return }
-            if (held.values.removeAll { now - it.at > OLD }) changed()
+            if (held.entries.removeAll { now - it.value.at > old(zoomOf(it.key)) }) changed()
             if (here == null && route == null || now < waitUntil) return
             // (the same trip planned again on the way isn't a new route)
             val trip = route?.pts?.lastOrNull()?.let { "%.3f %.3f".format(java.util.Locale.US, it.lat, it.lon) }
@@ -152,7 +156,8 @@ internal object HereTraffic {
             askedAt = now; askedFor = trip; askedFrom = here; problem = ""
             var got = 0; var done = false
             try {
-            got = get(want, prefs, pass)
+            // (with no route: the four small squares the car is in the middle of, more often than those round them)
+            got = get(want, prefs, pass, if (route != null) want.size else 4)
             done = true
             } finally {
                 while (held.size > MOST_NEAR + MOST_MID + MOST_FAR) held.remove(held.keys.firstOrNull { it !in want } ?: break)
@@ -163,10 +168,10 @@ internal object HereTraffic {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = e.javaClass.simpleName; waitUntil = SystemClock.elapsedRealtime() + EVERY
         } finally { busy.set(false) }
     }
-    /** Asks for the squares in [want] that aren't here yet or are getting old. How many came; stops at the first refusal. */
-    private suspend fun get(want: List<Long>, prefs: Prefs, pass: String): Int {
+    /** Asks for the squares in [want] that aren't here yet or are getting old (the first [close] of them sooner). How many came; stops at the first refusal. */
+    private suspend fun get(want: List<Long>, prefs: Prefs, pass: String, close: Int = want.size): Int {
         var got = 0; val now = SystemClock.elapsedRealtime()
-        for (some in want.filter { k -> held[k]?.let { now - it.at < EVERY - 5_000L } != true }.chunked(AT_ONCE)) {
+        for (some in want.filterIndexed { i, k -> held[k]?.let { now - it.at < renewFrom(zoomOf(k), i < close) } != true }.chunked(AT_ONCE)) {
             // (put away, or switched off, while it was asking)
             if (!on(prefs)) break
             val all = kotlinx.coroutines.coroutineScope { some.map { k -> async(kotlinx.coroutines.Dispatchers.IO) {
@@ -186,7 +191,9 @@ internal object HereTraffic {
     suspend fun more(prefs: Prefs, routes: List<Route>): Boolean {
         if (!on(prefs) || SystemClock.elapsedRealtime() < waitUntil || KeyServer.pass.isEmpty() || !busy.compareAndSet(false, true)) return false
         try {
-            val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { routes.flatMap { along(it.pts, null) }.distinct() }.filter { it !in held }.take(MOST_MORE)
+            val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { routes.flatMap { along(it.pts, null) }.distinct() }.filter { it !in held }
+                // (the large ones first: each has the most of a route in it)
+                .sortedBy { zoomOf(it) }.take(MOST_MORE)
             if (want.isNotEmpty() && get(want, prefs, KeyServer.pass) > 0) changed()
             return true
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return true } finally { busy.set(false) }
@@ -487,7 +494,7 @@ internal object HereTraffic {
             if (now > usual * 1.12) join(delays, from, to, now - usual)
         }
         if (note) onRoute = ", on the route: ${part(covered)}% has traffic (${part(close)}% within 20 m), ${part(fast)}% a speed$sides"
-        return Look(out, if (covered <= 0) null else RouteLive(delays.toTypedArray(), cover.toTypedArray(), if (all > 0) covered / all else 0.0))
+        return Look(out, if (covered <= 0) null else RouteLive(delays.toTypedArray(), cover.toTypedArray(), if (all > 0) covered / all else 0.0, if (all > 0) (base(cum[m]) - base(cum[0])).coerceAtLeast(0.0) / all else 0.0))
     }
     /** Puts the live traffic on [r], a route planned on the device. */
     fun put(r: Route, note: Boolean = false): Look {

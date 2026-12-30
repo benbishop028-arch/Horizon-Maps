@@ -8468,7 +8468,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try {
                 syncRoutePrefs(f.pos, d.pos)
                 val to = cur.pts.last()
-                val rings = if (here && viaPts.isEmpty()) FasterWay.spots(cur.live?.delays ?: emptyArray(), at + 700.0, cur.len - 700.0).map { p -> FasterWay.box(pointAt(cur, p).first) } else emptyList()
+                val rings = if (here && viaPts.isEmpty()) FasterWay.spots(cur.live?.counted(at) ?: emptyArray(), at + 700.0, cur.len - 700.0).map { p -> FasterWay.box(pointAt(cur, p).first) } else emptyList()
                 val rs = withContext(Dispatchers.IO) { deviceWays(f.pos, to, viaPts, hd, rings) { route === cur } }
                 if (route !== cur || rs.isEmpty()) return@launch
                 // (you're on a road these routes don't know: there's nothing to switch to)

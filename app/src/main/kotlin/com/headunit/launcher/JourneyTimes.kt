@@ -45,6 +45,14 @@ object JourneyTimes {
         return 1.0 + base + extra
     }
 
+    /** The same over a trip of [secs]: a long one that leaves in the rush hour is soon past it, and one that leaves before it may run into it. */
+    fun usualOver(avg: Double, atMs: Long, secs: Double): Double {
+        val n = (secs / 1800.0).toInt().coerceIn(0, 47) + 1
+        var s = 0.0
+        for (i in 0 until n) s += usualFactor(avg, atMs + ((i + 0.5) * secs / n * 1000).toLong())
+        return s / n
+    }
+
     /** Your own trips like this one (starting within 400 m, ending within 250 m, the same kind of day, within 90 minutes of the time). */
     fun learnedFactor(ctx: Context, from: LL, to: LL, atMs: Long): Double? {
         val c = Calendar.getInstance().apply { timeInMillis = atMs }
@@ -84,7 +92,7 @@ object JourneyTimes {
     fun adjust(ctx: Context, r: Route, to: LL, atMs: Long = System.currentTimeMillis(), pace: Boolean = false): Route {
         if (r.time <= 0 || r.len <= 0 || r.pts.isEmpty()) return r
         val base = if (r.baseTime > 0) r.baseTime else r.time
-        val usual = usualFactor(r.len / base, atMs)
+        val usual = usualOver(r.len / base, atMs, base)
         r.clock?.scale = usual
         // (your own trips are at your own pace already)
         val mine = try { learnedFactor(ctx, r.pts.first(), to, atMs) } catch (e: Exception) { null }
