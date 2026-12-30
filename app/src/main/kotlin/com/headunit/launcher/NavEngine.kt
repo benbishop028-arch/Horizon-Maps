@@ -8464,7 +8464,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val u = if (here) null else BooleanArray(cur.sev.size)
             var live: RouteLive? = null
             val now = withContext(Dispatchers.Default) { try { if (here) { val k = cur.clock; val even = cur.freeFlow / max(1.0, cur.len)
-                HereTraffic.look(cur.pts, cur.cum, cur.sev.size) { p -> if (k != null) k.at(p) / k.scale else p * even }.also { live = it.live }.levels } else HorizonTraffic.levels(cur.pts, cur.sev.size, u) } catch (e: Exception) { null } } ?: return@launch
+                HereTraffic.look(cur.pts, cur.cum, cur.sev.size) { p -> if (k != null) k.at(p) / k.scale else p * even }.also { live = it.live }.levels } else HorizonTraffic.levels(cur.pts, cur.sev.size, u) } catch (e: Exception) { if (here) HereTraffic.failed(e); null } } ?: return@launch
             if (route !== cur) { ownTrafficStamp = -1; return@launch }
             cur.live = live
             ownSev = now.copyOf(); ownSevRoute = cur

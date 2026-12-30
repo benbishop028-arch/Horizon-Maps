@@ -156,8 +156,8 @@ internal object HereTraffic {
             val all = squares.flatMap { (k, s) -> if (zoomOf(k) == NEAR || fine.isEmpty()) s.lines else s.lines.filter { l -> val m = l.pts.size / 4 * 2; at(LL(l.pts[m], l.pts[m + 1]), NEAR) !in fine } }
             if (all.size <= MOST_LINES) all else all.sortedBy { it.minZoom }.take(MOST_LINES)
         }
-        /** Whether each direction has a line of its own: without that, a queue the other way could be taken for one on your route. */
-        val eachWay: Boolean by lazy { lines.count { it.both } * 10 >= lines.size && lines.isNotEmpty() }
+        /** How many lines have the other direction's on the same spot. None of a motorway's do: its two sides are drawn apart. */
+        val paired: Int by lazy { lines.count { it.both } }
     }
     @Volatile private var shot = Shot(emptyList())
 
@@ -295,12 +295,13 @@ internal object HereTraffic {
 
     /**
      * HERE's traffic on the route [pts] ([cum] metres along), for its first [n] steps. [base]: the seconds the road usually takes with no traffic from
-     * its start to so many metres along. Nothing when HERE's lines don't tell the two directions apart.
+     * its start to so many metres along. Nothing when HERE's lines don't tell the two directions apart: a queue the other way could then be
+     * taken for one on your route.
      */
     fun look(pts: List<LL>, cum: DoubleArray, n: Int, base: (Double) -> Double): Look {
         val out = IntArray(n); val s = shot; val m = minOf(n, pts.size - 1)
         onRoute = ""
-        if (!s.eachWay || m < 1 || cum.size < pts.size) return Look(out, null)
+        if (s.lines.isEmpty() || m < 1 || cum.size < pts.size) return Look(out, null)
         // (only the roads round the route are sorted for looking up: all of them would be a lot of memory on a small phone)
         val cells = HashSet<Long>()
         fun cell(lat: Double, lon: Double, i: Int = 0, j: Int = 0) = (floor(lat * 100).toLong() + i) * 100_000L + floor(lon * 100).toLong() + j
@@ -331,6 +332,13 @@ internal object HereTraffic {
             if (len < 400.0 && tight < len / 2) for (i in a until b) if (!sure[i]) got[i] = null
             a = b
         }
+        // (each direction has its own line when the other way's is found beside the route too, on a fair part of what was found)
+        var found = 0.0; var other = 0.0
+        for (i in 0 until m) { val d = cum[i + 1] - cum[i]; if (got[i] != null) found += d; if (groups.any { (_, r) -> r.at(pts[i + 1], pts[i]) >= 0 }) other += d }
+        val all = cum[m] - cum[0]
+        fun part(d: Double) = if (all > 0) Math.round(d / all * 100) else 0L
+        val sides = ", the other way ${part(other)}%, ${s.paired} of ${s.lines.size} lines in pairs, ${near.size} near the route"
+        if (other < found * 0.1 && s.paired < 20 && s.paired * 10 < s.lines.size) { onRoute = ", on the route: not used, the two directions can't be told apart (${part(found)}% found$sides)"; return Look(out, null) }
         val delays = ArrayList<DelaySeg>(); val cover = ArrayList<DelaySeg>(); var covered = 0.0; var close = 0.0; var fast = 0.0
         for (i in 0 until m) {
             val l = got[i] ?: continue; val from = cum[i]; val to = cum[i + 1]; val d = to - from
@@ -345,8 +353,7 @@ internal object HereTraffic {
             // (a little under the usual speed isn't traffic)
             if (now > usual * 1.12) join(delays, from, to, now - usual)
         }
-        val all = cum[m] - cum[0]
-        if (all > 0) onRoute = ", on the route: ${Math.round(covered / all * 100)}% has traffic (${Math.round(close / all * 100)}% within 20 m), ${Math.round(fast / all * 100)}% a speed"
+        onRoute = ", on the route: ${part(covered)}% has traffic (${part(close)}% within 20 m), ${part(fast)}% a speed$sides"
         return Look(out, if (covered <= 0) null else RouteLive(delays.toTypedArray(), cover.toTypedArray(), if (all > 0) covered / all else 0.0))
     }
     /** Adds a stretch to [l], as part of the one before when it goes on from it. */
@@ -357,6 +364,8 @@ internal object HereTraffic {
     /** For the tests: these squares as if they had just been asked for. */
     internal fun hold(l: Map<Long, List<Line>>) { shot = Shot(l.map { it.key to Square(it.value, 0L) }) }
     @Volatile private var onRoute = ""
+    /** What went wrong matching the traffic to a route, for the problem report. */
+    fun failed(e: Throwable) { onRoute = ", on the route: ${e.javaClass.simpleName}" }
 
     /** How many of [lines] come with a speed, the slow ones apart: "812 of 900 roads (slow 40 of 41)". */
     fun speeds(lines: List<Line>): String { val slow = lines.filter { it.level < 0.75 && !it.closed }

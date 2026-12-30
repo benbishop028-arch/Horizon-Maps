@@ -94,6 +94,15 @@ class HereTrafficTest {
         assertNull(look(hereRoad(50, 52, 10.0, 0.2, east = 30.0)).live)
         assertNull(look(emptyList()).live)
     }
+    @Test fun `motorways, whose two sides are apart, don't stop the traffic being used`() {
+        // many roads with each side drawn on its own line, and only a few with both ways on the same spot
+        fun apart(l: HereTraffic.Line) = HereTraffic.Line(l.pts, l.level, l.closed, l.left, false, l.minZoom, l.kmh, l.coarse)
+        val far = (1..100).flatMap { hereRoad(0, 100, 100.0, 1.0, east = 5000.0 + it * 200) }.map { apart(it) }
+        val k = look(hereRoad(40, 60, 18.0, 0.45).map { apart(it) } + hereRoad(0, 40, 72.0, 1.0) + hereRoad(60, 100, 72.0, 1.0) + (1..5).flatMap { hereRoad(0, 10, 50.0, 1.0, east = 3000.0 + it * 100) } + far)
+        assertTrue(k.live != null); assertEquals(300.0, k.live!!.late(0.0), 20.0)
+        // one line for both ways: still not used
+        assertNull(look(hereRoad(0, 100, 18.0, 0.45).take(1).map { apart(it) } + far).live)
+    }
     @Test fun `the allowance for usual traffic comes off only where the real traffic is known`() {
         val l = RouteLive(arrayOf(DelaySeg(1000.0, 2000.0, 60.0)), arrayOf(DelaySeg(0.0, 5000.0, 0.0)), 0.5)
         // 1150 s with 15% in it over 10 km: half is known, so half of the 150 comes off
