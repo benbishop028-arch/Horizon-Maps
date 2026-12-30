@@ -588,7 +588,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         Box(Modifier.matchParentSize().onGloballyPositioned { boxTopPx = it.positionInRoot().y })
         // (HERE's credit: under everything else here, and kept clear of the cards, the speed and the media bar)
         val creditOff = remember { Array(2) { FloatArray(4) } }
-        HereCredit(engine, car = false, beside = !narrow) { listOf(engine.panelAt(0), engine.panelAt(1), engine.panelAt(2), engine.signBox) + creditOff }
+        HereCredit(engine, car = false, beside = !narrow) { listOf(engine.panelAt(0), engine.panelAt(1), engine.panelAt(2), engine.signBox) + engine.choiceBoxes + creditOff }
         fun creditOff(i: Int, r: androidx.compose.ui.geometry.Rect) { val p = creditOff[i]; p[0] = r.left / boxW; p[1] = r.top / boxH; p[2] = r.right / boxW; p[3] = r.bottom / boxH }
         // Settings › sizes › Turn card width (ZarulOfficial #317): the card size slider scales what's in the cards, this how wide they are
         // (a wide screen with no route: the column with the search bar is a little wider than the turn card, so the bar has more room)

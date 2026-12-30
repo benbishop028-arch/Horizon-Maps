@@ -7398,6 +7398,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The roadworks or closure sign tapped on the map, and where its card is on the screen (left, top, right, bottom as parts of it). */
     var signCard by mutableStateOf<SignInfo?>(null)
     @Volatile var signBox = FloatArray(4)
+    /** The same for the route choice's cards: along the bottom, and at the top on an upright phone. */
+    val choiceBoxes = Array(2) { FloatArray(4) }
     private var signToken = 0
     /** Its card, which closes by itself after 15 seconds. Worked out from the traffic already on the device: nothing is asked for. */
     private fun showSign(p: LL, shut: Boolean) {

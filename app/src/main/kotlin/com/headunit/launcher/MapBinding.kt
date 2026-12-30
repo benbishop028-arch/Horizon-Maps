@@ -5331,6 +5331,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile var previewSide = 0.0
     /** The same panel on the right instead (the Horizon theme with the cards on the right). */
     @Volatile var previewRight = false
+    /** An upright phone: the parts of the map's height the route choice covers at the top and at the bottom (0: the usual one panel along the bottom). */
+    @Volatile var previewTop = 0.0
+    @Volatile var previewBottom = 0.0
 
     // ---- flowing light along the route ----
     private var flowOn = false
@@ -7755,6 +7758,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** [panel]: the bottom of the screen is covered by the route preview panel (false: only the turn card and trip card are in the way). */
     fun fit(points: List<LL>, panel: Boolean = true) =
         if (panel && previewSide > 0.0) (if (previewRight) fitFrac(points, 0.10, 0.12, previewSide + 0.05, 0.12) else fitFrac(points, previewSide + 0.05, 0.12, 0.10, 0.12))
+        else if (panel && previewBottom > 0.0) fitFrac(points, 0.09, (previewTop + 0.05).coerceAtMost(0.4), 0.09, (previewBottom + 0.04).coerceAtMost(0.55))
         else fitFrac(points, 0.07, if (panel) 0.10 else 0.16, 0.07, if (panel) 0.60 else 0.20)
 
     /** Fits [points] into the map with these parts of it (fractions of its width and height) kept clear on each side. */

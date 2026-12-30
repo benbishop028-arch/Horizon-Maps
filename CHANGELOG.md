@@ -17,6 +17,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Faster routes with Horizon Plus (Google Play version): when traffic on your route is holding you up, the app looks for a quicker way round and offers it if it saves three minutes or more. The routes you choose from before setting off show their times with traffic too. On phones and Android Auto
 
 ### Improved
+- Route choice on phones held upright: the start and destination are at the top and the routes side by side, so much more of the map shows
 - Setup in the Google Play version: Horizon Plus opens inside the setup card, instead of filling the screen
 - Your places: the saved list shows how long the drive takes, in the traffic's colour where that's known, instead of only how far it is
 - App icon: a tidier map behind the arrow, in the day and night icons
