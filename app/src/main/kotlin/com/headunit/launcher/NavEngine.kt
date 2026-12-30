@@ -7174,6 +7174,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var myIsZone by mutableStateOf(false)
     /** The next camera of any kind for the lines and badges: how far, and what it's called. */
     val camNext: Int? get() = cameraDist ?: myDist
+    /** For launchers that read the navigation notification (#857). */
+    fun notifRoute(): NavService.Route? {
+        val e = eta ?: return null
+        return NavService.Route(walk?.name ?: dest?.name.orEmpty(), e.dist, e.secs, if (walk == null) camNext ?: -1 else -1)
+    }
+
     fun camName(): String = L.t(if (cameraDist != null) (if (cameraRed) "Red-light camera" else "Speed camera") else if (myIsZone) "Your speed-check zone" else "Your speed camera")
     val camPopup: Boolean get() = alert?.kind.let { it == "camera" || it == "mycam" }
 

@@ -83,6 +83,14 @@ While navigating, Horizon keeps an ongoing notification showing the next turn, a
 | Extra `com.headunit.nav.SPEED_LIMIT` (int) | The speed limit here, in the user's units. Missing when it isn't known | `50` |
 | Extra `com.headunit.nav.SPEED_LIMIT_UNIT` | `km/h` or `mph` | `km/h` |
 | Extra `com.headunit.nav.SPEED_LIMIT_ESTIMATED` (boolean) | `true` when the limit is a guess from the kind of road | `false` |
+| Extra `com.headunit.nav.MANEUVER` | The turn as a code, such as `TURN_LEFT`, `BEAR_RIGHT`, `ROUNDABOUT_RIGHT` or `ARRIVE` | `TURN_LEFT` |
+| Extra `com.headunit.nav.TURN_DISTANCE` (int) | Metres to the next turn | `300` |
+| Extra `com.headunit.nav.ROUNDABOUT_EXIT` (int) | Which exit to take. Only at a roundabout whose exit number is known | `2` |
+| Extra `com.headunit.nav.LANES` | The lanes left to right with `\|` between them, `,` between one lane's arrows and `*` before a lane to use. Only when shown | `left\|*straight\|*straight,right` |
+| Extra `com.headunit.nav.DESTINATION` | The destination's name | `Buckingham Palace` |
+| Extra `com.headunit.nav.DISTANCE_LEFT` (int) | Metres left to the destination | `12400` |
+| Extra `com.headunit.nav.TIME_LEFT` (int) | Seconds left to the destination | `1080` |
+| Extra `com.headunit.nav.CAMERA_DISTANCE` (int) | Metres to the next speed camera. Only when one is coming up | `450` |
 | Large icon | The turn arrow as a picture | (bitmap) |
 | Small icon | The turn arrow as an icon | (icon) |
 
@@ -91,6 +99,9 @@ Notes:
 - The text is in the user's chosen language and units (miles or km, 12 or 24-hour clock), exactly as Horizon shows it, so show
   it as it comes rather than parsing it.
 - It's updated when the distance shown, the turn, the road, the arrival time or the speed limit changes, at most about once a second.
+- With no route, Horizon only keeps a notification while **Speed alert in the background** is on (Settings › Alerts). It then
+  carries the three `SPEED_LIMIT` extras.
+- The distances and times are refreshed with the notification, so they can be a few hundred metres behind on a long straight road.
 - With no next turn to show (or the setting off), the notification says only that Horizon is navigating. When the route ends,
   it goes away, or, while Android Auto is connected, goes back to a plain notification without a turn (check `category` and
   whether the title has a distance, rather than only whether the notification exists).

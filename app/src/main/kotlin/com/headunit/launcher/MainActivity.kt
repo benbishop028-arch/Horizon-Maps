@@ -169,9 +169,15 @@ class MainActivity : ComponentActivity() {
                     // flick between two slightly different distances)
                     if (te != null && !RouteSync.carConnected()) try {
                         NavService.update(applicationContext, te.first, te.second, engine.imperial, !engine.mirrored,
-                            engine.roundaboutClockwise, prefs.b(PreferenceKeys.TURN_NOTIF, true), engine.speedLimit, engine.limitEstimated)
+                            engine.roundaboutClockwise, prefs.b(PreferenceKeys.TURN_NOTIF, true), engine.speedLimit, engine.limitEstimated, engine.notifRoute())
                     } catch (e: Throwable) { }
                 }
+        }
+
+        // no route, the speed alert in the background: the limit here, in the same notification
+        lifecycleScope.launch {
+            snapshotFlow { if (!guiding() && engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) Triple(engine.speedLimit, engine.imperial, engine.limitEstimated) else null }
+                .collect { l -> if (l != null && !RouteSync.carConnected()) try { NavService.limitOnly(applicationContext, l.first, l.second, l.third) } catch (e: Throwable) { } }
         }
 
         // (opened again from the list of recent apps: Android hands over whatever first opened it, so a place shared a week ago came

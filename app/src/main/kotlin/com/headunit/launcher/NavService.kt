@@ -35,7 +35,8 @@ class NavService : Service() {
         val text = intent?.getStringExtra(EXTRA_TEXT).orEmpty().ifBlank { L.t("Navigating") }
         plainText = text
         lastSig = ""
-        val n = notification(this, text)
+        // (in the speed alert's own mode the limit already known stays on it)
+        val n = notification(this, text, if (text == "Speed alert on") lastLimit else null)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             else startForeground(ID, n)
@@ -53,6 +54,9 @@ class NavService : Service() {
         lastSig = ""
         super.onDestroy()
     }
+
+    /** What a launcher can show beside the turn (iam-malc #857, INTEGRATION.md): metres, seconds, and -1 or "" when not known. */
+    class Route(val destination: String, val leftM: Double, val leftS: Double, val cameraM: Int = -1)
 
     companion object {
         private const val ID = 7
@@ -105,7 +109,7 @@ class NavService : Service() {
             return b.build()
         }
 
-        private fun notification(ctx: Context, text: String): Notification {
+        private fun notification(ctx: Context, text: String, extras: android.os.Bundle? = null): Notification {
             channel(ctx)
             return NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_nav)
                 .setContentTitle(L.appName)
@@ -115,6 +119,7 @@ class NavService : Service() {
                 .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .apply { extras?.let { addExtras(it) } }
                 .build()
         }
 
@@ -201,19 +206,20 @@ class NavService : Service() {
          * the system (Android drops apps that update notifications too fast).
          * [on] false (the setting is off) keeps the plain "Navigating to ..." notification.
          */
-        fun update(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean, limit: Double? = null, limitGuess: Boolean = false) {
+        fun update(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean, limit: Double? = null, limitGuess: Boolean = false, route: Route? = null) {
             if (!running) return
             // (posted on a thread of its own, and skipped while the last post is still going: the system's notification service can
             // stall for seconds on a hot phone, and called from the car screen's tick that froze the whole screen, Dotancom #489)
             if (!posting.compareAndSet(false, true)) return
-            try { postExec.execute { try { updateNow(ctx, t, eta, imperial, left, roundaboutClockwise, on, limit, limitGuess) } finally { posting.set(false) } } }
+            try { postExec.execute { try { updateNow(ctx, t, eta, imperial, left, roundaboutClockwise, on, limit, limitGuess, route) } finally { posting.set(false) } } }
             catch (e: Throwable) { posting.set(false) }
         }
 
         private val postExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nav-notify").apply { isDaemon = true } }
         private val posting = java.util.concurrent.atomic.AtomicBoolean(false)
+        @Volatile private var lastLimit: android.os.Bundle? = null
 
-        private fun updateNow(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean, limit: Double?, limitGuess: Boolean) {
+        private fun updateNow(ctx: Context, t: TurnInfo?, eta: EtaInfo?, imperial: Boolean, left: Boolean, roundaboutClockwise: Boolean, on: Boolean, limit: Double?, limitGuess: Boolean, route: Route?) {
             try {
                 val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (!on || t == null) {
@@ -232,7 +238,8 @@ class NavService : Service() {
                 val shape = if (round) TurnPicture.key(t, roundaboutClockwise) else ""
                 // (the speed limit in your units, for car launchers that show their own sign, iam-malc #791)
                 val lim = if (limit != null && limit > 0.0) Math.round(limit * (if (imperial) 2.23694 else 3.6)).toInt() else 0
-                val sig = "$dist|$doing|$road|$arrive|$res|$shape|$lim|$limitGuess"
+                val lanes = laneText(t.lanes)
+                val sig = "$dist|$doing|$road|$arrive|$res|$shape|$lim|$limitGuess|$lanes|${(route?.cameraM ?: -1) >= 0}"
                 if (sig == lastSig) return
                 val now = SystemClock.elapsedRealtime()
                 val sameTurn = lastSig.substringAfter('|') == sig.substringAfter('|')
@@ -251,10 +258,18 @@ class NavService : Service() {
                     .setShowWhen(false)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
-                if (lim > 0) b.addExtras(android.os.Bundle().apply {
-                    putInt("com.headunit.nav.SPEED_LIMIT", lim)
-                    putString("com.headunit.nav.SPEED_LIMIT_UNIT", if (imperial) "mph" else "km/h")
-                    putBoolean("com.headunit.nav.SPEED_LIMIT_ESTIMATED", limitGuess)
+                b.addExtras(android.os.Bundle().apply {
+                    if (lim > 0) limitExtras(this, lim, imperial, limitGuess)
+                    putString("com.headunit.nav.MANEUVER", t.maneuver.uppercase())
+                    putInt("com.headunit.nav.TURN_DISTANCE", Math.round(t.dist).toInt())
+                    if (round && t.exit > 0) putInt("com.headunit.nav.ROUNDABOUT_EXIT", t.exit)
+                    if (lanes.isNotEmpty()) putString("com.headunit.nav.LANES", lanes)
+                    if (route != null) {
+                        putString("com.headunit.nav.DESTINATION", route.destination)
+                        putInt("com.headunit.nav.DISTANCE_LEFT", Math.round(route.leftM).toInt())
+                        putInt("com.headunit.nav.TIME_LEFT", Math.round(route.leftS).toInt())
+                        if (route.cameraM >= 0) putInt("com.headunit.nav.CAMERA_DISTANCE", route.cameraM)
+                    }
                 })
                 if (arrive.isNotBlank()) b.setSubText(L.t("Arrive {0}", arrive))
                 // (a roundabout with its real way out, as on the turn card)
@@ -263,6 +278,33 @@ class NavService : Service() {
                 b.extend(forCar(ctx, "$dist · $doing", road.ifBlank { plainText }, res, picture))
                 nm.notify(ID, b.build())
             } catch (e: Throwable) { /* a notification problem must never stop guidance */ }
+        }
+
+        /** The lanes left to right, "|" between them, "," between a lane's arrows, a "*" before one to use: "left|*straight|*straight,right". */
+        internal fun laneText(sec: LaneSec?): String = sec?.lanes?.joinToString("|") { l ->
+            (if (l.follow != null) "*" else "") + l.dirs.joinToString(",") { it.lowercase() }
+        }.orEmpty()
+
+        private fun limitExtras(b: android.os.Bundle, lim: Int, imperial: Boolean, guess: Boolean) {
+            b.putInt("com.headunit.nav.SPEED_LIMIT", lim)
+            b.putString("com.headunit.nav.SPEED_LIMIT_UNIT", if (imperial) "mph" else "km/h")
+            b.putBoolean("com.headunit.nav.SPEED_LIMIT_ESTIMATED", guess)
+        }
+
+        /** With no route (the speed alert in the background), the plain notification carries the speed limit for a launcher's tile. */
+        fun limitOnly(ctx: Context, limit: Double?, imperial: Boolean, guess: Boolean) {
+            if (!running) return
+            try { postExec.execute {
+                try {
+                    val lim = if (limit != null && limit > 0.0) Math.round(limit * (if (imperial) 2.23694 else 3.6)).toInt() else 0
+                    val sig = "limit|$lim|$imperial|$guess"
+                    if (sig == lastSig) return@execute
+                    lastSig = sig
+                    val extras = android.os.Bundle().apply { if (lim > 0) limitExtras(this, lim, imperial, guess) }
+                    lastLimit = extras
+                    (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(ID, notification(ctx, plainText, extras))
+                } catch (e: Throwable) { }
+            } } catch (e: Throwable) { }
         }
     }
 }
