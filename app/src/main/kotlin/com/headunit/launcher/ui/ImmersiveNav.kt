@@ -311,7 +311,7 @@ private fun AlertPopup(engine: NavEngine, modifier: Modifier, narrow: Boolean, t
             enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(180)) { it / 3 },
             exit = fadeOut(tween(160)) + androidx.compose.animation.slideOutVertically(tween(180)) { it / 3 },
         ) {
-            lastAlert.value?.let { a -> if (LocalVw.current.dock) DockAlertCard(engine, Modifier.widthIn(max = 460.dp).onSizeChanged { alertPx = it.height }) else AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }, onVote = { id, still -> engine.voteShared(id, still) }) }
+            lastAlert.value?.let { a -> if (LocalVw.current.dock) DockAlertCard(engine, Modifier.widthIn(max = 460.dp).onSizeChanged { alertPx = it.height }) else AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }, onVote = { id, still -> engine.voteShared(id, still) }, dist = if (a.kind == "rail") engine.railDist?.let { Geo.fmtNear(it.toDouble(), engine.imperial) } ?: "" else "") }
         }
     }
 }

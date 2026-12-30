@@ -177,6 +177,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var limitOkHead = -1.0
     private var limitFails = 0
     var cameraDist by mutableStateOf<Int?>(null)
+    /** Metres to the level crossing being warned about, or null (#817). */
+    var railDist by mutableStateOf<Int?>(null)
     /** The camera ahead checks traffic lights rather than speed (GitHub #529). */
     var cameraRed by mutableStateOf(false)
     var incidentAhead by mutableStateOf<IncidentAhead?>(null)
@@ -1021,7 +1023,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         when {
             cur == null || cur.kind == kind -> showAlert(a)
             // (a camera can't wait: it takes the place of the one showing, which comes back after it)
-            kind == "camera" || kind == "mycam" -> { alertQueue.removeAll { it.first.kind == cur.kind }; alertQueue.addFirst(cur to System.currentTimeMillis()); showAlert(a) }
+            // (nor does anything wait behind a level crossing held until you're over it)
+            kind == "camera" || kind == "mycam" || (cur.stay && cur.kind == "rail") -> { alertQueue.removeAll { it.first.kind == cur.kind }; alertQueue.addFirst(cur to System.currentTimeMillis()); showAlert(a) }
             else -> { alertQueue.removeAll { it.first.kind == kind }; alertQueue.addLast(a to System.currentTimeMillis()) }
         }
     }
@@ -1059,6 +1062,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     a.kind.startsWith("bend") -> true
                     a.stay && a.kind == "camera" -> cameraDist != null
                     a.stay && a.kind == "mycam" -> myDist != null
+                    a.stay && a.kind == "rail" -> railDist != null
                     else -> now - at < (if (a.kind == "bump" || a.kind == "stop") 3_000L else 12_000L)
                 }
                 if (stillValid) { showAlert(a); return@launch }
@@ -4814,6 +4818,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         sessionAvoid.clear(); closuresAvoided.clear(); altListOpen = false; nextLimit = null; map.clearSpeedChanges(); osmLim = emptyList(); osmLimRoute = null; osmLimFrom = -1.0; osmLimTo = -1.0; routeZones = emptyList(); avgInfo = null; avgIn = null; avgInId = 0L; avgInRoute = null; servicesAhead = emptyList(); barEvents = emptyList()
         rawServices = emptyList(); servicesFor = null; rawHz = emptyList(); rawAvg = emptyList(); hzWinRoute = null; hzWinEnd = -1.0; avgWinRoute = null; avgWinEnd = -1.0; avgCacheFor = null
         placed = null; placedSig = 0; avgAlerted.clear(); hzAlerted.clear(); zoneAlerted.clear(); stopsEditor = false
+        railDist = null; clearHeldAlert("rail")
         jamSig = 0; map.showJams(emptyList())
         sharpFor = null; sharpBends = emptyList(); map.setBends(emptyList())
         map.setRoute(emptyList(), emptyList()); map.setRouteNames(emptySet()); map.setDest(null); map.setTurnPulse(false); laneKey = null; map.setLanes(emptyList()); map.setLaneSign(null, emptyList()); laneSignFor = -1.0; map.setRouteShift(emptyList()); laneLatAt = null; laneShiftEnd = 0.0; clearGreen()
@@ -10706,14 +10711,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (!following) raiseAlert("stop", L.t("Stop sign ahead"), 4000)
         }
 
+        // the crossing being warned about: its distance counts down, and the pop-up goes once you're over it (or the route no longer crosses it)
+        if (railDist != null) {
+            var d = Double.MAX_VALUE
+            for (h in pl.hz) if (h.poi.kind == "rail") { val a = h.off - progress; if (a > -10.0 && a < d) d = a }
+            if (d > max(900.0, sp * 20.0) || !prefs.b(PreferenceKeys.RAILFORD, true)) { railDist = null; clearHeldAlert("rail") }
+            else { val m = (Math.round(max(0.0, d) / 10.0) * 10).toInt(); if (m != railDist) railDist = m }
+        }
         // level crossings and fords just ahead: a sign and a spoken warning
         if (prefs.b(PreferenceKeys.RAILFORD, true)) for (h in pl.hz) {
             if (h.poi.kind != "rail" && h.poi.kind != "ford") continue
             val ahead = h.off - progress
-            if (ahead < 0.0 || ahead > max(220.0, sp * 9.0)) continue
+            // (a level crossing from further out than a ford: time to slow for the barriers, #817)
+            if (ahead < 0.0 || ahead > (if (h.poi.kind == "rail") max(500.0, sp * 15.0) else max(220.0, sp * 9.0))) continue
             val key = "${h.poi.kind}${Math.round(h.poi.pos.lat * 1e5)},${Math.round(h.poi.pos.lon * 1e5)}"
             if (!hzAlerted.add(key)) continue
-            if (h.poi.kind == "rail") { raiseAlert("rail", L.t("Level crossing ahead"), 6000); speak(L.voiced { L.t("Level crossing ahead") }, true) }
+            if (h.poi.kind == "rail") { railDist = (Math.round(ahead / 10.0) * 10).toInt(); raiseAlert("rail", L.t("Level crossing ahead"), 6000, stay = true); speak(L.voiced { L.t("Level crossing ahead") }, true) }
             else { raiseAlert("ford", L.t("Ford ahead: the road may be flooded"), 7000); speak(L.voiced { L.t("Ford ahead. The road may be flooded") }, true) }
         }
 
