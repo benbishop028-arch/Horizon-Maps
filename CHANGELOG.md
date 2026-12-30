@@ -7,9 +7,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### New
 
 - Turn list on your phone: while Android Auto shows the map, your phone lists every turn still to come, with distances and times (thanks to mronion212, #858)
-- Phone battery on Android Auto: choose which corner it sits in and how big it is, in Settings › Android Auto (#856)
+- Phone battery on Android Auto: choose which corner it sits in and how big it is, in Settings › Android Auto (thanks to prozorowicz-leszek, #856)
 - Chimes for turns: a new sound choice that plays a short chime before each turn instead of speaking it, while warnings are still spoken (thanks to bitDealer, #839)
-- Time to the next turn: when it's more than 5 minutes away, the turn card shows how long that is and the time you'll get there (#820)
+- Time to the next turn: when it's more than 5 minutes away, the turn card shows how long that is and the time you'll get there (thanks to RichRatsch, #820)
 
 ### Improved
 - Subscribing on a car head unit in the Google Play version: it now says first that live traffic and better address search don't work there, and why
