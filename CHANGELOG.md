@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Subscribing on a car head unit in the Google Play version: it now says first that live traffic and better address search don't work there, and why
+
 ## 1.0.1546 — 30 Dec 2026
 
 ### New

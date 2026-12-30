@@ -10,6 +10,11 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 
 class HereTrafficTest {
+    @Test fun aTabletNotYetSeenUnpluggedIsToldApartForTheWarning() {
+        val still = HereDevice.Battery(true, 80, 4000, 250, "Li-ion", true, false)
+        assertTrue(HereDevice.unsure(HereDevice.decide(HereDevice.Signs(false, false, false, false, false, 800, still, false)).second))
+        assertFalse(HereDevice.unsure(HereDevice.decide(HereDevice.Signs(false, true, false, false, false, 800, still, false)).second))
+    }
     // ---- a square made by hand (a Mapbox Vector Tile)
     private class Out { val o = ByteArrayOutputStream()
         fun v(x0: Long): Out { var x = x0; while (x and 0x7FL.inv() != 0L) { o.write(((x and 0x7F) or 0x80).toInt()); x = x ushr 7 }; o.write(x.toInt()); return this }

@@ -40,6 +40,9 @@ internal object HereDevice {
         else -> false to (if (s.calls) "tablet-sized, not seen unplugged yet" else "can't make calls, not seen unplugged yet")
     }
 
+    /** The "no" that a tablet gets until it has been seen running on its battery. */
+    fun unsure(why: String) = why.endsWith("not seen unplugged yet")
+
     /** A head unit often fills in figures for a battery it doesn't have: no voltage, no temperature, no kind. */
     fun real(b: Battery) = b.present && b.volts in 2500..10_000 && b.tenths != 0 && b.tenths in -200..700 && b.kind.isNotBlank() && !b.kind.equals("unknown", true) && b.level in 0..100
 

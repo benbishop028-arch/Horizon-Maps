@@ -174,6 +174,7 @@ private fun PlusRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tint:
 private fun PlusPlans(plan: String, onPick: (String) -> Unit) {
     val c = LocalVw.current
     val ctx = LocalContext.current
+    val buy = rememberPlusBuy { ctx.activity() }
     @Composable fun big(text: String, primary: Boolean, onClick: () -> Unit) = Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(15.dp)).background(if (primary) c.accent else c.tile).pressClick(onClick)
         .padding(horizontal = 12.dp, vertical = 13.dp), contentAlignment = Alignment.Center) { Text(text, color = if (primary) onAccent() else c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
     if (Plus.active) {
@@ -195,7 +196,7 @@ private fun PlusPlans(plan: String, onPick: (String) -> Unit) {
             }
         }
     }
-    big(if (pick.trialDays > 0) L.t("Start {0}-day free trial", pick.trialDays) else L.t("Subscribe"), true) { ctx.activity()?.let { PlusBilling.buy(it, pick) } }
+    big(if (pick.trialDays > 0) L.t("Start {0}-day free trial", pick.trialDays) else L.t("Subscribe"), true) { buy(pick) }
     Text(if (pick.trialDays <= 0) L.t("Renews automatically. Cancel any time in Google Play, and you keep everything that's free.")
         else if (pick.plan == "yearly") L.t("Then {0} a year. Cancel any time in Google Play.", pick.price) else L.t("Then {0} a month. Cancel any time in Google Play.", pick.price),
         color = c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 9.dp))
@@ -235,13 +236,14 @@ internal fun PlusInSetup() {
 internal fun PlusSetupButtons(onClose: () -> Unit) {
     val c = LocalVw.current; val ctx = LocalContext.current
     var plan by remember { mutableStateOf("monthly") }
+    val buy = rememberPlusBuy { ctx.activity() }
     // (with a yearly plan as well: the same two to choose from as on the full page)
     if (Plus.offers.size > 1) PlusPlans(plan) { plan = it }
     else {
         val o = Plus.offers.firstOrNull()
         if (o == null) Text(Plus.problem.ifBlank { L.t("Getting prices from Google Play…") }, color = c.sub, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         else {
-            LookPrimaryButton(if (o.trialDays > 0) L.t("Start {0}-day free trial", o.trialDays) else L.t("Subscribe")) { ctx.activity()?.let { PlusBilling.buy(it, o) } }
+            LookPrimaryButton(if (o.trialDays > 0) L.t("Start {0}-day free trial", o.trialDays) else L.t("Subscribe")) { buy(o) }
             Text(if (o.trialDays > 0) L.t("Then {0} a month. Cancel any time in Google Play.", o.price) else L.t("Renews automatically. Cancel any time in Google Play, and you keep everything that's free."),
                 color = c.sub, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 7.dp))
         }
