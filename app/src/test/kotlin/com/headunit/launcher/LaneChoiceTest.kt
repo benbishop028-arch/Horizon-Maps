@@ -25,6 +25,16 @@ class LaneChoiceTest {
         assertNull(LaneChoice.turn(list, 1010.0, 1000.0, 1300.0, false))
     }
 
+    /** A two-lane road that splits, then splits again into four 180 m on: the first turn has its own two lanes (#772). */
+    @Test fun theNextJunctionsLanesAreNotTakenForThisTurn() {
+        val own = sec(800.0, 1000.0, false, true)
+        val after = sec(1030.0, 1180.0, false, false, true, true); val across = sec(900.0, 1180.0, false, false, true, true)
+        assertSame(own, LaneChoice.turn(listOf(own, after), 400.0, 1000.0, null, true))
+        assertSame(own, LaneChoice.turn(listOf(own, across), 400.0, 1000.0, null, true))
+        assertNull(LaneChoice.turn(listOf(after), 400.0, 1000.0, null, true))
+        assertSame(across, LaneChoice.turn(listOf(across), 400.0, 1000.0, null, true))     // (the only one there is)
+    }
+
     @Test fun paintedArrowsBecomeLanes() {
         val t = listOf(listOf("LEFT"), listOf("STRAIGHT"), listOf("STRAIGHT", "RIGHT"))
         assertEquals(listOf("LEFT", null, null), LaneChoice.fromPainted(t, "TURN_LEFT", 500.0)!!.lanes.map { it.follow })

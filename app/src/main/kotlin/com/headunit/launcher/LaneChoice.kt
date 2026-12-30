@@ -4,18 +4,19 @@ package com.headunit.launcher
 internal object LaneChoice {
     /**
      * The route's lane list for the turn at [turnOff] ([nextOff]: the turn after it), of those not yet passed: the one with the most lanes
-     * (the road often widens on the way in), then the nearest to the junction.
+     * (the road often widens on the way in), then the nearest to the junction. One that runs on well past the turn comes last, and one that
+     * only starts after it is never used: where the road splits again soon after, the next junction's wider list was taken for this turn (#772).
      */
     fun turn(lanes: List<LaneSec>, progress: Double, turnOff: Double, nextOff: Double?, fast: Boolean): LaneSec? = lanes
         .filter {
             // a section has to run up to this junction: one ending well before it belongs to a junction on the way (an
             // earlier slip road), and lit its exit lane as if that were the turn to take
-            progress < it.end + 5 && it.end > turnOff - (if (fast) 150 else 60) && it.end < turnOff + 200 &&
+            progress < it.end + 5 && it.end > turnOff - (if (fast) 150 else 60) && it.end < turnOff + 200 && it.off < turnOff + 20 &&
                 // nor one that belongs to the turn after this (two roundabouts close together: the second one's lanes were shown
                 // on the way into the first, Reddit)
                 (nextOff == null || nextOff - turnOff < 15.0 || it.end < nextOff - 10.0 || Math.abs(it.end - turnOff) < Math.abs(it.end - nextOff))
         }
-        .sortedWith(compareByDescending<LaneSec> { it.lanes.size }.thenBy { Math.abs(it.end - turnOff) }).firstOrNull()
+        .sortedWith(compareBy<LaneSec> { it.end > turnOff + 60 }.thenByDescending { it.lanes.size }.thenBy { Math.abs(it.end - turnOff) }).firstOrNull()
 
     /**
      * The lanes of the next junction before the turn that you drive straight on through (a motorway where the left lane leaves), within

@@ -19,6 +19,8 @@ internal object LaneGuide {
      */
     class Plan(val off: Double, val to: Double, private val at: DoubleArray, private val lat: DoubleArray, private val band: DoubleArray,
         val bandWidth: Double, val arrows: List<Double>, val lit: List<Pair<Int, Double>>, val gentle: Boolean) {
+        /** How far back along the route the lanes were followed from. */
+        val from get() = at[0]
         fun lateral(o: Double) = read(lat, o)
         fun bandMid(o: Double) = read(band, o)
         private fun read(v: DoubleArray, o: Double): Double {
@@ -34,6 +36,18 @@ internal object LaneGuide {
     private const val BACK = 260.0
     private const val ON = 150.0
     private const val STEP = 5.0
+    /** On motorways and dual carriageways the line moves over this far ahead: it stayed in the left lane until just before the exit (#835). */
+    const val FAST_BACK = 800.0
+    /** A turn this soon after the junction (metres) decides which of several lanes to take (#846). */
+    const val SOON = 1000.0
+
+    /** Which side the turn after the junction at [off] goes to, when it comes within [SOON] metres: left (-1), right (1), else 0 (a roundabout's lanes differ too much). */
+    fun nextSide(steps: List<Step>, off: Double): Int {
+        val s = steps.firstOrNull { it.off > off + 15.0 && it.maneuver.uppercase().let { m -> m != "STRAIGHT" && m != "FOLLOW" && !m.startsWith("DEPART") } } ?: return 0
+        val m = s.maneuver.uppercase()
+        if (s.off - off > SOON || m.startsWith("ARRIVE") || m.startsWith("ROUNDABOUT") || m.contains("UTURN") || m.contains("U_TURN")) return 0
+        return if (m.contains("LEFT")) -1 else if (m.contains("RIGHT")) 1 else 0
+    }
     /** Where before the junction the lane arrows stand. */
     const val ARROWS = 26.0
 
@@ -55,15 +69,16 @@ internal object LaneGuide {
     /**
      * The plan for the junction at [off], with [n] lanes listed of which [use] are the ones to be in, turning off to a [side] (see [laneOf]).
      * [at]: the route's place and direction at a distance along it, [len] its length, [prev] the junction before (or below 0). Null where
-     * no lanes are drawn on the way in.
+     * no lanes are drawn on the way in. [back]: how far before it to start; [next]: the side of a turn soon after it ([nextSide]), so that
+     * with two lanes turning right and then a left, it's the left one of the two.
      */
     fun plan(pieces: List<LaneShapes.Piece>, off: Double, n: Int, use: List<Int>, side: Int, prev: Double, len: Double, leftHand: Boolean,
-             at: (Double) -> Pair<LL, Double>): Plan? {
+             at: (Double) -> Pair<LL, Double>, back: Double = BACK, next: Int = 0): Plan? {
         if (use.isEmpty() || n < 2 || pieces.isEmpty()) return null
-        val from = maxOf(0.0, off - BACK, if (prev >= 0) prev + 10.0 else 0.0); val to = minOf(len, off + ON)
+        val from = maxOf(0.0, off - back, if (prev >= 0) prev + 10.0 else 0.0); val to = minOf(len, off + ON)
         if (off - from < 25.0) return null
         val (p0, _) = at(off)
-        val near = pieces.filter { it.near(p0.lat, p0.lon, BACK + 40.0) && it.alpha >= 1.0 }
+        val near = pieces.filter { it.near(p0.lat, p0.lon, back + 40.0) && it.alpha >= 1.0 }
         if (near.isEmpty()) return null
         fun spot(o: Double, only: LaneShapes.Piece? = null): Spot? {
             val (p, b) = at(o)
@@ -72,7 +87,14 @@ internal object LaneGuide {
         // on the way in, up to the junction itself
         val before = ArrayList<Spot>()
         var o = off - 2.0
-        while (o >= from) { spot(o)?.let { before += it }; o -= STEP }
+        while (o >= from) {
+            val s = spot(o)
+            // (further back than usual: only while the lanes are drawn without a gap, and no wider than here, as an extra lane there is
+            // an earlier exit's)
+            if (off - o > BACK) { if (s == null || s.count > n || before.isEmpty() || before.last().off - o > 40.0) break; before += s }
+            else if (s != null) before += s
+            o -= if (off - o >= BACK) STEP * 2 else STEP
+        }
         before.reverse()
         val last = before.lastOrNull() ?: return null
         if (before.count { it.off > off - 100.0 } < 4 || off - last.off > 40.0) return null
@@ -80,7 +102,7 @@ internal object LaneGuide {
         fun lane(i: Int, s: Spot) = laneOf(i, n, s.count, side, l, r)
         // (one lane is followed: of the ones to use, the one nearest the middle of the road, or of two as near the slower one)
         val ref = before.lastOrNull { it.off <= off - 35.0 } ?: last
-        val target = use.minByOrNull { i -> Math.abs(ref.mid(lane(i, ref))) + (if (leftHand) i else n - i) * 0.01 } ?: return null
+        val target = if (next < 0) use.min() else if (next > 0) use.max() else use.minByOrNull { i -> Math.abs(ref.mid(lane(i, ref))) + (if (leftHand) i else n - i) * 0.01 } ?: return null
         val ats = ArrayList<Double>(); val lat = ArrayList<Double>(); val band = ArrayList<Double>()
         for (s in before) {
             val a = use.minOf { lane(it, s) }; val b = use.maxOf { lane(it, s) }

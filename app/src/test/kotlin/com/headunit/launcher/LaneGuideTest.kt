@@ -62,4 +62,29 @@ class LaneGuideTest {
         for (i in 1 until out.size - 1) assertTrue(Math.abs((Geo.bearing(out[i], out[i + 1]) - Geo.bearing(out[i - 1], out[i]) + 540.0) % 360.0 - 180.0) < 5.0)
         assertTrue(LaneGuide.glide(emptyList()).isEmpty())
     }
+
+    @Test fun aTurnSoonAfterPicksTheLane() {
+        val (e, _) = LaneShapes.across(pieces, lat0 + 340 / ky, lon0, 0.0)!!
+        fun at(next: Int) = LaneGuide.plan(pieces, 400.0, 4, listOf(2, 3), 0, -1.0, 800.0, true, next = next, at = on)!!.lateral(340.0)
+        assertEquals((e[2] + e[3]) / 2, at(-1), 0.2); assertEquals((e[3] + e[4]) / 2, at(1), 0.2)
+        fun st(off: Double, m: String) = Step(off, m, "", "")
+        val steps = listOf(st(400.0, "TURN_RIGHT"), st(500.0, "STRAIGHT"), st(700.0, "TURN_LEFT"))
+        assertEquals(-1, LaneGuide.nextSide(steps, 400.0)); assertEquals(0, LaneGuide.nextSide(steps, 700.0))
+        assertEquals(0, LaneGuide.nextSide(listOf(st(400.0, "TURN_RIGHT"), st(1500.0, "TURN_LEFT")), 400.0))
+        assertEquals(0, LaneGuide.nextSide(listOf(st(400.0, "TURN_RIGHT"), st(600.0, "ROUNDABOUT_LEFT")), 400.0))
+    }
+
+    @Test fun onAMotorwayTheLineMovesOverEarly() {
+        fun road(first: Int) = LaneShapes.pieces(listOf(
+            LaneShapes.Way(1, "motorway", first, true, pts(0.0 to 0.0, 0.0 to 500.0)),
+            LaneShapes.Way(2, "motorway", 3, true, pts(0.0 to 500.0, 0.0 to 700.0, 0.0 to 1000.0)),
+            LaneShapes.Way(3, "motorway", 2, true, pts(0.0 to 1000.0, 0.0 to 1300.0)),
+            LaneShapes.Way(4, "motorway_link", 1, true, pts(0.0 to 1000.0, 12.0 to 1100.0, 60.0 to 1300.0))), false)
+        fun go(first: Int, back: Double) = LaneGuide.plan(road(first), 1000.0, 3, listOf(2), 1, -1.0, 1300.0, false, on, back)!!
+        val far = go(3, LaneGuide.FAST_BACK)
+        assertTrue("from ${far.from}", far.from < 220.0); assertTrue(far.lateral(300.0) > 2.0)
+        assertTrue(go(3, 260.0).from > 735.0)
+        // an earlier exit's extra lane isn't followed
+        assertTrue("from ${go(5, LaneGuide.FAST_BACK).from}", go(5, LaneGuide.FAST_BACK).from > 400.0)
+    }
 }

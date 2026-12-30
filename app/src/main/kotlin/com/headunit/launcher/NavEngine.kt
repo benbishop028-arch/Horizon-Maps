@@ -11433,7 +11433,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (plan != null) {
             // the middle of one drawn lane, all the way to the junction and on along the road taken (see [LaneGuide])
             val s1 = plan.to
-            val s0 = maxOf(0.0, cur.off - 250.0, if (prevOff >= 0.0) prevOff + 15.0 else 0.0).let { if (oldLat != null) min(it, max(0.0, curProgress - 10.0)) else it }
+            // (further back on a motorway, as far as its lanes are drawn: you need to be in the lane well before the exit, #835)
+            val s0 = maxOf(0.0, minOf(cur.off - 250.0, plan.from), if (prevOff >= 0.0) prevOff + 15.0 else 0.0).let { if (oldLat != null) min(it, max(0.0, curProgress - 10.0)) else it }
             val stripStart = cur.off - greenBack
             val ramp = if (stripStart - s0 >= 40.0) min(90.0, stripStart - s0) else max(15.0, (cur.off - s0) * 0.5)
             val fn: (Double) -> Double = { o ->
@@ -11508,7 +11509,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val m = cur.maneuver.uppercase()
         val side = if (m.contains("LEFT")) -1 else if (m.contains("RIGHT")) 1 else 0
         val prev = r.steps.lastOrNull { it.off < cur.off - 1.0 && !it.maneuver.uppercase().startsWith("DEPART") }?.off ?: -1.0
-        val p = try { LaneGuide.plan(pieces, cur.off, sec.lanes.size, use, side, prev, r.len, mirrored) { pointAt(r, it) } } catch (e: Exception) { null }
+        val p = try { LaneGuide.plan(pieces, cur.off, sec.lanes.size, use, side, prev, r.len, mirrored,
+            { pointAt(r, it) }, if (laneFast) LaneGuide.FAST_BACK else 260.0, LaneGuide.nextSide(r.steps, cur.off)) } catch (e: Exception) { null }
         laneDiag = if (p == null) "Lane data: no lanes drawn here (laid out from the road's line)" else "Lane data: on the lanes drawn (${sec.lanes.size} listed" + (if (p.arrows.isEmpty()) ", another number drawn)" else ")")
         if (laneDiagFor != cur.off && (p != null || pieces.isNotEmpty()) && prefs.b(PreferenceKeys.DEMO, false) && prefs.b(PreferenceKeys.HD_LANE_DIAGNOSTICS, false)) { laneDiagFor = cur.off; toast(laneDiag, 5000) }
         if (p != null) lanePlanFor = cur.off

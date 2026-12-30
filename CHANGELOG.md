@@ -30,6 +30,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Long trips: routes planned on your device now come with other ways to choose from on trips over 150 km (93 miles) too
 - Trip card: "No live traffic" is gone. It now says "No signal" instead, and only when there's no internet connection
 - Search with a house number and a UK postcode, such as "12 SO17 1BJ": it finds the house where the maps have it, or the middle of the postcode
+- Lanes: on fast roads the route line moves into your lane earlier, and where several lanes are right for your turn it picks the one that suits the turn after it (thanks to mronion212, #846)
 
 ### Fixed
 - Arriving: "Your destination is on the left" or "on the right" is said for house addresses too, instead of only "You have arrived" (thanks to banditelvis721)
@@ -40,6 +41,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Roundabout pictures: the arrow points where your exit really is, and only roads that are there are drawn, on online routes too (thanks to desko1973, #803)
 - Searching for a road near you: roads a few kilometres away are found without adding the town, instead of only ones of the same name far away
 - Postcodes in search: a UK road no longer shows the postcode of the road next to it. Houses still show their own
+- Lanes: with two junctions close together, the lanes shown for your turn are no longer taken from the next junction (thanks to mronion212, #846)
 
 ## 1.0.1517 — 29 Dec 2026
 
