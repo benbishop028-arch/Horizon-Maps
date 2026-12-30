@@ -179,6 +179,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var cameraRed by mutableStateOf(false)
     var incidentAhead by mutableStateOf<IncidentAhead?>(null)
     private var incAt = 0L
+    private var incHereStamp = -1
     private var incMatches: List<OnRoute> = emptyList()
     /** The same as they're warned about, pieces of one jam put together. */
     private var holdUps: List<HoldUp> = emptyList()
@@ -8032,8 +8033,29 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var nearIncAt = 0L
     private var nearIncPos: LL? = null
 
+    /** The same from HERE's traffic, which is on the device already: looked through again when there is new traffic or you've gone 2 km. */
+    @Volatile private var hereIncidents: List<Incident> = emptyList()
+    private var hereIncStamp = -1
+    private var hereIncPos: LL? = null
+    private fun hereAround(pos: LL) {
+        if (!HereTraffic.on(prefs) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
+            hereIncStamp = -1; if (hereIncidents.isNotEmpty()) { hereIncidents = emptyList(); pushHazards(hzProgress) }
+            return
+        }
+        val stamp = HereTraffic.stamp.intValue
+        if (stamp == hereIncStamp && hereIncPos?.let { Geo.dist(it, pos) < 2000.0 } == true) return
+        hereIncStamp = stamp; hereIncPos = pos
+        val dLat = 0.1; val dLon = 0.1 / kotlin.math.cos(Math.toRadians(pos.lat)).coerceAtLeast(0.2)
+        scope.launch {
+            hereIncidents = withContext(Dispatchers.Default) { HereTraffic.events(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat)
+                .filter { hazardKind(it) >= 0 }.distinctBy { HereTraffic.whole(it.id) }.sortedBy { Geo.dist(it.pts.first(), pos) }.take(80) }
+            pushHazards(hzProgress)
+        }
+    }
+
     /** Looks them up for about 7 km round you, every 5 minutes, or sooner once you've gone 4 km. */
     private fun areaIncidents(pos: LL) {
+        try { hereAround(pos) } catch (e: Exception) { }
         val dgt = dgtOn(pos); val hz = eventsOn(pos); val tom = hasKey && !hz
         if ((!tom && !dgt && !hz) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
             if (nearIncidents.isNotEmpty()) { nearIncidents = emptyList(); pushHazards(hzProgress) }
@@ -8072,11 +8094,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             for ((inc, off, _) in incMatches) {
                 if (off <= progress - 20) continue
                 val k = hazardKind(inc)
-                if (k >= 0) { list += inc.pts.first() to k; shown += inc.id }
+                // (one icon for something in several pieces)
+                if (k >= 0 && shown.add(HereTraffic.whole(inc.id))) list += inc.pts.first() to k
             }
             // roadworks and closures round about, on the route or not (as Google Maps and Waze show them)
-            for (inc in nearIncidents) {
-                if (inc.id in shown || inc.pts.isEmpty()) continue
+            for (inc in nearIncidents + withoutDuplicates(hereIncidents, nearIncidents)) {
+                if (HereTraffic.whole(inc.id) in shown || inc.pts.isEmpty()) continue
                 val k = hazardKind(inc)
                 if (k >= 0) list += inc.pts.first() to k
             }
@@ -8111,8 +8134,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // TomTom's incident data when there's a key; otherwise any that came with the route
         val fromRoute = !hasKey && r.incidents.isNotEmpty()
         val here = r.pts.getOrNull(r.cum.indexOfFirst { it >= progress }.coerceAtLeast(0)) ?: r.pts.firstOrNull()
-        val dgt = here != null && dgtOn(here); val hz = here != null && eventsOn(here)
-        if ((!hasKey && !fromRoute && !dgt && !hz) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
+        val dgt = here != null && dgtOn(here); val hz = here != null && eventsOn(here); val live = HereTraffic.on(prefs)
+        // (HERE's come with its traffic, a moment after the route starts: looked at as soon as they are there)
+        if (live && incHereStamp != HereTraffic.stamp.intValue) { incHereStamp = HereTraffic.stamp.intValue; incAt = 0L }
+        // (HERE's switched off: what it had goes too)
+        if (!live && incMatches.any { it.inc.id.startsWith(HereTraffic.ID) }) { incMatches = incMatches.filter { !it.inc.id.startsWith(HereTraffic.ID) }; holdUps = HoldUps.joined(incMatches); incHereStamp = -1 }
+        if ((!hasKey && !fromRoute && !dgt && !hz && !live) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
         val now = System.currentTimeMillis()
         if (now - incAt > 180_000) {
             incAt = now
@@ -8134,7 +8161,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                                 hasKey -> try { TomTomRest.incidents(apiKey, minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { if (dg.isEmpty()) throw e else emptyList() }
                                 else -> emptyList()
                             }
-                            val list = base + withoutDuplicates(dg, base)
+                            val known = base + withoutDuplicates(dg, base)
+                            val list = if (live) known + withoutDuplicates(HereTraffic.events(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01), known) else known
                             val out = ArrayList<OnRoute>()
                             for (inc in list) {
                                 if (inc.id.startsWith(RoadEvents.ID)) {

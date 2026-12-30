@@ -142,6 +142,26 @@ class HereTrafficTest {
         assertEquals(5 * m, HereTraffic.every(false, false, 8.0, 50.0)); assertEquals(5 * m, HereTraffic.every(false, false, 0.0, 900.0))
         assertEquals(10 * m, HereTraffic.every(true, false, 0.0, 0.0)); assertEquals(10 * m, HereTraffic.every(true, true, 20.0, 900.0))
     }
+    @Test fun `roadworks and closures come with the traffic`() {
+        fun road(vararg tags: Long) = Out().sub(2, Out().also { o -> tags.forEach { o.v(it) } }.bytes).num(3, 2).sub(4, line(0, 0, 4096, 4096)).bytes
+        val l = Out().sub(1, "traffic_incidents".toByteArray()).num(15, 2)
+        for (t in listOf(longArrayOf(0, 0, 1, 1), longArrayOf(0, 2, 1, 3, 2, 4), longArrayOf(0, 5, 1, 1))) l.sub(2, road(*t))
+        for (k in listOf("id", "kind", "road_closed", "start_time")) l.sub(3, k.toByteArray())
+        for (v in listOf("a", "construction", "b", "other")) l.sub(4, Out().sub(1, v.toByteArray()).bytes)
+        l.sub(4, Out().num(7, 1).bytes).sub(4, Out().sub(1, "c".toByteArray()).bytes).num(5, 4096)
+        val ev = ArrayList<HereTraffic.Event>()
+        assertTrue(HereTraffic.decode(Out().sub(3, l.bytes).bytes, 1, 1, 0, ev).isEmpty())
+        assertEquals(listOf("a roadWorks", "b roadClosed", "c roadWorks"), ev.map { it.id + " " + it.cat }); assertEquals(85.0511, ev[0].pts[0].lat, 0.001); assertEquals(180.0, ev[0].pts[1].lon, 1e-9)
+        assertNull(HereTraffic.happening("congestion", false)); assertNull(HereTraffic.happening("planned_event", false)); assertEquals("roadClosed", HereTraffic.happening("planned_event", true))
+    }
+    @Test fun `only what is on now, and each thing from its smallest square`() {
+        fun e(id: String, lat: Double, from: Long = 0, to: Long = 0) = HereTraffic.Event(id, "roadWorks", listOf(LL(lat, -1.0), LL(lat + 0.001, -1.0)), from, to)
+        HereTraffic.hold(emptyMap(), mapOf(HereTraffic.key(10, 1, 1) to listOf(e("a", 51.0), e("d", 51.02)), HereTraffic.key(13, 1, 1) to listOf(e("a", 51.0), e("b", 51.0, from = 2000), e("c", 51.0, to = 500), e("far", 53.0)),
+            HereTraffic.key(13, 1, 2) to listOf(e("a", 51.001))))
+        val got = HereTraffic.events(-1.1, 50.9, -0.9, 51.1, now = 1000)
+        assertEquals(listOf("here-a", "here-a", "here-d"), got.map { HereTraffic.whole(it.id) }); assertEquals(3, got.map { it.id }.toSet().size); assertEquals("rte~1", HereTraffic.whole("rte~1"))
+        HereTraffic.hold(emptyMap())
+    }
     @Test fun `a refusal is left alone for a good while`() {
         for (c in listOf(400, 403, 424, 429, 500, 503)) assertTrue("$c", HereTraffic.pause(c, null) >= 5 * 60_000L)
         assertEquals(3 * 3600_000L, HereTraffic.pause(429, "2000000")); assertEquals(5 * 60_000L, HereTraffic.pause(429, "1"))

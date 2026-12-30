@@ -155,7 +155,7 @@ test("a square goes to HERE once, with nothing about the phone, and comes back u
     await tile(env); await tile(env, "11/1016/685", session("b".repeat(22)));
   }, square);
   assert.equal(asked.length, 3, "never shared"); assert.equal(cacheUsed, 0);
-  assert.equal(asked[0].u, "https://traffic.vector.hereapi.com/v2/traffictiles/flow/mc/11/1016/685/omv?apiKey=" + KEY);
+  assert.equal(asked[0].u, "https://traffic.vector.hereapi.com/v2/traffictiles/traffic/mc/11/1016/685/omv?apiKey=" + KEY);
   assert.deepEqual(Object.keys(asked[0].o), ["signal"]);
   assert.equal(env.DB.raw.prepare("SELECT n FROM here_month WHERE kind = 'tile'").get().n, 3);
 });

@@ -63,11 +63,14 @@ internal object HereTraffic {
     private const val EVERY_PARKED = 15 * 60_000L
     private const val OLD = 17 * 60_000L
     private const val MOST_LINES = 6000
+    private const val MOST_EVENTS = 500   // in one square
     private const val MOST_BYTES = 3 * 1024 * 1024
 
     /** One road one way: [pts] is lat, lon, lat, lon... [level] is how it moves (1 freely, 0 not at all). [both]: the other way is there too, so it is drawn at the side. [kmh]: the speed on it, -1 when HERE gives only how it moves. */
     class Line(val pts: DoubleArray, val level: Double, val closed: Boolean, val left: Boolean, val both: Boolean, val minZoom: Double, val kmh: Double = -1.0, /** From one of the large squares, so drawn only roughly. */ val coarse: Boolean = false)
-    class Square(val lines: List<Line>, val at: Long)
+    /** Roadworks, a closure, an accident...: [pts] is where it is, going the way it applies to. [from], [to]: when it is on, in seconds (0: not said). */
+    class Event(val id: String, val cat: String, val pts: List<LL>, val from: Long, val to: Long)
+    class Square(val lines: List<Line>, val at: Long, val events: List<Event> = emptyList())
 
     private val held = LinkedHashMap<Long, Square>()
     private var askedAt = 0L
@@ -153,7 +156,7 @@ internal object HereTraffic {
                 val all = kotlinx.coroutines.coroutineScope { some.map { k -> async(kotlinx.coroutines.Dispatchers.IO) {
                     k to try { fetch(k, pass) } catch (e: IOException) { Reply(null, "no answer", 2 * 60_000L) } catch (e: Throwable) { Reply(null, e.javaClass.simpleName, EVERY) } } }.map { it.await() } }
                 asked += all.size
-                for ((k, r) in all) if (r.lines != null) { held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime()); got++ }
+                for ((k, r) in all) if (r.lines != null) { held.remove(k); held[k] = Square(r.lines, SystemClock.elapsedRealtime(), r.events); got++ }
                 val r = all.firstOrNull { it.second.lines == null }?.second ?: continue
                 problem = r.problem; waitUntil = SystemClock.elapsedRealtime() + r.wait; askedAt = 0L; if (r.problem == "HTTP 401") KeyServer.renew(); break
             }
@@ -196,7 +199,7 @@ internal object HereTraffic {
         end(n - 1)
     }
 
-    private class Reply(val lines: List<Line>?, val problem: String = "", val wait: Long = 0L)
+    private class Reply(val lines: List<Line>?, val problem: String = "", val wait: Long = 0L, val events: List<Event> = emptyList())
 
     private fun fetch(k: Long, pass: String): Reply {
         Net.check()
@@ -205,7 +208,7 @@ internal object HereTraffic {
             c.connectTimeout = 8000; c.readTimeout = 15000; c.useCaches = false
             c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("X-Plus-Session", pass)
             return when (val code = c.responseCode) {
-                200 -> Reply(decode(c.inputStream.use { read(it) }, zoomOf(k), xOf(k), yOf(k)))
+                200 -> { val ev = ArrayList<Event>(); Reply(decode(c.inputStream.use { read(it) }, zoomOf(k), xOf(k), yOf(k), ev), events = ev) }
                 204 -> Reply(emptyList())
                 else -> Reply(null, "HTTP $code", pause(code, c.getHeaderField("retry-after")))
             }
@@ -237,17 +240,19 @@ internal object HereTraffic {
         fun skip() { when (tag and 7) { 0 -> varint(); 1 -> fixed(8); 2 -> sub(); 5 -> fixed(4); else -> throw IllegalStateException("not a tile") } }
     }
 
-    fun decode(bytes: ByteArray, z: Int, x: Int, y: Int): List<Line> {
+    /** The traffic lines in a square. What is happening on its roads goes in [events]. */
+    fun decode(bytes: ByteArray, z: Int, x: Int, y: Int, events: MutableList<Event>? = null): List<Line> {
         val p = Pb(bytes, 0, bytes.size); val out = ArrayList<Line>()
-        while (p.next()) if (p.tag == 26) layer(p.sub(), z, x, y, out) else p.skip()
+        while (p.next()) if (p.tag == 26) layer(p.sub(), z, x, y, out, events) else p.skip()
         return out
     }
 
-    private fun layer(p: Pb, z: Int, x: Int, y: Int, out: MutableList<Line>) {
+    private fun layer(p: Pb, z: Int, x: Int, y: Int, out: MutableList<Line>, events: MutableList<Event>?) {
         var name = ""; val keys = ArrayList<String>(); val values = ArrayList<Any>(); val features = ArrayList<Pb>(); var extent = 4096.0
         while (p.next()) when (p.tag) {
             10 -> name = p.text(); 18 -> features += p.sub(); 26 -> keys += p.text(); 34 -> values += value(p.sub()); 40 -> extent = p.varint().toDouble().coerceAtLeast(1.0); else -> p.skip()
         }
+        if (name == "traffic_incidents" && events != null) { happenings(features, keys, values, z, x, y, extent, events); return }
         if (name != "traffic_flow") return
         class Raw(val pts: IntArray, val level: Double, val closed: Boolean, val left: Boolean, val minZoom: Double, val kmh: Double)
         val raw = ArrayList<Raw>()
@@ -276,6 +281,51 @@ internal object HereTraffic {
             out += Line(pts, r.level, r.closed, r.left, back * 2 >= r.pts.size / 2 - 1, r.minZoom, r.kmh, z < NEAR)
         }
     }
+    private fun happenings(features: List<Pb>, keys: List<String>, values: List<Any>, z: Int, x: Int, y: Int, extent: Double, out: MutableList<Event>) {
+        val size = (1 shl z).toDouble()
+        for (f in features) {
+            if (out.size >= MOST_EVENTS) return
+            var tags: Pb? = null; var shape: Pb? = null; var type = 0
+            while (f.next()) when (f.tag) { 18 -> tags = f.sub(); 24 -> type = f.varint().toInt(); 34 -> shape = f.sub(); else -> f.skip() }
+            if (type != 2 || shape == null || tags == null) continue
+            var id = ""; var kind = ""; var shut = false; var from = 0L; var to = 0L
+            while (tags.i < tags.end) {
+                val k = keys.getOrNull(tags.varint().toInt()); val v = values.getOrNull(tags.varint().toInt())
+                fun whole() = (v as? Number)?.toLong() ?: v?.toString()?.toLongOrNull() ?: 0L
+                when (k) { "id" -> id = v?.toString() ?: ""; "kind" -> kind = v as? String ?: ""; "road_closed" -> shut = v == true || v == "true"; "start_time" -> from = whole(); "stop_time" -> to = whole() }
+            }
+            val cat = happening(kind, shut) ?: continue
+            for (l in shape(shape)) {
+                val pts = ArrayList<LL>(l.size / 2)
+                for (i in l.indices step 2) pts += LL(Math.toDegrees(atan(sinh(PI * (1 - 2 * (y + l[i + 1] / extent) / size)))), (x + l[i] / extent) / size * 360 - 180)
+                out += Event(id.ifEmpty { "$z.$x.$y.${out.size}" }, cat, pts, from, to)
+            }
+        }
+    }
+    /** HERE's word for what is happening as the app's own. Null: nothing to show (a queue is in the traffic lines already). */
+    fun happening(kind: String, shut: Boolean): String? = if (shut || kind == "road_closure") "roadClosed" else when (kind) {
+        "construction" -> "roadWorks"; "lane_restriction" -> "laneClosed"; "accident" -> "accident"; "disabled_vehicle" -> "breakdown"; "road_hazard", "weather" -> "danger"; else -> null
+    }
+
+    const val ID = "here-"
+    /** One thing on the map can be in several pieces: what they have in common. */
+    fun whole(id: String) = if (id.startsWith(ID)) id.substringBefore('~') else id
+
+    /**
+     * What is happening now on the roads in the box, from the squares held (asking for nothing). [now]: seconds. A smaller square's piece comes before
+     * a larger one's of the same thing, which is left out.
+     */
+    fun events(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double, now: Long = System.currentTimeMillis() / 1000): List<Incident> {
+        val out = ArrayList<Incident>(); val at = HashMap<String, Int>()
+        for ((k, s) in shot.squares.sortedByDescending { zoomOf(it.first) }) for (e in s.events) {
+            if (e.from > now || e.to in 1 until now) continue
+            if (e.pts.none { it.lon in minLon..maxLon && it.lat in minLat..maxLat }) continue
+            val z = at.getOrPut(e.id) { zoomOf(k) }; if (z != zoomOf(k)) continue
+            out += Incident("$ID${e.id}~${out.size}", e.cat, "", 0, e.pts)
+        }
+        return out
+    }
+
     private fun step(p: IntArray, a: Int, b: Int): Long = ((p[a].toLong() and 0xFFFF) shl 48) or ((p[a + 1].toLong() and 0xFFFF) shl 32) or ((p[b].toLong() and 0xFFFF) shl 16) or (p[b + 1].toLong() and 0xFFFF)
 
     /** HERE's word for the traffic as a figure on the same scale as TomTom's, so the map's own colours and settings work the same. Null: not known. */
@@ -397,7 +447,7 @@ internal object HereTraffic {
         if (p != null && from - p.end < 0.5 && (secs == 0.0 || to - p.off < 300.0)) l[l.size - 1] = DelaySeg(p.off, to, p.secs + secs) else l += DelaySeg(from, to, secs)
     }
     /** For the tests: these squares as if they had just been asked for. */
-    internal fun hold(l: Map<Long, List<Line>>) { shot = Shot(l.map { it.key to Square(it.value, 0L) }) }
+    internal fun hold(l: Map<Long, List<Line>>, events: Map<Long, List<Event>> = emptyMap()) { shot = Shot((l.keys + events.keys).map { it to Square(l[it].orEmpty(), 0L, events[it].orEmpty()) }) }
     @Volatile private var onRoute = ""
     /** What went wrong matching the traffic to a route, for the problem report. */
     fun failed(e: Throwable) { onRoute = ", on the route: ${e.javaClass.simpleName}" }
@@ -420,5 +470,5 @@ internal object HereTraffic {
     }
     /** For the problem report: only counts, nothing of what HERE sent, and no places. */
     fun report() = "HERE traffic: ${if (HereDevice.allowed) "allowed" else "not on this device"} (${HereDevice.why}) · $asked squares asked for since the app started, ${held.size} held" +
-        shot.squares.let { q -> if (q.isEmpty()) "" else " · with a speed: near " + speeds(q.filter { zoomOf(it.first) == NEAR }.flatMap { it.second.lines }) + ", further " + speeds(q.filter { zoomOf(it.first) != NEAR }.flatMap { it.second.lines }) + onRoute } + if (problem.isNotEmpty()) " · $problem" else ""
+        shot.squares.let { q -> if (q.isEmpty()) "" else " · with a speed: near " + speeds(q.filter { zoomOf(it.first) == NEAR }.flatMap { it.second.lines }) + ", further " + speeds(q.filter { zoomOf(it.first) != NEAR }.flatMap { it.second.lines }) + onRoute + ", happening: " + q.flatMap { it.second.events }.distinctBy { it.id }.groupingBy { it.cat }.eachCount().entries.joinToString { "${it.key} ${it.value}" }.ifEmpty { "nothing" } } + if (problem.isNotEmpty()) " · $problem" else ""
 }

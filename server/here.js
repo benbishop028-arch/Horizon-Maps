@@ -1,7 +1,7 @@
 // HERE live traffic and house numbers for Horizon Maps Plus (Google Play, phones and Android Auto only). Off until it is switched on; see README.md.
 //
 // GET  /here/tile/<z>/<x>/<y>   (header X-Plus-Session)   one square of the map with its traffic lines, as a vector tile
-//                               (layer traffic_flow: kind, congestion, speed in km/h). Switched on with HERE_TRAFFIC.
+//                               (layer traffic_flow: kind, congestion, speed in km/h; layer traffic_incidents: roadworks, closures...). Switched on with HERE_TRAFFIC.
 // POST /here/flow               the roads round the car or along a route as a list, with their normal speeds too. Dearer, and not used by the
 //                               app: kept for arrival times later, with a switch of its own, HERE_ROUTES. Positions in 100 000ths of a degree:
 //   { "circle": [lat, lon], "r": metres }   or   { "line": [lat, lon, lat, lon, ...], "r": metres }
@@ -16,7 +16,7 @@
 // - the key never leaves this server, and nothing HERE says when it refuses is passed on or logged
 // Kept in D1: how many requests this month in all, and today's count for each subscriber under a code that changes every day.
 
-const TILE = "https://traffic.vector.hereapi.com/v2/traffictiles/flow/mc";
+const TILE = "https://traffic.vector.hereapi.com/v2/traffictiles/traffic/mc";   // (the flow of traffic, and roadworks, closures and accidents: one request for both)
 export const ZOOM = [7, 13];              // the squares that may be asked for: many main roads are only in the ones from 13 on
 const FLOW = "https://data.traffic.hereapi.com/v7/flow";
 const FIND = "https://geocode.search.hereapi.com/v1/geocode";
