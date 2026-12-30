@@ -7,7 +7,7 @@ internal object I18nCamPopupStay {
         "Keeps the camera banner on screen until you pass it, instead of hiding it after a few seconds",
     )
     private val t = mapOf(
-        "nl" to listOf("Pop-up houden tot voorbij", "Houdt de flitserbanner op het scherm tot je er voorbij bent, in plaats van hem na enkele seconden te verbergen"),
+        "nl" to listOf("Flitsmelding zichtbaar houden", "Houdt de flitserbanner op het scherm tot je er voorbij bent, in plaats van hem na enkele seconden te verbergen"),
         "de" to listOf("Einblendung bis vorbei behalten", "Lässt das Blitzer-Banner auf dem Bildschirm, bis du daran vorbei bist, statt es nach einigen Sekunden auszublenden"),
         "fr" to listOf("Garder la bannière jusqu'au passage", "Garde la bannière radar à l'écran jusqu'à ce que vous l'ayez dépassé, au lieu de la masquer après quelques secondes"),
         "es" to listOf("Mantener el aviso hasta pasarla", "Mantiene el aviso del radar en pantalla hasta que lo pases, en lugar de ocultarlo tras unos segundos"),

@@ -44,6 +44,8 @@ class I18nDutchAlertsTest {
         assertEquals("3D-knipperbollen bij zebrapaden", nl["3D Belisha beacons"])
         assertEquals("Super (E5)", nl["Super"])
         assertEquals("Wegwerkzaamheden", nl["Roadworks"])
+        assertEquals("Flitsmelding zichtbaar houden", nl["Keep pop-up until past"])
+        assertEquals("Houdt de flitserbanner op het scherm tot je er voorbij bent, in plaats van hem na enkele seconden te verbergen", nl["Keeps the camera banner on screen until you pass it, instead of hiding it after a few seconds"])
         assertEquals("Met één tik melden. Andere bestuurders kunnen je melding bevestigen.", nl["One tap sends it. Others can confirm it."])
     }
     @Test fun laneCountsAndTrafficDelayUseNaturalDutch() {
