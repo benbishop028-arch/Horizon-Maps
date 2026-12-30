@@ -1094,8 +1094,8 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
 private fun SoundSection(prefs: Prefs, engine: NavEngine) {
     val ctx = LocalContext.current
     SGroup(L.t("Directions")) {
-        SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString(),
-            L.t("Alerts only skips turn-by-turn but still speaks cameras, limits and hazards")) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
+        SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "3" to L.t("Chimes for turns"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString(),
+            if (engine.soundMode == 3) L.t("A short chime before each turn. Warnings are still spoken") else L.t("Alerts only skips turn-by-turn but still speaks cameras, limits and hazards")) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
         if (!engine.isCar) SToggle(prefs, L.t("Walking and cycling directions"), PreferenceKeys.WALK_VOICE, true, L.t("The voice says each turn as you come to it on a walk or a ride"))
         SToggle(prefs, L.t("Say road names"), PreferenceKeys.VOICE_ROADS, true, L.t("Off gives just the direction: \"In 200 metres, turn left\", without the road or the places on the signs"))
         SToggle(prefs, L.t("Landmarks in directions"), PreferenceKeys.LANDMARK_DIRS, true, L.t("\"At the traffic lights, turn right\" in place of the distance when the turn is at the lights or a stop sign, on the turn card and in the voice"))

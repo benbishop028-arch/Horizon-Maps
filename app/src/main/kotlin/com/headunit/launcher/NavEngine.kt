@@ -464,12 +464,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return yd || u == "mi"
     }
     /** 0 = all sound, 1 = alerts only, 2 = off. Falls back to the old on/off voice setting. */
-    val soundMode: Int get() = prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 2)
+    val soundMode: Int get() = prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 3)
     val voiceOn: Boolean get() = soundMode != 2
     fun cycleSound() {
-        val n = (soundMode + 1) % 3
+        // (all, chimes for turns, alerts only, off; 3 is chimes, added after the others, #839)
+        val n = when (soundMode) { 0 -> 3; 3 -> 1; 1 -> 2; else -> 0 }
         prefs.put(PreferenceKeys.SOUND_MODE, n)
-        toast(listOf(L.t("Sound: all"), L.t("Sound: alerts only"), L.t("Sound: off"))[n], 1800)
+        toast(listOf(L.t("Sound: all"), L.t("Sound: alerts only"), L.t("Sound: off"), L.t("Chimes for turns"))[n], 1800)
     }
 
     /** Miles in the UK and US (and the few others that use them), kilometres everywhere else; before the country is known, miles. */
@@ -2615,11 +2616,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val near = if (w.bike) 60.0 else 25.0
             val to = (next?.off ?: w.len) - prog
             if (next != null && next.turn in WALK_TURNS && to <= near && walkSaid.add(Math.round(next.off).toInt()))
-                speak(L.t("In {0}, {1}", Geo.spoken(to, imperial), walkPhrase(next.turn)))
+                turnSay(L.t("In {0}, {1}", Geo.spoken(to, imperial), walkPhrase(next.turn)))
             // on a bike, a first word about 200 m ahead too: 60 m is only a few seconds at cycling speed (not when the turn is
             // already close, as just after the turn before it; kept apart from the near ones by a big number)
             else if (w.bike && next != null && next.turn in WALK_TURNS && to <= 200.0 && to > near + 50.0 && walkSaid.add(10_000_000 + Math.round(next.off).toInt()))
-                speak(L.t("In {0}, {1}", Geo.spoken(to, imperial), walkPhrase(next.turn)))
+                turnSay(L.t("In {0}, {1}", Geo.spoken(to, imperial), walkPhrase(next.turn)))
             else if ((next == null || next.turn == "arrive") && left <= near + 15.0 && walkSaid.add(-1))
                 speak(L.t("In {0}, you will arrive", Geo.spoken(left, imperial)))
         }
@@ -9363,12 +9364,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (!familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
                 speak(L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)))
             if (d <= fFrom && d > 200 && said.add("${sk}f"))
-                speak(if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane)
+                turnSay(if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane)
             // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
             // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
             val finalPhrase = if (said.contains("${sk}f") || said.contains("${sk}e")) smartPhrase(cur, null, word, "", brief = true) else phrase
+            // (one chime for a turn: not again here if it chimed on the way in)
             if (d <= 120 && said.add("${sk}n"))
-                speak(if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() })
+                turnSay(chimeNow = "${sk}f" !in said, text = if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() })
         }
         // a route that stops short of the destination (the downloaded map ran out): at its end, plan on from here instead
         if (shortRoute && rem < 200) {
@@ -11030,11 +11032,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { mp.release() } catch (e: Exception) { }
     }
 
+    /** A direction for a turn: said, or with "Chimes for turns" just a short chime ([chimeNow] false: no chime for this one). */
+    private fun turnSay(text: String, chimeNow: Boolean = true) {
+        if (soundMode != 3) speak(text) else if (chimeNow) chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+    }
+
     fun speak(text: String, alert: Boolean = false) {
         if (quiet() || carHiddenQuiet()) return
         if (alert && walk != null && !isCar) return
         val m = soundMode
-        if (m == 2 || (m == 1 && !alert) || !ttsReady) return
+        if (m == 2 || (m != 0 && !alert) || !ttsReady) return
         // the same words twice within 6 s are one prompt said once (a prompt asked for again and again used to loop)
         val nowMs = System.currentTimeMillis()
         if (text == lastSpoken && nowMs - lastSpokenAt < 6000) return

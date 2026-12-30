@@ -995,7 +995,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         }.build())
         val e = holder.engine
         if (sound && e?.prefs?.b(PreferenceKeys.CAR_SOUND_BTN, true) != false) strip.addAction(Action.Builder()
-            .setIcon(icon(when (e?.soundMode ?: 0) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }))
+            .setIcon(icon(when (e?.soundMode ?: 0) { 0, 3 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }))
             .setOnClickListener { holder.engine?.cycleSound(); try { screenManager.top.invalidate() } catch (x: Exception) { } }.build())
         strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_report_yellow)).setOnClickListener {
             if (besidePanel) screenManager.popToRoot()
@@ -1038,7 +1038,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             return NavigationTemplate.Builder().setActionStrip(strip.build()).build()
         }
         // voice guidance: all / alerts only / off (the same as the app's sound button)
-        val soundIcon = when (e?.soundMode ?: 0) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }
+        val soundIcon = when (e?.soundMode ?: 0) { 0, 3 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }
         val sound = Action.Builder().setIcon(icon(soundIcon)).setOnClickListener { e?.cycleSound(); invalidate() }.build()
         // (2D / 3D used to be a button here too: it's in the settings, under Map, and doesn't need to be on the screen all the time)
         val demoOn = e != null && (e.prefs.b(PreferenceKeys.DEMO, false) || e.simMode != 0)
@@ -1949,9 +1949,9 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
         val sm = e?.soundMode ?: prefs.i(PreferenceKeys.SOUND_MODE, 0)
         val voiceAt = rows.size
         rows += Row.Builder().setTitle(L.t("Voice guidance"))
-            .addText(L.t(listOf("All directions and alerts", "Alerts only (cameras, limits, hazards)", "Off")[sm.coerceIn(0, 2)]))
-            .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, when (sm) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off })).build())
-            .setOnClickListener { if (e != null) e.cycleSound() else prefs.put(PreferenceKeys.SOUND_MODE, (sm + 1) % 3); invalidate() }.build()
+            .addText(L.t(listOf("All directions and alerts", "Alerts only (cameras, limits, hazards)", "Off", "Chimes for turns")[sm.coerceIn(0, 3)]))
+            .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, when (sm) { 0, 3 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off })).build())
+            .setOnClickListener { if (e != null) e.cycleSound() else prefs.put(PreferenceKeys.SOUND_MODE, listOf(3, 2, 0, 1)[sm.coerceIn(0, 3)]); invalidate() }.build()
         // north up or turning with you (GitHub #39)
         val nu = e?.northUp ?: prefs.b(PreferenceKeys.NORTH_UP_CAR, false)
         rows += Row.Builder().setTitle(L.t("Map direction"))

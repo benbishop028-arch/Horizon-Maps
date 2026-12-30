@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.material.icons.rounded.MusicNote
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import com.headunit.launcher.L
@@ -1590,7 +1591,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                 SheetHeading(L.t("View"))
                 Segments(listOf("2D", "3D"), if (engine.tilt3d) 1 else 0) { i -> if ((i == 1) != engine.tilt3d) engine.toggleTilt() }
                 SheetHeading(L.t("Sound"))
-                Segments(listOf(L.t("Voice"), L.t("Alerts only"), L.t("Mute")), engine.soundMode) { i -> p.put(PreferenceKeys.SOUND_MODE, i) }
+                Segments(listOf(L.t("Voice"), L.t("Chimes for turns"), L.t("Alerts only"), L.t("Mute")), listOf(0, 2, 3, 1)[engine.soundMode]) { i -> p.put(PreferenceKeys.SOUND_MODE, listOf(0, 3, 1, 2)[i]) }
                 SheetHeading(L.t("Map"))
                 // the map's look: two picture cards, then day and night
                 val sat = p.b(PreferenceKeys.SATELLITE, false)
@@ -1700,7 +1701,7 @@ private fun Segments(labels: List<String>, selected: Int, onPick: (Int) -> Unit)
     }
 }
 
-internal fun soundIcon(mode: Int): ImageVector = when (mode) { 0 -> Icons.Rounded.VolumeUp; 1 -> Icons.Rounded.NotificationsActive; else -> Icons.Rounded.VolumeOff }
+internal fun soundIcon(mode: Int): ImageVector = when (mode) { 0 -> Icons.Rounded.VolumeUp; 1 -> Icons.Rounded.NotificationsActive; 3 -> Icons.Rounded.MusicNote; else -> Icons.Rounded.VolumeOff }
 
 /** Standard or Satellite, as a little picture with its name under it; outlined when it's the one in use. */
 @Composable
@@ -2657,7 +2658,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
             LookAction(Icons.Rounded.LocalGasStation, L.t("Fuel"), tileH, tint = Warn) { touched++; engine.nearbySort = "detour"; engine.loadNearby("fuel", false); setOpen(false) }
             LookAction(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("Add stop") else L.t("Stops"), tileH) { engine.stopsEditor = true; setOpen(false) }
             val sm = engine.soundMode
-            LookAction(soundIcon(sm), listOf(L.t("Sound on"), L.t("Alerts only"), L.t("Muted"))[sm], tileH, tint = if (sm == 2) Bad else c.accent) { touched++; engine.cycleSound() }
+            LookAction(soundIcon(sm), listOf(L.t("Sound on"), L.t("Alerts only"), L.t("Muted"), L.t("Chimes for turns"))[sm], tileH, tint = if (sm == 2) Bad else c.accent) { touched++; engine.cycleSound() }
             LookAction(Icons.Rounded.Close, L.t("End"), tileH, fill = Bad) { engine.endRoute() }
         }
         // what the trip has cost so far (#316)

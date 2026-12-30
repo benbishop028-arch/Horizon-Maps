@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.animation.AnimatedVisibility
@@ -1285,19 +1286,19 @@ private fun FasterCard(engine: NavEngine, modifier: Modifier) {
 @Composable
 private fun SoundPill(engine: NavEngine) {
     val c = LocalVw.current
-    val sm = engine.prefs.i(PreferenceKeys.SOUND_MODE, if (engine.prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 2)
+    val sm = engine.prefs.i(PreferenceKeys.SOUND_MODE, if (engine.prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 3)
     Row(
         Modifier.height(46.dp).panel(6.dp, RoundedCornerShape(23.dp), c.surface).carTap("sound") { engine.cycleSound() }.padding(start = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = when (sm) { 0 -> c.accent; 1 -> Warn; else -> Bad }
+        val tint = when (sm) { 0, 3 -> c.accent; 1 -> Warn; else -> Bad }
         Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(
-                when (sm) { 0 -> androidx.compose.material.icons.Icons.Rounded.VolumeUp; 1 -> androidx.compose.material.icons.Icons.Rounded.NotificationsActive; else -> androidx.compose.material.icons.Icons.Rounded.VolumeOff },
+                when (sm) { 0 -> androidx.compose.material.icons.Icons.Rounded.VolumeUp; 1 -> androidx.compose.material.icons.Icons.Rounded.NotificationsActive; 3 -> androidx.compose.material.icons.Icons.Rounded.MusicNote; else -> androidx.compose.material.icons.Icons.Rounded.VolumeOff },
                 null, tint = tint, modifier = Modifier.size(18.dp),
             )
         }
-        Text(L.t(when (sm) { 0 -> "Sound on"; 1 -> "Alerts only"; else -> "Muted" }), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+        Text(L.t(when (sm) { 0 -> "Sound on"; 1 -> "Alerts only"; 3 -> "Chimes for turns"; else -> "Muted" }), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -1408,11 +1409,11 @@ private fun TripCardBody(engine: NavEngine, actions: CarActions, fill: Boolean, 
         }
         // sound: tap for all / alerts only / off, as the app's sound button; lit up in its colour unless it's fully on
         val sound: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { sz ->
-            val sm = engine.prefs.i(PreferenceKeys.SOUND_MODE, if (engine.prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 2)
-            val tint = when (sm) { 0 -> c.sub; 1 -> Warn; else -> Bad }
-            Box(Modifier.size(sz).clip(if (c.dock) carShape(sz) else androidx.compose.foundation.shape.CircleShape).background(if (sm == 0) c.line else tint.copy(alpha = 0.22f))
+            val sm = engine.prefs.i(PreferenceKeys.SOUND_MODE, if (engine.prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 3)
+            val tint = when (sm) { 0, 3 -> c.sub; 1 -> Warn; else -> Bad }
+            Box(Modifier.size(sz).clip(if (c.dock) carShape(sz) else androidx.compose.foundation.shape.CircleShape).background(if (sm == 0 || sm == 3) c.line else tint.copy(alpha = 0.22f))
                 .carTap("sound") { engine.cycleSound() }, contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Icon(engine.soundIcon(), null, tint = if (sm == 0) c.text else tint, modifier = Modifier.size(sz * 0.52f))
+                androidx.compose.material3.Icon(engine.soundIcon(), null, tint = if (sm == 0 || sm == 3) c.text else tint, modifier = Modifier.size(sz * 0.52f))
             }
         }
         val stats: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { share ->
@@ -1625,9 +1626,10 @@ private fun SideButtons(engine: NavEngine, actions: CarActions, guiding: Boolean
 /** Report's orange, clear on both the light and the dark cards. */
 private val DockAmberBtn = Color(0xFFF08C00)
 
-private fun NavEngine.soundIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 2)) {
+private fun NavEngine.soundIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 3)) {
     0 -> androidx.compose.material.icons.Icons.Rounded.VolumeUp
     1 -> androidx.compose.material.icons.Icons.Rounded.NotificationsActive
+    3 -> androidx.compose.material.icons.Icons.Rounded.MusicNote
     else -> androidx.compose.material.icons.Icons.Rounded.VolumeOff
 }
 

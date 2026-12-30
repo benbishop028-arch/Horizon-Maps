@@ -312,7 +312,7 @@ private fun LookStep(prefs: Prefs, engine: NavEngine) {
         val th = prefs.s(PreferenceKeys.THEME, "auto")
         SChoice(L.t("Day and night"), listOf("auto" to L.t("Auto"), "day" to L.t("Day"), "night" to L.t("Night")), th) { prefs.put(PreferenceKeys.THEME, it) }
         SChoice(L.t("App theme"), listOf("dock" to L.t("Horizon"), "classic" to L.t("Classic")), if (com.headunit.launcher.AppLook.dock) "dock" else "classic") { prefs.put(PreferenceKeys.APP_STYLE, it) }
-        SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString()) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
+        SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "3" to L.t("Chimes for turns"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString()) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
     }
     SetupPair({ SetupSwitch(L.t("Speed camera warnings"), null, Icons.Rounded.PhotoCamera, prefs.b("cameras", true), it) { on -> prefs.put("cameras", on) } },
         { SetupSwitch(L.t("Warn when over the limit"), null, Icons.Rounded.Speed, prefs.b("speedwarn", true), it) { on -> prefs.put("speedwarn", on) } })
