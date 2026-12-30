@@ -320,6 +320,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var externalQuery by mutableStateOf<String?>(null)
     /** Goes up each time another app hands over a destination (closes the settings screen). */
     var externalTick by mutableIntStateOf(0)
+    /** Another app asked for the search box, with nothing to search for yet. */
+    var searchWanted by mutableIntStateOf(0)
     /** Your trip (the stops editor) is open. What was changed there and not applied goes when it closes. */
     private var stopsShown by mutableStateOf(false)
     var stopsEditor: Boolean
@@ -6024,6 +6026,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             startRoute(pl)
             try { RouteSync.offerToCar(this, pl) } catch (e: Exception) { }
         }
+        else if (t.query == "") searchWanted++
         else if (!t.query.isNullOrBlank()) { if (t.addStop && driving()) addStopByQuery(t.query) else externalQuery = t.query }
     }
 
