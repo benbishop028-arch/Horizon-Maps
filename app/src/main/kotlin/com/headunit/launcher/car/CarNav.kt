@@ -971,7 +971,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
 
     /** Report (police, crash, hazard...): opens the "Report here" screen. It has the Search button's place. */
     // (the same yellow triangle wherever the cards are: it was the word "Report" with them on the left, joebGer19 #784)
-    private fun reportAction(): Action = Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt()))
+    private fun reportAction(): Action = Action.Builder().setIcon(icon(R.drawable.ic_car_report_yellow))
         .setOnClickListener { screenManager.push(ReportScreen(carContext, holder)) }.stayUp().build()
 
     /** Report doesn't fade with Android Auto's other buttons (#768), where the car's Android Auto can do that. */
@@ -997,7 +997,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         if (sound && e?.prefs?.b(PreferenceKeys.CAR_SOUND_BTN, true) != false) strip.addAction(Action.Builder()
             .setIcon(icon(when (e?.soundMode ?: 0) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }))
             .setOnClickListener { holder.engine?.cycleSound(); try { screenManager.top.invalidate() } catch (x: Exception) { } }.build())
-        strip.addAction(Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt())).setOnClickListener {
+        strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_report_yellow)).setOnClickListener {
             if (besidePanel) screenManager.popToRoot()
             screenManager.push(ReportScreen(carContext, holder))
         }.stayUp().build())
