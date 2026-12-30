@@ -210,6 +210,8 @@ private fun HereTrafficPoll(engine: NavEngine) {
             var opened = true
             while (true) {
                 val f = engine.fix
+                // (no position yet: looked at again in a moment, not a quarter of a minute later)
+                if (f == null && engine.route == null) { kotlinx.coroutines.delay(1500L); continue }
                 here.poll(ctx, engine.prefs, f?.pos, f?.heading ?: 0.0, f?.speed ?: 0.0, engine.route, opened)
                 opened = false
                 kotlinx.coroutines.delay(15_000L)

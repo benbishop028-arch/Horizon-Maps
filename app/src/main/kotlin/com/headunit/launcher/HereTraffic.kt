@@ -144,7 +144,8 @@ internal object HereTraffic {
             // (the same trip planned again on the way isn't a new route)
             val trip = route?.pts?.lastOrNull()?.let { "%.3f %.3f".format(java.util.Locale.US, it.lat, it.lon) }
             val every = every(trip != null, opened, speed, askedFrom?.let { a -> here?.let { Geo.dist(a, it) } } ?: Double.MAX_VALUE)
-            if (askedAt != 0L && now - askedAt < every && (trip == null || trip == askedFor)) return
+            // (a new trip, or one that has ended: the roads round the car aren't the ones along the route)
+            if (askedAt != 0L && now - askedAt < every && trip == askedFor) return
             val pass = KeyServer.pass
             if (pass.isEmpty()) { problem = "no session"; return }
             val want = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { if (route != null) along(route.pts, here) else round(here!!, bearing, speed > 5) }
@@ -201,6 +202,17 @@ internal object HereTraffic {
             val all = ArrayList<Line>()
             for ((k, s) in squares) { val finer = zooms.filter { it > zoomOf(k) }; if (finer.isEmpty()) all += s.lines else for (l in s.lines) outside(l, all) { p -> finer.none { at(p, it) in keys } } }
             if (all.size <= MOST_LINES) all else all.sortedBy { it.minZoom }.take(MOST_LINES)
+        }
+        /** The closed stretches of road among what is happening, cut the same way as [lines]: HERE has most closures there, not in the traffic itself. */
+        val shut: List<Pair<Event, Line>> by lazy {
+            val out = ArrayList<Pair<Event, Line>>()
+            for ((k, s) in squares) { val finer = zooms.filter { it > zoomOf(k) }
+                for (e in s.events) if (e.cat == "roadClosed" && e.pts.size > 1) {
+                    val l = Line(DoubleArray(e.pts.size * 2) { i -> e.pts[i / 2].let { if (i % 2 == 0) it.lat else it.lon } }, 0.0, true, false, false, 0.0)
+                    val cut = ArrayList<Line>(); outside(l, cut) { p -> finer.none { at(p, it) in keys } }
+                    for (c in cut) out += e to c
+                } }
+            out
         }
         /** How many lines have the other direction's on the same spot. None of a motorway's do: its two sides are drawn apart. */
         val paired: Int by lazy { lines.count { it.both } }
@@ -378,9 +390,25 @@ internal object HereTraffic {
 
     // ------------------------------------------------------------------ for the map and the route
 
+    /** The roads closed now that the traffic lines don't have as closed already, each once (the two directions are often on the same spot). */
+    private fun closures(s: Shot, now: Long): List<Line> {
+        if (s.shut.isEmpty()) return emptyList()
+        val had = HashSet<Long>()
+        fun spot(l: Line, i: Int) = Math.round(l.pts[i] * 1e5) * 100_000_000L + Math.round(l.pts[i + 1] * 1e5)
+        for (l in s.lines) if (l.closed) for (i in l.pts.indices step 2) had += spot(l, i)
+        val out = ArrayList<Line>()
+        for ((e, l) in s.shut) {
+            if (e.from > now || e.to in 1 until now) continue
+            if ((l.pts.indices step 2).count { spot(l, it) in had } * 2 > l.pts.size / 2) continue
+            for (i in l.pts.indices step 2) had += spot(l, i)
+            out += l
+        }
+        return out
+    }
+
     /** The lines for the map, with the same names inside as TomTom's so the same layers draw them. [green]: free-flowing roads too. */
-    fun geoJson(green: Boolean): String {
-        val lines = shot.lines
+    fun geoJson(green: Boolean, now: Long = System.currentTimeMillis() / 1000): String {
+        val s0 = shot; val lines = s0.lines + closures(s0, now)
         val s = StringBuilder(lines.size * 200 + 64).append("{\"type\":\"FeatureCollection\",\"features\":[")
         var some = false
         for (l in lines) {

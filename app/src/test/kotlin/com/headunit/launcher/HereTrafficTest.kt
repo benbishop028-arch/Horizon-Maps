@@ -211,4 +211,19 @@ class HereTrafficTest {
         for (c in codes) { val r = I18nHere.rows(c); assertEquals(c, 8, r.size); assertTrue(c, r.all { it.second.isNotBlank() && it.second != it.first }) }
         assertTrue(I18nHere.rows("en").isEmpty())
     }
+
+    @Test fun `closed roads among what is happening are drawn once while they last`() {
+        fun e(id: String, pts: List<LL>, cat: String = "roadClosed", from: Long = 0, to: Long = 0) = HereTraffic.Event(id, cat, pts, from, to)
+        val a = listOf(LL(50.90, -1.40), LL(50.901, -1.40), LL(50.902, -1.40)); val b = listOf(LL(50.91, -1.41), LL(50.911, -1.41))
+        val c = listOf(LL(50.92, -1.42), LL(50.921, -1.42)); val d = listOf(LL(50.93, -1.43), LL(50.931, -1.43))
+        val already = HereTraffic.Line(doubleArrayOf(50.91, -1.41, 50.911, -1.41), 0.0, true, true, false, 0.0)
+        val k = HereTraffic.key(13, 4064, 2742)
+        HereTraffic.hold(mapOf(k to listOf(already)), mapOf(k to listOf(e("1", a), e("2", a.reversed()), e("3", b), e("4", c, "roadWorks"), e("5", d, from = 2000), e("6", d, to = 500))))
+        try {
+            val j = HereTraffic.geoJson(false, 1000)
+            assertEquals("one of its two directions, and the one the traffic has", 2, Regex("\"road_closure\":true").findAll(j).count())
+            assertTrue(j.contains("50.902")); assertTrue(!j.contains("50.92")); assertTrue(!j.contains("50.93"))
+            assertEquals("later", 3, Regex("\"road_closure\":true").findAll(HereTraffic.geoJson(false, 2500)).count())
+        } finally { HereTraffic.hold(emptyMap()) }
+    }
 }
