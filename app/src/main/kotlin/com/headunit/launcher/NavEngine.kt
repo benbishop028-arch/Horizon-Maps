@@ -9760,7 +9760,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val m = cur.maneuver.uppercase()
         // (not where the lane is drawn green round this turn: that shows the way, and the white arrow covered most of it)
         val wanted = prefs.b(PreferenceKeys.TURNARROWS, true) && !previewing && !arriving && d < 700.0 && greenFor != cur.off &&
-            !(m == "STRAIGHT" || m == "FOLLOW" || m.startsWith("DEPART") || m == "ROUNDABOUT_STRAIGHT" || m == "ROUNDABOUT_CROSS")
+            !(m == "STRAIGHT" || m == "FOLLOW" || m.startsWith("DEPART"))
         // (redrawn when the lane offset changes, so the arrow always carries on from the route line in your lane)
         val key = if (wanted) (System.identityHashCode(r) * 31 + k) * 31 + System.identityHashCode(laneLatAt) else -1
         if (key == turnArrowKey) return
@@ -9768,7 +9768,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!wanted) { map.setTurnArrow(emptyList()); return }
         // a roundabout needs a longer arrow (round to the exit); a plain turn a short one
         val back = 38.0
-        val fwd = if (m.startsWith("ROUNDABOUT")) 70.0 else 30.0
+        var fwd = if (m.startsWith("ROUNDABOUT")) 70.0 else 30.0
+        // (on a big one, on until the route is heading the way it leaves: 70 m stopped short of the exit, #832)
+        if (m.startsWith("ROUNDABOUT") && cur.rbOut >= 0.0) {
+            var round = false; var s = cur.off
+            while (s <= min(r.len, cur.off + 200.0)) {
+                val off = Math.abs(((pointAt(r, s).second - cur.rbOut) % 360.0 + 540.0) % 360.0 - 180.0)
+                if (off > 35.0) round = true else if (round && off < 20.0) { fwd = max(fwd, s + 20.0 - cur.off); break }
+                s += 5.0
+            }
+        }
         val pts = ArrayList<LL>()
         var o = max(0.0, cur.off - back)
         val end = min(r.len, cur.off + fwd)

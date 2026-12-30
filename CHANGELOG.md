@@ -14,6 +14,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Time to the next turn: when it's more than 5 minutes away, the turn card shows how long that is and the time you'll get there (thanks to RichRatsch, #820)
 
 ### Improved
+- Roundabouts: the arrow on the road now shows when you go straight over too, and reaches the exit on big ones (thanks to shoman94, #832)
 - Subscribing on a car head unit in the Google Play version: it now says first that live traffic and better address search don't work there, and why
 
 ### Fixed
