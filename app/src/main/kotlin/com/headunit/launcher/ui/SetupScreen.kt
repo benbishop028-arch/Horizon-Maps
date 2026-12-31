@@ -164,7 +164,7 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                         // (Horizon Maps on Play: the keys step is the choice between Plus and the free version)
                         val plusStep = s == Step.KEY && com.headunit.launcher.Plus.offered
                         Column(Modifier.padding(start = 16.dp)) {
-                            Text(if (plus) L.t("Horizon Plus") else if (plusStep) L.t("How you'd like to navigate") else about.title, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text(if (plus) L.t("Horizon Plus") else if (plusStep) L.t("How you'd like to navigate") else about.title, color = c.text, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold)
                             val sub = if (plus) (if (com.headunit.launcher.Plus.active) L.t("Plus is on. Thank you for supporting Horizon Maps!") else plusPrice()) else if (plusStep) L.t("Horizon Plus or the free version") else about.sub
                             if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 14.sp)
                         }

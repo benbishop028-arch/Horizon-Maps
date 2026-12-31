@@ -113,7 +113,7 @@ internal fun DonateDialog(dark: Boolean, onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { openDonate(ctx); onClose() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = pink, contentColor = if (dark) Color(0xFF3A0F28) else Color.White)) {
-                    Text(L.t("Donate on this screen"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
+                    FitText(L.t("Donate on this screen"), androidx.compose.material3.LocalContentColor.current, 14f, Modifier.padding(vertical = 4.dp), lines = 2, weight = FontWeight.Bold)
                 }
                 Button(onClick = onClose, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = v.tile, contentColor = v.text)) {

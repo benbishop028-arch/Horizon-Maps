@@ -621,6 +621,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         var sideH by remember { mutableStateOf(0) }
         var sideW by remember { mutableStateOf(0) }
         var farSpeedH by remember { mutableStateOf(0) }
+        var farSpeedW by remember { mutableStateOf(0) }
         var turnH by remember { mutableStateOf(0) }
         var speedHPx by remember { mutableStateOf(0) }
         var turnW by remember { mutableStateOf(0) }
@@ -1024,7 +1025,9 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         }
         // quick reports (the flag on the trip card): top right, beside Android Auto's own buttons (GitHub #290)
         if (!carDrivingOnly && CarReportCard.open && guiding && !covered && !arriving) {
-            Box(Modifier.align(al(Alignment.TopEnd)).pads(top = top, end = rightTop + 8.dp)) { CarReportPanel(engine) }
+            // (a short screen: beside the speed in the corner under it, which lay over "Road closed")
+            val besideSpeed = farSpeedH > 0 && maxHeight - top - bottom - with(dens) { farSpeedH.toDp() } < 352.dp
+            Box(Modifier.align(al(Alignment.TopEnd)).pads(top = top, end = maxOf(rightTop, if (besideSpeed) with(dens) { farSpeedW.toDp() } + 8.dp else 0.dp) + 8.dp)) { CarReportPanel(engine) }
         }
 
         // (the speed set to the top goes under those buttons)
@@ -1214,7 +1217,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         .onGloballyPositioned { engine.bottomCover = ((vT + vH - it.boundsInRoot().top) / vH).coerceIn(0f, 0.6f).toDouble(); cover(5, it.boundsInRoot()) }
                 ) { CoverGone(engine, 5); CompositionLocalProvider(LocalDensity provides Density(dens.density * tripScale, dens.fontScale)) { TripCard(engine, actions, alertAlone = alertAlone, fill = false, oneLine = small, buttonsShown = !tile, bar = !slim) } }
                 // (in the top corner it makes way for Android Auto's buttons, and for the routes box, which opens there)
-                if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && !mir && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onSizeChanged { speedHPx = it.height }.onGloballyPositioned { cover(4, it.boundsInRoot()) }.onSizeChanged { val up = speedTopRight || speedCorner; speedW = if (up) 0 else it.width; farSpeedH = if (up) 0 else it.height }) {
+                if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && !mir && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onSizeChanged { speedHPx = it.height }.onGloballyPositioned { cover(4, it.boundsInRoot()) }.onSizeChanged { val up = speedTopRight || speedCorner; speedW = if (up) 0 else it.width; farSpeedH = if (up) 0 else it.height; farSpeedW = it.width }) {
                     CoverGone(engine, 4)
                     val availableFit = minOf(1f, (maxWidth.value / 220f).coerceAtLeast(0.25f), (maxHeight.value / 150f).coerceAtLeast(0.25f))
                     val fittedScale = requestedSpeedScale * availableFit * (if (tile) 0.7f else if (short) 0.85f else 1f)

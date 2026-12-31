@@ -82,7 +82,7 @@ internal fun PackPickerDialog(current: PackRegion, onPick: (PackRegion) -> Unit,
                 }
             }
             if (q.isBlank()) Segmented(PackRegions.groups.map { it to L.t(it) }, group) { group = it }
-            LazyColumn(Modifier.heightIn(max = 340.dp)) {
+            LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 340.dp)) {
                 for (r in shown) {
                     val regions = if (q.isBlank()) PackRegions.regionsOf(r.id) else emptyList()
                     val isOpen = regions.isNotEmpty() && open == r.id

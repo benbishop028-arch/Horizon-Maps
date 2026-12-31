@@ -591,3 +591,17 @@ internal fun legible(sp: Float): androidx.compose.ui.unit.TextUnit {
     val sys = android.content.res.Resources.getSystem().displayMetrics.density
     return com.headunit.launcher.ScreenFit.legibleSp(sp, d.density, sys).sp
 }
+
+/** Whether [t] was broken in the middle of a word ("Roadwork|s"). Scripts that break anywhere, such as Chinese or Thai, never count. */
+internal fun brokenWord(text: String, lineEnds: List<Int>): Boolean =
+    lineEnds.any { e -> e in 1 until text.length && text[e - 1].isLetter() && text[e].isLetter() && text[e - 1].code < 0x0E00 && text[e].code < 0x0E00 }
+
+/** Text for a narrow place, such as a tile: drawn a little smaller, down to about 60%, when a word would be split or the end cut off. */
+@androidx.compose.runtime.Composable
+internal fun FitText(text: String, color: Color, sp: Float, modifier: Modifier = Modifier, lines: Int = 1, weight: androidx.compose.ui.text.font.FontWeight? = null, center: Boolean = true) {
+    val font = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    var k by androidx.compose.runtime.remember(text, font) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    androidx.compose.material3.Text(text, color = color, fontSize = (sp * k).sp, lineHeight = (sp * k * 1.18f).sp, fontWeight = weight, maxLines = lines, softWrap = lines > 1,
+        textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else null, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+        onTextLayout = { r -> if (k > 0.65f && (r.hasVisualOverflow || r.lineCount > 1 && brokenWord(text, (0 until r.lineCount - 1).map { r.getLineEnd(it) }))) k -= 0.07f })
+}

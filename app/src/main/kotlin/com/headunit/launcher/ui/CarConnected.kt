@@ -74,14 +74,15 @@ internal fun CarConnectedScreen(engine: NavEngine, onShowMap: () -> Unit, onSett
                 Column(Modifier.panel(10.dp, RoundedCornerShape(24.dp), c.surface).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(L.t("Is the car screen's text the right size?"), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(L.t("Your car reports a screen size that doesn't match its resolution, so the text can come out too small or too big. Tell me which and I'll adjust it."), color = c.sub, fontSize = 14.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ImmPill(L.t("Too small"), { answer(1.35) })
                         ImmPill(L.t("Too big"), { answer(0.75) })
                         ImmPill(L.t("It's fine"), { answer(1.0) })
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // (one under the other where both don't fit: Settings was squeezed to nothing on a small phone)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ImmPill(L.t("Show the map here"), onShowMap, icon = Icons.Rounded.Map)
                 ImmPill(L.t("Settings"), onSettings, icon = Icons.Rounded.Settings)
             }

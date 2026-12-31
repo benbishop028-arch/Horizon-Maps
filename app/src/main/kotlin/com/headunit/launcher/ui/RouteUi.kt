@@ -871,7 +871,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                         }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         PlaceBadge(Icons.Rounded.MyLocation, c.accent, 36.dp, 20.dp, 0.25f)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Text(L.t("Use where I am now"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FitText(L.t("Use where I am now"), c.text, 15f, lines = 2, weight = FontWeight.SemiBold, center = false)
                             if (subLine.isNotBlank()) Text(subLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

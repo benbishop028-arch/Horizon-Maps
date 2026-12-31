@@ -74,6 +74,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Destination and stop pins: the pin stays on the place itself, while the route still takes you to its entrance (thanks to mronion212, #871)
 - Offline maps in more languages: large offline maps can now be downloaded on phones set to languages that write numbers with their own digits, such as Persian and Marathi
 - Ending a trip straight away: starting a route or a map download and stopping it again at once could close the app
+- Tidier screens: fixed cut-off, squeezed and overlapping words and buttons on small phones, upright head units, short car screens, with large text and in many languages
 
 ## 1.0.1546 — 30 Dec 2026
 

@@ -328,7 +328,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(17.dp)).background(c.tile), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.ArrowBack, L.t("All settings"), tint = c.text, modifier = Modifier.size(22.dp))
                 }
-                Text(sections[cat].title, color = c.text, fontSize = Look.T_BIG, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                FitText(sections[cat].title, c.text, Look.T_BIG.value, weight = FontWeight.Bold, center = false,
                     modifier = Modifier.padding(start = 12.dp))
             }
             if (!preRight && ((withPreview && pinPreview) || (cardsPreview && pinCards))) preview(false)
@@ -2277,7 +2277,7 @@ private fun MapColoursPicker(value: String, tint: String, strength: Int, onPick:
                         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp)) { for ((k, cols) in sides.withIndex()) themePicture(cols, k * size.width / 2, size.width / 2) }
                         if (locked) PlusTag(Modifier.align(Alignment.TopEnd).padding(5.dp))
                     }
-                    Text(name, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                    FitText(name, c.text, 13f, Modifier.padding(horizontal = 8.dp, vertical = 6.dp), lines = 2, weight = FontWeight.SemiBold, center = false)
                 }
             }
         }

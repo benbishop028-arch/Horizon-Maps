@@ -94,7 +94,7 @@ private fun WayRow(icon: ImageVector, text: String, sub: String, main: Boolean, 
         .then(if (main) Modifier.border(1.5.dp, c.accent, RoundedCornerShape(16.dp)) else Modifier).clickable(onClick = go).padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         PlaceBadge(icon, c.accent, 36.dp, 20.dp, 0.25f)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(text, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(text, c.text, 15f, lines = 2, weight = FontWeight.SemiBold, center = false)
             if (sub.isNotEmpty()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

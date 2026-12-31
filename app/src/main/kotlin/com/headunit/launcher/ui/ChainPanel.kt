@@ -179,7 +179,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                 val on = engine.chainSort == id
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) ChainBlue else Color.Transparent).clickable { engine.sortChainBy(id) }.padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(label, color = if (on) Color.White else c.sub, fontSize = if (sorts.size >= 4) 13.sp else 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    FitText(label, if (on) Color.White else c.sub, if (sorts.size >= 4) 13f else 15f, Modifier.padding(horizontal = 2.dp), weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }

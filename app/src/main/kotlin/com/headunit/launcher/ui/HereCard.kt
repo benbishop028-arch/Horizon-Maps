@@ -125,7 +125,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     if (st != null) Row(Modifier.padding(top = 4.dp)) {
                         Text(if (st.first) L.t("Open now") else L.t("Closed"), color = if (st.first) Good else Bad, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         val more = if (st.first) (if (st.second.isBlank()) L.t("Open 24 hours") else L.t("closes {0}", st.second)) else if (st.second.isNotBlank()) L.t("opens {0}", st.second) else ""
-                        if (more.isNotBlank()) Text(" · $more", color = c.sub, fontSize = 13.sp, maxLines = 1)
+                        if (more.isNotBlank()) Text(" · $more", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // a dropped pin: the road as a sign, the area
                     if (dropped) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

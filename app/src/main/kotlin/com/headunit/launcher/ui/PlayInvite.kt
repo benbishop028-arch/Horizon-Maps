@@ -121,7 +121,7 @@ internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
                             Box(Modifier.size(24.dp).clip(CircleShape).background(blue), contentAlignment = Alignment.Center) {
                                 Text("${i + 1}", color = if (dark) Color(0xFF0E1B30) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(s, color = v.text, fontSize = 15.sp)
+                            FitText(s, v.text, 15f, lines = 5, center = false)
                         }
                     }
                     Text(L.t("Sign in with the Google account you use for the Play Store."), color = v.sub, fontSize = 13.sp, lineHeight = 18.sp)
@@ -195,6 +195,6 @@ private fun ComingSoonSign(modifier: Modifier = Modifier) {
         drawLine(ink, Offset(0f, band), Offset(size.width, band), 1.dp.toPx())
         drawLine(ink, Offset(0f, size.height - band), Offset(size.width, size.height - band), 1.dp.toPx())
     }.border(2.dp, ink, RoundedCornerShape(6.dp)).padding(horizontal = 14.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
-        Text(L.t("COMING SOON"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+        FitText(L.t("COMING SOON"), ink, 15f, weight = FontWeight.Black)
     }
 }

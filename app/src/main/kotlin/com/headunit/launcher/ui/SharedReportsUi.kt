@@ -1,6 +1,7 @@
 package com.headunit.launcher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,7 @@ internal fun ShareReportsCard(engine: NavEngine, car: Boolean, modifier: Modifie
     // (another app is only mentioned once the server really swaps reports with it)
     val partner = already || SharedReportSync.partnerSends(engine.prefs)
     Column(modifier.widthIn(max = 600.dp).then(if (car) Modifier.carTap(CarTaps.ASK_CARD) { } else Modifier).clip(shape).background(Color(0xFF121922)).border(1.dp, Color(0xFF2A3440), shape)
-        .padding(horizontal = if (car) 20.dp else 28.dp, vertical = if (car) 18.dp else 26.dp), verticalArrangement = Arrangement.spacedBy(if (car) 10.dp else 14.dp)) {
+        .then(if (car) Modifier else Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())).padding(horizontal = if (car) 20.dp else 28.dp, vertical = if (car) 18.dp else 26.dp), verticalArrangement = Arrangement.spacedBy(if (car) 10.dp else 14.dp)) {
         Text(if (already) L.t("Share your reports with Pusula Maps too?") else L.t("Share your reports with other drivers?"), color = Color.White, fontSize = if (car) 20.sp else 26.sp, fontWeight = FontWeight.Bold, lineHeight = if (car) 25.sp else 31.sp)
         Text(if (already) L.t("Horizon now swaps road reports with Pusula Maps, another navigation app. Its drivers would see your reports, and theirs show on your map.")
             else if (!partner) L.t("Your report would show on other Horizon drivers' maps, and theirs on yours.")
@@ -65,8 +66,7 @@ internal fun ShareReportsCard(engine: NavEngine, car: Boolean, modifier: Modifie
                     .then(if (strong) Modifier else Modifier.border(1.5.dp, Color(0xFF5B6B7C), bs))
                     .then(if (car) Modifier.carTap("ask-$k") { tap() } else Modifier.clickable(onClick = tap)),
                     contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(label, color = if (strong) Color(0xFF06121F) else Color.White, fontSize = if (car) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+                    FitText(label, if (strong) Color(0xFF06121F) else Color.White, if (car) 18f else 20f, Modifier.padding(horizontal = 10.dp), lines = 2, weight = FontWeight.Bold)
                 }
             } }
         }

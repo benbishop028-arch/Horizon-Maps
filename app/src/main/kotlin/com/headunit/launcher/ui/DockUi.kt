@@ -590,9 +590,10 @@ internal fun DockRecents(engine: NavEngine, maxH: Dp, onOffline: (() -> Unit)? =
  * out below them. Search results take their place while you search.
  */
 @Composable
-internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () -> Unit, find: Boolean, open: Boolean, maxH: Dp, onPicked: () -> Unit) {
+internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () -> Unit, find: Boolean, open: Boolean, maxH: Dp, cap: Dp = Dp.Unspecified, onPicked: () -> Unit) {
     val c = LocalVw.current
-    Column(Modifier.fillMaxWidth().panel(12.dp, Look.CardShape, c.surface).padding(6.dp)) {
+    // ([cap]: no taller than this altogether, so opening the planned trips takes room from the recent places and not from the Home and Work bar below)
+    Column(Modifier.fillMaxWidth().heightIn(max = cap).panel(12.dp, Look.CardShape, c.surface).padding(6.dp)) {
         bar()
         if (engine.results.isNotEmpty()) {
             DockLine(Modifier.padding(horizontal = 12.dp))
@@ -603,7 +604,7 @@ internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () ->
             // (always there, not folded away with the recent places: it's waiting to be driven)
             SavedTripSlot(engine, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp))
             DockUpdate(engine, !open, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp))
-            AnimatedVisibility(open && !engine.cruising, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
+            AnimatedVisibility(open && !engine.cruising, Modifier.weight(1f, fill = false), enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
                 Column {
                     DockLine(Modifier.padding(horizontal = 12.dp))
                     Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp)) { DockRecents(engine, maxH) }
@@ -636,6 +637,12 @@ private fun DockPlace(engine: NavEngine, id: String, modifier: Modifier) {
         else setting = true
     }.padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (home) Icons.Rounded.Home else Icons.Rounded.Work, null, tint = if (home) Color(0xFF4C8DFF) else Color(0xFFF29900), modifier = Modifier.size(26.dp))
+        // (not set, in a language with a long "Tap to set": under the name, which it pushed off the tile)
+        if (place == null && text.length > 11) Column(Modifier.padding(start = 9.dp).weight(1f)) {
+            Text(L.t(if (home) "Home" else "Work"), color = c.text, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(text, c.sub, 13f, center = false)
+            return@Row
+        }
         Text(L.t(if (home) "Home" else "Work"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 9.dp).weight(1f))
         Text(text, color = col, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)

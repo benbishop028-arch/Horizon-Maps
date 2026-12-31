@@ -120,7 +120,7 @@ internal fun LookHeader(title: String, sub: String? = null, onClose: (() -> Unit
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (lead != null) lead()
         Column(Modifier.weight(1f)) {
-            Text(title, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FitText(title, c.text, 20f, lines = 2, weight = FontWeight.Bold, center = false)
             if (!sub.isNullOrBlank()) Text(sub, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
         trailing()

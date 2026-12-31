@@ -523,9 +523,19 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 val curMsg = engine.message
                 val lastMsg = remember { mutableStateOf(curMsg) }
                 if (curMsg != null) lastMsg.value = curMsg
+                // (on a route: just under the turn card where that reaches the middle of the screen, as it lay over the distance to the turn)
+                val msgPlace = if (settings) Modifier.align(Alignment.BottomCenter).padding(top = 12.dp, bottom = 18.dp)
+                    else Modifier.align(Alignment.TopCenter).layout { m, cons ->
+                        val pl = m.measure(cons.copy(minWidth = 0, minHeight = 0))
+                        val t = engine.panelAt(0)
+                        val half = pl.width / 2f / cons.maxWidth.coerceAtLeast(1)
+                        val under = engine.route != null && !engine.previewing && t[3] > 0f && t[3] < 0.6f && t[2] > 0.5f - half && t[0] < 0.5f + half
+                        val top = if (under) (t[3] * cons.maxHeight).toInt() + 10.dp.roundToPx() else 12.dp.roundToPx()
+                        layout(pl.width, pl.height + top) { pl.place(0, top) }
+                    }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = curMsg != null && !PipUi.on,
-                    modifier = Modifier.align(if (settings) Alignment.BottomCenter else Alignment.TopCenter).padding(top = 12.dp, bottom = 18.dp),
+                    modifier = msgPlace,
                     enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { if (settings) it / 2 else -it / 2 },
                     exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
                 ) {
@@ -550,10 +560,22 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 val rc = if (settings || PipUi.on) null else engine.reportCard
                 // (above the trip card on a tall screen, where that card fills the bottom)
                 val tallScreen = LocalConfiguration.current.screenHeightDp > LocalConfiguration.current.screenWidthDp
+                // (a wide screen on a route: in the space beside the trip card, as it lay over its End button)
+                val cardPlace = Modifier.align(Alignment.BottomCenter).layout { m, cons ->
+                    val t = engine.panelAt(1); val w = cons.maxWidth
+                    val left = t[0] < 0.5f
+                    val taken = if (tallScreen || engine.route == null || engine.previewing || t[2] <= 0f || t[3] < 0.7f) 0 else ((if (left) t[2] else 1f - t[0]) * w).toInt()
+                    val room = w - taken - 16.dp.roundToPx()
+                    val beside = taken > 0 && room >= 340.dp.roundToPx()
+                    val pl = m.measure(cons.copy(minWidth = 0, minHeight = 0, maxWidth = if (beside) room else (w - 16.dp.roundToPx()).coerceAtLeast(0)))
+                    val x = if (!beside) (w - pl.width) / 2 else if (left) taken + (w - taken - pl.width) / 2 else (w - taken - pl.width) / 2
+                    val under = if (tallScreen) 170.dp.roundToPx() else 18.dp.roundToPx()
+                    layout(w, pl.height + under) { pl.place(x, 0) }
+                }
                 // roadworks or a closure tapped on the map
                 val sc = if (settings || PipUi.on) null else engine.signCard
-                if (sc != null) SignCard(engine, sc, navVw(c), Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = if (tallScreen) 170.dp else 18.dp))
-                if (rc != null) ReportCard(engine, rc, navVw(c), Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = if (tallScreen) 170.dp else 18.dp))
+                if (sc != null) SignCard(engine, sc, navVw(c), cardPlace)
+                if (rc != null) ReportCard(engine, rc, navVw(c), cardPlace)
             }
         }
     }
