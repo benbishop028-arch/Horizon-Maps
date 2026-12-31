@@ -72,6 +72,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Other routes while driving: a route only says "Similar traffic" when there's live traffic for both, instead of guessing without any (thanks to mronion212, #872)
 - Destination and stop pins: the pin stays on the place itself, while the route still takes you to its entrance (thanks to mronion212, #871)
 - Offline maps in more languages: large offline maps can now be downloaded on phones set to languages that write numbers with their own digits, such as Persian and Marathi
+- Ending a trip straight away: starting a route or a map download and stopping it again at once could close the app
 
 ## 1.0.1546 — 30 Dec 2026
 

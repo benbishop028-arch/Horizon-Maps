@@ -41,9 +41,12 @@ class NavService : Service() {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             else startForeground(ID, n)
             running = true
+            starting = false
+            if (stopAsked) { stopAsked = false; stopSelf() }
         } catch (e: Exception) {
             // not allowed to start in the foreground right now (e.g. no location permission): just stop
             running = false
+            starting = false; stopAsked = false
             stopSelf()
         }
         return START_NOT_STICKY
@@ -126,11 +129,18 @@ class NavService : Service() {
         fun start(ctx: Context, text: String) {
             try {
                 val i = Intent(ctx, NavService::class.java).putExtra(EXTRA_TEXT, text)
+                stopAsked = false
                 ctx.startForegroundService(i)
+                starting = true
             } catch (e: Exception) { /* background start not allowed: guidance still works while the app is open */ }
         }
 
+        /** Asked to start, and not on its feet yet: Android ends the whole app when such a service is stopped before it has shown its notification. */
+        @Volatile private var starting = false
+        @Volatile private var stopAsked = false
+
         fun stop(ctx: Context) {
+            if (starting) { stopAsked = true; return }   // (it stops itself as soon as it has started)
             try { ctx.stopService(Intent(ctx, NavService::class.java)) } catch (e: Exception) { }
         }
 
