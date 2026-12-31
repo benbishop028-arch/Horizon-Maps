@@ -233,7 +233,7 @@ object OfflineRouter {
         if (have.exists()) {
             var sum = 0L; var k = 0
             while (true) {
-                val c = URL("$base/$name.part%02d".format(k)).openConnection() as HttpURLConnection
+                val c = URL("$base/$name.part%02d".format(java.util.Locale.ROOT, k)).openConnection() as HttpURLConnection
                 c.requestMethod = "HEAD"; c.connectTimeout = 20000; c.readTimeout = 20000; c.instanceFollowRedirects = true
                 val ok = c.responseCode in 200..299
                 val len = c.contentLengthLong
@@ -244,11 +244,11 @@ object OfflineRouter {
             if (k > 0 && sum == have.length()) { have.setLastModified(System.currentTimeMillis()); progress(L.t("Already have {0}", name)); return true }
         }
         var n = 0; var first = 0L
-        while (fetch(d, base, "$name.part%02d".format(n), progress)) {
+        while (fetch(d, base, "$name.part%02d".format(java.util.Locale.ROOT, n), progress)) {
             // parts are published within minutes of each other: far apart, a new build is just going up, and joining them would break the map
             if (n == 0) first = partDate
             else if (!sameBuild(first, partDate)) {
-                for (i in 0..n) File(d, "$name.part%02d".format(i)).delete()
+                for (i in 0..n) File(d, "$name.part%02d".format(java.util.Locale.ROOT, i)).delete()
                 throw java.io.IOException("$name: a newer build is being published")
             }
             n++
@@ -258,7 +258,7 @@ object OfflineRouter {
         val joined = File(d, "$name.joining")
         joined.outputStream().use { o ->
             for (i in 0 until n) {
-                val part = File(d, "$name.part%02d".format(i))
+                val part = File(d, "$name.part%02d".format(java.util.Locale.ROOT, i))
                 part.inputStream().use { it.copyTo(o) }
                 part.delete()
             }
@@ -729,7 +729,7 @@ object OfflineRouter {
         try {
             java.io.RandomAccessFile(f, "r").use { raf ->
                 for (y in y0..y1) for (x in x0..x1) {
-                    val t = "%05d%05d".format(y, x).toByteArray()
+                    val t = "%05d%05d".format(java.util.Locale.ROOT, y, x).toByteArray()
                     scanBlock(raf, lowerBound(raf, t), t, 4000) { c ->
                         val la = c.getOrNull(1)?.toDoubleOrNull(); val lo = c.getOrNull(2)?.toDoubleOrNull()
                         // (cameras.tsv has a 4th column: which way the camera checks, in degrees, when it's known)
