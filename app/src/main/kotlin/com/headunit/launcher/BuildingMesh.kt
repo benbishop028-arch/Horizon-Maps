@@ -52,6 +52,32 @@ object BuildingMesh {
      */
     fun colourIndex(colour: Int, top: Double, area: Double, tone: Int): Int = if (colour >= 0) nearest(colour) else 0
 
+    /** In place of a building's own small shade (0 to 14): a tank or silo, drawn without windows. */
+    const val NO_WINDOWS = 15
+
+    /**
+     * A storage tank or silo, told by its outline, as the map tiles don't say: round, with ten corners or more, and not as tall as a round
+     * tower block (#829).
+     */
+    internal fun tank(b: Bld): Boolean {
+        if (b.height > 30.0 || b.rings.size != 1) return false
+        val r = b.rings[0]; var n = r.size / 2
+        if (n > 1 && r[0] == r[2 * n - 2] && r[1] == r[2 * n - 1]) n--
+        if (n < 10) return false
+        // (the middle of its box, not of its corners, which can be closer together on one side)
+        var x0 = r[0]; var x1 = x0; var y0 = r[1]; var y1 = y0
+        for (i in 0 until n) { x0 = Math.min(x0, r[2 * i]); x1 = Math.max(x1, r[2 * i]); y0 = Math.min(y0, r[2 * i + 1]); y1 = Math.max(y1, r[2 * i + 1]) }
+        val cx = (x0 + x1) / 2.0; val cy = (y0 + y1) / 2.0; val rad = (x1 - x0 + y1 - y0) / 4.0
+        // (the tiles round corners to whole units, about half a metre)
+        val off = Math.max(1.5, rad * 0.05); val side = rad * 0.9
+        for (i in 0 until n) {
+            if (Math.abs(Math.hypot(r[2 * i] - cx, r[2 * i + 1] - cy) - rad) > off) return false
+            val j = (i + 1) % n
+            if (Math.hypot((r[2 * j] - r[2 * i]).toDouble(), (r[2 * j + 1] - r[2 * i + 1]).toDouble()) > side) return false
+        }
+        return true
+    }
+
     /** Bytes per corner in [Mesh.verts]: position (3 x 16-bit, in units of [Q] metres), normal (3 x 8-bit), height colour, light gradient, colour and tone. */
     const val STRIDE = 12
     const val Q = 0.05
@@ -404,7 +430,7 @@ object BuildingMesh {
             val hc = (Math.min(top, 150.0) / 150.0 * 255).toInt()
             val tone0 = pl.tone0
             // (the last byte: the colour (high four bits) and a small shade of its own (low four bits), so a street isn't one flat colour)
-            val tone = (colourIndex(b.colour, top, pl.area, tone0) shl 4) or (tone0 and 15)
+            val tone = (colourIndex(b.colour, top, pl.area, tone0) shl 4) or (if (tank(b)) NO_WINDOWS else (tone0 and 15).coerceAtMost(NO_WINDOWS - 1))
             val gTop = grad(1.0 + base, top); val gBot = grad(base, top)
             // (a building cut by the tile's edge goes on in the next tile: no rounding or rounded top there, so the two halves meet)
             var cut = false

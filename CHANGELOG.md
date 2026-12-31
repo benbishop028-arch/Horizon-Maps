@@ -48,6 +48,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Downloaded maps near a border: the app now uses the country you are really in, not a neighbour's map that is empty there (thanks to baroba-be, #892)
 - Driving past an exit: the map no longer zooms in as if you were leaving there; the lanes still show (thanks to shoman94, #842)
 - Android Auto split screen: in a tall, narrow part of the screen your arrow is now in the middle instead of a little to one side (thanks to bug67, #875)
+- 3D buildings: round storage tanks and silos no longer have windows (thanks to bug67, #829)
 
 ## 1.0.1546 — 30 Dec 2026
 

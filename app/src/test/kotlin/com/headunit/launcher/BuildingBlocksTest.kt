@@ -45,4 +45,15 @@ class BuildingBlocksTest {
         assertTrue(see(150f, -200f, 440f, -160f))   // half on
         assertTrue(see(-500f, -500f, 500f, 500f))   // all round you
     }
+
+    private fun round(n: Int, r: Double, h: Double = 12.0, squash: Double = 1.0) = BuildingMesh.Bld(listOf(IntArray(n * 2) { i ->
+        val a = 2 * Math.PI * (i / 2) / n; Math.round(if (i % 2 == 0) 1000 + r * Math.cos(a) else 1000 + r * squash * Math.sin(a)).toInt() }), h, 0.0)
+    private fun shade(b: BuildingMesh.Bld) = BuildingMesh.build(listOf(b), ext, unit, { false }).chunks[0].verts[BuildingMesh.STRIDE - 1].toInt() and 15
+
+    /** Round tanks and silos have no windows (#829); houses, blocks, ovals and round towers keep theirs. */
+    @Test fun tanksHaveNoWindows() {
+        for (n in listOf(10, 16, 24)) for (r in listOf(12.0, 40.0, 100.0)) { assertTrue("$n $r", BuildingMesh.tank(round(n, r))); assertEquals(BuildingMesh.NO_WINDOWS, shade(round(n, r))) }
+        for (b in listOf(house(100, 100), round(8, 30.0), round(20, 40.0, h = 60.0), round(20, 40.0, squash = 0.7))) assertFalse(BuildingMesh.tank(b))
+        for (b in town) assertTrue(shade(b) < BuildingMesh.NO_WINDOWS)
+    }
 }

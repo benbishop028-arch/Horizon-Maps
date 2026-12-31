@@ -1552,6 +1552,8 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
           c *= mix(mix(vec3(0.935, 0.920, 0.895), vec3(1.02), own), vec3(1.0 + (own - 0.5) * 0.12), u_night);
           // (for its windows: the wall's direction, the building's height, and how many of its windows are lit, its own share)
           v_win = vec4(a_nrm.xy, h, pow(fract(sin(tv * 12.9898 + floor(h) * 0.731) * 43758.5453), 1.3));
+          // (15: a tank or silo, no windows)
+          if (tv - idx * 16.0 > 14.5) v_win.z = 0.0;
           float I = mix(0.1, 0.4, u_night);
           float l = clamp(dot(a_nrm, u_light), 0.0, 1.0);
           // (a sloped roof facing the moon no brighter than a flat one: lit full on they glared)
