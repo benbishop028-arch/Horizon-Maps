@@ -12,6 +12,7 @@ class PoiIconSizeTest {
         assertEquals(1.0, big("normal"), 1e-9); assertEquals(1.0, other("normal"), 1e-9)
         assertEquals(20.0 / 30, big("small"), 1e-9); assertEquals(20.0 / 24, other("small"), 1e-9)
         assertTrue(big("large") > 1.2 && other("large") > 1.2)
+        assertTrue(big("largest") > big("large") && other("largest") > other("large"))
     }
 
     @Test fun `every language has the words`() {

@@ -86,14 +86,14 @@ object MapExtras {
     @Volatile var evAll = true
     /** On a route: only the places that help a driver (see [QUIET_KEEP]), so bus stops, offices and small shops don't crowd the road ahead. */
     @Volatile var quiet = false
-    /** Settings › Places on the map › Place icon size: "small", "normal" or "large" (see [poiIconSize]). */
+    /** Settings › Places on the map › Place icon size: "small", "normal" or "large", and on the car screen "largest" (see [poiIconSize]). */
     @Volatile var poiSize = "normal"
     // The circles' widths at the normal size, in the app's units: what a driver looks for stands out (desko1973 #806, Inaccurate21 #813).
     private const val BIG = 30.0
     private const val USUAL = 24.0
     /** Every circle's width at the small size, and before there was a choice. */
     private const val SMALL = 20.0
-    private fun poiWidth(big: Boolean, size: String) = when (size) { "small" -> SMALL; "large" -> (if (big) BIG else USUAL) * 1.35; else -> if (big) BIG else USUAL }
+    private fun poiWidth(big: Boolean, size: String) = when (size) { "small" -> SMALL; "large" -> (if (big) BIG else USUAL) * 1.35; "largest" -> (if (big) BIG else USUAL) * 1.9; else -> if (big) BIG else USUAL }
     private fun byWidth(size: String, of: (Double, Double) -> Any): JSONArray = a("match", a("coalesce", a("get", "class"), "x"), a("fuel", "parking"),
         of(poiWidth(true, size), BIG), of(poiWidth(false, size), USUAL))
     /** How much the circle pictures, made at the normal size, are scaled. (A charger's class is "fuel" too.) */
