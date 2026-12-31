@@ -420,6 +420,9 @@ internal object PreferenceKeys {
     const val CHIME_VOL = "chimevol"
     /** On a wide screen, the arrow stays to the side when the cards fold away (instead of moving back to the middle). */
     const val ARROW_SIDE = "arrowside"
+    /** Saved vehicles as a list, and which is in use ([Garage], mronion212 #876). */
+    const val VEHICLES = "vehicles"
+    const val VEHICLE_IN_USE = "vehicleinuse"
     /** Preferred fuel brands (names with commas), and whether they come first ("first") or alone ("only") (mronion212 #880). */
     const val FUEL_BRANDS = "fuelbrands"
     const val FUEL_BRANDS_MODE = "fuelbrandsmode"

@@ -8472,6 +8472,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         startRoute(p, departMin, keepVia = true)
     }
 
+    /** Another of your vehicles picked on the route choice: the routes are worked out again for its size (#876). */
+    fun useVehicle(id: String) {
+        if (!Garage.use(prefs, id)) return
+        if (previewing) dest?.let { holdMode(); startRoute(it, departMin, keepVia = true) }
+    }
+
     /** "Plan a route" under Saved (#867): the route page for [p], waiting there. Nothing starts by itself. */
     fun planNew(p: Place) { startRoute(p); voiceHold = true; planOnly = true }
     // (not even with Settings › My routes › Start on it)

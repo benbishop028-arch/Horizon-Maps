@@ -386,6 +386,11 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val leaveNow = if (engine.departAtMs > 0) fmt.format(java.util.Date(engine.departAtMs)) else L.t("Now")
     val chipsPart: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // which of your saved vehicles the route is for, once there are two or more (#876)
+            if (driving) com.headunit.launcher.Garage.all(engine.prefs).takeIf { it.size > 1 }?.let { l ->
+                val now = com.headunit.launcher.Garage.inUse(engine.prefs)
+                l.firstOrNull { it.id == now }?.let { v -> PanelChip(vehicleIcon(v.lorry), v.name, openPart == "vehicle") { openPart = if (openPart == "vehicle") "" else "vehicle" } }
+            }
             PanelChip(Icons.Rounded.Schedule, L.t("Leave") + " · " + leaveNow, openPart == "leave") {
                 openPart = if (openPart == "leave") "" else "leave"
             }
@@ -401,6 +406,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         }
         if (openPart == "leave") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) { leavePart() }
+        if (openPart == "vehicle") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) { VehiclePills(engine) { openPart = "" } }
         if (openPart == "stops") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) { stopsPart() }
     }

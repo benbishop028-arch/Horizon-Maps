@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Saved vehicles (#876). */
+internal object I18nVehicles {
+    private val en = listOf("Your vehicles", "My vehicle", "In use", "Add a vehicle", "The settings below are for the one in use", "{0} m high · {1} t · {2} m long", "Name")
+    private val t = mapOf(
+        "nl" to listOf("Je voertuigen", "Mijn voertuig", "In gebruik", "Voertuig toevoegen", "De instellingen hieronder zijn voor het voertuig in gebruik", "{0} m hoog · {1} t · {2} m lang", "Naam"),
+        "de" to listOf("Deine Fahrzeuge", "Mein Fahrzeug", "Aktiv", "Fahrzeug hinzufügen", "Die Einstellungen unten gelten für das aktive Fahrzeug", "{0} m hoch · {1} t · {2} m lang", "Name"),
+        "fr" to listOf("Vos véhicules", "Mon véhicule", "Utilisé", "Ajouter un véhicule", "Les réglages ci-dessous concernent celui qui est utilisé", "{0} m de haut · {1} t · {2} m de long", "Nom"),
+        "es" to listOf("Tus vehículos", "Mi vehículo", "En uso", "Añadir un vehículo", "Los ajustes de abajo son del que está en uso", "{0} m de alto · {1} t · {2} m de largo", "Nombre"),
+        "esar" to listOf("Tus vehículos", "Mi vehículo", "En uso", "Agregar un vehículo", "Los ajustes de abajo son del que está en uso", "{0} m de alto · {1} t · {2} m de largo", "Nombre"),
+        "esmx" to listOf("Tus vehículos", "Mi vehículo", "En uso", "Agregar un vehículo", "Los ajustes de abajo son del que está en uso", "{0} m de alto · {1} t · {2} m de largo", "Nombre"),
+        "it" to listOf("I tuoi veicoli", "Il mio veicolo", "In uso", "Aggiungi un veicolo", "Le impostazioni qui sotto sono per quello in uso", "{0} m di altezza · {1} t · {2} m di lunghezza", "Nome"),
+        "pt" to listOf("Os seus veículos", "O meu veículo", "Em uso", "Adicionar um veículo", "As definições abaixo são para o que está em uso", "{0} m de altura · {1} t · {2} m de comprimento", "Nome"),
+        "ptbr" to listOf("Seus veículos", "Meu veículo", "Em uso", "Adicionar um veículo", "As configurações abaixo são do que está em uso", "{0} m de altura · {1} t · {2} m de comprimento", "Nome"),
+        "pl" to listOf("Twoje pojazdy", "Mój pojazd", "W użyciu", "Dodaj pojazd", "Ustawienia poniżej dotyczą używanego pojazdu", "{0} m wys. · {1} t · {2} m dł.", "Nazwa"),
+        "th" to listOf("ยานพาหนะของคุณ", "ยานพาหนะของฉัน", "กำลังใช้", "เพิ่มยานพาหนะ", "การตั้งค่าด้านล่างเป็นของคันที่กำลังใช้", "สูง {0} ม. · {1} ตัน · ยาว {2} ม.", "ชื่อ"),
+        "ja" to listOf("車両", "マイ車両", "使用中", "車両を追加", "下の設定は使用中の車両のものです", "高さ{0} m · {1} t · 長さ{2} m", "名前"),
+        "id" to listOf("Kendaraan Anda", "Kendaraan saya", "Dipakai", "Tambah kendaraan", "Setelan di bawah untuk kendaraan yang dipakai", "tinggi {0} m · {1} t · panjang {2} m", "Nama"),
+        "bg" to listOf("Вашите превозни средства", "Моето превозно средство", "В употреба", "Добавяне на превозно средство", "Настройките по-долу са за това в употреба", "{0} м височина · {1} т · {2} м дължина", "Име"),
+        "sl" to listOf("Vaša vozila", "Moje vozilo", "V uporabi", "Dodaj vozilo", "Spodnje nastavitve veljajo za vozilo v uporabi", "višina {0} m · {1} t · dolžina {2} m", "Ime"),
+        "ro" to listOf("Vehiculele tale", "Vehiculul meu", "În uz", "Adaugă un vehicul", "Setările de mai jos sunt pentru cel în uz", "{0} m înălțime · {1} t · {2} m lungime", "Nume"),
+        "eu" to listOf("Zure ibilgailuak", "Nire ibilgailua", "Erabiltzen", "Gehitu ibilgailua", "Beheko ezarpenak erabiltzen ari zarenarenak dira", "{0} m-ko altuera · {1} t · {2} m-ko luzera", "Izena"),
+        "zh" to listOf("你的車輛", "我的車輛", "使用中", "新增車輛", "以下設定適用於使用中的車輛", "高 {0} 公尺 · {1} 公噸 · 長 {2} 公尺", "名稱"),
+        "zhhk" to listOf("你嘅車輛", "我嘅車輛", "使用中", "新增車輛", "以下設定屬於使用緊嘅車輛", "高 {0} 米 · {1} 公噸 · 長 {2} 米", "名稱"),
+        "zhs" to listOf("你的车辆", "我的车辆", "使用中", "添加车辆", "以下设置适用于使用中的车辆", "高 {0} 米 · {1} 吨 · 长 {2} 米", "名称"),
+        "el" to listOf("Τα οχήματά σου", "Το όχημά μου", "Σε χρήση", "Προσθήκη οχήματος", "Οι ρυθμίσεις παρακάτω είναι για αυτό που χρησιμοποιείς", "ύψος {0} μ. · {1} τ. · μήκος {2} μ.", "Όνομα"),
+        "cs" to listOf("Vaše vozidla", "Moje vozidlo", "Používá se", "Přidat vozidlo", "Nastavení níže platí pro používané vozidlo", "výška {0} m · {1} t · délka {2} m", "Název"),
+        "fi" to listOf("Ajoneuvosi", "Oma ajoneuvo", "Käytössä", "Lisää ajoneuvo", "Alla olevat asetukset koskevat käytössä olevaa", "korkeus {0} m · {1} t · pituus {2} m", "Nimi"),
+        "sk" to listOf("Vaše vozidlá", "Moje vozidlo", "Používa sa", "Pridať vozidlo", "Nastavenia nižšie platia pre používané vozidlo", "výška {0} m · {1} t · dĺžka {2} m", "Názov"),
+        "da" to listOf("Dine køretøjer", "Mit køretøj", "I brug", "Tilføj et køretøj", "Indstillingerne herunder gælder det, der er i brug", "{0} m højt · {1} t · {2} m langt", "Navn"),
+        "hr" to listOf("Tvoja vozila", "Moje vozilo", "U upotrebi", "Dodaj vozilo", "Postavke u nastavku vrijede za vozilo u upotrebi", "visina {0} m · {1} t · duljina {2} m", "Naziv"),
+        "bs" to listOf("Tvoja vozila", "Moje vozilo", "U upotrebi", "Dodaj vozilo", "Postavke ispod vrijede za vozilo u upotrebi", "visina {0} m · {1} t · dužina {2} m", "Naziv"),
+        "sr" to listOf("Tvoja vozila", "Moje vozilo", "U upotrebi", "Dodaj vozilo", "Podešavanja ispod važe za vozilo u upotrebi", "visina {0} m · {1} t · dužina {2} m", "Naziv"),
+        "ms" to listOf("Kenderaan anda", "Kenderaan saya", "Digunakan", "Tambah kenderaan", "Tetapan di bawah untuk kenderaan yang digunakan", "tinggi {0} m · {1} t · panjang {2} m", "Nama"),
+        "hu" to listOf("Járműveid", "Saját jármű", "Használatban", "Jármű hozzáadása", "Az alábbi beállítások a használatban lévőre vonatkoznak", "{0} m magas · {1} t · {2} m hosszú", "Név"),
+        "tr" to listOf("Araçlarınız", "Aracım", "Kullanımda", "Araç ekle", "Aşağıdaki ayarlar kullanımdaki araç içindir", "{0} m yükseklik · {1} t · {2} m uzunluk", "Ad"),
+        "ar" to listOf("مركباتك", "مركبتي", "قيد الاستخدام", "إضافة مركبة", "الإعدادات أدناه للمركبة المستخدمة", "ارتفاع {0} م · {1} طن · طول {2} م", "الاسم"),
+        "he" to listOf("הרכבים שלך", "הרכב שלי", "בשימוש", "הוספת רכב", "ההגדרות למטה הן לרכב שבשימוש", "גובה {0} מ' · {1} טון · אורך {2} מ'", "שם"),
+        "ur" to listOf("آپ کی گاڑیاں", "میری گاڑی", "زیر استعمال", "گاڑی شامل کریں", "نیچے کی ترتیبات زیر استعمال گاڑی کی ہیں", "{0} میٹر اونچی · {1} ٹن · {2} میٹر لمبی", "نام"),
+        "sv" to listOf("Dina fordon", "Mitt fordon", "Används", "Lägg till fordon", "Inställningarna nedan gäller det som används", "{0} m högt · {1} t · {2} m långt", "Namn"),
+        "kn" to listOf("ನಿಮ್ಮ ವಾಹನಗಳು", "ನನ್ನ ವಾಹನ", "ಬಳಕೆಯಲ್ಲಿದೆ", "ವಾಹನ ಸೇರಿಸಿ", "ಕೆಳಗಿನ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಬಳಕೆಯಲ್ಲಿರುವ ವಾಹನಕ್ಕೆ", "{0} ಮೀ ಎತ್ತರ · {1} ಟನ್ · {2} ಮೀ ಉದ್ದ", "ಹೆಸರು"),
+        "mr" to listOf("तुमची वाहने", "माझे वाहन", "वापरात", "वाहन जोडा", "खालील सेटिंग्ज वापरात असलेल्या वाहनासाठी आहेत", "{0} मी उंच · {1} टन · {2} मी लांब", "नाव"),
+        "nb" to listOf("Kjøretøyene dine", "Mitt kjøretøy", "I bruk", "Legg til kjøretøy", "Innstillingene under gjelder det som er i bruk", "{0} m høyt · {1} t · {2} m langt", "Navn"),
+        "ru" to listOf("Ваши машины", "Моя машина", "Используется", "Добавить машину", "Настройки ниже относятся к используемой машине", "{0} м высота · {1} т · {2} м длина", "Название"),
+        "uk" to listOf("Ваші авто", "Моє авто", "Використовується", "Додати авто", "Налаштування нижче стосуються авто, що використовується", "{0} м заввишки · {1} т · {2} м завдовжки", "Назва"),
+        "vi" to listOf("Xe của bạn", "Xe của tôi", "Đang dùng", "Thêm xe", "Cài đặt bên dưới dành cho xe đang dùng", "cao {0} m · {1} tấn · dài {2} m", "Tên"),
+        "ml" to listOf("നിങ്ങളുടെ വാഹനങ്ങൾ", "എന്റെ വാഹനം", "ഉപയോഗത്തിൽ", "വാഹനം ചേർക്കുക", "താഴെയുള്ള ക്രമീകരണങ്ങൾ ഉപയോഗത്തിലുള്ള വാഹനത്തിന്റേതാണ്", "{0} മീ ഉയരം · {1} ടൺ · {2} മീ നീളം", "പേര്"),
+        "ta" to listOf("உங்கள் வாகனங்கள்", "என் வாகனம்", "பயன்பாட்டில்", "வாகனத்தைச் சேர்", "கீழே உள்ள அமைப்புகள் பயன்பாட்டில் உள்ள வாகனத்திற்கானவை", "{0} மீ உயரம் · {1} டன் · {2} மீ நீளம்", "பெயர்"),
+        "te" to listOf("మీ వాహనాలు", "నా వాహనం", "వాడుకలో ఉంది", "వాహనాన్ని జోడించండి", "కింది సెట్టింగ్‌లు వాడుకలో ఉన్న వాహనానికి", "{0} మీ ఎత్తు · {1} టన్నులు · {2} మీ పొడవు", "పేరు"),
+        "ko" to listOf("내 차량 목록", "내 차량", "사용 중", "차량 추가", "아래 설정은 사용 중인 차량에 적용됩니다", "높이 {0} m · {1} t · 길이 {2} m", "이름"),
+        "ca" to listOf("Els teus vehicles", "El meu vehicle", "En ús", "Afegeix un vehicle", "Els ajustos de sota són del que està en ús", "{0} m d'alçada · {1} t · {2} m de llargada", "Nom"),
+        "mk" to listOf("Твоите возила", "Моето возило", "Во употреба", "Додај возило", "Поставките подолу се за возилото во употреба", "висина {0} м · {1} т · должина {2} м", "Име"),
+        "sq" to listOf("Automjetet e tua", "Automjeti im", "Në përdorim", "Shto një automjet", "Cilësimet më poshtë janë për atë në përdorim", "{0} m i lartë · {1} t · {2} m i gjatë", "Emri"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

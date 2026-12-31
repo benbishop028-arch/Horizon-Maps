@@ -1,0 +1,118 @@
+package com.headunit.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.headunit.launcher.Garage
+import com.headunit.launcher.L
+import com.headunit.launcher.NavEngine
+import com.headunit.launcher.PreferenceKeys
+import com.headunit.launcher.Prefs
+import java.util.Locale
+
+internal fun vehicleIcon(lorry: Boolean) = if (lorry) Icons.Rounded.LocalShipping else Icons.Rounded.DirectionsCar
+
+/** "4.0 m × 2.55 m × 16.5 m · 44 t", or just "Car". */
+private fun vehicleLine(v: Garage.Saved): String {
+    if (!v.lorry) return L.t("Car")
+    fun m(k: String, d: Int) = String.format(Locale.US, "%.2f", v.num(k, d) / 100.0).removeSuffix("0")
+    val t = v.num(PreferenceKeys.LORRY_WEIGHT, 440)
+    return L.t("{0} m high · {1} t · {2} m long", m(PreferenceKeys.LORRY_HEIGHT, 400), if (t % 10 == 0) "${t / 10}" else String.format(Locale.US, "%.1f", t / 10.0), m(PreferenceKeys.LORRY_LENGTH, 1650))
+}
+
+/** Settings › Routes & vehicle: your vehicles, the one in use outlined; a tap on another switches to it (#876). */
+@Composable
+internal fun VehiclesGroup(prefs: Prefs) {
+    val c = LocalVw.current
+    val saved = Garage.all(prefs)
+    val now = Garage.inUse(prefs)
+    // (only the one: shown as it is, without being saved)
+    val list = saved.ifEmpty { listOf(Garage.Saved("", L.t("My vehicle"), Garage.KEYS.associateWith { prefs.s(it, "") })) }
+    var edit by remember { mutableStateOf<Garage.Saved?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    SGroup(L.t("Your vehicles"), footer = if (saved.size > 1) L.t("The settings below are for the one in use") else null) {
+        Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (v in list) {
+                val on = saved.isEmpty() || v.id == now
+                val shape = RoundedCornerShape(16.dp)
+                Row(Modifier.fillMaxWidth().clip(shape).background(if (on) c.accent.copy(alpha = 0.13f) else c.tile).then(if (on) Modifier.border(2.dp, c.accent, shape) else Modifier)
+                    .pressClick { if (!on) Garage.use(prefs, v.id) }.padding(start = 14.dp, end = 6.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(vehicleIcon(v.lorry), null, tint = if (on) c.accent else c.text, modifier = Modifier.size(26.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text(v.name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(vehicleLine(v), color = c.sub, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (on) Text(L.t("In use"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = if (saved.isEmpty()) 10.dp else 2.dp))
+                    if (saved.isNotEmpty()) Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).pressClick { edit = v }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Edit, L.t("Rename"), tint = c.sub, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+            if (saved.size < Garage.MOST) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { adding = true }.padding(horizontal = 14.dp).heightIn(min = 54.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Rounded.Add, null, tint = c.accent, modifier = Modifier.size(26.dp))
+                Text(L.t("Add a vehicle"), color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    if (adding) VehicleDialog(L.t("Add a vehicle"), "", kind = true, onSave = { n, lorry ->
+        Garage.add(prefs, n.ifBlank { L.t(if (lorry) "Lorry" else "Car") }, lorry, L.t("My vehicle")); adding = false
+    }, onRemove = null) { adding = false }
+    edit?.let { v ->
+        VehicleDialog(L.t("Rename"), v.name, kind = false, onSave = { n, _ -> Garage.rename(prefs, v.id, n.ifBlank { v.name }); edit = null },
+            onRemove = if (saved.size > 1) ({ Garage.remove(prefs, v.id); edit = null }) else null) { edit = null }
+    }
+}
+
+@Composable
+private fun VehicleDialog(title: String, start: String, kind: Boolean, onSave: (String, Boolean) -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit) {
+    val c = LocalVw.current
+    var name by remember { mutableStateOf(start) }
+    var lorry by remember { mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LookDialogTitle(title, vehicleIcon(lorry))
+            SField(name, { name = it.take(40) }, placeholder = L.t("Name"), width = 436.dp, fill = true)
+            if (kind) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill(L.t("Car"), !lorry, { lorry = false }); Pill(L.t("Lorry"), lorry, { lorry = true }) }
+            LookDialogButtons(L.t("Save"), { onSave(name.trim(), lorry) }, others = listOfNotNull(onRemove?.let { L.t("Remove") to it }, L.t("Cancel") to onClose))
+        }
+    }
+}
+
+/** The route choice's row of vehicles, once its button is tapped. */
+@Composable
+internal fun VehiclePills(engine: NavEngine, done: () -> Unit) {
+    val now = Garage.inUse(engine.prefs)
+    for (v in Garage.all(engine.prefs)) Pill(v.name, v.id == now, { done(); engine.useVehicle(v.id) })
+}

@@ -766,6 +766,7 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
     // (these choices are for routes from the online service: without a key they'd change nothing, so they say what they need)
     val needsKey = !engine.hasKey && BuildConfig.STORE != "play"
     val keyNote = L.t("Online routes need your API key")
+    OnBasics { VehiclesGroup(prefs) }
     VehicleGroup(prefs, engine.imperial)
     SGroup(L.t("Avoid"), footer = L.t("Changes apply to the next route you plan. \"Avoid this road\" on the map only lasts for that trip.")) {
         SToggle(prefs, L.t("Avoid toll roads"), "avoid_toll", false, if (prefs.b(PreferenceKeys.AVOID_TOLL, false)) L.t("Everywhere") else null)
