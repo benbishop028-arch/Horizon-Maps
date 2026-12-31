@@ -80,6 +80,8 @@ class Route(
     @Volatile var lorry: String = ""
     /** Which service planned it ("mapbox", "tomtom"; "" offline). */
     @Volatile var from: String = ""
+    /** The routing response explicitly included a numeric traffic delay (zero is valid, absence is not). */
+    var reportedTrafficDelay: Boolean = false
     /** Planned from the device's own roads, with no live traffic in it: the trip card says so. (False once fresh traffic is copied on.) */
     @Volatile var noLive: Boolean = false
     /** On the route choice, with live traffic: what it takes now ([nowTime], 0: not known) and how much of that is delay. */
@@ -118,6 +120,7 @@ class Route(
     fun withTime(secs: Double, late: Double = 0.0): Route {
         val n = Route(pts, cum, steps, len, secs, late, lanes, sev)
         n.clock = clock
+        n.reportedTrafficDelay = reportedTrafficDelay && late == delay
         n.unknown = unknown; n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.closed = closed; n.closedInc = closedInc; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.tollCost = tollCost; n.noToll = noToll
         n.baseTime = if (baseTime > 0) baseTime else time
@@ -1112,7 +1115,7 @@ object TomTomRest {
             val i = insArr.optJSONObject(it) ?: return@mapNotNull null
             if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) own(i) to i.optDouble("travelTimeInSeconds") else null
         }, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, true)
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.tunnels = tunnelSecs; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollCost = tollCost }
+        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.reportedTrafficDelay = s?.optDouble("trafficDelayInSeconds", Double.NaN)?.let { d -> d.isFinite() && d >= 0.0 } == true; it.tunnels = tunnelSecs; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollCost = tollCost }
     }
 
     /** What the tolls cost a car, from the route's toll, country and road number sections; the road numbers in its directions when it has none of those. */
