@@ -4319,7 +4319,7 @@ private fun exampleTurn(): com.headunit.launcher.TurnInfo {
     return remember(L.locale) {
         com.headunit.launcher.TurnInfo(
             500.0, "A38", "TURN_RIGHT", "TURN_LEFT",
-            L.t("Then {0}", Geo.maneuverText("TURN_LEFT") + L.t(" onto {0}", "B4123")),
+            com.headunit.launcher.ThenTurn.followUp("TURN_LEFT", Geo.maneuverText("TURN_LEFT"), L.t(" onto {0}", "B4123")),
             com.headunit.launcher.LaneSec(0.0, 1.0, listOf(
                 com.headunit.launcher.Lane(listOf("LEFT"), null), com.headunit.launcher.Lane(listOf("STRAIGHT"), null),
                 com.headunit.launcher.Lane(listOf("RIGHT"), "RIGHT"))),

@@ -10371,7 +10371,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 refRx.matches(target) -> L.t(" for the {0}", target)
                 else -> L.t(" onto {0}", target)
             }
-            main += L.t(", then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + forWhat)
+            main += ThenTurn.followUp(nxt.maneuver, Geo.maneuverText(nxt.maneuver, nxt.roundExit), forWhat, spoken = true)
         }
         return main
     }

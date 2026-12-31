@@ -43,7 +43,27 @@ class I18nDutchAlertsTest {
         assertEquals("Automatische 3D-routevoorvertoning", nl["Fly along a new route"])
         assertEquals("3D-knipperbollen bij zebrapaden", nl["3D Belisha beacons"])
         assertEquals("Super (E5)", nl["Super"])
-        assertEquals("Werk aan de weg", nl["Roadworks"])
+        assertEquals("Wegwerkzaamheden", nl["Roadworks"])
+        assertEquals("Flitsmelding zichtbaar houden", nl["Keep pop-up until past"])
+        assertEquals("Houdt de flitserbanner op het scherm tot je er voorbij bent, in plaats van hem na enkele seconden te verbergen", nl["Keeps the camera banner on screen until you pass it, instead of hiding it after a few seconds"])
         assertEquals("Met één tik melden. Andere bestuurders kunnen je melding bevestigen.", nl["One tap sends it. Others can confirm it."])
+    }
+    @Test fun laneCountsAndTrafficDelayUseNaturalDutch() {
+        val previous = if (L.us) "enus" else L.lang
+        try {
+            L.set("nl")
+            assertEquals("Gebruik de 2 linker rijstroken", L.t("Use the left {0} lanes", 2))
+            assertEquals("Gebruik de 2 rechter rijstroken", L.t("Use the right {0} lanes", 2))
+            assertEquals("Gebruik de 2 middelste rijstroken", L.t("Use the middle {0} lanes", 2))
+            assertEquals("ga naar de 2 linker rijstroken", L.t("move into the left {0} lanes", 2))
+            assertEquals("ga naar de 2 rechter rijstroken", L.t("move into the right {0} lanes", 2))
+            assertEquals("ga naar de 2 middelste rijstroken", L.t("move into the middle {0} lanes", 2))
+            assertEquals("+3 min vertraging", L.t("+{0} min traffic", 3))
+            assertEquals(" · 3 min vertraging", L.t(" · {0} min in traffic", 3))
+            assertEquals("Wegwerkzaamheden", L.t("Roadworks"))
+            assertEquals("Minder verkeer", L.t("Less traffic"))
+            assertEquals("Meer verkeer", L.t("More traffic"))
+            assertEquals("Vergelijkbaar verkeer", L.t("Similar traffic"))
+        } finally { L.set(previous) }
     }
 }

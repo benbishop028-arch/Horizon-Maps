@@ -45,6 +45,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - GPX tracks are followed more closely: with an API key and a signal, the app checks where the route would cut a corner off your track and brings it back onto it (thanks to prozorowicz-leszek, #845)
 - Your own 3D model keeps its own size: changing it no longer changes the size of the arrow or the built-in car too (thanks to mronion212, #878)
 - Catalan: about 80 wordings corrected by a native speaker (thanks to MiquelVillarta, #823)
+- Dutch: directions with one turn after another, lanes, delays and roadworks read more naturally, on screen and spoken (thanks to mronion212, #859)
 
 ### Fixed
 
