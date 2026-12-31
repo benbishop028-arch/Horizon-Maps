@@ -4,8 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
-### New
+## 1.0.1561 — 31 Dec 2026
 
+### New
 - Reports shared with Pusula Maps: police, crashes, hazards and cameras reported by drivers using Pusula Maps, another navigation app, now show on your map too, and a tap says which app each came from. Yours go to its drivers only if you say yes: the app asks once, and you can change it in Settings › Alerts › Reports from other drivers
 - Street names on Android Auto: show all, main roads only or none, in Settings, under the car screen sizes (thanks to em-pi-three, #840)
 - Head unit launchers: the navigation notification now also carries the lanes, distance and time left, the next camera and the destination, plus the speed limit with no route (thanks to iam-malc, #857)
@@ -50,7 +51,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Less memory after unplugging: the map and trip from Android Auto are now fully cleared from memory when the car disconnects
 
 ### Fixed
-
 - Traffic lights off your route: one for each junction, the nearest to you, instead of the far side's as well (thanks to karthikeyansr-lgtm, #821)
 - Street name: it now changes where the road's name changes partway along a straight road, at a crossroads say (thanks to LaevaertK, #777)
 - GPX tracks: a stop added while following one is now visited where it comes along the track, not before its start (thanks to prozorowicz-leszek, #845)
