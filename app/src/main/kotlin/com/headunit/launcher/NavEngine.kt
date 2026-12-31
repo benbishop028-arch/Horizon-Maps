@@ -6906,7 +6906,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // Painted lane arrows can be visible well before the turn card is in its final
                 // close-up. Zoom in progressively for that whole lane-guidance section so the
                 // road-level arrows are readable, especially on motorways and dual carriageways.
-                if (laneKey != null && prefs.b(PreferenceKeys.LANEMAP, true)) {
+                if (laneKey != null && !laneThru && prefs.b(PreferenceKeys.LANEMAP, true)) {
                     val laneRange = if (laneFast) 1300.0 else 450.0
                     val laneNear = ((laneRange - t.dist) / laneRange).coerceIn(0.0, 1.0)
                     z += (if (laneFast) 0.95 else 0.65) * laneNear
@@ -6931,7 +6931,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // lanes on a small screen (mini-mie #415)
         // (Further, -1: half a step less, for a wider view round junctions)
         val jz = 0.5 * junctionZoomLevel()
-        if (navigating && laneKey != null && lt != null && lt.dist < (if (laneFast) 1300.0 else 450.0) && prefs.b(PreferenceKeys.LANE_VIEW, true)) {
+        if (navigating && laneKey != null && !laneThru && lt != null && lt.dist < (if (laneFast) 1300.0 else 450.0) && prefs.b(PreferenceKeys.LANE_VIEW, true)) {
             val laneNear = ((if (laneFast) 1300.0 else 450.0) - lt.dist) / (if (laneFast) 1300.0 else 450.0)
             z = max(z, 16.9 + jz + 0.9 * laneNear.coerceIn(0.0, 1.0))
             top = 18.2 + jz
@@ -7009,7 +7009,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val t = turn
             val m = t?.maneuver?.uppercase() ?: ""
             val ordinaryTurn = m.contains("ROUNDABOUT") || m.contains("ROTARY") || m.contains("TURN") || m.startsWith("SHARP") || m.contains("UTURN")
-            val complex = t != null && !ordinaryTurn && (m.startsWith("KEEP") || m.contains("EXIT") || m.contains("RAMP") || m.contains("FORK") || laneKey != null || t.exitNo.isNotBlank())
+            val complex = t != null && !ordinaryTurn && (m.startsWith("KEEP") || m.contains("EXIT") || m.contains("RAMP") || m.contains("FORK") || (laneKey != null && !laneThru) || t.exitNo.isNotBlank())
             if (t != null && complex && t.dist in 5.0..220.0) {
                 closeF = ((220.0 - t.dist) / 140.0).coerceIn(0.0, 1.0)
                 if (tilt > 44.0) tilt += (44.0 - tilt) * closeF
@@ -7073,7 +7073,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // user/viewport zoom offsets must not silently pull the map back until the ribbons look
         // detached from the road. Tighten the view as the manoeuvre gets closer.
         val laneTurnDistance = if (navigating) turn?.dist else null
-        val laneZoomFloor = if (navigating && laneKey != null && prefs.b(PreferenceKeys.LANE_VIEW, true)) {
+        val laneZoomFloor = if (navigating && laneKey != null && !laneThru && prefs.b(PreferenceKeys.LANE_VIEW, true)) {
             when {
                 laneTurnDistance != null && laneTurnDistance < 100.0 -> 18.25
                 laneTurnDistance != null && laneTurnDistance < 300.0 -> 18.05
@@ -9448,6 +9448,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val thruSec = if (turnSec == null) LaneChoice.through(r.lanes, progress, cur.off, if (fastRoad) 1200.0 else 450.0) else null
             val laneSec = turnSec ?: thruSec
             val laneDist = if (thruSec != null) max(0.0, thruSec.end - progress) else d
+            laneThru = thruSec != null
             if (thruSec != null) updateLaneMarks(r, cur.copy(off = thruSec.end, maneuver = "STRAIGHT"), thruSec, laneDist)
             else updateLaneMarks(r, cur, laneSec, d)
             updateTurnArrow(r, if (onApproach) k + 100_000 else k, cur, d, arriving)
@@ -11545,6 +11546,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     private var laneKey: Pair<Double, LaneSec>? = null
+    /** Those lanes are for a junction you drive straight on through: they show, but the map doesn't close in as if you were leaving there (#842). */
+    private var laneThru = false
 
     private fun laneHit(dir: String, maneuver: String): Boolean {
         val m = maneuver.uppercase()
