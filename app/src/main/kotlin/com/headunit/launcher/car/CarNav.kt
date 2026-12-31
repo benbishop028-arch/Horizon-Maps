@@ -417,6 +417,8 @@ class CarNavSession : Session() {
                 try { holder.engine?.let { if (it.closeToEnd()) it.endRoute() } } catch (e: Exception) { }
                 try { holder.engine?.shutdown() } catch (e: Exception) { }
                 try { if (!com.headunit.launcher.RouteSync.anyGuiding()) NavService.stop(carContext.applicationContext) } catch (e: Exception) { }
+                // (Settings › Android Auto: the app on the phone closes too, once the car has really gone)
+                try { com.headunit.launcher.CloseOnUnplug.carScreenGone(carContext.applicationContext) } catch (e: Exception) { }
                 CarTicks.tick = null
                 surface.release()
                 holder.engine = null; holder.map = null

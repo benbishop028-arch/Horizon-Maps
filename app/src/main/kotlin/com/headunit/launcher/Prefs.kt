@@ -366,6 +366,10 @@ internal object PreferenceKeys {
     const val CAR_SOUND_BTN = "car_soundbtn"
     /** Android Auto: Report stays up while the other buttons fade (on by default, GitHub #768). */
     const val CAR_REPORT_KEEP = "car_reportkeep"
+    /** Android Auto: close the app on the phone too (ending its trip) when the car disconnects. Off by default (SonicBjork, #705). */
+    const val CAR_CLOSE_ON_UNPLUG = "car_closeunplug"
+    /** When the car disconnected with that on and the app not closed yet (ms), 0 otherwise. */
+    const val CAR_UNPLUGGED_AT = "car_unpluggedat"
     /** The map in 3D (true) or flat 2D: remembered between drives, and shared by the phone / head unit and Android Auto. */
     const val VIEW_3D = "view3d"
     /** The donate card has been shown (it's shown once, a day or more after install). */

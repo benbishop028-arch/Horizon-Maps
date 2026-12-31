@@ -373,6 +373,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Microphone", "", "Voice search on the car screen", 14),
     SettingRef("Use car data", "Switch off the car's speed, battery level and position over Android Auto", "Car data", 14),
     SettingRef("Speed, battery and position", "The car's own speed, battery level and position over Android Auto", "Car data", 14),
+    SettingRef("Close the app when Android Auto disconnects", "When the phone disconnects from the car, by cable or wireless, Horizon Nav on the phone closes too and any trip on the phone ends", "Android Auto", 14),
     SettingRef("Keep the arrow in the middle", "In the middle of the screen, unless a card would cover it", "Card positions on the car screen", 14),
     SettingRef("Trip card", "Where it sits on the car screen", "Card positions on the car screen", 14),
     SettingRef("Turn card", "Top left, top right or by steering wheel", "Card positions on the car screen", 14),
