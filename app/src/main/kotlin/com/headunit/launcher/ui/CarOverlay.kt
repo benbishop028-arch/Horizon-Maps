@@ -600,6 +600,16 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             CarButtons.rowDp * LocalAaDpPx.current > (if (a != null) a.right.toFloat() else wPx) - with(dens) { (left + turnCardW).toPx() }
         val topTarget = if ((mir && stripUp && !sideRow) || overRow) maxOf(insT, with(dens) { aaBtn.toDp() }) + 6.dp else if (portrait || round) insT + edge
             else with(dens) { com.headunit.launcher.ScreenFit.wideTop((a?.top ?: 0).toFloat(), LocalAaDpPx.current, 12.dp.toPx()).toDp() } + edge
+        // Split screen: once most of Android Auto's buttons have hidden, the turn card goes up into their row, beside the one that stays (Report),
+        // instead of leaving a strip of map above it (frjunakovic, #883). Only the turn card: the panels keep clear of the row
+        // (wide or stacked: both were kept under the row for as long as one button stayed. A car screen that has never passed on a touch may never
+        // hide its buttons, unless Android Auto says that the top is free)
+        val rowHidden = splitView && !stripTimed && (aaTouch || a!!.top < aaBtn * 0.5f)
+        val besideW = if (!rowHidden || mir || round || tall || folded || !guiding || arriving || covered || CarReportCard.open || !(overRow || (portrait && a!!.top >= aaBtn))) 0f
+            else com.headunit.launcher.ScreenFit.besideButtons((maxWidth - left - tileR - edge).value, if (CarButtons.stays) 1 else 0, with(dens) { aaBtn.toDp() }.value)
+        val turnTopTarget = if (besideW > 0f) with(dens) { com.headunit.launcher.ScreenFit.cardsTop((a?.top ?: 0).toFloat(), LocalAaDpPx.current, false).toDp() } + edge else topTarget
+        val turnTopW = if (besideW > 0f) minOf(turnCardW, besideW.dp) else turnCardW
+        val turnTop by androidx.compose.animation.core.animateDpAsState(turnTopTarget, tween(300), label = "carTurnTop")
         // On tall screens Android Auto's buttons hide after a few seconds and the cards move up smoothly.
         val top by androidx.compose.animation.core.animateDpAsState(topTarget, tween(300), label = "carTop")
         // (the app's own buttons down the left and, under them, the speed)
@@ -708,7 +718,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val alertOnTrip = c.dock && guiding && !arriving && !covered && !small && !tripCol && !placesOpen
         // (the trip card, the warning on it, and in split screen your speed above that: about this much under the turn card)
         val alertAlone = alertOnTrip && (!portrait || upTile) && turnH > 0 &&
-            maxHeight - top - bottom - with(dens) { turnH.toDp() } < (190.dp + (if (splitView) 86.dp else 0.dp) + (if (alert?.voteId?.isNotBlank() == true) 68.dp else 0.dp)) * tripScale
+            maxHeight - turnTop - bottom - with(dens) { turnH.toDp() } < (190.dp + (if (splitView) 86.dp else 0.dp) + (if (alert?.voteId?.isNotBlank() == true) 68.dp else 0.dp)) * tripScale
         // Keep Android Auto's Stop available for the column, which can be clipped on a short split screen.
         val endOnCard = guiding && !arriving && !tile && !tripCol && "end" in carTripButtonsOn(engine.prefs)
         androidx.compose.runtime.SideEffect { com.headunit.launcher.car.CarLayout.endOnCard = endOnCard }
@@ -721,7 +731,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         }
         var speedUnderH by remember { mutableStateOf(0) }
         // (worked out here: the screen's height can't be read from inside the column below)
-        val optionalRoom = (maxHeight - top - bottom - with(dens) { (aboveH + bottomColH + (if (tripCol) tripColH else 0) + (if (speedUnderTurn) speedUnderH else 0)).toDp() } - 28.dp - (if (speedUnderTurn) 8.dp else 0.dp)).coerceAtLeast(0.dp)
+        val optionalRoom = (maxHeight - turnTop - bottom - with(dens) { (aboveH + bottomColH + (if (tripCol) tripColH else 0) + (if (speedUnderTurn) speedUnderH else 0)).toDp() } - 28.dp - (if (speedUnderTurn) 8.dp else 0.dp)).coerceAtLeast(0.dp)
         // the lines along the bottom of the turn card (average speed check, services, parking...: they were cards of their own
         // under it): as many as leave the turn card clear of what's at the bottom of the screen (the trip card, the speed), one
         // taken away when it would reach them and one given back when there's room again (with a margin, so it can't flicker)
@@ -761,7 +771,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             kotlinx.coroutines.delay(300)
             // (a warning on the trip card makes it taller for a few seconds; one in its place is shorter than it, so that counts)
             if (alertOnTrip && engine.alert != null && !alertAlone) return@LaunchedEffect
-            val need = turnH + bottomColH + with(dens) { 8.dp.toPx() }; val have = with(dens) { (maxHeight - topTarget - bottom).toPx() }
+            val need = turnH + bottomColH + with(dens) { 8.dp.toPx() }; val have = with(dens) { (maxHeight - turnTopTarget - bottom).toPx() }
             // (the extra lines on the turn card go first, one at a time, see below)
             if (need > have && extraMax > extraKeep) return@LaunchedEffect
             if (need > have && grew[0] == showing) grew[1] = showing
@@ -773,13 +783,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             if ((squeeze >= 1f && squeezeUp >= 1f) || (portrait && !upTile) || placesOpen || tripCol || !guiding || !showTurn || turnH == 0 || bottomColH == 0) return@LaunchedEffect
             kotlinx.coroutines.delay(5_000)
             if ((alertOnTrip && engine.alert != null) || grew[1] == showing) return@LaunchedEffect
-            val need = turnH + bottomColH + with(dens) { 8.dp.toPx() }; val have = with(dens) { (maxHeight - topTarget - bottom).toPx() }
+            val need = turnH + bottomColH + with(dens) { 8.dp.toPx() }; val have = with(dens) { (maxHeight - turnTopTarget - bottom).toPx() }
             val up = ((mir && stripUp) || overRow) && squeezeUp < 1f
             val now = if (up) squeezeUp else squeeze
             val back = com.headunit.launcher.ScreenFit.unsqueeze(now, need, have)
             if (back > now) { grew[0] = showing; if (up) squeezeUp = back else squeeze = back }
         }
-        val extraFreePx = with(dens) { (maxHeight - top - bottom - 12.dp).toPx() } - bottomColH - aboveH - (if (tripCol) tripColH else 0) - (if (speedUnderTurn) speedUnderH else 0)
+        val extraFreePx = with(dens) { (maxHeight - turnTop - bottom - 12.dp).toPx() } - bottomColH - aboveH - (if (tripCol) tripColH else 0) - (if (speedUnderTurn) speedUnderH else 0)
         // (judged a moment after each change, once the card has been laid out again: judged straight away, the card's height was
         // still the old, taller one, so every line was taken away in one go and the car parks never came back, Dotancom #324)
         androidx.compose.runtime.LaunchedEffect(extraMax, extraCap, extraWhat, extraFreePx.toInt()) {
@@ -792,7 +802,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             else if (extraFreePx < 0f && extraMax > keep) { grownH[0] = maxOf(grownH[0], aboveH); extraMax -= 1 }
             else if (extraFreePx > need && extraMax < extraCap) extraMax += 1
         }
-        if (showTurn && !settingsOpen && !altsOpen && !searching && !stopsOpen) Box(Modifier.align(al(Alignment.TopStart)).pads(start = left, top = top).width(turnCardW)
+        if (showTurn && !settingsOpen && !altsOpen && !searching && !stopsOpen) Box(Modifier.align(al(Alignment.TopStart)).pads(start = left, top = turnTop).width(turnTopW)
             .onSizeChanged { turnH = it.height; turnW = it.width }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()); cover(0, it.boundsInRoot()) }) {
             // the turn card, with the junction sign or roundabout diagram under it and any advice for the conditions, as on the head unit
             Column(verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
@@ -957,11 +967,11 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // the warning ends, as its going changes the sizes)
         LaunchedEffect(alert != null, tripCol, alertUnder, below) {
             if (alert == null || !tripCol) colAway = false
-            else if (alertUnder && maxHeight - top - bottom - below < (if (alert?.voteId?.isNotBlank() == true) 150.dp else 84.dp)) colAway = true
+            else if (alertUnder && maxHeight - turnTop - bottom - below < (if (alert?.voteId?.isNotBlank() == true) 150.dp else 84.dp)) colAway = true
         }
-        val alertMod = if (alertUnder) Modifier.align(al(Alignment.TopStart)).pads(start = left, end = rightTop, top = top + below)
+        val alertMod = if (alertUnder) Modifier.align(al(Alignment.TopStart)).pads(start = left, end = rightTop, top = turnTop + below)
             else if (tall) Modifier.align(al(Alignment.TopStart)).pads(start = left, top = top + below).width(turnCardW)
-            else if (portrait) Modifier.align(al(Alignment.TopStart)).pads(start = left, end = rightTop + 64.dp, top = top + below)
+            else if (portrait) Modifier.align(al(Alignment.TopStart)).pads(start = left, end = rightTop + 64.dp, top = turnTop + below)
             // (beside the turn card, from where it actually ends: it was started 42% of the way across, which a turn card of that
             // width, set in from the edge, ran a little past, so the two overlapped)
             else Modifier.align(Alignment.TopCenter).pads(top = top,

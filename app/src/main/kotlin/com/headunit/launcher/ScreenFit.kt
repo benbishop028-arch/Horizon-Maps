@@ -343,6 +343,12 @@ internal object ScreenFit {
     fun cardsTop(top: Float, aaPx: Float, up: Boolean): Float = if (!up && aaPx > 0f && top >= AA_BUTTONS * aaPx) top - AA_BUTTONS * aaPx else top
 
     /**
+     * Split screen (#883): how wide the turn card can be beside Android Auto's buttons, right at the top of the map, in the cards' units; 0 when
+     * it has to stay under them. [room]: the width the card has under the row, [buttons]: how many are up, [unit]: how wide one is.
+     */
+    fun besideButtons(room: Float, buttons: Int, unit: Float, least: Float = 220f): Float = (room - buttons * unit).let { if (it >= least) it else 0f }
+
+    /**
      * The same on a wide car screen, where the cards go level with Android Auto's buttons and so ignore the row kept free for them. More than
      * that row at the top is something else, the car's own controls over the map (a Mini's round screen, SanStarko #763): the cards go under it.
      */

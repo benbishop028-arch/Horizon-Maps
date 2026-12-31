@@ -356,4 +356,10 @@ class ScreenFitTest {
         assertTrue(at(260f, 900f, 200f).isNaN())                  // too far from your arrow
         assertEquals(350f, ScreenFit.nameClear(350f, 900f, 300f, 30f, cards, 2, 1000f, 1000f, 10f), 0.01f)
     }
+
+    @Test fun `split screen, the turn card goes beside one button but not beside three, #883`() {
+        assertEquals(338f, ScreenFit.besideButtons(414f, 1, 76f), 0.1f)
+        assertEquals(414f, ScreenFit.besideButtons(414f, 0, 76f), 0.1f)
+        assertEquals(0f, ScreenFit.besideButtons(414f, 3, 76f), 0.1f)
+    }
 }
