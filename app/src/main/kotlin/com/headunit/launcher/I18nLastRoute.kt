@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The last route you drove, offered again under the search bar (#867). */
+internal object I18nLastRoute {
+    private val en = listOf("Last route: {0}", "today", "yesterday")
+    private val t = mapOf(
+        "nl" to listOf("Laatste route: {0}", "vandaag", "gisteren"),
+        "de" to listOf("Letzte Route: {0}", "heute", "gestern"),
+        "fr" to listOf("Dernier itinéraire : {0}", "aujourd'hui", "hier"),
+        "es" to listOf("Última ruta: {0}", "hoy", "ayer"),
+        "esar" to listOf("Última ruta: {0}", "hoy", "ayer"),
+        "esmx" to listOf("Última ruta: {0}", "hoy", "ayer"),
+        "it" to listOf("Ultimo percorso: {0}", "oggi", "ieri"),
+        "pt" to listOf("Última rota: {0}", "hoje", "ontem"),
+        "ptbr" to listOf("Última rota: {0}", "hoje", "ontem"),
+        "pl" to listOf("Ostatnia trasa: {0}", "dzisiaj", "wczoraj"),
+        "th" to listOf("เส้นทางล่าสุด: {0}", "วันนี้", "เมื่อวาน"),
+        "ja" to listOf("前回のルート: {0}", "今日", "昨日"),
+        "id" to listOf("Rute terakhir: {0}", "hari ini", "kemarin"),
+        "bg" to listOf("Последен маршрут: {0}", "днес", "вчера"),
+        "sl" to listOf("Zadnja pot: {0}", "danes", "včeraj"),
+        "ro" to listOf("Ultimul traseu: {0}", "azi", "ieri"),
+        "eu" to listOf("Azken ibilbidea: {0}", "gaur", "atzo"),
+        "zh" to listOf("上次路線：{0}", "今天", "昨天"),
+        "zhhk" to listOf("上次路線：{0}", "今日", "昨日"),
+        "zhs" to listOf("上次路线：{0}", "今天", "昨天"),
+        "el" to listOf("Τελευταία διαδρομή: {0}", "σήμερα", "χθες"),
+        "cs" to listOf("Poslední trasa: {0}", "dnes", "včera"),
+        "fi" to listOf("Viimeisin reitti: {0}", "tänään", "eilen"),
+        "sk" to listOf("Posledná trasa: {0}", "dnes", "včera"),
+        "da" to listOf("Seneste rute: {0}", "i dag", "i går"),
+        "hr" to listOf("Zadnja ruta: {0}", "danas", "jučer"),
+        "bs" to listOf("Posljednja ruta: {0}", "danas", "jučer"),
+        "sr" to listOf("Последња рута: {0}", "данас", "јуче"),
+        "ms" to listOf("Laluan terakhir: {0}", "hari ini", "semalam"),
+        "hu" to listOf("Utolsó útvonal: {0}", "ma", "tegnap"),
+        "tr" to listOf("Son rota: {0}", "bugün", "dün"),
+        "ar" to listOf("آخر مسار: {0}", "اليوم", "أمس"),
+        "he" to listOf("המסלול האחרון: {0}", "היום", "אתמול"),
+        "ur" to listOf("آخری راستہ: {0}", "آج", "گزشتہ کل"),
+        "sv" to listOf("Senaste rutten: {0}", "i dag", "i går"),
+        "kn" to listOf("ಕೊನೆಯ ಮಾರ್ಗ: {0}", "ಇಂದು", "ನಿನ್ನೆ"),
+        "mr" to listOf("शेवटचा मार्ग: {0}", "आज", "काल"),
+        "nb" to listOf("Siste rute: {0}", "i dag", "i går"),
+        "ru" to listOf("Последний маршрут: {0}", "сегодня", "вчера"),
+        "uk" to listOf("Останній маршрут: {0}", "сьогодні", "вчора"),
+        "vi" to listOf("Tuyến đường gần nhất: {0}", "hôm nay", "hôm qua"),
+        "ml" to listOf("അവസാന റൂട്ട്: {0}", "ഇന്ന്", "ഇന്നലെ"),
+        "ta" to listOf("கடைசி வழி: {0}", "இன்று", "நேற்று"),
+        "te" to listOf("చివరి మార్గం: {0}", "ఈరోజు", "నిన్న"),
+        "ko" to listOf("마지막 경로: {0}", "오늘", "어제"),
+        "ca" to listOf("Última ruta: {0}", "avui", "ahir"),
+        "mk" to listOf("Последна рута: {0}", "денес", "вчера"),
+        "sq" to listOf("Rruga e fundit: {0}", "sot", "dje"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

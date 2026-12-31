@@ -10,6 +10,8 @@ import org.json.JSONObject
 internal class SavedTrip(val dest: Place, val stops: List<Place>, val road: String, val at: Long) {
     companion object {
         const val KEEP_MS = 12 * 3_600_000L
+        /** How long the last route you drove is offered again (#867). */
+        const val LAST_MS = 48 * 3_600_000L
 
         private fun pack(p: Place) = JSONObject().put("n", p.name).put("s", p.sub).put("la", p.pos.lat).put("lo", p.pos.lon)
         private fun place(o: JSONObject) = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
@@ -18,11 +20,11 @@ internal class SavedTrip(val dest: Place, val stops: List<Place>, val road: Stri
             JSONObject().put("d", pack(dest)).put("v", JSONArray().apply { stops.forEach { put(pack(it)) } }).put("r", road).put("t", at).toString()
 
         /** The trip in [raw], or null when there's none, it's too old or it can't be read. */
-        fun read(raw: String, now: Long): SavedTrip? {
+        fun read(raw: String, now: Long, keep: Long = KEEP_MS): SavedTrip? {
             if (raw.isBlank()) return null
             return try {
                 val o = JSONObject(raw); val at = o.getLong("t")
-                if (now - at !in -60_000L..KEEP_MS) return null
+                if (now - at !in -60_000L..keep) return null
                 val v = o.optJSONArray("v") ?: JSONArray()
                 SavedTrip(place(o.getJSONObject("d")), (0 until v.length()).map { place(v.getJSONObject(it)) }, o.optString("r"), at)
             } catch (e: Exception) { null }

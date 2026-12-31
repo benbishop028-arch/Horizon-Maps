@@ -6,6 +6,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SavedTripTest {
+    @Test fun theLastRouteIsKeptForTwoDays() {
+        val raw = SavedTrip.write(Place("Lyndhurst", "", LL(50.87, -1.57)), listOf(Place("Romsey", "", LL(50.99, -1.49))), "A337", 1_000_000_000L)
+        val h = 3_600_000L
+        val t = SavedTrip.read(raw, 1_000_000_000L + 47 * h, SavedTrip.LAST_MS)
+        org.junit.Assert.assertEquals("Lyndhurst", t?.dest?.name); org.junit.Assert.assertEquals(1, t?.stops?.size)
+        org.junit.Assert.assertNull(SavedTrip.read(raw, 1_000_000_000L + 49 * h, SavedTrip.LAST_MS))
+        org.junit.Assert.assertNull(SavedTrip.read(raw, 1_000_000_000L + 47 * h))
+    }
+
     private val hour = 3_600_000L
 
     @Test fun comesBackWithItsStops() {

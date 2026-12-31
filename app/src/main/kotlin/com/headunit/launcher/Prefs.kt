@@ -401,6 +401,8 @@ internal object PreferenceKeys {
     const val CAR_CARDS_SIDE = "carcardsside"
     /** The trip saved on the phone for Android Auto (see [SavedTrip]). */
     const val SAVED_TRIP = "savedtrip"
+    /** The last route you set off on, stops included, to start again in one tap (Inaccurate21, #867). */
+    const val LAST_ROUTE = "lastroute"
     const val CAR_SPEED_SIDE = "carspeedside"
     /** Mapbox's HD roads: "auto" (on in the UK only), "on" or "off". */
     const val HD_ROADS = "hdroads"

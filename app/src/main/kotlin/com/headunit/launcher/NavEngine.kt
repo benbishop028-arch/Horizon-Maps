@@ -745,6 +745,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     if (stops.isEmpty() && fix?.let { Geo.dist(it.pos, d.pos) < 400.0 } == true) { prefs.put(PreferenceKeys.RESUME, "{}"); return@launch }
                     via = stops
                     toast(L.t("Carrying on to {0}", d.name), 3500)
+                    keepLastNext = true
                     startRoute(d, 0, keepVia = true, startNow = true)
                 }
             } else if (o.has("la") && (age < 15 * 60_000L || (o.optBoolean("pause") && age < 3 * 3600_000L))) {
@@ -2330,6 +2331,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun parkAt(n: Nearby, startNow: Boolean = true) {
         val d = dest
         parkingNear = emptyList()
+        keepLastNext = true
         val park = Place(n.place.name, if (d != null) L.t("Parking near {0}", d.name) else L.t("Car park"), n.place.pos)
         startRoute(park, startNow = startNow)
         parkingFor = route
@@ -4280,6 +4282,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var planGen = 0L
 
     fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false, saved: Long = 0L) {
+        lastKept = keepLastNext; keepLastNext = false; lastSame = startNow && route != null && !previewing
         if (saved > 0L) { voiceHold = true; savedOffer = true } else if (!keepVia) savedDone()
         // (a re-plan of the same trip keeps what it was; a new destination is held only when it came from an assistant a moment ago)
         if (!keepVia) { voiceHold = voiceAskedAt > 0L && android.os.SystemClock.elapsedRealtime() - voiceAskedAt < 60_000L && !startNow; voiceAskedAt = 0L }
@@ -4574,6 +4577,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!trying) dest?.let { d -> SavedTrip.get(prefs)?.let { if (Geo.dist(it.dest.pos, d.pos) < 60.0) SavedTrip.clear(prefs) } }
         map.stopFly()
         previewing = false
+        if (!trying && !demoNext && simMode == 0 && drivingTrack == null && !lastKept) rememberLastRoute()
         // where this trip started, for "Route back" when you arrive
         tripFrom = fix?.pos
         tripBase = route?.baseTime ?: 0.0
@@ -5958,6 +5962,24 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         writeRoutes(listOf(SavedRoute(name, d, stops, road)) + cur.take(19))
         toast(L.t("Route saved: {0}", name), 2500)
     }
+
+    // ---- the last route you set off on, offered under the search bar for 2 days (Inaccurate21, #867) ----
+    /** The next route is the same trip carried on, or only its car park: the last route stays as it was. */
+    private var keepLastNext = false
+    private var lastKept = false
+    /** The route being planned changes the trip under way, so the stops already reached still belong to it. */
+    private var lastSame = false
+    private var lastPassed: List<Place> = emptyList()
+
+    private fun rememberLastRoute() {
+        if (!lastSame) lastPassed = emptyList()
+        val d = dest?.let { HereSearch.keep(it) }; val stops = HereSearch.keep(lastPassed + via)
+        prefs.put(PreferenceKeys.LAST_ROUTE, if (d == null || stops == null) ""
+            else SavedTrip.write(d, stops, route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty(), System.currentTimeMillis()))
+    }
+
+    internal fun startLastRoute(t: SavedTrip) { via = t.stops; startRoute(t.dest, keepVia = true, preferVia = t.road) }
+    fun forgetLastRoute() = prefs.put(PreferenceKeys.LAST_ROUTE, "")
 
     /** Plans a saved route again: the same stops, and the choice that goes the same way (with today's traffic). */
     fun startSavedRoute(r: SavedRoute) {
@@ -9311,7 +9333,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (via.isNotEmpty()) {
                 val near = fix?.let { f -> Geo.dist(f.pos, via[0].pos) < 80 } == true
                 val passed = !busy && stopOffsFor(r, progress).let { o -> o.isNotEmpty() && stopNear.getOrElse(0) { 1e9 } < 400.0 && progress > o[0] + 25.0 }
-                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); val was = via; via = via.drop(1); tripMoved(was) }
+                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); val was = via; lastPassed = lastPassed + via[0]; via = via.drop(1); tripMoved(was) }
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress

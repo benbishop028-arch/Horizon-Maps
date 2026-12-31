@@ -545,6 +545,8 @@ internal fun DockInside(content: @Composable () -> Unit) {
 /** The trip planned for later and the one saved for Android Auto, just under the search bar; nothing, with no gap, when there's none. */
 @Composable
 private fun SavedTripSlot(engine: NavEngine, modifier: Modifier) {
+    // (the last route you drove, first: it's the one most often wanted again, #867)
+    DockInside { LastRouteCard(engine, modifier) }
     // (a trip planned for later too: it was only in the recent places, which start folded)
     if (!engine.cruising && engine.plannedTrips.isNotEmpty()) Box(modifier) { DockInside { PlannedCard(engine) } }
     if (engine.cruising || engine.prefs.s(PreferenceKeys.SAVED_TRIP, "").isBlank() || com.headunit.launcher.SavedTrip.get(engine.prefs) == null) return

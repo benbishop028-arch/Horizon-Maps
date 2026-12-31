@@ -619,7 +619,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // Horizon: one card with the search bar, the find buttons (a wide screen) and the recent places; on an upright
                 // screen that's all in the card along the bottom, unless the search bar is kept at the top
                 if (!searchAtBottom) DockSearchCard(engine, q, searchBar, find = !narrow, open = (if (narrow) engine.homeSheetOpen else landOpen) && !engine.homeTucked && engine.arrival == null && engine.here == null && engine.nearbyKind == null,
-                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp) - (if (saved) 68.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null && !saved) 120.dp else 56.dp)) { q = "" }
+                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp) - (if (saved) 68.dp else 0.dp) - (if (engine.resume == null && engine.prefs.s(PreferenceKeys.LAST_ROUTE, "").isNotBlank()) 68.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null && !saved) 120.dp else 56.dp)) { q = "" }
                 else if (q.isEmpty() && engine.results.isEmpty()) WeatherChip(engine)
                 // (on its own, so it's seen whether the recent places are open or not)
                 engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
@@ -3476,6 +3476,39 @@ internal fun ResumeCard(engine: NavEngine) {
     }
 }
 
+/**
+ * The last route you set off on, stops included, to start again in one tap (#867): until another one starts, the cross is tapped or 2 days
+ * have passed. Not while there's a trip to carry on with, nor where that route ends.
+ */
+@Composable
+internal fun LastRouteCard(engine: NavEngine, modifier: Modifier = Modifier) {
+    if (engine.isCar || engine.cruising || engine.resume != null || engine.route != null || engine.previewing) return
+    val raw = engine.prefs.s(PreferenceKeys.LAST_ROUTE, "")
+    if (raw.isBlank()) return
+    val t = remember(raw) { com.headunit.launcher.SavedTrip.read(raw, System.currentTimeMillis(), com.headunit.launcher.SavedTrip.LAST_MS) } ?: return
+    // (worked out as you move, but only the answer changing draws this again)
+    val there by remember(t) { androidx.compose.runtime.derivedStateOf { engine.fix?.pos?.let { Geo.dist(it, t.dest.pos) < 400.0 } == true } }
+    if (there) return
+    val c = LocalVw.current
+    val zone = java.time.ZoneId.systemDefault()
+    val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.Instant.ofEpochMilli(t.at).atZone(zone).toLocalDate(), java.time.LocalDate.now(zone)).toInt()
+    val whenText = if (days <= 0) L.t("today") else if (days == 1) L.t("yesterday") else L.t("{0} days ago", days)
+    val n = t.stops.size
+    Row(modifier.fillMaxWidth().panel(8.dp, Look.CardShape, c.surface).clickable { engine.startLastRoute(t) }.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Route, null, tint = c.accent, modifier = Modifier.size(26.dp))
+        Column(Modifier.padding(start = 12.dp, end = 8.dp).weight(1f)) {
+            Text(L.t("Last route: {0}", t.dest.name), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text((if (n == 1) L.t("1 stop") + " · " else if (n > 1) L.t("{0} stops", n) + " · " else "") + whenText, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.accent).pressClick { engine.startLastRoute(t) }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            Text(L.t("Go"), color = if (c.dark) Color(0xFF102039) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable { engine.forgetLastRoute() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Close, L.t("Dismiss"), tint = c.sub, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
 /** Phone: the trip saved for Android Auto (#607). Tapped, it opens the route choice again; the cross forgets it. */
 @Composable
 internal fun SavedTripCard(engine: NavEngine) {
@@ -3599,7 +3632,7 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
     val here = engine.fix?.pos
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (parked) ParkedCard(engine)
-        if (resume) ResumeCard(engine)
+        if (resume) { ResumeCard(engine); LastRouteCard(engine) }
         // predictive destination with the live journey time (checked again every few minutes while the map is idle)
         LaunchedEffect(engine.fix != null) { while (true) { engine.refreshPrediction(); delay(60_000) } }
         val pr = engine.prediction?.takeIf { it.begin > 0L || engine.prefs.b(PreferenceKeys.PREDICT, true) && it.title != "Home" && it.title != "Work" }
