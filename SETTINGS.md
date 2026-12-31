@@ -327,7 +327,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Avoid Clean Air Zones and ULEZ**: a zone you start or finish in can't be avoided.
 
 **Choosing a route**
-- **Eco routes**: adds the most economical route to the choices, next to the fastest. It comes first, so it's the one that starts by itself; tap another to take that. On by itself for an electric car, where it only comes first when it takes no more than 2 minutes longer for each percent of battery it saves.
+- **Eco routes**: adds the most economical route to the choices, next to the fastest. It comes first, so it's the one that starts by itself; tap another to take that. Off unless you turn it on. For an electric car it only comes first when it takes no more than 2 minutes longer for each percent of battery it saves.
 - **Prefer simpler routes**: a route only a minute or so slower with far fewer turns is picked first (labelled *Simplest*).
 - **Prefer main roads**: main roads rather than residential streets and lanes, even if a few minutes slower. With this and *Prefer simpler routes* both off, the quickest route always comes first.
 - **Offer faster routes**: tells you when a faster route turns up on the way.

@@ -10717,8 +10717,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** On a long trip, finds a good place to fill up around the middle of the route: the cheapest (with Fuel Finder) or the quickest detour. */
     // ---- electric cars: battery estimate ----
     val isEv: Boolean get() = prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
-    /** Settings › Routes › Eco routes: the most economical route is offered too (on by itself for an electric car). */
-    val ecoOn: Boolean get() = prefs.b(PreferenceKeys.ROUTE_ECO, isEv)
+    /** Settings › Routes › Eco routes: the most economical route is offered too. */
+    val ecoOn: Boolean get() = prefs.b(PreferenceKeys.ROUTE_ECO, false)
     /** The trip was planned with an eco route in the choice / another one, or the eco one, was being driven when the app was restarted. */
     private var ecoPlanned = false
     private var otherBefore = false
