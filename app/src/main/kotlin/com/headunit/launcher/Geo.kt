@@ -488,7 +488,7 @@ object TomTomRest {
      */
     private fun searchLang(): String = when (com.headunit.launcher.L.lang) {
         "en" -> if (com.headunit.launcher.L.us) "en-US" else "en-GB"; "zh", "zhhk" -> "zh-TW"; "zhs" -> "zh-CN"; "esar", "esmx" -> "es-MX"; "bs" -> "hr-HR"; "nb" -> "no-NO"
-        "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "ko", "ca", "th", "he", "ar", "eu", "ms", "id", "sr", "bg", "el", "mk", "sq" -> "NGT"
+        "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "ko", "ca", "th", "he", "ar", "eu", "ms", "id", "sr", "bg", "el", "mk", "sq", "gl", "lt", "fil" -> "NGT"
         else -> com.headunit.launcher.L.locale.toLanguageTag()
     }
 
@@ -682,7 +682,7 @@ object TomTomRest {
         val dep = if (iso.isNotEmpty()) "&departAt=$iso" else ""
         // (TomTom's routing has no Japanese: an unknown language would fail the route, so British English is asked for there)
         // (and Traditional Chinese guidance is Taiwan's, whatever the phone's region)
-        val lang = "&language=" + URLEncoder.encode(when (L.lang) { "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "mk", "sq" -> "en-GB"; "bs" -> "hr-HR"; "nb" -> "no-NO"; "esar", "esmx" -> "es-MX"; "zh" -> "zh-TW"; "zhhk" -> "zh-HK"; "zhs" -> "zh-CN"; else -> L.locale.toLanguageTag() }, "UTF-8")
+        val lang = "&language=" + URLEncoder.encode(when (L.lang) { "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "mk", "sq", "gl", "lt", "fil" -> "en-GB"; "bs" -> "hr-HR"; "nb" -> "no-NO"; "esar", "esmx" -> "es-MX"; "zh" -> "zh-TW"; "zhhk" -> "zh-HK"; "zhs" -> "zh-CN"; else -> L.locale.toLanguageTag() }, "UTF-8")
         // The classic routing API is tried first: it returns turn-by-turn instructions, roundabout exits and lane data.
         // The newer Orbis routing API does not return any guidance, so it is only a fallback for the line itself.
         // ([noToll]: the toll-free route asked for alongside one with tolls)

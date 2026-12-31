@@ -32,7 +32,8 @@ class I18nNothingMissingTest {
     @Test fun theFilledInPhrasesKeepTheirFiguresAndSpaces() {
         val slot = Regex("\\{\\d\\}|%\\.1f|\n")
         val sets = L.supported.map { it.first }.map { it to I18nGaps.rows(it) } + listOf(
-            "ca" to I18nRestCa.rows(), "ko" to I18nRestKo.rows(), "sq" to I18nRestSq.rows(), "ta" to I18nRestTa.rows(), "te" to I18nRestTe.rows())
+            "ca" to I18nRestCa.rows(), "ko" to I18nRestKo.rows(), "sq" to I18nRestSq.rows(), "ta" to I18nRestTa.rows(), "te" to I18nRestTe.rows(),
+            "gl" to I18nGl.rows(), "lt" to I18nLt.rows(), "fil" to I18nFil.rows())
         for ((code, rows) in sets) for ((en, tr) in rows) {
             assertEquals("$code: $en", slot.findAll(en).map { it.value }.sorted().toList(), slot.findAll(tr).map { it.value }.sorted().toList())
             assertEquals("$code: $en", en.startsWith(" ") to en.endsWith(" "), tr.startsWith(" ") to tr.endsWith(" "))

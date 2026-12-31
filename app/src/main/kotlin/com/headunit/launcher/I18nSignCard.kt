@@ -51,6 +51,9 @@ internal object I18nSignCard {
         "ko" to listOf("오늘 {0}까지", "내일 {0}까지", "{0}까지", "길이 {0}"),
         "ca" to listOf("Fins a les {0} d'avui", "Fins a les {0} de demà", "Fins: {0}", "{0} de llarg"),
         "mk" to listOf("До {0} денес", "До {0} утре", "Крај: {0}", "Должина {0}"),
+        "gl" to listOf("Ata as {0} de hoxe", "Ata as {0} de mañá", "Ata as {0}", "{0} de longo"),
+        "lt" to listOf("Iki {0} šiandien", "Iki {0} rytoj", "Iki {0}", "{0} ilgio"),
+        "fil" to listOf("Hanggang {0} ngayong araw", "Hanggang {0} bukas", "Hanggang {0}", "{0} ang haba"),
         "sq" to listOf("Deri në {0} sot", "Deri në {0} nesër", "Deri: {0}", "Gjatësia {0}"),
     )
 

@@ -15,7 +15,7 @@ object L {
         "ro" to "Română", "eu" to "Euskara", "zh" to "繁體中文", "zhhk" to "繁體中文（香港・粵語）",
         "el" to "Ελληνικά", "cs" to "Čeština", "fi" to "Suomi",
         "zhs" to "简体中文", "sk" to "Slovenčina", "da" to "Dansk", "hr" to "Hrvatski", "ms" to "Bahasa Melayu", "hu" to "Magyar",
-        "tr" to "Türkçe", "sr" to "Srpski", "mk" to "Македонски", "ar" to "العربية", "he" to "עברית", "ur" to "اردو", "sv" to "Svenska", "bs" to "Bosanski", "kn" to "ಕನ್ನಡ", "mr" to "मराठी", "nb" to "Norsk bokmål", "ru" to "Русский", "uk" to "Українська", "vi" to "Tiếng Việt", "ml" to "മലയാളം", "ta" to "தமிழ்", "ko" to "한국어", "ca" to "Català", "sq" to "Shqip", "te" to "తెలుగు", "esar" to "Español (Argentina)", "esmx" to "Español (México)", "ptbr" to "Português (Brasil)")
+        "tr" to "Türkçe", "sr" to "Srpski", "mk" to "Македонски", "ar" to "العربية", "he" to "עברית", "ur" to "اردو", "sv" to "Svenska", "bs" to "Bosanski", "kn" to "ಕನ್ನಡ", "mr" to "मराठी", "nb" to "Norsk bokmål", "ru" to "Русский", "uk" to "Українська", "vi" to "Tiếng Việt", "ml" to "മലയാളം", "ta" to "தமிழ்", "ko" to "한국어", "ca" to "Català", "sq" to "Shqip", "gl" to "Galego", "lt" to "Lietuvių", "fil" to "Filipino", "te" to "తెలుగు", "esar" to "Español (Argentina)", "esmx" to "Español (México)", "ptbr" to "Português (Brasil)")
 
     /** The languages to pick from: [supported], with English in its British and American wording. */
     val choices: List<Pair<String, String>> get() = listOf("en" to "English (UK)", "enus" to "English (US)") + supported.drop(1)
@@ -72,7 +72,7 @@ object L {
 
     // (declared before anything that could call t() while the app starts)
     /** Every language code that has a table (all but English). */
-    private val tableCodes = listOf("nl", "de", "fr", "es", "it", "pt", "pl", "th", "ja", "id", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "ta", "ko", "te", "ca", "sq", "esar", "esmx", "zhhk", "ptbr", "mk")
+    private val tableCodes = listOf("nl", "de", "fr", "es", "it", "pt", "pl", "th", "ja", "id", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "ta", "ko", "te", "ca", "sq", "esar", "esmx", "zhhk", "ptbr", "mk", "gl", "lt", "fil")
 
     // (a Compose state: screens showing text redraw in the new language as soon as it's changed)
     var lang: String
@@ -88,7 +88,7 @@ object L {
         "bg" -> Locale("bg", "BG"); "sl" -> Locale("sl", "SI"); "ro" -> Locale("ro", "RO"); "eu" -> Locale("eu", "ES")
         "el" -> Locale("el", "GR"); "cs" -> Locale("cs", "CZ"); "fi" -> Locale("fi", "FI")
         "zhs" -> Locale("zh", "CN"); "sk" -> Locale("sk", "SK"); "da" -> Locale("da", "DK"); "hr" -> Locale("hr", "HR"); "ms" -> Locale("ms", "MY"); "hu" -> Locale("hu", "HU")
-        "tr" -> Locale("tr", "TR"); "sr" -> Locale("sr", "RS"); "mk" -> Locale("mk", "MK"); "sv" -> Locale("sv", "SE"); "bs" -> Locale("bs", "BA"); "kn" -> Locale("kn", "IN"); "mr" -> Locale("mr", "IN"); "nb" -> Locale("nb", "NO"); "ru" -> Locale("ru", "RU"); "uk" -> Locale("uk", "UA"); "vi" -> Locale("vi", "VN"); "ml" -> Locale("ml", "IN"); "ta" -> Locale("ta", "IN"); "ko" -> Locale("ko", "KR"); "ca" -> Locale("ca", "ES"); "sq" -> Locale("sq", "AL"); "te" -> Locale("te", "IN"); "esar" -> Locale("es", "AR"); "esmx" -> Locale("es", "MX")
+        "tr" -> Locale("tr", "TR"); "sr" -> Locale("sr", "RS"); "mk" -> Locale("mk", "MK"); "sv" -> Locale("sv", "SE"); "bs" -> Locale("bs", "BA"); "kn" -> Locale("kn", "IN"); "mr" -> Locale("mr", "IN"); "nb" -> Locale("nb", "NO"); "ru" -> Locale("ru", "RU"); "uk" -> Locale("uk", "UA"); "vi" -> Locale("vi", "VN"); "ml" -> Locale("ml", "IN"); "ta" -> Locale("ta", "IN"); "ko" -> Locale("ko", "KR"); "ca" -> Locale("ca", "ES"); "sq" -> Locale("sq", "AL"); "gl" -> Locale("gl", "ES"); "lt" -> Locale("lt", "LT"); "fil" -> Locale("fil", "PH"); "te" -> Locale("te", "IN"); "esar" -> Locale("es", "AR"); "esmx" -> Locale("es", "MX")
         "he" -> Locale("he", "IL"); "ur" -> Locale("ur", "PK")
         // (Arabic: the phone's own country when it's set to Arabic, Saudi Arabia otherwise)
         "ar" -> Locale.getDefault().takeIf { it.language == "ar" } ?: Locale("ar", "SA")
@@ -104,8 +104,8 @@ object L {
     fun pick(setting: String): String {
         // (Android still reports Indonesian by its old code, "in")
         val auto = setting.isBlank() || setting == "auto"
-        // (and Hebrew by "iw")
-        val want = (if (auto) Locale.getDefault().language else setting).let { if (it == "in") "id" else if (it == "iw") "he" else if (it == "no" || it == "nn") "nb" else it }
+        // (Hebrew by "iw", and Filipino by Tagalog's "tl" on some phones)
+        val want = (if (auto) Locale.getDefault().language else setting).let { if (it == "in") "id" else if (it == "iw") "he" else if (it == "no" || it == "nn") "nb" else if (it == "tl") "fil" else it }
         // (Chinese: Traditional for Taiwan, Hong Kong and Macau phones or a Traditional script, Simplified otherwise)
         // (Spanish from Argentina or Uruguay: the River Plate Spanish, with "vos", GitHub #145)
         if (auto && want == "es" && Locale.getDefault().country in setOf("AR", "UY")) return "esar"
@@ -222,6 +222,45 @@ object L {
                 "navigatie stoppen|stop navigatie|route stoppen|route beëindigen|stop de route" to "end route", "overzicht" to "overview",
                 "inzoomen" to "zoom in", "uitzoomen" to "zoom out", "noorden boven" to "north up", "hoe laat" to "what time",
                 "^\\s*(ga naar|rijd naar|navigeer naar|breng me naar)\\s" to "go to",
+            ),
+            "gl" to r(
+                "\\s(ir |imos |lévame )?(á|a|para a|cara á) casa\\s" to "go home", "\\s(ir |imos |lévame )?ao traballo\\s" to "go to work",
+                "^\\s*(avisar|avisa|informar)( de)?\\s" to "report", "accidente" to "accident", "policía" to "police", "avaría|avariado" to "breakdown", "radar" to "camera",
+                "gasolineira|gasolina|combustible" to "fuel", "cargador|cargar|punto de carga" to "charging", "aseos?|baño" to "toilet", "café" to "coffee",
+                "comida|comer|xantar|cear|restaurante" to "food", "área de servizo" to "services", "aparcadoiro|aparcar|parking" to "parking",
+                "\\s(busca|buscar|máis próxim[oa]|máis preto|onde está|onde|preciso|necesito)\\s" to "find", "máis barat[oa]|barat[oa]" to "cheap",
+                "evitar (as )?peaxes|sen peaxes" to "avoid toll", "evitar (as )?autoestradas|sen autoestradas" to "avoid motorway",
+                "evitar esta estrada" to "avoid this road", "hora de chegada|canto falta|que distancia" to "eta", "compartir" to "share",
+                "activar (a )?voz|son activado" to "voice on", "só avisos" to "alerts only", "silencio|silenciar|cala" to "mute",
+                "(rematar|parar|cancelar) (a )?(ruta|navegación)" to "end route", "vista xeral" to "overview",
+                "achegar" to "zoom in", "afastar" to "zoom out", "norte arriba" to "north up", "que hora" to "what time",
+                "^\\s*(ir ata|ir a|ir ao|ir á|imos a|imos ao|imos á|lévame a|lévame ao|lévame á|navegar a|navegar ata)\\s" to "go to",
+            ),
+            "lt" to r(
+                "\\s(važiuok |vežk mane |važiuojam )?namo\\s" to "go home", "\\s(važiuok |vežk mane |važiuojam )?į darbą\\s" to "go to work",
+                "^\\s*(pranešk|pranešti)( apie)?\\s" to "report", "avarij[aą]" to "accident", "policij[aą]" to "police", "gedim[aąs]+|sugedo|sugedęs|sugedusį" to "breakdown", "kamer[aą]|radar[aąs]+" to "camera",
+                "degalin[eęė]+|degal[aųus]+|benzin[aąos]+" to "fuel", "įkrovim[aąos]+|įkrovikl[iįs]+|įkrauti" to "charging", "tualet[aąos]+" to "toilet", "kav[aąosė]+" to "coffee",
+                "maist[aąos]+|valgyti|restoran[aąos]+" to "food", "greitkelio paslaug[aos]+" to "services", "stovėjimo aikštel[eęė]+|stovėjim[aąos]+|parkav[a-z]+" to "parking",
+                "\\s(rask|surask|ieškok|ieškoti|artimiausi[aąs]+|kur yra|kur|man reikia|reikia)\\s" to "find", "pigiausi[aąos]+|pigi[aąos]+" to "cheap",
+                "vengti mokam[a-zų]+ keli[a-zų]+|be mokesčių" to "avoid toll", "vengti greitkeli[a-zų]+|be greitkelių" to "avoid motorway",
+                "vengti šio kelio" to "avoid this road", "kada atvyksiu|kiek liko|kiek dar" to "eta", "bendrinti|dalintis|pasidalink" to "share",
+                "įjungti (balsą|garsą)|įjunk (balsą|garsą)" to "voice on", "tik įspėjimai" to "alerts only", "išjungti (balsą|garsą)|išjunk (balsą|garsą)|nutildyti|nutildyk|tyla" to "mute",
+                "(baigti|baik|sustabdyk|atšaukti|atšauk) (maršrutą|navigaciją)" to "end route", "apžvalg[aą]" to "overview",
+                "priartin(ti|k)" to "zoom in", "atitolin(ti|k)" to "zoom out", "šiaurė viršuje" to "north up", "kiek valandų|kelinta valanda" to "what time",
+                "^\\s*(važiuok į|važiuoti į|važiuojam į|vežk mane į|naviguok į|naviguoti į|į)\\s" to "go to",
+            ),
+            "fil" to r(
+                "\\s(umuwi( na)?( sa bahay)?|uwi na|pauwi na)\\s|\\s(pumunta |dalhin mo ako )?sa bahay\\s" to "go home", "\\s(pumunta |dalhin mo ako |papunta )?sa (trabaho|opisina)\\s" to "go to work",
+                "^\\s*(iulat|mag-ulat|i-report)( ang| ng)?\\s" to "report", "aksidente|banggaan" to "accident", "pulis" to "police", "nasiraan|nasirang" to "breakdown", "kamera" to "camera",
+                "gasolinahan|gasolina|magpagasolina|gas station" to "fuel", "mag-charge|charger|charging" to "charging", "banyo|kubeta|\\scr\\s" to "toilet", "kape" to "coffee",
+                "pagkain|kainan|kumain|restawran|restaurant" to "food", "service area" to "services", "paradahan|pumarada|parking" to "parking",
+                "\\s(hanapin|maghanap|hanap|pinakamalapit( na)?|nasaan|saan|kailangan ko( ng)?)\\s" to "find", "pinakamura(ng)?|mura(ng)?" to "cheap",
+                "(iwasan|iwas) (ang |sa )?toll|walang toll" to "avoid toll", "(iwasan|iwas) (ang |sa )?expressway|walang expressway" to "avoid motorway",
+                "iwasan ang kalsadang ito" to "avoid this road", "kailan ako darating|gaano pa katagal|gaano pa kalayo|malayo pa ba" to "eta", "ibahagi|i-share" to "share",
+                "i-on ang (boses|tunog)|buksan ang (boses|tunog)" to "voice on", "mga babala lang|babala lang" to "alerts only", "i-mute|patayin ang (boses|tunog)|tahimik" to "mute",
+                "(tapusin|itigil|kanselahin|ihinto) (na )?(ang )?(ruta|navigation|nabigasyon)" to "end route", "buong ruta|overview" to "overview",
+                "mag-zoom in|ilapit" to "zoom in", "mag-zoom out|ilayo" to "zoom out", "hilaga sa itaas" to "north up", "anong oras" to "what time",
+                "^\\s*(pumunta sa|punta sa|dalhin mo ako sa|mag-navigate papuntang|mag-navigate sa|papuntang|papunta sa)\\s" to "go to",
             ),
             "de" to r(
                 "\\s(fahre |navigiere |bring mich |geh )?nach hause\\s" to "go home", "\\s(fahre |navigiere |bring mich )?zu(r| der) arbeit\\s" to "go to work",
@@ -684,6 +723,9 @@ object L {
         "ko" -> "${n}번째"
         "ca" -> "${n}a"
         "sq" -> "$n."
+        "gl" -> "$n.ª"
+        "lt" -> "$n-as"
+        "fil" -> "ika-$n"
         "te" -> "${n}వ"
         "id", "ms" -> "ke-$n"
         // (with "the": "az" before a vowel sound, "a" otherwise: az 1., a 2., az 5.)
@@ -778,6 +820,10 @@ object L {
         "id" -> "pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh"
         "ca" -> "primera|segona|tercera|quarta|cinquena|sisena|setena|vuitena|novena|desena"
         // (with "e", as the roundabout phrase needs: "merrni daljen e dytë")
+        "gl" -> "primeira|segunda|terceira|cuarta|quinta|sexta|sétima|oitava|novena|décima"
+        // (as the roundabout phrase needs: "žiede sukite į antrą išvažiavimą", "lumabas sa ikalawang labasan")
+        "lt" -> "pirmą|antrą|trečią|ketvirtą|penktą|šeštą|septintą|aštuntą|devintą|dešimtą"
+        "fil" -> "unang|ikalawang|ikatlong|ikaapat na|ikalimang|ikaanim na|ikapitong|ikawalong|ikasiyam na|ikasampung"
         "sq" -> "e parë|e dytë|e tretë|e katërt|e pestë|e gjashtë|e shtatë|e tetë|e nëntë|e dhjetë"
         "ko" -> "첫 번째|두 번째|세 번째|네 번째|다섯 번째|여섯 번째|일곱 번째|여덟 번째|아홉 번째|열 번째"
         "te" -> "మొదటి|రెండవ|మూడవ|నాల్గవ|ఐదవ|ఆరవ|ఏడవ|ఎనిమిదవ|తొమ్మిదవ|పదవ"
@@ -868,6 +914,9 @@ object L {
         own("ca") { I18nCa.rows() }
         own("sq") { I18nSq.rows() }
         own("te") { I18nTe.rows() }
+        own("gl") { I18nGl.rows() }
+        own("lt") { I18nLt.rows() }
+        own("fil") { I18nFil.rows() }
         own("esar") { I18nEsAr.rows() }
         own("esmx") { I18nEsMx.rows() }
         // Stage 3 audit: targeted corrections for English labels found in the first five established packs.
