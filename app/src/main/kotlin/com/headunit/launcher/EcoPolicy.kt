@@ -49,12 +49,15 @@ internal object EcoPolicy {
         if (underway) { if (onEco || (ecoOn && !ecoPlanned)) true else if (ecoPlanned) false else null }
         else if (ecoBefore) true else if (otherBefore) false else null
 
+    /** Whether staying on [r] means staying on the eco route: the eco one, or the toll-free one when TomTom's eco route is that road too. */
+    fun isEco(r: Route?): Boolean = r != null && (r.eco || r.noToll && r.ecoSame && r.ecoRoad == Road.SAME)
+
     /** Which of [rs] that is. */
-    fun pick(rs: List<Route>, eco: Boolean): Int = rs.indexOfFirst { if (eco) it.eco || it.ecoSame else !it.eco }.coerceAtLeast(0)
+    fun pick(rs: List<Route>, eco: Boolean): Int = rs.indexOfFirst { if (eco) it.eco || it.ecoSame else !isEco(it) }.coerceAtLeast(0)
 
     /**
      * An electric car: without the eco route when, by our own estimate ([kwh]), it takes no less of the battery (of [battKwh]) than the quickest,
-     * which is then the eco one too (one of the normal routes only loses its mark). Compared in whole percent, as on the cards. Can be asked
+     * which is then the eco one too (one of the normal routes, or one already tapped, only loses its mark). Compared in whole percent, as on the cards. Can be asked
      * again with better figures: it starts from what TomTom said ([Route.ecoRoad]), not from the marks.
      */
     fun worth(rs: List<Route>, kwh: Map<Route, Double>, battKwh: Double): List<Route> {
@@ -63,7 +66,7 @@ internal object EcoPolicy {
         val own = kwh[eco]; val top = kwh[quick]
         val saves = eco === quick || own == null || top == null || EvText.pct(own, battKwh) < EvText.pct(top, battKwh)
         rs.forEach { it.ecoSame = false }
-        if (saves || eco.ecoRoad == Road.EXTRA) mark(eco, eco.ecoRoad!!) else eco.eco = false
+        if (saves) mark(eco, eco.ecoRoad!!) else eco.eco = false
         if (saves) return rs
         quick.ecoSame = true
         return if (eco.ecoRoad == Road.EXTRA) rs - eco else rs

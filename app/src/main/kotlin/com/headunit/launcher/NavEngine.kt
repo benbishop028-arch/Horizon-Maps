@@ -4553,7 +4553,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (and stays on the eco route when that's the one being driven, now or before a restart, or when Eco was only just switched on; and off it when another one was picked)
         // (the trip on the "Resume trip" card)
         if (to === resume) loadEcoBefore()
-        val stayEco = stay ?: EcoPolicy.stay(startNow && !previewing && route != null, route?.eco == true, ecoOn, ecoPlanned, ecoBefore, otherBefore)
+        val stayEco = stay ?: EcoPolicy.stay(startNow && !previewing && route != null, EcoPolicy.isEco(route), ecoOn, ecoPlanned, ecoBefore, otherBefore)
         otherBefore = false; ecoBefore = false; ecoPlanned = ecoOn
         // (a new destination ends driving a GPX track; re-planning the same trip keeps it)
         if (!fromTrack && !keepVia) stopTrackDrive()
@@ -9173,7 +9173,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try {
                 syncRoutePrefs(f.pos, d.pos)
                 // (both route services when there are keys for both, so there are more ways to choose from)
-                val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false, eco = if (cur.eco) TomTomRest.Eco.ALSO else ecoAlso()) }
+                val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false, eco = if (EcoPolicy.isEco(cur)) TomTomRest.Eco.ALSO else ecoAlso()) }
                 if (route !== cur) return@launch
                 if (rs.size < 2) return@launch
                 // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
@@ -9189,23 +9189,25 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 fun allowed(r: Route) = !mainOnly || !MainRoadPolicy.clearlyMoreMinor(r.minorM, same.minorM)
                 val differ = rs.filterIndexed { i, r -> i != sameAt && share[i] < 0.8 && allowed(r) }
                 try { refreshTraffic(cur, same) } catch (e: Exception) { }
+                // (electric: an eco route that saves no battery isn't offered here either)
+                val judge = isEv && differ.any { it.eco }
+                val all = if (judge) evCompare(rs) else emptyMap()
+                val fit = if (judge) EcoPolicy.worth(rs, all, evBatteryKwh()) else rs
+                val offers = differ.filter { it in fit }
+                if (route !== cur) return@launch
                 if (live) {
                     // live comparison: every other way stays on the map in grey with how it compares, to tap any time
-                    // (electric: an eco route that saves no battery isn't offered here either)
-                    val judge = isEv && differ.any { it.eco }
-                    val all = if (judge) evCompare(rs) else emptyMap()
-                    val fit = if (judge) EcoPolicy.worth(rs, all, evBatteryKwh()) else rs
-                    val others = EcoPolicy.two(differ.filter { it in fit })
+                    val others = EcoPolicy.two(offers)
                     val kwh = if (!evOnCards || others.isEmpty()) emptyMap() else if (judge) all else evCompare(others + same)
                     val list = withContext(Dispatchers.Default) { altsFor(cur, same, others, curProgress, kwh = kwh) }
                     if (route !== cur) return@launch
                     showOthers(list, force) { true }
                     return@launch
                 }
-                val best = differ.minByOrNull { it.time } ?: return@launch
+                val best = offers.minByOrNull { it.time } ?: return@launch
                 val saved = ((same.time - best.time) / 60.0).toInt()
                 if (saved >= 3 && best.time < same.time * 0.95) {
-                    val kwh = if (evOnCards) evCompare(listOf(best, same)) else emptyMap()
+                    val kwh = if (!evOnCards) emptyMap() else if (judge) all else evCompare(listOf(best, same))
                     if (route !== cur) return@launch
                     faster = FasterRoute(best, saved, evDiff(kwh, best, same))
                     speak(L.voiced { L.t("A faster route is available, saving {0} minutes", saved) }, true)
@@ -9539,7 +9541,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (!o.has("t")) o.put("t", now)
             val a = org.json.JSONArray()
             for (v in stops) a.put(PlacePin.write(v))
-            o.put("v", a).put("f", ecoPlanned && route?.eco == false).put("g", route?.eco == true)
+            o.put("v", a).put("f", ecoPlanned && !EcoPolicy.isEco(route)).put("g", EcoPolicy.isEco(route))
             prefs.put(PreferenceKeys.RESUME, o.toString())
         } catch (e: Exception) { }
     }
@@ -10730,7 +10732,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
     private fun ecoAlso() = if (ecoOn) TomTomRest.Eco.ALSO else TomTomRest.Eco.NO
     /** Rerouting and fresh traffic stay on the eco route when that's the one being driven. */
-    private fun ecoOnly(r: Route?) = if (r?.eco == true) TomTomRest.Eco.ONLY else TomTomRest.Eco.NO
+    private fun ecoOnly(r: Route?) = if (EcoPolicy.isEco(r)) TomTomRest.Eco.ONLY else TomTomRest.Eco.NO
     /** An electric car whose battery use has been learned from its drives (the trip card says so). */
     val evHasLearned: Boolean get() = isEv && prefs.s(PreferenceKeys.EV_SAMPLES, "").isNotEmpty()
     /** Usable battery (kWh), from Settings > Fuel (60 if not set). */

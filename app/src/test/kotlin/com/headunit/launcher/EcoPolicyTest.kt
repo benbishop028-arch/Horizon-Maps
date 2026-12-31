@@ -70,6 +70,7 @@ class EcoPolicyTest {
         val a = road(14.0, 20); val b = road(14.1, 22); val eco = road(14.3, 25)
         val all = EcoPolicy.merge(listOf(a, b), eco)
         assertEquals(listOf(a, b), EcoPolicy.worth(all, mapOf(a to 20.0, eco to 20.0), 100.0)); assertTrue(a.ecoSame)
+        assertFalse(eco.eco)   // (one already tapped stays on the choice, no longer called eco)
         assertEquals(all, EcoPolicy.worth(all, mapOf(a to 20.0, eco to 15.0), 100.0))
         assertTrue(eco.eco); assertFalse(a.ecoSame)
     }
@@ -97,6 +98,12 @@ class EcoPolicyTest {
         assertEquals(null, EcoPolicy.stay(false, false, true, true, ecoBefore = false, otherBefore = false))
         val a = road(14.0, 20); val eco = road(14.1, 25).also { it.eco = true }
         assertEquals(0, EcoPolicy.pick(listOf(eco, a), true)); assertEquals(1, EcoPolicy.pick(listOf(eco, a), false))
+        // the toll-free route that is the eco one too counts as eco; the fastest marked with it doesn't
+        val free = road(14.2, 30).also { it.noToll = true }
+        val rs = EcoPolicy.merge(listOf(a, free), road(14.2, 30))
+        assertTrue(EcoPolicy.isEco(free)); assertEquals(1, EcoPolicy.pick(listOf(free, a), false))
+        EcoPolicy.worth(rs, mapOf(a to 20.0, free to 21.0), 100.0)
+        assertTrue(a.ecoSame); assertFalse(EcoPolicy.isEco(a) || EcoPolicy.isEco(free))
     }
 
     @Test fun theSameRoadIsNoSecondCard() {
