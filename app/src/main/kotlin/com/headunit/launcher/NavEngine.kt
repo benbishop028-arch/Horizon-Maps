@@ -3895,6 +3895,34 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Points along the track the route goes through (silently), and how many of them you've been past. */
     private var trackVia: List<LL> = emptyList()
     private var trackPassed = 0
+    /** The points among them that only keep a route close to the track ([hugTrack]): the offline planner, which takes 20 at most, goes without. */
+    private var trackExtra: Set<LL> = emptySet()
+    private fun offlineVia(v: List<LL>) = if (trackExtra.isEmpty()) v else v.filter { it !in trackExtra }
+
+    /**
+     * More points to go through where a route through [vias] would leave the track (#845: a point every few kilometres left room for short
+     * cuts between them). Asks for the route up to three times, for a few seconds at most, and keeps what brought it closer without
+     * sending you round in circles for a stretch the online map has no road for. Background threads only.
+     */
+    private fun hugTrack(line: List<LL>, from: LL, vias: List<LL>): List<LL> {
+        val until = android.os.SystemClock.elapsedRealtime() + 6_000L
+        var best = vias
+        try {
+            fun ask(v: List<LL>) = routesFrom(from, line.last(), false, 0L, v, -1.0, true).firstOrNull()
+            var r = ask(best) ?: return vias
+            for (go in 1..3) {
+                val off = GpxStore.strays(line, r.pts)
+                if (off.isEmpty() || android.os.SystemClock.elapsedRealtime() > until) break
+                val more = GpxStore.withMore(line, best, off)
+                if (more.size > 100 || more.size == best.size) break
+                val next = ask(more) ?: break
+                val left = GpxStore.strays(line, next.pts).size
+                if (left >= off.size || next.len > r.len + off.size * 3_000.0) break
+                best = more; r = next
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
+        return best
+    }
     /** Off the track, with "If you leave the track" on "Show the way back" (#885): the turn card's place shows this. Null: on the track. */
     var offTrack by mutableStateOf<OffTrack?>(null)
         private set
@@ -3981,15 +4009,29 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (t == null || t.pts.size < 2) { toast(L.t("Couldn't read that track"), 3500); return@launch }
             val here = fix?.pos ?: map.center()
             var pts = GpxStore.viaPoints(t.pts)
+            var line = t.pts
             if (here != null) {
                 var bi = 0; var bd = Double.MAX_VALUE
                 for ((i, q) in t.pts.withIndex()) { val d = Geo.dist(q, here); if (d < bd) { bd = d; bi = i } }
+                if (bd < 300.0) line = t.pts.drop(bi)
                 pts = if (bd < 300.0) pts.filter { v -> t.pts.indexOf(v) > bi + 3 }
                 else if (Geo.dist(t.pts.first(), here) > 300.0) listOf(t.pts.first()) + pts else pts
             }
+            var extra = emptySet<LL>()
+            if (here != null && hasOnline && online() && line.size > 2) {
+                busy = true
+                val plan = planGen
+                syncRoutePrefs(here, t.pts.last())
+                val base = pts
+                val hug = withContext(Dispatchers.IO) { hugTrack(line, here, base) }
+                // (another trip was picked in the meantime)
+                if (plan != planGen) return@launch
+                busy = false
+                extra = hug.toHashSet().apply { removeAll(base.toHashSet()) }; pts = hug
+            }
             via = emptyList()
             trackBackOver()
-            trackVia = pts; trackPassed = 0
+            trackVia = pts; trackPassed = 0; trackExtra = extra
             drivingTrack = t; shownTrack = null
             map.setTrack(t.pts, faint = true); trackPins(t)
             startRoute(Place(t.name, L.t("End of the track"), t.pts.last()), fromTrack = true)
@@ -4072,8 +4114,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         drivingMine = route?.mine ?: ""
         // your route: the reroutes go through what's left of it, as when driving a GPX track (and no "faster route" prompts)
         val r = route
-        if (r != null && r.mine.isNotBlank() && drivingTrack == null) { trackVia = r.mineVia; trackPassed = 0 }
-        else if (drivingTrack == null) { trackVia = emptyList(); trackPassed = 0 }
+        if (r != null && r.mine.isNotBlank() && drivingTrack == null) { trackVia = r.mineVia; trackPassed = 0; trackExtra = emptySet() }
+        else if (drivingTrack == null) { trackVia = emptyList(); trackPassed = 0; trackExtra = emptySet() }
     }
 
     /** Arrived: the drive is kept for the arrival card's "Save as my route" (not a demo drive, nor one of your routes already). */
@@ -4146,7 +4188,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun stopTrackDrive() {
         trackBackOver()
         if (drivingTrack == null && trackVia.isEmpty()) return
-        drivingTrack = null; trackVia = emptyList(); trackPassed = 0
+        drivingTrack = null; trackVia = emptyList(); trackPassed = 0; trackExtra = emptySet()
         map.setTrack(shownTrack?.pts ?: emptyList()); trackPins(shownTrack)
     }
 
@@ -4447,7 +4489,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      */
     private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0, others: Boolean = false): List<Route> {
         // (Settings > Traffic from > Horizon: these have no traffic of their own, so ours goes straight on)
-        return withUsualTimes(OfflineRouter.routes(ctx, from, to, via, hd, others), to).also { rs -> if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.colour(r) } catch (e: Exception) { } }
+        return withUsualTimes(OfflineRouter.routes(ctx, from, to, offlineVia(via), hd, others), to).also { rs -> if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.colour(r) } catch (e: Exception) { } }
     }
 
     /** Whether a trip through [stops] can be planned from the small road files: no key, and no downloaded area has all of it. */
@@ -4474,7 +4516,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * apply), so the usual ways are tried. A big download on mobile data asks first, or on the car's screen says where to allow it.
      */
     private suspend fun roadRoutes(from: LL, to: LL, via: List<LL>, hd: Double, name: String, others: Boolean, alive: () -> Boolean): List<Route>? {
-        val stops = listOf(from) + via + to
+        val stops = listOf(from) + offlineVia(via) + to
         if (!roadsFor(stops)) return null
         return try { roadRoutesNow(stops, hd, name, others, alive) } catch (e: IllegalStateException) { if (startDownloaded(from)) null else throw e }
             catch (e: RoadPieces.Stopped) { if (alive() && startDownloaded(from)) null else throw e }
