@@ -197,15 +197,26 @@ private fun routeName(rs: List<com.headunit.launcher.Route>, i: Int, fastest: In
         else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
 }
 
-/** Electric: how much of the battery route [r] takes and what you'd arrive with, on its card (the app's and the car screen's). */
+/** Electric: what you'd arrive with on route [r], on its card (the app's and the car screen's), when the battery's level is known. */
 @Composable
 internal fun BatteryLine(engine: NavEngine, r: com.headunit.launcher.Route, size: androidx.compose.ui.unit.TextUnit) {
-    val (text, low) = engine.evCardLine(r) ?: return
+    val (text, low) = engine.evArriveLine(r) ?: return
     val c = LocalVw.current
     val col = if (low == 0) c.text else delayTint(if (low == 1) 1 else 10, c.surface)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
         Icon(Icons.Rounded.BatteryStd, null, tint = if (low == 0) c.sub else col, modifier = Modifier.size(14.dp))
         Text(text, color = col, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+/** Electric: a route's time and, beside it, its distance, battery and arrival ([rest]): under it where they don't fit, so none is cut off. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun EvTimeRow(time: String, timeSize: androidx.compose.ui.unit.TextUnit, rest: String, size: androidx.compose.ui.unit.TextUnit) {
+    val c = LocalVw.current
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(time, color = c.text, fontSize = timeSize, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.CenterVertically))
+        Text(rest, color = c.sub, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically))
     }
 }
 
@@ -478,13 +489,17 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val sel = i == engine.active
         Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong())))
-        if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
+        val dist = Geo.fmtDist(r.len, engine.imperial); val at = fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong()))
+        val distLine = L.t("{0} · arrive {1}", dist, at)
+        // electric: the battery it takes beside the distance, and the arrival time beside the way (narrow cards) or after it (rows)
+        val use = engine.evUseText(r)
+        if (compact && use != null) EvTimeRow(Geo.fmtDur(r.shownTime), 20.sp, "$dist · $use · $at", 13.sp)
+        else if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
         } else {
             Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (use != null) "$dist · $use" else distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Show each intermediate stop's own distance and arrival time for this route option (#405).
         val stopEtas = remember(r, engine.via, baseMs) { engine.previewStopEtas(r, baseMs) }
@@ -496,8 +511,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val delayMin = Math.round(r.shownDelay / 60.0).toInt()
         val mine = mineLine(rs, r)
         Text(
-            mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays"),
-            color = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            (if (use != null && !compact) "$at · " else "") + (mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays")),
+            color = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp, maxLines = if (use != null && !compact) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
         // toll roads: which routes have them, and how much longer the toll-free one takes (Luís Pedro Antunes)
         if (r.noToll) {
@@ -530,6 +545,11 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         fun arrive(i: Int) = fmt.format(java.util.Date(baseMs + (rs[i].shownTime * 1000).toLong()))
         // (a long distance or "7:43 pm": on two lines, for all of them alike)
         val long = shown.size > 2 && shown.any { dist(it).length + arrive(it).length > 11 }
+        // electric: the battery it takes goes beside the distance and the arrival time beside the way, or, where that's too wide, the battery
+        // on a line of its own, for all of them alike
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val room = with(androidx.compose.ui.platform.LocalDensity.current) { ((conf.screenWidthDp - 64 - 7 * (shown.size - 1)) / shown.size - 20).dp.toPx() }
+        val wide = shown.any { i -> engine.evUseText(rs[i])?.let { measurer.measure(dist(i) + " · " + it, androidx.compose.ui.text.TextStyle(fontSize = 12.sp)).size.width > room } == true }
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             for (i in shown) {
                 val r = rs[i]; val sel = i == engine.active
@@ -539,11 +559,13 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                     Text(routeLabel(i).substringBefore(" · ").uppercase(), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     val time = Geo.fmtDur(r.shownTime)
                     Text(time, color = c.text, fontSize = if (shown.size > 2 && time.length > 7) 16.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    if (long) { small(dist(i), c.sub); small(arrive(i), c.sub) } else small(dist(i) + " · " + arrive(i), c.sub)
+                    val use = engine.evUseText(r); val at = if (use != null) arrive(i) + " · " else ""
+                    if (use != null) { if (wide) { small(dist(i), c.sub); small(use, c.sub) } else small(dist(i) + " · " + use, c.sub) }
+                    else if (long) { small(dist(i), c.sub); small(arrive(i), c.sub) } else small(dist(i) + " · " + arrive(i), c.sub)
                     val delayMin = Math.round(r.shownDelay / 60.0).toInt(); val mine = mineLine(rs, r); val via = viaOf(r)
-                    if (mine != null) small(mine, delayTint(0, c.surface), 2)
-                    else if (delayMin >= 1) small(L.t("+{0} min traffic", delayMin), delayTint(delayMin, c.surface), 2)
-                    else small(if (via.isNotEmpty()) "via $via" else L.t("No delays"), c.sub)
+                    if (mine != null) small(at + mine, delayTint(0, c.surface), 2)
+                    else if (delayMin >= 1) small(at + L.t("+{0} min traffic", delayMin), delayTint(delayMin, c.surface), 2)
+                    else small(at + if (via.isNotEmpty()) "via $via" else L.t("No delays"), c.sub)
                     if (r.noToll) {
                         val extra = Math.round((r.shownTime - rs[fastest].shownTime) / 60.0).toInt()
                         if (extra >= 1) small(L.t("+{0} min", extra), delayTint(0, c.surface))

@@ -10771,10 +10771,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Percent of the battery [r] takes, or null when it isn't known (yet) or isn't shown. */
     internal fun evUsePct(r: Route): Int? = if (evOnCards) evUse[r]?.let { EvText.pct(it, evBatteryKwh()) } else null
 
-    /** [r]'s battery line and its tint ([EvText.card]); "…" while it's being worked out, null when there's none. */
-    internal fun evCardLine(r: Route): Pair<String, Int>? {
-        if (!evOnCards) return null
-        return EvText.card(evUsePct(r) ?: return "…" to 0, if (evLevelKnown) evNowPct() else null, prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20))
+    /** "−34%", what [r] takes of the battery, for beside its distance; "…" while it's being worked out, null when it isn't shown. */
+    internal fun evUseText(r: Route): String? = if (evOnCards) evUsePct(r)?.let { "−$it%" } ?: "…" else null
+
+    /** What you'd arrive with and its tint ([EvText.arrive]); "…" while it's being worked out, null when the battery's level isn't known. */
+    internal fun evArriveLine(r: Route): Pair<String, Int>? {
+        if (!evOnCards || !evLevelKnown) return null
+        return EvText.arrive(evNowPct() - (evUsePct(r) ?: return "…" to 0), prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20))
     }
 
     /** The heights along each of [rs], one route after another, or null when any of them can't be had: with hills on some and not on others they couldn't be compared. */

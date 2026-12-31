@@ -1758,9 +1758,9 @@ private fun CarRoutePreview(engine: NavEngine) {
     val shown = remember(rs, engine.choiceTick) { routesToShow(rs) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // (three lines a route take about 84 dp, two about 58, the fuel cost 21 more, and everything round them about 160)
-        // (and what the tolls cost, and an electric car's battery, as much again)
+        // (and what the tolls cost, and what an electric car would arrive with, as much again)
         val tollCosts = !carDrivingOnly && shown.any { (rs[it].tollCost?.eur ?: 0.0) > 0.0 }
-        val low = maxHeight < 160.dp + (84.dp + (if (mpg != null && ppl != null && !carDrivingOnly) 21.dp else 0.dp) + (if (tollCosts) 21.dp else 0.dp) + (if (engine.evOnCards) 21.dp else 0.dp)) * shown.size
+        val low = maxHeight < 160.dp + (84.dp + (if (mpg != null && ppl != null && !carDrivingOnly) 21.dp else 0.dp) + (if (tollCosts) 21.dp else 0.dp) + (if (engine.evOnCards && engine.evLevelKnown) 21.dp else 0.dp)) * shown.size
         val gap = if (low) 6.dp else 10.dp
         Column(Modifier.fillMaxWidth().floating(if (low) 24.dp else 28.dp).padding(if (low) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1793,9 +1793,11 @@ private fun CarRoutePreview(engine: NavEngine) {
                     Column(Modifier.fillMaxWidth().inset(if (low) 16.dp else 20.dp, if (sel) c.accent else null).then(if (sel) Modifier.border(2.dp, c.accent, shape) else Modifier)
                         .carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = if (low) 12.dp else 14.dp, vertical = if (low) 5.dp else 7.dp)) {
                         if (!low) Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        val at = fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong())); val dist = Geo.fmtDist(r.len, engine.imperial)
+                        val use = engine.evUseText(r)
+                        if (use != null) EvTimeRow(Geo.fmtDur(r.shownTime), if (low) 19.sp else 22.sp, "$dist · $use · $at", 15.sp)
+                        else Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = if (low) 19.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            val at = fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong())); val dist = Geo.fmtDist(r.len, engine.imperial)
                             Text(if (low) "$dist · $at" else L.t("{0} · arrive {1}", dist, at), color = c.sub, fontSize = 15.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
                         }
