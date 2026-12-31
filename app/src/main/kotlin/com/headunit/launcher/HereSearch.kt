@@ -60,7 +60,7 @@ internal object HereSearch {
     private fun hasNumber(s: String) = SearchQuery.parse(s)?.house != null
 
     /** The kept address [p] with an exact place of your own ([at], from the GPS): no longer approximate, so nothing is looked up for it again. */
-    fun exact(p: Place, at: LL): Place = p.copy(sub = p.sub.split(", ").filter { it.isNotBlank() && it != L.t("Approximate") }.joinToString(", "), pos = at)
+    fun exact(p: Place, at: LL): Place = p.copy(sub = p.sub.split(", ").filter { it.isNotBlank() && it != L.t("Approximate") }.joinToString(", "), pos = at, pinPos = at)
 
     /** Where HERE says the kept address [p] is, within reach of where the app's maps have its street; null to go by the app's own place. Off the main thread. */
     fun again(p: Place, address: String, country: String): Place? {

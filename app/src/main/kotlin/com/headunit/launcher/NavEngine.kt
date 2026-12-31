@@ -732,9 +732,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (o.has("la") && age < 4 * 60_000L) {
                 // the app was navigating a moment ago (Android restarted it, e.g. when the screen switched between day and night):
                 // carry straight on, stops included, without asking
-                val d = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
+                val d = PlacePin.read(o)
                 val vs = o.optJSONArray("v")
-                val stops = if (vs == null) emptyList() else (0 until vs.length()).mapNotNull { i -> try { val q = vs.getJSONObject(i); Place(q.optString("n"), q.optString("s"), LL(q.getDouble("la"), q.getDouble("lo"))) } catch (e: Exception) { null } }
+                val stops = if (vs == null) emptyList() else (0 until vs.length()).mapNotNull { i -> try { val q = vs.getJSONObject(i); PlacePin.read(q) } catch (e: Exception) { null } }
                 scope.launch {
                     var n = 0
                     while (fix == null && n < 40) { delay(500); n++ }
@@ -749,7 +749,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // stopped navigating 4 to 15 minutes ago, or a trip paused by a stop on the way (up to 3 hours ago, pc4096): offer to
                 // carry on ("Resume trip" on the phone; on Android Auto a card that carries on by itself after a few seconds).
                 // Not when you're already at the destination
-                val d = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
+                val d = PlacePin.read(o)
                 resume = d
                 scope.launch {
                     var n = 0
@@ -4073,7 +4073,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private val streetHere = java.util.concurrent.ConcurrentHashMap<Place, Place>()
     /** [p] with its route ending at [at]. A kept address going to the house HERE gave becomes that one, with its credit, so it isn't kept either. */
     private fun endingAt(p: Place, at: LL): Place = if (at == p.pos) p else streetHere[p]?.takeIf { it.pos == at }?.let { h ->
-        p.copy(sub = listOf(p.sub.split(", ").filter { it != L.t("Approximate") }.joinToString(", "), HereSearch.CREDIT).filter { it.isNotBlank() }.joinToString(" · "), pos = at, web = h.web, onStreet = true).also { HereSearch.pair(it, p) }
+        p.copy(sub = listOf(p.sub.split(", ").filter { it != L.t("Approximate") }.joinToString(", "), HereSearch.CREDIT).filter { it.isNotBlank() }.joinToString(" · "), pos = at, web = h.web, onStreet = true, pinPos = h.pinPos).also { HereSearch.pair(it, p) }
     } ?: p.copy(pos = at).also { ArrivalSide.note(at, ArrivalSide.houseAt(p.pos)) }
 
     /** Where a route to [to] should end: for a house address, the nearest point on the street it's on (see [StreetEnds]). */
@@ -4291,7 +4291,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 updateRouteZones()
                 said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
                 turn = null; eta = null; routeFracBase = progressBase.coerceIn(0f, 1f); routeFrac = routeFracBase
-                map.setDest(to.pos)
+                map.setDest(to.pinPos)
                 drawRoutes()
                 following = false
                 previewing = true
@@ -4493,7 +4493,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         navStartMs = System.currentTimeMillis(); navStartDist = tripDist
         try { startDriven() } catch (e: Exception) { }
         lastFasterCheck = System.currentTimeMillis(); faster = null; lastTrafficAt = 0L
-        if (!trying) dest?.let { HereSearch.keep(it) }.let { d -> if (d == null) prefs.put(PreferenceKeys.RESUME, "{}") else prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
+        if (!trying) dest?.let { HereSearch.keep(it) }.let { d -> if (d == null) prefs.put(PreferenceKeys.RESUME, "{}") else prefs.put(PreferenceKeys.RESUME, PlacePin.write(d).put("t", System.currentTimeMillis()).toString()) }
         following = true
         routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= 70 }?.let {
             val snow = it.code in 71..77 || it.code in 85..86
@@ -4551,7 +4551,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { pushJams() } catch (e: Exception) { }
         map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev, r.unknown)
         map.setRouteNames(routeNamesOf(r))
-        map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
+        map.setStopFlags(via.map { it.pinPos }); map.setStopPins(via.map { it.pinPos to it.name })
         map.setTunnels(r.tunnels.map { (a, b) -> slice(r, a, b) }); showClosed(r)
         drawBends(r)
     }
@@ -5816,8 +5816,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     // ---- saved routes: a destination with its stops and the road picked, to plan again later (with that day's traffic) ----
     class SavedRoute(val name: String, val dest: Place, val stops: List<Place>, val via: String)
 
-    private fun placeJson(p: Place) = org.json.JSONObject().put("n", p.name).put("s", p.sub).put("la", p.pos.lat).put("lo", p.pos.lon)
-    private fun placeOf(q: org.json.JSONObject) = Place(q.optString("n"), q.optString("s"), LL(q.getDouble("la"), q.getDouble("lo")))
+    private fun placeJson(p: Place) = PlacePin.write(p)
+    private fun placeOf(q: org.json.JSONObject) = PlacePin.read(q)
 
     fun savedRoutes(): List<SavedRoute> = try {
         val a = org.json.JSONArray(prefs.s(PreferenceKeys.PLACES_ROUTES, "[]"))
@@ -8989,10 +8989,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (d == null || stops == null) { prefs.put(PreferenceKeys.RESUME, "{}"); return }
         try {
             val o = org.json.JSONObject(prefs.s(PreferenceKeys.RESUME, "{}"))
-            o.put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("b", now)
+            PlacePin.write(d, o).put("b", now)
             if (!o.has("t")) o.put("t", now)
             val a = org.json.JSONArray()
-            for (v in stops) a.put(org.json.JSONObject().put("n", v.name).put("s", v.sub).put("la", v.pos.lat).put("lo", v.pos.lon))
+            for (v in stops) a.put(PlacePin.write(v))
             o.put("v", a)
             prefs.put(PreferenceKeys.RESUME, o.toString())
         } catch (e: Exception) { }
@@ -9077,7 +9077,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             liveAlts = list
             // the plain grey lines make way for the ones with cards
             map.setRoute(cur.pts, emptyList(), cur.sev, cur.unknown)
-            map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
+            map.setStopFlags(via.map { it.pinPos }); map.setStopPins(via.map { it.pinPos to it.name })
             map.setTunnels(cur.tunnels.map { (a, b) -> slice(r = cur, a = a, b = b) }); showClosed(cur)
             map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
         }
@@ -9919,12 +9919,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The arrival moment: the camera swoops down to the destination, and the nearest car park is looked up. */
     private fun arrivalMoment(a: ArrivalInfo) {
         arrivalParking = null
-        val d = a.place?.pos ?: return
-        arrivalPlaceLoop(a, d)
+        val place = a.place ?: return
+        val d = place.pos
+        arrivalPlaceLoop(a, place.pinPos)
         if (prefs.b(PreferenceKeys.ARRIVALFX, true)) {
             following = false
             recentreToken++
-            map.cameraTo(d, fix?.heading ?: map.cameraNow()?.get(2), 58.0, 17.4, 2600, 0.25)
+            map.cameraTo(place.pinPos, fix?.heading ?: map.cameraNow()?.get(2), 58.0, 17.4, 2600, 0.25)
         }
         if (simMode != 0) return
         scope.launch {

@@ -12,10 +12,10 @@ class LabeledPlace(val label: String, val place: Place, val group: String = "", 
 
 /** Saved places (home, work, your own labelled places, favourites, recents), stored as JSON in [Prefs]. */
 class PlaceStore(private val prefs: Prefs) {
-    private fun enc(p: Place) = JSONObject().put("n", p.name).put("s", p.sub).put("la", p.pos.lat).put("lo", p.pos.lon)
+    private fun enc(p: Place) = PlacePin.write(p)
         // (that it's a contact is kept, so their name is never looked up online)
         .also { if (ContactPlaces.isContact(p)) it.put("w", p.web) }
-    private fun dec(o: JSONObject) = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")), o.optString("w").takeIf { it.startsWith(ContactPlaces.MARK) }.orEmpty())
+    private fun dec(o: JSONObject) = PlacePin.read(o, o.optString("w").takeIf { it.startsWith(ContactPlaces.MARK) }.orEmpty())
 
     private fun readOne(key: String): Place? {
         val s = prefs.s(key, "")
@@ -227,9 +227,9 @@ class PlaceStore(private val prefs: Prefs) {
         val toks = q.lowercase().split(' ', ',').filter { it.isNotBlank() }
         if (toks.isEmpty()) return emptyList()
         val pool = ArrayList<Place>()
-        slot("home")?.let { pool += Place("Home", it.name, it.pos) }
-        slot("work")?.let { pool += Place("Work", it.name, it.pos) }
-        for (c in customs()) pool += Place(c.label, c.place.name, c.place.pos)
+        slot("home")?.let { pool += Place("Home", it.name, it.pos, pinPos = it.pinPos) }
+        slot("work")?.let { pool += Place("Work", it.name, it.pos, pinPos = it.pinPos) }
+        for (c in customs()) pool += Place(c.label, c.place.name, c.place.pos, pinPos = c.place.pinPos)
         pool += favourites(); pool += recents(); pool += readList("places_seen")
         val uniq = ArrayList<Place>()
         for (p in pool) if (uniq.none { same(it, p) }) uniq += p

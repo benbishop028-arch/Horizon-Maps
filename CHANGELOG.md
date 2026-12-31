@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Subscribing on a car head unit in the Google Play version: it now says first that live traffic and better address search don't work there, and why
 
 ### Fixed
+- Destination and stop pins keep the actual place coordinates.
 
 - Report button on Android Auto: the triangle stays yellow in day mode instead of turning black (thanks to joebGer19, #784)
 - GPX files: "Open with" and "Share" from your browser, messages or file manager now add the track and show it on the map (thanks to JoCarBin and prozorowicz-leszek, #824, #841)

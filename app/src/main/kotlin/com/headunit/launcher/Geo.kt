@@ -26,8 +26,9 @@ data class Step(val off: Double, val maneuver: String, val street: String, val m
 /**
  * A place found or saved. [web]: its website when the search gave one (for its logo; not saved with favourites). [onStreet]: the
  * search service gave the point on the street in front of it (an address's entrance), so it needn't be looked for again.
+ * [pos] is the routing point; [pinPos] is the original place location, kept when routing moves a point onto a street.
  */
-data class Place(val name: String, val sub: String, val pos: LL, val web: String = "", val onStreet: Boolean = false) {
+data class Place(val name: String, val sub: String, val pos: LL, val web: String = "", val onStreet: Boolean = false, val pinPos: LL = pos) {
     /** "28 wrengardens" for "28 Wren Gardens, Alder Holt": the house number and street, to tell one address from two. Blank when not an address. */
     // (worked out once per place: search results are compared with each other many times as you type)
     val addressKey: String by lazy {
@@ -381,18 +382,8 @@ object TomTomRest {
             }
             // the address's entrance on its street, when TomTom gives one: the address point itself can be in the middle of the
             // plot, nearer a road behind the house than the one it's on
-            var at = LL(pos.getDouble("lat"), pos.getDouble("lon")); var onStreet = false
-            val eps = x.optJSONArray("entryPoints")
-            if (eps != null) for (e in 0 until eps.length()) {
-                val ep = eps.optJSONObject(e) ?: continue
-                val ppos = ep.optJSONObject("position") ?: continue
-                val la = ppos.optDouble("lat"); val lo = ppos.optDouble("lon")
-                if (la.isNaN() || lo.isNaN() || Geo.dist(at, LL(la, lo)) > 200.0) continue
-                if (!onStreet || ep.optString("type") == "main") { at = LL(la, lo); onStreet = true }
-                if (ep.optString("type") == "main") break
-            }
-            if (onStreet) ArrivalSide.note(at, LL(pos.getDouble("lat"), pos.getDouble("lon")))
-            val p = Place(name, sub, at, poi?.optString("url").orEmpty(), onStreet)
+            val p = PlacePin.fromTomTom(name, sub, LL(pos.getDouble("lat"), pos.getDouble("lon")), x.optJSONArray("entryPoints"), poi?.optString("url").orEmpty())
+            if (p.onStreet) ArrivalSide.note(p.pos, p.pinPos)
             if (out.none { it.name == p.name && Geo.dist(it.pos, p.pos) < 60 }) out += p
         }
     }

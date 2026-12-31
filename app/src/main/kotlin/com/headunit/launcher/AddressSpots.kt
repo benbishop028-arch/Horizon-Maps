@@ -28,7 +28,7 @@ internal object AddressSpots {
             val f = file(ctx)
             if (f.isFile) {
                 val o = JSONObject(f.readText())
-                for (k in o.keys()) { val p = o.getJSONObject(k); m[k] = Place(p.optString("n"), p.optString("s"), LL(p.getDouble("la"), p.getDouble("lo"))) }
+                for (k in o.keys()) { val p = o.getJSONObject(k); m[k] = PlacePin.read(p) }
             }
         } catch (e: Exception) { m.clear() }
         kept = m
@@ -44,7 +44,7 @@ internal object AddressSpots {
         while (m.size > MAX) m.remove(m.keys.first())
         try {
             val o = JSONObject()
-            for ((k, v) in m) o.put(k, JSONObject().put("n", v.name).put("s", v.sub).put("la", v.pos.lat).put("lo", v.pos.lon))
+            for ((k, v) in m) o.put(k, PlacePin.write(v))
             val t = File(ctx.filesDir, "address-spots.tmp"); t.writeText(o.toString())
             if (!t.renameTo(file(ctx))) t.delete()
         } catch (e: Exception) { }

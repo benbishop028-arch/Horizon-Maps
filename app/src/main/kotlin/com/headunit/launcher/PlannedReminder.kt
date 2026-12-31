@@ -27,8 +27,8 @@ internal object PlannedReminder {
     private const val CHANNEL = "planned_trips"
     private const val ID = 607
 
-    private fun pack(p: Place) = JSONObject().put("n", p.name).put("s", p.sub).put("la", p.pos.lat).put("lo", p.pos.lon)
-    private fun place(o: JSONObject) = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
+    private fun pack(p: Place) = PlacePin.write(p)
+    private fun place(o: JSONObject) = PlacePin.read(o)
 
     fun write(p: NavEngine.PlannedTrip): String = pack(p.dest).put("a", p.arriveBy).put("l", p.leaveBy).put("r", p.road).put("f", p.from).put("i", p.id)
         .put("v", JSONArray().apply { p.stops.forEach { put(pack(it)) } }).toString()
