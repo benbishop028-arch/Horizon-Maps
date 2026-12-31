@@ -1821,8 +1821,8 @@ private fun AndroidAutoSection(prefs: Prefs) {
         // (one choice for where the speedometer goes: it used to be two, "Speedometer" here for the bottom corner and "Speed
         // position on the car screen" further down, and the first did nothing unless the second was on Bottom)
         SChoice(L.t("Speedometer"), listOf("bl" to L.t("Bottom left"), "br" to L.t("Bottom right"), "middle" to L.t("Under the turn card"), "top" to L.t(if (mir) "Top left" else "Top right")), prefs.carSpeedSpot(mir),
-            // (with Report kept up in that corner the speed goes under it, and never has to make way)
-            if (mir || prefs.b(PreferenceKeys.CAR_REPORT_KEEP, true)) null else L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
+            // (with Report under it, #886, or without)
+            if (mir) null else L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
         SChoice(L.t("Speedometer style on the car screen"), listOf("app" to L.t("Same as the app"), "compact" to L.t("Compact")), prefs.s(PreferenceKeys.CAR_SPEED_STYLE, "app"),
             L.t("Compact is a small dark pill with the limit and your speed side by side"), def = "app") { prefs.put(PreferenceKeys.CAR_SPEED_STYLE, it) }
     }

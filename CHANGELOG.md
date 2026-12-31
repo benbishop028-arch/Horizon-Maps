@@ -26,6 +26,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Back button: it now closes what is open over the map first (a place, a list, a track or a route you haven't started) before leaving the app (thanks to Inaccurate21, #867)
 - Turn card: the turn after next now says how far on it comes, such as "Then turn left in 100 m" (thanks to fahadfadi, #887)
 - Android Auto split screen: the turn card moves up to the top of the map once Android Auto's own buttons have faded, instead of leaving a gap above it (thanks to frjunakovic, #883)
+- Android Auto with the speed at the top right: the speed now sits in the corner with the Report button under it, once Android Auto's own buttons have faded (thanks to TheHairforce, #886)
 
 ### Fixed
 

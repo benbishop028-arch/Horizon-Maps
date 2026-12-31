@@ -362,4 +362,14 @@ class ScreenFitTest {
         assertEquals(414f, ScreenFit.besideButtons(414f, 0, 76f), 0.1f)
         assertEquals(0f, ScreenFit.besideButtons(414f, 3, 76f), 0.1f)
     }
+
+    @Test fun `Report goes under the speed only with the speed top right on a wide touch screen, #886`() {
+        assertTrue(ScreenFit.reportUnderSpeed(true, true, true, false, false, false))
+        assertFalse(ScreenFit.reportUnderSpeed(false, true, true, false, false, false))
+        assertFalse(ScreenFit.reportUnderSpeed(true, false, true, false, false, false))
+        assertFalse(ScreenFit.reportUnderSpeed(true, true, false, false, false, false))
+        assertFalse(ScreenFit.reportUnderSpeed(true, true, true, true, false, false))
+        assertFalse(ScreenFit.reportUnderSpeed(true, true, true, false, true, false))
+        assertFalse(ScreenFit.reportUnderSpeed(true, true, true, false, false, true))
+    }
 }
