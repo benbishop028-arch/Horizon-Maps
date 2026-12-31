@@ -15,6 +15,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Chimes for turns: a new sound choice that plays a short chime before each turn instead of speaking it, while warnings are still spoken (thanks to bitDealer, #839)
 - Time to the next turn: when it's more than 5 minutes away, the turn card shows how long that is and the time you'll get there (thanks to RichRatsch, #820)
 - Bigger place icons on Android Auto: they have their own size in Settings, under the car screen sizes, up to a new Largest (thanks to Dotancom, #889)
+- GPX tracks: if you leave the track, the app can now show the way back to it instead of finding a new route, in Settings › GPX tracks (thanks to JoCarBin, #885)
 
 ### Improved
 - Level crossings: warned from further out, with the distance counting down until you have crossed (thanks to johnlspencer02-design, #817)

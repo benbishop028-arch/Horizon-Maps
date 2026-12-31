@@ -2367,6 +2367,8 @@ internal fun ImmTurnCard(
     /** Extra row along the bottom of the card (Android Auto puts the hazards ahead there). */
     footer: (@Composable () -> Unit)? = null,
 ) { TextSides {
+    // (off the GPX track being driven: the way back to it, in the card's place, #885)
+    engine.offTrack?.let { OffTrackCard(engine, it, car || compact); return@TextSides }
     // (24: rounder again; 20 looked a little square)
     val shape = Look.CardShape
     // Settings › Screen › App theme › Horizon: a flat card with no edge, its colour blue unless another is picked (see below), and the

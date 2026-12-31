@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Folder
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +43,7 @@ import com.headunit.launcher.GpxStore
 import com.headunit.launcher.GpxTrack
 import com.headunit.launcher.L
 import com.headunit.launcher.NavEngine
+import com.headunit.launcher.PreferenceKeys
 
 /** Settings › Places & trips › GPX tracks (GitHub #153): import a .gpx file, then show a track on the map or drive it. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -137,6 +140,25 @@ internal fun GpxGroup(engine: NavEngine, onShown: () -> Unit) {
             if (GpxStore.tracks.isEmpty()) Text(L.t("No tracks yet."), color = c.sub, fontSize = 14.sp, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
             else Box(Modifier.weight(1f))
             SButton(if (busy) L.t("Importing…") else L.t("Import GPX")) { if (!busy) openPicker() }
+        }
+        SChoice(L.t("If you leave the track"), listOf("route" to L.t("Find a new route"), "back" to L.t("Show the way back")),
+            engine.prefs.s(PreferenceKeys.GPX_LEFT, "route"), def = "route") { engine.prefs.put(PreferenceKeys.GPX_LEFT, it) }
+    }
+}
+
+/** Off the track being driven (Settings › GPX tracks › If you leave the track): how far its nearest point is, and on which side (#885). */
+@Composable
+internal fun OffTrackCard(engine: NavEngine, o: com.headunit.launcher.OffTrack, tight: Boolean) {
+    val deg by androidx.compose.animation.core.animateFloatAsState(if (o.left) -90f else 90f, label = "wayBack")
+    Row(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, Color(0xFFB25E00)).padding(horizontal = 16.dp, vertical = if (tight) 10.dp else 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(if (tight) 44.dp else 52.dp).clip(CircleShape).background(Color(0xFF8A4900)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.ArrowUpward, null, tint = Color.White, modifier = Modifier.size(if (tight) 28.dp else 34.dp).graphicsLayer { rotationZ = deg })
+        }
+        Column(Modifier.weight(1f)) {
+            Text(L.t("Off the track"), color = Color.White, fontSize = if (tight) 19.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("{0} to the nearest point", Geo.fmtDist(o.dist, engine.imperial)) + " · " + L.t(if (o.left) "On the left" else "On the right"),
+                color = Color.White, fontSize = if (tight) 15.sp else 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

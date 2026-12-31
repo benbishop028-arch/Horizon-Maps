@@ -7226,11 +7226,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The label of the [i]th pin shown (the round buttons' places use their number). */
     fun chainLabel(i: Int): String? = chainPins.getOrNull(i)?.label
 
+    private var backFrom: LL? = null
+    private var backTo: LL? = null
+
+    /** The dotted line from you back to the GPX track you've left (nulls: none, #885). It gives way to the one of "all locations". */
+    fun wayBack(from: LL?, to: LL?) { backFrom = from; backTo = to; if (chainPins.isEmpty()) pushChain() }
+
+    private fun dots(from: LL?, to: LL?): FeatureCollection = if (from == null || to == null) empty() else
+        FeatureCollection.fromFeature(Feature.fromGeometry(com.mapbox.geojson.LineString.fromLngLats(listOf(Point.fromLngLat(from.lon, from.lat), Point.fromLngLat(to.lon, to.lat)))))
+
     private fun pushChain() {
         val st = style ?: return
         val s = srcM("dl-chain") ?: return
         val line = srcM("dl-chain-line")
-        if (chainPins.isEmpty()) { s.featureCollection(empty()); line?.featureCollection(empty()); return }
+        if (chainPins.isEmpty()) { s.featureCollection(empty()); line?.featureCollection(dots(backFrom, backTo)); return }
         val fs = ArrayList<Feature>()
         chainPins.forEachIndexed { i, p ->
             val id = "dl-chain-$i-" + (if (p.selected) "s" else "n") + "-" + (p.label.hashCode() and 0xffff) + (if (p.numbered) "N" else if (p.logo != null) "L" else "")

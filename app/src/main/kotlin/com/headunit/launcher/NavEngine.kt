@@ -3893,6 +3893,49 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Points along the track the route goes through (silently), and how many of them you've been past. */
     private var trackVia: List<LL> = emptyList()
     private var trackPassed = 0
+    /** Off the track, with "If you leave the track" on "Show the way back" (#885): the turn card's place shows this. Null: on the track. */
+    var offTrack by mutableStateOf<OffTrack?>(null)
+        private set
+    // (been on the track since setting off, where along it, and how many positions in a row were off it)
+    private var trackJoined = false
+    private var trackIdx = 0
+    private var trackOff = 0
+
+    private fun trackBackOver() {
+        trackJoined = false; trackIdx = 0; trackOff = 0
+        if (offTrack != null) { offTrack = null; map.wayBack(null, null) }
+    }
+
+    /**
+     * Driving a track with "Show the way back" on: true while you're away from it, when no new route is to be looked for. On the way to its
+     * start, and once you're back on it, the route is looked after as always (it goes on along the track from there).
+     */
+    private fun keepsToTrack(p: Fix, onRoute: Boolean, reliable: Boolean, newFix: Boolean): Boolean {
+        val line = drivingTrack?.pts
+        if (line == null || prefs.s(PreferenceKeys.GPX_LEFT, "route") != "back") { trackBackOver(); return false }
+        if (!newFix || !reliable) return offTrack != null
+        val n = TrackKeeper.nearest(line, p.pos, trackIdx) ?: return false
+        val near = n.dist < TrackKeeper.BACK + p.acc.coerceIn(0.0, 20.0)
+        if (near || onRoute) {
+            if (near) { trackJoined = true; trackIdx = n.index }
+            trackOff = 0
+            if (offTrack != null) {
+                // (what you cut off is behind you now, so the route goes on from here)
+                trackPassed = maxOf(trackPassed, TrackKeeper.passed(line, trackVia, n.index))
+                offTrack = null; map.wayBack(null, null)
+            }
+            return false
+        }
+        if (!trackJoined) return false
+        if (offTrack == null && (n.dist < TrackKeeper.OFF + p.acc.coerceIn(0.0, 20.0) || ++trackOff < 2)) return true
+        val first = offTrack == null
+        // (standing still the heading means nothing: the side stays as it was)
+        val left = if (p.speed < 1.0 && !first) offTrack!!.left else TrackKeeper.onLeft(p.pos, p.heading, n.point)
+        offTrack = OffTrack(n.dist, left, n.point)
+        map.wayBack(p.pos, n.point)
+        if (first) speak(L.voiced { L.t("Off the track") + ". " + L.t("{0} to the nearest point", Geo.spoken(n.dist, imperial)) + ". " + L.t(if (left) "On the left" else "On the right") }, true)
+        return true
+    }
 
     /** Your stops and the track's points still ahead, in the order you come to them: what every route request goes through. */
     fun routeVia(): List<LL> {
@@ -3943,6 +3986,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 else if (Geo.dist(t.pts.first(), here) > 300.0) listOf(t.pts.first()) + pts else pts
             }
             via = emptyList()
+            trackBackOver()
             trackVia = pts; trackPassed = 0
             drivingTrack = t; shownTrack = null
             map.setTrack(t.pts, faint = true); trackPins(t)
@@ -4098,6 +4142,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     private fun stopTrackDrive() {
+        trackBackOver()
         if (drivingTrack == null && trackVia.isEmpty()) return
         drivingTrack = null; trackVia = emptyList(); trackPassed = 0
         map.setTrack(shownTrack?.pts ?: emptyList()); trackPins(shownTrack)
@@ -6719,9 +6764,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (newFix && trackPassed < trackVia.size) {
             for (i in trackPassed until min(trackVia.size, trackPassed + 3)) if (Geo.dist(trackVia[i], p.pos) < 150.0) trackPassed = i + 1
         }
+        // (off a GPX track, with the way back shown instead: no new route, #885)
+        if (keepsToTrack(p, onR, gpsReliableForReroute, newFix)) offCount = 0
         // (not while standing still off the road, in a driveway or a car park: the new route starts on the road, you're still off it,
         // and it re-planned about every 5 s for as long as you stood there, stingone #463)
-        if (gpsReliableForReroute && (s.dist > offLim || jump) && (jump || p.speed >= 1.0 || !speedKnown)) {
+        else if (gpsReliableForReroute && (s.dist > offLim || jump) && (jump || p.speed >= 1.0 || !speedKnown)) {
             if (newFix) {
                 // well off the route counts double, so a wrong turn is noticed in about two seconds instead of four or more
                 offCount += NavigationPolicy.offRouteStrikeCount(jump, s.dist, offLim)

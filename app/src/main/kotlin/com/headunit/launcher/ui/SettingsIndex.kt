@@ -315,6 +315,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Send it to", "", "Share your ETA", 10),
     SettingRef("Google Maps links", "", "Places from other apps", 10),
     SettingRef("GPX tracks", "Import a .gpx file, show it on the map or drive it with spoken turns", "GPX tracks", 10),
+    SettingRef("If you leave the track", "Find a new route", "GPX tracks", 10),
     SettingRef("Shortcuts under the search bar", "Fuel, charging, food, coffee, parking, toilets, services, your places, your tracks buttons", "Shortcuts under the search bar", 10),
     SettingRef("Home", "Set or clear your home", "Saved places", 10),
     SettingRef("Work", "Set or clear your work place", "Saved places", 10),
