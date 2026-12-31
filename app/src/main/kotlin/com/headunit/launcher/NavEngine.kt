@@ -713,9 +713,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // an older pack on the unit goes into its own area folder (it's the area that was chosen then)
         try { migratePack() } catch (e: Exception) { }
         // speed limits and the wrong-way warning read the roads from a downloaded area when one covers you (no network needed)
-        Overpass.localWays = { p -> OfflineLimits.waysNear(ctx, p) }
+        // (these outlive this engine: with its own context in them, the last car screen's engine and map stayed in memory after unplugging)
+        val app = ctx.applicationContext
+        Overpass.localWays = { p -> OfflineLimits.waysNear(app, p) }
         // with nothing downloaded: the same roads, a small square at a time
-        Overpass.fileWays = { p, hd -> LimitFiles.waysNear(ctx, p, hd) }
+        Overpass.fileWays = { p, hd -> LimitFiles.waysNear(app, p, hd) }
         // the phone and car screens share the trip (joined a moment after start, once this engine is fully set up)
         scope.launch { delay(1500); RouteSync.register(this@NavEngine) }
         // a place sent from your phone (Settings > Places & trips): looked for shortly after starting, then every minute
@@ -1118,6 +1120,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // everything this engine had running (its timers and lookups) stops with it: the car screen makes a new
         // engine each time the phone is plugged in, and the old one must not keep going in the background
         try { scope.coroutineContext[Job]?.cancel() } catch (e: Exception) { }
+        try { searchScope.coroutineContext[Job]?.cancel() } catch (e: Exception) { }
         try { toneGen?.release() } catch (e: Exception) { }; toneGen = null
         // (Android holds on to it, and with it this whole engine and its map, for as long as the app runs)
         netCallback?.let { try { (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(it) } catch (e: Exception) { } }; netCallback = null

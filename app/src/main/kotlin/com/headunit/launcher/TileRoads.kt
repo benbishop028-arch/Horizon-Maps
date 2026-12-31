@@ -52,7 +52,7 @@ internal object TileRoads {
         val out = ArrayList<Part>(); var all = true
         for (x in Math.floor(fx - d).toInt()..Math.floor(fx + d).toInt()) for (y in Math.floor(fy - d).toInt()..Math.floor(fy + d).toInt()) {
             val k = "$x/$y"
-            val p = keptWide[k] ?: tiles.bytes(x, y)?.let { b -> read(b, x, y, tiles.Z, names = false).let { p -> Part(p.lines.filter { it.cls in BIG && !it.tunnel }, p.areas) }.also { keptWide[k] = it } }
+            val p = synchronized(keptWide) { keptWide[k] } ?: tiles.bytes(x, y)?.let { b -> read(b, x, y, tiles.Z, names = false).let { p -> Part(p.lines.filter { it.cls in BIG && !it.tunnel }, p.areas) }.also { synchronized(keptWide) { keptWide[k] = it } } }
             if (p == null) all = false else out += p
         }
         return out to all

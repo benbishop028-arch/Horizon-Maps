@@ -453,6 +453,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         if (RouteSync.closePhoneApp === closeOnUnplug) RouteSync.closePhoneApp = null
         if (!::engine.isInitialized) return
+        // (these outlive the screen, and kept its engine and map in memory)
+        SessionWatch.speed = { 0.0 }; SessionWatch.perf = { "" }
         if (!RouteSync.carConnected()) NavService.stop(applicationContext)
         engine.shutdown()
     }

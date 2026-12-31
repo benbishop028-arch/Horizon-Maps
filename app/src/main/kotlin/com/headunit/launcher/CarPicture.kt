@@ -13,6 +13,7 @@ object CarPicture {
     private val kept = HashMap<String, SoftReference<List<StreetModels.Companion.Mesh>>>()
 
     /** Car [model]'s two files, read (kept while there is memory for them). */
+    @Synchronized
     private fun meshes(ctx: Context, model: String): List<StreetModels.Companion.Mesh> {
         kept[model]?.get()?.let { return it }
         val end = if (model == "saloon") "" else "_$model"

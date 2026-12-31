@@ -349,6 +349,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try { lightHandler.removeCallbacksAndMessages(null) } catch (e: Throwable) { }
         try { lampExec.shutdownNow() } catch (e: Throwable) { }
         try { signalExec.shutdownNow() } catch (e: Throwable) { }
+        try { sceneryExec.shutdownNow() } catch (e: Throwable) { }
         for (c in subs) try { c.cancel() } catch (e: Throwable) { }
         subs.clear()
         for (c in pendingQueries) try { c.cancel() } catch (e: Throwable) { }
