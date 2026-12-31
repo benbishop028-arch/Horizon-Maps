@@ -12,7 +12,7 @@ class I18nCaTest {
     }
 
     @Test fun incidentDistanceAndRoadClosurePromptsAreTranslated() {
-        assertEquals("Carretera tallada en 1,8 km", translations["{0} ahead in {1}{2}"]?.replace("{0}", "Carretera tallada")?.replace("{1}", "1,8")?.replace("{2}", " km"))
+        assertEquals("Carretera tallada d'aquí a 1,8 km", translations["{0} ahead in {1}{2}"]?.replace("{0}", "Carretera tallada")?.replace("{1}", "1,8")?.replace("{2}", " km"))
         assertEquals("Carretera tallada més endavant. Cercant una ruta alternativa.", translations["Road closed ahead. Finding a way round."])
         assertEquals(", uns 5 minuts de retard", translations[", about {0} minutes delay"]?.replace("{0}", "5"))
     }
