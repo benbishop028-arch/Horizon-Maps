@@ -46,9 +46,38 @@ function seconds(v) {
   return Math.floor(n > 1e11 ? n / 1000 : n);
 }
 
+// Other usual names for the same things, taken when ours is missing ("lng" for "lon"...)
+const ALSO = {
+  id: ["report_id", "reportId", "uuid", "_id"], type: ["category", "kind"], lat: ["latitude"], lon: ["lng", "long", "longitude"], heading: ["bearing"],
+  created: ["created_at", "createdAt", "reported_at", "reportedAt", "timestamp"], expires: ["expires_at", "expiresAt", "expiry"],
+};
+const isObject = v => !!v && typeof v === "object" && !Array.isArray(v);
+function named(raw) {
+  const it = { still: raw.still };
+  for (const [k, more] of Object.entries(ALSO)) it[k] = [k, ...more].map(n => Object.hasOwn(raw, n) ? raw[n] : undefined).find(v => v != null && v !== "");
+  // (a driver's type written in capitals is the same type)
+  if (typeof it.type === "string") it.type = it.type.trim().toLowerCase();
+  return it;
+}
+
+/** Why an item can't be used, for /health: a few fixed words and never anything from the report itself. "" when it can be. */
+export function whyNot(raw, types, now) {
+  if (!isObject(raw)) return "not an object";
+  const it = named(raw);
+  for (const k of ["id", "type", "lat", "lon", "created"]) if (it[k] == null) return "no " + k;
+  if (!Object.hasOwn(types, String(it.type))) return "type not known";
+  if (!/^[\w:.-]{1,80}$/.test(String(it.id))) return "id not usable";
+  if (impossible(Number(it.lat), Number(it.lon))) return "bad position";
+  const c = seconds(it.created);
+  if (!Number.isFinite(c)) return "created not a time";
+  if (c > now + 300) return "created in the future";
+  return clean(raw, types, now) ? "" : "already over";
+}
+
 /** One item of their list as ours, or null when it can't be used. Nothing but these fields is ever looked at or kept. */
-export function clean(it, types, now) {
-  if (!it || typeof it !== "object") return null;
+export function clean(raw, types, now) {
+  if (!isObject(raw)) return null;
+  const it = named(raw);
   const type = Object.hasOwn(types, String(it.type)) ? types[String(it.type)] : null;
   const ref = String(it.id ?? "");
   if (!type || !TYPES[type] || !/^[\w:.-]{1,80}$/.test(ref)) return null;
@@ -143,7 +172,12 @@ export async function readPartner(env, source, now, get = fetch) {
     if (!Array.isArray(list)) throw new Error("no list of reports");
     const out = await takeList(env.DB, source, list, p.types, now);
     // (a list with nothing usable in it most likely means the format has changed)
-    if (list.length && !out.kept) await note(env.DB, source, now, "none of their reports could be read");
+    // (reports that are simply over are no fault)
+    if (list.length && !out.kept) {
+      const n = {}; for (const it of list.slice(0, PARTNER_LIMITS.items)) { const w = whyNot(it, p.types, now); n[w] = (n[w] || 0) + 1; }
+      const [why] = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+      if (Object.keys(n).some(w => w !== "already over")) await note(env.DB, source, now, "none of their reports could be read (most: " + why + ")");
+    }
     return out;
   } catch (e) {
     const m = String(e && e.message || "");

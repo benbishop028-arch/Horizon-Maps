@@ -140,3 +140,18 @@ test("/health says how it's going without giving anything away", async () => {
   const h = await P.partnerHealth(env);
   assert.deepEqual(h, { "Pusula Maps": { receiving: "ok, 1 reports", sending: "off" } });
 });
+
+test("other usual names for the fields are understood", async () => {
+  await read([{ report_id: "z1", category: "POLICE", latitude: String(LAT), lng: LON, bearing: 45, createdAt: new Date((T0 - 60) * 1000).toISOString(), expires_at: T0 + 600 }]);
+  const [r] = await box();
+  assert.equal(r.type, "police"); assert.equal(r.lon, LON); assert.equal(r.heading, 45); assert.equal(r.created, T0 - 60); assert.equal(r.expires, T0 + 600);
+});
+
+test("when none can be read, /health says why, with nothing from the reports", async () => {
+  const bad = { type: "secret-type", id: "a b", lat: 0, lon: 0, created: "soon" };
+  for (const [o, why] of [[{ created: null }, "no created"], [{ type: bad.type }, "type not known"], [{ id: bad.id }, "id not usable"], [{ lat: 0, lon: 0 }, "bad position"], [{ created: bad.created }, "created not a time"], [{ created: T0 + 9999 }, "created in the future"]]) {
+    await read([item(o)]); assert.equal(row().error, "none of their reports could be read (most: " + why + ")");
+  }
+  await read([item()]); assert.equal(row().error, "");
+  await read([item({ created: T0 - 9e6, expires: T0 - 8e6 })]); assert.equal(row().error, "");
+});
