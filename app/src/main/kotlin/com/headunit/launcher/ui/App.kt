@@ -379,7 +379,14 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             // Back closes the settings; on the map it sends the app to the background instead of closing it,
             // so a route in progress keeps going (and the map is ready straight away when you come back).
             BackHandler(enabled = settings) { settings = false }
-            BackHandler(enabled = !settings) { findActivity(hostCtx)?.moveTaskToBack(true) }
+            // (on a route a press by accident took the map away: it asks for a second one within 3 seconds, #867)
+            val backAt = remember { longArrayOf(0L) }
+            BackHandler(enabled = !settings) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (engine.route != null && !engine.previewing && (backAt[0] == 0L || now - backAt[0] > 3000L)) {
+                    backAt[0] = now; engine.toast(L.t("Press Back again to leave"), 3000)
+                } else { backAt[0] = 0L; findActivity(hostCtx)?.moveTaskToBack(true) }
+            }
             // (first whatever is open over the map, one at a time: a place's card, a list, a track, a route not started yet, #867)
             BackHandler(enabled = !settings && engine.previewing) { engine.endRoute() }
             BackHandler(enabled = !settings && engine.shownTrack != null) { engine.closeTrack() }

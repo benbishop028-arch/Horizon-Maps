@@ -28,6 +28,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto split screen: the turn card moves up to the top of the map once Android Auto's own buttons have faded, instead of leaving a gap above it (thanks to frjunakovic, #883)
 - Android Auto with the speed at the top right: the speed now sits in the corner with the Report button under it, once Android Auto's own buttons have faded (thanks to TheHairforce, #886)
 - Road numbers in Norway: the turn card now also shows the number of a local road, such as 1458, when the map has it (thanks to desko1973, #819)
+- Back button on a route: it now asks you to press again before leaving the app, so one press by accident doesn't take the map away (thanks to Inaccurate21, #867)
 
 ### Fixed
 
