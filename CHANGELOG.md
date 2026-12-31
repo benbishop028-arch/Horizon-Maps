@@ -19,6 +19,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Level crossings: warned from further out, with the distance counting down until you have crossed (thanks to johnlspencer02-design, #817)
 - Roundabouts: the arrow on the road now shows when you go straight over too, and reaches the exit on big ones (thanks to shoman94, #832)
 - Subscribing on a car head unit in the Google Play version: it now says first that live traffic and better address search don't work there, and why
+- Estimated speed limits: on roads with no known limit, the estimate now goes by the usual limits of about 40 countries, South Africa included, instead of one set for most of the world (thanks to iam-malc, #857)
 
 ### Fixed
 
