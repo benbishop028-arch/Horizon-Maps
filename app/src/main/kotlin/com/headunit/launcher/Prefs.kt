@@ -420,6 +420,10 @@ internal object PreferenceKeys {
     const val CHIME_VOL = "chimevol"
     /** On a wide screen, the arrow stays to the side when the cards fold away (instead of moving back to the middle). */
     const val ARROW_SIDE = "arrowside"
+    /** Android Auto: your arrow in the middle of the screen unless a card would cover it (leedank93 #896). */
+    const val CAR_ARROW_MIDDLE = "cararrowmiddle"
+    /** Android Auto: the phone's temperature beside its battery level (desko1973 #891). */
+    const val CAR_PHONE_TEMP = "carphonetemp"
     /** The head unit's headlight setting (car_mode) reads the other way round on this unit. */
     const val LAMPS_INVERT = "lampsinvert"
     /** How close the map on the driver's display is: -2 (furthest out) to 1 (closest), 0 normal. */

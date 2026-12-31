@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The arrow in the middle of the car screen (#896). */
+internal object I18nArrowMiddle {
+    private val en = listOf("Keep the arrow in the middle", "In the middle of the screen, unless a card would cover it")
+    private val t = mapOf(
+        "nl" to listOf("Houd de pijl in het midden", "In het midden van het scherm, tenzij een kaart eroverheen zou vallen"),
+        "de" to listOf("Pfeil in der Mitte lassen", "In der Bildschirmmitte, außer eine Karte würde ihn verdecken"),
+        "fr" to listOf("Garder la flèche au milieu", "Au milieu de l'écran, sauf si une carte la recouvrait"),
+        "es" to listOf("Mantener la flecha en el centro", "En el centro de la pantalla, salvo que una tarjeta la tape"),
+        "esar" to listOf("Mantener la flecha en el centro", "En el centro de la pantalla, salvo que una tarjeta la tape"),
+        "esmx" to listOf("Mantener la flecha en el centro", "En el centro de la pantalla, salvo que una tarjeta la tape"),
+        "it" to listOf("Tieni la freccia al centro", "Al centro dello schermo, a meno che una scheda non la copra"),
+        "pt" to listOf("Manter a seta ao centro", "No centro do ecrã, a não ser que um cartão a tape"),
+        "ptbr" to listOf("Manter a seta no centro", "No centro da tela, a menos que um cartão a cubra"),
+        "pl" to listOf("Trzymaj strzałkę na środku", "Na środku ekranu, chyba że zasłoniłaby ją karta"),
+        "th" to listOf("ให้ลูกศรอยู่ตรงกลาง", "อยู่กลางหน้าจอ เว้นแต่จะมีการ์ดบัง"),
+        "ja" to listOf("矢印を中央に保つ", "カードに隠れる場合を除き、画面の中央に表示します"),
+        "id" to listOf("Tetap letakkan panah di tengah", "Di tengah layar, kecuali jika tertutup kartu"),
+        "bg" to listOf("Стрелката остава в средата", "В средата на екрана, освен ако карта не я закрие"),
+        "sl" to listOf("Puščica naj ostane na sredini", "Na sredini zaslona, razen če bi jo prekrila kartica"),
+        "ro" to listOf("Păstrează săgeata în mijloc", "În mijlocul ecranului, dacă nu ar fi acoperită de un card"),
+        "eu" to listOf("Mantendu gezia erdian", "Pantailaren erdian, txartel batek estaliko ez badu"),
+        "zh" to listOf("讓箭頭保持在中間", "位於螢幕中間，除非會被卡片遮住"),
+        "zhhk" to listOf("將箭嘴保持喺中間", "喺螢幕中間，除非會俾卡片遮住"),
+        "zhs" to listOf("让箭头保持在中间", "位于屏幕中间，除非会被卡片遮住"),
+        "el" to listOf("Το βέλος να μένει στη μέση", "Στη μέση της οθόνης, εκτός αν το κάλυπτε μια κάρτα"),
+        "cs" to listOf("Nechat šipku uprostřed", "Uprostřed obrazovky, pokud by ji nezakryla karta"),
+        "fi" to listOf("Pidä nuoli keskellä", "Näytön keskellä, ellei kortti peittäisi sitä"),
+        "sk" to listOf("Nechať šípku v strede", "V strede obrazovky, ak by ju nezakryla karta"),
+        "da" to listOf("Hold pilen i midten", "Midt på skærmen, medmindre et kort ville dække den"),
+        "hr" to listOf("Zadrži strelicu u sredini", "Na sredini zaslona, osim ako bi je kartica prekrila"),
+        "bs" to listOf("Zadrži strelicu u sredini", "Na sredini ekrana, osim ako bi je kartica prekrila"),
+        "sr" to listOf("Drži strelicu u sredini", "Na sredini ekrana, osim ako bi je kartica prekrila"),
+        "ms" to listOf("Kekalkan anak panah di tengah", "Di tengah skrin, kecuali jika kad menutupinya"),
+        "hu" to listOf("A nyíl maradjon középen", "A képernyő közepén, hacsak egy kártya el nem takarná"),
+        "tr" to listOf("Oku ortada tut", "Bir kart kapatmadıkça ekranın ortasında"),
+        "ar" to listOf("أبقِ السهم في الوسط", "في وسط الشاشة، ما لم تغطّه بطاقة"),
+        "he" to listOf("השאר את החץ באמצע", "באמצע המסך, אלא אם כרטיס יסתיר אותו"),
+        "ur" to listOf("تیر کو درمیان میں رکھیں", "اسکرین کے درمیان میں، جب تک کوئی کارڈ اسے نہ ڈھانپے"),
+        "sv" to listOf("Håll pilen i mitten", "Mitt på skärmen, om inte ett kort skulle täcka den"),
+        "kn" to listOf("ಬಾಣವನ್ನು ಮಧ್ಯದಲ್ಲಿ ಇರಿಸಿ", "ಕಾರ್ಡ್ ಮುಚ್ಚದಿದ್ದರೆ ಪರದೆಯ ಮಧ್ಯದಲ್ಲಿ"),
+        "mr" to listOf("बाण मध्यभागी ठेवा", "कार्डने झाकला जात नसेल तर स्क्रीनच्या मध्यभागी"),
+        "nb" to listOf("Hold pilen i midten", "Midt på skjermen, med mindre et kort ville dekket den"),
+        "ru" to listOf("Держать стрелку посередине", "В центре экрана, если её не закроет карточка"),
+        "uk" to listOf("Тримати стрілку посередині", "У центрі екрана, якщо її не закриє картка"),
+        "vi" to listOf("Giữ mũi tên ở giữa", "Ở giữa màn hình, trừ khi bị thẻ che mất"),
+        "ml" to listOf("ആരോ നടുവിൽ നിലനിർത്തുക", "കാർഡ് മറയ്ക്കുന്നില്ലെങ്കിൽ സ്ക്രീനിന്റെ നടുവിൽ"),
+        "ta" to listOf("அம்பை நடுவில் வை", "அட்டை மறைக்காவிட்டால் திரையின் நடுவில்"),
+        "te" to listOf("బాణాన్ని మధ్యలో ఉంచు", "కార్డు కప్పేయకపోతే స్క్రీన్ మధ్యలో"),
+        "ko" to listOf("화살표를 가운데에 두기", "카드에 가려지지 않으면 화면 가운데에 표시"),
+        "ca" to listOf("Mantén la fletxa al mig", "Al mig de la pantalla, tret que una targeta la tapi"),
+        "mk" to listOf("Држи ја стрелката во средина", "На средина на екранот, освен ако ја покрие картичка"),
+        "sq" to listOf("Mbaje shigjetën në mes", "Në mes të ekranit, përveç kur do ta mbulonte një kartë"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

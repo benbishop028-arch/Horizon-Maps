@@ -139,7 +139,9 @@ internal fun CarSettingsPanel(engine: NavEngine, actions: CarActions, small: Boo
                             SetStepper("st-arrow", L.t("Arrow size"), "$v%", { prefs.put(PreferenceKeys.CAR_ARROW_SIZE, (v - 10).coerceAtLeast(30)) }, { prefs.put(PreferenceKeys.CAR_ARROW_SIZE, (v + 10).coerceAtMost(180)) })
                         }
                         // (the Classic look only: on the other one the arrow always sits beside the cards, so the switch did nothing, #896)
-                        if (!com.headunit.launcher.AppLook.dock) item {
+                        if (com.headunit.launcher.AppLook.dock) item {
+                            SetSwitch("st-mid", L.t("Keep the arrow in the middle"), L.t("In the middle of the screen, unless a card would cover it"), prefs.b(PreferenceKeys.CAR_ARROW_MIDDLE, false)) { prefs.put(PreferenceKeys.CAR_ARROW_MIDDLE, it) }
+                        } else item {
                             SetSwitch("st-side", L.t("Keep the arrow to the side"), L.t("When the cards fold away, instead of moving to the middle"), prefs.b(PreferenceKeys.ARROW_SIDE, false)) { prefs.put(PreferenceKeys.ARROW_SIDE, it) }
                         }
                     }

@@ -42,6 +42,17 @@ internal object ScreenFit {
         return arrowShift(listOf(if (cardsRight) floatArrayOf(1f - cover, 0f, 1f, 1f) else floatArrayOf(0f, 0f, cover, 1f)), cardsRight)
     }
     /**
+     * "Keep the arrow in the middle" (leedank93, #896): the middle of the whole screen, unless a card on the car screen would cover it there; then
+     * beside the cards as ever. [free]: the edges of the part Android Auto's own buttons leave clear, as parts of the screen.
+     */
+    fun carMiddleShift(panels: List<FloatArray>, cardsRight: Boolean, free: DoubleArray): Double {
+        val l = free[0]; val w = free[1] - l
+        // (split screen: the middle of the part that is ours)
+        val at = if (w < 0.75) 0.5 else (0.5 - l) / w
+        val covered = panels.any { p -> p[2] - p[0] in 0.02f..0.7f && p[3] - p[1] >= 0.02f && at > p[0] - ARROW_ROOM && at < p[2] + ARROW_ROOM }
+        return if (covered) carArrowShift(panels, cardsRight) else (2.0 * (at - 0.5)).coerceIn(-MAX_SHIFT, MAX_SHIFT)
+    }
+    /**
      * The car screen with no route and only the search bar up: where the app has your arrow with the recent places folded away, a little to
      * the driver's side of the middle of the whole screen, whether Android Auto's buttons are up or not (it was measured in the part they
      * leave free, which with left-hand drive put it twice as far out). [free]: that part's left and right edges, as parts of the screen.
@@ -59,6 +70,8 @@ internal object ScreenFit {
     fun arrowPad(pad: Double, cover: Double, low: Double = 0.0): Double =
         if (cover <= 0.0) pad else min(pad, 2.0 * (1.0 - cover - 0.09) - 1.0).coerceAtLeast(low)
 
+    /** Half your arrow and a little air, as a part of the screen's width. */
+    private const val ARROW_ROOM = 0.05
     private const val MIN_SHIFT = 0.10
     private const val MAX_SHIFT = 0.42
     /** How far from the middle it is in the app on a wide screen with the recent places folded, as a part of the screen. */

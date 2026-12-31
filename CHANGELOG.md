@@ -20,6 +20,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Last route: the last route you drove, stops included, now waits under the search bar for 2 days, so you can start it again in one tap (thanks to Inaccurate21, #867)
 - Road number by the turn arrow: the number of the road you're turning into now shows next to the white arrow on the map, where the road has one (thanks to desko1973, #819)
 - Change a favourite's address: search for the new one, use where you are, or move a pin on the map; its name stays the same. In Settings › Places & trips (thanks to Inaccurate21, #867)
+- Arrow in the middle on Android Auto: a new switch keeps your arrow in the middle of the car screen, unless a card would cover it. Settings › Android Auto › Card positions, off unless you turn it on (thanks to leedank93, #896)
 
 ### Improved
 - Level crossings: warned from further out, with the distance counting down until you have crossed (thanks to johnlspencer02-design, #817)

@@ -1818,6 +1818,8 @@ private fun AndroidAutoSection(prefs: Prefs) {
         }
     }
     SGroup(L.t("Card positions on the car screen")) {
+        // (the Horizon look only: on the Classic one it goes to the middle by itself)
+        if (com.headunit.launcher.AppLook.dock) SToggle(prefs, L.t("Keep the arrow in the middle"), PreferenceKeys.CAR_ARROW_MIDDLE, false, L.t("In the middle of the screen, unless a card would cover it"))
         val mir = prefs.carCardsRight()
         SChoice(L.t("Turn card"), listOf("auto" to L.t("By steering wheel"), "left" to L.t("Top left"), "right" to L.t("Top right")), prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left"), def = "left") { prefs.put(PreferenceKeys.CAR_CARDS_SIDE, it) }
         SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "centre" to L.t("Bottom centre"), "right" to L.t(if (mir) "Bottom left" else "Bottom right")), prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto"), def = "auto") { prefs.put(PreferenceKeys.CAR_TRIP_POS, it) }

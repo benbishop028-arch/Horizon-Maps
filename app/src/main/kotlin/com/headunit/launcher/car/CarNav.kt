@@ -2008,7 +2008,8 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
             .addText(L.t(if (spStyle == "compact") "Compact" else "Same as the app") + L.t(" · tap to change"))
             .setOnClickListener { prefs.put(PreferenceKeys.CAR_SPEED_STYLE, if (spStyle == "compact") "app" else "compact"); invalidate() }.build()
         // the arrow stays to the side when the cards on the left fold away (GitHub), rather than moving back to the middle
-        if (!com.headunit.launcher.AppLook.dock) rows += toggleRow("Keep the arrow to the side", PreferenceKeys.ARROW_SIDE, false, "When the cards fold away, instead of moving to the middle")
+        if (com.headunit.launcher.AppLook.dock) rows += toggleRow("Keep the arrow in the middle", PreferenceKeys.CAR_ARROW_MIDDLE, false, "In the middle of the screen, unless a card would cover it")
+        else rows += toggleRow("Keep the arrow to the side", PreferenceKeys.ARROW_SIDE, false, "When the cards fold away, instead of moving to the middle")
         // 12 or 24-hour times (the same setting as the app's Settings > Units)
         val clock = prefs.s(PreferenceKeys.CLOCK, "auto")
         rows += Row.Builder().setTitle(L.t("Clock"))

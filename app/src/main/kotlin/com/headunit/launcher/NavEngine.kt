@@ -7205,6 +7205,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (only the search bar up: it's along the top, not beside your arrow)
         // (an upright part of a split screen: the cards are above and below, not beside it, so the middle, #875)
         tLeft = if (between && isCar && map.freeUpright()) 0.0
+                // (Settings › Android Auto › Keep the arrow in the middle, #896)
+                else if (between && isCar && prefs.b(PreferenceKeys.CAR_ARROW_MIDDLE, false)) ScreenFit.carMiddleShift(panels.asList(), layoutMirrored, map.freeAcross())
                 else if (between && isCar && !navigating && recentsFolded && panels[0][3] - panels[0][1] < 0.35f) ScreenFit.carFoldedShift(layoutMirrored, map.freeAcross())
                 else if (between && isCar) ScreenFit.carArrowShift(panels.asList(), layoutMirrored)
                 else if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored,

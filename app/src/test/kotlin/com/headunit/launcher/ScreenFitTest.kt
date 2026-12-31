@@ -380,4 +380,20 @@ class ScreenFitTest {
         assertFalse(ScreenFit.uprightPart(1920, 1080, 0, 0))
         assertFalse(ScreenFit.uprightPart(1080, 1920, 0, 100))      // an upright screen, not split
     }
+
+    @Test fun `the arrow stays in the middle of the car screen unless a card covers it, #896`() {
+        val whole = doubleArrayOf(0.0, 1.0)
+        val card = floatArrayOf(0.02f, 0.02f, 0.38f, 0.4f)
+        assertEquals(0.0, ScreenFit.carMiddleShift(listOf(card), false, whole), 0.001)
+        assertEquals(0.0, ScreenFit.carMiddleShift(listOf(floatArrayOf(0.62f, 0.02f, 0.98f, 0.4f)), true, whole), 0.001)
+        // Android Auto's buttons down the left: the middle of the screen is left of the middle of what they leave
+        assertEquals(2.0 * (0.4 / 0.9 - 0.5), ScreenFit.carMiddleShift(emptyList(), false, doubleArrayOf(0.1, 1.0)), 0.001)
+        // split screen: the middle of the app's own part
+        assertEquals(0.0, ScreenFit.carMiddleShift(emptyList(), false, doubleArrayOf(0.4, 1.0)), 0.001)
+        // a wide card reaches it: beside the card, as without the setting
+        val wide = listOf(floatArrayOf(0.02f, 0.02f, 0.48f, 0.4f))
+        assertEquals(ScreenFit.carArrowShift(wide, false), ScreenFit.carMiddleShift(wide, false, whole), 0.001)
+        // the search bar along the top isn't in the way
+        assertEquals(0.0, ScreenFit.carMiddleShift(listOf(floatArrayOf(0.1f, 0f, 0.9f, 0.1f)), false, whole), 0.001)
+    }
 }

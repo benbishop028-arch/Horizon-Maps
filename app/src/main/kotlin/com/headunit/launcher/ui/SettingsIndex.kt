@@ -10,6 +10,7 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
     // (only the Classic look has it: on the other one the search led to a page without it, #896)
     .filter { !com.headunit.launcher.AppLook.dock || it.title != "Keep the arrow to the side" }
+    .filter { com.headunit.launcher.AppLook.dock || it.title != "Keep the arrow in the middle" }
 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */
 private val githubHidden = setOf("Song and artwork")
@@ -368,6 +369,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Microphone", "", "Voice search on the car screen", 14),
     SettingRef("Use car data", "Switch off the car's speed, battery level and position over Android Auto", "Car data", 14),
     SettingRef("Speed, battery and position", "The car's own speed, battery level and position over Android Auto", "Car data", 14),
+    SettingRef("Keep the arrow in the middle", "In the middle of the screen, unless a card would cover it", "Card positions on the car screen", 14),
     SettingRef("Trip card", "Where it sits on the car screen", "Card positions on the car screen", 14),
     SettingRef("Turn card", "Top left, top right or by steering wheel", "Card positions on the car screen", 14),
     SettingRef("Trip card in split screen", "", "Card positions on the car screen", 14),
