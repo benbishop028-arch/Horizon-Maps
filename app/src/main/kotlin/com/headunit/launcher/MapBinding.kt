@@ -3436,8 +3436,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, glow, labelBelow); glowLayer = glow
         // by day a light blue edge, but deep enough to show against the light map
         addL(st, ln("dl-route-casing", "dl-route").lineColor(if (richRoute && customRouteCol() == null) routeCaseRich(dayLook) else if (dayLook) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff")
-            .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (dayLook) 1.0 else if (im) 0.95 else 0.92), labelBelow)
-        addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)), labelBelow)
+            .lineWidth(routeW(if (im) 1.5f else 1.25f)).lineOpacity(if (routeFaint) FAINT else if (dayLook) 1.0 else if (im) 0.95 else 0.92), labelBelow)
+        addL(st, ln("dl-route-line", "dl-route").lineColor(sevColor(im, dayLook)).lineWidth(routeW(if (im) 1.0f else 0.85f)).lineOpacity(if (routeFaint) FAINT else 1.0), labelBelow)
         // ...and the route showing faintly through 3D buildings that stand in front of it: a see-through copy drawn above them
         if (ribbonOn && slotsOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)) addL(st, LineLayer("dl-route-xray", "dl-route").inSlot(TOP).lineEmissiveStrength(1.0)
             .lineCap(LineCap.ROUND).lineJoin(LineJoin.ROUND).lineColor(sevColor(im, dayLook)).lineWidth(routeW(0.7f)).lineOpacity(0.28))
@@ -7268,6 +7268,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var backTo: LL? = null
 
     /** The dotted line from you back to the GPX track you've left (nulls: none, #885). It gives way to the one of "all locations". */
+    /** The route line paler while directions wait at a stop (#877). */
+    fun faintRoute(on: Boolean) {
+        if (routeFaint == on) return
+        routeFaint = on
+        for (id in listOf("dl-route-line", "dl-route-casing")) try { (layer(id) as? LineLayer)?.lineOpacity(if (on) FAINT else 1.0) } catch (e: Throwable) { }
+    }
+    private var routeFaint = false
+    private val FAINT = 0.45
+
     fun wayBack(from: LL?, to: LL?) { backFrom = from; backTo = to; if (chainPins.isEmpty()) pushChain() }
 
     private fun dots(from: LL?, to: LL?): FeatureCollection = if (from == null || to == null) empty() else

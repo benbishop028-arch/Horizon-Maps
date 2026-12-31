@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -159,6 +161,30 @@ internal fun OffTrackCard(engine: NavEngine, o: com.headunit.launcher.OffTrack, 
             Text(L.t("Off the track"), color = Color.White, fontSize = if (tight) 19.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(L.t("{0} to the nearest point", Geo.fmtDist(o.dist, engine.imperial)) + " · " + L.t(if (o.left) "On the left" else "On the right"),
                 color = Color.White, fontSize = if (tight) 15.sp else 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Parked at one of the trip's stops, in the turn card's place: which stop it is, where you go next, and Carry on (#877). */
+@Composable
+internal fun StopPauseCard(engine: NavEngine, s: com.headunit.launcher.StopPause, car: Boolean, tight: Boolean) {
+    val c = LocalVw.current
+    // (the time to the next stop, or to the end when there are no more)
+    val secs by remember { androidx.compose.runtime.derivedStateOf { if (engine.via.isNotEmpty()) engine.stopEtas.firstOrNull()?.secs else engine.eta?.secs } }
+    Column(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface.copy(alpha = 1f)).padding(horizontal = 16.dp, vertical = if (tight) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (tight) 8.dp else 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(if (tight) 38.dp else 44.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.LocalParking, null, tint = onAccent(), modifier = Modifier.size(if (tight) 24.dp else 28.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(L.t("Stop {0} of {1}: {2}", s.n, s.of, s.name), color = c.text, fontSize = if (tight) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(L.t("Next: {0}", s.next) + (secs?.let { " · " + Geo.fmtDur(it) } ?: ""), color = c.sub, fontSize = if (tight) 15.sp else 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val go: () -> Unit = { engine.carryOn() }
+        Box(Modifier.fillMaxWidth().height(if (tight) 46.dp else 50.dp).clip(RoundedCornerShape(25.dp)).background(c.accent).then(if (car) Modifier.carTap("stop-go", go) else Modifier.pressClick(go)),
+            contentAlignment = Alignment.Center) {
+            Text(L.t("Carry on"), color = onAccent(), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

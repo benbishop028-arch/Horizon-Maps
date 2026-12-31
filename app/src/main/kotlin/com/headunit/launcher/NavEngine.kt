@@ -4934,7 +4934,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (route != null && !previewing) try { RouteEnds.note(ctx, if (isCar) "car" else "phone", dest?.let { d ->
             // (which kind of place only: the report never carries places)
             when { places.slot("home")?.let { Geo.dist(it.pos, d.pos) < 60.0 } == true -> "home"; places.slot("work")?.let { Geo.dist(it.pos, d.pos) < 60.0 } == true -> "work"; else -> "other" } }.orEmpty(), arrivedWhy); arrivedWhy = "" } catch (e: Throwable) { }
-        stopTrackDrive()
+        stopTrackDrive(); stopOver()
         shortRoute = false; shortTries = 0; shortStopAt = 0L
         demoNext = false
         // (only a trip under way: cancelling a route choice leaves the other screen's trip alone)
@@ -6065,6 +6065,30 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     // ---- the last route you set off on, offered under the search bar for 2 days (Inaccurate21, #867) ----
+    // ---- parked at a stop: directions wait until you drive off (mronion212, #877) ----
+    var stopPause by mutableStateOf<StopPause?>(null)
+        private set
+    private val stopWatch = StopWatcher()
+    /** Where the trip the stop belongs to ends: another destination has nothing to do with it. */
+    private var stopTrip: LL? = null
+
+    private fun stopTick(p: Fix) {
+        val d = dest
+        if (route == null || previewing || simMode != 0 || d == null || stopTrip?.let { Geo.dist(it, d.pos) > 1.0 } == true) { if (stopTrip != null) stopOver(); return }
+        if (!stopWatch.step(p.pos, p.speed, android.os.SystemClock.elapsedRealtime())) return
+        val s = lastPassed.lastOrNull()
+        if (stopWatch.paused && s != null) {
+            stopPause = StopPause(lastPassed.size, lastPassed.size + via.size + 1, s.name, (via.firstOrNull() ?: d).name)
+            map.faintRoute(true)
+        } else stopOver()
+    }
+    /** Carry on, by the card's button or by driving off. */
+    fun carryOn() = stopOver()
+    private fun stopOver() {
+        stopWatch.clear(); stopTrip = null
+        if (stopPause != null) { stopPause = null; map.faintRoute(false) }
+    }
+
     /** The next route is the same trip carried on, or only its car park: the last route stays as it was. */
     private var keepLastNext = false
     private var lastKept = false
@@ -6822,6 +6846,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try { checkArea(p.pos) } catch (e: Exception) { }
             try { areaIncidents(p.pos) } catch (e: Exception) { }
             try { choiceTraffic() } catch (e: Exception) { }
+            try { stopTick(p) } catch (e: Exception) { }
             if (shortRoute) try { completeShortRoute() } catch (e: Exception) { }
         }
         // the first position of this session: the zoom you left the map at last time comes back (not on a route)
@@ -6915,6 +6940,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         // (off a GPX track, with the way back shown instead: no new route, #885)
         if (keepsToTrack(p, onR, gpsReliableForReroute, newFix)) offCount = 0
+        // (parked at a stop: no new routes from its car park, #877)
+        else if (stopPause != null) offCount = 0
         // (not while standing still off the road, in a driveway or a car park: the new route starts on the road, you're still off it,
         // and it re-planned about every 5 s for as long as you stood there, stingone #463)
         else if (gpsReliableForReroute && (s.dist > offLim || jump) && (jump || p.speed >= 1.0 || !speedKnown)) {
@@ -9474,7 +9501,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (via.isNotEmpty()) {
                 val near = fix?.let { f -> Geo.dist(f.pos, via[0].pos) < 80 } == true
                 val passed = !busy && stopOffsFor(r, progress).let { o -> o.isNotEmpty() && stopNear.getOrElse(0) { 1e9 } < 400.0 && progress > o[0] + 25.0 }
-                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); val was = via; lastPassed = lastPassed + via[0]; via = via.drop(1); tripMoved(was) }
+                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); val was = via; lastPassed = lastPassed + via[0]; if (simMode == 0) { stopWatch.reached(via[0].pos); stopTrip = dest?.pos }; via = via.drop(1); tripMoved(was) }
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
@@ -9602,7 +9629,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val laneAdv = turnSec?.let { Geo.laneAdvice(it, cur.maneuver) }
             val laneMove = turnSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) }
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
-            if (fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
+            // (parked at a stop: nothing is said until you drive on, #877)
+            val hush = stopPause != null
+            if (!hush && fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
                 earlyLaneFor = cur.off
                 L.voiced {
                     val said0 = turnSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) ?: Geo.laneAdvice(it, cur.maneuver) }
@@ -9671,15 +9700,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val fFrom = if (familiar) 330.0 else 520.0
             // a heads-up well ahead on fast roads, then the main call-out, then the final one at the junction
             // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out)
-            if (!familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
+            if (!hush && !familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
                 speak(L.voiced { L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)) })
-            if (d <= fFrom && d > 200 && said.add("${sk}f"))
+            if (!hush && d <= fFrom && d > 200 && said.add("${sk}f"))
                 turnSay(if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane)
             // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
             // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
             val finalPhrase = if (said.contains("${sk}f") || said.contains("${sk}e")) smartPhrase(cur, null, word, "", brief = true) else phrase
             // (one chime for a turn: not again here if it chimed on the way in)
-            if (d <= 120 && said.add("${sk}n"))
+            if (!hush && d <= 120 && said.add("${sk}n"))
                 turnSay(chimeNow = "${sk}f" !in said, text = if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() })
             }
         }

@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Parked at a stop (#877). */
+internal object I18nStopPause {
+    private val en = listOf("Stop {0} of {1}: {2}", "Next: {0}")
+    private val t = mapOf(
+        "nl" to listOf("Stop {0} van {1}: {2}", "Hierna: {0}"),
+        "de" to listOf("Stopp {0} von {1}: {2}", "Weiter: {0}"),
+        "fr" to listOf("Étape {0} sur {1} : {2}", "Ensuite : {0}"),
+        "es" to listOf("Parada {0} de {1}: {2}", "Siguiente: {0}"),
+        "esar" to listOf("Parada {0} de {1}: {2}", "Siguiente: {0}"),
+        "esmx" to listOf("Parada {0} de {1}: {2}", "Siguiente: {0}"),
+        "it" to listOf("Tappa {0} di {1}: {2}", "Prossima: {0}"),
+        "pt" to listOf("Paragem {0} de {1}: {2}", "A seguir: {0}"),
+        "ptbr" to listOf("Parada {0} de {1}: {2}", "A seguir: {0}"),
+        "pl" to listOf("Przystanek {0} z {1}: {2}", "Następnie: {0}"),
+        "th" to listOf("จุดแวะ {0} จาก {1}: {2}", "ถัดไป: {0}"),
+        "ja" to listOf("経由地 {0}/{1}: {2}", "次: {0}"),
+        "id" to listOf("Perhentian {0} dari {1}: {2}", "Berikutnya: {0}"),
+        "bg" to listOf("Спирка {0} от {1}: {2}", "Следва: {0}"),
+        "sl" to listOf("Postanek {0} od {1}: {2}", "Naslednji: {0}"),
+        "ro" to listOf("Oprirea {0} din {1}: {2}", "Urmează: {0}"),
+        "eu" to listOf("{1}(e)tik {0}. geldialdia: {2}", "Hurrengoa: {0}"),
+        "zh" to listOf("停靠點 {0}/{1}：{2}", "下一站：{0}"),
+        "zhhk" to listOf("停靠點 {0}/{1}：{2}", "下一站：{0}"),
+        "zhs" to listOf("停靠点 {0}/{1}：{2}", "下一站：{0}"),
+        "el" to listOf("Στάση {0} από {1}: {2}", "Επόμενο: {0}"),
+        "cs" to listOf("Zastávka {0} z {1}: {2}", "Další: {0}"),
+        "fi" to listOf("Pysähdys {0}/{1}: {2}", "Seuraavaksi: {0}"),
+        "sk" to listOf("Zastávka {0} z {1}: {2}", "Ďalej: {0}"),
+        "da" to listOf("Stop {0} af {1}: {2}", "Næste: {0}"),
+        "hr" to listOf("Stajanje {0} od {1}: {2}", "Sljedeće: {0}"),
+        "bs" to listOf("Stajanje {0} od {1}: {2}", "Sljedeće: {0}"),
+        "sr" to listOf("Stajanje {0} od {1}: {2}", "Sledeće: {0}"),
+        "ms" to listOf("Hentian {0} daripada {1}: {2}", "Seterusnya: {0}"),
+        "hu" to listOf("{0}. megálló, összesen {1}: {2}", "Következő: {0}"),
+        "tr" to listOf("Durak {0}/{1}: {2}", "Sıradaki: {0}"),
+        "ar" to listOf("المحطة {0} من {1}: {2}", "التالي: {0}"),
+        "he" to listOf("עצירה {0} מתוך {1}: {2}", "הבא: {0}"),
+        "ur" to listOf("اسٹاپ {0} از {1}: {2}", "اگلا: {0}"),
+        "sv" to listOf("Stopp {0} av {1}: {2}", "Nästa: {0}"),
+        "kn" to listOf("ನಿಲುಗಡೆ {0}/{1}: {2}", "ಮುಂದೆ: {0}"),
+        "mr" to listOf("थांबा {0}/{1}: {2}", "पुढे: {0}"),
+        "nb" to listOf("Stopp {0} av {1}: {2}", "Neste: {0}"),
+        "ru" to listOf("Остановка {0} из {1}: {2}", "Далее: {0}"),
+        "uk" to listOf("Зупинка {0} з {1}: {2}", "Далі: {0}"),
+        "vi" to listOf("Điểm dừng {0}/{1}: {2}", "Tiếp theo: {0}"),
+        "ml" to listOf("സ്റ്റോപ്പ് {0}/{1}: {2}", "അടുത്തത്: {0}"),
+        "ta" to listOf("நிறுத்தம் {0}/{1}: {2}", "அடுத்து: {0}"),
+        "te" to listOf("స్టాప్ {0}/{1}: {2}", "తర్వాత: {0}"),
+        "ko" to listOf("경유지 {0}/{1}: {2}", "다음: {0}"),
+        "ca" to listOf("Parada {0} de {1}: {2}", "Següent: {0}"),
+        "mk" to listOf("Застанување {0} од {1}: {2}", "Следно: {0}"),
+        "sq" to listOf("Ndalesa {0} nga {1}: {2}", "Tjetra: {0}"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

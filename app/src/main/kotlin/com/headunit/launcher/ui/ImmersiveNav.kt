@@ -2425,6 +2425,8 @@ internal fun ImmTurnCard(
     footer: (@Composable () -> Unit)? = null,
 ) { TextSides {
     // (off the GPX track being driven: the way back to it, in the card's place, #885)
+    // (parked at a stop: where the trip goes next, until you drive off, #877)
+    engine.stopPause?.let { StopPauseCard(engine, it, car, car || compact); return@TextSides }
     engine.offTrack?.let { OffTrackCard(engine, it, car || compact); return@TextSides }
     // (24: rounder again; 20 looked a little square)
     val shape = Look.CardShape
