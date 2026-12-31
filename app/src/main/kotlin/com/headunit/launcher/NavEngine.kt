@@ -7604,7 +7604,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val r = m.report; val kind = SharedReportLogic.kindOf(r.type); val sec = System.currentTimeMillis() / 1000L
                 // (those grouped with it too: what is said about the sign is about all of them)
                 val near = SharedReportSync.all.filter { it.type == r.type && it.expires > sec && it.id != r.id && Geo.dist(LL(it.lat, it.lon), p) < 150.0 }.map { it.id }
-                ReportInfo(kind, reportIcon(kind), reportName(kind), sharedFrom(r), p, ids = if (r.id in sharedVoted) emptyList() else listOf(r.id) + near.take(3))
+                ReportInfo(kind, reportIcon(kind), sharedName(r), sharedFrom(r), p, ids = if (r.id in sharedVoted) emptyList() else listOf(r.id) + near.take(3))
             }
             // (roadworks and closures have their own card)
             ?: (incMatches.map { it.inc } + nearIncidents).firstOrNull { official(it) && it.pts.firstOrNull() == p }?.let {
@@ -7721,6 +7721,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch(Dispatchers.IO) { SharedReportSync.send(prefs, SharedReportLogic.Waiting(r.kind, r.pos, heading, acc, r.t)) }
     }
 
+    /** What another driver's report is called. (Pusula Maps' cameras can be fixed or mobile: their app has one kind for both.) */
+    private fun sharedName(r: SharedReport): String = if (SharedReportLogic.anyCamera(r)) "Speed camera" else reportName(SharedReportLogic.kindOf(r.type))
+
     /** "From Horizon · 12 min ago". */
     private fun sharedFrom(r: SharedReport): String {
         val min = ((System.currentTimeMillis() / 1000L - r.created) / 60L).toInt().coerceAtLeast(0)
@@ -7791,10 +7794,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             sharedSortVersion = SharedReportSync.version; sharedSortRules = rulesKey; sharedSortPos = p.pos; sharedSortAt = now
             val at = p.pos
             val own = reportsActive().map { it.kind to it.pos }
-            val off = sharedOffTypes(); val rules = SharedReportSync.rules; val cc = detectedCountry
+            val off = sharedOffTypes(); val rules = SharedReportSync.rules; val cc = detectedCountry; val cams = cameras
             scope.launch {
                 val (pins, near) = withContext(Dispatchers.Default) {
-                    val list = SharedReportSync.all.filterNot { HiddenReports.has(prefs, it.id) }
+                    val list = SharedReportSync.all.filterNot { HiddenReports.has(prefs, it.id) || SharedReportLogic.knownCamera(it, cams) }
                     val sec = System.currentTimeMillis() / 1000L
                     val ok = { t: String -> SharedReportLogic.allowed(t, off, rules, cc) }
                     // (with a badge: the count when several are grouped, else a tick when confirmed; see MapBinding.setHazards)
@@ -7812,14 +7815,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val r = SharedReportLogic.ahead(sharedNear, p.pos, p.heading) { it.id in sharedAlerted || it.expires <= sec } ?: return
         sharedAlerted.add(r.id)
         if (sharedAlerted.size > 500) sharedAlerted.clear()
+        // (the app's own cameras may have come since the reports were last sorted)
+        if (SharedReportLogic.knownCamera(r, cameras)) return
         val kind = SharedReportLogic.kindOf(r.type)
-        val text = L.t(if (r.sure) "{0} reported ahead" else "{0} reported ahead, not confirmed", L.t(reportName(kind)))
+        val text = L.t(if (r.sure) "{0} reported ahead" else "{0} reported ahead, not confirmed", L.t(sharedName(r)))
         chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
         val from = sharedFrom(r)
         // (shown 9 s rather than 5, to leave time for the buttons; a report you've already voted on gets none)
         raiseAlert(if (kind == "mobilecam") "camera" else if (kind == "traffic") "jam" else "report", text, 9000, force = true,
             voteId = if (r.id in sharedVoted) "" else r.id, sub = from)
-        speak(L.voiced { L.t(if (r.sure) "{0} reported ahead" else "{0} reported ahead, not confirmed", L.t(reportName(kind))) }, true)
+        speak(L.voiced { L.t(if (r.sure) "{0} reported ahead" else "{0} reported ahead, not confirmed", L.t(sharedName(r))) }, true)
     }
 
     /** Electric car with "Show petrol stations too" off: the Fuel button gives way to Charging (and Toilets fills the gap). */

@@ -47,6 +47,17 @@ object SharedReportLogic {
     private val TYPES = listOf("police", "accident", "hazard", "broken_down", "mobile_camera", "traffic_jam", "construction", "road_closure")
     private fun typeIndex(t: String) = TYPES.indexOf(t).let { if (it < 0) TYPES.size else it }
 
+    /** A camera reported in Pusula Maps, which has one kind for fixed and mobile ones. */
+    fun anyCamera(r: SharedReport) = r.type == "mobile_camera" && r.source == "pusula"
+
+    /** ...and it's one the app already knows ([cameras]), which has its own sign and warning. */
+    fun knownCamera(r: SharedReport, cameras: List<LL>): Boolean {
+        if (!anyCamera(r)) return false
+        // (reported while driving past, so some way from the camera itself)
+        val at = LL(r.lat, r.lon)
+        return cameras.any { abs(it.lat - r.lat) < 0.003 && Geo.dist(it, at) < 200.0 }
+    }
+
     /** Types the driver can switch off by themselves (Settings), and those a country's rules may switch off. */
     val SWITCHABLE = listOf("police", "mobile_camera")
 

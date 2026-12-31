@@ -161,4 +161,15 @@ class SharedReportLogicTest {
         assertFalse(ask(partner = "yes")); assertFalse(ask(partner = "no")); assertFalse(ask(route = true)); assertFalse(ask(speed = 3.0))
         assertEquals("", SharedReportLogic.partnerText(false, false)); assertEquals("send", SharedReportLogic.partnerText(false, true)); assertEquals("get,send", SharedReportLogic.partnerText(true, true))
     }
+
+    @Test fun camerasFromPusulaMapsCanBeFixedOnes() {
+        fun cam(source: String, lat: Double = 51.0) = SharedReport("a", "mobile_camera", lat, -1.0, -1, 0, 0, 100, 0, 0, true, source)
+        val known = listOf(LL(51.0012, -1.0))   // about 130 m on
+        assertTrue(SharedReportLogic.anyCamera(cam("pusula"))); assertFalse(SharedReportLogic.anyCamera(cam("user")))
+        assertTrue(SharedReportLogic.knownCamera(cam("pusula"), known))
+        assertFalse(SharedReportLogic.knownCamera(cam("pusula", 50.99), known))
+        assertFalse(SharedReportLogic.knownCamera(cam("pusula"), emptyList()))
+        // (a mobile camera reported in Horizon always shows, wherever it is)
+        assertFalse(SharedReportLogic.knownCamera(cam("user"), known))
+    }
 }
