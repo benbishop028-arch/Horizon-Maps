@@ -13,8 +13,8 @@ internal class SavedTrip(val dest: Place, val stops: List<Place>, val road: Stri
         /** How long the last route you drove is offered again (#867). */
         const val LAST_MS = 48 * 3_600_000L
 
-        private fun pack(p: Place) = JSONObject().put("n", p.name).put("s", p.sub).put("la", p.pos.lat).put("lo", p.pos.lon)
-        private fun place(o: JSONObject) = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
+        private fun pack(p: Place) = PlacePin.write(p)
+        private fun place(o: JSONObject) = PlacePin.read(o)
 
         fun write(dest: Place, stops: List<Place>, road: String, at: Long): String =
             JSONObject().put("d", pack(dest)).put("v", JSONArray().apply { stops.forEach { put(pack(it)) } }).put("r", road).put("t", at).toString()

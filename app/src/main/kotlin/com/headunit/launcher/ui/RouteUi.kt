@@ -882,7 +882,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                             if (address.isNotBlank()) dialogScope.launch {
                                 val spot = try { engine.addressSpot(address) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
                                 if (spot == null) { q = address; engine.toast(L.t("Couldn't find that address on the map"), 4000) }
-                                else { picked = Place(who.ifBlank { spot.name }, address, spot.pos, com.headunit.launcher.ContactPlaces.MARK + spot.name, spot.onStreet); if (slot == null && label.isBlank()) label = who.take(com.headunit.launcher.PLACE_NAME_MAX) }
+                                else { picked = Place(who.ifBlank { spot.name }, address, spot.pos, com.headunit.launcher.ContactPlaces.MARK + spot.name, spot.onStreet, spot.pinPos); if (slot == null && label.isBlank()) label = who.take(com.headunit.launcher.PLACE_NAME_MAX) }
                             }
                         }
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).clickable { pickContact() }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -67,6 +67,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - 3D buildings: round storage tanks and silos no longer have windows (thanks to bug67, #829)
 - Settings search: "Keep the arrow to the side" only comes up in the Classic look, the only one where it does anything (thanks to leedank93, #896)
 - Other routes while driving: a route only says "Similar traffic" when there's live traffic for both, instead of guessing without any (thanks to mronion212, #872)
+- Destination and stop pins: the pin stays on the place itself, while the route still takes you to its entrance (thanks to mronion212, #871)
 
 ## 1.0.1546 — 30 Dec 2026
 

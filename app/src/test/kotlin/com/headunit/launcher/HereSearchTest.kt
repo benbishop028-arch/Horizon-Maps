@@ -72,7 +72,7 @@ class HereSearchTest {
     @Test fun anExactSpotIsNoLongerApproximate() {
         for (p in listOf(at("12 High Street", "Approximate, Town"), at("Mum", "12 High Street, Town, Approximate"), at("12 SO17 1BJ", "Approximate"))) {
             val x = HereSearch.exact(p, here)
-            assertEquals(p.name, x.name); assertEquals(here, x.pos); assertFalse(x.sub, "Approximate" in x.sub); assertNull(HereSearch.kept(x))
+            assertEquals(p.name, x.name); assertEquals(here, x.pos); assertEquals(here, x.pinPos); assertFalse(x.sub, "Approximate" in x.sub); assertNull(HereSearch.kept(x))
         }
         assertEquals("Town", HereSearch.exact(at("12 High Street", "Approximate, Town"), here).sub)
     }
@@ -84,4 +84,16 @@ class HereSearchTest {
         assertFalse(HereSearch.mayType("72 High Street T", 5000)); assertTrue(HereSearch.mayType("73 High Street", 5000))
         assertTrue(HereSearch.mayType("72 High Street", 11 * 60_000L))
     }
+
+    @Test fun keptHerePositionDoesNotPersistAsPin() {
+        val own = Place("24 Synthetic Road", "Approximate, Fictional Town", LL(0.1, 0.1))
+        val transient = Place("24 Synthetic Road", "Fictional Town · © HERE", LL(0.11, 0.11), HereSearch.MARK, true, LL(0.12, 0.12))
+        HereSearch.pair(transient, own)
+        val retained = HereSearch.keep(transient)!!
+        val saved = PlacePin.write(retained)
+        assertFalse(saved.has("pla")); assertFalse(saved.has("plo"))
+        assertEquals(own.pinPos, PlacePin.read(saved).pinPos)
+        assertEquals(own.pos, PlacePin.read(saved).pos)
+    }
+
 }

@@ -64,5 +64,5 @@ internal object ContactPlaces {
 
     /** The search result for [e], whose address was found at [spot]. */
     fun place(e: Entry, spot: Place): Place =
-        Place(e.name, listOf(L.t("Contact"), if (e.kind == "Work") L.t("Work") else e.kind, e.address).filter { it.isNotBlank() }.joinToString(" · "), spot.pos, MARK + spot.name, spot.onStreet)
+        Place(e.name, listOf(L.t("Contact"), if (e.kind == "Work") L.t("Work") else e.kind, e.address).filter { it.isNotBlank() }.joinToString(" · "), spot.pos, MARK + spot.name, spot.onStreet, spot.pinPos)
 }
