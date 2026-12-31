@@ -373,9 +373,37 @@ object TomTomRest {
         else -> "HTTP $code ${body.take(140)}"
     })
 
-    private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String =
-        // Horizon Plus: through the key server, which adds the real key
-        Http.text(url0, connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
+    /**
+     * Whether TomTom's refusal ([code], [body]) is worth asking again after a moment: a free key allows only a few requests a second and
+     * TomTom can answer one too many with the same "403" as a wrong key, so the first search said the key wasn't accepted (#831).
+     */
+    fun worthAnother(code: Int, body: String, accepted: Boolean): Boolean = when (code) {
+        429 -> !body.contains("day", true) && !body.contains("daily", true)
+        403 -> accepted || body.contains("qps", true) || body.contains("rate", true) || body.contains("per second", true)
+        else -> false
+    }
+    /** The parts of TomTom ("search", "routing") that have taken this key since the app started: a "403" from one now is not a wrong key. */
+    private val taken: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Sends the request, once more after a short wait when it was only one too many at once. Never on the main thread. */
+    private fun ask(url: String, method: String, body: String?, type: String?, connectMs: Int, readMs: Int): String {
+        val key = url.substringAfter("key=", "").substringBefore('&')
+        val part = url.substringAfter("://").substringAfter('/').substringBefore('/') + "|" + key
+        var r = Http.request(url, method, body, type, connectMs = connectMs, readMs = readMs, what = "TomTom")
+        if (!r.ok && worthAnother(r.code, r.body, part in taken)) {
+            Thread.sleep(1100)
+            r = Http.request(url, method, body, type, connectMs = connectMs, readMs = readMs, what = "TomTom")
+        }
+        if (r.ok) { taken += part; return r.body }
+        // (TomTom's own words for the refusal, for the problem report; never the key)
+        if (r.code == 401 || r.code == 403 || r.code == 429) {
+            val said = (if (key.isNotEmpty()) r.body.replace(key, "…") else r.body).replace(Regex("<[^>]*>|\\s+"), " ").trim().take(90)
+            NetHealth.note(IOException("HTTP ${r.code} $said"), "TomTom")
+        }
+        throw httpError(r.code, r.body)
+    }
+
+    private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String = ask(url0, "GET", null, null, connectMs, readMs)
 
     private fun parsePlaces(arr: JSONArray, q: String, out: MutableList<Place>) {
         for (i in 0 until arr.length()) {
@@ -549,7 +577,7 @@ object TomTomRest {
     @Volatile var tollCountries: Set<String> = emptySet()
 
     private fun post(url0: String, body: String, connectMs: Int, readMs: Int): String =
-        Http.text(url0, "POST", body, "application/json", connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
+        ask(url0, "POST", body, "application/json", connectMs, readMs)
 
     private fun avoidBody(rects: List<Pair<LL, LL>>): String {
         val arr = JSONArray()
