@@ -23,9 +23,20 @@ internal class RainLook {
     // the picture behind the drops
     private var tex = 0; private var texW = 0; private var texH = 0; private var noCopy = false
     var note = ""; private set
+    // whether this graphics chip can be asked for a copy of the picture every frame: -1 not looked yet, 1 yes, 0 no
+    private var canCopy = -1
+
+    /** Arm's Mali chips draw in tiles, and copying the half-drawn picture each frame made the whole map flash black in the rain (Galaxy A54, #888). */
+    private fun copies(): Boolean {
+        if (canCopy < 0) {
+            canCopy = if (plainOnly(GLES20.glGetString(GLES20.GL_RENDERER))) 0 else 1
+            if (canCopy == 0) note = "rain: plain drops (Mali)"
+        }
+        return canCopy == 1
+    }
 
     /** The drawing context has gone (or is new): everything is made again. */
-    fun forget() { prog = 0; tried = 0; vbo = 0; tex = 0; texW = 0; texH = 0; noCopy = false }
+    fun forget() { prog = 0; tried = 0; vbo = 0; tex = 0; texW = 0; texH = 0; noCopy = false; canCopy = -1 }
 
     /** The layer is being removed (its context is current). */
     fun free() {
@@ -100,8 +111,8 @@ internal class RainLook {
 
     /** [tilt]: the map's, in degrees; [night]: 0 by day to 1 at night; [glass]: the drops bend the map behind them. */
     fun draw(W: Int, H: Int, tilt: Double, heavy: Boolean, night: Float, strong: Boolean, glass: Boolean) {
-        val g = glass && copy(W, H)
-        if (!glass && tex != 0) dropCopy()
+        val g = glass && copies() && copy(W, H)
+        if (!g && tex != 0) dropCopy()
         if (!setUp(g)) return
         GLES20.glViewport(0, 0, W, H)
         GLES30.glBindVertexArray(0)
@@ -140,6 +151,8 @@ internal class RainLook {
 
     companion object {
         const val MAX = 2_100
+        /** Whether the graphics chip named [renderer] gets plain drops, with no copy of the picture. */
+        fun plainOnly(renderer: String?): Boolean = renderer?.contains("mali", true) == true
         /** How many drops: more on a wider screen ([asp]: its width over its height), though an upright phone isn't left with only a few; less on a slower device. */
         fun count(heavy: Boolean, strong: Boolean, asp: Float): Int =
             (Math.sqrt(asp.toDouble()).toFloat() * (if (heavy) 1360f else 850f) * (if (strong) 1f else 0.75f)).toInt().coerceIn(40, MAX)

@@ -20,4 +20,10 @@ class RainLookTest {
     }
     @Test fun anUprightPhoneIsNotLeftWithOnlyAFewDrops() { assertTrue(RainLook.count(false, true, 0.46f) > 500) }
     @Test fun onlyTheGlassyDropsLookAtTheMapBehind() { assertFalse("texture2D" in RainLook.FS); assertTrue("texture2D" in RainLook.FS_GLASS) }
+
+    @Test fun maliChipsGetPlainDrops() {
+        org.junit.Assert.assertTrue(RainLook.plainOnly("Mali-G68 MC4"))
+        org.junit.Assert.assertFalse(RainLook.plainOnly("Adreno (TM) 740"))
+        org.junit.Assert.assertFalse(RainLook.plainOnly(null))
+    }
 }

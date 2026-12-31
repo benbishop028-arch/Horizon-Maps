@@ -32,6 +32,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - A crash during setup: the app could close while you were setting Home and Work (thanks to djsocux, #825)
 - A crash on Android 9 and older: the app could close on opening, or as you searched (thanks to riyad1616, #894)
 - Turn card: "carry on" is no longer shown as if it were a turn, so the card goes straight to the next real one (thanks to SelfmadestromDE, #863)
+- Rain on the map: phones with a Mali graphics chip, such as the Galaxy A54, now get simpler drops, which should stop the map flashing black (thanks to Giunpy79, #888)
 
 ## 1.0.1546 — 30 Dec 2026
 
