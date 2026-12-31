@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -268,7 +269,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var arriveFlash by mutableStateOf(false)
     var arrival by mutableStateOf<ArrivalInfo?>(null)
     /** A quicker route than the one being followed, found while driving. */
-    class FasterRoute(val route: Route, val savedMin: Int)
+    class FasterRoute(val route: Route, val savedMin: Int, /** As [LiveAlt.batDiff]. */ val batDiff: Int? = null)
     var faster by mutableStateOf<FasterRoute?>(null)
     var liveAlts by mutableStateOf<List<LiveAlt>>(emptyList())
     var radar by mutableStateOf<List<RadarItem>>(emptyList())
@@ -575,9 +576,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Routes from TomTom. */
-    private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
-        TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).let { rs ->
-            keepOutOfZones(rs) { rects, said -> TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick, rects, said) }
+    private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean,
+                           eco: TomTomRest.Eco = TomTomRest.Eco.NO): List<Route> =
+        TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick, eco).let { rs ->
+            keepOutOfZones(rs) { rects, said -> TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick, eco, rects, said) }
+        }.let { rs ->
+            // (only the best route was kept out of the zones: an eco route, which can come first, isn't offered through more of them)
+            val zones = zonesToAvoid; val own = if (zones.isEmpty() || rs.none { it.eco }) 0 else Zones.touched(rs[0], zones).size
+            if (zones.isEmpty()) rs else rs.filter { !it.eco || Zones.touched(it, zones).size <= own }
         }.also { rs ->
             for (r in rs) r.from = "tomtom"
             if (Vehicle.lorry) for (r in rs) r.lorry = "full"
@@ -585,16 +591,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Online routes, the simpler of two much alike first ([simple]: a new route, not a reroute or a check while driving). */
     private fun netRoutes(from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
-                          simple: Boolean = false): List<Route> {
-        val rs = routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick).let { got -> if (paceOn()) got.map { YourPace.adjust(ctx, it) } else got }
+                          simple: Boolean = false, eco: TomTomRest.Eco = TomTomRest.Eco.NO): List<Route> {
+        val all = routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick, eco).let { got -> if (paceOn()) got.map { YourPace.adjust(ctx, it) } else got }
         // (Settings > Traffic from > Horizon: the routes get our own colours instead of TomTom's)
-        if (HorizonTraffic.on(prefs)) for (r in rs) try { HorizonTraffic.colour(r) } catch (e: Exception) { }
-        if (!simple || rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
+        if (HorizonTraffic.on(prefs)) for (r in all) try { HorizonTraffic.colour(r) } catch (e: Exception) { }
+        // (the eco route is an extra, left out of the choices below; startRoute puts it first)
+        val (last, rs) = all.partition { it.eco }
+        if (!simple || rs.size < 2) return all
         var out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs)
             // (with both of these off the quickest always goes first: the order they came in isn't always by time, #656)
             else if (!prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)) MainRoadPolicy.quickestFirst(rs) { it.time } else rs
         out = mainRoadsFirst(out)
-        return out
+        return out + last
     }
 
     /** Settings > Routes > Prefer main roads: of the routes offered, one that keeps off small roads goes first (#402). */
@@ -810,6 +818,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // (started again right by the destination, the head unit switched off and on there: you'd arrived)
                     if (stops.isEmpty() && fix?.let { Geo.dist(it.pos, d.pos) < 400.0 } == true) { prefs.put(PreferenceKeys.RESUME, "{}"); return@launch }
                     via = stops
+                    loadEcoBefore()
                     toast(L.t("Carrying on to {0}", d.name), 3500)
                     keepLastNext = true
                     startRoute(d, 0, keepVia = true, startNow = true)
@@ -3530,14 +3539,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var waitingFor by mutableStateOf<Place?>(null)
     private var waitJob: kotlinx.coroutines.Job? = null
 
-    private fun waitForSignal(to: Place, departInMin: Int, keepVia: Boolean) {
+    private fun waitForSignal(to: Place, departInMin: Int, keepVia: Boolean, stay: Boolean?) {
         waitingFor = to
         waitJob?.cancel()
         waitJob = scope.launch {
             var tries = 0
             while (waitingFor === to && tries < 150) {
                 delay(8000); tries++
-                if (online() && !busy && roadAsk == null) { startRoute(to, departInMin, keepVia); delay(6000) }
+                if (online() && !busy && roadAsk == null) { startRoute(to, departInMin, keepVia, stay = stay); delay(6000) }
             }
             if (waitingFor === to) waitingFor = null
         }
@@ -4029,9 +4038,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (zonesOn) "lowEmissionZones" else null,
         )
         Vehicle.avoid = TomTomRest.avoid
-        TomTomRest.routeType = if (prefs.b(PreferenceKeys.ROUTE_ECO, false)) "eco" else "fastest"
         // electric: TomTom's eco route for an electric car uses the least battery, from how much the car uses at different speeds
-        TomTomRest.evParams = if (isEv && prefs.b(PreferenceKeys.ROUTE_ECO, false)) {
+        // (not for a lorry: its own weight is sent already)
+        TomTomRest.evParams = if (isEv && !Vehicle.lorry) {
             val batt = evBatteryKwh()
             val now = batt * evNowPct().coerceIn(5, 100) / 100.0
             EvModel.tomTom(EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh()), Weather.shared?.tempC, now, batt)
@@ -4527,7 +4536,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Counts the routes planned: a slower, older plan (or reroute) that comes back after a newer one is dropped. */
     @Volatile private var planGen = 0L
 
-    fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false, saved: Long = 0L) {
+    /** [stay]: a try again after no signal, which stays on the eco route or off it as the first try would have ([EcoPolicy.stay]). */
+    fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false, saved: Long = 0L,
+                   stay: Boolean? = null) {
         lastKept = keepLastNext; keepLastNext = false; lastSame = startNow && route != null && !previewing
         if (saved > 0L) { voiceHold = true; savedOffer = true } else if (!keepVia) savedDone()
         // (a re-plan of the same trip keeps what it was; a new destination is held only when it came from an assistant a moment ago)
@@ -4539,6 +4550,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (to.web.startsWith("gpx:")) { driveTrack(to.web.removePrefix("gpx:")); return }
         // Changing stops during a live trip keeps its completed share; a genuinely new destination starts at zero.
         val progressBase = if (startNow && route != null && !previewing) routeFrac else 0f
+        // (and stays on the eco route when that's the one being driven, now or before a restart, or when Eco was only just switched on; and off it when another one was picked)
+        // (the trip on the "Resume trip" card)
+        if (to === resume) loadEcoBefore()
+        val stayEco = stay ?: EcoPolicy.stay(startNow && !previewing && route != null, route?.eco == true, ecoOn, ecoPlanned, ecoBefore, otherBefore)
+        otherBefore = false; ecoBefore = false; ecoPlanned = ecoOn
         // (a new destination ends driving a GPX track; re-planning the same trip keeps it)
         if (!fromTrack && !keepVia) stopTrackDrive()
         syncRoutePrefs(fix?.pos ?: map.center(), to.pos, newTrip = !keepVia)
@@ -4583,7 +4599,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
                     if (!hasOnline && !haveOffline && !Plus.offered) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your API key")) }
                     if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) }
-                    else try { netRoutes(from, target, true, departMs, routeVia(), simple = true) }
+                    else try { netRoutes(from, target, true, departMs, routeVia(), simple = true, eco = ecoAlso()) }
                     catch (e: Exception) {
                         if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) } else throw e
                     }
@@ -4597,8 +4613,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val mineRs = if (usedOffline || keepVia || fromTrack || via.isNotEmpty() || myMode == "off") emptyList()
                     else withContext(Dispatchers.IO) { myRoutesFor(from, target, departMs) }
                 if (plan != planGen) return@launch
-                val rsAll = if (mineRs.isEmpty()) rs else mineRs + rs.take(if (mineRs.size >= 2) 1 else 2)
-                rs = rsAll
+                val rsAll = mineRs + if (mineRs.size >= 2) rs.take(1) else rs
+                // (electric: an eco route that saves no battery by our own estimate isn't offered)
+                evUseStart(rsAll, plan)
+                if (plan != planGen) return@launch
+                ecoChoice = rsAll
+                rs = EcoPolicy.first(EcoPolicy.three(if (isEv) EcoPolicy.worth(rsAll, evUse, evBatteryKwh()) else rsAll), evUse, evBatteryKwh())
                 shortRoute = usedOffline && OfflineRouter.endsShort; shortTries = 0; shortStopAt = 0L
                 if (shortRoute) toast(L.t("Your downloaded map ends before {0}: the route goes to the edge of it for now, and the rest is planned as soon as there's signal", to.name), 8000)
                 // (with no key and a connection every route is planned on the device, so there's nothing to warn about: only with no signal, or
@@ -4625,7 +4645,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 rememberMultiStopJourney()
                 clearRouteLimitIfNeeded()
                 // a saved (or sent) route: the choice that goes the same way as before, when one does
-                active = if (preferVia.isBlank()) 0 else rs.indexOfFirst { com.headunit.launcher.ui.viaOf(it) == preferVia }.coerceAtLeast(0)
+                val before = if (preferVia.isBlank()) -1 else rs.indexOfFirst { com.headunit.launcher.ui.viaOf(it) == preferVia }
+                active = if (stayEco != null) EcoPolicy.pick(rs, stayEco) else before.coerceAtLeast(0)
+                routePicked = stayEco != null || before >= 0
                 prediction = null; predictionAt = 0L
                 updateRouteZones()
                 said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
@@ -4659,7 +4681,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     // problem report (Connection problems)
                     toast(if (online()) L.t("Weak signal: the route service couldn't be reached. Trying again by itself…") + NetHealth.clockHint()
                         else L.t("No signal: this route will start by itself as soon as there is a connection"), 6000)
-                    if (waitingFor !== to) waitForSignal(to, departInMin, keepVia)
+                    if (waitingFor !== to) waitForSignal(to, departInMin, keepVia, stayEco)
                 } else if (m.contains("Valhalla")) {
                     // (the offline engine's own words mean nothing to anyone: they go in the problem report)
                     OfflineRouter.lastError = m.take(200)
@@ -4669,8 +4691,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
-    fun selectRoute(i: Int) {
+    fun selectRoute(i: Int, byDriver: Boolean = true) {
         if (i !in routes.indices) return
+        if (byDriver) routePicked = true
         map.stopFly()
         active = i; lastIdx = 0
         updateRouteZones()
@@ -4835,6 +4858,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { startDriven() } catch (e: Exception) { }
         lastFasterCheck = System.currentTimeMillis(); faster = null; lastTrafficAt = 0L
         if (!trying) dest?.let { HereSearch.keep(it) }.let { d -> if (d == null) prefs.put(PreferenceKeys.RESUME, "{}") else prefs.put(PreferenceKeys.RESUME, PlacePin.write(d).put("t", System.currentTimeMillis()).toString()) }
+        lastBeat = 0L   // (its stops and kind of route are noted at the next position, not 20 s after the last trip's)
         following = true
         routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= 70 }?.let {
             val snow = it.code in 71..77 || it.code in 85..86
@@ -5005,7 +5029,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!hasOnline || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
         try {
-            val online = mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1)
+            val online = mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true, eco = ecoOnly(route))).take(1)
             // (on a road the online routes don't know, each new route began on some other road they do know, hundreds of metres from
             // the car, and it re-planned over and over: the downloaded map's route is used while it has the road you're on)
             val off = startGap(from, online)
@@ -5135,6 +5159,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.setHazards(emptyList()); try { pushHazards(0.0) } catch (e: Exception) { }
         clearRouteLimitIfNeeded(); routeFracBase = 0f
         via = emptyList(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
+        evUseJob?.cancel(); evUse = emptyMap(); ecoChoice = emptyList()
         routes = emptyList(); active = 0; dest = null; turn = null; eta = null; lastIdx = 0; previewing = false; routeFrac = 0f; onRoad = ""
         try { refreshRoad() } catch (e: Exception) { }
         departMin = 0; departAtMs = 0L
@@ -9148,7 +9173,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try {
                 syncRoutePrefs(f.pos, d.pos)
                 // (both route services when there are keys for both, so there are more ways to choose from)
-                val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false) }
+                val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false, eco = if (cur.eco) TomTomRest.Eco.ALSO else ecoAlso()) }
                 if (route !== cur) return@launch
                 if (rs.size < 2) return@launch
                 // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
@@ -9166,8 +9191,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 try { refreshTraffic(cur, same) } catch (e: Exception) { }
                 if (live) {
                     // live comparison: every other way stays on the map in grey with how it compares, to tap any time
-                    val others = differ.take(2)
-                    val list = withContext(Dispatchers.Default) { altsFor(cur, same, others, curProgress) }
+                    // (electric: an eco route that saves no battery isn't offered here either)
+                    val judge = isEv && differ.any { it.eco }
+                    val all = if (judge) evCompare(rs) else emptyMap()
+                    val fit = if (judge) EcoPolicy.worth(rs, all, evBatteryKwh()) else rs
+                    val others = EcoPolicy.two(differ.filter { it in fit })
+                    val kwh = if (!evOnCards || others.isEmpty()) emptyMap() else if (judge) all else evCompare(others + same)
+                    val list = withContext(Dispatchers.Default) { altsFor(cur, same, others, curProgress, kwh = kwh) }
                     if (route !== cur) return@launch
                     showOthers(list, force) { true }
                     return@launch
@@ -9175,7 +9205,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val best = differ.minByOrNull { it.time } ?: return@launch
                 val saved = ((same.time - best.time) / 60.0).toInt()
                 if (saved >= 3 && best.time < same.time * 0.95) {
-                    faster = FasterRoute(best, saved)
+                    val kwh = if (evOnCards) evCompare(listOf(best, same)) else emptyMap()
+                    if (route !== cur) return@launch
+                    faster = FasterRoute(best, saved, evDiff(kwh, best, same))
                     speak(L.voiced { L.t("A faster route is available, saving {0} minutes", saved) }, true)
                     val shown = faster
                     delay(25_000)
@@ -9189,13 +9221,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Puts other ways on the map with how they compare, and says so when one is at least three minutes quicker and [worth] it. */
     private fun showOthers(list: List<LiveAlt>, force: Boolean, worth: (LiveAlt) -> Boolean) {
         liveAlts = list
-        map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
+        showLiveAlts(list)
         if (force && list.isNotEmpty()) showAlternatives(list.map { it.line() })
         val best = list.minByOrNull { it.diffMin }
         if (best != null && best.diffMin <= -3 && worth(best) && liveSaid.add(best.diffMin / 2)) {
             if (isCar) {
                 // the car screen has no grey routes to tap: the same Switch / Keep offer as without live alternatives, so the voice isn't alone (#525)
-                val offer = FasterRoute(best.route, -best.diffMin)
+                val offer = FasterRoute(best.route, -best.diffMin, best.batDiff)
                 faster = offer
                 speak(L.voiced { L.t("A faster route is available, saving {0} minutes", -best.diffMin) }, true)
                 scope.launch { delay(25_000); if (faster === offer) { faster = null; lastFasterCheck = System.currentTimeMillis() + 300_000L } }
@@ -9419,7 +9451,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch {
             try {
                 syncRoutePrefs(f.pos, d.pos)
-                val rs = try { withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true) } }
+                val rs = try { withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true, eco = ecoOnly(cur)) } }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
                 if (route !== cur) return@launch
                 val fresh = rs.firstOrNull() ?: return@launch
@@ -9507,7 +9539,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (!o.has("t")) o.put("t", now)
             val a = org.json.JSONArray()
             for (v in stops) a.put(PlacePin.write(v))
-            o.put("v", a)
+            o.put("v", a).put("f", ecoPlanned && route?.eco == false).put("g", route?.eco == true)
             prefs.put(PreferenceKeys.RESUME, o.toString())
         } catch (e: Exception) { }
     }
@@ -9540,10 +9572,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val nr = a.route
             scope.launch {
                 val back = withContext(Dispatchers.Default) { try { altsFor(nr, nr, listOf(old), curProgress, oldProg) } catch (e: Exception) { emptyList() } }
-                    .map { LiveAlt(it.route, -a.diffMin, it.bubble, it.divergeOff, AlternativeTraffic.reverse(a.traffic), it.divIdx) }
+                    .map { LiveAlt(it.route, -a.diffMin, it.bubble, it.divergeOff, AlternativeTraffic.reverse(a.traffic), it.divIdx, a.batDiff?.let { b -> -b }) }
                 if (route !== nr || back.isEmpty()) return@launch
                 liveAlts = back
-                map.setLiveAlts(back.map { it.line() }, back.map { it.bubble }, back.map { it.diffMin }, back.map { it.traffic }); syncPicked()
+                showLiveAlts(back)
             }
         }
     }
@@ -9551,8 +9583,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /**
      * The other ways to go, as cards on the map: where each leaves your road, a spot a little way along its own road for its card,
      * the minutes it saves or costs compared with [same] (your way, worked out at the same moment) and how its traffic compares.
+     * [kwh]: the battery each takes, from the same place too ([evCompare]).
      */
-    private fun altsFor(cur: Route, same: Route, others: List<Route>, progress: Double, altFrom: Double = 0.0,
+    private fun altsFor(cur: Route, same: Route, others: List<Route>, progress: Double, altFrom: Double = 0.0, kwh: Map<Route, Double> = emptyMap(),
                         trafficComparable: (Route) -> Boolean = { !same.noLive && !it.noLive && same.from == "tomtom" && it.from == same.from && same.reportedTrafficDelay && it.reportedTrafficDelay },
                         /** For each: how much longer it takes, and how much more of that is traffic (seconds). */ than: (Route) -> Pair<Double, Double> = { (it.time - same.time) to (it.delay - same.delay) }): List<LiveAlt> = others.mapNotNull { alt ->
         val (longer, later) = than(alt)
@@ -9574,7 +9607,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val bi = alt.cum.indexOfFirst { it >= own + min(320.0, (alt.len - own) * 0.3) }.let { if (it < 0) alt.pts.size / 2 else it }
         // traffic: the delay on it compared with the delay on your way (two minutes either way counts as similar)
         val tr = AlternativeTraffic.compare(later, trafficComparable(alt))
-        LiveAlt(alt, Math.round(longer / 60.0).toInt(), alt.pts[bi], divOff, tr, join)
+        LiveAlt(alt, Math.round(longer / 60.0).toInt(), alt.pts[bi], divOff, tr, join, evDiff(kwh, alt, same))
     }
 
     /**
@@ -9587,7 +9620,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val others = routes.filter { it !== cur }
         if (others.isEmpty()) return
         scope.launch {
-            val list = withContext(Dispatchers.Default) { try { altsFor(cur, cur, others, 0.0, trafficComparable = { r ->
+            val kwh = if (!evOnCards) emptyMap() else evUse.takeIf { u -> routes.all { it in u } } ?: evCompare(routes)
+            val list = withContext(Dispatchers.Default) { try { altsFor(cur, cur, others, 0.0, kwh = kwh, trafficComparable = { r ->
                 if (cur.nowTime > 0 || r.nowTime > 0) HereTraffic.fresh && cur.nowTime > 0 && r.nowTime > 0 && cur.live?.let { it.share >= 0.9 } == true && r.live?.let { it.share >= 0.9 } == true
                 else !cur.noLive && !r.noLive && cur.from == "tomtom" && r.from == cur.from && cur.reportedTrafficDelay && r.reportedTrafficDelay
             }) { r -> (r.shownTime - cur.shownTime) to (r.shownDelay - cur.shownDelay) } } catch (e: Exception) { emptyList() } }
@@ -9597,8 +9631,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             map.setRoute(cur.pts, emptyList(), cur.sev, cur.unknown)
             map.setStopFlags(via.map { it.pinPos }); map.setStopPins(via.map { it.pinPos to it.name })
             map.setTunnels(cur.tunnels.map { (a, b) -> slice(r = cur, a = a, b = b) }); showClosed(cur)
-            map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
+            showLiveAlts(list)
         }
+    }
+
+    private fun showLiveAlts(l: List<LiveAlt>) {
+        map.setLiveAlts(l.map { it.line() }, l.map { it.bubble }, l.map { it.diffMin }, l.map { it.traffic }, l.map { it.batDiff }); syncPicked()
     }
 
     private fun clearLiveAlts() { if (liveAlts.isNotEmpty()) liveAlts = emptyList(); map.setLiveAlts(emptyList(), emptyList(), emptyList(), emptyList()); pickAlt(null) }
@@ -9610,7 +9648,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val keep = l.filter { it.divergeOff > progress - 15.0 }
         if (keep.size != l.size) {
             liveAlts = keep
-            map.setLiveAlts(keep.map { it.line() }, keep.map { it.bubble }, keep.map { it.diffMin }, keep.map { it.traffic }); syncPicked()
+            showLiveAlts(keep)
         }
     }
 
@@ -10677,6 +10715,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** On a long trip, finds a good place to fill up around the middle of the route: the cheapest (with Fuel Finder) or the quickest detour. */
     // ---- electric cars: battery estimate ----
     val isEv: Boolean get() = prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
+    /** Settings › Routes › Eco routes: the most economical route is offered too (on by itself for an electric car). */
+    val ecoOn: Boolean get() = prefs.b(PreferenceKeys.ROUTE_ECO, isEv)
+    /** The trip was planned with an eco route in the choice / another one, or the eco one, was being driven when the app was restarted. */
+    private var ecoPlanned = false
+    private var otherBefore = false
+    private var ecoBefore = false
+    /** Every route of the last plan, before the choice is made of them: late battery figures can bring one back. */
+    private var ecoChoice: List<Route> = emptyList()
+    /** The route on the route choice was tapped (or is the one driven before), not just the first. */
+    private var routePicked = false
+    private fun loadEcoBefore() {
+        try { val o = org.json.JSONObject(prefs.s(PreferenceKeys.RESUME, "{}")); otherBefore = o.optBoolean("f"); ecoBefore = o.optBoolean("g") } catch (e: Exception) { }
+    }
+    private fun ecoAlso() = if (ecoOn) TomTomRest.Eco.ALSO else TomTomRest.Eco.NO
+    /** Rerouting and fresh traffic stay on the eco route when that's the one being driven. */
+    private fun ecoOnly(r: Route?) = if (r?.eco == true) TomTomRest.Eco.ONLY else TomTomRest.Eco.NO
     /** An electric car whose battery use has been learned from its drives (the trip card says so). */
     val evHasLearned: Boolean get() = isEv && prefs.s(PreferenceKeys.EV_SAMPLES, "").isNotEmpty()
     /** Usable battery (kWh), from Settings > Fuel (60 if not set). */
@@ -10702,6 +10756,94 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         } } ?: ((driven + e.dist) / 1000.0 * evKwhPerKm())
         val usedPct = kwh / evBatteryKwh() * 100.0
         return Math.round(start - usedPct).toInt().coerceIn(-50, 100)
+    }
+
+    /** The battery each route on the route choice takes (kWh): empty until it's worked out, and for a car that isn't electric. */
+    var evUse by mutableStateOf<Map<Route, Double>>(emptyMap())
+        private set
+    private var evUseJob: Job? = null
+
+    /** Whether the route cards have a battery line (Settings › Fuel › Battery estimate on the trip card). */
+    val evOnCards: Boolean get() = isEv && prefs.b(PreferenceKeys.EV_PCT_CARD, true)
+
+    /** Percent of the battery [r] takes, or null when it isn't known (yet) or isn't shown. */
+    internal fun evUsePct(r: Route): Int? = if (evOnCards) evUse[r]?.let { EvText.pct(it, evBatteryKwh()) } else null
+
+    /** [r]'s battery line and its tint ([EvText.card]); "…" while it's being worked out, null when there's none. */
+    internal fun evCardLine(r: Route): Pair<String, Int>? {
+        if (!evOnCards) return null
+        return EvText.card(evUsePct(r) ?: return "…" to 0, if (evLevelKnown) evNowPct() else null, prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20))
+    }
+
+    /** The heights along each of [rs], one route after another, or null when any of them can't be had: with hills on some and not on others they couldn't be compared. */
+    private fun CoroutineScope.evHeightsAll(rs: List<Route>): kotlinx.coroutines.Deferred<List<DoubleArray?>?> = async(Dispatchers.IO) {
+        try {
+            val fetch = online()
+            // (the last first: the first one's are being looked up for the trip's own estimate, and are kept by the time it's their turn)
+            rs.asReversed().map { r ->
+                if (!isActive) return@async null
+                if (r.len <= 3000.0) null else evHeightsOf?.takeIf { it.first === r }?.second
+                    ?: EvModel.heights(EvModel.samplePoints(r.pts, r.cum, evLen(r)), fetch)?.also { MapLibreEngine.hillsUsed = true } ?: return@async null
+            }.asReversed()
+        } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
+    }
+
+    private suspend fun evKwh(rs: List<Route>, heights: List<DoubleArray?>?): Map<Route, Double> = withContext(Dispatchers.Default) {
+        val p = EvModel.params(prefs.s(PreferenceKeys.EV_SAMPLES, ""), evKwhPerKm(), evBatteryKwh())
+        val temp = Weather.shared?.tempC
+        rs.withIndex().associate { (i, r) -> r to EvModel.plan(r.cum, r.segmentTimes, evLen(r), r.time, heights?.get(i), temp, p).last() }
+    }
+
+    /** The battery each of [rs] takes, to compare them while driving: without the hills when those take longer than 4 s. */
+    private suspend fun evCompare(rs: List<Route>): Map<Route, Double> {
+        if (!isEv) return emptyMap()
+        val job = scope.evHeightsAll(rs)
+        return evKwh(rs, kotlinx.coroutines.withTimeoutOrNull(4000) { job.await() })
+    }
+
+    private fun evDiff(kwh: Map<Route, Double>, r: Route, yours: Route): Int? {
+        return EvText.pct((kwh[r] ?: return null) - (kwh[yours] ?: return null), evBatteryKwh())
+    }
+
+    /**
+     * Works out [evUse] for the routes just planned ([plan]). With an eco route among them that isn't the quickest it waits for the figures (4 s at
+     * most), as they say whether that one is offered at all, and first; and they're worked out again once late hills or the temperature are in.
+     */
+    private suspend fun evUseStart(rs: List<Route>, plan: Long) {
+        evUseJob?.cancel(); evUse = emptyMap()
+        if (!isEv) return
+        val job = scope.evHeightsAll(rs)
+        // (the weather is fetched only with the weather effects on)
+        val wx = prefs.b(PreferenceKeys.RAIN_EFFECTS, DeviceClass.strong()) && online()
+        var temp = false
+        var hills: List<DoubleArray?>? = null
+        suspend fun first() {
+            kotlinx.coroutines.withTimeoutOrNull(4000) { job.await(); while (wx && Weather.shared == null) delay(100) }
+            temp = Weather.shared != null
+            hills = if (job.isCompleted) job.await() else null
+            val kwh = evKwh(rs, hills)
+            if (plan == planGen) evUse = kwh
+        }
+        val wait = rs.any { it.eco || it.ecoSame } && rs.minByOrNull { it.time }?.let { it.eco || it.ecoSame } != true
+        if (wait) first()
+        if (plan != planGen) return
+        evUseJob = scope.launch {
+            if (!wait) first()
+            if (hills == null) job.await()?.let { hills = it; evUse = evKwh(rs, it); ecoCheck() }
+            if (!temp && kotlinx.coroutines.withTimeoutOrNull(30_000) { while (Weather.shared == null) delay(1000) } != null) { evUse = evKwh(rs, hills); ecoCheck() }
+        }
+    }
+
+    /** The late figures say something else about the eco route (offered or not, first or not): the route choice follows (never a trip under way). */
+    private fun ecoCheck() {
+        if (!previewing) return
+        val now = EcoPolicy.first(EcoPolicy.three(EcoPolicy.worth(ecoChoice, evUse, evBatteryKwh())), evUse, evBatteryKwh())
+        if (now == routes) return
+        // (one that was tapped stays, and so does the choice when it would no longer be in it)
+        val on = if (routePicked) now.indexOf(routes.getOrNull(active)) else 0
+        if (on < 0) return
+        routes = now
+        selectRoute(on, byDriver = false)
     }
 
     /** The length the battery plan is laid out on: the distance of the route's last point, which is what route progress is measured in. */

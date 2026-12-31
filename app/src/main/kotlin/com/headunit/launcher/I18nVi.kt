@@ -757,7 +757,6 @@ object I18nVi {
         "A zone you start or finish in can't be avoided" to "Không thể tránh vùng mà bạn bắt đầu hoặc kết thúc",
         "Choosing a route" to "Chọn tuyến đường",
         "Eco routes" to "Tuyến tiết kiệm",
-        "Fuel-efficient instead of fastest" to "Tiết kiệm nhiên liệu thay vì nhanh nhất",
         "Offer faster routes" to "Gợi ý tuyến nhanh hơn",
         "Keep other routes on the map" to "Giữ các tuyến khác trên bản đồ",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Đường màu xám với +/− phút mà bạn có thể chạm bất cứ lúc nào. Tắt sẽ hiện thẻ \"Đã tìm thấy tuyến nhanh hơn\" thay thế",

@@ -41,6 +41,7 @@ class I18nUsTest {
 
     @Test fun settingsAreFoundByAmericanWords() {
         for (w in listOf("highway", "freeway")) assertTrue(settingWords("Avoid motorways").lowercase().contains(w))
+        assertTrue(settingWords("Eco routes").contains("fuel efficient"))
         assertTrue(settingWords("Route line colour").contains("color"))
     }
 }

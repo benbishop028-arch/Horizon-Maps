@@ -757,7 +757,6 @@ object I18nUk {
         "A zone you start or finish in can't be avoided" to "Зони, в якій ви починаєте чи закінчуєте, не уникнути",
         "Choosing a route" to "Вибір маршруту",
         "Eco routes" to "Еко-маршрути",
-        "Fuel-efficient instead of fastest" to "Економія пального замість найшвидшого",
         "Offer faster routes" to "Пропонувати швидші маршрути",
         "Keep other routes on the map" to "Залишати інші маршрути на мапі",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Сірі лінії з +/− хвилинами, яких можна торкнутися будь-коли. Вимкнено — натомість картка \"Знайдено швидший маршрут\"",

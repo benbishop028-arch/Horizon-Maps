@@ -1338,7 +1338,7 @@ private fun FasterCard(engine: NavEngine, modifier: Modifier) {
         }
         Column(Modifier.weight(1f, fill = false)) {
             Text(L.t("Faster route found"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(L.t("Saves about {0} min", fr.savedMin), color = Good, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(L.t("Saves about {0} min", fr.savedMin) + (fr.batDiff?.let { " · " + com.headunit.launcher.EvText.diff(it) } ?: ""), color = Good, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
         }
         Box(Modifier.carTap("faster-yes") { engine.acceptFaster() }) { ImmPill(L.t("Switch"), {}, filled = true) }
         Box(Modifier.carTap("faster-no") { engine.dismissFaster() }) { ImmPill(L.t("Keep"), {}) }
@@ -1758,9 +1758,9 @@ private fun CarRoutePreview(engine: NavEngine) {
     val shown = remember(rs, engine.choiceTick) { routesToShow(rs) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // (three lines a route take about 84 dp, two about 58, the fuel cost 21 more, and everything round them about 160)
-        // (and what the tolls cost as much again)
+        // (and what the tolls cost, and an electric car's battery, as much again)
         val tollCosts = !carDrivingOnly && shown.any { (rs[it].tollCost?.eur ?: 0.0) > 0.0 }
-        val low = maxHeight < 160.dp + (84.dp + (if (mpg != null && ppl != null && !carDrivingOnly) 21.dp else 0.dp) + (if (tollCosts) 21.dp else 0.dp)) * shown.size
+        val low = maxHeight < 160.dp + (84.dp + (if (mpg != null && ppl != null && !carDrivingOnly) 21.dp else 0.dp) + (if (tollCosts) 21.dp else 0.dp) + (if (engine.evOnCards) 21.dp else 0.dp)) * shown.size
         val gap = if (low) 6.dp else 10.dp
         Column(Modifier.fillMaxWidth().floating(if (low) 24.dp else 28.dp).padding(if (low) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1789,7 +1789,7 @@ private fun CarRoutePreview(engine: NavEngine) {
                     val via = viaOf(r); val delayMin = Math.round(r.shownDelay / 60.0).toInt(); val mine = mineLine(rs, r)
                     val way = mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays")
                     val wayTint = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub
-                    val label = routeChoiceLabel(rs, i)
+                    val label = routeChoiceLabel(rs, i, engine::evUsePct)
                     Column(Modifier.fillMaxWidth().inset(if (low) 16.dp else 20.dp, if (sel) c.accent else null).then(if (sel) Modifier.border(2.dp, c.accent, shape) else Modifier)
                         .carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = if (low) 12.dp else 14.dp, vertical = if (low) 5.dp else 7.dp)) {
                         if (!low) Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1807,10 +1807,11 @@ private fun CarRoutePreview(engine: NavEngine) {
                         } else if (sel || !low || rs.any { it.noToll }) tollLine(engine.prefs, rs, r, costs = !carDrivingOnly)?.let {
                             Text(it, color = delayTint(1, c.surface), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        BatteryLine(engine, r, 15.sp)
                         // (just the chosen route's when there's little height, so the list doesn't grow past the screen)
                         if (mpg != null && ppl != null && !carDrivingOnly && (sel || !low)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                             androidx.compose.material3.Icon(if (ev) androidx.compose.material.icons.Icons.Rounded.EvStation else androidx.compose.material.icons.Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(14.dp))
-                            Text("≈ " + formatMoney(engine.prefs, if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
+                            Text("≈ " + formatMoney(engine.prefs, if (ev) (engine.evUse[r] ?: (r.len / 1609.344 / mpg)) * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
                                 color = c.text.copy(alpha = 0.8f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
                         }
                         LorryBadge(r)

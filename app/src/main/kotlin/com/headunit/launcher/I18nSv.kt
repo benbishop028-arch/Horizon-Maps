@@ -757,7 +757,6 @@ object I18nSv {
         "A zone you start or finish in can't be avoided" to "En zon du startar eller slutar i kan inte undvikas",
         "Choosing a route" to "Välja rutt",
         "Eco routes" to "Eco-rutter",
-        "Fuel-efficient instead of fastest" to "Bränslesnål i stället för snabbast",
         "Offer faster routes" to "Föreslå snabbare rutter",
         "Keep other routes on the map" to "Behåll andra rutter på kartan",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Grå linjer med +/− minuter som du kan trycka på när som helst. Av visar ett kort \"Snabbare rutt hittad\" i stället",

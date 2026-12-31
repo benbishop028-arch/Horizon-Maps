@@ -806,7 +806,7 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Avoid Clean Air Zones and ULEZ"), "avoidzones", false, L.t("A zone you start or finish in can't be avoided"))
     }
     SGroup(L.t("Choosing a route")) {
-        SToggle(prefs, L.t("Eco routes"), "route_eco", false, if (needsKey) keyNote else L.t("Fuel-efficient instead of fastest"))
+        SToggle(prefs, L.t("Eco routes"), PreferenceKeys.ROUTE_ECO, engine.isEv, if (needsKey) keyNote else L.t("Adds the most economical route to the choices"))
         SToggle(prefs, L.t("Prefer simpler routes"), "prefer_simple", true, L.t("When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest"))
         SToggle(prefs, L.t("Prefer main roads"), PreferenceKeys.PREFER_MAIN_ROADS, false,
             L.t("Keeps to main roads rather than residential streets and lanes, even if it takes a few minutes longer (labelled Main roads). Online, it picks the route with the most main roads from those offered; offline car routes favour bigger roads"))

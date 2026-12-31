@@ -757,7 +757,6 @@ object I18nNb {
         "A zone you start or finish in can't be avoided" to "Sonen du starter eller slutter i kan ikke unngås",
         "Choosing a route" to "Valg av rute",
         "Eco routes" to "Øko-ruter",
-        "Fuel-efficient instead of fastest" to "Spar drivstoff i stedet for raskeste",
         "Offer faster routes" to "Foreslå raskere ruter",
         "Keep other routes on the map" to "Behold andre ruter på kartet",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Grå linjer med +/− minutter, som du kan trykke på når som helst. Av viser i stedet kortet «Raskere rute funnet»",

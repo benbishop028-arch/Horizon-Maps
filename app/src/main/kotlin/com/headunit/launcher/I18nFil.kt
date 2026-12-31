@@ -669,7 +669,6 @@ object I18nFil {
         "Fuel station" to "Gasolinahan",
         "Fuel stations" to "Mga gasolinahan",
         "Fuel use (litres per 100 km)" to "Konsumo (litro bawat 100 km)",
-        "Fuel-efficient instead of fastest" to "Matipid sa gasolina sa halip na pinakamabilis",
         "FuelCheck API key (Australia)" to "FuelCheck API key (Australia)",
         "FuelCheck API secret" to "FuelCheck API secret",
         "Full" to "Buo",

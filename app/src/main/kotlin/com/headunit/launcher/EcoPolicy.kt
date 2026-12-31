@@ -1,0 +1,87 @@
+package com.headunit.launcher
+
+import kotlin.math.abs
+
+/** Settings › Routes › Eco routes: one economical route next to the quickest ones, first in the choice, never in place of them. */
+internal object EcoPolicy {
+    /** What TomTom's eco route is: the first or the toll-free route too (only marked), another of the normal ones, or a road of its own. */
+    enum class Road { SAME, NORMAL, EXTRA }
+
+    private fun mark(r: Route, road: Road) { r.ecoRoad = road; r.eco = road != Road.SAME; r.ecoSame = road == Road.SAME }
+
+    private fun sameRoad(a: Route, b: Route) = abs(a.len - b.len) <= 0.02 * a.len && RoadGrid(a.pts).shareOf(b.pts) >= 0.95
+
+    /**
+     * [eco] added last to [rs]. When it's the same road as one of them there is no extra card: the first or the toll-free one is marked, any
+     * other becomes the eco route.
+     */
+    fun merge(rs: List<Route>, eco: Route): List<Route> {
+        val top = rs.firstOrNull() ?: return rs
+        val twin = rs.firstOrNull { sameRoad(it, eco) }
+        if (twin != null) {
+            if (twin === top || twin.noToll) { mark(twin, Road.SAME); return rs }
+            mark(twin, Road.NORMAL)
+            return rs - twin + twin
+        }
+        mark(eco, Road.EXTRA)
+        return rs + eco
+    }
+
+    /** The route choice: three at most, your own saved ones first. The slowest makes room, never the quickest, the toll-free or the eco one. */
+    fun three(rs: List<Route>): List<Route> {
+        if (rs.size <= 3) return rs
+        val (mine, net) = rs.partition { it.mine.isNotBlank() }
+        val top = net.firstOrNull() ?: return rs
+        val quick = net.filter { !it.eco }.minByOrNull { it.time }
+        if (mine.isNotEmpty()) return mine + (net.firstOrNull { it.eco }?.let { listOfNotNull(quick, it) } ?: net.take(2))
+        return net - (net.drop(1).filter { !it.noToll && !it.eco && it !== quick }.maxByOrNull { it.time } ?: top)
+    }
+
+    /** The two other ways shown while driving: the eco route stays one of them, next to the quickest. */
+    fun two(rs: List<Route>): List<Route> {
+        val eco = rs.firstOrNull { it.eco } ?: return rs.take(2)
+        return listOfNotNull(rs.filter { it !== eco }.minByOrNull { it.time }, eco)
+    }
+
+    /** A trip planned again: true stays on the eco route, false on another one, null leaves it to the order of the choice. [underway]: while
+     *  driving it; otherwise [ecoBefore] and [otherBefore] say what was driven before a restart. */
+    fun stay(underway: Boolean, onEco: Boolean, ecoOn: Boolean, ecoPlanned: Boolean, ecoBefore: Boolean, otherBefore: Boolean): Boolean? =
+        if (underway) { if (onEco || (ecoOn && !ecoPlanned)) true else if (ecoPlanned) false else null }
+        else if (ecoBefore) true else if (otherBefore) false else null
+
+    /** Which of [rs] that is. */
+    fun pick(rs: List<Route>, eco: Boolean): Int = rs.indexOfFirst { if (eco) it.eco || it.ecoSame else !it.eco }.coerceAtLeast(0)
+
+    /**
+     * An electric car: without the eco route when, by our own estimate ([kwh]), it takes no less of the battery (of [battKwh]) than the quickest,
+     * which is then the eco one too (one of the normal routes only loses its mark). Compared in whole percent, as on the cards. Can be asked
+     * again with better figures: it starts from what TomTom said ([Route.ecoRoad]), not from the marks.
+     */
+    fun worth(rs: List<Route>, kwh: Map<Route, Double>, battKwh: Double): List<Route> {
+        val quick = rs.minByOrNull { it.time } ?: return rs
+        val eco = rs.firstOrNull { it.ecoRoad != null } ?: return rs
+        val own = kwh[eco]; val top = kwh[quick]
+        val saves = eco === quick || own == null || top == null || EvText.pct(own, battKwh) < EvText.pct(top, battKwh)
+        rs.forEach { it.ecoSame = false }
+        if (saves || eco.ecoRoad == Road.EXTRA) mark(eco, eco.ecoRoad!!) else eco.eco = false
+        if (saves) return rs
+        quick.ecoSame = true
+        return if (eco.ecoRoad == Road.EXTRA) rs - eco else rs
+    }
+
+    /** How many minutes longer than the quickest an electric car's eco route may take for each percent of battery it saves, to go first by itself. */
+    private const val MINS_PER_PCT = 2.0
+
+    /**
+     * The route choice with the eco route first, so it's the one picked by itself, unless an electric car's saves too little battery for the
+     * extra time ([kwh], of [battKwh]): then it's only there to pick. Your own saved routes stay ahead of it.
+     */
+    fun first(rs: List<Route>, kwh: Map<Route, Double> = emptyMap(), battKwh: Double = 0.0): List<Route> {
+        val quick = rs.minByOrNull { it.time } ?: return rs
+        fun tooSlow(r: Route): Boolean {
+            val saved = EvText.pct(kwh[quick] ?: return false, battKwh) - EvText.pct(kwh[r] ?: return false, battKwh)
+            return (r.time - quick.time) / 60.0 > MINS_PER_PCT * saved
+        }
+        return rs.sortedBy { if (it.mine.isNotBlank()) 0 else if ((it.eco || it.ecoSame) && !tooSlow(it)) 1 else 2 }
+    }
+}

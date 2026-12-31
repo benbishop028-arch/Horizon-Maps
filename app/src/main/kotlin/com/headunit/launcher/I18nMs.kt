@@ -757,7 +757,6 @@ object I18nMs {
         "A zone you start or finish in can't be avoided" to "Zon tempat anda bermula atau tamat tidak boleh dielakkan",
         "Choosing a route" to "Memilih laluan",
         "Eco routes" to "Laluan eko",
-        "Fuel-efficient instead of fastest" to "Jimat minyak dan bukannya terpantas",
         "Offer faster routes" to "Tawarkan laluan lebih pantas",
         "Keep other routes on the map" to "Kekalkan laluan lain pada peta",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Garisan kelabu dengan +/− minit yang boleh anda ketik bila-bila masa. Mati menunjukkan kad \"Laluan lebih pantas ditemui\" sebagai ganti",

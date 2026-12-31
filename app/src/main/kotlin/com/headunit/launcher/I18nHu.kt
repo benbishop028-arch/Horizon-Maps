@@ -757,7 +757,6 @@ object I18nHu {
         "A zone you start or finish in can't be avoided" to "Az a zóna, ahol indul vagy érkezik, nem kerülhető el",
         "Choosing a route" to "Útvonal választása",
         "Eco routes" to "Öko útvonalak",
-        "Fuel-efficient instead of fastest" to "Takarékos a leggyorsabb helyett",
         "Offer faster routes" to "Gyorsabb útvonalak felajánlása",
         "Keep other routes on the map" to "Más útvonalak megtartása a térképen",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Szürke vonalak +/− percekkel, amelyekre bármikor rákoppinthat. Kikapcsolva helyette „Gyorsabb útvonal található” kártya jelenik meg",

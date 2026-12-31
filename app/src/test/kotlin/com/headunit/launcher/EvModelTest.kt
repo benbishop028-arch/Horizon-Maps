@@ -160,4 +160,9 @@ class EvModelTest {
         assertEquals(30.0, climb.last() - climb.first(), 3.0)
         assertEquals(climb.size, 101)
     }
+
+    @Test fun tomTomIsNeverToldLessAt130ThanAt90() {
+        val p = EvModel.Params(0.12, 0.20, 0.17, 0.05)
+        assertTrue(EvModel.tomTom(p, null, 40.0, 60.0).contains("=50,12.0:90,20.0:130,20.0&"))
+    }
 }

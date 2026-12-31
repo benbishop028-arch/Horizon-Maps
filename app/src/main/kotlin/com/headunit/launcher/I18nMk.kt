@@ -760,7 +760,6 @@ object I18nMk {
         "A zone you start or finish in can't be avoided" to "Зона во која почнувате или завршувате не може да се избегне",
         "Choosing a route" to "Избор на рута",
         "Eco routes" to "Еко рути",
-        "Fuel-efficient instead of fastest" to "Штедливи наместо најбрзи",
         "Offer faster routes" to "Нуди побрзи рути",
         "Keep other routes on the map" to "Задржи ги другите рути на мапата",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Сиви линии со +/− минути што може да ги допрете секогаш. Исклучено наместо тоа покажува картичка „Најдена е побрза рута“",

@@ -760,7 +760,6 @@ object I18nC {
         "A zone you start or finish in can't be avoided" to listOf("โซนที่คุณเริ่มหรือสิ้นสุดเลี่ยงไม่ได้", "出発地や目的地のあるゾーンは避けられません", "Zona tempat Anda mulai atau berakhir tidak dapat dihindari"),
         "Choosing a route" to listOf("การเลือกเส้นทาง", "ルートの選び方", "Memilih rute"),
         "Eco routes" to listOf("เส้นทางประหยัด", "エコルート", "Rute hemat"),
-        "Fuel-efficient instead of fastest" to listOf("ประหยัดเชื้อเพลิงแทนเร็วที่สุด", "最速ではなく燃費重視", "Hemat BBM, bukan tercepat"),
         "Offer faster routes" to listOf("เสนอเส้นทางที่เร็วกว่า", "より速いルートを提案", "Tawarkan rute lebih cepat"),
         "Keep other routes on the map" to listOf("แสดงเส้นทางอื่นบนแผนที่ไว้", "他のルートを地図に残す", "Tetap tampilkan rute lain di peta"),
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to listOf("เส้นสีเทาพร้อม +/− นาทีที่แตะได้ทุกเมื่อ ปิดจะแสดงการ์ด \"พบเส้นทางที่เร็วกว่า\" แทน", "いつでもタップできる +/−分付きの灰色の線。オフでは「より速いルートが見つかりました」カードを表示", "Garis abu-abu dengan +/− menit yang bisa diketuk kapan saja. Mati menampilkan kartu \"Rute lebih cepat ditemukan\""),

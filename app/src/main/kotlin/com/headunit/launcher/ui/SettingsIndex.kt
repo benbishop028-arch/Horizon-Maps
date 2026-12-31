@@ -22,6 +22,7 @@ private val playHidden = setOf("API key", "Find contacts in search", "Traffic fr
 internal fun settingWords(title: String): String = com.headunit.launcher.L.american(title) + " " + when (title) {
     "Avoid motorways", "Short trips: under" -> "highway highways freeway freeways expressway interstate"
     "Avoid toll roads" -> "turnpike"
+    "Eco routes" -> "fuel-efficient fuel efficient"
     else -> ""
 }
 
@@ -288,7 +289,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Avoid car trains", "Trains that carry your car, like the Channel Tunnel shuttle or the Alpine tunnel trains", "Avoid", 5),
     SettingRef("Avoid unpaved roads", "", "Avoid", 5),
     SettingRef("Avoid Clean Air Zones and ULEZ", "A zone you start or finish in can't be avoided", "Avoid", 5),
-    SettingRef("Eco routes", "Fuel-efficient instead of fastest", "Choosing a route", 5),
+    SettingRef("Eco routes", "Adds the most economical route to the choices", "Choosing a route", 5),
     SettingRef("Prefer simpler routes", "Fastest first when off", "Choosing a route", 5),
     SettingRef("Prefer main roads", "Main roads rather than residential streets and lanes, online and offline", "Choosing a route", 5),
     SettingRef("Arrive on your side of the road", "The kerb side of where you're going", "Choosing a route", 5),

@@ -757,7 +757,6 @@ object I18nEu {
         "A zone you start or finish in can't be avoided" to "Ezin da saihestu hasten edo amaitzen zaren gunea",
         "Choosing a route" to "Ibilbidea aukeratzea",
         "Eco routes" to "Ibilbide ekologikoak",
-        "Fuel-efficient instead of fastest" to "Erregai gutxiago azkarrenaren ordez",
         "Offer faster routes" to "Eskaini ibilbide azkarragoak",
         "Keep other routes on the map" to "Mantendu beste ibilbideak mapan",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Lerro grisak +/− minutuekin, nahi duzunean ukitu ditzakezunak. Desaktibatuta \"Ibilbide azkarragoa aurkitu da\" txartela erakusten du",

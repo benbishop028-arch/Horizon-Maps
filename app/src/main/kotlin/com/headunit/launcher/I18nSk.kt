@@ -757,7 +757,6 @@ object I18nSk {
         "A zone you start or finish in can't be avoided" to "Zóne, kde začínate alebo končíte, sa vyhnúť nedá",
         "Choosing a route" to "Výber trasy",
         "Eco routes" to "Úsporné trasy",
-        "Fuel-efficient instead of fastest" to "Úsporná namiesto najrýchlejšej",
         "Offer faster routes" to "Ponúkať rýchlejšie trasy",
         "Keep other routes on the map" to "Ponechať iné trasy na mape",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Sivé čiary s +/− minútami, na ktoré môžete kedykoľvek ťuknúť. Vypnuté namiesto toho ukáže kartu „Nájdená rýchlejšia trasa“",

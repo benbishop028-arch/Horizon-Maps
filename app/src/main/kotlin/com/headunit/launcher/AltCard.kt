@@ -58,26 +58,27 @@ internal object AltCard {
     }
 
     /** How wide a card is, in units. */
-    fun width(diff: Int, traffic: Int): Float {
+    fun width(diff: Int, traffic: Int, bat: Int? = null): Float {
         val p = Paint().apply { textSize = 14.5f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
         val a = p.measureText(heading(diff)); p.textSize = 11.5f; p.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        return 41f + maxOf(a, p.measureText(under(traffic))) + 21f
+        return 41f + maxOf(a, p.measureText(under(traffic, bat))) + 21f
     }
 
     // (in the app's language: these were always English, so on a Polish unit the card said "1 min slower, Similar traffic", desko1973, #297)
     private fun heading(diff: Int) = if (diff < 0) L.t("{0} min faster", -diff) else if (diff > 0) L.t("{0} min slower", diff) else L.t("Same time")
-    private fun under(traffic: Int) = when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); 0 -> L.t("Similar traffic"); else -> "" }
+    // (an electric car: the battery in place of the traffic, which the minutes have in them already)
+    private fun under(traffic: Int, bat: Int?) = if (bat != null) EvText.diff(bat) else when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); 0 -> L.t("Similar traffic"); else -> "" }
 
     /**
      * The card on another route, in the look of the app's own cards: a round badge (green and pointing down for quicker, amber and up
-     * for slower, grey for the same), "4 min slower" beside it and how its traffic compares under that. The one tapped once has a
+     * for slower, grey for the same), "4 min slower" beside it and how its traffic (or, [bat], its battery use) compares under that. The one tapped once has a
      * yellow edge, as its line. [d]: pixels per unit.
      */
-    fun draw(d: Float, day: Boolean, diff: Int, traffic: Int, picked: Boolean): Bitmap {
-        val top = heading(diff); val sub = under(traffic)
+    fun draw(d: Float, day: Boolean, diff: Int, traffic: Int, picked: Boolean, bat: Int? = null): Bitmap {
+        val top = heading(diff); val sub = under(traffic, bat)
         fun fill(col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
         val tp = fill(if (day) 0xFF14171C.toInt() else 0xFFF3F5F9.toInt()).apply { textSize = 14.5f * d; typeface = android.graphics.Typeface.DEFAULT_BOLD }
-        val sp = fill(when (traffic) {
+        val sp = fill(when (bat?.compareTo(0) ?: traffic) {
             -1 -> if (day) 0xFF15803D.toInt() else 0xFF5BE38F.toInt()
             1 -> if (day) 0xFFC7362B.toInt() else 0xFFFF8A7E.toInt()
             else -> if (day) 0xFF59616D.toInt() else 0xFFA9B1BF.toInt()

@@ -757,7 +757,6 @@ object I18nFi {
         "A zone you start or finish in can't be avoided" to "Vyöhykettä, jossa aloitat tai lopetat, ei voi välttää",
         "Choosing a route" to "Reitin valinta",
         "Eco routes" to "Ekoreitit",
-        "Fuel-efficient instead of fastest" to "Polttoainetta säästävä nopeimman sijaan",
         "Offer faster routes" to "Tarjoa nopeampia reittejä",
         "Keep other routes on the map" to "Pidä muut reitit kartalla",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Harmaat viivat +/− minuutteineen, joita voit napauttaa milloin vain. Pois päältä näyttää sen sijaan \"Nopeampi reitti löytyi\" -kortin",

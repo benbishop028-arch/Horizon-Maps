@@ -757,7 +757,6 @@ object I18nAr {
         "A zone you start or finish in can't be avoided" to "لا يمكن تجنب منطقة تبدأ منها أو تنتهي فيها",
         "Choosing a route" to "اختيار المسار",
         "Eco routes" to "مسارات اقتصادية",
-        "Fuel-efficient instead of fastest" to "موفرة للوقود بدل الأسرع",
         "Offer faster routes" to "اقترح مسارات أسرع",
         "Keep other routes on the map" to "أبقِ المسارات الأخرى على الخريطة",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "خطوط رمادية مع +/− دقائق يمكنك الضغط عليها في أي وقت. الإيقاف يعرض بطاقة \"تم العثور على مسار أسرع\" بدلًا منها",

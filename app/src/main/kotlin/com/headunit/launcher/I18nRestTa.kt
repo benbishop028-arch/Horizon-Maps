@@ -821,7 +821,6 @@ object I18nRestTa {
         "A zone you start or finish in can't be avoided" to "நீங்கள் தொடங்கும் அல்லது முடிக்கும் மண்டலத்தைத் தவிர்க்க முடியாது",
         "Choosing a route" to "வழியைத் தேர்ந்தெடுத்தல்",
         "Eco routes" to "சிக்கன வழிகள்",
-        "Fuel-efficient instead of fastest" to "மிக வேகமானதற்குப் பதில் எரிபொருள் சிக்கனமானது",
         "Prefer simpler routes" to "எளிய வழிகளை விரும்பு",
         "When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest" to "ஒரு வழி ஒரு நிமிடம்தான் அதிகமாகி, திருப்பங்கள் மிகக் குறைவாக இருந்தால் அது முதலில் தேர்வாகும் (மிக எளியது எனக் குறிக்கப்படும்). முடக்கினால் எப்போதும் மிக வேகமானது",
         "Offer faster routes" to "வேகமான வழிகளைப் பரிந்துரை",

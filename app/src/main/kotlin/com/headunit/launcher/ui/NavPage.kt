@@ -86,6 +86,7 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
@@ -167,19 +168,45 @@ internal fun viaOf(r: com.headunit.launcher.Route): String {
     return best
 }
 
+private fun sameChoice(a: com.headunit.launcher.Route, b: com.headunit.launcher.Route) =
+    Math.round(a.shownTime / 60.0) == Math.round(b.shownTime / 60.0) && Math.abs(a.len - b.len) <= a.len * 0.01 && viaOf(a) == viaOf(b)
+
 /** Which of the routes to show: two the same (the same minutes, the same distance give or take 1%, the same way) are shown once. */
-internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i ->
-    Math.round(rs[i].shownTime / 60.0) == Math.round(rs[j].shownTime / 60.0) && Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
+internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i -> sameChoice(rs[i], rs[j]) } }
 
 /** What route [i] is called in the route choice, in the app and on the car screen. "Shortest" only when it really is shorter (by 200 m
- *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. */
-internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int): String {
+ *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. [usePct]: the percent
+ *  of an electric car's battery each takes, once it's known: the eco route says how much less than the fastest that is, when it is less. */
+internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int, usePct: (com.headunit.launcher.Route) -> Int? = { null }): String {
     val fastest = rs.indices.minByOrNull { rs[it].shownTime } ?: 0
     val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
     val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
     val r = rs[i]
+    if (r.eco && i != fastest) {
+        val own = usePct(r); val top = usePct(rs[fastest])
+        return L.t("Eco") + if (own != null && top != null && own < top) " · " + com.headunit.launcher.EvText.diff(own - top) else ""
+    }
+    // (the eco route is this one, or so alike that it isn't shown by itself)
+    if (r.eco || r.ecoSame || rs.any { it.eco && sameChoice(r, it) }) return (if (i == fastest) L.t("Fastest") else routeName(rs, i, fastest, shortest, shorter)) + " · " + L.t("Eco")
+    return routeName(rs, i, fastest, shortest, shorter)
+}
+
+private fun routeName(rs: List<com.headunit.launcher.Route>, i: Int, fastest: Int, shortest: Int, shorter: Boolean): String {
+    val r = rs[i]
     return if (r.mine.isNotBlank()) L.t("Your route") else if (i == fastest) (if (shortest == fastest && rs.size > 1) L.t("Fastest") + " · " + L.t("Shortest") else L.t("Fastest"))
         else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
+}
+
+/** Electric: how much of the battery route [r] takes and what you'd arrive with, on its card (the app's and the car screen's). */
+@Composable
+internal fun BatteryLine(engine: NavEngine, r: com.headunit.launcher.Route, size: androidx.compose.ui.unit.TextUnit) {
+    val (text, low) = engine.evCardLine(r) ?: return
+    val c = LocalVw.current
+    val col = if (low == 0) c.text else delayTint(if (low == 1) 1 else 10, c.surface)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+        Icon(Icons.Rounded.BatteryStd, null, tint = if (low == 0) c.sub else col, modifier = Modifier.size(14.dp))
+        Text(text, color = col, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+    }
 }
 
 /** The start or the destination on the route choice: a tap picks another. [onClear]: a cross in place of the arrow. */
@@ -344,7 +371,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val ppl = pricePence(engine.prefs.s(if (ev) "evppk" else "fuelppl", ""), ev, engine.prefs)
     val costText = if (mpg != null && ppl != null && selRoute != null)
         (if (ev) L.t("Charging about ") else L.t("Fuel about ")) + formatMoney(engine.prefs, 
-            if (ev) selRoute.len / 1609.344 / mpg * ppl / 100.0 else selRoute.len / 1609.344 / mpg * 4.54609 * ppl / 100.0) else null
+            if (ev) (engine.evUse[selRoute] ?: (selRoute.len / 1609.344 / mpg)) * ppl / 100.0 else selRoute.len / 1609.344 / mpg * 4.54609 * ppl / 100.0) else null
     if (driving) AvoidingRow(engine); ZonesRow(engine)
     if (driving && engine.routeWx.isNotEmpty()) {
         val fahr = isImperial(engine.prefs)
@@ -432,7 +459,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         }
         Text(L.t("Arrive with at least"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, end = 4.dp))
         for (m in listOf(10, 20, 30)) Pill("$m%", minArr == m, { engine.prefs.put(PreferenceKeys.EV_MIN_ARRIVE, m); engine.refreshEvPlan() })
-        val eco = engine.prefs.b(PreferenceKeys.ROUTE_ECO, false)
+        val eco = engine.ecoOn
         Pill(if (eco) L.t("Eco route ✓") else L.t("Eco route"), eco, { engine.prefs.put(PreferenceKeys.ROUTE_ECO, !eco); engine.rerouteForSettings() })
     }
     if (driving) FuelSuggestionRow(engine)
@@ -443,7 +470,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         RoundBtn(Icons.Rounded.MoreHoriz, { openPart = if (openPart == "more") "" else "more" }, size = 46.dp, active = openPart == "more")
     }
     val shown = remember(rs, engine.choiceTick) { routesToShow(rs) }
-    fun routeLabel(i: Int): String = routeChoiceLabel(rs, i)
+    fun routeLabel(i: Int): String = routeChoiceLabel(rs, i, engine::evUsePct)
     // one route's figures: the time, distance and arrival, the stops, the way or the traffic, tolls, fuel and lorry limits.
     // [compact]: a row in the upright panel, with the time and distance on one line
     val routeBody: @Composable (Int, Boolean) -> Unit = { i, compact ->
@@ -477,12 +504,13 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             val extra = Math.round((r.shownTime - rs[fastest].shownTime) / 60.0).toInt()
             Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = delayTint(0, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else tollLine(engine.prefs, rs, r)?.let { Text(it, color = delayTint(1, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        BatteryLine(engine, r, 13.sp)
         // roughly what this route costs in fuel (or charging), from Settings › Fuel (pc4096)
         if (mpg != null && ppl != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(13.dp))
             // (≈ in place of "Fuel about": the pump or plug icon already says what it is, GitHub #272)
             Text("≈ " + formatMoney(engine.prefs,
-                if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
+                if (ev) (engine.evUse[r] ?: (r.len / 1609.344 / mpg)) * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
                 color = c.text.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
         }
         LorryBadge(r)
@@ -520,9 +548,10 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                         val extra = Math.round((r.shownTime - rs[fastest].shownTime) / 60.0).toInt()
                         if (extra >= 1) small(L.t("+{0} min", extra), delayTint(0, c.surface))
                     } else tollLine(engine.prefs, rs, r)?.let { small(it, delayTint(1, c.surface), 2) }
+                    BatteryLine(engine, r, 12.sp)
                     if (mpg != null && ppl != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.padding(end = 3.dp).size(12.dp))
-                        small("≈ " + formatMoney(engine.prefs, if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0), c.sub)
+                        small("≈ " + formatMoney(engine.prefs, if (ev) (engine.evUse[r] ?: (r.len / 1609.344 / mpg)) * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0), c.sub)
                     }
                 }
             }

@@ -757,7 +757,6 @@ object I18nRo {
         "A zone you start or finish in can't be avoided" to "O zonă în care porniți sau ajungeți nu poate fi evitată",
         "Choosing a route" to "Alegerea traseului",
         "Eco routes" to "Trasee eco",
-        "Fuel-efficient instead of fastest" to "Economic în loc de cel mai rapid",
         "Offer faster routes" to "Oferă trasee mai rapide",
         "Keep other routes on the map" to "Păstrează alte trasee pe hartă",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Linii gri cu +/− minute pe care le puteți atinge oricând. Oprit afișează în schimb un card „S-a găsit un traseu mai rapid”",

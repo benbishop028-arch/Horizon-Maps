@@ -821,7 +821,6 @@ object I18nRestKo {
         "A zone you start or finish in can't be avoided" to "출발지나 목적지가 있는 구역은 피할 수 없습니다",
         "Choosing a route" to "경로 선택",
         "Eco routes" to "에코 경로",
-        "Fuel-efficient instead of fastest" to "가장 빠른 길 대신 연료를 아끼는 길",
         "Prefer simpler routes" to "더 단순한 경로 선호",
         "When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest" to "약 1분만 느리고 회전이 훨씬 적으면 먼저 선택합니다(가장 단순으로 표시). 끄면 항상 가장 빠른 길",
         "Offer faster routes" to "더 빠른 경로 제안",

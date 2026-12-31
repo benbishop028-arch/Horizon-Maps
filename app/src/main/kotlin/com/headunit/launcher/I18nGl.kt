@@ -669,7 +669,6 @@ object I18nGl {
         "Fuel station" to "Gasolineira",
         "Fuel stations" to "Gasolineiras",
         "Fuel use (litres per 100 km)" to "Consumo (litros aos 100 km)",
-        "Fuel-efficient instead of fastest" to "De menor consumo en vez da máis rápida",
         "FuelCheck API key (Australia)" to "Clave API de FuelCheck (Australia)",
         "FuelCheck API secret" to "Segredo API de FuelCheck",
         "Full" to "Completo",

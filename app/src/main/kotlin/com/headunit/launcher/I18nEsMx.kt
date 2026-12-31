@@ -758,7 +758,6 @@ object I18nEsMx {
         "A zone you start or finish in can't be avoided" to "No se puede evitar una zona donde empiezas o terminas",
         "Choosing a route" to "Elegir una ruta",
         "Eco routes" to "Rutas eco",
-        "Fuel-efficient instead of fastest" to "Eficiente en lugar de la más rápida",
         "Offer faster routes" to "Ofrecer rutas más rápidas",
         "Keep other routes on the map" to "Mantener otras rutas en el mapa",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Líneas grises con +/− minutos que puedes tocar en cualquier momento. Desactivado muestra la tarjeta \"Ruta más rápida encontrada\"",

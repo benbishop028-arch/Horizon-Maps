@@ -1071,6 +1071,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nUpToDate.rows(code))
         for (code in m.keys) addOwn(m, code, I18nEvLearn.rows(code))
         for (code in m.keys) addOwn(m, code, I18nEvLearned.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nEvRoutes.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRouteColour.rows(code))
         for (code in m.keys) addOwn(m, code, I18nKeepZoom.rows(code))
         for (code in m.keys) addOwn(m, code, I18nZoneList.rows(code))
@@ -1897,7 +1898,6 @@ object L {
         "A zone you start or finish in can't be avoided" to listOf("Een zone waarin je vertrekt of aankomt kan niet worden vermeden.", "Eine Zone, in der Sie starten oder ankommen, lässt sich nicht meiden", "Une zone de départ ou d'arrivée ne peut pas être évitée", "No se puede evitar una zona donde empieza o termina"),
         "Choosing a route" to listOf("Een route kiezen", "Route wählen", "Choisir un itinéraire", "Elegir una ruta"),
         "Eco routes" to listOf("Eco-routes", "Öko-Routen", "Itinéraires éco", "Rutas eco"),
-        "Fuel-efficient instead of fastest" to listOf("Zuinigste in plaats van snelste route", "Sparsam statt am schnellsten", "Économe plutôt que le plus rapide", "Eficiente en lugar de la más rápida"),
         "Offer faster routes" to listOf("Snellere routes aanbieden", "Schnellere Routen anbieten", "Proposer des itinéraires plus rapides", "Ofrecer rutas más rápidas"),
         "Keep other routes on the map" to listOf("Andere routes op de kaart houden", "Andere Routen auf der Karte behalten", "Garder les autres itinéraires sur la carte", "Mantener otras rutas en el mapa"),
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to listOf("Grijze lijnen met +/− minuten waarop je altijd kunt tikken. Uit toont in plaats daarvan een kaart \"Snellere route gevonden\"", "Graue Linien mit +/− Minuten, die Sie jederzeit antippen können. Aus zeigt stattdessen die Karte „Schnellere Route gefunden\"", "Lignes grises avec +/− minutes à toucher à tout moment. Désactivé affiche plutôt une carte « Itinéraire plus rapide trouvé »", "Líneas grises con +/− minutos que puede tocar en cualquier momento. Desactivado muestra la tarjeta \"Ruta más rápida encontrada\""),
@@ -3632,7 +3632,6 @@ object L {
         "A zone you start or finish in can't be avoided" to listOf("Una zona in cui parti o arrivi non si può evitare", "Não se pode evitar uma zona onde começa ou termina", "Strefy, w której zaczynasz lub kończysz, nie da się ominąć"),
         "Choosing a route" to listOf("Scelta del percorso", "Escolher um percurso", "Wybór trasy"),
         "Eco routes" to listOf("Percorsi eco", "Percursos eco", "Trasy eko"),
-        "Fuel-efficient instead of fastest" to listOf("Risparmio di carburante invece del più veloce", "Económico em vez do mais rápido", "Oszczędne zamiast najszybszych"),
         "Offer faster routes" to listOf("Proponi percorsi più veloci", "Sugerir percursos mais rápidos", "Proponuj szybsze trasy"),
         "Keep other routes on the map" to listOf("Mantieni altri percorsi sulla mappa", "Manter outros percursos no mapa", "Zostaw inne trasy na mapie"),
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to listOf("Linee grigie con +/− minuti da toccare quando vuoi. Disattivato mostra invece la scheda «Trovato un percorso più veloce»", "Linhas cinzentas com +/− minutos para tocar a qualquer momento. Desligado mostra antes o cartão «Encontrado percurso mais rápido»", "Szare linie z +/− minutami, które możesz dotknąć w każdej chwili. Wyłączone pokazuje kartę „Znaleziono szybszą trasę”"),

@@ -765,7 +765,6 @@ object I18nMl {
         "A zone you start or finish in can't be avoided" to "നിങ്ങൾ ആരംഭിക്കുന്നതോ അവസാനിക്കുന്നതോ ആയ സോൺ ഒഴിവാക്കാനാകില്ല",
         "Choosing a route" to "റൂട്ട് തിരഞ്ഞെടുക്കൽ",
         "Eco routes" to "ഇക്കോ റൂട്ടുകൾ",
-        "Fuel-efficient instead of fastest" to "ഏറ്റവും വേഗമേറിയതിന് പകരം ഇന്ധനക്ഷമമായത്",
         "Offer faster routes" to "വേഗമേറിയ റൂട്ടുകൾ നിർദ്ദേശിക്കുക",
         "Keep other routes on the map" to "മറ്റ് റൂട്ടുകൾ മാപ്പിൽ നിലനിർത്തുക",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "എപ്പോൾ വേണമെങ്കിലും ടാപ്പ് ചെയ്യാവുന്ന +/− മിനിറ്റുകളുള്ള ചാരനിറ ലൈനുകൾ. ഓഫ് ആണെങ്കിൽ പകരം \"വേഗമേറിയ റൂട്ട് കണ്ടെത്തി\" കാർഡ് കാണിക്കും",

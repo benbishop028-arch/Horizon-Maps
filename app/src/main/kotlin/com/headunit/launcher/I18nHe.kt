@@ -757,7 +757,6 @@ object I18nHe {
         "A zone you start or finish in can't be avoided" to "לא ניתן להימנע מאזור שבו אתה מתחיל או מסיים",
         "Choosing a route" to "בחירת מסלול",
         "Eco routes" to "מסלולים חסכוניים",
-        "Fuel-efficient instead of fastest" to "חסכוני בדלק במקום המהיר ביותר",
         "Offer faster routes" to "הצע מסלולים מהירים יותר",
         "Keep other routes on the map" to "השאר מסלולים אחרים במפה",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "קווים אפורים עם +/− דקות שאפשר להקיש עליהם בכל עת. כבוי מציג במקום זאת כרטיס \"נמצא מסלול מהיר יותר\"",

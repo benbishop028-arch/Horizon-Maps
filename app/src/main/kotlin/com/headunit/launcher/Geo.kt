@@ -110,6 +110,12 @@ class Route(
     @Volatile internal var tollCost: ItalyTolls.Cost? = null
     /** The toll-free route offered next to a quicker one that has tolls (Settings › Routes › Offer a route without tolls): labelled "No tolls". */
     @Volatile var noToll: Boolean = false
+    /** The most economical route, offered next to the quickest (Settings › Routes › Eco routes): labelled "Eco" on the route choice. */
+    @Volatile var eco: Boolean = false
+    /** The most economical route turned out to be this one, so there's no separate card for it. */
+    @Volatile var ecoSame: Boolean = false
+    /** TomTom's eco route is this one ([eco] and [ecoSame] can be taken off again by the battery estimate, [EcoPolicy.worth]). */
+    @Volatile internal var ecoRoad: EcoPolicy.Road? = null
     /** Picked first for keeping to main roads (Prefer main roads): labelled "Main roads" on the route choice. */
     @Volatile var mainRoads: Boolean = false
     /** An offline route's own time before the usual-traffic estimate ([JourneyTimes]) was added; 0 for other routes. */
@@ -123,7 +129,7 @@ class Route(
         n.clock = clock
         n.reportedTrafficDelay = reportedTrafficDelay && late == delay
         n.unknown = unknown; n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.closed = closed; n.closedInc = closedInc; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
-        n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.tollCost = tollCost; n.noToll = noToll
+        n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.tollCost = tollCost; n.noToll = noToll; n.eco = eco; n.ecoSame = ecoSame; n.ecoRoad = ecoRoad
         n.baseTime = if (baseTime > 0) baseTime else time
         return n
     }
@@ -558,7 +564,6 @@ object TomTomRest {
 
     /** Route preferences applied to every classic routing request: avoid=tollRoads|motorways|ferries|unpavedRoads. */
     @Volatile var avoid: List<String> = emptyList()
-    @Volatile var routeType: String = "fastest"
     /** Extra settings for an electric car's eco route (empty otherwise): tried first, and dropped if TomTom won't take them. */
     @Volatile var evParams: String = ""
     /** Areas the route must keep out of (clean air zones, a road you asked to avoid): south-west and north-east corners. */
@@ -619,6 +624,9 @@ object TomTomRest {
         return out
     }
 
+    /** The most economical route: not asked for, asked for next to the others, or the only one wanted (staying on it when rerouting). */
+    enum class Eco { NO, ALSO, ONLY }
+
     /** What one route request found out: whether the departure time was taken, and whether the areas to avoid had to be left out. */
     class Outcome { @Volatile var departApplied = false; @Volatile var avoidDropped = false }
 
@@ -628,20 +636,33 @@ object TomTomRest {
      * planned reads (the extra request for clean air zones, whose routes may not be used).
      */
     fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
-               rects: List<Pair<LL, LL>> = avoidRects, outcome: Outcome? = null): List<Route> {
+               eco: Eco = Eco.NO, rects: List<Pair<LL, LL>> = avoidRects, outcome: Outcome? = null): List<Route> {
         fun dropped(v: Boolean) { if (outcome != null) outcome.avoidDropped = v else avoidDropped = v }
         fun applied(v: Boolean) { if (outcome != null) outcome.departApplied = v else departApplied = v }
         dropped(false)
         applied(false)
         // (the toll-free route is timed for the same moment as the others, and offered only when it was: from each request's own
         // answer, not departApplied, which another route request running at the same time can change)
+        fun askEco(body: String?): Pair<Route?, Boolean> {
+            val (got, dep) = routesWith(key, from, to, false, departAtMs, via, headingDeg, quick, body, eco = true)
+            return withNoToll(got, false) { routesWith(key, from, to, false, departAtMs, via, headingDeg, quick, body, noToll = true, eco = true).first }.firstOrNull() to dep
+        }
         fun ask(body: String?): List<Route> {
+            if (eco == Eco.ONLY) try {
+                val (r, dep) = askEco(body)
+                if (r != null) { applied(dep); r.eco = true; return listOf(r) }
+            } catch (e: IOException) { if (e.message?.startsWith("HTTP") != true) throw e }   // (refused: the quickest instead; no signal or a bad key: that can't help)
+            // (at the same time as the others: planning waits for it 3 s at most once those are in)
+            val extra = if (eco == Eco.ALSO) java.util.concurrent.FutureTask { askEco(body) }.also { Thread(it, "eco-route").start() } else null
             val (got, dep) = routesWith(key, from, to, alternatives, departAtMs, via, headingDeg, quick, body)
             applied(dep)
-            return withNoToll(got, !quick) {
+            val out = withNoToll(got, !quick) {
                 val (free, freeDep) = routesWith(key, from, to, false, if (dep) departAtMs else 0L, via, headingDeg, quick, body, noToll = true)
                 if (freeDep == dep) free else emptyList()
             }
+            // (any failure, or an answer for another moment: the routes stay as they are)
+            val (r, rDep) = try { extra?.get(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { null } ?: return out
+            return if (r == null || rDep != dep) out else EcoPolicy.merge(out, r)
         }
         if (rects.isEmpty()) return ask(null)
         return try { ask(avoidBody(rects)) }
@@ -677,7 +698,7 @@ object TomTomRest {
     }
 
     private fun routesWith(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean, avoidJson: String?,
-                           noToll: Boolean = false): Pair<List<Route>, Boolean> {
+                           noToll: Boolean = false, eco: Boolean = false): Pair<List<Route>, Boolean> {
         val k = URLEncoder.encode(key, "UTF-8")
         val loc = (listOf(from) + via + listOf(to)).joinToString(":") { "${it.lat},${it.lon}" }
         val n = if (alternatives) 2 else 0
@@ -691,7 +712,7 @@ object TomTomRest {
         // The newer Orbis routing API does not return any guidance, so it is only a fallback for the line itself.
         // ([noToll]: the toll-free route asked for alongside one with tolls)
         val avoids = if (noToll && "tollRoads" !in avoid) avoid + "tollRoads" else avoid
-        val prefs = avoids.joinToString("") { "&avoid=$it" } + (if (routeType != "fastest") "&routeType=$routeType" else "")
+        val prefs = avoids.joinToString("") { "&avoid=$it" } + (if (eco) "&routeType=eco" else "")
         // the direction you are travelling stops the route sending you the wrong way down the road you are on (used when rerouting)
         val hd = if (headingDeg >= 0) "&vehicleHeading=${headingDeg.toInt() % 360}" else ""
         val plain = "$CLASSIC/$loc/json?key=$k&maxAlternatives=$n&traffic=true&routeRepresentation=polyline&instructionsType=text$prefs$hd${Vehicle.tomtom()}"
@@ -711,7 +732,6 @@ object TomTomRest {
             attempts += "$classic$dep&sectionType=traffic&sectionType=lanes"
             attempts += "$classic$dep"
         }
-        if (evParams.isNotEmpty()) attempts += "$classic$lang&sectionType=traffic&sectionType=lanes$evParams"
         attempts += "$classic$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
         attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic&sectionType=lanes"
@@ -758,9 +778,15 @@ object TomTomRest {
             if (withTolls.isEmpty()) return emptyList<Route>() to false
             attempts.clear(); attempts.addAll(withTolls)
         }
+        // (the eco route is an extra too: three tries at most, with the electric car's figures, without them, and with only the sections it can't
+        // do without. A refusal here says nothing about the sections, as it can be those figures that weren't liked)
+        if (eco) {
+            val full = attempts.first(); val bare = "$classic$dep$lang&sectionType=traffic&sectionType=lanes" + (if (full.contains(tollQ)) tollQ else "")
+            attempts.clear(); attempts += listOf(full.replace("&sectionType=traffic", "$evParams&sectionType=traffic"), full, bare).distinct()
+        }
         // (the toll-free route, asked for after the routes are already found, waits less)
-        val connectMs = if (quick || noToll) 8000 else 15000
-        val readMs = if (quick) 12000 else if (noToll) 15000 else 25000
+        val connectMs = if (quick || noToll || eco) 8000 else 15000
+        val readMs = if (quick) 12000 else if (noToll || eco) 15000 else 25000
         var body: String? = null
         var last: IOException? = null
         var refused: String? = null
@@ -779,7 +805,8 @@ object TomTomRest {
                 last = e
                 val m = e.message ?: ""
                 refused = if (m.startsWith("HTTP 400")) u else null
-                if (noToll && !m.startsWith("HTTP 400")) break
+                if ((noToll || eco) && !m.startsWith("HTTP 400")) break
+                if (eco) continue
                 // (a request with the toll sections refused: the same one without them comes next and tells whether it was them;
                 // the same for the road numbers)
                 if (u.endsWith(tollQ) || u.endsWith(shieldQ)) { if (!m.startsWith("HTTP") || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) break; continue }
@@ -791,7 +818,7 @@ object TomTomRest {
         }
         if (body == null) {
             val m = last?.message ?: ""
-            NetHealth.note(last, "TomTom route")
+            if (!eco || quick) NetHealth.note(last, "TomTom route")   // (next to the others, they say it themselves)
             // a refused key or a used-up daily limit comes back already explained ("TomTom didn't accept the API key…"): that isn't
             // "no signal". Turning it into one stopped the switch to Mapbox and left the route waiting for a signal that was there
             // all along, starting only when TomTom happened to answer, or never (GitHub #269, #281, #291)
@@ -801,7 +828,7 @@ object TomTomRest {
         val arr = JSONObject(body).optJSONArray("routes") ?: JSONArray()
         val got = (0 until arr.length()).map { parse(arr.getJSONObject(it), italy) }
         // (refused with the toll sections, or the road numbers, and then a route without them: this server won't give them)
-        if (got.isNotEmpty()) { if (shieldRefused) shieldSecOk = false; if (tollRefused) tollSecOk = false }
+        if (!eco && got.isNotEmpty()) { if (shieldRefused) shieldSecOk = false; if (tollRefused) tollSecOk = false }
         return got to applied
     }
 
@@ -901,7 +928,7 @@ object TomTomRest {
         val k = URLEncoder.encode(key, "UTF-8")
         val loc = (listOf(from) + via + listOf(to)).joinToString(":") { "${it.lat},${it.lon}" }
         val iso = URLEncoder.encode(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date(arriveAtMs)), "UTF-8")
-        val prefs = avoid.joinToString("") { "&avoid=$it" } + (if (routeType != "fastest") "&routeType=$routeType" else "")
+        val prefs = avoid.joinToString("") { "&avoid=$it" }
         val body = get("$CLASSIC/$loc/json?key=$k&arriveAt=$iso&traffic=true&routeRepresentation=none$prefs", 10000, 20000)
         val sum = JSONObject(body).optJSONArray("routes")?.optJSONObject(0)?.optJSONObject("summary") ?: return null
         val dep = sum.optString("departureTime")

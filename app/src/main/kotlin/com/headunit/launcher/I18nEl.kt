@@ -757,7 +757,6 @@ object I18nEl {
         "A zone you start or finish in can't be avoided" to "Μια ζώνη όπου ξεκινάτε ή τελειώνετε δεν μπορεί να αποφευχθεί",
         "Choosing a route" to "Επιλογή διαδρομής",
         "Eco routes" to "Οικολογικές διαδρομές",
-        "Fuel-efficient instead of fastest" to "Οικονομική σε καύσιμα αντί για ταχύτερη",
         "Offer faster routes" to "Πρόταση ταχύτερων διαδρομών",
         "Keep other routes on the map" to "Διατήρηση άλλων διαδρομών στον χάρτη",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Γκρι γραμμές με +/− λεπτά που μπορείτε να πατήσετε όποτε θέλετε. Η απενεργοποίηση δείχνει αντί γι' αυτό μια κάρτα \"Βρέθηκε ταχύτερη διαδρομή\"",
