@@ -254,6 +254,22 @@ object Geo {
     }
 
     /** The turn name for a roundabout you leave [turn] degrees round from the way you came in (right above 0). */
+    /**
+     * How far past the start of a roundabout at [from] the route has left it and is heading [out] (degrees), with 20 m to spare; 0 when that
+     * isn't within 250 m. The way out has to hold for 30 m: going straight over, the far side of the circle heads that way for a moment too.
+     */
+    fun roundLength(from: Double, len: Double, out: Double, heading: (Double) -> Double): Double {
+        fun off(at: Double) = Math.abs(((heading(at) - out) % 360.0 + 540.0) % 360.0 - 180.0)
+        var round = false; var s = from
+        while (s <= minOf(len, from + 250.0)) {
+            val o = off(s)
+            if (o > 25.0) round = true
+            else if (round && o < 15.0 && off(minOf(len, s + 15.0)) < 15.0 && off(minOf(len, s + 30.0)) < 15.0) return s + 20.0 - from
+            s += 5.0
+        }
+        return 0.0
+    }
+
     fun roundName(turn: Double) = if (turn > 135 || turn < -135) "ROUNDABOUT_BACK" else if (turn > 25) "ROUNDABOUT_RIGHT" else if (turn < -25) "ROUNDABOUT_LEFT" else "ROUNDABOUT_CROSS"
 
     /** How far a route turns at a roundabout it enters at point [a] of [pts] and leaves at [b]: from the road in to the road out, about 30 m each. */

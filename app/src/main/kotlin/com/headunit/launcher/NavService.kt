@@ -292,16 +292,16 @@ class NavService : Service() {
         }
 
         /** With no route (the speed alert in the background), the plain notification carries the speed limit for a launcher's tile. */
-        fun limitOnly(ctx: Context, limit: Double?, imperial: Boolean, guess: Boolean) {
-            if (!running) return
+        fun limitOnly(ctx: Context, limit: Double?, imperial: Boolean, guess: Boolean, post: Boolean = true) {
             try { postExec.execute {
                 try {
                     val lim = if (limit != null && limit > 0.0) Math.round(limit * (if (imperial) 2.23694 else 3.6)).toInt() else 0
                     val sig = "limit|$lim|$imperial|$guess"
-                    if (sig == lastSig) return@execute
-                    lastSig = sig
                     val extras = android.os.Bundle().apply { if (lim > 0) limitExtras(this, lim, imperial, guess) }
+                    // (kept even while nothing is showing, so the notification never starts with an old limit)
                     lastLimit = extras
+                    if (!running || !post || sig == lastSig) return@execute
+                    lastSig = sig
                     (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(ID, notification(ctx, plainText, extras))
                 } catch (e: Throwable) { }
             } } catch (e: Throwable) { }

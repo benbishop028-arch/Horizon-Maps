@@ -33,4 +33,22 @@ class TrackStopsAndRoadNamesTest {
         val out = RoadLabel.pieces(road, listOf(RoadLabel.Named("A", road)), 3.0, 20.0)
         assertEquals(1, out.size); assertEquals("A", out[0].second)
     }
+
+    /** A UK roundabout of radius [r]: 0 is the way in (north), then clockwise to the exit [out] degrees round. */
+    private fun heading(r: Double, turn: Double): (Double) -> Double = { at ->
+        // in on the south side bearing left, round to the exit, then off it
+        val sweep = 180.0 + turn; val arc = Math.toRadians(sweep) * r
+        if (at < 100.0) 0.0 else if (at < 100.0 + arc) (270.0 + (at - 100.0) / arc * sweep) % 360.0 else (turn + 360.0) % 360.0
+    }
+
+    @Test fun theArrowReachesTheExitGoingStraightOver() {
+        for (r in listOf(10.0, 20.0, 40.0)) {
+            val arc = Math.PI * r
+            val l = Geo.roundLength(100.0, 1000.0, 0.0, heading(r, 0.0))
+            assertEquals("radius $r", arc + 20.0, l, 12.0)
+        }
+        // (turning right: past the top of the circle, which heads that way too)
+        assertEquals(Math.PI * 1.5 * 30.0 + 20.0, Geo.roundLength(100.0, 1000.0, 90.0, heading(30.0, 90.0)), 12.0)
+        assertEquals(0.0, Geo.roundLength(0.0, 1000.0, 90.0) { 0.0 }, 0.0)
+    }
 }

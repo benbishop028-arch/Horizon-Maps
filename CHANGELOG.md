@@ -21,7 +21,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 
-- Traffic lights off your route: one for each junction, not one for each side of it (thanks to karthikeyansr-lgtm, #821)
+- Traffic lights off your route: one for each junction, the nearest to you, instead of the far side's as well (thanks to karthikeyansr-lgtm, #821)
 - Street name: it now changes where the road's name changes partway along a straight road, at a crossroads say (thanks to LaevaertK, #777)
 - GPX tracks: a stop added while following one is now visited where it comes along the track, not before its start (thanks to prozorowicz-leszek, #845)
 - Report button on Android Auto: the triangle stays yellow in day mode instead of turning black (thanks to joebGer19, #784)

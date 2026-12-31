@@ -1029,7 +1029,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
     private fun popupAllowed(kind: String): Boolean =
-        kind == "camera" || kind == "mycam" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || kind == "border" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
+        kind == "camera" || kind == "mycam" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "rail" || kind == "limit" || kind == "wrongway" || kind == "border" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
     /** Pop-ups waiting for the one on screen to go, with when they came. */
     private val alertQueue = ArrayDeque<Pair<AlertInfo, Long>>()
     private fun showAlert(a: AlertInfo) {
@@ -3868,6 +3868,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun routeVia(): List<LL> {
         val stops = via.map { it.pos }
         if (trackVia.isEmpty()) return stops
+        if (stops.isEmpty()) return trackVia.drop(trackPassed.coerceAtMost(trackVia.size))
         val line = trackLine()
         return GpxStore.withStops(line, stops, trackVia.drop(trackPassed.coerceAtMost(trackVia.size)), fix?.pos, trackAt(line))
     }
@@ -9775,14 +9776,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val back = 38.0
         var fwd = if (m.startsWith("ROUNDABOUT")) 70.0 else 30.0
         // (on a big one, on until the route is heading the way it leaves: 70 m stopped short of the exit, #832)
-        if (m.startsWith("ROUNDABOUT") && cur.rbOut >= 0.0) {
-            var round = false; var s = cur.off
-            while (s <= min(r.len, cur.off + 200.0)) {
-                val off = Math.abs(((pointAt(r, s).second - cur.rbOut) % 360.0 + 540.0) % 360.0 - 180.0)
-                if (off > 35.0) round = true else if (round && off < 20.0) { fwd = max(fwd, s + 20.0 - cur.off); break }
-                s += 5.0
-            }
-        }
+        if (m.startsWith("ROUNDABOUT") && cur.rbOut >= 0.0) fwd = max(fwd, Geo.roundLength(cur.off, r.len, cur.rbOut) { pointAt(r, it).second })
         val pts = ArrayList<LL>()
         var o = max(0.0, cur.off - back)
         val end = min(r.len, cur.off + fwd)
@@ -10715,7 +10709,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (railDist != null) {
             var d = Double.MAX_VALUE
             for (h in pl.hz) if (h.poi.kind == "rail") { val a = h.off - progress; if (a > -10.0 && a < d) d = a }
-            if (d > max(900.0, sp * 20.0) || !prefs.b(PreferenceKeys.RAILFORD, true)) { railDist = null; clearHeldAlert("rail") }
+            if (d > max(600.0, sp * 20.0) || !prefs.b(PreferenceKeys.RAILFORD, true)) { railDist = null; clearHeldAlert("rail") }
             else { val m = (Math.round(max(0.0, d) / 10.0) * 10).toInt(); if (m != railDist) railDist = m }
         }
         // level crossings and fords just ahead: a sign and a spoken warning
@@ -10726,7 +10720,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (ahead < 0.0 || ahead > (if (h.poi.kind == "rail") max(500.0, sp * 15.0) else max(220.0, sp * 9.0))) continue
             val key = "${h.poi.kind}${Math.round(h.poi.pos.lat * 1e5)},${Math.round(h.poi.pos.lon * 1e5)}"
             if (!hzAlerted.add(key)) continue
-            if (h.poi.kind == "rail") { railDist = (Math.round(ahead / 10.0) * 10).toInt(); raiseAlert("rail", L.t("Level crossing ahead"), 6000, stay = true); speak(L.voiced { L.t("Level crossing ahead") }, true) }
+            if (h.poi.kind == "rail") { railDist = (Math.round(ahead / 10.0) * 10).toInt(); raiseAlert("rail", L.t("Level crossing ahead"), 6000, stay = true)
+                // (two tracks side by side are one crossing: said once)
+                if (pl.hz.none { it.poi.kind == "rail" && it.off < h.off && it.off > h.off - 80.0 }) speak(L.voiced { L.t("Level crossing ahead") }, true) }
             else { raiseAlert("ford", L.t("Ford ahead: the road may be flooded"), 7000); speak(L.voiced { L.t("Ford ahead. The road may be flooded") }, true) }
         }
 
