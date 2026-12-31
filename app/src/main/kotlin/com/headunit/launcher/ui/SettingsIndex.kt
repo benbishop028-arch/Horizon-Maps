@@ -8,6 +8,8 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
     .filter { com.headunit.launcher.HorizonTraffic.offered || it.title != "Traffic from" }
     .filter { com.headunit.launcher.Weather.radar || it.title != "Rain radar layer" }
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
+    // (only the Classic look has it: on the other one the search led to a page without it, #896)
+    .filter { !com.headunit.launcher.AppLook.dock || it.title != "Keep the arrow to the side" }
 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */
 private val githubHidden = setOf("Song and artwork")
