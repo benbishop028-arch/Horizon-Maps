@@ -31,6 +31,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Compass button: tapping it while looking elsewhere on the map now only turns the map north up, without jumping back to you (thanks to Rod911, #861)
 - A crash during setup: the app could close while you were setting Home and Work (thanks to djsocux, #825)
 - A crash on Android 9 and older: the app could close on opening, or as you searched (thanks to riyad1616, #894)
+- Turn card: "carry on" is no longer shown as if it were a turn, so the card goes straight to the next real one (thanks to SelfmadestromDE, #863)
 
 ## 1.0.1546 — 30 Dec 2026
 

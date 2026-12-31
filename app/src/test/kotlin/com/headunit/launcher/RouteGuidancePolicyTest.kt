@@ -32,4 +32,17 @@ class RouteGuidancePolicyTest {
             RouteGuidancePolicy.guidanceSteps(steps, isMyRoute = true).map { it.maneuver }
         )
     }
+
+    @Test fun carryingOnAlongTheRoadIsNotAnInstruction() {
+        val steps = listOf(step("DEPART"), step("FOLLOW"), step("STRAIGHT"), step("TURN_LEFT"), step("ARRIVE"))
+        assertEquals(
+            listOf("DEPART", "STRAIGHT", "TURN_LEFT", "ARRIVE"),
+            RouteGuidancePolicy.guidanceSteps(steps, isMyRoute = false).map { it.maneuver }
+        )
+    }
+
+    @Test fun carryingOnWithASignIsKept() {
+        val steps = listOf(step("FOLLOW").copy(sign = "A5 Berlin"), step("FOLLOW").copy(exitNo = "12"), step("ARRIVE"))
+        assertEquals(steps, RouteGuidancePolicy.guidanceSteps(steps, isMyRoute = false))
+    }
 }
