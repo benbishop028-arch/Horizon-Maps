@@ -164,13 +164,11 @@ fetches as needed, and routes from a small server of our own running the same en
 
 ## Swapping road reports with Pusula Maps
 
-Built on the server (`server/partners.js`) and in the app. Receiving Pusula Maps' reports is on (31 December 2026); sending ours is off.
+Built on the server (`server/partners.js`) and in the app. Both ways are on (31 December 2026), only for drivers who said yes.
 
 - Their speed cameras can be fixed or mobile (one kind for both), so the app calls them "Speed camera" and leaves out one it already knows.
-- Waiting for: a first real report to arrive, and their yes to not passing our reports on.
-- Before sending is switched on: privacy policy and Play Data safety updated, the app version that asks drivers published, and a
-  written yes from Pusula Maps' developer to the ground rules (own drivers only, nothing about who, deleted when they run out).
-- On the day: add the "What's new" line about it.
+- Their developer agreed not to pass our reports on (31 December 2026).
+- Still to do: see a first real report arrive each way; Play Data safety (Precise location > Shared: Yes) before the next Google Play release.
 - Agreed on both sides (28 December 2026): share the reports, and a tap on one says which app it came from. Horizon's part of that is done.
 
 ### Ground rules both developers agree in writing

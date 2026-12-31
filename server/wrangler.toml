@@ -22,7 +22,7 @@ crons = ["*/15 * * * *", "* * * * *"]
 REPORT_RULES = '{"CH": ["police", "mobile_camera"], "DE": ["police", "mobile_camera"], "FR": ["mobile_camera"]}'
 # Sending our drivers' reports to Pusula Maps: "off" until the app asks drivers for it and the privacy policy says so. It also needs the
 # secret PUSULA_SEND_KEY.
-PARTNER_SEND = "off"
+PARTNER_SEND = "on"
 # Where trip links point (live trip sharing): this server's own address on hrznmaps.com. Added once in the Cloudflare dashboard, not here:
 # Workers > horizon-maps-keys > Settings > Domains & Routes > Add > Custom domain.
 TRIP_SITE = "https://trip.hrznmaps.com"

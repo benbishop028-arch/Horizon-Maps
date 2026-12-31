@@ -120,7 +120,7 @@ Roadbeacon's category, positions have six decimals, and each report carries a 6-
 ### Reports swapped with another app (Pusula Maps)
 
 The code is in `partners.js`. The two servers talk to each other; neither app contacts the other one's server. **Both halves are
-off until set up**, and each can be switched off alone.
+on** (31 December 2026), and each can be switched off alone.
 
 - **Receiving:** once a minute the other server's list of live reports is read and kept with ours, with `source` "pusula". The
   app needs no change to show them. Set the secrets `PUSULA_FEED_URL` (https) and `PUSULA_FEED_KEY` (sent as

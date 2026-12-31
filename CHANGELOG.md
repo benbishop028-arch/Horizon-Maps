@@ -6,7 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 
-- Reports from Pusula Maps: police, crashes, hazards and cameras reported by drivers using Pusula Maps, another navigation app, can now show on your map too. Tap one to see which app it came from
+- Reports shared with Pusula Maps: police, crashes, hazards and cameras reported by drivers using Pusula Maps, another navigation app, now show on your map too, and a tap says which app each came from. Yours go to its drivers only if you say yes: the app asks once, and you can change it in Settings › Alerts › Reports from other drivers
 - Street names on Android Auto: show all, main roads only or none, in Settings, under the car screen sizes (thanks to em-pi-three, #840)
 - Head unit launchers: the navigation notification now also carries the lanes, distance and time left, the next camera and the destination, plus the speed limit with no route (thanks to iam-malc, #857)
 - Voice language: have the screens in one language and spoken directions and warnings in another, in Settings › Language (thanks to zyonee, #672)
