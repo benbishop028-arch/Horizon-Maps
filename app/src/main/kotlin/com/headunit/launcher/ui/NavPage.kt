@@ -554,6 +554,13 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             }
         }
     }
+    // "Save for later" beside it: the route, stops and all, among your saved ones and back to the map, nothing started (it was only
+    // under ⋯, Inaccurate21 #867)
+    val laterBtn: @Composable (Modifier) -> Unit = { m ->
+        Box(m.height(if (split) 52.dp else if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp)).background(c.tile).clickable { engine.saveForLater() }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Text(L.t("Save for later"), color = c.text, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
     // Walk and Cycle (phone only, not on a head unit or Android Auto, nor for a trip with stops or while choosing one, and only when it isn't too far): worked out once
     // per destination and once a position is known, not with every position update
     val hasFix by remember { androidx.compose.runtime.derivedStateOf { engine.fix != null } }
@@ -612,6 +619,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             destPart(Modifier.width(150.dp))
             if (driving) routeCards() else modeCard()
             // (a little shorter with Walk and Cycle beside it, to leave the route cards their room)
+            if (driving && !rounds && conf.screenWidthDp >= 900) laterBtn(Modifier.width(130.dp))
             modeItems(Modifier.width(if (rounds) 180.dp else 210.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundBtn(Icons.Rounded.Close, { engine.endRoute() }, size = 46.dp)
@@ -620,6 +628,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         }
         if (openPart == "more") morePart()
         if (driving) chipsPart()
+        // (no room for it beside Start)
+        if (driving && (rounds || conf.screenWidthDp < 900)) laterBtn(Modifier.fillMaxWidth())
     } else Column(solid, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!split) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -637,8 +647,11 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             if (c.dock && driving) Box(Modifier.size(if (split) 52.dp else 60.dp).clip(RoundedCornerShape(20.dp)).background(if (openPart == "stops") c.accent.copy(alpha = 0.22f) else c.tile).clickable { if (lorryStops) openPart = if (openPart == "stops") "" else "stops" else engine.stopsEditor = true }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(28.dp))
             }
-            modeItems(Modifier.weight(1f))
+            if (driving && !rounds) laterBtn(Modifier.weight(1f))
+            modeItems(Modifier.weight(if (driving && !rounds) 1.35f else 1f))
         }
+        // (with Walk and Cycle on that row too, a row of its own: three small buttons and two long ones don't fit)
+        if (driving && rounds) laterBtn(Modifier.fillMaxWidth())
     }
     }
     // (not over the list of fuel stations or chargers for a stop, or the turn list, which open there)

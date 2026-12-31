@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Planning a route for later (#867). */
+internal object I18nPlanLater {
+    private val en = listOf("Save for later", "Plan a route", "Choose the start, stops and destination")
+    private val t = mapOf(
+        "nl" to listOf("Bewaren voor later", "Route plannen", "Kies het vertrekpunt, de stops en de bestemming"),
+        "de" to listOf("Für später speichern", "Route planen", "Start, Zwischenstopps und Ziel wählen"),
+        "fr" to listOf("Garder pour plus tard", "Préparer un itinéraire", "Choisissez le départ, les étapes et la destination"),
+        "es" to listOf("Guardar para después", "Planificar una ruta", "Elige la salida, las paradas y el destino"),
+        "esar" to listOf("Guardar para después", "Planificar una ruta", "Elegí la salida, las paradas y el destino"),
+        "esmx" to listOf("Guardar para después", "Planear una ruta", "Elige la salida, las paradas y el destino"),
+        "it" to listOf("Salva per dopo", "Pianifica un percorso", "Scegli partenza, tappe e destinazione"),
+        "pt" to listOf("Guardar para depois", "Planear uma rota", "Escolha a partida, as paragens e o destino"),
+        "ptbr" to listOf("Salvar para depois", "Planejar uma rota", "Escolha a partida, as paradas e o destino"),
+        "pl" to listOf("Zapisz na później", "Zaplanuj trasę", "Wybierz początek, przystanki i cel"),
+        "th" to listOf("บันทึกไว้ใช้ภายหลัง", "วางแผนเส้นทาง", "เลือกจุดเริ่มต้น จุดแวะ และปลายทาง"),
+        "ja" to listOf("後で使うために保存", "ルートを計画", "出発地、経由地、目的地を選びます"),
+        "id" to listOf("Simpan untuk nanti", "Rencanakan rute", "Pilih titik awal, perhentian, dan tujuan"),
+        "bg" to listOf("Запази за по-късно", "Планиране на маршрут", "Изберете начало, спирки и дестинация"),
+        "sl" to listOf("Shrani za pozneje", "Načrtuj pot", "Izberite začetek, postanke in cilj"),
+        "ro" to listOf("Salvează pentru mai târziu", "Planifică un traseu", "Alege plecarea, opririle și destinația"),
+        "eu" to listOf("Gorde gerorako", "Planifikatu ibilbidea", "Aukeratu abiapuntua, geldialdiak eta helmuga"),
+        "zh" to listOf("儲存稍後使用", "規劃路線", "選擇起點、停靠點和目的地"),
+        "zhhk" to listOf("儲存稍後使用", "規劃路線", "選擇起點、中途站和目的地"),
+        "zhs" to listOf("保存稍后使用", "规划路线", "选择起点、途经点和目的地"),
+        "el" to listOf("Αποθήκευση για αργότερα", "Σχεδιασμός διαδρομής", "Επιλέξτε αφετηρία, στάσεις και προορισμό"),
+        "cs" to listOf("Uložit na později", "Naplánovat trasu", "Vyberte začátek, zastávky a cíl"),
+        "fi" to listOf("Tallenna myöhemmäksi", "Suunnittele reitti", "Valitse lähtöpaikka, pysähdykset ja määränpää"),
+        "sk" to listOf("Uložiť na neskôr", "Naplánovať trasu", "Vyberte začiatok, zastávky a cieľ"),
+        "da" to listOf("Gem til senere", "Planlæg en rute", "Vælg start, stop og destination"),
+        "hr" to listOf("Spremi za kasnije", "Isplaniraj rutu", "Odaberite polazište, zaustavljanja i odredište"),
+        "bs" to listOf("Sačuvaj za kasnije", "Isplaniraj rutu", "Odaberite polazište, zaustavljanja i odredište"),
+        "sr" to listOf("Сачувај за касније", "Испланирај руту", "Изаберите полазиште, заустављања и одредиште"),
+        "ms" to listOf("Simpan untuk kemudian", "Rancang laluan", "Pilih tempat mula, hentian dan destinasi"),
+        "hu" to listOf("Mentés későbbre", "Útvonal tervezése", "Válaszd ki az indulást, a megállókat és a célt"),
+        "tr" to listOf("Sonrası için kaydet", "Rota planla", "Başlangıcı, durakları ve varış yerini seçin"),
+        "ar" to listOf("حفظ لوقت لاحق", "تخطيط مسار", "اختر نقطة البداية والتوقفات والوجهة"),
+        "he" to listOf("שמירה למועד מאוחר יותר", "תכנון מסלול", "בחירת נקודת ההתחלה, העצירות והיעד"),
+        "ur" to listOf("بعد کے لیے محفوظ کریں", "راستے کا منصوبہ بنائیں", "آغاز، اسٹاپ اور منزل منتخب کریں"),
+        "sv" to listOf("Spara till senare", "Planera en rutt", "Välj start, stopp och destination"),
+        "kn" to listOf("ನಂತರಕ್ಕಾಗಿ ಉಳಿಸಿ", "ಮಾರ್ಗ ಯೋಜಿಸಿ", "ಪ್ರಾರಂಭ, ನಿಲುಗಡೆಗಳು ಮತ್ತು ಗಮ್ಯಸ್ಥಾನ ಆಯ್ಕೆಮಾಡಿ"),
+        "mr" to listOf("नंतरसाठी जतन करा", "मार्ग आखा", "सुरुवात, थांबे आणि गंतव्यस्थान निवडा"),
+        "nb" to listOf("Lagre til senere", "Planlegg en rute", "Velg start, stopp og reisemål"),
+        "ru" to listOf("Сохранить на потом", "Спланировать маршрут", "Выберите начало, остановки и пункт назначения"),
+        "uk" to listOf("Зберегти на потім", "Спланувати маршрут", "Виберіть початок, зупинки та пункт призначення"),
+        "vi" to listOf("Lưu để dùng sau", "Lên kế hoạch tuyến đường", "Chọn điểm đi, các điểm dừng và điểm đến"),
+        "ml" to listOf("പിന്നീടേക്ക് സംരക്ഷിക്കുക", "റൂട്ട് ആസൂത്രണം ചെയ്യുക", "തുടക്കം, സ്റ്റോപ്പുകൾ, ലക്ഷ്യസ്ഥാനം എന്നിവ തിരഞ്ഞെടുക്കുക"),
+        "ta" to listOf("பின்னர் பயன்படுத்த சேமி", "வழியைத் திட்டமிடு", "தொடக்கம், நிறுத்தங்கள், சேருமிடத்தைத் தேர்ந்தெடுக்கவும்"),
+        "te" to listOf("తర్వాత కోసం సేవ్ చేయండి", "మార్గాన్ని ప్లాన్ చేయండి", "ప్రారంభం, స్టాప్‌లు మరియు గమ్యాన్ని ఎంచుకోండి"),
+        "ko" to listOf("나중을 위해 저장", "경로 계획", "출발지, 경유지, 목적지를 선택하세요"),
+        "ca" to listOf("Desa per a més tard", "Planifica una ruta", "Tria la sortida, les parades i la destinació"),
+        "mk" to listOf("Зачувај за подоцна", "Испланирај рута", "Изберете почеток, застанувања и дестинација"),
+        "sq" to listOf("Ruaje për më vonë", "Planifiko një rrugë", "Zgjidh nisjen, ndalesat dhe destinacionin"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

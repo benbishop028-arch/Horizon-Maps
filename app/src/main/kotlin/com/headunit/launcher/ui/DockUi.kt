@@ -679,6 +679,12 @@ private fun DockPlacesRow(engine: NavEngine, modifier: Modifier, home: Boolean, 
     }
 }
 
+/** Under a saved route's name: where it goes (when its name is another) and how many stops it has. */
+private fun routeLine(r: NavEngine.SavedRoute): String {
+    val n = r.stops.size
+    return listOf(if (r.name.startsWith(r.dest.name)) "" else r.dest.name, if (n == 1) L.t("1 stop") else if (n > 1) L.t("{0} stops", n) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
 /** Every place you've saved, as rows: starred places and favourites, saved routes, then Add a place. */
 @Composable
 private fun DockSaved(engine: NavEngine, maxH: Dp) {
@@ -692,10 +698,15 @@ private fun DockSaved(engine: NavEngine, maxH: Dp) {
     }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }
-    @Composable fun row(icon: ImageVector, tint: Color, name: String, end: String, endCol: Color = c.sub, onRemove: (() -> Unit)? = null, go: () -> Unit) {
+    var planning by remember { mutableStateOf(false) }
+    if (planning) StartFromPage(engine, to = true, plan = true) { planning = false }
+    @Composable fun row(icon: ImageVector, tint: Color, name: String, end: String, endCol: Color = c.sub, onRemove: (() -> Unit)? = null, sub: String = "", go: () -> Unit) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = go).padding(start = 8.dp, end = if (onRemove != null) 0.dp else 8.dp, top = if (onRemove != null) 2.dp else 10.dp, bottom = if (onRemove != null) 2.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
-            Text(name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 13.dp).weight(1f))
+            Column(Modifier.padding(start = 13.dp).weight(1f)) {
+                Text(name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(end, color = endCol, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
             if (onRemove != null) Box(Modifier.padding(start = 4.dp).size(44.dp).clip(CircleShape).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, L.t("Remove"), tint = c.sub, modifier = Modifier.size(20.dp))
@@ -704,13 +715,15 @@ private fun DockSaved(engine: NavEngine, maxH: Dp) {
     }
     val here = engine.fix?.pos
     Column(Modifier.fillMaxWidth().heightIn(max = maxH).verticalScroll(rememberScrollState())) {
+        // (a route for later: the route page with nothing started, saved from there with its stops, #867)
+        row(Icons.Rounded.Add, c.accent, L.t("Plan a route"), "", sub = L.t("Choose the start, stops and destination")) { planning = true }
         for ((name, p) in places) {
             // (the drive time where it's known, in the traffic's colour, as on the tiles)
             val k = engine.placeTimeKey(p.pos); val mins = engine.placeMins[k] ?: -1; val late = engine.placeDelay[k]
             row(Icons.Rounded.Star, Color(0xFF12A4B4), name, if (mins > 0) Geo.fmtDur(mins * 60.0) else here?.let { Geo.fmtDist(Geo.dist(it, p.pos), engine.imperial) } ?: "",
                 if (mins <= 0) c.sub else if (late == null) c.accent else delayTint(late, c.surface)) { engine.startRoute(p) }
         }
-        for (sr in routes) row(Icons.Rounded.Route, c.accent, sr.name, L.t("Saved route"), onRemove = { engine.deleteSavedRoute(sr); engine.toast(L.t("Removed from saved routes"), 2000) }) { engine.startSavedRoute(sr) }
+        for (sr in routes) row(Icons.Rounded.Route, c.accent, sr.name, L.t("Saved route"), sub = routeLine(sr), onRemove = { engine.deleteSavedRoute(sr); engine.toast(L.t("Removed from saved routes"), 2000) }) { engine.startSavedRoute(sr) }
         row(Icons.Rounded.Add, c.accent, L.t("Add a place"), "") { adding = true }
     }
 }

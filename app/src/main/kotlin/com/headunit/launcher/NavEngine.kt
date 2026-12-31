@@ -4288,7 +4288,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!keepVia) { voiceHold = voiceAskedAt > 0L && android.os.SystemClock.elapsedRealtime() - voiceAskedAt < 60_000L && !startNow; voiceAskedAt = 0L }
         // (a drive somewhere ends any walk you're on, and a new destination starts on Drive: a re-plan of the same trip keeps
         // Walk or Cycle, so it never switches back to driving and starts the countdown by itself)
-        endWalk(); walkDone = null; if (!keepVia) resetTripMode()
+        endWalk(); walkDone = null; if (!keepVia) { resetTripMode(); planOnly = false }
         // a GPX track picked from the search (on the car screen, say): drive it rather than to its start
         if (to.web.startsWith("gpx:")) { driveTrack(to.web.removePrefix("gpx:")); return }
         // Changing stops during a live trip keeps its completed share; a genuinely new destination starts at zero.
@@ -4401,7 +4401,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 waitingFor = null; waitJob?.cancel()
                 // changing stops while already driving carries straight on, without the route options in between
                 // (and Settings › My routes › Start on it: straight onto your own route)
-                if (startNow || (mineRs.isNotEmpty() && myMode == "start" && startFrom == null)) beginNavigation()
+                if (startNow || (mineRs.isNotEmpty() && myMode == "start" && startFrom == null && !planOnly)) beginNavigation()
             } catch (e: Exception) {
                 if (plan != planGen) return@launch
                 if (e is RoadPieces.Stopped) { cancelWaiting(); return@launch }
@@ -4571,7 +4571,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!previewing) return
         // (asked to drive while Walk or Cycle was chosen, by voice say: driving it is)
         if (tripMode != "drive") { resetTripMode(); drawRoutes() }
-        voiceHold = false; savedOffer = false
+        voiceHold = false; savedOffer = false; planOnly = false
         // (trying out a route planned from somewhere else: nothing about it is a real trip)
         val trying = demoPlan
         if (!trying) dest?.let { d -> SavedTrip.get(prefs)?.let { if (Geo.dist(it.dest.pos, d.pos) < 60.0) SavedTrip.clear(prefs) } }
@@ -4866,7 +4866,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     fun endRoute() {
-        voiceHold = false; savedDone()
+        voiceHold = false; planOnly = false; savedDone()
         resetTripMode()
         // (what ended a trip under way, for the problem report: a route that ends by itself, as on carlb051's Home button, #226)
         if (route != null && !previewing) try { RouteEnds.note(ctx, if (isCar) "car" else "phone", dest?.let { d ->
@@ -8342,6 +8342,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         startRoute(p, departMin, keepVia = true)
     }
 
+    /** "Plan a route" under Saved (#867): the route page for [p], waiting there. Nothing starts by itself. */
+    fun planNew(p: Place) { startRoute(p); voiceHold = true; planOnly = true }
+    // (not even with Settings › My routes › Start on it)
+    private var planOnly = false
+
     /** The walk or cycle route on the choice goes between the old places: back to Drive, waiting for a tap. */
     private fun holdMode() { if (tripMode != "drive") { resetTripMode(); voiceHold = true } }
 
@@ -10227,6 +10232,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (previewing) endRoute()
         clearStartFrom()
     }
+
+    /** "Save for later" on the route page (#867). An address that can't be kept stays on the page, with why. */
+    fun saveForLater() { if (keepable(dest, via)) savePlan() }
 
     fun cancelPlanned(p: PlannedTrip) {
         syncPlanned()

@@ -28,15 +28,15 @@ import kotlinx.coroutines.delay
 
 /**
  * "Start from" (#637), or with [to] the destination: any address or place, your saved ones or a recent one, to plan the route from in place of where you are. Fills the
- * screen on a phone; a panel in the middle of a wide one.
+ * screen on a phone; a panel in the middle of a wide one. [plan]: the destination of a new route, planned for later (#867).
  */
 @Composable
-internal fun StartFromPage(engine: NavEngine, to: Boolean = false, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { StartFromContent(engine, to, onClose) }
+internal fun StartFromPage(engine: NavEngine, to: Boolean = false, plan: Boolean = false, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { StartFromContent(engine, to, plan, onClose) }
 }
 
 @Composable
-internal fun StartFromContent(engine: NavEngine, to: Boolean = false, onClose: () -> Unit) {
+internal fun StartFromContent(engine: NavEngine, to: Boolean = false, plan: Boolean = false, onClose: () -> Unit) {
     val c = LocalVw.current
     var q by remember { mutableStateOf("") }
     // (its own results: the main search's would open the main search card behind this)
@@ -45,7 +45,7 @@ internal fun StartFromContent(engine: NavEngine, to: Boolean = false, onClose: (
         found = null
         if (q.trim().length >= 3) { delay(450); found = try { engine.findPlaces(q.trim()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() } }
     }
-    fun pick(p: Place?) { onClose(); if (!to) engine.planFrom(p) else if (p != null) engine.planTo(p) }
+    fun pick(p: Place?) { onClose(); if (!to) engine.planFrom(p) else if (p != null) { if (plan) engine.planNew(p) else engine.planTo(p) } }
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     val wide = conf.screenWidthDp >= 600
     val home = remember { engine.places.slot("home") }; val work = remember { engine.places.slot("work") }
