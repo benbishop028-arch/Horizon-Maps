@@ -327,6 +327,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Your fuel", "", "Fuel prices", 11),
     SettingRef("Suggest a fuel stop on long trips", "Over about 95 miles, the best-value station along the way", "Fuel prices", 11),
     SettingRef("Suggest a fuel stop", "The best-value station along the way, on every route", "Fuel prices", 11),
+    SettingRef("Fuel brands", "Names separated by commas. Blank for any", "Fuel prices", 11),
     SettingRef("Client ID", "", "Fuel prices", 11),
     SettingRef("Client secret", "", "Fuel prices", 11),
     SettingRef("Prices", "", "Fuel prices", 11),

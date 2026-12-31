@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Preferred fuel brands (#880). */
+internal object I18nFuelBrands {
+    private val en = listOf("Fuel brands", "Names separated by commas. Blank for any", "Your brands", "Show these first", "Only these", "Show all", "None of your fuel brands here, so all are shown")
+    private val t = mapOf(
+        "nl" to listOf("Brandstofmerken", "Namen gescheiden door komma's. Leeg voor alle", "Je merken", "Deze eerst tonen", "Alleen deze", "Alles tonen", "Geen van je merken hier, dus alle worden getoond"),
+        "de" to listOf("Tankstellenmarken", "Namen durch Kommas getrennt. Leer für alle", "Deine Marken", "Diese zuerst zeigen", "Nur diese", "Alle zeigen", "Keine deiner Marken hier, daher werden alle gezeigt"),
+        "fr" to listOf("Marques de carburant", "Noms séparés par des virgules. Vide pour toutes", "Vos marques", "Les afficher en premier", "Seulement celles-ci", "Tout afficher", "Aucune de vos marques ici, toutes sont donc affichées"),
+        "es" to listOf("Marcas de gasolineras", "Nombres separados por comas. En blanco, cualquiera", "Tus marcas", "Mostrar estas primero", "Solo estas", "Mostrar todas", "Aquí no hay ninguna de tus marcas, así que se muestran todas"),
+        "esar" to listOf("Marcas de estaciones de servicio", "Nombres separados por comas. En blanco, cualquiera", "Tus marcas", "Mostrar estas primero", "Solo estas", "Mostrar todas", "Acá no hay ninguna de tus marcas, así que se muestran todas"),
+        "esmx" to listOf("Marcas de gasolineras", "Nombres separados por comas. En blanco, cualquiera", "Tus marcas", "Mostrar estas primero", "Solo estas", "Mostrar todas", "Aquí no hay ninguna de tus marcas, así que se muestran todas"),
+        "it" to listOf("Marche di carburante", "Nomi separati da virgole. Vuoto per tutte", "Le tue marche", "Mostra prima queste", "Solo queste", "Mostra tutto", "Qui non c'è nessuna delle tue marche, quindi sono mostrate tutte"),
+        "pt" to listOf("Marcas de combustível", "Nomes separados por vírgulas. Em branco para qualquer uma", "As suas marcas", "Mostrar estas primeiro", "Só estas", "Mostrar tudo", "Nenhuma das suas marcas aqui, por isso são mostradas todas"),
+        "ptbr" to listOf("Marcas de combustível", "Nomes separados por vírgulas. Em branco para qualquer uma", "Suas marcas", "Mostrar estas primeiro", "Só estas", "Mostrar tudo", "Nenhuma das suas marcas aqui, por isso todas são mostradas"),
+        "pl" to listOf("Marki stacji paliw", "Nazwy oddzielone przecinkami. Puste oznacza dowolne", "Twoje marki", "Pokazuj je najpierw", "Tylko te", "Pokaż wszystkie", "Nie ma tu żadnej z Twoich marek, więc widać wszystkie"),
+        "th" to listOf("แบรนด์น้ำมัน", "คั่นชื่อด้วยจุลภาค เว้นว่างหากใช้ได้ทุกแบรนด์", "แบรนด์ของคุณ", "แสดงเหล่านี้ก่อน", "เฉพาะเหล่านี้", "แสดงทั้งหมด", "ไม่มีแบรนด์ของคุณที่นี่ จึงแสดงทั้งหมด"),
+        "ja" to listOf("給油ブランド", "名前をカンマで区切ります。空欄ならすべて", "選んだブランド", "これらを先に表示", "これらのみ", "すべて表示", "選んだブランドがないため、すべて表示しています"),
+        "id" to listOf("Merek SPBU", "Nama dipisahkan koma. Kosongkan untuk semua", "Merek Anda", "Tampilkan ini dulu", "Hanya ini", "Tampilkan semua", "Tidak ada merek Anda di sini, jadi semua ditampilkan"),
+        "bg" to listOf("Марки бензиностанции", "Имена, разделени със запетаи. Празно за всички", "Вашите марки", "Първо тези", "Само тези", "Покажи всички", "Няма ваша марка тук, затова се показват всички"),
+        "sl" to listOf("Znamke goriva", "Imena, ločena z vejicami. Prazno za vse", "Vaše znamke", "Najprej pokaži te", "Samo te", "Pokaži vse", "Tukaj ni nobene od vaših znamk, zato so prikazane vse"),
+        "ro" to listOf("Mărci de carburant", "Nume separate prin virgule. Gol pentru oricare", "Mărcile tale", "Arată-le întâi pe acestea", "Doar acestea", "Arată tot", "Niciuna dintre mărcile tale aici, așa că apar toate"),
+        "eu" to listOf("Erregai-markak", "Izenak komaz bereizita. Hutsik, edozein", "Zure markak", "Erakutsi hauek lehenengo", "Hauek bakarrik", "Erakutsi guztiak", "Hemen ez dago zure markarik, beraz guztiak erakusten dira"),
+        "zh" to listOf("加油站品牌", "名稱以逗號分隔，留空表示不限", "你的品牌", "優先顯示這些", "只顯示這些", "顯示全部", "這裡沒有你選的品牌，因此顯示全部"),
+        "zhhk" to listOf("油站品牌", "名稱用逗號分隔，留空即係不限", "你嘅品牌", "先顯示呢啲", "只顯示呢啲", "顯示全部", "呢度冇你揀嘅品牌，所以顯示全部"),
+        "zhs" to listOf("加油站品牌", "名称用逗号分隔，留空表示不限", "你的品牌", "优先显示这些", "只显示这些", "显示全部", "这里没有你选的品牌，因此显示全部"),
+        "el" to listOf("Μάρκες καυσίμων", "Ονόματα χωρισμένα με κόμμα. Κενό για όλες", "Οι μάρκες σου", "Πρώτα αυτές", "Μόνο αυτές", "Εμφάνιση όλων", "Καμία από τις μάρκες σου εδώ, οπότε εμφανίζονται όλες"),
+        "cs" to listOf("Značky čerpacích stanic", "Názvy oddělené čárkami. Prázdné znamená jakékoli", "Vaše značky", "Zobrazit nejdřív tyto", "Jen tyto", "Zobrazit vše", "Není tu žádná z vašich značek, proto se zobrazují všechny"),
+        "fi" to listOf("Polttoainemerkit", "Nimet pilkuilla erotettuna. Tyhjä: mikä tahansa", "Omat merkit", "Näytä nämä ensin", "Vain nämä", "Näytä kaikki", "Omia merkkejäsi ei ole täällä, joten kaikki näytetään"),
+        "sk" to listOf("Značky čerpacích staníc", "Názvy oddelené čiarkami. Prázdne znamená akékoľvek", "Vaše značky", "Najprv zobraziť tieto", "Len tieto", "Zobraziť všetko", "Nie je tu žiadna z vašich značiek, preto sa zobrazujú všetky"),
+        "da" to listOf("Brændstofmærker", "Navne adskilt af kommaer. Tom for alle", "Dine mærker", "Vis disse først", "Kun disse", "Vis alle", "Ingen af dine mærker her, så alle vises"),
+        "hr" to listOf("Marke goriva", "Nazivi odvojeni zarezima. Prazno za sve", "Tvoje marke", "Prvo prikaži ove", "Samo ove", "Prikaži sve", "Ovdje nema nijedne tvoje marke pa su prikazane sve"),
+        "bs" to listOf("Marke goriva", "Nazivi odvojeni zarezima. Prazno za sve", "Tvoje marke", "Prvo prikaži ove", "Samo ove", "Prikaži sve", "Ovdje nema nijedne tvoje marke pa su prikazane sve"),
+        "sr" to listOf("Marke goriva", "Nazivi odvojeni zarezima. Prazno za sve", "Tvoje marke", "Prvo prikaži ove", "Samo ove", "Prikaži sve", "Ovde nema nijedne tvoje marke pa su prikazane sve"),
+        "ms" to listOf("Jenama minyak", "Nama dipisahkan dengan koma. Kosongkan untuk semua", "Jenama anda", "Tunjukkan ini dahulu", "Ini sahaja", "Tunjukkan semua", "Tiada jenama anda di sini, jadi semua ditunjukkan"),
+        "hu" to listOf("Üzemanyagmárkák", "Nevek vesszővel elválasztva. Üresen bármelyik", "A te márkáid", "Ezek legyenek elöl", "Csak ezek", "Összes mutatása", "Egyik márkád sincs itt, ezért mind látszik"),
+        "tr" to listOf("Akaryakıt markaları", "Adları virgülle ayırın. Boş: hepsi", "Markalarınız", "Önce bunları göster", "Yalnızca bunlar", "Tümünü göster", "Burada markalarınızdan hiçbiri yok, bu yüzden hepsi gösteriliyor"),
+        "ar" to listOf("علامات محطات الوقود", "أسماء مفصولة بفواصل. اتركه فارغًا لأي علامة", "علاماتك", "أظهر هذه أولًا", "هذه فقط", "إظهار الكل", "لا توجد أي من علاماتك هنا، لذلك تظهر كلها"),
+        "he" to listOf("מותגי דלק", "שמות מופרדים בפסיקים. ריק לכל מותג", "המותגים שלך", "הצג את אלה קודם", "רק אלה", "הצג הכול", "אין כאן אף אחד מהמותגים שלך, לכן מוצגים כולם"),
+        "ur" to listOf("ایندھن کے برانڈ", "نام کوما سے الگ کریں۔ خالی چھوڑیں تو کوئی بھی", "آپ کے برانڈ", "پہلے یہ دکھائیں", "صرف یہ", "سب دکھائیں", "یہاں آپ کا کوئی برانڈ نہیں، اس لیے سب دکھائے گئے ہیں"),
+        "sv" to listOf("Bränslemärken", "Namn åtskilda med kommatecken. Tomt för alla", "Dina märken", "Visa dessa först", "Bara dessa", "Visa alla", "Inget av dina märken finns här, så alla visas"),
+        "kn" to listOf("ಇಂಧನ ಬ್ರ್ಯಾಂಡ್‌ಗಳು", "ಹೆಸರುಗಳನ್ನು ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿ. ಯಾವುದಾದರೂ ಆದರೆ ಖಾಲಿ ಬಿಡಿ", "ನಿಮ್ಮ ಬ್ರ್ಯಾಂಡ್‌ಗಳು", "ಇವನ್ನು ಮೊದಲು ತೋರಿಸಿ", "ಇವು ಮಾತ್ರ", "ಎಲ್ಲವನ್ನೂ ತೋರಿಸಿ", "ನಿಮ್ಮ ಬ್ರ್ಯಾಂಡ್ ಇಲ್ಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಎಲ್ಲವನ್ನೂ ತೋರಿಸಲಾಗಿದೆ"),
+        "mr" to listOf("इंधन ब्रँड", "नावे स्वल्पविरामाने वेगळी करा. कोणताही चालेल तर रिकामे ठेवा", "तुमचे ब्रँड", "हे आधी दाखवा", "फक्त हे", "सर्व दाखवा", "तुमचा कोणताही ब्रँड येथे नाही, म्हणून सर्व दाखवले आहेत"),
+        "nb" to listOf("Drivstoffmerker", "Navn atskilt med komma. Tomt for alle", "Dine merker", "Vis disse først", "Bare disse", "Vis alle", "Ingen av merkene dine her, så alle vises"),
+        "ru" to listOf("Марки АЗС", "Названия через запятую. Пусто: любые", "Ваши марки", "Сначала эти", "Только эти", "Показать все", "Ваших марок здесь нет, поэтому показаны все"),
+        "uk" to listOf("Марки АЗС", "Назви через кому. Порожньо: будь-які", "Ваші марки", "Спочатку ці", "Лише ці", "Показати всі", "Ваших марок тут немає, тому показано всі"),
+        "vi" to listOf("Hãng xăng dầu", "Tên cách nhau bằng dấu phẩy. Để trống nếu hãng nào cũng được", "Hãng của bạn", "Hiện các hãng này trước", "Chỉ các hãng này", "Hiện tất cả", "Không có hãng nào của bạn ở đây nên hiện tất cả"),
+        "ml" to listOf("ഇന്ധന ബ്രാൻഡുകൾ", "പേരുകൾ കോമ കൊണ്ട് വേർതിരിക്കുക. ഏതുമാകാമെങ്കിൽ ഒഴിച്ചിടുക", "നിങ്ങളുടെ ബ്രാൻഡുകൾ", "ഇവ ആദ്യം കാണിക്കുക", "ഇവ മാത്രം", "എല്ലാം കാണിക്കുക", "നിങ്ങളുടെ ബ്രാൻഡുകൾ ഇവിടെയില്ല, അതിനാൽ എല്ലാം കാണിക്കുന്നു"),
+        "ta" to listOf("எரிபொருள் பிராண்டுகள்", "பெயர்களைக் காற்புள்ளியால் பிரிக்கவும். எதுவும் சரி என்றால் காலியாக விடவும்", "உங்கள் பிராண்டுகள்", "இவற்றை முதலில் காட்டு", "இவை மட்டும்", "அனைத்தையும் காட்டு", "உங்கள் பிராண்டுகள் இங்கே இல்லை, எனவே அனைத்தும் காட்டப்படுகின்றன"),
+        "te" to listOf("ఇంధన బ్రాండ్లు", "పేర్లను కామాతో వేరు చేయండి. ఏదైనా సరే అయితే ఖాళీగా ఉంచండి", "మీ బ్రాండ్లు", "ముందుగా ఇవి చూపు", "ఇవి మాత్రమే", "అన్నీ చూపు", "మీ బ్రాండ్లు ఇక్కడ లేవు, కాబట్టి అన్నీ చూపిస్తున్నాం"),
+        "ko" to listOf("주유소 브랜드", "쉼표로 구분하세요. 비워 두면 모두", "내 브랜드", "이것부터 표시", "이것만", "모두 보기", "여기에는 내 브랜드가 없어 모두 표시합니다"),
+        "ca" to listOf("Marques de benzineres", "Noms separats per comes. En blanc, qualsevol", "Les teves marques", "Mostra primer aquestes", "Només aquestes", "Mostra-ho tot", "Aquí no hi ha cap de les teves marques, així que es mostren totes"),
+        "mk" to listOf("Марки на гориво", "Имиња одделени со запирки. Празно за сите", "Твоите марки", "Прво прикажи ги овие", "Само овие", "Прикажи ги сите", "Тука нема ниедна твоја марка, па се прикажани сите"),
+        "sq" to listOf("Markat e karburantit", "Emra të ndarë me presje. Bosh për çdo markë", "Markat e tua", "Shfaq këto të parat", "Vetëm këto", "Shfaq të gjitha", "Asnjë nga markat e tua këtu, prandaj shfaqen të gjitha"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

@@ -161,6 +161,11 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                 }
             },
         )
+        // (only your fuel brands are listed: which, and the others with one tap, #880)
+        if (view.more.isNotEmpty()) Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(engine.fuelBrandText(), color = c.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Pill(L.t("Show all"), false, { engine.chainShowAll() })
+        }
         // the order: Quickest (drive time now), Nearest, On my route (while driving somewhere)
         // (adding a stop: least detour, soonest along the way, nearest to you)
         val sorts = if (view.forStop) listOfNotNull("route" to L.t("Least detour"), if (view.spots.any { it.price != null }) "cheap" to L.t("Cheapest") else null,

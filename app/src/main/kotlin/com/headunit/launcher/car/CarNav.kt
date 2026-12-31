@@ -1865,7 +1865,10 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
         if (busy && items.isEmpty()) return CarPanel.beside(this, holder, b.setLoading(true).build())
         val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) } catch (x: Exception) { 6 }
         val list = ItemList.Builder().setNoItemsMessage(L.t("Nothing found nearby"))
-        for (n in items.take(limit.coerceIn(1, 12))) {
+        // (only your fuel brands are listed: the others with one tap, #880)
+        val more = kind == "fuel" && e?.fuelAll?.isNotEmpty() == true
+        if (more) list.addItem(Row.Builder().setTitle(L.t("Show all")).addText(e?.fuelBrandText().orEmpty()).setOnClickListener { holder.engine?.showAllFuel(); invalidate() }.build())
+        for (n in items.take((limit.coerceIn(1, 12) - (if (more) 1 else 0)).coerceAtLeast(1))) {
             val r = Row.Builder().setTitle(n.place.name).setImage(rowIcon(carContext, iconRes, tint))
             val bits = ArrayList<String>()
             if (!n.place.web.startsWith("folder:")) bits += com.headunit.launcher.Geo.fmtDist(n.dist, e?.imperial ?: true)

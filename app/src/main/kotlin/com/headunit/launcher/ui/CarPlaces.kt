@@ -91,6 +91,11 @@ internal fun CarPlacesPanel(engine: NavEngine, actions: CarActions, modifier: Mo
             if (engine.nearbyBusy) CircularProgressIndicator(Modifier.size(28.dp), color = c.accent, strokeWidth = 3.dp)
             else Text(L.t(if (adding) "Nothing found along the route ahead" else "Nothing found nearby"), color = c.sub, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         } else {
+            // (only your fuel brands are listed: the others with one tap, #880)
+            if (kind == "fuel" && engine.fuelAll.isNotEmpty()) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).carTap("pl-all") { engine.showAllFuel() }, verticalAlignment = Alignment.CenterVertically) {
+                Text(engine.fuelBrandText(), color = c.sub, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                Text(L.t("Show all"), color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = 12.dp))
+            }
             val cheapest = list.mapNotNull { it.price }.minOrNull()
             LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), state = listState) {
                 itemsIndexed(list) { i, n ->

@@ -3379,7 +3379,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The list on show: [name] as searched, [domain] for its logo, [radius] metres looked within. */
     data class ChainView(val name: String, val domain: String?, val spots: List<ChainSpot>, val radius: Int, val centre: LL,
                     /** Picking a stop to add along the route (the list is about the detour, and the only button is Add as a stop). */
-                    val forStop: Boolean = false)
+                    val forStop: Boolean = false,
+                    /** Petrol stations: those of your fuel brands come before the others; [more]: the others, left out until Show all (#880). */
+                    val first: Set<Place> = emptySet(), val more: List<ChainSpot> = emptyList())
     var chain by mutableStateOf<ChainView?>(null)
     var chainSel by mutableStateOf<ChainSpot?>(null)
     /** "quick", "near" or "route" (On my route, only while driving somewhere). */
@@ -3511,6 +3513,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
             val from = fix?.pos ?: ahead.first()
             val fuelList = category && q == "petrol station"
+            var fuelFirst: Set<Place> = emptySet(); var fuelRest: List<ChainSpot> = emptyList()
             // (not on the main thread: there can be hundreds, each measured against the whole route)
             val spotsAll = withContext(Dispatchers.Default) { found.mapNotNull { (p, t) ->
                 // where it is against the route: the nearest point of the route still ahead
@@ -3534,14 +3537,21 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // the search missed); everything else as it was
             val spots = if (fuelList) {
                 val priced = try { withContext(Dispatchers.Default) { priceFuelSpots(r, prog, from, spots0) } } catch (e: Exception) { spots0 }
-                priced.sortedBy { it.detour }.take(40)
+                val want = fuelWanted()
+                if (want.isEmpty()) priced.sortedBy { it.detour }.take(40) else {
+                    val (mine, rest) = priced.sortedBy { it.detour }.partition { FuelBrands.hit(want, it.place.name, it.place.sub) }
+                    fuelFirst = mine.mapTo(HashSet()) { it.place }
+                    if (!fuelOnly()) (mine + rest).take(40)
+                    else if (mine.isEmpty()) { if (rest.isNotEmpty()) toast(L.t("None of your fuel brands here, so all are shown"), 4000); rest.take(40) }
+                    else { if (rest.isNotEmpty()) fuelRest = rest.take(40); mine.take(40) }
+                }
             } else spots1.sortedBy { it.detour }.take(25)
             if (spots.isEmpty()) { chainBusy = false; toast(L.t("Nothing found along the route ahead"), 3000); return@launch }
             withContext(Dispatchers.IO) { spots.mapNotNull { Logos.domainFor(it.place) }.distinct().take(6).forEach { Logos.load(ctx, it) } }
             val domain = spots.asSequence().mapNotNull { Logos.domainFor(it.place) }.firstOrNull()
             val n = spots.first().place.name
             val view = ChainView(title ?: if (Logos.norm(n).startsWith(Logos.norm(q)) && n.length <= q.length + 14) n else q.replaceFirstChar { it.uppercase() },
-                domain, spots, 0, from, forStop = true)
+                domain, spots, 0, from, forStop = true, first = fuelFirst, more = fuelRest)
             chain = view
             chainSort = "route"
             chainSel = chainSorted().firstOrNull()
@@ -3658,6 +3668,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The branches in the order picked: Quickest, Nearest or On my route. */
     fun chainSorted(): List<ChainSpot> {
         val c = chain ?: return emptyList()
+        val l = chainPlain(c)
+        return if (c.first.isEmpty()) l else l.partition { it.place in c.first }.let { it.first + it.second }
+    }
+    /** Show all, in the stops along the route: the other fuel brands too, for this one search. */
+    fun chainShowAll() {
+        val v = chain ?: return
+        if (v.more.isEmpty()) return
+        chain = v.copy(spots = v.spots + v.more, more = emptyList()); chainSel = chainSorted().firstOrNull(); drawChain()
+    }
+    private fun chainPlain(c: ChainView): List<ChainSpot> {
         return when (chainSort) {
             "route" -> c.spots.sortedBy { if (it.detour >= 0) it.detour else Double.MAX_VALUE }
             "soon" -> c.spots.sortedBy { if (it.ahead >= 0) it.ahead else Double.MAX_VALUE }
@@ -5627,7 +5647,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun clearNearby(back: Boolean = false) {
         val refollow = back && nearbyFitted && nearbyWasFollowing && route == null
         nearbyFitWanted = false; nearbyFitted = false; nearbySel = -1
-        nearbyGen++; nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false; nearbyFor = ""
+        nearbyGen++; nearby = emptyList(); nearbyKind = null; nearbyBusy = false; stopMode = false; nearbyFor = ""; fuelAll = emptyList()
         if (refollow) try { recenter() } catch (e: Exception) { }
     }
 
@@ -5715,7 +5735,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val fuelType = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
         // (Fuel Finder has no E85 prices, and its station list would show every station rather than ones selling it)
         val fuelLive = kind == "fuel" && FuelFinder.configured(prefs) && fuelType != "E85" && fuelType != "LPG"
-        nearbyKind = kind; nearbyBusy = true; nearbySel = -1; nearbyFitWanted = false; nearby = emptyList(); nearbyFor = ""
+        nearbyKind = kind; nearbyBusy = true; nearbySel = -1; nearbyFitWanted = false; nearby = emptyList(); nearbyFor = ""; fuelAll = emptyList()
         // (closed, or another kind asked for, before the answer came: it is dropped)
         val asked = ++nearbyGen
         // (the map zooms out to the places once they're found: not while picking the best stop on its own)
@@ -5853,7 +5873,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     else found
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
                 if (pickBest) {
-                    val ahead = list.filter { it.ahead || route == null }
+                    val open = list.filter { it.ahead || route == null }
+                    val want = if (kind == "fuel") fuelWanted() else emptyList()
+                    val ahead = if (want.isEmpty()) open else open.filter { FuelBrands.hit(want, it.place.name, it.place.sub, it.extra) }.ifEmpty { open }
                     val best = if (ahead.any { it.price != null }) ahead.filter { it.price != null && it.detourMin in 0..10 }.minByOrNull { (it.price ?: 999.0) + it.detourMin }
                         else ahead.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin * 1000.0 + it.dist / 100.0 } ?: ahead.minByOrNull { it.dist }
                     nearbyBusy = false
@@ -5867,7 +5889,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     clearNearby(); externalQuery = name; search(name)
                     return@launch
                 }
-                nearby = sortNearby(list).take(15)
+                nearby = sortNearby(if (kind == "fuel") myFuel(list) else list).take(15)
                 if (kind == "charging") fillChargerAvailability()
                 if (nearby.isEmpty()) toast(L.t(if (alongRoute) "Nothing found along the route ahead" else "Nothing found nearby"), 3000)
             } catch (e: Exception) { if (asked == nearbyGen) toast(searchFailText(e), 4500) }
@@ -6134,7 +6156,33 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
-    private fun sortNearby(l: List<Nearby>): List<Nearby> = when {
+    // ---- the fuel brands you prefer (Settings › Fuel & charging, #880) ----
+    private fun fuelNames(): List<String> = if (isEv) emptyList() else FuelBrands.names(prefs.s(PreferenceKeys.FUEL_BRANDS, ""))
+    private fun fuelOnly() = prefs.s(PreferenceKeys.FUEL_BRANDS_MODE, "first") == "only"
+    private fun fuelWanted(): List<String> = FuelBrands.wanted(fuelNames(), detectedCountry)
+    /** "Shell, Esso" while the fuel list or the stops along the route show only those; blank otherwise. */
+    fun fuelBrandText(): String = fuelNames().joinToString(", ")
+    /** Every station found, while the list shows only your brands: what Show all brings back for this one search. */
+    var fuelAll by mutableStateOf<List<Nearby>>(emptyList())
+        private set
+    fun showAllFuel() { val l = fuelAll; if (l.isEmpty()) return; fuelAll = emptyList(); nearbySel = -1; nearby = sortNearby(l).take(15) }
+
+    /** [l] with only your brands, when that's what you chose. None of them about: all of them, and a word to say so, rather than no fuel at all. */
+    private fun myFuel(l: List<Nearby>): List<Nearby> {
+        val want = fuelWanted()
+        if (want.isEmpty() || !fuelOnly() || l.isEmpty()) return l
+        val mine = l.filter { FuelBrands.hit(want, it.place.name, it.place.sub, it.extra) }
+        if (mine.isEmpty()) toast(L.t("None of your fuel brands here, so all are shown"), 4000) else if (mine.size < l.size) fuelAll = l
+        return mine.ifEmpty { l }
+    }
+
+    private fun sortNearby(l: List<Nearby>): List<Nearby> {
+        val s = sortPlain(l)
+        val want = if (nearbyKind == "fuel") fuelWanted() else emptyList()
+        // (your brands first, each part in its own order)
+        return if (want.isEmpty()) s else s.partition { FuelBrands.hit(want, it.place.name, it.place.sub, it.extra) }.let { it.first + it.second }
+    }
+    private fun sortPlain(l: List<Nearby>): List<Nearby> = when {
         nearbySort == "cheap" && l.any { it.price != null } -> l.sortedWith(compareBy<Nearby> { it.price ?: 9999.0 }.thenBy { it.dist })
         // on a route: the least time added first (those without a detour time last), then the soonest
         nearbySort == "detour" && l.any { it.detourMin >= 0 } -> l.sortedWith(compareBy<Nearby> { if (it.detourMin >= 0) it.detourMin else Int.MAX_VALUE }.thenBy { it.dist })
@@ -10607,6 +10655,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                             val pr = RouteExtras.project(r, n.place.pos, if (only) 2000.0 else 1200.0) ?: continue
                             if (pr.first in a..b) out += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
                         }
+                    }
+                    // your fuel brands: one of them if there's one on the way; with "Only these" nothing else is suggested (#880)
+                    val want = fuelWanted()
+                    if (want.isNotEmpty()) {
+                        val mine = out.filter { FuelBrands.hit(want, it.place.name, it.place.sub, it.extra) }
+                        if (mine.isNotEmpty() || fuelOnly()) { out.clear(); out.addAll(mine) }
                     }
                     // price matters most, but a long detour costs time (each minute counts as a penny a litre)
                     if (out.any { it.price != null }) out.filter { it.detourMin in 0..8 }.minByOrNull { (it.price ?: 999.0) + it.detourMin }

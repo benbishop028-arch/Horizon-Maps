@@ -908,6 +908,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nPlusHeadUnit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nStreetNames.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOffTrack.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nFuelBrands.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneTemp.rows(code))
         for (code in m.keys) addOwn(m, code, I18nArrowMiddle.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNewAddress.rows(code))

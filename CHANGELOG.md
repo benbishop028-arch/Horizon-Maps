@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Change a favourite's address: search for the new one, use where you are, or move a pin on the map; its name stays the same. In Settings › Places & trips (thanks to Inaccurate21, #867)
 - Arrow in the middle on Android Auto: a new switch keeps your arrow in the middle of the car screen, unless a card would cover it. Settings › Android Auto › Card positions, off unless you turn it on (thanks to leedank93, #896)
 - Phone temperature on Android Auto: your phone's temperature can show beside its battery level, amber when it's warm and red when it's hot. Settings › Android Auto › Phone battery, off unless you turn it on (thanks to desko1973, #891)
+- Fuel brands you prefer: name the brands your fuel card covers, and choose whether they come first or are the only ones shown. It works for the Fuel button, fuel stops along your route and the suggested fuel stop, with "Show all" for that one search. The fuel icons on the map itself still show every brand. Settings › Fuel & charging › Fuel brands (thanks to mronion212, #880)
 
 ### Improved
 - Level crossings: warned from further out, with the distance counting down until you have crossed (thanks to johnlspencer02-design, #817)

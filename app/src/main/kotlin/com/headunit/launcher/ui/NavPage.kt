@@ -940,7 +940,9 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
     val c = LocalVw.current
     val adding = engine.stopMode || engine.route != null
     val along = engine.nearby.any { it.ahead }
-    val title = (if (adding) L.t("Add a stop: ") else "") + if (along) L.t("{0} ahead", nearbyTitle(engine.nearbyKind)) else nearbyTitle(engine.nearbyKind)
+    // (only your fuel brands are listed: "Fuel · Shell, Esso", with Show all, #880)
+    val brands = if (engine.nearbyKind == "fuel" && engine.fuelAll.isNotEmpty()) L.t("Fuel") + " · " + engine.fuelBrandText() else null
+    val title = (if (adding) L.t("Add a stop: ") else "") + if (brands != null) brands else if (along) L.t("{0} ahead", nearbyTitle(engine.nearbyKind)) else nearbyTitle(engine.nearbyKind)
     val hasPrices = engine.nearby.any { it.price != null }
     var tall by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -972,6 +974,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
         }) {
             if (engine.nearbyBusy) CircularProgressIndicator(Modifier.size(18.dp), color = c.accent, strokeWidth = 2.dp)
         }
+        if (brands != null) Row(Modifier.padding(top = 8.dp)) { Pill(L.t("Show all"), false, { engine.showAllFuel() }) }
         if (engine.nearbyKind == "charging") engine.chargerFilterText().takeIf { it.isNotEmpty() }?.let { ft ->
             Text(L.t("Filter: {0}", ft), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 6.dp))
