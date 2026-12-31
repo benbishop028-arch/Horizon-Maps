@@ -91,8 +91,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
         /**
          * Reads your own model (a glTF binary from anywhere): unlike the app's own files it may have its parts placed, turned and scaled
-         * by its node tree, more than 65,000 corners, no normals, and pictures on its faces (each part takes its picture's average colour:
-         * this map has no way to show the picture itself). Null when it can't be read (compressed files, other kinds of shape). Off the
+         * by its node tree, more than 65,000 corners, no normals, and pictures on its faces (each corner takes the picture's colour
+         * there, see [ModelPaint]: this map has no way to show the picture itself). Null when it can't be read (compressed files, other kinds of shape). Off the
          * drawing thread: a big file takes a moment.
          */
         fun loadOwn(bytes: ByteArray): BigMesh? {
@@ -117,23 +117,37 @@ internal class StreetModels(private val ctx: android.content.Context) {
                 for (i in 0 until c) for (k in 0 until n) out[i * n + k] = bb.getFloat(at + i * stride + k * 4)
                 return out
             }
-            // a picture's average colour (linear, as the files' colours are), worked out once each
-            val picCol = HashMap<Int, FloatArray?>()
-            fun pictureColour(ti: Int): FloatArray? = picCol.getOrPut(ti) {
+            // the pictures, made small, worked out once each
+            val pics = HashMap<Int, ModelPaint.Pic?>()
+            fun picture(ti: Int): ModelPaint.Pic? = pics.getOrPut(ti) {
                 try {
-                    val src = j.optJSONArray("textures")?.optJSONObject(ti)?.optInt("source", -1) ?: -1
+                    val src = j.optJSONArray("textures")?.optJSONObject(ti)?.let { t -> t.optInt("source", t.optJSONObject("extensions")?.optJSONObject("EXT_texture_webp")?.optInt("source", -1) ?: -1) } ?: -1
                     val img = j.optJSONArray("images")?.optJSONObject(src) ?: return@getOrPut null
                     val bv = views.getJSONObject(img.getInt("bufferView"))
                     val off = binAt + bv.optInt("byteOffset", 0); val len = bv.getInt("byteLength")
                     val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     android.graphics.BitmapFactory.decodeByteArray(bytes, off, len, o)
-                    var smp = 1; while (o.outWidth / smp > 64 || o.outHeight / smp > 64) smp *= 2
+                    var smp = 1; while (o.outWidth / smp > 512 || o.outHeight / smp > 512) smp *= 2
                     val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, off, len, android.graphics.BitmapFactory.Options().apply { inSampleSize = smp }) ?: return@getOrPut null
-                    var r = 0.0; var g = 0.0; var b = 0.0; var n = 0
-                    val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height); bmp.recycle()
-                    for (c in px) { if ((c ushr 24) < 32) continue; r += Math.pow(((c shr 16) and 255) / 255.0, 2.2); g += Math.pow(((c shr 8) and 255) / 255.0, 2.2); b += Math.pow((c and 255) / 255.0, 2.2); n++ }
-                    if (n == 0) null else floatArrayOf((r / n).toFloat(), (g / n).toFloat(), (b / n).toFloat())
+                    val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                    val w = bmp.width; val h = bmp.height; bmp.recycle()
+                    ModelPaint.Pic(w, h, px)
                 } catch (e: Throwable) { null }
+            }
+            // numbers that may be stored as whole ones standing for 0 to 1 (where on the picture each corner is, and corner colours): [n] a corner
+            fun fractions(ai: Int, n: Int): FloatArray? {
+                val a = accs.optJSONObject(ai) ?: return null
+                val ct = a.optInt("componentType", 5126)
+                if (ct == 5126) return floats(ai, n)
+                val size = when (ct) { 5121 -> 1; 5123 -> 2; else -> return null }
+                if (!a.has("bufferView")) return null
+                val bv = views.getJSONObject(a.getInt("bufferView"))
+                val at = binAt + bv.optInt("byteOffset", 0) + a.optInt("byteOffset", 0)
+                val stride = bv.optInt("byteStride", 0).let { if (it == 0) n * size else it }
+                return FloatArray(a.getInt("count") * n) { q ->
+                    val o = at + (q / n) * stride + (q % n) * size
+                    if (size == 1) (bb.get(o).toInt() and 0xFF) / 255f else (bb.getShort(o).toInt() and 0xFFFF) / 65535f
+                }
             }
             fun addMesh(mi: Int, m: DoubleArray): Boolean {
                 val prims = meshes.optJSONObject(mi)?.optJSONArray("primitives") ?: return true
@@ -145,11 +159,22 @@ internal class StreetModels(private val ctx: android.content.Context) {
                     val pos = floats(attrs.getInt("POSITION"), 3) ?: continue
                     val n = pos.size / 3
                     var col = floatArrayOf(1f, 1f, 1f, 1f); var emissive = false
+                    var pic: ModelPaint.Pic? = null; var uv: FloatArray? = null
                     if (p.has("material") && mats != null) {
                         val mt = mats.optJSONObject(p.getInt("material"))
                         val pbr = mt?.optJSONObject("pbrMetallicRoughness")
                         pbr?.optJSONArray("baseColorFactor")?.let { f -> col = FloatArray(4) { f.optDouble(it, 1.0).toFloat() } }
-                        pbr?.optJSONObject("baseColorTexture")?.optInt("index", -1)?.takeIf { it >= 0 }?.let { ti -> pictureColour(ti)?.let { pc -> for (k in 0 until 3) col[k] *= pc[k] } }
+                        pbr?.optJSONObject("baseColorTexture")?.let { bt ->
+                            pic = bt.optInt("index", -1).takeIf { it >= 0 }?.let { picture(it) }
+                            if (pic != null) {
+                                uv = attrs.optInt("TEXCOORD_" + bt.optInt("texCoord", 0), -1).takeIf { it >= 0 }?.let { fractions(it, 2) }?.takeIf { it.size >= n * 2 }
+                                // (a picture moved or shrunk onto the part)
+                                bt.optJSONObject("extensions")?.optJSONObject("KHR_texture_transform")?.let { x ->
+                                    val of = x.optJSONArray("offset"); val sc = x.optJSONArray("scale")
+                                    uv?.let { ModelPaint.move(it, of?.optDouble(0) ?: 0.0, of?.optDouble(1) ?: 0.0, sc?.optDouble(0) ?: 1.0, sc?.optDouble(1) ?: 1.0, x.optDouble("rotation", 0.0)) }
+                                }
+                            }
+                        }
                         mt?.optJSONArray("emissiveFactor")?.let { e -> emissive = e.optDouble(0) + e.optDouble(1) + e.optDouble(2) > 0.05 }
                         if (mt?.optString("alphaMode") != "BLEND") col[3] = 1f
                     }
@@ -160,6 +185,19 @@ internal class StreetModels(private val ctx: android.content.Context) {
                         val ct = a.getInt("componentType")
                         IntArray(c) { i -> when (ct) { 5121 -> bb.get(at + i).toInt() and 0xFF; 5123 -> bb.getShort(at + i * 2).toInt() and 0xFFFF; else -> bb.getInt(at + i * 4) } }
                     } else IntArray(n) { it }
+                    // each corner's own colour, where it has one: from the picture (or the picture's average, when it can't be told where on it
+                    // the corner is), and painted on the corner itself
+                    var paint: FloatArray? = null
+                    pic?.let { q -> val u = uv; if (u != null) paint = ModelPaint.corners(q, u, tri, n) else { val av = q.average(); for (k in 0 until 3) col[k] *= av[k] } }
+                    attrs.optInt("COLOR_0", -1).takeIf { it >= 0 }?.let { ci ->
+                        val each = if (accs.optJSONObject(ci)?.optString("type") == "VEC4") 4 else 3
+                        fractions(ci, each)?.takeIf { it.size >= n * each }?.let { c ->
+                            val out = paint ?: FloatArray(n * 3) { 1f }
+                            for (i in 0 until n) for (k in 0 until 3) out[i * 3 + k] *= c[i * each + k]
+                            paint = out
+                        }
+                    }
+                    val pt = paint
                     // normals: the file's, or worked out from the triangles when it has none
                     val nrm = (if (attrs.has("NORMAL")) floats(attrs.getInt("NORMAL"), 3) else null) ?: FloatArray(n * 3).also { out ->
                         var t = 0
@@ -184,7 +222,9 @@ internal class StreetModels(private val ctx: android.content.Context) {
                         val o = (vN + i) * 12
                         v[o] = (m[0] * x + m[4] * y + m[8] * z + m[12]).toFloat(); v[o + 1] = (m[1] * x + m[5] * y + m[9] * z + m[13]).toFloat(); v[o + 2] = (m[2] * x + m[6] * y + m[10] * z + m[14]).toFloat()
                         v[o + 3] = nx.toFloat(); v[o + 4] = ny.toFloat(); v[o + 5] = nz.toFloat()
-                        v[o + 6] = r; v[o + 7] = g; v[o + 8] = bl; v[o + 9] = col[3]
+                        if (pt == null) { v[o + 6] = r; v[o + 7] = g; v[o + 8] = bl }
+                        else for (k in 0 until 3) v[o + 6 + k] = Math.pow((col[k] * pt[i * 3 + k]).toDouble().coerceIn(0.0, 1.0), 1 / 2.2).toFloat()
+                        v[o + 9] = col[3]
                         v[o + 10] = if (emissive) 1f else 0f; v[o + 11] = 0f
                     }
                     vN += n
