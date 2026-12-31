@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Your height above sea level, by the speedometer (#867). */
+internal object I18nAltitude {
+    private val en = listOf("Altitude", "Your height above sea level, above your speed")
+    private val t = mapOf(
+        "nl" to listOf("Hoogte", "Je hoogte boven zeeniveau, boven je snelheid"),
+        "de" to listOf("Höhe", "Deine Höhe über dem Meeresspiegel, über deiner Geschwindigkeit"),
+        "fr" to listOf("Altitude", "Votre altitude au-dessus du niveau de la mer, au-dessus de votre vitesse"),
+        "es" to listOf("Altitud", "Tu altura sobre el nivel del mar, encima de tu velocidad"),
+        "esar" to listOf("Altitud", "Tu altura sobre el nivel del mar, arriba de tu velocidad"),
+        "esmx" to listOf("Altitud", "Tu altura sobre el nivel del mar, arriba de tu velocidad"),
+        "it" to listOf("Altitudine", "La tua altezza sul livello del mare, sopra la velocità"),
+        "pt" to listOf("Altitude", "A sua altura acima do nível do mar, por cima da velocidade"),
+        "ptbr" to listOf("Altitude", "Sua altura acima do nível do mar, acima da velocidade"),
+        "pl" to listOf("Wysokość", "Twoja wysokość nad poziomem morza, nad prędkością"),
+        "th" to listOf("ระดับความสูง", "ความสูงของคุณเหนือระดับน้ำทะเล แสดงเหนือความเร็ว"),
+        "ja" to listOf("標高", "海抜の高さを速度の上に表示します"),
+        "id" to listOf("Ketinggian", "Ketinggian Anda di atas permukaan laut, di atas kecepatan Anda"),
+        "bg" to listOf("Надморска височина", "Височината ви над морското равнище, над скоростта ви"),
+        "sl" to listOf("Nadmorska višina", "Vaša višina nad morsko gladino, nad vašo hitrostjo"),
+        "ro" to listOf("Altitudine", "Înălțimea ta deasupra nivelului mării, deasupra vitezei"),
+        "eu" to listOf("Altitudea", "Itsas mailaren gaineko zure altuera, zure abiaduraren gainean"),
+        "zh" to listOf("海拔", "您的海拔高度，顯示在車速上方"),
+        "zhhk" to listOf("海拔", "你的海拔高度，顯示在車速上方"),
+        "zhs" to listOf("海拔", "您的海拔高度，显示在车速上方"),
+        "el" to listOf("Υψόμετρο", "Το ύψος σας πάνω από τη θάλασσα, πάνω από την ταχύτητά σας"),
+        "cs" to listOf("Nadmořská výška", "Vaše výška nad hladinou moře, nad vaší rychlostí"),
+        "fi" to listOf("Korkeus", "Korkeutesi merenpinnasta, nopeutesi yläpuolella"),
+        "sk" to listOf("Nadmorská výška", "Vaša výška nad hladinou mora, nad vašou rýchlosťou"),
+        "da" to listOf("Højde", "Din højde over havet, over din hastighed"),
+        "hr" to listOf("Nadmorska visina", "Vaša visina iznad razine mora, iznad vaše brzine"),
+        "bs" to listOf("Nadmorska visina", "Vaša visina iznad nivoa mora, iznad vaše brzine"),
+        "sr" to listOf("Надморска висина", "Ваша висина изнад нивоа мора, изнад ваше брзине"),
+        "ms" to listOf("Altitud", "Ketinggian anda dari aras laut, di atas kelajuan anda"),
+        "hu" to listOf("Magasság", "A tengerszint feletti magasságod, a sebességed fölött"),
+        "tr" to listOf("Rakım", "Deniz seviyesinden yüksekliğiniz, hızınızın üzerinde"),
+        "ar" to listOf("الارتفاع", "ارتفاعك عن مستوى سطح البحر، فوق سرعتك"),
+        "he" to listOf("גובה", "הגובה שלך מעל פני הים, מעל המהירות"),
+        "ur" to listOf("بلندی", "سطح سمندر سے آپ کی بلندی، آپ کی رفتار کے اوپر"),
+        "sv" to listOf("Höjd", "Din höjd över havet, ovanför din hastighet"),
+        "kn" to listOf("ಎತ್ತರ", "ಸಮುದ್ರ ಮಟ್ಟದಿಂದ ನಿಮ್ಮ ಎತ್ತರ, ನಿಮ್ಮ ವೇಗದ ಮೇಲೆ"),
+        "mr" to listOf("उंची", "समुद्रसपाटीपासून तुमची उंची, तुमच्या वेगाच्या वर"),
+        "nb" to listOf("Høyde", "Høyden din over havet, over farten din"),
+        "ru" to listOf("Высота", "Ваша высота над уровнем моря, над скоростью"),
+        "uk" to listOf("Висота", "Ваша висота над рівнем моря, над швидкістю"),
+        "vi" to listOf("Độ cao", "Độ cao của bạn so với mực nước biển, phía trên tốc độ"),
+        "ml" to listOf("ഉയരം", "സമുദ്രനിരപ്പിൽ നിന്നുള്ള നിങ്ങളുടെ ഉയരം, വേഗതയ്ക്ക് മുകളിൽ"),
+        "ta" to listOf("உயரம்", "கடல் மட்டத்திலிருந்து உங்கள் உயரம், உங்கள் வேகத்திற்கு மேலே"),
+        "te" to listOf("ఎత్తు", "సముద్ర మట్టానికి మీ ఎత్తు, మీ వేగం పైన"),
+        "ko" to listOf("고도", "해수면 기준 고도를 속도 위에 표시합니다"),
+        "ca" to listOf("Altitud", "La teva altura sobre el nivell del mar, damunt de la velocitat"),
+        "mk" to listOf("Надморска височина", "Вашата висина над морското ниво, над вашата брзина"),
+        "sq" to listOf("Lartësia", "Lartësia jote mbi nivelin e detit, mbi shpejtësinë tënde"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

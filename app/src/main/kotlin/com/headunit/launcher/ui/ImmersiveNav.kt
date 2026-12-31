@@ -115,6 +115,7 @@ import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Satellite
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -1951,13 +1952,17 @@ private fun ImmCompass(engine: NavEngine) {
 internal fun ImmSpeed(engine: NavEngine) {
     // a clock with the speedometer (Settings › While driving › Clock on the map): on the side away from the screen edge it sits against, so
     // it never pushes the speedometer off the screen. Not on the car screen, which has its own clock (bijindas)
-    if (!shownCar(engine) && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)) {
+    // (your altitude the same way, furthest out: Settings › Speed & limits › Altitude, #867)
+    val clock = !shownCar(engine) && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)
+    val altitude = !shownCar(engine) && engine.prefs.b(PreferenceKeys.ALTITUDE_MAP, false)
+    if (clock || altitude) {
         val atTop = LocalSpeedAtTop.current
         val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !LocalVw.current.dock
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
-            if (!atTop) MapClock()
+            // (together, so the wider gap the limit sign needs is only above the speedometer)
+            if (!atTop) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) { if (altitude) MapAltitude(engine); if (clock) MapClock() }
             ImmSpeedOnly(engine)
-            if (atTop) MapClock()
+            if (atTop) { if (clock) MapClock(); if (altitude) MapAltitude(engine) }
         }
         return
     }
@@ -2008,6 +2013,49 @@ internal fun PhoneBattery(engine: NavEngine) {
             Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
             Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
         }
+    }
+}
+
+/**
+ * Your height above sea level in a small pill, from the GPS chip's own messages, listened to only while it's on the screen. A device that
+ * doesn't pass those on gets the height of the ground from the map's terrain instead. Nothing until a height is known.
+ */
+@Composable
+private fun MapAltitude(engine: NavEngine) {
+    val c = LocalVw.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val imperial = engine.imperial
+    var shown by remember(imperial) { mutableStateOf<Int?>(null) }
+    // (the height evened out, and when the last message came; not screen state: they change every second)
+    val now = remember(imperial) { doubleArrayOf(Double.NaN, 0.0) }
+    fun heard(m: Double, k: Double) {
+        now[0] = if (now[0].isNaN() || Math.abs(m - now[0]) > 60.0) m else now[0] + (m - now[0]) * k
+        val s = com.headunit.launcher.SeaLevel.shown(now[0], shown, imperial)
+        if (s != shown) shown = s
+    }
+    androidx.compose.runtime.DisposableEffect(imperial) {
+        val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+        val l = android.location.OnNmeaMessageListener { line, _ ->
+            com.headunit.launcher.SeaLevel.ofNmea(line)?.let { now[1] = android.os.SystemClock.elapsedRealtime().toDouble(); heard(it, 0.25) }
+        }
+        try { lm?.addNmeaListener(l, android.os.Handler(android.os.Looper.getMainLooper())) } catch (e: Exception) { }
+        onDispose { try { lm?.removeNmeaListener(l) } catch (e: Exception) { } }
+    }
+    LaunchedEffect(imperial) {
+        var at: com.headunit.launcher.LL? = null
+        while (true) {
+            delay(8_000L)
+            val p = engine.fix?.pos ?: continue
+            if (android.os.SystemClock.elapsedRealtime() - now[1] < 20_000.0 || at?.let { Geo.dist(it, p) < 40.0 } == true) continue
+            // (from the tiles kept for it, or fetched once for each area; asked for as two points, the fewest it takes)
+            val h = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.Elevation.heights(listOf(p, p), engine.online())?.firstOrNull() } ?: continue
+            at = p; heard(h, 0.7)
+        }
+    }
+    val n = shown ?: return
+    Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Terrain, L.t("Altitude"), tint = c.sub, modifier = Modifier.size(20.dp))
+        Text(com.headunit.launcher.SeaLevel.text(n, imperial, L.locale), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
     }
 }
 

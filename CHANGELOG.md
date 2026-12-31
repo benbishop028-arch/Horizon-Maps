@@ -16,6 +16,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Time to the next turn: when it's more than 5 minutes away, the turn card shows how long that is and the time you'll get there (thanks to RichRatsch, #820)
 - Bigger place icons on Android Auto: they have their own size in Settings, under the car screen sizes, up to a new Largest (thanks to Dotancom, #889)
 - GPX tracks: if you leave the track, the app can now show the way back to it instead of finding a new route, in Settings › GPX tracks (thanks to JoCarBin, #885)
+- Altitude: your height above sea level can now show above your speed, on phones and head units. Switch it on in Settings › Speed & limits (thanks to Inaccurate21, #867)
 
 ### Improved
 - Level crossings: warned from further out, with the distance counting down until you have crossed (thanks to johnlspencer02-design, #817)
