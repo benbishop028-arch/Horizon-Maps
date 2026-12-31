@@ -3326,6 +3326,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the arrow at the next turn, drawn on the route; no simplification, so small shapes keep their corners
         addS(st, GeoJsonSource.Builder("dl-turn").featureCollection(empty()).tolerance(0.1).build())
         addS(st, GeoJsonSource.Builder("dl-turn-head").featureCollection(empty()).build())
+        addS(st, GeoJsonSource.Builder("dl-roadno").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-lanes").featureCollection(empty()).build())
         // every lane arrow added now in one go (they're small), so nothing new is added to the map as you come up to a junction
         try {
@@ -3502,6 +3503,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAnchor(IconAnchor.BOTTOM)
             .iconSize(zoomed(1.7, *RouteWidth.ZOOMS.map { it to headSize(routeAt(it.toDouble()).toFloat()) * tk }.toTypedArray()))
             .minZoom(13.0))
+        // the number of the road turned into, by the arrow's head (its picture has the room it stands off by, like the signs' distance pill)
+        addL(st, SymbolLayer("dl-roadno-l", "dl-roadno").inSlot(TOP).iconImage("dl-roadno").iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconAnchor(IconAnchor.CENTER).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-roadno-l") { signSize("dl-stop", SIGN_SMALL) }).minZoom(13.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
         installScenery(st)
@@ -6321,7 +6326,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun fitTurn(pts: List<LL>) {
         val path = if (turnAsked.size < 2) emptyList() else MapRouteGeometry.alongLine(pts, turnAsked) ?: MapRouteGeometry.roundCorners(turnAsked).first
         turnCut = if (path.size >= 2 && turnArrowsShown) path else null
-        if (path == turnPath) return
+        if (path == turnPath) { if (turnRef != turnRefDrawn) pushTurnRef(); return }
         turnPath = path
         pushTurn()
     }
@@ -6329,6 +6334,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Puts the remembered turn arrow back (after the map style reloads, e.g. day to night, its layers start empty). */
     private fun pushTurn() {
         val path = turnPath
+        pushTurnRef()
         try {
             if (path.size < 2) { srcM("dl-turn")?.featureCollection(empty()); srcM("dl-turn-head")?.featureCollection(empty()); return }
             // the shaft runs right to the end, where the head's flat base sits on it
@@ -6338,9 +6344,39 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Exception) { }
     }
 
-    fun setTurnArrow(sharp: List<LL>) {
+    private var turnRef = ""
+    private var turnRefDrawn = ""
+    /** The number of the road turned into, standing by the arrow's head (#819); none when it has no number, or there's no arrow. */
+    private fun pushTurnRef() {
+        val path = turnPath; val ref = turnRef
+        turnRefDrawn = ref
+        try {
+            if (path.size < 2 || ref.isEmpty()) { srcM("dl-roadno")?.featureCollection(empty()); return }
+            val turn = (Geo.bearing(path[path.size - 2], path.last()) - Geo.bearing(path[0], path[1]) + 540.0) % 360.0 - 180.0
+            val b = roadNoBitmap(ref, TurnRef.side(turn)); val st = style
+            if (st != null) addImg(st, "dl-roadno", b) else { mirImgs["dl-roadno"] = b; mirror?.image("dl-roadno", b) }
+            srcM("dl-roadno")?.feature(Feature.fromGeometry(Point.fromLngLat(path.last().lon, path.last().lat)))
+        } catch (e: Throwable) { }
+    }
+
+    /** A white plate with a black edge, as on the turn card, drawn to stand under (0) or beside (1 right, -1 left) the middle of the picture. */
+    private fun roadNoBitmap(text: String, side: Int): Bitmap {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt(); textSize = 42f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+        val w = p.measureText(text) + 32f; val h = 60f
+        val dx = if (side == 0) 0f else side * (62f + w / 2); val dy = if (side == 0) 92f else 0f
+        val bmp = Bitmap.createBitmap(Math.ceil((w + 8f + 2 * Math.abs(dx)).toDouble()).toInt(), (h + 8f + 2 * dy).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp); val x = bmp.width / 2f + dx; val y = bmp.height / 2f + dy
+        val box = android.graphics.RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        c.drawRoundRect(box, 11f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        box.inset(1.5f, 1.5f)
+        c.drawRoundRect(box, 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt(); style = Paint.Style.STROKE; strokeWidth = 4f })
+        c.drawText(text, x, y - (p.ascent() + p.descent()) / 2, p)
+        return bmp
+    }
+
+    fun setTurnArrow(sharp: List<LL>, ref: String = "") {
         main0.post {
-            turnAsked = sharp
+            turnAsked = sharp; turnRef = ref
             // (this lays the arrow on the line too: see fitTurn)
             try { setLine(main) } catch (e: Exception) { }
         }

@@ -9480,7 +9480,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             laneThru = thruSec != null
             if (thruSec != null) updateLaneMarks(r, cur.copy(off = thruSec.end, maneuver = "STRAIGHT"), thruSec, laneDist)
             else updateLaneMarks(r, cur, laneSec, d)
-            updateTurnArrow(r, if (onApproach) k + 100_000 else k, cur, d, arriving)
+            updateTurnArrow(r, if (onApproach) k + 100_000 else k, cur, d, arriving, sk)
             // (after an unnamed slip road the step's "street" is the exit sign's text, not a road: the map's own name is used then)
             onRoad = ins.getOrNull(k - 1)?.let { st -> if (st.exitNo.isNotBlank() || st.maneuver.uppercase().contains("RAMP")) "" else st.street } ?: ""
             refreshRoad()
@@ -9902,13 +9902,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return start
     }
 
-    private fun updateTurnArrow(r: Route, k: Int, cur: Step, d: Double, arriving: Boolean) {
+    private fun updateTurnArrow(r: Route, k: Int, cur: Step, d: Double, arriving: Boolean, sk: String) {
         val m = cur.maneuver.uppercase()
         // (not where the lane is drawn green round this turn: that shows the way, and the white arrow covered most of it)
         val wanted = prefs.b(PreferenceKeys.TURNARROWS, true) && !previewing && !arriving && d < 700.0 && greenFor != cur.off &&
             !(m == "STRAIGHT" || m == "FOLLOW" || m.startsWith("DEPART"))
         // (redrawn when the lane offset changes, so the arrow always carries on from the route line in your lane)
-        val key = if (wanted) (System.identityHashCode(r) * 31 + k) * 31 + System.identityHashCode(laneLatAt) else -1
+        // (the road's number goes with it, desko1973 #819: found a little later for some roads, so it's part of what's checked)
+        val ref = if (wanted) TurnRef.of(cur.ref.ifBlank { mapRef(cur, sk, r, d) }, cur.street, detectedCountry == "GB") else ""
+        val key = if (wanted) ((System.identityHashCode(r) * 31 + k) * 31 + System.identityHashCode(laneLatAt)) * 31 + ref.hashCode() else -1
         if (key == turnArrowKey) return
         turnArrowKey = key
         if (!wanted) { map.setTurnArrow(emptyList()); return }
@@ -9930,7 +9932,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         while (o < end) { pts += at(o); o += 4.0 }
         pts += at(end)
-        map.setTurnArrow(pts)
+        map.setTurnArrow(pts, ref)
     }
 
     /** The hazard radar: everything in the next two miles (1 km or half a mile at town speeds), nearest first. Only republished when what you would see changes. */
