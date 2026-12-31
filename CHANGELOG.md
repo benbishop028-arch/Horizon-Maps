@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Estimated speed limits: on roads with no known limit, the estimate now goes by the usual limits of about 40 countries, South Africa included, instead of one set for most of the world (thanks to iam-malc, #857)
 - Roundabouts: the map stays close and flat until you have left the roundabout, instead of zooming out halfway round (thanks to shoman94, #832)
 - Back button: it now closes what is open over the map first (a place, a list, a track or a route you haven't started) before leaving the app (thanks to Inaccurate21, #867)
+- Turn card: the turn after next now says how far on it comes, such as "Then turn left in 100 m" (thanks to fahadfadi, #887)
 
 ### Fixed
 

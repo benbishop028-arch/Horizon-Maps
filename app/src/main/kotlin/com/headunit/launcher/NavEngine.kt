@@ -9427,7 +9427,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val jn = if (cur.exitNo.isBlank() && Geo.isExit(cur.maneuver) && inRb == null) junctionAt(r, cur.off, d) else null
             val newTurn = TurnInfo(
                 d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) nxt?.maneuver else null,
-                if (thenOn && nxt != null) L.t("Then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + (if (nxt.street.isNotBlank()) L.t(" onto {0}", nxt.street) else "")) else "",
+                if (thenOn && nxt != null) ThenTurn.words(nxt.maneuver, nxt.roundExit, nxt.street, gap, imperial) else "",
                 laneSec, Geo.stepTag(inRb ?: cur), if (thruSec != null) Geo.laneAdvice(thruSec, "STRAIGHT") else laneAdv, (inRb ?: cur).roundExit, cur.sign,
                 exitNo = cur.exitNo.ifBlank { jn?.ref.orEmpty() }, exitName = jn?.name.orEmpty(), rbIn = (inRb ?: cur).rbIn, rbOut = (inRb ?: cur).rbOut, rbExits = (inRb ?: cur).rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
                 sides = cur.sides,
