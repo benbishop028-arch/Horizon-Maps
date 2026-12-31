@@ -3089,14 +3089,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, sq, near, countryCode(), nearIsDownloaded(near)) { job?.isActive != false } }
         val l = if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
         // nothing of that name round here: the squares a bit further out are fetched too (a road 5 km away used to be missed)
-        if (q.trim().length < 5 || nearIsDownloaded(near) || NearSearch.hasNear(sq, near, l)) return l
+        if (q.trim().length < 4 || nearIsDownloaded(near) || NearSearch.hasNear(sq, near, l)) return l
         if (l.isNotEmpty()) show(l)
         val more = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, countryCode(), false, wide = true) { job?.isActive != false } }
         return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { more.await() } == true) offlineMatches(q, near) else l
     }
 
-    /** The lists on the device are enough: with only far-away roads of that name, the online search is asked too. (One word is mostly a town.) */
-    private fun nearEnough(q: String, near: LL?, local: List<Place>) = SearchQuery.words(q).size < 2 || NearSearch.hasNear(plainPostcode(q), near, local)
+    /**
+     * The lists on the device are enough: with only far-away places of that name, the online search is asked too. (One word as well, now: it
+     * was taken for a town, rightly far away, but "Action" with only branches 40 km off is a shop to look for nearer, #873.)
+     */
+    private fun nearEnough(q: String, near: LL?, local: List<Place>) = NearSearch.hasNear(plainPostcode(q), near, local)
 
     /** The postcode of "12 SO17 1BJ", or [q] as it is. */
     private fun plainPostcode(q: String): String = OfflinePostcodes.houseAndPostcode(q)?.let { OfflinePostcodes.display(it.second) } ?: q
@@ -3495,19 +3498,19 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     }
                 }
                 if (all.isEmpty()) {
-                    try { findPlaces(q).forEach { all += it to -1 } } catch (e: Exception) { }
+                    if (!hasKey) stopsWithoutKey(q, category, r, prog, ahead).forEach { all += it to -1 }
+                    if (all.isEmpty()) try { findPlaces(q).forEach { all += it to -1 } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
                 }
                 val out = ArrayList<Pair<Place, Int>>()
                 for ((p, t) in all) if (out.none { Geo.dist(it.first.pos, p.pos) < 80 }) out += p to t
                 if (chargers) withLiveSites(out.map { (p, _) -> chargerData[chargerKey(p)] ?: Nearby(p, 0.0, "") }, warm, false, { ahead.size > 1 && NearFiles.off(ahead, it) <= 2500.0 }) { it }
                     ?.drop(out.size)?.forEach { n -> chargerData[chargerKey(n.place)] = n; out += n.place to -1 }
-                val own = if (category) emptyList() else out.filter { chainHit(it.first, q) }
-                if (own.size >= 2) own else out
+                out
             }
             val from = fix?.pos ?: ahead.first()
             val fuelList = category && q == "petrol station"
             // (not on the main thread: there can be hundreds, each measured against the whole route)
-            val spots0 = withContext(Dispatchers.Default) { found.mapNotNull { (p, t) ->
+            val spotsAll = withContext(Dispatchers.Default) { found.mapNotNull { (p, t) ->
                 // where it is against the route: the nearest point of the route still ahead
                 var best = Double.MAX_VALUE; var at = -1
                 var j = i0
@@ -3519,6 +3522,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 ChainSpot(p, Geo.dist(from, p.pos), -1.0, -1.0, detour, ahead = (r.cum[at] - prog).coerceAtLeast(0.0), off = best,
                     chargerExtra = charger?.extra.orEmpty(), chargerId = charger?.chargeId.orEmpty())
             } }
+            // (only the branches of that name, once there are two. Counted among those by the route: two far away used to hide the one on it, #873)
+            val own = if (category) emptyList() else spotsAll.filter { chainHit(it.place, q) }
+            val spots0 = if (own.size >= 2) own else spotsAll
             // chargers: only the providers and speeds chosen in Settings, and none further off than the Charger detour (#343)
             val evKw = prefs.i(PreferenceKeys.EV_MIN_KW, 0); val evNames = chargerNames()
             val spots1 = if (chargers) spots0.filter { s -> chargerPlaceOk(s.place, evKw, evNames, s.chargerExtra) && (evDetourMin <= 0 || s.detour < 0 || s.detour <= evDetourMin * 60.0) } else spots0
@@ -3552,6 +3558,30 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             }
         }
+    }
+
+    /**
+     * The places for [openStopSearch] with no TomTom key: a kind of place from the downloaded or online OpenStreetMap lists along the whole
+     * route, a name from the lists on the device round points along it, and from the free online search round three of them.
+     */
+    private suspend fun stopsWithoutKey(q: String, category: Boolean, r: Route, prog: Double, ahead: List<LL>): List<Place> {
+        val out = java.util.concurrent.ConcurrentLinkedQueue<Place>()
+        val kind = if (category) StopFinder.kind(q) else null
+        // (whatever was found when the time is up is shown)
+        kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+            if (kind != null) {
+                val line = RouteExtras.line(r, prog, minOf(r.len, prog + 200_000.0), 1500.0, 60)
+                val got = scope.async(Dispatchers.IO) { try { osmAlong(kind, line, 1500) } catch (e: Exception) { emptyList() } }
+                got.await().forEach { out += it.place }
+            } else {
+                for (at in StopFinder.points(ahead, 6, 15_000.0)) offlineMatches(q, at).filterTo(out) { !it.web.startsWith("gpx:") }
+                if (online()) for (at in StopFinder.points(ahead, 3, 25_000.0)) {
+                    val got = scope.async(Dispatchers.IO) { try { OsmSearch.geocode("", q, at, typed = true) } catch (e: Exception) { emptyList() } }
+                    out += got.await()
+                }
+            }
+        }
+        return out.toList()
     }
 
     /**

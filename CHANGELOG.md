@@ -36,6 +36,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Rain on the map: phones with a Mali graphics chip, such as the Galaxy A54, now get simpler drops, which should stop the map flashing black (thanks to Giunpy79, #888)
 - Your own 3D model: it keeps its colours instead of turning grey. Fine details such as lettering still look soft (thanks to ZarulOfficial, #870)
 - TomTom search: when TomTom is only asked too quickly, the app waits a moment and tries again instead of saying your key wasn't accepted (thanks to hvdwolf, #831)
+- Search without a TomTom key: a shop near you is no longer missed when the first ones found are far away, and adding a stop looks along your whole route, not only around you (thanks to mronion212, #873)
 
 ## 1.0.1546 — 30 Dec 2026
 

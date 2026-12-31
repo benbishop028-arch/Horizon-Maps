@@ -311,7 +311,7 @@ private fun StopSearch(engine: NavEngine, along: Boolean, title: String, sub: St
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(q) {
-        if (q.trim().length < 3) { results = emptyList(); return@LaunchedEffect }
+        if (q.trim().length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(500)
         busy = true
         results = try { engine.findPlaces(q) } catch (e: Exception) { emptyList() }
@@ -339,7 +339,7 @@ private fun StopSearch(engine: NavEngine, along: Boolean, title: String, sub: St
             modifier = Modifier.fillMaxWidth(),
         )
         // see where they all are on the route, with the time each adds
-        if (along && q.trim().length >= 3) Row(
+        if (along && q.trim().length >= 2) Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(blue.copy(alpha = 0.12f)).border(2.dp, blue, RoundedCornerShape(20.dp))
                 .clickable { engine.openStopSearch(q.trim()) }.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

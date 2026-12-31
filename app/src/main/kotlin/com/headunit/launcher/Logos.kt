@@ -26,7 +26,7 @@ object Logos {
         "primark" to "primark.com", "next" to "next.co.uk", "costco" to "costco.co.uk", "the range" to "therange.co.uk", "dunelm" to "dunelm.com",
         "carrefour" to "carrefour.com", "auchan" to "auchan.fr", "leclerc" to "e.leclerc", "intermarche" to "intermarche.com", "rewe" to "rewe.de",
         "edeka" to "edeka.de", "kaufland" to "kaufland.de", "penny" to "penny.de", "netto" to "netto-online.de", "albert heijn" to "ah.nl",
-        "jumbo" to "jumbo.com", "mercadona" to "mercadona.es", "dia" to "dia.es", "esselunga" to "esselunga.it", "conad" to "conad.it",
+        "jumbo" to "jumbo.com", "dirk" to "dirk.nl", "dirk van den broek" to "dirk.nl", "mercadona" to "mercadona.es", "dia" to "dia.es", "esselunga" to "esselunga.it", "conad" to "conad.it",
         "pingo doce" to "pingodoce.pt", "continente" to "continente.pt", "biedronka" to "biedronka.pl", "zabka" to "zabka.pl",
         "walmart" to "walmart.com", "target" to "target.com",
         // fuel
@@ -53,7 +53,7 @@ object Logos {
     )
 
     // everyday words too: these only count when they're the whole name ("Next", not "Next Door Cafe")
-    private val exactOnly = setOf("next", "extra", "target", "jet", "mer", "dia", "leon", "total", "penny", "moto", "spar", "eni", "mer", "boots", "iceland", "gulf", "subway", "costa", "netto", "jumbo")
+    private val exactOnly = setOf("next", "extra", "target", "jet", "mer", "dia", "leon", "total", "penny", "moto", "spar", "eni", "mer", "boots", "iceland", "gulf", "subway", "costa", "netto", "jumbo", "dirk")
 
     /** "Sainsbury's Local" -> "sainsburys local": letters and numbers only, for matching names to each other. */
     fun norm(s: String): String =
