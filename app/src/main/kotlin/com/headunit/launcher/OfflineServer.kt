@@ -250,13 +250,18 @@ class PmTiles(file: File) {
     }
 
     /** The tile at z/x/y (uncompressed), or null when there's none. */
-    fun tile(z: Int, x: Int, y: Int): ByteArray? {
+    fun tile(z: Int, x: Int, y: Int): ByteArray? = where(z, x, y)?.let { decompress(read(dataOff + it.offset, it.length), tileComp) }
+
+    /** Whether there is a tile at z/x/y (without reading it). */
+    fun has(z: Int, x: Int, y: Int): Boolean = where(z, x, y) != null
+
+    private fun where(z: Int, x: Int, y: Int): Entry? {
         if (z < 0 || z > maxZoom || x < 0 || y < 0 || x >= (1 shl z) || y >= (1 shl z)) return null
         val id = tileId(z, x, y)
         var dOff = rootOff; var dLen = rootLen
         for (depth in 0 until 4) {
             val e = find(directory(dOff, dLen), id) ?: return null
-            if (e.runLength > 0) return decompress(read(dataOff + e.offset, e.length), tileComp)
+            if (e.runLength > 0) return e
             dOff = leafOff + e.offset; dLen = e.length.toLong()
         }
         return null

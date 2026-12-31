@@ -60,7 +60,7 @@ object OfflineRouter {
     private val fileFlags = java.util.concurrent.ConcurrentHashMap<String, Long>()   // path -> when it was seen (negative: missing)
 
     /** Forgets the remembered areas and files (after a download, switch or delete). */
-    fun invalidate() { idsCache = null; fileFlags.clear() }
+    fun invalidate() { idsCache = null; fileFlags.clear(); mapAt.clear() }
 
     /** The areas downloaded on this unit. */
     fun installedIds(ctx: Context): List<String> {
@@ -143,7 +143,37 @@ object OfflineRouter {
     private fun areasWith(ctx: Context, need: String?, pts: List<LL>): List<String> = installedIds(ctx).mapNotNull { id ->
         val b = if (need != null && !hasFile(packDir(ctx, id), need)) null else bounds(ctx, id)
         if (b != null && pts.all { contains(b, it) }) id to (b[2] - b[0]) * (b[3] - b[1]) else null
-    }.sortedBy { it.second }.map { it.first }
+    }.sortedBy { it.second }.map { it.first }.let { ids ->
+        // near a border the boxes overlap, and the smaller country's was taken even over the line, where it has nothing: those that
+        // really have a map there come first (#892)
+        if (ids.size < 2) ids else ids.sortedBy { id -> if (pts.all { hasMap(ctx, id, it) }) 0 else 1 }
+    }
+
+    /** Whether each area's map has anything round a place (a few kilometres' square), as looked up before: "area/time/x/y". */
+    private val mapAt = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** Whether the area [id]'s own map has anything at [p]; true when that can't be told (no map in it, or asked on the main thread, which mustn't wait for storage). */
+    private fun hasMap(ctx: Context, id: String, p: LL): Boolean {
+        val f = File(packDir(ctx, id), "map.pmtiles")
+        val (x, y) = tileOf(p, COVER_ZOOM)
+        val key = "$id/$x/$y"
+        mapAt[key]?.let { return it }
+        if (android.os.Looper.myLooper() != null && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return true
+        if (f.length() < 200_000) return true
+        return try {
+            val pm = PmTiles(f)
+            try { if (pm.maxZoom < COVER_ZOOM) true else pm.has(COVER_ZOOM, x, y) } finally { pm.close() }
+        } catch (e: Throwable) { true }.also { if (mapAt.size > 400) mapAt.clear(); mapAt[key] = it }
+    }
+    private const val COVER_ZOOM = 13
+
+    /** The map square (x, y) at zoom [z] that [p] is in. */
+    internal fun tileOf(p: LL, z: Int): Pair<Int, Int> {
+        val n = 1 shl z; val la = Math.toRadians(p.lat.coerceIn(-85.0, 85.0))
+        val x = ((p.lon + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
+        val y = ((1.0 - Math.log(Math.tan(la) + 1.0 / Math.cos(la)) / Math.PI) / 2.0 * n).toInt().coerceIn(0, n - 1)
+        return x to y
+    }
 
     /** Fetches one file of the pack. Returns false if the server does not have it. A file already here with the same size is kept, so an interrupted download can be repeated cheaply. */
     private fun fetch(d: File, base: String, name: String, progress: (String) -> Unit): Boolean {
