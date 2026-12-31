@@ -527,6 +527,26 @@ object Overpass {
         return best
     }
 
+    /** The number of the road called [name] at [p], from the same roads; "" when it isn't known there. */
+    fun refOf(name: String, p: LL): String = refIn(cacheWays, name, p)
+    internal fun refIn(ways: List<Way>, name: String, p: LL): String {
+        val mLon = 111320.0 * Math.cos(Math.toRadians(p.lat))
+        for (w in ways) {
+            val b = w.box
+            if (p.lat < b[0] - 0.0005 || p.lat > b[2] + 0.0005 || p.lon < b[1] - 0.001 || p.lon > b[3] + 0.001) continue
+            val ref = w.tags.optString("ref").substringBefore(';').trim()
+            if (ref.isEmpty() || ref.length > 8 || !w.tags.optString("name").trim().equals(name.trim(), true)) continue
+            for (n in 0 until w.g.size - 1) {
+                val ax = (w.g[n].lon - p.lon) * mLon; val ay = (w.g[n].lat - p.lat) * 111320.0
+                val dx = (w.g[n + 1].lon - p.lon) * mLon - ax; val dy = (w.g[n + 1].lat - p.lat) * 111320.0 - ay
+                val l2 = dx * dx + dy * dy
+                val t = if (l2 < 0.01) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
+                if (Math.hypot(ax + dx * t, ay + dy * t) < 40.0) return ref
+            }
+        }
+        return ""
+    }
+
     /** The next [metres] of the road at [p] (already on it), heading [heading], from the same roads; null when that isn't known. */
     internal fun roadAhead(p: LL, heading: Double, metres: Double): RoadAhead.Path? {
         val ways = cacheWays

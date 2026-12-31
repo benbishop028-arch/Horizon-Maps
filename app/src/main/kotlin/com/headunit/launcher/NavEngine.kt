@@ -9480,7 +9480,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 exitNo = cur.exitNo.ifBlank { jn?.ref.orEmpty() }, exitName = jn?.name.orEmpty(), rbIn = (inRb ?: cur).rbIn, rbOut = (inRb ?: cur).rbOut, rbExits = (inRb ?: cur).rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
                 sides = cur.sides,
                 thenStreet = if (thenOn) nxt?.street.orEmpty() else "",
-                ref = cur.ref, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
+                ref = cur.ref.ifBlank { mapRef(cur, sk, r, d) }, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
                 thenRbIn = if (thenOn) (nxt?.rbIn ?: -1.0) else -1.0, thenRbOut = if (thenOn) (nxt?.rbOut ?: -1.0) else -1.0,
                 landmark = if (d <= 500) when (lm) { 1 -> L.t("At the lights"); 2 -> L.t("At the second set of lights"); 3 -> L.t("At the stop sign"); else -> "" } else "",
                 laneDist = laneDist,
@@ -9971,6 +9971,24 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * the turn), 2 the second set of lights, 3 a stop sign, 0 nothing to name (or too many lights on the way to be clear, when the
      * distance is said as before). The lights are the ones found on the route from OpenStreetMap, or Mapbox's own marks on its routes.
      */
+    private var mapRefKey = ""
+    private var mapRefVal = ""
+    /**
+     * In Norway: the number of the road you turn into, from the map's roads, when the route gives only its name (local roads there have
+     * four-digit numbers the route leaves out, #819). Looked for every 20 m or so on the way in, until it's found.
+     */
+    private fun mapRef(cur: Step, sk: String, r: Route, d: Double): String {
+        if (d > 600.0 || cur.street.isBlank()) return ""
+        val turnKey = "$sk|${cur.off}|${cur.street}|"
+        if (mapRefVal.isNotEmpty() && mapRefKey.startsWith(turnKey)) return mapRefVal
+        val key = turnKey + (d / 20).toInt()
+        if (key == mapRefKey) return ""
+        mapRefKey = key
+        val at = pointAt(r, cur.off + 15.0).first
+        mapRefVal = if (Overpass.countryHere(at) == "NO") Overpass.refOf(cur.street, at) else ""
+        return mapRefVal
+    }
+
     private fun landmarkAt(r: Route, cur: Step, progress: Double): Int {
         if (!prefs.b(PreferenceKeys.LANDMARK_DIRS, true)) return 0
         val m = cur.maneuver.uppercase()
