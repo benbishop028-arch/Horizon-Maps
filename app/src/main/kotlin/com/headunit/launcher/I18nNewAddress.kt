@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** Changing a favourite's address (#867). */
+internal object I18nNewAddress {
+    private val en = listOf("Change address", "New address for {0}", "Now: {0}", "Move the pin on the map", "Move the map until the pin is on the right spot", "Save here", "Address changed", "Another favourite is already there")
+    private val t = mapOf(
+        "nl" to listOf("Adres wijzigen", "Nieuw adres voor {0}", "Nu: {0}", "Verplaats de speld op de kaart", "Verschuif de kaart tot de speld op de juiste plek staat", "Hier bewaren", "Adres gewijzigd", "Daar is al een andere favoriet"),
+        "de" to listOf("Adresse ändern", "Neue Adresse für {0}", "Jetzt: {0}", "Pin auf der Karte verschieben", "Verschiebe die Karte, bis der Pin an der richtigen Stelle ist", "Hier speichern", "Adresse geändert", "Dort ist schon ein anderer Favorit"),
+        "fr" to listOf("Changer l'adresse", "Nouvelle adresse pour {0}", "Actuelle : {0}", "Déplacer le repère sur la carte", "Déplacez la carte jusqu'à ce que le repère soit au bon endroit", "Enregistrer ici", "Adresse modifiée", "Un autre favori s'y trouve déjà"),
+        "es" to listOf("Cambiar dirección", "Nueva dirección de {0}", "Ahora: {0}", "Mover el marcador en el mapa", "Mueve el mapa hasta que el marcador esté en el lugar correcto", "Guardar aquí", "Dirección cambiada", "Ya hay otro favorito ahí"),
+        "esar" to listOf("Cambiar dirección", "Nueva dirección de {0}", "Ahora: {0}", "Mover el marcador en el mapa", "Mové el mapa hasta que el marcador esté en el lugar correcto", "Guardar acá", "Dirección cambiada", "Ya hay otro favorito ahí"),
+        "esmx" to listOf("Cambiar dirección", "Nueva dirección de {0}", "Ahora: {0}", "Mover el marcador en el mapa", "Mueve el mapa hasta que el marcador esté en el lugar correcto", "Guardar aquí", "Dirección cambiada", "Ya hay otro favorito ahí"),
+        "it" to listOf("Cambia indirizzo", "Nuovo indirizzo per {0}", "Ora: {0}", "Sposta il segnaposto sulla mappa", "Sposta la mappa finché il segnaposto è nel punto giusto", "Salva qui", "Indirizzo cambiato", "Lì c'è già un altro preferito"),
+        "pt" to listOf("Alterar morada", "Nova morada de {0}", "Agora: {0}", "Mover o marcador no mapa", "Mova o mapa até o marcador estar no sítio certo", "Guardar aqui", "Morada alterada", "Já existe outro favorito nesse local"),
+        "ptbr" to listOf("Mudar endereço", "Novo endereço de {0}", "Agora: {0}", "Mover o marcador no mapa", "Mova o mapa até o marcador ficar no lugar certo", "Salvar aqui", "Endereço alterado", "Já existe outro favorito nesse local"),
+        "pl" to listOf("Zmień adres", "Nowy adres dla: {0}", "Teraz: {0}", "Przesuń pinezkę na mapie", "Przesuwaj mapę, aż pinezka będzie we właściwym miejscu", "Zapisz tutaj", "Adres zmieniony", "Jest tam już inne ulubione miejsce"),
+        "th" to listOf("เปลี่ยนที่อยู่", "ที่อยู่ใหม่ของ {0}", "ตอนนี้: {0}", "เลื่อนหมุดบนแผนที่", "เลื่อนแผนที่จนหมุดอยู่ในจุดที่ถูกต้อง", "บันทึกที่นี่", "เปลี่ยนที่อยู่แล้ว", "มีรายการโปรดอื่นอยู่ตรงนั้นแล้ว"),
+        "ja" to listOf("住所を変更", "{0} の新しい住所", "現在: {0}", "地図上でピンを動かす", "ピンが正しい場所に来るまで地図を動かしてください", "ここに保存", "住所を変更しました", "その場所には別のお気に入りがあります"),
+        "id" to listOf("Ubah alamat", "Alamat baru untuk {0}", "Sekarang: {0}", "Pindahkan pin di peta", "Geser peta sampai pin berada di tempat yang tepat", "Simpan di sini", "Alamat diubah", "Sudah ada favorit lain di sana"),
+        "bg" to listOf("Промяна на адреса", "Нов адрес за {0}", "Сега: {0}", "Преместете карфицата на картата", "Местете картата, докато карфицата е на правилното място", "Запази тук", "Адресът е променен", "Там вече има друго любимо място"),
+        "sl" to listOf("Spremeni naslov", "Nov naslov za {0}", "Zdaj: {0}", "Premakni žebljiček na zemljevidu", "Premikajte zemljevid, dokler žebljiček ni na pravem mestu", "Shrani tukaj", "Naslov spremenjen", "Tam je že drug priljubljeni kraj"),
+        "ro" to listOf("Schimbă adresa", "Adresă nouă pentru {0}", "Acum: {0}", "Mută acul pe hartă", "Mută harta până când acul este în locul potrivit", "Salvează aici", "Adresă schimbată", "Există deja alt favorit acolo"),
+        "eu" to listOf("Aldatu helbidea", "Helbide berria: {0}", "Orain: {0}", "Mugitu orratza mapan", "Mugitu mapa orratza leku egokian egon arte", "Gorde hemen", "Helbidea aldatuta", "Beste gogoko bat dago jada hor"),
+        "zh" to listOf("變更地址", "{0} 的新地址", "目前：{0}", "在地圖上移動圖釘", "移動地圖，直到圖釘位於正確位置", "儲存在這裡", "地址已變更", "那裡已有另一個我的最愛"),
+        "zhhk" to listOf("更改地址", "{0} 的新地址", "目前：{0}", "在地圖上移動圖釘", "移動地圖，直到圖釘位於正確位置", "儲存在這裡", "地址已更改", "那裡已有另一個最愛地點"),
+        "zhs" to listOf("更改地址", "{0} 的新地址", "当前：{0}", "在地图上移动图钉", "移动地图，直到图钉位于正确位置", "保存在这里", "地址已更改", "那里已有另一个收藏"),
+        "el" to listOf("Αλλαγή διεύθυνσης", "Νέα διεύθυνση για {0}", "Τώρα: {0}", "Μετακίνηση της πινέζας στον χάρτη", "Μετακινήστε τον χάρτη μέχρι η πινέζα να είναι στο σωστό σημείο", "Αποθήκευση εδώ", "Η διεύθυνση άλλαξε", "Υπάρχει ήδη άλλο αγαπημένο εκεί"),
+        "cs" to listOf("Změnit adresu", "Nová adresa pro {0}", "Nyní: {0}", "Posunout špendlík na mapě", "Posouvejte mapu, dokud nebude špendlík na správném místě", "Uložit zde", "Adresa změněna", "Je tam už jiné oblíbené místo"),
+        "fi" to listOf("Vaihda osoite", "Uusi osoite: {0}", "Nyt: {0}", "Siirrä nastaa kartalla", "Siirrä karttaa, kunnes nasta on oikeassa kohdassa", "Tallenna tähän", "Osoite vaihdettu", "Siellä on jo toinen suosikki"),
+        "sk" to listOf("Zmeniť adresu", "Nová adresa pre {0}", "Teraz: {0}", "Posunúť špendlík na mape", "Posúvajte mapu, kým nebude špendlík na správnom mieste", "Uložiť tu", "Adresa zmenená", "Je tam už iné obľúbené miesto"),
+        "da" to listOf("Skift adresse", "Ny adresse til {0}", "Nu: {0}", "Flyt nålen på kortet", "Flyt kortet, til nålen er på det rigtige sted", "Gem her", "Adressen er ændret", "Der er allerede en anden favorit"),
+        "hr" to listOf("Promijeni adresu", "Nova adresa za {0}", "Sada: {0}", "Pomakni pribadaču na karti", "Pomičite kartu dok pribadača ne bude na pravom mjestu", "Spremi ovdje", "Adresa promijenjena", "Ondje je već drugi favorit"),
+        "bs" to listOf("Promijeni adresu", "Nova adresa za {0}", "Sada: {0}", "Pomjeri čiodu na karti", "Pomjerajte kartu dok čioda ne bude na pravom mjestu", "Sačuvaj ovdje", "Adresa promijenjena", "Tamo je već drugi favorit"),
+        "sr" to listOf("Промени адресу", "Нова адреса за {0}", "Сада: {0}", "Помери чиоду на мапи", "Померајте мапу док чиода не буде на правом месту", "Сачувај овде", "Адреса промењена", "Тамо је већ други фаворит"),
+        "ms" to listOf("Tukar alamat", "Alamat baharu untuk {0}", "Sekarang: {0}", "Alihkan pin pada peta", "Gerakkan peta sehingga pin berada di tempat yang betul", "Simpan di sini", "Alamat ditukar", "Sudah ada kegemaran lain di situ"),
+        "hu" to listOf("Cím módosítása", "{0} új címe", "Most: {0}", "Gombostű mozgatása a térképen", "Mozgasd a térképet, amíg a gombostű a megfelelő helyre nem kerül", "Mentés itt", "Cím módosítva", "Ott már van egy másik kedvenc"),
+        "tr" to listOf("Adresi değiştir", "{0} için yeni adres", "Şu an: {0}", "Haritada iğneyi taşı", "İğne doğru yere gelene kadar haritayı kaydırın", "Buraya kaydet", "Adres değiştirildi", "Orada zaten başka bir favori var"),
+        "ar" to listOf("تغيير العنوان", "عنوان جديد لـ {0}", "الحالي: {0}", "حرّك الدبوس على الخريطة", "حرّك الخريطة حتى يصبح الدبوس في المكان الصحيح", "احفظ هنا", "تم تغيير العنوان", "توجد مفضلة أخرى هناك بالفعل"),
+        "he" to listOf("שינוי כתובת", "כתובת חדשה עבור {0}", "כעת: {0}", "הזזת הסיכה במפה", "יש להזיז את המפה עד שהסיכה במקום הנכון", "שמירה כאן", "הכתובת שונתה", "כבר יש שם מועדף אחר"),
+        "ur" to listOf("پتہ تبدیل کریں", "{0} کا نیا پتہ", "ابھی: {0}", "نقشے پر پن ہٹائیں", "نقشہ ہلائیں یہاں تک کہ پن درست جگہ پر آ جائے", "یہاں محفوظ کریں", "پتہ تبدیل ہو گیا", "وہاں پہلے سے ایک اور پسندیدہ جگہ ہے"),
+        "sv" to listOf("Ändra adress", "Ny adress för {0}", "Nu: {0}", "Flytta nålen på kartan", "Flytta kartan tills nålen är på rätt plats", "Spara här", "Adressen ändrad", "Där finns redan en annan favorit"),
+        "kn" to listOf("ವಿಳಾಸ ಬದಲಿಸಿ", "{0} ಗೆ ಹೊಸ ವಿಳಾಸ", "ಈಗ: {0}", "ನಕ್ಷೆಯಲ್ಲಿ ಪಿನ್ ಸರಿಸಿ", "ಪಿನ್ ಸರಿಯಾದ ಸ್ಥಳದಲ್ಲಿ ಬರುವವರೆಗೆ ನಕ್ಷೆಯನ್ನು ಸರಿಸಿ", "ಇಲ್ಲಿ ಉಳಿಸಿ", "ವಿಳಾಸ ಬದಲಾಗಿದೆ", "ಅಲ್ಲಿ ಈಗಾಗಲೇ ಮತ್ತೊಂದು ಮೆಚ್ಚಿನ ಸ್ಥಳವಿದೆ"),
+        "mr" to listOf("पत्ता बदला", "{0} साठी नवीन पत्ता", "आता: {0}", "नकाशावर पिन हलवा", "पिन योग्य ठिकाणी येईपर्यंत नकाशा हलवा", "येथे जतन करा", "पत्ता बदलला", "तिथे आधीच दुसरे आवडते ठिकाण आहे"),
+        "nb" to listOf("Endre adresse", "Ny adresse for {0}", "Nå: {0}", "Flytt nålen på kartet", "Flytt kartet til nålen er på riktig sted", "Lagre her", "Adressen er endret", "Det er allerede en annen favoritt der"),
+        "ru" to listOf("Изменить адрес", "Новый адрес: {0}", "Сейчас: {0}", "Передвинуть метку на карте", "Двигайте карту, пока метка не окажется в нужном месте", "Сохранить здесь", "Адрес изменён", "Там уже есть другое избранное место"),
+        "uk" to listOf("Змінити адресу", "Нова адреса: {0}", "Зараз: {0}", "Пересунути мітку на карті", "Рухайте карту, доки мітка не опиниться в потрібному місці", "Зберегти тут", "Адресу змінено", "Там уже є інше обране місце"),
+        "vi" to listOf("Đổi địa chỉ", "Địa chỉ mới cho {0}", "Hiện tại: {0}", "Di chuyển ghim trên bản đồ", "Di chuyển bản đồ cho đến khi ghim ở đúng vị trí", "Lưu tại đây", "Đã đổi địa chỉ", "Đã có một mục yêu thích khác ở đó"),
+        "ml" to listOf("വിലാസം മാറ്റുക", "{0} എന്നതിന്റെ പുതിയ വിലാസം", "ഇപ്പോൾ: {0}", "മാപ്പിൽ പിൻ നീക്കുക", "പിൻ ശരിയായ സ്ഥലത്ത് എത്തുന്നതുവരെ മാപ്പ് നീക്കുക", "ഇവിടെ സംരക്ഷിക്കുക", "വിലാസം മാറ്റി", "അവിടെ ഇതിനകം മറ്റൊരു പ്രിയപ്പെട്ട സ്ഥലമുണ്ട്"),
+        "ta" to listOf("முகவரியை மாற்று", "{0} க்கான புதிய முகவரி", "இப்போது: {0}", "வரைபடத்தில் ஊசியை நகர்த்து", "ஊசி சரியான இடத்தில் வரும் வரை வரைபடத்தை நகர்த்தவும்", "இங்கே சேமி", "முகவரி மாற்றப்பட்டது", "அங்கு ஏற்கனவே வேறொரு பிடித்த இடம் உள்ளது"),
+        "te" to listOf("చిరునామా మార్చండి", "{0} కోసం కొత్త చిరునామా", "ఇప్పుడు: {0}", "మ్యాప్‌లో పిన్‌ను కదపండి", "పిన్ సరైన చోటికి వచ్చే వరకు మ్యాప్‌ను కదపండి", "ఇక్కడ సేవ్ చేయండి", "చిరునామా మార్చబడింది", "అక్కడ ఇప్పటికే మరో ఇష్టమైన స్థలం ఉంది"),
+        "ko" to listOf("주소 변경", "{0}의 새 주소", "현재: {0}", "지도에서 핀 옮기기", "핀이 올바른 위치에 올 때까지 지도를 움직이세요", "여기에 저장", "주소가 변경되었습니다", "그곳에 이미 다른 즐겨찾기가 있습니다"),
+        "ca" to listOf("Canvia l'adreça", "Adreça nova per a {0}", "Ara: {0}", "Mou el marcador al mapa", "Mou el mapa fins que el marcador sigui al lloc correcte", "Desa aquí", "Adreça canviada", "Ja hi ha un altre preferit allà"),
+        "mk" to listOf("Промени адреса", "Нова адреса за {0}", "Сега: {0}", "Помести ја иглата на картата", "Поместувајте ја картата додека иглата не биде на вистинското место", "Зачувај тука", "Адресата е променета", "Таму веќе има друго омилено место"),
+        "sq" to listOf("Ndrysho adresën", "Adresa e re për {0}", "Tani: {0}", "Lëviz shenjën në hartë", "Lëviz hartën derisa shenja të jetë në vendin e duhur", "Ruaj këtu", "Adresa u ndryshua", "Aty ka tashmë një të preferuar tjetër"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

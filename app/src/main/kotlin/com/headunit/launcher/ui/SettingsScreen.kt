@@ -1270,6 +1270,8 @@ private fun PlacesSection(engine: NavEngine) {
     }
     var renamingFav by remember { mutableStateOf<Place?>(null) }
     var slotFor by remember { mutableStateOf<Place?>(null) }
+    var movingFav by remember { mutableStateOf<Place?>(null) }
+    movingFav?.let { f -> ChangeAddressDialog(engine, f) { movingFav = null } }
     SGroup(L.t("Favourites")) {
 
         if (favs.size > 1) SItem(L.t("Sort favourites")) {
@@ -1293,6 +1295,7 @@ private fun PlacesSection(engine: NavEngine) {
                 }
                 else -> SItemStacked(f.name, f.sub) {
                     SButton(L.t("Rename")) { renamingFav = f }
+                    SButton(L.t("Change address")) { movingFav = f }
                     SButton(L.t("Make Home / Work")) { slotFor = f }
                     SButton(L.t("Move to Your places")) { pl.moveFavouriteToPlaces(f); engine.toast(L.t("{0} moved to Your places", f.name), 2500) }
                     SButton(L.t("Remove"), danger = true) { pl.toggleFavourite(f) }

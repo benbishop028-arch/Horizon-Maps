@@ -4929,6 +4929,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     var homeSheetOpen by mutableStateOf(false)
 
     fun recenter(byUser: Boolean = false) {
+        if (pinPick != null) return
         homeTucked = false
         // re-centring yourself while stopped means you want your usual view: the flat "traffic round you" view (after 30 s stopped)
         // came straight back as the zoom was reset, so re-centre always gave a top-down map (bluelions25, #312). It comes back
@@ -4954,7 +4955,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** While navigating, snaps the map back to the car after you stop moving it for [ms]. */
     private fun scheduleRecentre(ms: Long) {
-        if (route == null || previewing) return
+        if (route == null || previewing || pinPick != null) return
         val t = ++recentreToken
         scope.launch { delay(ms); if (t == recentreToken && !following && route != null && !previewing && chain == null && hereState == null) recenter() }
     }
@@ -5961,6 +5962,42 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val name = if (road.isNotBlank()) L.t("{0} via {1}", d.name, road) else d.name
         writeRoutes(listOf(SavedRoute(name, d, stops, road)) + cur.take(19))
         toast(L.t("Route saved: {0}", name), 2500)
+    }
+
+    // ---- a favourite's new address (Inaccurate21, #867) ----
+    /** The favourite whose new spot is being picked on the map: the settings step aside and the map stays where it's moved. */
+    var pinPick by mutableStateOf<Place?>(null)
+        private set
+    private var pinFollowed = false
+
+    fun startPin(f: Place) {
+        pinFollowed = following
+        pinPick = f; following = false
+        // (once the map is drawing again, with nothing kept clear at its edges, so its middle is the middle of the screen)
+        scope.launch { delay(120); if (pinPick === f) map.cameraTo(f.pos, 0.0, 0.0, 17.0, 350, 0.0) }
+    }
+
+    /** Back to the settings; with [at] the favourite moves there, [address] being what was found for it ("" for none). */
+    fun endPin(at: LL? = null, address: String = "") {
+        val f = pinPick ?: return
+        pinPick = null
+        if (at != null) moveFavourite(f, Place("", address, at))
+        // (anything on the map tapped meanwhile doesn't open afterwards)
+        reportCard = null; signCard = null; myCard = null
+        if (previewing) refitPreview() else if (pinFollowed || route != null) recenter()
+    }
+
+    fun moveFavourite(f: Place, to: Place): Boolean {
+        if (!keepable(to)) return false
+        val ok = places.moveFavourite(f, to)
+        toast(L.t(if (ok) "Address changed" else "Another favourite is already there"), 3000)
+        return ok
+    }
+
+    /** The address at [p], as its street and town: from TomTom with your key, else just the road's name from OpenStreetMap. Null when not known. */
+    suspend fun addressAt(p: LL): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val tt = if (hasKey && refusedKey != apiKey && online()) try { TomTomRest.addressAt(apiKey, p) } catch (e: Exception) { null } else null
+        tt ?: try { Overpass.speedLimit(p)?.road?.takeIf { it.isNotBlank() }?.let { it to "" } } catch (e: Exception) { null }
     }
 
     // ---- the last route you set off on, offered under the search bar for 2 days (Inaccurate21, #867) ----
@@ -8156,6 +8193,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * comes from the downloaded map when there is one, or one route request otherwise.
      */
     fun showHere(place: Place, kind: String = "") {
+        if (pinPick != null) return
         val p = place.pos
         val dist = fix?.pos?.let { Geo.dist(it, p) } ?: -1.0
         here = HereCard(place, true, distM = dist)

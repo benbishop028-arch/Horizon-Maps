@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -413,10 +414,12 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // (Android Auto has the MapLibre map: only one can run at a time, and two would cost the phone battery and heat, so the
                 // phone says so in the map's place; the cards and buttons stay)
                 val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
-                val covered = settings && !PipUi.on
+                val covered = settings && !PipUi.on && engine.pinPick == null
                 val mapOpen = setupDone && (!carOn || phoneMap) && MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !carHasMap &&
                     !(settings && MapLibreTest.open) && MapLibreTest.previews == 0
                 androidx.compose.runtime.SideEffect { engine.mapCovered = covered && mapOpen }
+                // (picking a spot ends with the settings it was started from, or with the map)
+                LaunchedEffect(settings, mapOpen) { if (!settings || !mapOpen) engine.endPin() }
                 if (mapOpen) {
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
                     androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.mainMaps++; onDispose { MapLibreTest.mainMaps-- } }
@@ -443,11 +446,13 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     val inA = remember { androidx.compose.animation.core.Animatable(0f) }
                     LaunchedEffect(Unit) { inA.animateTo(1f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
                     // (touches on an empty part of the page stop here rather than reach the map underneath)
-                    Box(Modifier.fillMaxSize().pointerInput(Unit) { }.graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
+                    // (picking a favourite's new spot on the map: moved off the screen rather than closed, so they come back as they were, #867)
+                    Box(Modifier.fillMaxSize().offset(x = if (engine.pinPick != null) 10_000.dp else 0.dp).pointerInput(Unit) { }.graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
                         // (full screen: the settings' background runs on up behind the camera notch, their contents stay clear of it, GitHub #519)
                         Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).background(navVw(c).bg))
                         SettingsScreen(prefs, engine, onClose = { settings = false })
                     }
+                    if (engine.pinPick != null) PinPicker(engine, Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)))
                 } else {
                     // (in full screen the map reaches right up round the camera, while the cards and buttons stay clear of it, GitHub)
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)

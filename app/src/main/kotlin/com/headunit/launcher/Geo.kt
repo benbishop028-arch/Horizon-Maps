@@ -986,6 +986,16 @@ object TomTomRest {
         return out
     }
 
+    /** The address at [p] in the country's own order: the house and street, then the town. Null when there's none within 200 m. */
+    fun addressAt(key: String, p: LL): Pair<String, String>? {
+        val body = get("https://api.tomtom.com/search/2/reverseGeocode/${p.lat},${p.lon}.json?key=${URLEncoder.encode(key, "UTF-8")}&radius=200", 6000, 8000)
+        val a = JSONObject(body).optJSONArray("addresses")?.optJSONObject(0)?.optJSONObject("address") ?: return null
+        return splitAddress(a.optString("freeformAddress"))
+    }
+
+    /** "22 Station Road, Romsey" as its first part and the rest; null when blank. */
+    internal fun splitAddress(s: String): Pair<String, String>? = s.trim().takeIf { it.isNotEmpty() }?.let { it.substringBefore(',').trim() to it.substringAfter(',', "").trim() }
+
     /** Posted speed limit at [p] (m/s) from TomTom's own road data, or null when it has none there. [heading] picks the right carriageway. */
     /** A limit from TomTom's reverse geocoder, with the road it belongs to (to check it's the road you're on). */
     class RoadLimit(val ms: Double, val street: String, val refs: List<String>)

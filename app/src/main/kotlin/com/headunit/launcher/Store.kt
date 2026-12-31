@@ -194,6 +194,20 @@ class PlaceStore(private val prefs: Prefs) {
             else it.copy(name = n, sub = HereSearch.kept(it)?.let { a -> a + ", " + L.t("Approximate") } ?: it.sub) })
     }
 
+    /**
+     * Puts the favourite [p] at another address (#867): its name and its place in the list stay. False when nothing was changed: [place]
+     * can't be kept (see [HereSearch.keep]), or another favourite is there already.
+     */
+    fun moveFavourite(p: Place, place: Place): Boolean {
+        val to = HereSearch.keep(place) ?: return false
+        val favs = favourites()
+        if (favs.any { !same(it, p) && same(it, to) }) return false
+        val line = HereSearch.kept(to)?.let { it + ", " + L.t("Approximate") } ?: listOf(to.name, to.sub.replace(L.t(" · offline"), "")).filter { it.isNotBlank() }.joinToString(", ")
+        // (a contact stays marked as one, so their name is never looked up online)
+        writeList("places_fav", favs.map { if (same(it, p)) Place(it.name, line, to.pos, if (ContactPlaces.isContact(it)) it.web else "") else it })
+        return true
+    }
+
     fun recents(): List<Place> = readList("places_recent")
 
     private fun keptAs(p: Place, k: Place) = p.pos == k.pos && HereSearch.kept(p).let { it != null && it.substringBefore(',').equals(HereSearch.kept(k)?.substringBefore(','), true) }
