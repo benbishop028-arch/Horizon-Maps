@@ -6798,6 +6798,32 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** How far into the junction close-up the camera is (0 none, 1 fully in). */
     private var closeF = 0.0
 
+    /** The roundabout you're coming up to or on: its route, where along it the roundabout starts and where you're off it again (metres). */
+    private var ringRoute: Route? = null
+    private var ringFrom = -1.0
+    private var ringTo = -1.0
+
+    /**
+     * On a roundabout, until you've left it. The card goes on to the next turn as soon as you're on it, and the view zoomed out and tilted
+     * up again halfway round, just when you're looking for the exit (#832).
+     */
+    private fun onRing(navigating: Boolean): Boolean {
+        val r = route
+        if (!navigating || r == null) { ringRoute = null; return false }
+        val t = turn
+        if (t != null && t.dist < 60.0 && t.maneuver.startsWith("ROUNDABOUT", true)) {
+            val at = curProg + t.dist
+            // (worked out once a roundabout)
+            if (ringRoute !== r || abs(at - ringFrom) > 25.0) {
+                val st = r.steps.firstOrNull { abs(it.off - at) < 25.0 && it.maneuver.startsWith("ROUNDABOUT", true) }
+                val from = st?.off ?: at
+                val len = if (st != null && st.rbOut >= 0.0) try { Geo.roundLength(from, r.len, st.rbOut) { pointAt(r, it).second } } catch (e: Exception) { 0.0 } else 0.0
+                ringRoute = r; ringFrom = from; ringTo = from + max(50.0, len)
+            }
+        }
+        return ringRoute === r && curProg in ringFrom..ringTo
+    }
+
     private fun autoZoom(sp: Double, navigating: Boolean): Double {
         if (sp > 1.5) hasDetectedMovement = true
         val now = android.os.SystemClock.uptimeMillis()
@@ -6839,6 +6865,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     z += (if (laneFast) 0.95 else 0.65) * laneNear
                 }
             }
+            // (kept as close as coming up to it, whatever the next turn's distance)
+            if (onRing(true)) { z = max(z, navZoom(sp) + if (junctionZoomLevel() < 0) 0.12 else 0.38); if (smoothZ > 0.0) z = max(z, smoothZ + 0.45) }
             val e = eta
             if (e != null && e.dist < 300) z = max(z, 16.4)
         }
@@ -6923,7 +6951,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val f = ((t.dist - 25.0) / (reach - 25.0)).coerceIn(0.0, 1.0)     // 0 at the turn, 1 when it is still a way off
                 tilt *= f
                 pad = pad * f + flatPad * (1.0 - f)
-            }
+            } else if (sp < 22.0 && onRing(true)) { tilt = 0.0; pad = flatPad }
         }
         // junction close-up: at slip roads, motorway exits, forks and lane splits the view moves closer and a little flatter for the last
         // 200 m or so. Never at ordinary turns and roundabouts (those flatten to 2D above), and it never tilts the view lower than
