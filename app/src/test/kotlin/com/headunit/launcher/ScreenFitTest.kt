@@ -372,4 +372,12 @@ class ScreenFitTest {
         assertFalse(ScreenFit.reportUnderSpeed(true, true, true, false, true, false))
         assertFalse(ScreenFit.reportUnderSpeed(true, true, true, false, false, true))
     }
+
+    /** The tall narrow part of a split car screen, where the cards stack: the arrow goes in the middle (#875). */
+    @Test fun anUprightPartOfASplitScreenIsTold() {
+        assertTrue(ScreenFit.uprightPart(1920, 1080, 0, 1150)); assertTrue(ScreenFit.uprightPart(1920, 1080, 1150, 0))
+        assertFalse(ScreenFit.uprightPart(1920, 1080, 0, 900))      // half: nearly square
+        assertFalse(ScreenFit.uprightPart(1920, 1080, 0, 0))
+        assertFalse(ScreenFit.uprightPart(1080, 1920, 0, 100))      // an upright screen, not split
+    }
 }

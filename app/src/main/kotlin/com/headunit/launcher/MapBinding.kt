@@ -6776,6 +6776,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile var viewInset: android.graphics.Rect? = null
     /** The left and right edges of that part, as parts of the view's width. */
     fun freeAcross(): DoubleArray { val w = max(1, mapView.width).toDouble(); val i = viewInset; return if (i == null) doubleArrayOf(0.0, 1.0) else doubleArrayOf(i.left / w, 1.0 - i.right / w) }
+    /** That part is one side of a split screen, and taller than it is wide. */
+    fun freeUpright(): Boolean { val i = viewInset ?: return false; return ScreenFit.uprightPart(mapView.width, mapView.height, i.left, i.right) }
     /** How far down the locator may sit (as the top padding fraction): kept higher on tall, narrow car screens. */
     @Volatile var maxTopFrac = 1.0
     /** Pixels at the bottom of the visible part covered by the app's own cards (tall car screens), kept clear of the locator. */

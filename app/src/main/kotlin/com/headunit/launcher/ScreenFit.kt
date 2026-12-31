@@ -385,6 +385,8 @@ internal object ScreenFit {
      * it, as on an upright screen: sized for the whole screen beside it, they ran off its edge.
      */
     fun uprightTile(tileW: Float, h: Float): Boolean = tileW > 0f && h > tileW * 1.25f
+    /** Such a part of a split screen, told from the whole screen ([w] by [h]) and what's taken off its left and right. */
+    fun uprightPart(w: Int, h: Int, left: Int, right: Int): Boolean { val part = (w - left - right).toFloat(); return part < w * 0.75f && uprightTile(part, h.toFloat()) }
 
     /**
      * Where the road name under your arrow starts from the left so the cards ([cards]: left, top, right, bottom as parts of a screen [sw] x [sh])
