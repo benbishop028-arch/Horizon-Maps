@@ -1786,6 +1786,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
         SGroup(L.t("Phone battery")) {
             SToggle(prefs, L.t("Phone battery on the car screen"), PreferenceKeys.CAR_PHONE_BATTERY, false, L.t("The phone's battery level beside the speedometer"))
             if (prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
+                SToggle(prefs, L.t("Phone temperature"), PreferenceKeys.CAR_PHONE_TEMP, false, L.t("Beside the battery level. Amber when it's warm, red when it's hot"))
                 SChoice(L.t("Phone battery position"), listOf("speed" to L.t("By the speed"), "tr" to L.t("Top right"), "br" to L.t("Bottom right"), "tl" to L.t("Top left")),
                     prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed"), def = "speed") { prefs.put(PreferenceKeys.CAR_BATTERY_AT, it) }
                 SChoice(L.t("Phone battery size"), listOf("80" to L.t("Small"), "100" to L.t("Normal"), "140" to L.t("Large")),

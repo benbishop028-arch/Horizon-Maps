@@ -1988,6 +1988,8 @@ internal fun PhoneBattery(engine: NavEngine) {
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var level by remember { mutableStateOf(-1) }
     var charging by remember { mutableStateOf(false) }
+    // (the battery's temperature in tenths of a degree Celsius, desko1973 #891)
+    var temp by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
             try {
@@ -1996,6 +1998,7 @@ internal fun PhoneBattery(engine: NavEngine) {
                     val lv = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1); val sc = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
                     level = if (lv >= 0 && sc > 0) Math.round(lv * 100f / sc) else -1
                     val st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+                    temp = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0)
                     charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
                 }
             } catch (e: Exception) { }
@@ -2012,6 +2015,12 @@ internal fun PhoneBattery(engine: NavEngine) {
         Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
             Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+            // (0 is what a phone that doesn't measure it says)
+            if (temp != 0 && engine.prefs.b(PreferenceKeys.CAR_PHONE_TEMP, false)) {
+                Box(Modifier.padding(horizontal = 8.dp).size(1.5.dp, 18.dp).background(c.sub.copy(alpha = 0.45f)))
+                Text(com.headunit.launcher.PhoneHeat.text(temp, isImperial(engine.prefs)), color = when (com.headunit.launcher.PhoneHeat.level(temp)) { 2 -> Bad; 1 -> Warn; else -> c.text },
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
     }
 }

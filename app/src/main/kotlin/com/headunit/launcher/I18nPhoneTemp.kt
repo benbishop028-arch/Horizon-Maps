@@ -1,0 +1,58 @@
+package com.headunit.launcher
+
+/** The phone's temperature on the car screen (#891). */
+internal object I18nPhoneTemp {
+    private val en = listOf("Phone temperature", "Beside the battery level. Amber when it's warm, red when it's hot")
+    private val t = mapOf(
+        "nl" to listOf("Temperatuur van de telefoon", "Naast het batterijniveau. Oranje als hij warm is, rood als hij heet is"),
+        "de" to listOf("Handytemperatur", "Neben dem Akkustand. Gelb, wenn es warm ist, rot, wenn es heiß ist"),
+        "fr" to listOf("Température du téléphone", "À côté du niveau de batterie. Orange quand il est chaud, rouge quand il est très chaud"),
+        "es" to listOf("Temperatura del móvil", "Junto al nivel de batería. Ámbar si está templado, rojo si está muy caliente"),
+        "esar" to listOf("Temperatura del celular", "Junto al nivel de batería. Ámbar si está tibio, rojo si está muy caliente"),
+        "esmx" to listOf("Temperatura del celular", "Junto al nivel de batería. Ámbar si está tibio, rojo si está muy caliente"),
+        "it" to listOf("Temperatura del telefono", "Accanto al livello della batteria. Ambra quando è caldo, rosso quando scotta"),
+        "pt" to listOf("Temperatura do telemóvel", "Ao lado do nível da bateria. Âmbar quando está morno, vermelho quando está quente"),
+        "ptbr" to listOf("Temperatura do celular", "Ao lado do nível da bateria. Âmbar quando está morno, vermelho quando está quente"),
+        "pl" to listOf("Temperatura telefonu", "Obok poziomu baterii. Bursztynowa, gdy jest ciepły, czerwona, gdy gorący"),
+        "th" to listOf("อุณหภูมิโทรศัพท์", "ข้างระดับแบตเตอรี่ สีเหลืองอำพันเมื่ออุ่น สีแดงเมื่อร้อน"),
+        "ja" to listOf("スマホの温度", "電池残量の横に表示。温かいと黄色、熱いと赤になります"),
+        "id" to listOf("Suhu ponsel", "Di samping tingkat baterai. Kuning saat hangat, merah saat panas"),
+        "bg" to listOf("Температура на телефона", "До нивото на батерията. Жълта, когато е топъл, червена, когато е горещ"),
+        "sl" to listOf("Temperatura telefona", "Ob ravni baterije. Oranžna, ko je topel, rdeča, ko je vroč"),
+        "ro" to listOf("Temperatura telefonului", "Lângă nivelul bateriei. Portocalie când e cald, roșie când e fierbinte"),
+        "eu" to listOf("Telefonoaren tenperatura", "Bateria-mailaren ondoan. Anbar-kolorekoa epel dagoenean, gorria bero dagoenean"),
+        "zh" to listOf("手機溫度", "顯示在電量旁邊。偏熱時為琥珀色，過熱時為紅色"),
+        "zhhk" to listOf("手機溫度", "喺電量旁邊顯示。偏熱時係琥珀色，過熱時係紅色"),
+        "zhs" to listOf("手机温度", "显示在电量旁边。偏热时为琥珀色，过热时为红色"),
+        "el" to listOf("Θερμοκρασία τηλεφώνου", "Δίπλα στη στάθμη της μπαταρίας. Πορτοκαλί όταν είναι ζεστό, κόκκινη όταν καίει"),
+        "cs" to listOf("Teplota telefonu", "Vedle stavu baterie. Oranžová, když je teplý, červená, když je horký"),
+        "fi" to listOf("Puhelimen lämpötila", "Akun varauksen vieressä. Keltainen, kun se on lämmin, punainen, kun se on kuuma"),
+        "sk" to listOf("Teplota telefónu", "Vedľa stavu batérie. Oranžová, keď je teplý, červená, keď je horúci"),
+        "da" to listOf("Telefonens temperatur", "Ved siden af batteriniveauet. Gul, når den er varm, rød, når den er meget varm"),
+        "hr" to listOf("Temperatura telefona", "Uz razinu baterije. Narančasta kad je topao, crvena kad je vruć"),
+        "bs" to listOf("Temperatura telefona", "Uz nivo baterije. Narandžasta kad je topao, crvena kad je vruć"),
+        "sr" to listOf("Temperatura telefona", "Pored nivoa baterije. Narandžasta kad je topao, crvena kad je vruć"),
+        "ms" to listOf("Suhu telefon", "Di sebelah paras bateri. Kuning apabila hangat, merah apabila panas"),
+        "hu" to listOf("A telefon hőmérséklete", "Az akkumulátor töltöttsége mellett. Sárga, ha meleg, piros, ha forró"),
+        "tr" to listOf("Telefon sıcaklığı", "Pil seviyesinin yanında. Ilıkken sarı, sıcakken kırmızı"),
+        "ar" to listOf("حرارة الهاتف", "بجانب مستوى البطارية. كهرماني عندما يكون دافئًا، وأحمر عندما يكون ساخنًا"),
+        "he" to listOf("טמפרטורת הטלפון", "ליד רמת הסוללה. כתום כשהוא חמים, אדום כשהוא חם"),
+        "ur" to listOf("فون کا درجہ حرارت", "بیٹری کی سطح کے ساتھ۔ نیم گرم ہو تو زرد، بہت گرم ہو تو سرخ"),
+        "sv" to listOf("Telefonens temperatur", "Bredvid batterinivån. Gul när den är varm, röd när den är het"),
+        "kn" to listOf("ಫೋನ್ ತಾಪಮಾನ", "ಬ್ಯಾಟರಿ ಮಟ್ಟದ ಪಕ್ಕದಲ್ಲಿ. ಬೆಚ್ಚಗಿದ್ದಾಗ ಹಳದಿ, ಬಿಸಿಯಾಗಿದ್ದಾಗ ಕೆಂಪು"),
+        "mr" to listOf("फोनचे तापमान", "बॅटरीच्या पातळीशेजारी. कोमट असताना पिवळे, गरम असताना लाल"),
+        "nb" to listOf("Telefonens temperatur", "Ved siden av batterinivået. Gul når den er varm, rød når den er svært varm"),
+        "ru" to listOf("Температура телефона", "Рядом с уровнем заряда. Жёлтая, когда он тёплый, красная, когда горячий"),
+        "uk" to listOf("Температура телефона", "Поруч із рівнем заряду. Жовта, коли він теплий, червона, коли гарячий"),
+        "vi" to listOf("Nhiệt độ điện thoại", "Bên cạnh mức pin. Màu hổ phách khi ấm, màu đỏ khi nóng"),
+        "ml" to listOf("ഫോണിന്റെ താപനില", "ബാറ്ററി നിലയുടെ അടുത്ത്. ചൂടാകുമ്പോൾ മഞ്ഞ, വളരെ ചൂടാകുമ്പോൾ ചുവപ്പ്"),
+        "ta" to listOf("ஃபோனின் வெப்பநிலை", "பேட்டரி அளவின் பக்கத்தில். வெதுவெதுப்பாக இருந்தால் மஞ்சள், சூடாக இருந்தால் சிவப்பு"),
+        "te" to listOf("ఫోన్ ఉష్ణోగ్రత", "బ్యాటరీ స్థాయి పక్కన. వెచ్చగా ఉంటే పసుపు, వేడిగా ఉంటే ఎరుపు"),
+        "ko" to listOf("휴대폰 온도", "배터리 잔량 옆에 표시. 따뜻하면 노란색, 뜨거우면 빨간색"),
+        "ca" to listOf("Temperatura del mòbil", "Al costat del nivell de bateria. Ambre quan és tebi, vermell quan és calent"),
+        "mk" to listOf("Температура на телефонот", "До нивото на батеријата. Жолта кога е топол, црвена кога е жежок"),
+        "sq" to listOf("Temperatura e telefonit", "Pranë nivelit të baterisë. E verdhë kur është i ngrohtë, e kuqe kur është i nxehtë"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}
