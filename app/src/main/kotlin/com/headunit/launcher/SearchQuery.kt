@@ -41,7 +41,8 @@ object SearchQuery {
     }
 
     // (in Japanese the number follows the name with no space)
-    private val JOINED = Regex("(?<=[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}])(?=[0-9]{1,5}$)")
+    // (by their ranges: Android 9 and older refuse the script names, the "IsHan" kind, and the app then closed as it started, #894)
+    private val JOINED = Regex("(?<=[\u3005\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])(?=[0-9]{1,5}$)")
 
     fun parse(q: String): Parsed? {
         var w = words(q.trim().replace(JOINED, " "))
