@@ -5166,7 +5166,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             else y - tall > h * 0.06f && y < h * 0.84f && (if (cardsMirrored) x - half > btn && x + half < w * 0.6f else x - half > w * 0.4f && x + half < w - btn)
         }
         val before = lines.mapIndexed { k, l -> cardSpots.getOrNull(k)?.let { c -> l.indices.minByOrNull { Geo.dist(l[it], c) } } ?: -1 }
-        val half = lines.indices.map { AltCard.width(liveDiffs.getOrElse(it) { 0 }, liveTraffic.getOrElse(it) { 0 }) / 2f * grown }
+        val half = lines.indices.map { AltCard.width(liveDiffs.getOrElse(it) { 0 }, liveTraffic.getOrElse(it) { 2 }) / 2f * grown }
         val spots = AltCard.places(shape, all.subList(from, all.size), half, AltCard.H * grown, area, before).mapIndexed { k, i -> if (i < 0) null else lines[k][i] }
         val moved = spots.size != cardSpots.size || spots.indices.any { k ->
             val a = spots[k]; val b = cardSpots.getOrNull(k)
@@ -5224,7 +5224,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 // (nothing until its place is worked out, or when there's none on the screen)
                 val p = cardSpots.getOrNull(i) ?: return@forEach
                 val diff = liveDiffs.getOrElse(i) { 0 }
-                val tr = liveTraffic.getOrElse(i) { 0 }
+                val tr = liveTraffic.getOrElse(i) { 2 }
                 val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"
                 if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr, i == pickedLive))
                 fb += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("i", i); it.addStringProperty("img", nm) }

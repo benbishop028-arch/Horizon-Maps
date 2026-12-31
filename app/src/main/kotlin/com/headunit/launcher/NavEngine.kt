@@ -9187,7 +9187,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 fun saved(r: Route) = mine - (times[r] ?: mine)
                 val good = differ.sortedByDescending { saved(it) }
                 if (live) {
-                    val list = withContext(Dispatchers.Default) { altsFor(cur, cur, good.take(2), pos) { r -> -saved(r) to (r.live?.late(0.0, jam = true) ?: 0.0) - (cur.live?.late(pos, jam = true) ?: 0.0) } }
+                    val list = withContext(Dispatchers.Default) { altsFor(cur, cur, good.take(2), pos, trafficComparable = { r -> here && HereTraffic.fresh && cur.live?.let { it.share >= 0.9 } == true && r.live?.let { it.share >= 0.9 } == true }) { r -> -saved(r) to (r.live?.late(0.0, jam = true) ?: 0.0) - (cur.live?.late(pos, jam = true) ?: 0.0) } }
                     if (route !== cur) return@launch
                     showOthers(list, force) { FasterWay.worth(saved(it.route), mine) }
                     return@launch
@@ -9468,7 +9468,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val nr = a.route
             scope.launch {
                 val back = withContext(Dispatchers.Default) { try { altsFor(nr, nr, listOf(old), curProgress, oldProg) } catch (e: Exception) { emptyList() } }
-                    .map { LiveAlt(it.route, -a.diffMin, it.bubble, it.divergeOff, -a.traffic, it.divIdx) }
+                    .map { LiveAlt(it.route, -a.diffMin, it.bubble, it.divergeOff, AlternativeTraffic.reverse(a.traffic), it.divIdx) }
                 if (route !== nr || back.isEmpty()) return@launch
                 liveAlts = back
                 map.setLiveAlts(back.map { it.line() }, back.map { it.bubble }, back.map { it.diffMin }, back.map { it.traffic }); syncPicked()
@@ -9481,6 +9481,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
      * the minutes it saves or costs compared with [same] (your way, worked out at the same moment) and how its traffic compares.
      */
     private fun altsFor(cur: Route, same: Route, others: List<Route>, progress: Double, altFrom: Double = 0.0,
+                        trafficComparable: (Route) -> Boolean = { !same.noLive && !it.noLive && same.from == "tomtom" && it.from == same.from && same.reportedTrafficDelay && it.reportedTrafficDelay },
                         /** For each: how much longer it takes, and how much more of that is traffic (seconds). */ than: (Route) -> Pair<Double, Double> = { (it.time - same.time) to (it.delay - same.delay) }): List<LiveAlt> = others.mapNotNull { alt ->
         val (longer, later) = than(alt)
         // [altFrom]: how far along the other route you are (it may have started further back, like the way you just left)
@@ -9500,7 +9501,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // the card a short way along it, so it's on screen near the turn-off (it used to be miles away, off the screen)
         val bi = alt.cum.indexOfFirst { it >= own + min(320.0, (alt.len - own) * 0.3) }.let { if (it < 0) alt.pts.size / 2 else it }
         // traffic: the delay on it compared with the delay on your way (two minutes either way counts as similar)
-        val tr = when { later < -120.0 -> -1; later > 120.0 -> 1; else -> 0 }
+        val tr = AlternativeTraffic.compare(later, trafficComparable(alt))
         LiveAlt(alt, Math.round(longer / 60.0).toInt(), alt.pts[bi], divOff, tr, join)
     }
 
@@ -9514,7 +9515,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val others = routes.filter { it !== cur }
         if (others.isEmpty()) return
         scope.launch {
-            val list = withContext(Dispatchers.Default) { try { altsFor(cur, cur, others, 0.0) { r -> (r.shownTime - cur.shownTime) to (r.shownDelay - cur.shownDelay) } } catch (e: Exception) { emptyList() } }
+            val list = withContext(Dispatchers.Default) { try { altsFor(cur, cur, others, 0.0, trafficComparable = { r ->
+                if (cur.nowTime > 0 || r.nowTime > 0) HereTraffic.fresh && cur.nowTime > 0 && r.nowTime > 0 && cur.live?.let { it.share >= 0.9 } == true && r.live?.let { it.share >= 0.9 } == true
+                else !cur.noLive && !r.noLive && cur.from == "tomtom" && r.from == cur.from && cur.reportedTrafficDelay && r.reportedTrafficDelay
+            }) { r -> (r.shownTime - cur.shownTime) to (r.shownDelay - cur.shownDelay) } } catch (e: Exception) { emptyList() } }
             if (route !== cur || previewing || list.isEmpty()) return@launch
             liveAlts = list
             // the plain grey lines make way for the ones with cards

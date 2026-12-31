@@ -66,7 +66,7 @@ internal object AltCard {
 
     // (in the app's language: these were always English, so on a Polish unit the card said "1 min slower, Similar traffic", desko1973, #297)
     private fun heading(diff: Int) = if (diff < 0) L.t("{0} min faster", -diff) else if (diff > 0) L.t("{0} min slower", diff) else L.t("Same time")
-    private fun under(traffic: Int) = when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); else -> L.t("Similar traffic") }
+    private fun under(traffic: Int) = when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); 0 -> L.t("Similar traffic"); else -> "" }
 
     /**
      * The card on another route, in the look of the app's own cards: a round badge (green and pointing down for quicker, amber and up
@@ -102,8 +102,8 @@ internal object AltCard {
             val s = if (diff < 0) 1f else -1f
             c.drawPath(Path().apply { moveTo(cx - 5f * d, cy + (o - 2.3f * s) * d); lineTo(cx, cy + (o + 2.3f * s) * d); lineTo(cx + 5f * d, cy + (o - 2.3f * s) * d) }, ink)
         }
-        c.drawText(top, left, 19f * d, tp)
-        c.drawText(sub, left, 33.5f * d, sp)
+        c.drawText(top, left, (if (sub.isBlank()) 26f else 19f) * d, tp)
+        if (sub.isNotBlank()) c.drawText(sub, left, 33.5f * d, sp)
         return b
     }
 }

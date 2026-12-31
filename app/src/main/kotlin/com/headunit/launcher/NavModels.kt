@@ -67,8 +67,8 @@ class LorryWarn(val kind: String, val title: String, val sign: String, val dist:
 /** Shown after you arrive: how the trip went. */
 class ArrivalInfo(val place: Place?, val name: String, val dist: Double, val secs: Double, val avgMs: Double, val side: String = "", val fuelCost: Double? = null)
 /** Another way to the destination, drawn grey on the map while you drive, with how it compares (minutes, negative = quicker). */
-/** Another way to go while you drive: how many minutes it saves or costs, and [traffic] -1 less, 0 similar, 1 more than yours. */
-class LiveAlt(val route: Route, val diffMin: Int, val bubble: LL, val divergeOff: Double, val traffic: Int = 0, val divIdx: Int = 0) {
+/** Another way to go while you drive: [traffic] -1 less, 0 similar, 1 more, 2 unknown. */
+class LiveAlt(val route: Route, val diffMin: Int, val bubble: LL, val divergeOff: Double, val traffic: Int = 2, val divIdx: Int = 0) {
     /** The line to draw: only from where it leaves your road, at full detail (every other point cut corners across houses). */
     fun line(): List<LL> = route.pts.subList(maxOf(0, divIdx), route.pts.size)
 }
