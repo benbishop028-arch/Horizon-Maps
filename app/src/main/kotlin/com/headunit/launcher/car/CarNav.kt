@@ -225,7 +225,7 @@ class CarNavSession : Session() {
                 val ask = !asStop && e.driving() && e.prefs.b(PreferenceKeys.CAR_TAPS_SEEN, false)
                 // (the route choice waits for a tap: hands-free there is no time to pick before a countdown starts the first route)
                 if (!asStop) e.voiceAsked()
-                android.util.Log.i("CarNav", "navigate intent: $raw stop=${t?.addStop} driving=${e.driving()} ask=$ask coords=${p != null}")
+                android.util.Log.i("CarNav", "navigate intent: stop=${t?.addStop} driving=${e.driving()} ask=$ask coords=${p != null}")
                 when {
                     // "add a stop at …" while driving (intent=add_a_stop): the next stop, keeping where you're going. It used to
                     // replace the destination, whatever had been asked for
@@ -1678,7 +1678,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             // the answer to what was asked (or nothing after 8 s: then the list says so instead of searching for ever)
             if (waiting && (r !== stale || android.os.SystemClock.uptimeMillis() - askedMs > 8_000L)) {
                 waiting = false
-                android.util.Log.i("CarNav", "search: ${r.size} results for \"$asked\"")
+                android.util.Log.i("CarNav", "search: ${r.size} results")
                 shown = r; invalidate()
             } else if (r !== shown) { shown = r; invalidate() }
             // (what the microphone has made out so far)
@@ -1717,7 +1717,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
         handler.removeCallbacks(typed); typedPending = false
         val e = holder.engine ?: return
         asked = q; askedMs = android.os.SystemClock.uptimeMillis(); stale = e.results; waiting = true
-        android.util.Log.i("CarNav", "search: asking for \"$q\"")
+        android.util.Log.i("CarNav", "search: asking")
         e.search(q)
         invalidate()
     }
@@ -1791,7 +1791,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
         val b = SearchTemplate.Builder(object : SearchTemplate.SearchCallback {
             // searched once typing pauses (as in the app), not on every letter: each search is a request on your TomTom key
             override fun onSearchTextChanged(searchText: String) {
-                android.util.Log.i("CarNav", "search: text \"$searchText\"")
+                android.util.Log.i("CarNav", "search: text changed")
                 // (the box being cleared as the screen is drawn again isn't you typing: what was said stays)
                 if (searchText.isBlank() && spoken && (ears.listening || android.os.SystemClock.uptimeMillis() - heardAt < 2_000L)) return
                 if (ears.listening) voice.finish("")
@@ -1804,7 +1804,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
                 if (searchText.length >= 3 && searchText != asked) { typedPending = true; handler.postDelayed(typed, 1300) }
             }
             override fun onSearchSubmitted(searchText: String) {
-                android.util.Log.i("CarNav", "search: submitted \"$searchText\"")
+                android.util.Log.i("CarNav", "search: submitted")
                 typingNow = false
                 query = searchText
                 // (a kind of place, "gym" or "pharmacy near me": its list, near you or along the route)
