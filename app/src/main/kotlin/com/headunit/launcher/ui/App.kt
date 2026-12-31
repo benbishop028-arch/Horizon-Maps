@@ -380,6 +380,13 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             // so a route in progress keeps going (and the map is ready straight away when you come back).
             BackHandler(enabled = settings) { settings = false }
             BackHandler(enabled = !settings) { findActivity(hostCtx)?.moveTaskToBack(true) }
+            // (first whatever is open over the map, one at a time: a place's card, a list, a track, a route not started yet, #867)
+            BackHandler(enabled = !settings && engine.previewing) { engine.endRoute() }
+            BackHandler(enabled = !settings && engine.shownTrack != null) { engine.closeTrack() }
+            BackHandler(enabled = !settings && engine.nearbyKind != null) { engine.clearNearby(back = true) }
+            BackHandler(enabled = !settings && (engine.chain != null || engine.chainBusy)) { engine.closeChain(back = true) }
+            BackHandler(enabled = !settings && engine.choose != null) { engine.choose = null }
+            BackHandler(enabled = !settings && engine.here != null) { engine.here = null }
             // (the MapLibre test screen: Back returns to the settings; registered last so it wins)
             BackHandler(enabled = MapLibreTest.open) { MapLibreTest.open = false }
 
