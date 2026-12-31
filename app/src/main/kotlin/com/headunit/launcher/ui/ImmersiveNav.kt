@@ -326,11 +326,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     var quickReportOpen by remember { mutableStateOf(false) }
     // voice: "take me to…", "share my ETA", "avoid this road", "mute"… anything else is searched for
     val voice = rememberVoiceInput(L.t("Say a destination or a command")) { said ->
-        when (val r = engine.handleVoice(said)) {
-            null -> { q = said; if (!engine.openTyped(said)) engine.search(said) }
+        // ("from home to the supermarket": a trip, before "home" is taken for "go home", #897)
+        if (engine.tripSaid(said)) { q = said; engine.search(said, trips = true) }
+        else when (val r = engine.handleVoice(said)) {
+            null -> { q = said; if (!engine.openTyped(said)) engine.search(said, trips = true) }
             "share" -> shareEta()
             "" -> {}
-            else -> if (r.startsWith("search:")) { val w = r.removePrefix("search:"); q = w; if (!engine.openTyped(w)) engine.search(w) }
+            else -> if (r.startsWith("search:")) { val w = r.removePrefix("search:"); q = w; if (!engine.openTyped(w)) engine.search(w, trips = true) }
         }
     }
     val typingLocked by remember { derivedStateOf { (engine.fix?.speed ?: 0.0) > 3.0 && engine.prefs.b(PreferenceKeys.DRIVELOCK, false) } }
@@ -358,7 +360,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     }
     LaunchedEffect(q) {
         if (engine.nearbyFor.isNotEmpty()) { if (q == engine.nearbyFor) return@LaunchedEffect; listFor = ""; engine.clearNearby(back = q.isEmpty()) }
-        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); if (engine.nearbyFor != q) engine.search(q, typed = true) } else if (q.isEmpty()) engine.results = emptyList()
+        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); if (engine.nearbyFor != q) engine.search(q, typed = true, trips = true) } else if (q.isEmpty()) engine.results = emptyList()
     }
     // text shared from another app goes into the search box
     LaunchedEffect(engine.externalQuery) { engine.externalQuery?.let { q = it; engine.externalQuery = null } }
@@ -3109,7 +3111,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { if (engine.openTyped(q)) onDone() else engine.search(q) }),
+            keyboardActions = KeyboardActions(onSearch = { if (engine.openTyped(q)) onDone() else engine.search(q, trips = true) }),
             shape = shape,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = back, unfocusedContainerColor = back, disabledContainerColor = back,
@@ -3130,7 +3132,9 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val c = LocalVw.current
     val shape = Look.CardShape
-    val here = engine.fix?.pos
+    // ("home to supermarket": the places to go, measured from Home, and a tap opens the route between the two, #897)
+    val from = engine.tripStart()
+    val here = from?.pos ?: engine.fix?.pos
     // several branches of what was searched nearby (Lidl, Sainsbury's…): "See all N locations" at the top
     // (a kind of place, "gym" or "pharmacy near me": that whole list on the map instead)
     val kind = remember(q) { engine.typedKind(q) }
@@ -3140,7 +3144,7 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
         if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, name, chainN) { } }
         if (kind != null && engine.results.isNotEmpty()) item { SeeKindRow(engine, q, kind) { kb?.hide(); focus.clearFocus() } }
         items(engine.results) { p ->
-            Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); onPicked(); engine.openPlace(p) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); onPicked(); if (from != null) engine.goTrip(from, p) else engine.openPlace(p) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a GPX track (GitHub #162): its pink route mark; otherwise the shop's own logo where there is one
                 if (p.web.startsWith("gpx:")) Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFD4537E).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Route, null, tint = Color(0xFFD4537E), modifier = Modifier.size(22.dp))
@@ -3153,13 +3157,13 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
                 }
                 Column(Modifier.padding(start = 14.dp).weight(1f)) {
                     Text(p.name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (from == null) p.sub else (L.t("Start from") + " · " + from.name + (if (p.sub.isBlank()) "" else "\n" + p.sub)), color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
                 // (Go straight from the list: one tap to drive there, rather than open the place, then Directions. Not for a GPX track,
                 // whose card has its own ways to follow it)
                 if (!p.web.startsWith("gpx:")) Box(Modifier.padding(start = 10.dp).height(44.dp).clip(RoundedCornerShape(22.dp)).background(c.accent)
-                    .pressClick { kb?.hide(); focus.clearFocus(); onPicked(); engine.startRoute(p) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    .pressClick { kb?.hide(); focus.clearFocus(); onPicked(); if (from != null) engine.goTrip(from, p) else engine.startRoute(p) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Text(L.t("Go"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }

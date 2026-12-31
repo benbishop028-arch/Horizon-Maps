@@ -27,6 +27,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Pause at your stops: when you park at a stop, directions wait and a card shows which stop it is and where you go next. They carry on by themselves when you drive off, or when you tap Carry on. Speed camera and other warnings stay on (thanks to mronion212, #877)
 - Remote buttons: give the buttons of a Bluetooth remote, handlebar controller or keyboard a job each: zoom, centre the map, report, mute, repeat the last instruction or go home. They work on phones and head units while the app is on the screen, not on Android Auto. Settings › Layout & buttons › More settings › Remote buttons (thanks to JoCarBin, #828)
 - Three more languages: Galician, Lithuanian and Filipino, for the screens, spoken directions and voice commands. The voice itself comes from your phone, so it needs one for that language. Tell us if any wording sounds wrong (thanks to maceirasgz-cpu, #801, kubaaa203, #712, burrowsp110-boop, #706)
+- Whole trips in the search bar: type or say "home to supermarket" or "London to Brighton", pick a place from the list, and the route between the two opens. Home, Work and your saved places work by name. For phones and head units, not Android Auto (thanks to decentcarrots, #897)
 
 ### Improved
 - Level crossings: warned from further out, with the distance counting down until you have crossed (thanks to johnlspencer02-design, #817)

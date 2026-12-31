@@ -3194,7 +3194,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** What [openTyped] would list for [q], or null. ([row]: the row for it was tapped, so a place of yours by that name doesn't matter) */
     fun typedFor(q: String, row: Boolean = false): String? {
-        if (pendingSave != null) return null
+        if (pendingSave != null || !row && tripIn(q) != null) return null
         if (!row && (places.customs().map { it.label } + places.favourites().map { it.name }).any { it.equals(q.trim(), true) }) return null
         return PlaceWords.kindOf(q) ?: PlaceWords.withoutNear(q)?.takeIf { it.length >= 3 }?.let { PlaceWords.WORD + it }
     }
@@ -3254,7 +3254,90 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var pressedFor = ""
     private var pressedAt = 0L
 
-    fun search(text: String, typed: Boolean = false) {
+    /** A trip found from the search bar ("home to supermarket", #897): [results] are then the places to go, from [start] (null: where you are). */
+    private class TripFound(val start: Place?, val list: List<Place>)
+    private var tripFound by mutableStateOf<TripFound?>(null)
+    /** Where the results on show start from, or null when that's where you are. */
+    fun tripStart(): Place? = tripFound?.takeIf { it.list == results }?.start
+    // (the start looked up last: it stays the same while the rest is typed)
+    private var tripStartFor: Pair<String, Place>? = null
+
+    /** One of your own places called [s]: Home, Work, or by its name. */
+    private fun myPlace(s: String): Place? {
+        TripWords.slot(s)?.let { if (it != "here") return places.slot(it) }
+        val k = PlaceWords.plain(s)
+        places.customs().firstOrNull { PlaceWords.plain(it.label) == k }?.let { return it.place.copy(name = it.label) }
+        return places.favourites().firstOrNull { PlaceWords.plain(it.name) == k }
+    }
+
+    /** The trip [text] asks for, or null for an ordinary search. Not on a route (its search adds stops) or while picking a place to save. */
+    private fun tripIn(text: String): TripWords.Trip? {
+        if (pendingSave != null || isCar || route != null && !previewing) return null
+        // (a place of yours that's really called that, or a word for a kind of place: "somewhere to eat")
+        if (PlaceWords.kindOf(text) != null || myPlace(text) != null) return null
+        return TripWords.parse(text) { TripWords.slot(it) != null || myPlace(it) != null }.firstOrNull()
+    }
+
+    /** Said rather than typed: a trip for certain (it says "from", or starts at a place of yours), so not a command like "go home". */
+    fun tripSaid(text: String): Boolean = tripIn(text)?.let { it.from || TripWords.slot(it.start) != null || myPlace(it.start) != null } == true
+
+    /** Places of [kind] round [c], nearest first. */
+    private suspend fun kindNear(kind: String, c: LL): List<Place> = withContext(Dispatchers.IO) {
+        val radius = maxOf(PlaceWords.of(kind)?.radius ?: 0, if (kind == "services") 30_000 else 8000)
+        val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
+        val special = if (kind == "fuel" && fuel == "LPG") "fuel_lpg" else if (kind == "fuel" && fuel == "E85") "fuel_e85" else null
+        val l = (if (special == null && hasOnline && online()) try { netPoiNearby(kind, c, radius) } catch (e: Exception) { emptyList() } else emptyList())
+            .ifEmpty { try { osmNearby(special ?: kind, c, radius) } catch (e: Exception) { emptyList() } }
+        (if (kind == "fuel") { val want = fuelWanted(); val mine = l.filter { FuelBrands.hit(want, it.place.name, it.place.sub, it.extra) }; if (want.isNotEmpty() && fuelOnly() && mine.isNotEmpty()) mine else l } else l)
+            .map { it.place }.sortedBy { Geo.dist(c, it.pos) }.take(12)
+    }
+
+    /** Shows where [t] could end. False when it isn't a trip after all, so the words are searched for as they are. */
+    private suspend fun findTrip(t: TripWords.Trip, text: String, typed: Boolean): Boolean {
+        val slot = TripWords.slot(t.start); val own = if (slot == "here") null else myPlace(t.start)
+        val sure = slot != null || own != null
+        // (typing with the free search, which asks to be used sparingly: looked for once Search is pressed)
+        if (!sure && typed && osmOnly) return false
+        val unset = listOf(slot, TripWords.slot(t.end)).firstOrNull { (it == "home" || it == "work") && places.slot(it) == null }
+        if (unset != null) {
+            if (!typed) toast(L.t(if (unset == "home") "Home isn't set yet" else "Work isn't set yet"), 3500)
+            if (!typed) results = emptyList()
+            return !typed
+        }
+        if (t.end.length < 2) return false
+        val here = fix?.pos
+        var start: Place? = own
+        if (!sure) {
+            val k = PlaceWords.plain(t.start)
+            start = tripStartFor?.takeIf { it.first == k }?.second ?: findPlaces(t.start).firstOrNull { !it.web.startsWith("gpx:") }?.also { tripStartFor = k to it } ?: return false
+        }
+        // (already there: an ordinary route from where you are, which can be driven straight away)
+        if (start != null && startFrom == null && here != null && Geo.dist(here, start.pos) < 150.0) start = null
+        val c = start?.pos ?: here ?: map.center()
+        val mine = if (TripWords.slot(t.end) == "here") null else myPlace(t.end)
+        val kind = PlaceWords.kindOf(t.end)
+        var l = if (mine != null) listOf(mine) else if (kind != null && c != null) kindNear(kind, c) else emptyList()
+        if (l.isEmpty()) l = findPlaces(PlaceWords.withoutNear(t.end) ?: t.end, c).filter { !it.web.startsWith("gpx:") }
+        if (l.isEmpty()) return false
+        // ("Road to Nowhere": a place that's really called that comes before a trip from somewhere called Road)
+        if (!sure && !t.from) { val k = PlaceWords.plain(text); if (findPlaces(text).any { PlaceWords.plain(it.name).startsWith(k) }) return false }
+        val list = l.toList()
+        tripFound = TripFound(start, list); results = list
+        return true
+    }
+
+    /** A place picked from a trip's results: the route page from [from] to [p], or from where you are. */
+    fun goTrip(from: Place?, p: Place) {
+        searchGen++; searchJob?.cancel(); results = emptyList()
+        if (from == null) { startRoute(p); return }
+        if (startFrom == null) realFix = fix
+        startFrom = from
+        onPosition(Fix(from.pos, fix?.heading ?: 0.0, 0.0, 0.0), true)
+        planNew(p)
+    }
+
+    /** [trips]: "home to supermarket" may be a whole trip (the main search bar's, #897). */
+    fun search(text: String, typed: Boolean = false, trips: Boolean = false) {
         val q = PlaceWords.withoutNear(text) ?: text
         if (!typed) { pressedFor = text; pressedAt = android.os.SystemClock.elapsedRealtime() }
         else if (text == pressedFor && android.os.SystemClock.elapsedRealtime() - pressedAt < 5_000L && (searchJob?.isActive == true || results.isNotEmpty())) return
@@ -3263,7 +3346,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         searchJob?.cancel()
         if (q.length < 2) { results = emptyList(); return }
         val near = fix?.pos ?: map.center()
+        val trip = if (trips) tripIn(text) else null
         searchJob = scope.launch {
+            if (trip != null && findTrip(trip, text, typed)) return@launch
+            tripFound = null
             // the people of that name in your contacts (Settings › Contacts and calendar), above whatever else is found
             var people = emptyList<Place>(); var rest = emptyList<Place>()
             fun show(l: List<Place>) { rest = l; results = withPeople(people, l) }
@@ -3362,8 +3448,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     /** Search used by the stops editor: the same sources as the search box, returned instead of shown. */
-    suspend fun findPlaces(q: String): List<Place> {
-        val near = fix?.pos ?: map.center()
+    suspend fun findPlaces(q: String, round: LL? = null): List<Place> {
+        val near = round ?: fix?.pos ?: map.center()
         if (!online()) return offlineMatches(q, near)
         // (free search: the downloaded lists first, as in the main search)
         if (osmOnly) {
