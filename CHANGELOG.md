@@ -35,6 +35,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Back button on a route: it now asks you to press again before leaving the app, so one press by accident doesn't take the map away (thanks to Inaccurate21, #867)
 - Planning a route for later: a "Save for later" button on the route page, and "Plan a route" under Saved to choose the start, stops and destination with nothing started (thanks to Inaccurate21, #867)
 - GPX tracks are followed more closely: with an API key and a signal, the app checks where the route would cut a corner off your track and brings it back onto it (thanks to prozorowicz-leszek, #845)
+- Your own 3D model keeps its own size: changing it no longer changes the size of the arrow or the built-in car too (thanks to mronion212, #878)
 
 ### Fixed
 

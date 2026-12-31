@@ -727,7 +727,8 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
             "#1FC7A6" to L.t("Teal"), "#3DDC84" to L.t("Green"), "#B5E34A" to L.t("Lime"), "#FFD54A" to L.t("Yellow"), "#FF9A3C" to L.t("Orange"), "#FF4D5E" to L.t("Red"),
             "#FF6FB5" to L.t("Pink"), "#A56BFF" to L.t("Purple"),
         ), prefs.s(PreferenceKeys.ARROW_COLOUR, "#F2F2F6"), def = "#F2F2F6") { prefs.put(PreferenceKeys.ARROW_COLOUR, it) }
-        SSlider(if (ownShape) L.t("Model size") else if (shapeCar) L.t("Car size") else if (loc == "custom") L.t("Picture size") else L.t("Arrow size"), prefs.arrowPercent().toFloat(), 25f..200f, "%", reset = 100f) { prefs.put(PreferenceKeys.ARROW_PERCENT, ""); prefs.put(PreferenceKeys.ARROW_SIZE, it.toString()) }
+        SSlider(if (ownShape) L.t("Model size") else if (shapeCar) L.t("Car size") else if (loc == "custom") L.t("Picture size") else L.t("Arrow size"), prefs.arrowPercent().toFloat(), 25f..200f, "%", reset = 100f) {
+            if (ownShape) prefs.put(PreferenceKeys.OWN_MODEL_SIZE, it.toString()) else { prefs.put(PreferenceKeys.ARROW_PERCENT, ""); prefs.put(PreferenceKeys.ARROW_SIZE, it.toString()) } }
         SToggle(prefs, L.t("Headlight beam at night"), PreferenceKeys.BEAM, true, L.t("A soft cone of light on the road ahead of you after dark, while you're moving"))
     }
     SGroup(L.t("Where your arrow sits")) {

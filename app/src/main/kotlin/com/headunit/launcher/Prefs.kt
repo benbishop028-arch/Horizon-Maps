@@ -104,6 +104,8 @@ internal object PreferenceKeys {
     const val ARROW_PERCENT = "arrowpct"
     /** Settings › Your arrow › Arrow size, in percent of its usual size. */
     const val ARROW_SIZE = "arrowsize2"
+    /** Your own 3D model's size, in percent, kept apart from the arrow's and the car's (#878). Blank: the same as theirs. */
+    const val OWN_MODEL_SIZE = "ownmodelsize"
     const val SPEED_SIZE = "speedsize"
     const val THEME = "theme"
     const val NIGHT_FROM = "nightfrom"
@@ -834,6 +836,13 @@ const val ARROW_FULL = 2.5f
 
 /** The arrow's size in percent (100 the usual one). A size chosen before 100% meant the bigger arrow stays as big as it was. */
 fun Prefs.arrowPercent(): Int =
+    (if (ownModelShown()) s(PreferenceKeys.OWN_MODEL_SIZE, "").toDoubleOrNull()?.let { Math.round(it).toInt().coerceIn(25, 200) } else null) ?: usualArrowPercent()
+
+/** Your own 3D model is the one picked. */
+fun Prefs.ownModelShown(): Boolean = locatorStyle() == "model" && s(PreferenceKeys.MODEL_SHAPE, "arrow") == "own" && OwnModel.info(this) != null
+
+/** The size for everything but your own model. */
+internal fun Prefs.usualArrowPercent(): Int =
     arrowPercentOf(s(PreferenceKeys.ARROW_PERCENT, "").toIntOrNull(), i(PreferenceKeys.ARROW_SIZE, 100))
 
 internal fun arrowPercentOf(old: Int?, now: Int): Int = (old?.let { Math.round(it / ARROW_FULL) } ?: now).coerceIn(25, 200)

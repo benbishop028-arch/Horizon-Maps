@@ -54,6 +54,7 @@ import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.arrowPercent
+import com.headunit.launcher.usualArrowPercent
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.mapWeather
 import com.headunit.launcher.locatorSpec
@@ -268,9 +269,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         if (oldMainArrow != 100) {
             prefs.put(PreferenceKeys.CAR_ARROW_SIZE, (prefs.i(PreferenceKeys.CAR_ARROW_SIZE, 100) * 100 / oldMainArrow).coerceIn(30, 180))
             // (with no size of its own chosen, it was a share of the usual size then, 180 of today's 250)
-            val base = if (oldArrow.isNotBlank() || prefs.s(PreferenceKeys.ARROW_SIZE, "").isNotBlank()) prefs.arrowPercent() else 72
+            val base = if (oldArrow.isNotBlank() || prefs.s(PreferenceKeys.ARROW_SIZE, "").isNotBlank()) prefs.usualArrowPercent() else 72
             prefs.put(PreferenceKeys.ARROW_SIZE, (base * oldMainArrow / 100).coerceIn(25, 200))
-        } else if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_SIZE, prefs.arrowPercent())
+        } else if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_SIZE, prefs.usualArrowPercent())
         if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_PERCENT, "")
         if (oldMainArrow != 100) prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
     }
