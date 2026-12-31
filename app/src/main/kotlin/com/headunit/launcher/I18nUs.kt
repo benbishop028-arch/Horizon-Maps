@@ -120,6 +120,7 @@ internal object I18nUs {
         "Pale blue-grey (default)" to "Pale blue-gray (default)",
         "Petrol stations" to "Gas stations",
         "Postcode" to "ZIP code",
+        "Centre the map" to "Center the map",
         "Re-centre" to "Re-center",
         "Remove every favourite" to "Remove every favorite",
         "Removed from favourites" to "Removed from favorites",

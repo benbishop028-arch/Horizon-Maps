@@ -25,6 +25,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Fuel brands you prefer: name the brands your fuel card covers, and choose whether they come first or are the only ones shown. It works for the Fuel button, fuel stops along your route and the suggested fuel stop, with "Show all" for that one search. The fuel icons on the map itself still show every brand. Settings › Fuel & charging › Fuel brands (thanks to mronion212, #880)
 - Saved vehicles: keep several vehicles, each with its own size, weight and top speed, and switch between them in one tap. With two or more, the route page shows which one a route is for, and changing it works the route out again. Settings › Routes & vehicle › Your vehicles (thanks to mronion212, #876)
 - Pause at your stops: when you park at a stop, directions wait and a card shows which stop it is and where you go next. They carry on by themselves when you drive off, or when you tap Carry on. Speed camera and other warnings stay on (thanks to mronion212, #877)
+- Remote buttons: give the buttons of a Bluetooth remote, handlebar controller or keyboard a job each: zoom, centre the map, report, mute, repeat the last instruction or go home. They work on phones and head units while the app is on the screen, not on Android Auto. Settings › Layout & buttons › More settings › Remote buttons (thanks to JoCarBin, #828)
 
 ### Improved
 - Level crossings: warned from further out, with the distance counting down until you have crossed (thanks to johnlspencer02-design, #817)

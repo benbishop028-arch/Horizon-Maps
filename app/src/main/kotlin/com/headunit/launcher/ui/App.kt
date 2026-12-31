@@ -381,6 +381,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             // Back closes the settings; on the map it sends the app to the background instead of closing it,
             // so a route in progress keeps going (and the map is ready straight away when you come back).
             BackHandler(enabled = settings) { settings = false }
+            // (a remote's buttons do their jobs on the map, not in here, #828)
+            androidx.compose.runtime.SideEffect { com.headunit.launcher.RemoteKeys.onMap = !settings }
             // (on a route a press by accident took the map away: it asks for a second one within 3 seconds, #867)
             val backAt = remember { longArrayOf(0L) }
             BackHandler(enabled = !settings) {

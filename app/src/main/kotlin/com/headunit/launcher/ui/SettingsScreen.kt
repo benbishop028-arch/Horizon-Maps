@@ -379,7 +379,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                             6 -> GuidanceSection(prefs, engine)
                             7 -> AlertsSection(prefs, engine)
                             8 -> SoundSection(prefs, engine)
-                            9 -> LayoutSection(prefs, engine)
+                            9 -> { LayoutSection(prefs, engine); OnMore(L.t("Remote buttons")) { RemoteButtonsGroup(prefs) } }
                             10 -> { PlacesSection(engine); OnBasics { MyRoutesGroup(engine, onShown = onClose) }; OnMore(L.t("GPX tracks")) { GpxGroup(engine, onShown = onClose) }; OnBasics { PhoneLinkGroup(prefs) }; SharingGroups(prefs) }
                             11 -> FuelSection(prefs, engine)
                             12 -> { OfflineMapsContent(prefs, engine); OfflinePlacesGroup(engine) }

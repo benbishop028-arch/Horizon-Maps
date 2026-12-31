@@ -577,6 +577,12 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         LaunchedEffect(searchOpen, searchBusy) { if (searchOpen && !searchBusy) { delay(20_000); searchOpen = false } }
         LaunchedEffect(routing) { if (routing) { searchOpen = false; engine.homeTucked = false } }
         LaunchedEffect(searchOpen) { if (searchOpen && !typingLocked) { delay(350); focus.enter() } }
+        // (Report on a remote or keyboard, #828)
+        LaunchedEffect(engine.reportWanted) {
+            if (engine.reportWanted == 0) return@LaunchedEffect
+            engine.reportWanted = 0
+            sheet = false; quickReportOpen = !quickReportOpen
+        }
         LaunchedEffect(engine.searchWanted) {
             if (engine.searchWanted == 0) return@LaunchedEffect
             if (!routing && !typingLocked) { searchOpen = true; delay(500); focus.enter() }

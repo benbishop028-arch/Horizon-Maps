@@ -475,6 +475,38 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         toast(listOf(L.t("Sound: all"), L.t("Sound: alerts only"), L.t("Sound: off"), L.t("Chimes for turns"))[n], 1800)
     }
 
+    // ---- buttons on a remote or keyboard (JoCarBin, #828) ----
+    /** Goes up when the report panel is asked for from outside the map screen. */
+    var reportWanted by mutableIntStateOf(0)
+    private var soundBefore = 0
+    fun remoteAction(a: String) {
+        when (a) {
+            "zoomin" -> zoom(0.5)
+            "zoomout" -> zoom(-0.5)
+            "centre" -> recenter(true)
+            "report" -> reportWanted++
+            "mute" -> if (soundMode == 2) { prefs.put(PreferenceKeys.SOUND_MODE, soundBefore); toast(listOf(L.t("Sound: all"), L.t("Sound: alerts only"), "", L.t("Chimes for turns"))[soundBefore], 1800) }
+                else { soundBefore = soundMode; prefs.put(PreferenceKeys.SOUND_MODE, 2); toast(L.t("Sound: off"), 1800) }
+            "repeat" -> sayAgain()
+            "home" -> places.slot("home").let { h -> if (h == null) toast(L.t("Home isn't set yet"), 3000) else startRoute(h) }
+        }
+    }
+
+    /** The next turn as it stands now ("In 200 metres, turn left onto Mill Lane"), said because you asked: chimes or alerts only don't silence it. */
+    private fun sayAgain() {
+        val t = turn ?: return
+        if (!driving() || stopPause != null) return
+        val shown = Geo.maneuverText(t.maneuver, t.exit)
+        val text = L.voiced {
+            val word = Geo.maneuverText(t.maneuver, t.exit)
+            val arriving = t.maneuver.uppercase().startsWith("ARRIVE")
+            val road = if (arriving || t.street.isBlank() || t.street == shown || !prefs.b(PreferenceKeys.VOICE_ROADS, true)) "" else L.t(" onto {0}", t.street)
+            if (arriving) L.t("In {0}, you will arrive", Geo.spoken(t.dist, imperial)) else if (t.dist > 60) L.t("In {0}, {1}", Geo.spoken(t.dist, imperial), word + road) else word + road
+        }
+        lastSpoken = ""
+        speak(text, alert = true)
+    }
+
     /** Miles in the UK and US (and the few others that use them), kilometres everywhere else; before the country is known, miles. */
     private fun defaultUnits(): String {
         val cc = detectedCountry.uppercase()

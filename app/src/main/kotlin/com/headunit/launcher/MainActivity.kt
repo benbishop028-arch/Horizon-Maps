@@ -306,6 +306,14 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideBars()
     }
 
+    /** Buttons on a Bluetooth remote or keyboard with a job of their own (#828). */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (::engine.isInitialized) try { if (RemoteKeys.press(event, engine) { typing() }) return true } catch (e: Exception) { android.util.Log.w("MainActivity", "remote button failed", e) }
+        return super.dispatchKeyEvent(event)
+    }
+    private fun typing(): Boolean = currentFocus?.onCheckIsTextEditor() == true ||
+        androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

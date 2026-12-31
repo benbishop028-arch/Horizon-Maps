@@ -221,6 +221,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Lock typing while driving", "Voice search still works", "While driving", 9),
     SettingRef("Media controls", "Back, play / pause and next at the bottom of the screen while music or radio plays on this device, from any app", "While driving", 9),
     SettingRef("Song and artwork", "Shows what's playing. Needs notification access, the same as home screen apps use for their media controls", "While driving", 9),
+    SettingRef("Remote buttons", "For Bluetooth remotes, handlebar controllers and keyboards", "Remote buttons", 9),
     SettingRef("Map buttons", "Which buttons show on the map: compass, report, sound, other routes, clean view, overview", "Map buttons", 9),
     SettingRef("Speed cameras", "", "Cameras", 7),
     SettingRef("Camera warning distance", "How far before a speed camera you're warned. A bit sooner at high speed", "Cameras", 7),
