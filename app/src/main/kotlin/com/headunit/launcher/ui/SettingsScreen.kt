@@ -1485,7 +1485,7 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         }
         // the brands you prefer, for a fuel card or a favourite chain (mronion212, #880)
         if (prefs.s(PreferenceKeys.FUEL_TYPE, "E10") != "EV") {
-            SFieldItem(L.t("Fuel brands"), prefs.s(PreferenceKeys.FUEL_BRANDS, ""), L.t("Names separated by commas. Blank for any"), placeholder = "Shell, Esso") { prefs.put(PreferenceKeys.FUEL_BRANDS, it.take(200)) }
+            FuelBrandsItem(prefs, engine.detectedCountry, engine.fuelSeen)
             if (prefs.s(PreferenceKeys.FUEL_BRANDS, "").isNotBlank()) SChoice(L.t("Your brands"), listOf("first" to L.t("Show these first"), "only" to L.t("Only these")),
                 prefs.s(PreferenceKeys.FUEL_BRANDS_MODE, "first"), def = "first") { prefs.put(PreferenceKeys.FUEL_BRANDS_MODE, it) }
         }

@@ -6385,8 +6385,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return mine.ifEmpty { l }
     }
 
+    /** Names of the stations found since the app opened, for the list of brands in the settings. */
+    val fuelSeen: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet())
     private fun sortNearby(l: List<Nearby>): List<Nearby> {
         val s = sortPlain(l)
+        if (nearbyKind == "fuel" && fuelSeen.size < 300) for (n in l) fuelSeen += n.place.name
         val want = if (nearbyKind == "fuel") fuelWanted() else emptyList()
         // (your brands first, each part in its own order)
         return if (want.isEmpty()) s else s.partition { FuelBrands.hit(want, it.place.name, it.place.sub, it.extra) }.let { it.first + it.second }
