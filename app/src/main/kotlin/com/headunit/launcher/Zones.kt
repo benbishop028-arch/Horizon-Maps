@@ -110,6 +110,65 @@ object Zones {
         return zones.filter { it.maxLat > s - a && it.minLat < n + a && it.maxLon > w - b && it.minLon < e + b }
     }
 
+    /**
+     * The boxes to ask TomTom to keep out of, for the zones [r] still goes into: one round each zone, in the order the route reaches
+     * them, as many as fit in TomTom's ten next to the [used] ones already taken (roads you asked to avoid, closures).
+     * Only the zones the route really enters, instead of every zone near the trip: on a long trip there are many more than ten
+     * (21 between Girona and Valencia), and the ones past the tenth were never avoided.
+     */
+    fun boxesFor(r: Route, zones: List<Zone>, used: Int): List<Pair<LL, LL>> {
+        val room = 10 - used
+        if (room <= 0) return emptyList()
+        return touched(r, zones).map { it.first }.take(room).map { LL(it.minLat, it.minLon) to LL(it.maxLat, it.maxLon) }
+    }
+
+    /**
+     * Where [r] first goes into each zone: (zone, metres from the route start), nearest first. Every stretch of the route is checked
+     * against the zone's edges, so a route that only clips a corner between two of its points counts too ([entries], for the
+     * warning, looks every 150 m).
+     */
+    fun touched(r: Route, zones: List<Zone>): List<Pair<Zone, Double>> {
+        if (zones.isEmpty() || r.pts.size < 2) return emptyList()
+        var minLat = 90.0; var maxLat = -90.0; var minLon = 180.0; var maxLon = -180.0
+        for (p in r.pts) { if (p.lat < minLat) minLat = p.lat; if (p.lat > maxLat) maxLat = p.lat; if (p.lon < minLon) minLon = p.lon; if (p.lon > maxLon) maxLon = p.lon }
+        val out = ArrayList<Pair<Zone, Double>>()
+        for (z in zones) {
+            if (z.maxLat < minLat || z.minLat > maxLat || z.maxLon < minLon || z.minLon > maxLon) continue
+            for (i in 0 until r.pts.size - 1) {
+                val a = r.pts[i]; val b = r.pts[i + 1]
+                if (maxOf(a.lat, b.lat) < z.minLat || minOf(a.lat, b.lat) > z.maxLat || maxOf(a.lon, b.lon) < z.minLon || minOf(a.lon, b.lon) > z.maxLon) continue
+                // (where along the stretch it goes in, so two zones on one long stretch come in the right order)
+                val t = if (inside(z, a)) 0.0 else firstEdge(z, a, b) ?: if (inside(z, b)) 1.0 else continue
+                out += z to r.cum[i] + t * (r.cum[i + 1] - r.cum[i])
+                break
+            }
+        }
+        return out.sortedBy { it.second }
+    }
+
+    /** How far along a–b (0 to 1) it first crosses one of the zone's edges, or null if it crosses none. */
+    private fun firstEdge(z: Zone, a: LL, b: LL): Double? {
+        var best: Double? = null
+        for (ring in z.rings) for (k in ring.indices) {
+            val t = cross(a, b, ring[k], ring[(k + 1) % ring.size]) ?: continue
+            if (best == null || t < best) best = t
+        }
+        return best
+    }
+
+    /** Where the stretch a–b crosses c–d, as a share of the way from a to b, or null if they don't cross (flat, in degrees: fine
+     *  over a zone's size). */
+    private fun cross(a: LL, b: LL, c: LL, d: LL): Double? {
+        val rx = b.lon - a.lon; val ry = b.lat - a.lat
+        val sx = d.lon - c.lon; val sy = d.lat - c.lat
+        val den = rx * sy - ry * sx
+        if (den == 0.0) return null
+        val qx = c.lon - a.lon; val qy = c.lat - a.lat
+        val t = (qx * sy - qy * sx) / den
+        val u = (qx * ry - qy * rx) / den
+        return if (t in 0.0..1.0 && u in 0.0..1.0) t else null
+    }
+
     fun inside(z: Zone, p: LL): Boolean {
         if (p.lat < z.minLat || p.lat > z.maxLat || p.lon < z.minLon || p.lon > z.maxLon) return false
         var inside = false

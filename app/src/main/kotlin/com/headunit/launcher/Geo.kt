@@ -619,15 +619,25 @@ object TomTomRest {
         return out
     }
 
-    fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false): List<Route> {
-        val rects = avoidRects
-        avoidDropped = false
-        departApplied = false
+    /** What one route request found out: whether the departure time was taken, and whether the areas to avoid had to be left out. */
+    class Outcome { @Volatile var departApplied = false; @Volatile var avoidDropped = false }
+
+    /**
+     * [rects]: the areas to keep out of, [avoidRects] unless given (the boxes round clean air zones a route still enters, with those).
+     * [outcome]: given, what the request found out goes there and not into [departApplied] and [avoidDropped], which the trip being
+     * planned reads (the extra request for clean air zones, whose routes may not be used).
+     */
+    fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
+               rects: List<Pair<LL, LL>> = avoidRects, outcome: Outcome? = null): List<Route> {
+        fun dropped(v: Boolean) { if (outcome != null) outcome.avoidDropped = v else avoidDropped = v }
+        fun applied(v: Boolean) { if (outcome != null) outcome.departApplied = v else departApplied = v }
+        dropped(false)
+        applied(false)
         // (the toll-free route is timed for the same moment as the others, and offered only when it was: from each request's own
         // answer, not departApplied, which another route request running at the same time can change)
         fun ask(body: String?): List<Route> {
             val (got, dep) = routesWith(key, from, to, alternatives, departAtMs, via, headingDeg, quick, body)
-            departApplied = dep
+            applied(dep)
             return withNoToll(got, !quick) {
                 val (free, freeDep) = routesWith(key, from, to, false, if (dep) departAtMs else 0L, via, headingDeg, quick, body, noToll = true)
                 if (freeDep == dep) free else emptyList()
@@ -640,7 +650,7 @@ object TomTomRest {
             // no way round the areas (or the request was refused): route normally and say so
             if (m == "no signal" || m.startsWith("too many") || m.startsWith("TomTom didn't accept") || m.startsWith("This TomTom key")) throw e
             val r = ask(null)
-            avoidDropped = true
+            dropped(true)
             r
         }
     }
