@@ -9822,6 +9822,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val hush = stopPause != null
             if (!hush && fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
                 earlyLaneFor = cur.off
+                // (said at two miles already: the lanes are the call for a mile, without the exit itself again straight after, #835)
+                if ("${sk}w" in said) said.add("${sk}e")
                 L.voiced {
                     val said0 = turnSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) ?: Geo.laneAdvice(it, cur.maneuver) }
                     speak(L.voiced { L.t(if (imperial) "In about a mile, {0}" else "In about one and a half kilometres, {0}", said0) })
@@ -9889,6 +9891,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val fFrom = if (familiar) 330.0 else 520.0
             // a heads-up well ahead on fast roads, then the main call-out, then the final one at the junction
             // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out)
+            // (at motorway speed the first one is two miles out, or 3 km, as on the signs: a mile is under a minute, #835)
+            if (!hush && !familiar && p0Speed() > 24.5 && !arriving && (if (imperial) d <= 3260 && d > 2900 else d <= 3050 && d > 2700) && said.add("${sk}w"))
+                speak(L.voiced { L.t("In {0}, {1}", if (imperial) L.t("{0} miles", "2") else L.t("{0} kilometres", "3"), smartPhrase(cur, null, word, tail)) })
             if (!hush && !familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
                 speak(L.voiced { L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)) })
             if (!hush && d <= fFrom && d > 200 && said.add("${sk}f"))
