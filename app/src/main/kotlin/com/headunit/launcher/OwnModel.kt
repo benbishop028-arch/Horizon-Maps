@@ -19,7 +19,8 @@ object OwnModel {
     private const val PREFIX = "own_model_"
 
     /** The saved model, or null when there's none. */
-    fun file(ctx: Context): File? = ctx.filesDir.listFiles()?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(".glb") }?.maxByOrNull { it.lastModified() }
+    // (the one in use: each saved vehicle can have a model of its own, #909)
+    fun file(ctx: Context): File? = stamp(Prefs(ctx)).takeIf { it.isNotBlank() }?.let { File(ctx.filesDir, "$PREFIX$it.glb") }?.takeIf { it.exists() } ?: ctx.filesDir.listFiles()?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(".glb") }?.maxByOrNull { it.lastModified() }
 
     /** "file://…" for the map, or null. */
     fun uri(ctx: Context): String? = file(ctx)?.let { "file://" + it.absolutePath }
@@ -64,8 +65,9 @@ object OwnModel {
             val stamp = System.currentTimeMillis()
             val dest = File(ctx.filesDir, "$PREFIX$stamp.glb")
             if (!use.renameTo(dest)) { use.copyTo(dest, true) }
-            // the older copies go
-            ctx.filesDir.listFiles()?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(".glb") && it != dest }?.forEach { it.delete() }
+            // the older copies go, but not another vehicle's
+            val keep = Garage.models(prefs).map { "$PREFIX$it.glb" }
+            ctx.filesDir.listFiles()?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(".glb") && it != dest && it.name !in keep }?.forEach { it.delete() }
             prefs.put(PreferenceKeys.OWN_MODEL, "$stamp|$total|$extent|$name")
             prefs.put(SIDE_KEY, "$stamp:$extent")
             return null

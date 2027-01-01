@@ -961,6 +961,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nPlusHeadUnit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nStreetNames.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOffTrack.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nVehicleKeeps.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRemote.rows(code))
         for (code in m.keys) addOwn(m, code, I18nStopPause.rows(code))
         for (code in m.keys) addOwn(m, code, I18nVehicles.rows(code))

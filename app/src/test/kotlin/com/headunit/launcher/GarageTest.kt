@@ -13,5 +13,12 @@ class GarageTest {
         // only what belongs to a vehicle is ever put back into the settings
         assertNull(b[1].set["other"])
     }
+    @Test fun whatItRunsOnIsKeptToo() {
+        val v = Garage.read(Garage.write(listOf(Garage.Saved("1", "a", mapOf(PreferenceKeys.FUEL_TYPE to "EV", PreferenceKeys.OWN_MODEL to "123|9|4.4|x.glb", "full" to "1")), Garage.Saved("2", "old", mapOf(PreferenceKeys.VEHICLE to "car")))))
+        assertTrue(v[0].full); assertEquals("EV", v[0].set[PreferenceKeys.FUEL_TYPE]); assertEquals("123|9|4.4|x.glb", v[0].set[PreferenceKeys.OWN_MODEL])
+        // (saved by an older version: what it doesn't say is left alone)
+        assertFalse(v[1].full)
+        assertEquals((Garage.KEYS + Garage.MORE).size, (Garage.KEYS + Garage.MORE).toSet().size)
+    }
     @Test fun aDamagedListIsNoList() { assertTrue(Garage.read("{not a list").isEmpty()); assertTrue(Garage.read("").isEmpty()); assertTrue(Garage.read("[1,{\"name\":\"x\"}]").isEmpty()) }
 }

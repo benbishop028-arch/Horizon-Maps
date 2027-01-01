@@ -45,10 +45,12 @@ internal fun vehicleIcon(lorry: Boolean) = if (lorry) Icons.Rounded.LocalShippin
 
 /** "4.0 m × 2.55 m × 16.5 m · 44 t", or just "Car". */
 private fun vehicleLine(v: Garage.Saved): String {
-    if (!v.lorry) return L.t("Car")
+    // (what it runs on, for one that has that saved)
+    val fuel = if (v.full || v.set.containsKey(PreferenceKeys.FUEL_TYPE)) " · " + com.headunit.launcher.FuelFinder.fuelName(v.set[PreferenceKeys.FUEL_TYPE] ?: "E10") else ""
+    if (!v.lorry) return L.t("Car") + fuel
     fun m(k: String, d: Int) = String.format(Locale.US, "%.2f", v.num(k, d) / 100.0).removeSuffix("0")
     val t = v.num(PreferenceKeys.LORRY_WEIGHT, 440)
-    return L.t("{0} m high · {1} t · {2} m long", m(PreferenceKeys.LORRY_HEIGHT, 400), if (t % 10 == 0) "${t / 10}" else String.format(Locale.US, "%.1f", t / 10.0), m(PreferenceKeys.LORRY_LENGTH, 1650))
+    return L.t("{0} m high · {1} t · {2} m long", m(PreferenceKeys.LORRY_HEIGHT, 400), if (t % 10 == 0) "${t / 10}" else String.format(Locale.US, "%.1f", t / 10.0), m(PreferenceKeys.LORRY_LENGTH, 1650)) + fuel
 }
 
 /** Settings › Routes & vehicle: your vehicles, the one in use outlined; a tap on another switches to it (#876). */
@@ -58,10 +60,10 @@ internal fun VehiclesGroup(prefs: Prefs) {
     val saved = Garage.all(prefs)
     val now = Garage.inUse(prefs)
     // (only the one: shown as it is, without being saved)
-    val list = saved.ifEmpty { listOf(Garage.Saved("", L.t("My vehicle"), Garage.KEYS.associateWith { prefs.s(it, "") })) }
+    val list = saved.ifEmpty { listOf(Garage.Saved("", L.t("My vehicle"), (Garage.KEYS + PreferenceKeys.FUEL_TYPE).associateWith { prefs.s(it, "") }.filterValues { it.isNotBlank() })) }
     var edit by remember { mutableStateOf<Garage.Saved?>(null) }
     var adding by remember { mutableStateOf(false) }
-    SGroup(L.t("Your vehicles"), footer = if (saved.size > 1) L.t("The settings below are for the one in use") else null) {
+    SGroup(L.t("Your vehicles"), footer = if (saved.size > 1) L.t("Each keeps its own size, fuel, efficiency, battery and arrow") else null) {
         Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (v in list) {
                 val on = saved.isEmpty() || v.id == now

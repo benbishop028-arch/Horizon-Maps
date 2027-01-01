@@ -11,11 +11,21 @@ import org.json.JSONObject
 internal object Garage {
     class Saved(val id: String, val name: String, val set: Map<String, String>) {
         val lorry: Boolean get() = set[PreferenceKeys.VEHICLE] == "lorry"
+        val full: Boolean get() = FULL in set
         fun num(key: String, def: Int): Int = set[key]?.toIntOrNull() ?: def
     }
     /** What belongs to a vehicle. */
     val KEYS = listOf(PreferenceKeys.VEHICLE, PreferenceKeys.LORRY_HEIGHT, PreferenceKeys.LORRY_WIDTH, PreferenceKeys.LORRY_LENGTH, PreferenceKeys.LORRY_WEIGHT,
         PreferenceKeys.LORRY_AXLE, PreferenceKeys.LORRY_HAZMAT, PreferenceKeys.LORRY_ADR, PreferenceKeys.TOP_SPEED, PreferenceKeys.TOP_SPEED_UNIT)
+    /**
+     * And since 2027 what it runs on, what it uses, what the app has learnt of its battery, and its arrow or 3D model (SirColeslaw #909, desko1973 #901).
+     * A vehicle saved before then has none of these: switching to it leaves them as they are, and they're its own from then on.
+     */
+    val MORE = listOf(PreferenceKeys.FUEL_TYPE, PreferenceKeys.FUELMPG, PreferenceKeys.EVMPK, PreferenceKeys.EV_BATTERY_KWH, PreferenceKeys.EV_CHARGE_PCT, PreferenceKeys.EV_MIN_ARRIVE,
+        PreferenceKeys.EV_MIN_KW, PreferenceKeys.EV_SAMPLES, PreferenceKeys.EV_SHOW_FUEL, PreferenceKeys.POI_FUEL, PreferenceKeys.POI_EV,
+        PreferenceKeys.LOCATOR, PreferenceKeys.MODEL_SHAPE, PreferenceKeys.CAR_MODEL, PreferenceKeys.CAR_COLOUR, PreferenceKeys.ARROW_COLOUR, PreferenceKeys.OWN_MODEL, PreferenceKeys.OWN_MODEL_SIZE, PreferenceKeys.MODEL_TURN)
+    /** In a saved vehicle: it has [MORE] too, so one that's missing was never set. */
+    private const val FULL = "full"
     const val MOST = 12
 
     fun read(text: String): List<Saved> = try {
@@ -23,7 +33,7 @@ internal object Garage {
         (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
             val s = o.optJSONObject("set") ?: JSONObject()
-            Saved(o.optString("id").ifBlank { return@mapNotNull null }, o.optString("name"), KEYS.filter { s.has(it) }.associateWith { s.optString(it) })
+            Saved(o.optString("id").ifBlank { return@mapNotNull null }, o.optString("name"), (KEYS + MORE + FULL).filter { s.has(it) }.associateWith { s.optString(it) })
         }
     } catch (e: Exception) { emptyList() }
 
@@ -36,11 +46,13 @@ internal object Garage {
         val now = inUse(prefs)
         return read(t).map { if (it.id == now) Saved(it.id, it.name, live(prefs)) else it }
     }
+    /** The 3D model files still wanted by one of them ([OwnModel.stamp]). */
+    fun models(prefs: Prefs): Set<String> = read(prefs.s(PreferenceKeys.VEHICLES, "")).mapNotNull { it.set[PreferenceKeys.OWN_MODEL]?.substringBefore('|') }.toSet()
     fun inUse(prefs: Prefs): String = prefs.s(PreferenceKeys.VEHICLE_IN_USE, "")
-    private fun live(prefs: Prefs): Map<String, String> = KEYS.mapNotNull { k -> prefs.s(k, "").takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
+    private fun live(prefs: Prefs): Map<String, String> = (KEYS + MORE).mapNotNull { k -> prefs.s(k, "").takeIf { it.isNotBlank() }?.let { k to it } }.toMap() + (FULL to "1")
 
     private fun bringOut(prefs: Prefs, v: Saved) {
-        for (k in KEYS) { val x = v.set[k]; if (x == null) prefs.remove(k) else prefs.put(k, x) }
+        for (k in if (v.full) KEYS + MORE else KEYS) { val x = v.set[k]; if (x == null) prefs.remove(k) else prefs.put(k, x) }
         prefs.put(PreferenceKeys.VEHICLE_IN_USE, v.id)
         Vehicle.load(prefs)
     }
