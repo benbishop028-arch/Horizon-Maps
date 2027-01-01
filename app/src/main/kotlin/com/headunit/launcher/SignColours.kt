@@ -23,6 +23,25 @@ internal object SignColours {
     /** Green motorways, blue main roads. */
     private val greenMotorways = setOf("SE", "FI", "RU", "LT", "UA", "RO", "CZ", "SK", "CH", "IT", "SI", "HR", "BA", "AL", "GR", "BG", "TR")
 
+    private val yellow = setOf("DE", "NL", "LU")
+    private val white = setOf("BE", "ES", "PT")
+    /** Countries the card keeps its usual colour in: motorway, other roads. (Green everywhere; or blue and green one way or the other.) */
+    private val more: Map<String, Pair<Long, Long>> = mapOf(
+        "US" to (0xFF006B54 to 0xFF006B54), "CA" to (0xFF006B54 to 0xFF006B54), "MX" to (0xFF006B54 to 0xFF006B54), "AU" to (0xFF006B54 to 0xFF006B54), "NZ" to (0xFF006B54 to 0xFF006B54),
+        "BR" to (0xFF006B54 to 0xFF006B54), "KR" to (0xFF006B54 to 0xFF006B54), "SG" to (0xFF006B54 to 0xFF006B54),
+        "JP" to (0xFF007A3D to 0xFF0B4EA2), "CN" to (0xFF007A3D to 0xFF0B4EA2), "MY" to (0xFF007A3D to 0xFF0B4EA2),
+        "ZA" to (0xFF0065B3 to 0xFF00703C), "IN" to (0xFF0065B3 to 0xFF00703C), "IL" to (0xFF0065B3 to 0xFF00703C),
+    )
+
+    /** The road name under your arrow in the signs' colours (#907): the background and the writing, or null to keep its usual blue. */
+    fun name(country: String, motorway: Boolean): Pair<Long, Long>? {
+        val cc = country.uppercase(); val light = 0xFFFFFFFF; val dark = 0xFF111111
+        card(cc, motorway)?.let { return it.first to light }
+        if (cc in yellow) return 0xFFFFCC00 to dark
+        if (cc in white) return light to dark
+        return more[cc]?.let { (if (motorway) it.first else it.second) to light }
+    }
+
     /** The card's two colours (top, deeper) as ARGB, or null to keep the usual colour. */
     fun card(country: String, motorway: Boolean): Pair<Long, Long>? {
         val cc = country.uppercase()

@@ -8,6 +8,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Belgian Dutch voice: pick "Nederlands (België)" as the voice language in Settings › Language to hear directions in a Belgian voice, if your phone has one (thanks to Dixet, #900)
 - Fuel prices in Slovenia: live prices from the official goriva.si, with no key needed (thanks to em-pi-three, #912)
 - Switches for lit windows and shops: turn off the lights in the windows of 3D buildings (Settings › 3D & light), or the names and icons of shops and other places (Settings › Shown on the map) (thanks to giangigiugiangigia, #920)
+- Road name in the colours of road signs: under your arrow, such as green in the US, or blue on motorways and green on other roads in the UK (Settings › Display › Road name colour › Road signs) (thanks to bug67, #907)
 
 ### Improved
 - Motorway exits announced sooner: at motorway speed the exit is now first called out 2 miles (3 km) ahead, then your lane at about a mile (thanks to shoman94, #835)

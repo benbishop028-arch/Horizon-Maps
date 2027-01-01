@@ -250,7 +250,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Search bar at the bottom**: just above the home sheet within reach, with the results above it. Off keeps it at the top.
 
 **While driving**
-- **Where the road name goes**: under the arrow, at the bottom or off. **Road name colour** (under the arrow): blue, or white with black writing. It covers Android Auto too. **Road name when driving without a route**, and **Heading next to the road name** ("Heading E").
+- **Where the road name goes**: under the arrow, at the bottom or off. **Road name colour** (under the arrow): blue, white with black writing, or *Road signs*: the colours of the country's signs, such as green in the US, and blue on motorways in the UK. It covers Android Auto too. **Road name when driving without a route**, and **Heading next to the road name** ("Heading E").
 - **Town or district after the road name**: on a second line under the road, for streets that run through more than one town. Off to begin with. It needs no key; the first time you drive in an area it needs a signal.
 - **Clock on the map**: the time with the speedometer, handy when the status bar is covered.
 - **Lock typing while driving**: voice search still works.

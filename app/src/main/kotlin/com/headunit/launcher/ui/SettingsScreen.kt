@@ -1705,7 +1705,7 @@ private fun LayoutSection(prefs: Prefs, engine: NavEngine) {
         val nameAt = prefs.s(PreferenceKeys.ROAD_NAME_AT, "arrow")
         SChoice(L.t("Where the road name goes"), listOf("arrow" to L.t("Under the arrow"), "bottom" to L.t("At the bottom"), "off" to L.t("Off")), nameAt,
             if (nameAt == "bottom") L.t("A steady pill at the bottom of the screen") else null) { prefs.put(PreferenceKeys.ROAD_NAME_AT, it) }
-        if (nameAt == "arrow") SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
+        if (nameAt == "arrow") SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White"), "signs" to L.t("Road signs")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
         if (nameAt == "arrow") SToggle(prefs, L.t("Road name when driving without a route"), "cruise", true)
         if (nameAt != "off" && (nameAt == "bottom" || prefs.b("cruise", true))) SToggle(prefs, L.t("Heading next to the road name"), PreferenceKeys.CRUISE_HEADING, true, L.t("\"Heading E\" after the road. Off shows just the road"))
         if (nameAt != "off") SToggle(prefs, L.t("Town or district after the road name"), PreferenceKeys.ROAD_AREA, false, L.t("Shows where the street is, for streets that run through more than one town"))
@@ -1873,7 +1873,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
             SChoice(L.t("Place icon size"), listOf("small" to L.t("Small"), "normal" to L.t("Normal"), "large" to L.t("Large"), "largest" to L.t("Largest")),
                 prefs.s(PreferenceKeys.CAR_POI_SIZE, poiPhone), def = poiPhone) { prefs.put(PreferenceKeys.CAR_POI_SIZE, it) }
             SChoice(L.t("Street names on the map"), listOf("all" to L.t("All"), "main" to L.t("Main roads only"), "off" to L.t("Off")), prefs.s(PreferenceKeys.CAR_STREET_NAMES, "all"), def = "all") { prefs.put(PreferenceKeys.CAR_STREET_NAMES, it) }
-            SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
+            SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White"), "signs" to L.t("Road signs")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
         }
     }
 }

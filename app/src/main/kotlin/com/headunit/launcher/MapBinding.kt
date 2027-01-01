@@ -6400,12 +6400,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** The road you're on, in a Google-style pill: deep blue, fully rounded, bold white text, a soft shadow. Drawn at 2x (shown at half). */
-    private fun roadBitmap(name: String, white: Boolean = roadWhite, inTwo: Pair<String, String>? = null): Bitmap {
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = if (white) 0xFF111111.toInt() else 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
+    private fun roadBitmap(name: String, look: Pair<Int, Int>? = roadColours, inTwo: Pair<String, String>? = null): Bitmap {
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = look?.second ?: 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
         // (a second line, after a line break, is the town or district, smaller: after the name it cut long names short, desko1973 #574)
         val txt = if (name.isBlank()) " " else name.substringBefore('\n')
         val sub = name.substringAfter('\n', "")
-        val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = if (white) 0xFF3C4043.toInt() else 0xE6FFFFFF.toInt() }
+        val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = if (look?.second == 0xFF111111.toInt()) 0xFF3C4043.toInt() else 0xE6FFFFFF.toInt() }
         val maxText = 640f
         fun fit(t: String, p: Paint) = if (p.measureText(t) > maxText) android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), maxText, android.text.TextUtils.TruncateAt.END).toString() else t
         val shown = fit(inTwo?.first ?: txt, tp); val more = if (inTwo == null) "" else fit(inTwo.second, tp)
@@ -6418,9 +6418,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val c = Canvas(bmp)
         val rect = android.graphics.RectF(8f, 6f, 8f + w, 6f + hgt)
         c.drawRoundRect(android.graphics.RectF(rect).apply { offset(0f, 4f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(6f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
-        if (white) {
-            c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt() })
-            c.drawRoundRect(android.graphics.RectF(rect).apply { inset(4f, 4f) }, rad - 4f, rad - 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        if (look != null) {
+            c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.second })
+            c.drawRoundRect(android.graphics.RectF(rect).apply { inset(4f, 4f) }, rad - 4f, rad - 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.first })
         } else {
             c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFF3B8BD0.toInt(), 0xFF2A72B5.toInt(), android.graphics.Shader.TileMode.CLAMP)
@@ -6455,11 +6455,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         roadView.setImageBitmap(next); roadInTwo = !roadInTwo
     }
 
-    /** The road name in white with black writing, instead of blue (Settings > Road name colour). */
-    private var roadWhite = false
-    fun setRoadNameWhite(on: Boolean) {
-        if (on == roadWhite) return
-        roadWhite = on
+    /** The road name's background and writing instead of the usual blue (Settings > Road name colour): white, or as the road signs (#907). */
+    private var roadColours: Pair<Int, Int>? = null
+    fun setRoadNameLook(c: Pair<Int, Int>?) {
+        if (c == roadColours) return
+        roadColours = c
         drawRoadName()
         placeLocator()
     }

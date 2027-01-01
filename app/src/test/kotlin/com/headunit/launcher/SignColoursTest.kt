@@ -29,4 +29,12 @@ class SignColoursTest {
         assertNull(SignColours.card("US", true))
         assertNull(SignColours.card("", false))
     }
+
+    @Test fun theRoadNameHasLightSignsToo() {
+        assertEquals(0xFF006B54 to 0xFFFFFFFF, SignColours.name("us", false))
+        assertEquals(0xFFFFCC00 to 0xFF111111, SignColours.name("NL", false))
+        assertEquals(0xFF0065B3 to 0xFFFFFFFF, SignColours.name("NL", true))
+        assertEquals(0xFF00703C to 0xFFFFFFFF, SignColours.name("GB", false))
+        assertNull(SignColours.name("", false))
+    }
 }

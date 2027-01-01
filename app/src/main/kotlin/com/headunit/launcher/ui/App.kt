@@ -286,8 +286,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(richLook) { map.setRichRoute(richLook) }
     val roadNamePct = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, roadNameDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 200)
     LaunchedEffect(roadNamePct) { map.setRoadNameScale(roadNamePct / 100f) }
-    val roadWhite = prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white"
-    LaunchedEffect(roadWhite) { map.setRoadNameWhite(roadWhite) }
+    RoadNameLook(engine)
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
     LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }

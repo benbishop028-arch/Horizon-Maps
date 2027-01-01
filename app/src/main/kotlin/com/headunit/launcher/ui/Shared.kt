@@ -48,6 +48,20 @@ import com.headunit.launcher.PreferenceKeys
 fun isImperial(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.TEMPERATURE_UNIT, if (prefs.s(PreferenceKeys.COUNTRYDETECTED, "").uppercase() in com.headunit.launcher.FAHRENHEIT_COUNTRIES) "F" else "C") == "F"
 
 /** Colour for a weather code (Open-Meteo / WMO codes). */
+/** The road name's background and writing as chosen in Settings, for the road you're on; null for the usual blue. */
+internal fun roadNameColours(look: String, country: String, motorway: Boolean): Pair<Int, Int>? = when (look) {
+    "white" -> 0xFFFFFFFF.toInt() to 0xFF111111.toInt()
+    "signs" -> com.headunit.launcher.SignColours.name(country, motorway)?.let { it.first.toInt() to it.second.toInt() }
+    else -> null
+}
+/** Keeps the map's road name in those colours. On its own, so a new road or country redraws nothing else. */
+@Composable
+internal fun RoadNameLook(engine: com.headunit.launcher.NavEngine) {
+    val look = engine.prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue")
+    val colours = if (look == "signs") roadNameColours(look, engine.detectedCountry, engine.onMotorway == true) else roadNameColours(look, "", false)
+    androidx.compose.runtime.LaunchedEffect(colours) { engine.map.setRoadNameLook(colours) }
+}
+
 /** The Road name size setting's starting value: bigger on a phone, where it was hard to read at a glance (#899). Anyone who has moved the slider keeps their own. */
 internal fun roadNameDefault(ctx: android.content.Context): Int = if (buttonSizeDefault(ctx) == 100) 130 else 100
 
