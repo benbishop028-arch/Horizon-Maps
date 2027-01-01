@@ -1976,13 +1976,16 @@ internal fun ImmSpeed(engine: NavEngine) {
     }
     // the phone's battery level with the speedometer on the car screen (Settings › Android Auto › Phone battery), the same way
     // (joel941703-hash #430)
-    if (shownCar(engine) && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false) && engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed") == "speed") {
+    // (and your height above that, bug67 #907)
+    val battery = shownCar(engine) && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false) && engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed") == "speed"
+    val carHeight = shownCar(engine) && engine.prefs.b(PreferenceKeys.CAR_ALTITUDE, false)
+    if (battery || carHeight) {
         val atTop = LocalSpeedAtTop.current
         val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !LocalVw.current.dock
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
-            if (!atTop) PhoneBattery(engine)
+            if (!atTop) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) { if (carHeight) MapAltitude(engine); if (battery) PhoneBattery(engine) }
             ImmSpeedOnly(engine)
-            if (atTop) PhoneBattery(engine)
+            if (atTop) { if (battery) PhoneBattery(engine); if (carHeight) MapAltitude(engine) }
         }
         return
     }

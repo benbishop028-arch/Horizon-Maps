@@ -1792,6 +1792,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
         val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micOk = granted }
         SGroup(L.t("Location")) {
             SToggle(prefs, L.t("Use the car's GPS"), PreferenceKeys.CAR_GPS, true, L.t("Off uses only the phone's GPS for your position and direction. Try off if the arrow turns sideways or lags behind"))
+            SToggle(prefs, L.t("Altitude"), PreferenceKeys.CAR_ALTITUDE, false, L.t("Your height above sea level, above your speed"))
         }
         SGroup(L.t("Phone battery")) {
             SToggle(prefs, L.t("Phone battery on the car screen"), PreferenceKeys.CAR_PHONE_BATTERY, false, L.t("The phone's battery level beside the speedometer"))

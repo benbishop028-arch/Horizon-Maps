@@ -417,6 +417,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 
 **Your car and phone**
 - **Use the car's GPS**: off uses only the phone's GPS. Try off if the arrow turns sideways or lags behind.
+- **Altitude**: your height above sea level, above the speedometer on Android Auto. Off to begin with.
 - **Phone battery on the car screen**: your phone's battery level beside the speedometer.
 - **Microphone**: voice search on the car screen.
 - **Use car data** and **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position, if your car supports it. Without it, the app uses GPS and the battery % you set.

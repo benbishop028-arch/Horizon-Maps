@@ -8,13 +8,14 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Belgian Dutch voice: pick "Nederlands (België)" as the voice language in Settings › Language to hear directions in a Belgian voice, if your phone has one (thanks to Dixet, #900)
 - Fuel prices in Slovenia: live prices from the official goriva.si, with no key needed (thanks to em-pi-three, #912)
 - Switches for lit windows and shops: turn off the lights in the windows of 3D buildings (Settings › 3D & light), or the names and icons of shops and other places (Settings › Shown on the map) (thanks to giangigiugiangigia, #920)
-- Road name in the colours of road signs: under your arrow, such as green in the US, or blue on motorways and green on other roads in the UK (Settings › Display › Road name colour › Road signs) (thanks to bug67, #907)
+- Road name in the colours of road signs: under your arrow, such as green in the US, or blue on motorways and green on other roads in the UK (Settings › Layout & buttons › Road name colour › Road signs) (thanks to bug67, #907)
+- Altitude on Android Auto: your height above sea level, above your speed (Settings › Android Auto › Altitude) (thanks to bug67, #907)
 
 ### Improved
 - Motorway exits announced sooner: at motorway speed the exit is now first called out 2 miles (3 km) ahead, then your lane at about a mile (thanks to shoman94, #835)
 - Saved vehicles remember more: each one now keeps its own fuel or electric settings, battery, and arrow or 3D model, as well as its size. Choose each vehicle once and set it up to start (thanks to SirColeslaw and desko1973, #909, #901)
 - Tram stops: they have their own teal icon on the map, so they no longer look like train stations (thanks to em-pi-three, #911)
-- Road name on phones: bigger to start with, so it's easier to read at a glance. If you've set your own size, it stays (Settings › Display › Road name size) (thanks to mronion212, #899)
+- Road name on phones: bigger to start with, so it's easier to read at a glance. If you've set your own size, it stays (Settings › Layout & buttons › Road name size) (thanks to mronion212, #899)
 
 ### Fixed
 - Avoiding clean air zones on long trips: the route kept out of only some of them, so it could still go through one, with the warning saying so. TomTom now keeps out of them itself, and if its route still goes into one, the app asks once more for a way round it (thanks to jhahvhi, #914)

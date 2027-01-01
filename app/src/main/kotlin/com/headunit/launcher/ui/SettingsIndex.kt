@@ -370,6 +370,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Keep the Report button showing", "On Android Auto, Report stays up when the other buttons fade. Needs a recent version of Android Auto", "Setting it up", 14),
     SettingRef("Sound button on the map", "Sound on / Alerts only / Muted, when not navigating.", "Setting it up", 14),
     SettingRef("Use the car's GPS", "Off uses only the phone's GPS for your position and direction. Try off if the arrow turns sideways or lags behind", "Location", 14),
+    SettingRef("Altitude", "Your height above sea level, above your speed, on Android Auto", "Location", 14),
     SettingRef("Phone battery on the car screen", "The phone's battery level beside the speedometer on Android Auto", "Phone battery", 14),
     SettingRef("Phone temperature", "Beside the battery level. Amber when it's warm, red when it's hot", "Phone battery", 14),
     SettingRef("Microphone", "", "Voice search on the car screen", 14),

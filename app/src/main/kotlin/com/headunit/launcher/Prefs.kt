@@ -221,6 +221,8 @@ internal object PreferenceKeys {
     const val CLOCK_MAP = "clockmap"
     /** Your height above sea level, above the speedometer (Inaccurate21, #867) */
     const val ALTITUDE_MAP = "altitudemap"
+    /** The same on Android Auto (#907) */
+    const val CAR_ALTITUDE = "caraltitude"
     /** Automatic backup (bijindas): the folder it goes to ("" = off), one file or a week of them, and when it last ran */
     const val AUTO_BACKUP_DIR = "autobackupdir"
     const val AUTO_BACKUP_KEEP = "autobackupkeep"
