@@ -87,12 +87,12 @@ internal class StreetModels(private val ctx: android.content.Context) {
         }
 
         /** Your own model as read: interleaved vertices (as [Mesh]), the triangles (solid first), as whole numbers (it can be big). */
-        class BigMesh(val v: FloatArray, val idx: IntArray, val solidN: Int)
+        class BigMesh(val v: FloatArray, val idx: IntArray, val solidN: Int, val artwork: OwnArtwork? = null)
 
         /**
          * Reads your own model (a glTF binary from anywhere): unlike the app's own files it may have its parts placed, turned and scaled
-         * by its node tree, more than 65,000 corners, no normals, and pictures on its faces (each corner takes the picture's colour
-         * there, see [ModelPaint]: this map has no way to show the picture itself). Null when it can't be read (compressed files, other kinds of shape). Off the
+         * by its node tree, more than 65,000 corners, no normals, and pictures on its faces (eligible opaque art keeps its UVs;
+         * [ModelPaint] corner colours remain the fallback). Null when it can't be read (compressed files, other kinds of shape). Off the
          * drawing thread: a big file takes a moment.
          */
         fun loadOwn(bytes: ByteArray): BigMesh? {
@@ -107,6 +107,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
             j.optJSONArray("extensionsRequired")?.let { r -> for (i in 0 until r.length()) if (r.optString(i).contains("draco") || r.optString(i).contains("meshopt") || r.optString(i).contains("quantization")) return null }
             var vCap = 1 shl 16; var v = FloatArray(vCap * 12); var vN = 0
             val solid = IntBuf(); val clear = IntBuf()
+            val artwork = OwnArtwork.Reader(j, bytes, binAt)
             fun floats(ai: Int, n: Int): FloatArray? {
                 val a = accs.getJSONObject(ai)
                 if (a.optInt("componentType", 5126) != 5126 || !a.has("bufferView")) return null
@@ -160,11 +161,14 @@ internal class StreetModels(private val ctx: android.content.Context) {
                     val n = pos.size / 3
                     var col = floatArrayOf(1f, 1f, 1f, 1f); var emissive = false
                     var pic: ModelPaint.Pic? = null; var uv: FloatArray? = null
+                    var artworkTexture = -1
                     if (p.has("material") && mats != null) {
                         val mt = mats.optJSONObject(p.getInt("material"))
                         val pbr = mt?.optJSONObject("pbrMetallicRoughness")
                         pbr?.optJSONArray("baseColorFactor")?.let { f -> col = FloatArray(4) { f.optDouble(it, 1.0).toFloat() } }
                         pbr?.optJSONObject("baseColorTexture")?.let { bt ->
+                            // MVP: opaque diffuse textures only; other glTF features keep the exact pre-existing fallback.
+                            if (mt?.optString("alphaMode", "OPAQUE") == "OPAQUE" && !attrs.has("COLOR_0") && !bt.has("extensions")) artworkTexture = bt.optInt("index", -1)
                             pic = bt.optInt("index", -1).takeIf { it >= 0 }?.let { picture(it) }
                             if (pic != null) {
                                 uv = attrs.optInt("TEXCOORD_" + bt.optInt("texCoord", 0), -1).takeIf { it >= 0 }?.let { fractions(it, 2) }?.takeIf { it.size >= n * 2 }
@@ -229,7 +233,12 @@ internal class StreetModels(private val ctx: android.content.Context) {
                     }
                     vN += n
                     val to = if (col[3] < 0.99f) clear else solid
+                    val first = to.n
                     for (ix in tri) if (ix in 0 until n) to.add(base + ix)
+                    val coords = uv
+                    if (artworkTexture >= 0 && coords != null && to === solid && to.n - first == tri.size && tri.size % 3 == 0) {
+                        artwork.add(artworkTexture, first, tri.size, base, n, coords, floatArrayOf(r, g, bl))
+                    }
                 }
                 return true
             }
@@ -256,7 +265,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
             if (!any) for (mi in 0 until meshes.length()) if (!addMesh(mi, id)) return null
             if (solid.n == 0 && clear.n == 0) return null
             val idx = IntArray(solid.n + clear.n); System.arraycopy(solid.a, 0, idx, 0, solid.n); System.arraycopy(clear.a, 0, idx, solid.n, clear.n)
-            return BigMesh(v.copyOf(vN * 12), idx, solid.n)
+            return BigMesh(v.copyOf(vN * 12), idx, solid.n, artwork.finish(vN))
         }
         private class IntBuf { var a = IntArray(1 shl 16); var n = 0; fun add(x: Int) { if (n == a.size) a = a.copyOf(a.size * 2); a[n++] = x } }
 
@@ -339,9 +348,12 @@ internal class StreetModels(private val ctx: android.content.Context) {
     /** Asks for the map to be drawn again (your own model is ready). */
     @Volatile var repaint: (() -> Unit)? = null
     // your own model as read (kept, so it can be sent to the graphics again after the map's drawing restarts), and which file it is
-    @Volatile private var ownMesh: BigMesh? = null
-    @Volatile private var ownKey = ""
-    private var ownReading = ""
+    private class ReadyOwn(val key: String, val model: BigMesh)
+    @Volatile private var ownReady: ReadyOwn? = null
+    @Volatile private var ownReading = ""
+    private var gpuOwnKey: String? = null
+    private var artProg: OwnArtShader? = null
+    private var triedArt = false
     @Volatile var car: Car? = null
     /** The latitude your car or arrow is at (0 before the first position). */
     val atLat: Double get() = meLat.let { if (it.isNaN()) 0.0 else it }
@@ -357,7 +369,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private var aPos = 0; private var aNrm = 0; private var aCol = 0; private var aE = 0; private var aInst = 0
     private var uMvp = 0; private var uLight = 0; private var uScale = 0; private var uThin = 0; private var uSun = 0; private var uShade = 0; private var uNight = 0
     private var uGlow = 0; private var uTint = 0; private var uHaze = 0; private var uFog = 0
-    private class GlMesh(val vbo: Int, val ibo: Int, val solidN: Int, val allN: Int, val int32: Boolean = false)
+    private class GlMesh(val vbo: Int, val ibo: Int, val solidN: Int, val allN: Int, val int32: Boolean = false, val artwork: OwnGpuArt? = null)
     private val meshes = HashMap<String, GlMesh?>()
     private val instVbo = IntArray(KINDS); private val instVer = IntArray(KINDS) { -1 }; private val instN = IntArray(KINDS); private val instFar = IntArray(KINDS); private val instMid = IntArray(KINDS)
     private val instLat = DoubleArray(KINDS); private val instLon = DoubleArray(KINDS)
@@ -368,8 +380,14 @@ internal class StreetModels(private val ctx: android.content.Context) {
         precision highp float;
         uniform mat4 u_mvp; uniform vec3 u_light; uniform vec3 u_scale; uniform vec2 u_thin;
         attribute vec3 a_pos; attribute vec3 a_nrm; attribute vec4 a_col; attribute vec2 a_e; attribute vec4 a_inst;
+        #ifdef HORIZON_ART
+        attribute vec2 a_art; varying highp vec2 v_art;
+        #endif
         varying vec4 v_c; varying float v_d; varying float v_w; varying vec2 v_e;
         void main() {
+          #ifdef HORIZON_ART
+          v_art = a_art;
+          #endif
           // the files: x east, y up, -z north; turned clockwise by the bearing; here: x east, y south, z up (metres)
           float c = cos(a_inst.z); float s = sin(a_inst.z);
           float e = a_pos.x * u_scale.x; float n = -a_pos.z * u_scale.y;
@@ -387,9 +405,15 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private val fs = """
         precision mediump float;
         uniform vec3 u_sun; uniform vec3 u_shade; uniform float u_night; uniform vec2 u_glow; uniform vec4 u_tint; uniform vec3 u_haze; uniform vec3 u_fog;
+        #ifdef HORIZON_ART
+        varying highp vec2 v_art; uniform sampler2D u_art; uniform vec3 u_factor;
+        #endif
         varying vec4 v_c; varying float v_d; varying float v_w; varying vec2 v_e;
         void main() {
           vec3 col = v_c.rgb;
+          #ifdef HORIZON_ART
+          col = texture2D(u_art, v_art).rgb * u_factor;
+          #endif
           // your colour in place of the car's paint (keeping its lighter and darker panels)
           col = mix(col, u_tint.rgb * clamp(col.g / 0.96, 0.0, 1.0), u_tint.a * v_e.y);
           // (shaded by the light's direction as well: by day the light's colour is plain white, and without this every face came out
@@ -499,9 +523,14 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private fun ownGl(path: String): GlMesh? {
         val f = java.io.File(path)
         val key = path + "@" + f.lastModified()
+        if (gpuOwnKey != key) {
+            gpuOwnKey?.let { old -> meshes.remove(old)?.let(::releaseMesh) }
+            gpuOwnKey = key
+        }
         if (meshes.containsKey(key)) return meshes[key]
-        val m = ownMesh
-        if (m != null && ownKey == key) {
+        val loaded = ownReady
+        if (loaded != null && loaded.key == key) {
+            val m = loaded.model
             val out = try {
                 val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
                 val vb = ByteBuffer.allocateDirect(m.v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(m.v); vb.position(0)
@@ -509,17 +538,20 @@ internal class StreetModels(private val ctx: android.content.Context) {
                 val ib = ByteBuffer.allocateDirect(m.idx.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer(); ib.put(m.idx); ib.position(0)
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ids[1]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, m.idx.size * 4, ib, GLES20.GL_STATIC_DRAW)
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
-                GlMesh(ids[0], ids[1], m.solidN, m.idx.size, int32 = true)
+                GlMesh(ids[0], ids[1], m.solidN, m.idx.size, int32 = true, artwork = m.artwork?.let { OwnGpuArt.upload(it) })
             } catch (e: Throwable) { note = "your model: ${e.javaClass.simpleName}"; null }
             meshes[key] = out
             return out
         }
         // (read once per file, off the drawing thread; the flat arrow shows meanwhile)
         if (ownReading != key) {
-            ownReading = key; ownState = 0; onOwn?.invoke(0)
+            synchronized(this) { ownReading = key; ownReady = null }; ownState = 0; onOwn?.invoke(0)
             Thread({
                 val r = try { loadOwn(f.readBytes()) } catch (e: Throwable) { null }
-                if (r != null) { ownMesh = r; ownKey = key; ownState = 1 } else { ownMesh = null; ownKey = ""; ownState = 2; note = "your 3D model couldn't be read here" }
+                synchronized(this@StreetModels) {
+                if (ownReading != key) return@Thread
+                if (r != null) { ownReady = ReadyOwn(key, r); ownState = 1 } else { ownReady = null; ownState = 2; note = "your 3D model couldn't be read here" }
+                }
                 onOwn?.invoke(ownState); repaint?.invoke()
             }, "own-model").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start()
         }
@@ -545,7 +577,11 @@ internal class StreetModels(private val ctx: android.content.Context) {
         GLES20.glVertexAttribPointer(aE, 2, GLES20.GL_FLOAT, false, STRIDE, 40)
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, m.ibo)
         val type = if (m.int32) GLES20.GL_UNSIGNED_INT else GLES20.GL_UNSIGNED_SHORT; val sz = if (m.int32) 4 else 2
-        if (m.solidN > 0) GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m.solidN, type, 0, n)
+        val artwork = m.artwork
+        val art = artProg
+        if (artwork != null && art != null) {
+            artwork.drawOpaque(art, prog, m.solidN, m.vbo, m.ibo, carVbo)
+        } else if (m.solidN > 0) GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m.solidN, type, 0, n)
         if (m.allN > m.solidN) {
             GLES20.glDepthMask(false)
             GLES30.glDrawElementsInstanced(GLES20.GL_TRIANGLES, m.allN - m.solidN, type, m.solidN * sz, n)
@@ -574,6 +610,11 @@ internal class StreetModels(private val ctx: android.content.Context) {
     fun draw(anchor: (Double, Double) -> FloatArray, mapZoom: Double, ppm: Double, density: Double, withFurniture: Boolean, withCar: Boolean,
              light: FloatArray, sun: FloatArray, shade: FloatArray, night: Float, haze: FloatArray, fog: FloatArray) {
         val c = car; val hasMe = !meLat.isNaN()
+        // On the GL thread only. Leaving the custom model frees its GPU buffers and textures.
+        if (c == null || !c.body.startsWith("/")) {
+            if (ownReading.isNotEmpty()) { synchronized(this) { ownReading = ""; ownReady = null } }
+            gpuOwnKey?.let { key -> meshes.remove(key)?.let(::releaseMesh); gpuOwnKey = null }
+        }
         if (!withFurniture && !(withCar && c != null && hasMe)) return
         if (!ready()) return
         GLES20.glUseProgram(prog)
@@ -657,6 +698,13 @@ internal class StreetModels(private val ctx: android.content.Context) {
                 GLES20.glUniform4f(uTint, ((col shr 16) and 255) / 255f, ((col shr 8) and 255) / 255f, (col and 255) / 255f, if (c.tint) 1f else 0f)
                 val gb = Math.min(1f, c.glowBody.toFloat() + 0.35f * night)
                 GLES20.glUniform2f(uGlow, gb, gb)
+                if (m.artwork != null) {
+                    if (!triedArt) {
+                        triedArt = true
+                        artProg = OwnArtShader.link(vs, fs, intArrayOf(aPos, aNrm, aCol, aE, aInst))
+                    }
+                    artProg?.setFrame(at, mpu, light, sun, shade, night, gb, prog)
+                }
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, 1)
             }
@@ -671,18 +719,23 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
     /** The GL things were lost with the map's drawing context: forget them (without deleting), so they're made again. */
     fun forget() {
-        prog = 0; tried = false; meshes.clear(); carVbo = 0
+        prog = 0; tried = false; meshes.clear(); carVbo = 0; artProg = null; triedArt = false; gpuOwnKey = null
         for (k in 0 until KINDS) { instVbo[k] = 0; instVer[k] = -1; instN[k] = 0 }
     }
     /** Lets go of the GL things (on the drawing thread, while the context is still there). */
+    private fun releaseMesh(m: GlMesh) {
+        m.artwork?.free()
+        GLES20.glDeleteBuffers(2, intArrayOf(m.vbo, m.ibo), 0)
+    }
     fun free() {
         try {
             if (prog != 0) GLES20.glDeleteProgram(prog)
-            for (m in meshes.values) if (m != null) GLES20.glDeleteBuffers(2, intArrayOf(m.vbo, m.ibo), 0)
+            artProg?.free()
+            for (m in meshes.values) if (m != null) releaseMesh(m)
             for (k in 0 until KINDS) if (instVbo[k] != 0) GLES20.glDeleteBuffers(1, intArrayOf(instVbo[k]), 0)
             if (carVbo != 0) GLES20.glDeleteBuffers(1, intArrayOf(carVbo), 0)
         } catch (e: Throwable) { }
-        forget()
+        synchronized(this) { ownReading = ""; ownReady = null }; forget()
     }
 }
 
