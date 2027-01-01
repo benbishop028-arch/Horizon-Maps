@@ -284,7 +284,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(blendTraffic) { map.setBlendTraffic(blendTraffic) }
     val richLook = com.headunit.launcher.AppLook.rich
     LaunchedEffect(richLook) { map.setRichRoute(richLook) }
-    val roadNamePct = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200)
+    val roadNamePct = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, roadNameDefault(androidx.compose.ui.platform.LocalContext.current)).coerceIn(70, 200)
     LaunchedEffect(roadNamePct) { map.setRoadNameScale(roadNamePct / 100f) }
     val roadWhite = prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white"
     LaunchedEffect(roadWhite) { map.setRoadNameWhite(roadWhite) }

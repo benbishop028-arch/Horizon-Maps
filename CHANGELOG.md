@@ -12,6 +12,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Motorway exits announced sooner: at motorway speed the exit is now first called out 2 miles (3 km) ahead, then your lane at about a mile (thanks to shoman94, #835)
 - Saved vehicles remember more: each one now keeps its own fuel or electric settings, battery, and arrow or 3D model, as well as its size. Choose each vehicle once and set it up to start (thanks to SirColeslaw and desko1973, #909, #901)
 - Tram stops: they have their own teal icon on the map, so they no longer look like train stations (thanks to em-pi-three, #911)
+- Road name on phones: bigger to start with, so it's easier to read at a glance. If you've set your own size, it stays (Settings › Display › Road name size) (thanks to mronion212, #899)
 
 ### Fixed
 - Avoiding clean air zones on long trips: the route kept out of only some of them, so it could still go through one, with the warning saying so. TomTom now keeps out of them itself, and if its route still goes into one, the app asks once more for a way round it (thanks to jhahvhi, #914)

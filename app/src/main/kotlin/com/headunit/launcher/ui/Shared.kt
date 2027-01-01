@@ -48,6 +48,9 @@ import com.headunit.launcher.PreferenceKeys
 fun isImperial(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.TEMPERATURE_UNIT, if (prefs.s(PreferenceKeys.COUNTRYDETECTED, "").uppercase() in com.headunit.launcher.FAHRENHEIT_COUNTRIES) "F" else "C") == "F"
 
 /** Colour for a weather code (Open-Meteo / WMO codes). */
+/** The Road name size setting's starting value: bigger on a phone, where it was hard to read at a glance (#899). Anyone who has moved the slider keeps their own. */
+internal fun roadNameDefault(ctx: android.content.Context): Int = if (buttonSizeDefault(ctx) == 100) 130 else 100
+
 /**
  * The Button size setting's starting value: 140% on a head unit (the map buttons about 72 rather than 52 across, being tapped at arm's
  * length from the driver's seat), 100% on a phone. Worked out once. Anyone who has moved the slider keeps their own size.
