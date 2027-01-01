@@ -1207,6 +1207,8 @@ object MapLibreEngine {
                 // (the app has its own compass, with its buttons; and the map library's name showed through the panel along the bottom,
                 // behind its figures. The map's credits, the round i, stay)
                 try { map.uiSettings.isCompassEnabled = false; map.uiSettings.isLogoEnabled = false } catch (t: Throwable) { }
+                // (but not on the car's screen, where it can't be tapped: the names are there in words, see CarMapCredit)
+                if (nav?.onCar == true) try { map.uiSettings.isAttributionEnabled = false } catch (t: Throwable) { }
                 map.setCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).tilt(60.0).build())
                 tiltTo(map, 72.0)
                 tiltNote += ", now ${Math.round(map.cameraPosition.tilt)}"

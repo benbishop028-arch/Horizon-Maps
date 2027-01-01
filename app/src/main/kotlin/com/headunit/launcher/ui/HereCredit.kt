@@ -36,14 +36,31 @@ internal fun hereCreditUp(engine: NavEngine): Boolean = HereTraffic.offered && H
 
 /**
  * "Traffic © HERE", as low on the map as there is room clear of the cards: at the left, or [beside] a card, or at the right. A tap opens
- * HERE's End User Terms, except on the car's screen ([car]), where it is only words. [taken] gives what covers the map, as parts of the screen
- * (left, top, right, bottom); it is looked at twice a second, only while the credit is up.
+ * HERE's End User Terms. [taken] gives what covers the map, as parts of the screen (left, top, right, bottom); it is looked at twice a second,
+ * only while the credit is up.
  */
 @Composable
-internal fun HereCredit(engine: NavEngine, car: Boolean, beside: Boolean, area: FloatArray = floatArrayOf(0f, 0f, 1f, 1f), taken: () -> List<FloatArray>) {
+internal fun HereCredit(engine: NavEngine, beside: Boolean, area: FloatArray = floatArrayOf(0f, 0f, 1f, 1f), taken: () -> List<FloatArray>) {
     if (!hereCreditUp(engine)) return
-    val c = LocalVw.current
     val ctx = LocalContext.current
+    FloatingCredit(HereTraffic.CREDIT, beside, area, { openLink(ctx, HereTraffic.TERMS) }, taken)
+}
+
+/** Who made the car screen's map, in words instead of the map library's round "i", which can't be tapped there (mronion212 #918). */
+@Composable
+internal fun CarMapCredit(engine: NavEngine, area: FloatArray, taken: () -> List<FloatArray>) {
+    val sat = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false)
+    FloatingCredit(carCredit(sat, engine.hasKey, hereCreditUp(engine)), true, area, null, taken)
+}
+
+/** The makers of what's on the map now: always the map's own, then the satellite photos' ([ownKey]: TomTom's) and the traffic's. */
+internal fun carCredit(satellite: Boolean, ownKey: Boolean, here: Boolean): String =
+    listOfNotNull("© OpenMapTiles © OpenStreetMap", if (!satellite) null else if (ownKey) "© TomTom" else "Sentinel-2 cloudless by EOX", if (here) HereTraffic.CREDIT else null).joinToString(" · ")
+
+/** [text] small on the map, where [creditPlace] finds room. [tap]: null on the car's screen, where it is only words. */
+@Composable
+private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap: (() -> Unit)?, taken: () -> List<FloatArray>) {
+    val c = LocalVw.current
     val gap = with(LocalDensity.current) { 10.dp.toPx() }
     var room by remember { mutableStateOf(IntSize.Zero) }
     var own by remember { mutableStateOf(IntSize.Zero) }
@@ -58,9 +75,9 @@ internal fun HereCredit(engine: NavEngine, car: Boolean, beside: Boolean, area: 
         }
     }
     Box(Modifier.fillMaxSize().onSizeChanged { room = it }) {
-        Text(HereTraffic.CREDIT, color = if (c.dark) Color(0xFFE6EAF2) else Color(0xFF2A2F36), fontSize = if (car) 13.sp else 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+        Text(text, color = if (c.dark) Color(0xFFE6EAF2) else Color(0xFF2A2F36), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
             modifier = Modifier.offset { at ?: IntOffset.Zero }.alpha(if (at == null) 0f else 1f).onSizeChanged { own = it }.clip(RoundedCornerShape(6.dp))
-                .then(if (car) Modifier else Modifier.clickable { openLink(ctx, HereTraffic.TERMS) })
+                .then(if (tap == null) Modifier else Modifier.clickable(onClick = tap))
                 .background(if (c.dark) Color(0xD112151C) else Color(0xE0FFFFFF)).padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }

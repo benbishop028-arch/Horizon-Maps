@@ -679,8 +679,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             if (!(guiding && hasTurn) || arriving) engine.setCover(0, 0f, 0f, 0f, 0f)
         }
 
-        // HERE's credit: under the cards, and clear of them and of what Android Auto itself covers
-        HereCredit(engine, car = true, beside = true, area = floatArrayOf(vL / wPx, vT / hPx, (vL + vW) / wPx, (vT + vH) / hPx)) {
+        // the map's credits (and HERE's): under the cards, and clear of them and of what Android Auto itself covers
+        CarMapCredit(engine, floatArrayOf(vL / wPx, vT / hPx, (vL + vW) / wPx, (vT + vH) / hPx)) {
             engine.map.covers.toList() + (0..2).map { i -> val p = engine.panelAt(i); floatArrayOf((vL + p[0] * vW) / wPx, (vT + p[1] * vH) / hPx, (vL + p[2] * vW) / wPx, (vT + p[3] * vH) / hPx) }
         }
 

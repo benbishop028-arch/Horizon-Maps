@@ -263,6 +263,11 @@ class HereTrafficTest {
     @Test fun `it is never in the GitHub edition`() { assertFalse(BuildConfig.STORE == "play"); assertFalse(HereTraffic.offered) }
 
     // ---- the credit
+    @Test fun `the car's map always names its makers`() {
+        assertEquals("© OpenMapTiles © OpenStreetMap", com.headunit.launcher.ui.carCredit(false, true, false))
+        assertTrue("Sentinel-2" in com.headunit.launcher.ui.carCredit(true, false, false)); assertTrue("TomTom" in com.headunit.launcher.ui.carCredit(true, true, false))
+        assertTrue(com.headunit.launcher.ui.carCredit(false, false, true).endsWith(HereTraffic.CREDIT))
+    }
     @Test fun `the credit keeps clear of the cards`() {
         val whole = floatArrayOf(0f, 0f, 1f, 1f)
         fun at(beside: Boolean, vararg c: FloatArray) = com.headunit.launcher.ui.creditPlace(1000f, 2000f, 200f, 40f, 20f, whole, c.toList(), beside)
