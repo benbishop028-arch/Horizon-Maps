@@ -581,9 +581,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick, eco).let { rs ->
             keepOutOfZones(rs) { rects, said -> TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick, eco, rects, said) }
         }.let { rs ->
-            // (only the best route was kept out of the zones: an eco route, which can come first, isn't offered through more of them)
-            val zones = zonesToAvoid; val own = if (zones.isEmpty() || rs.none { it.eco }) 0 else Zones.touched(rs[0], zones).size
-            if (zones.isEmpty()) rs else rs.filter { !it.eco || Zones.touched(it, zones).size <= own }
+            val zones = zonesToAvoid
+            if (zones.isEmpty()) rs else EcoPolicy.outOfZones(rs) { Zones.touched(it, zones).size }
         }.also { rs ->
             for (r in rs) r.from = "tomtom"
             if (Vehicle.lorry) for (r in rs) r.lorry = "full"
@@ -4536,9 +4535,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** Counts the routes planned: a slower, older plan (or reroute) that comes back after a newer one is dropped. */
     @Volatile private var planGen = 0L
 
-    /** [stay]: a try again after no signal, which stays on the eco route or off it as the first try would have ([EcoPolicy.stay]). */
+    /** [stay]: a try again after no signal, which stays on the eco route or off it as the first try would have ([EcoPolicy.stay]).
+     *  [join]: following the other screen onto its trip ([RouteSync]), not started by the driver here. */
     fun startRoute(to: Place, departInMin: Int = 0, keepVia: Boolean = false, startNow: Boolean = false, preferVia: String = "", fromTrack: Boolean = false, saved: Long = 0L,
-                   stay: Boolean? = null) {
+                   stay: Boolean? = null, join: Boolean = false) {
         lastKept = keepLastNext; keepLastNext = false; lastSame = startNow && route != null && !previewing
         if (saved > 0L) { voiceHold = true; savedOffer = true } else if (!keepVia) savedDone()
         // (a re-plan of the same trip keeps what it was; a new destination is held only when it came from an assistant a moment ago)
@@ -4670,7 +4670,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 waitingFor = null; waitJob?.cancel()
                 // changing stops while already driving carries straight on, without the route options in between
                 // (and Settings › My routes › Start on it: straight onto your own route)
-                if (startNow || (mineRs.isNotEmpty() && myMode == "start" && startFrom == null && !planOnly)) beginNavigation()
+                if (startNow || (mineRs.isNotEmpty() && myMode == "start" && startFrom == null && !planOnly)) beginNavigation(join)
             } catch (e: Exception) {
                 if (plan != planGen) return@launch
                 if (e is RoadPieces.Stopped) { cancelWaiting(); return@launch }
@@ -4837,7 +4837,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The route's own time when this trip set off (offline routes), so the real time can be learnt on arrival; 0: not learnt. */
     private var tripBase = 0.0
 
-    fun beginNavigation() {
+    fun beginNavigation(join: Boolean = false) {
         if (!previewing) return
         // (asked to drive while Walk or Cycle was chosen, by voice say: driving it is)
         if (tripMode != "drive") { resetTripMode(); drawRoutes() }
@@ -4852,7 +4852,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         tripFrom = fix?.pos
         tripBase = route?.baseTime ?: 0.0
         // the other screen (phone or car) follows onto the same trip
-        if (!trying) dest?.let { d -> try { RouteSync.started(this, d, via, ecoKind()) } catch (e: Exception) { } }
+        if (!trying) dest?.let { d -> try { RouteSync.started(this, d, via, ecoKind(), join) } catch (e: Exception) { } }
         said.clear(); lastIdx = 0; initialRouteSnapPending = true; zoomOffset = 0.0
         navStartMs = System.currentTimeMillis(); navStartDist = tripDist
         try { startDriven() } catch (e: Exception) { }
@@ -11610,7 +11610,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             var n = 0
             while (fix == null && n < 40) { delay(500); n++ }
             via = stops
-            startRoute(to, keepVia = true, startNow = true, stay = eco)
+            startRoute(to, keepVia = true, startNow = true, stay = eco, join = true)
         }
     }
 

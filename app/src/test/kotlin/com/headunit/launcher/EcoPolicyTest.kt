@@ -164,6 +164,20 @@ class EcoPolicyTest {
         assertEquals(first, order(20, 10.0))
     }
 
+    @Test fun ecoGoesIntoNoMoreCleanAirZonesThanTheFirst() {
+        val a = road(14.0, 20); val eco = road(14.2, 25, 9.0)
+        val rs = EcoPolicy.merge(listOf(a), eco)
+        assertEquals(rs, EcoPolicy.outOfZones(rs) { 1 })
+        assertEquals(listOf(a), EcoPolicy.outOfZones(rs) { if (it === eco) 1 else 0 })
+        // (the toll-free route is TomTom's eco one too: it stays in the choice, but isn't the eco route and doesn't go first)
+        val free = road(14.4, 40).also { it.noToll = true }
+        val both = EcoPolicy.merge(listOf(a, free), road(14.4, 40))
+        assertTrue(EcoPolicy.leaf(free))
+        assertEquals(both, EcoPolicy.outOfZones(both) { if (it === free) 1 else 0 })
+        assertFalse(EcoPolicy.leaf(free))
+        assertEquals(listOf(a, free), EcoPolicy.first(both))
+    }
+
     @Test fun yourPaceKeepsTheMarks() {
         val r = road(14.0, 20).also { it.eco = true; it.ecoSame = true; it.ecoRoad = EcoPolicy.Road.EXTRA }.withTime(1300.0)
         assertTrue(r.eco && r.ecoSame && r.ecoRoad == EcoPolicy.Road.EXTRA)

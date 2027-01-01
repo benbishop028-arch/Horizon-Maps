@@ -27,6 +27,18 @@ internal object EcoPolicy {
         return rs + eco
     }
 
+    /**
+     * Avoiding clean air zones only keeps the first route out of them: the eco route, which can be put first, may go into no more of them
+     * ([zones]: how many a route enters). Otherwise it's left out, or only loses its mark when it's one of the normal routes.
+     */
+    fun outOfZones(rs: List<Route>, zones: (Route) -> Int): List<Route> {
+        val eco = rs.drop(1).firstOrNull { leaf(it) } ?: return rs
+        if (zones(eco) <= zones(rs[0])) return rs
+        if (eco.ecoRoad == Road.EXTRA) return rs - eco
+        eco.eco = false; eco.ecoSame = false; eco.ecoRoad = null
+        return rs
+    }
+
     /** The route choice: three at most, your own saved ones first. The slowest makes room, never the quickest, the toll-free or the eco one. */
     fun three(rs: List<Route>): List<Route> {
         if (rs.size <= 3) return rs
