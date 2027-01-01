@@ -69,7 +69,7 @@ internal fun ChangeAddressDialog(engine: NavEngine, f: Place, onClose: () -> Uni
                 // (the map is under the settings; with Android Auto showing it there is none here to move)
                 if (engine.mapCovered) WayRow(Icons.Rounded.Place, L.t("Move the pin on the map"), "", main = false) { onClose(); engine.startPin(f) }
                 Text(L.t("or"), color = c.sub, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-                SField(q, { q = it }, placeholder = L.t("Search for the address or postcode"), width = 476.dp, fill = true)
+                SField(q, { q = it }, placeholder = L.t("Search for the address or postcode"), width = 476.dp, fill = true, onlyTapped = true)
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
                     itemsIndexed(found.take(6)) { _, p ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { picked = p }.padding(horizontal = 12.dp, vertical = 9.dp)) {

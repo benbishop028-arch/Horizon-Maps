@@ -3124,7 +3124,10 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
                 focusedPlaceholderColor = c.sub, unfocusedPlaceholderColor = c.sub, disabledPlaceholderColor = c.sub,
                 cursorColor = c.accent,
             ),
-            modifier = Modifier.fillMaxSize().onlyWhenAsked(focus).focusRequester(focus.focus).onFocusChanged { if (it.isFocused) engine.homeTucked = false; onFocus(it.isFocused) },
+            modifier = Modifier.fillMaxSize().onlyWhenAsked(focus).focusRequester(focus.focus).onFocusChanged { if (it.isFocused) engine.homeTucked = false
+                // (left: it has to be tapped again. Android hands the focus straight back to the first box it finds, and the keyboard with it, #802)
+                else focus.asked = false
+                onFocus(it.isFocused) },
         )
     }
 } }

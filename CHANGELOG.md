@@ -15,6 +15,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Saved places in the right spot: Home, Work and favourites now sit on the place itself on the map, not on the road beside it. One saved in an older version may need its address choosing once more (thanks to mronion212, #919)
 - Jammed GPS: when the phone's GPS suddenly says you're in another city or country, the app goes by Wi-Fi and phone masts until the GPS makes sense again (thanks to Dotancom, #862, #908)
 - Storage tanks: more round tanks and silos are shown without windows, including big ones the map data draws with only a few corners (thanks to bug67, #903)
+- Keyboard opening by itself: it no longer comes back after you've picked a result, and waits for a tap on the search box when you add a place or change its address (thanks to desko1973, #802)
 
 ## 1.0.1561 — 31 Dec 2026
 

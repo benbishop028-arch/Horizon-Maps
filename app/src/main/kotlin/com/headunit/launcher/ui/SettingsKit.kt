@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -390,7 +391,7 @@ internal fun SField(value: String, onChange: (String) -> Unit, placeholder: Stri
             focusedTextColor = c.text, unfocusedTextColor = c.text, cursorColor = c.accent,
         ),
         // [fill]: as wide as there is room for, up to [width] (so it fits a portrait screen too)
-        modifier = (if (fill) Modifier.widthIn(max = width).fillMaxWidth() else Modifier.width(width)).then(if (onlyTapped) Modifier.opensSearch(gate).onlyWhenAsked(gate) else Modifier),
+        modifier = (if (fill) Modifier.widthIn(max = width).fillMaxWidth() else Modifier.width(width)).then(if (onlyTapped) Modifier.opensSearch(gate).onlyWhenAsked(gate).onFocusChanged { if (!it.isFocused) gate.asked = false } else Modifier),
     )
 }
 
