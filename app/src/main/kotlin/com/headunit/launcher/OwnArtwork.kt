@@ -13,14 +13,15 @@ internal class OwnArtwork(val uv: FloatArray, val pics: List<Pic>, val spans: Li
     class Pic(val rgba: ByteBuffer, val w: Int, val h: Int, val wrapS: Int, val wrapT: Int, val min: Int, val mag: Int)
     class Span(val first: Int, val count: Int, val image: Int, val tint: FloatArray)
     private class Chunk(val base: Int, val count: Int, val uv: FloatArray)
-    class Reader(private val j: JSONObject, private val bytes: ByteArray, private val bin: Int) {
+    class Reader(private val j: JSONObject, private val bytes: ByteArray, private val bin: Int,
+                 private val textureDecoder: ((Int) -> Pic?)? = null) {
         private val spans = mutableListOf<Span>(); private val chunks = mutableListOf<Chunk>()
         private val pics = mutableListOf<Pic>(); private val byTex = HashMap<Int, Int>()
         // 6 MiB of RGBA pixels, no more than 8 MiB GPU incl. mipmaps for the supported power-of-two bus images.
         private var remaining = 1_572_864L
         fun add(t: Int, first: Int, ni: Int, base: Int, n: Int, uv: FloatArray, tint: FloatArray) {
             if (ni <= 0 || first < 0 || n <= 0 || spans.size >= 32 || uv.size < n * 2 || !uv.all { it.isFinite() } || !tint.all { it.isFinite() }) return
-            val i = byTex.getOrPut(t) { if (pics.size >= 8) -1 else try { decode(t)?.let { pics.add(it); pics.lastIndex } ?: -1 } catch (_: RuntimeException) { -1 } catch (_: OutOfMemoryError) { -1 } }
+            val i = byTex.getOrPut(t) { if (pics.size >= 8) -1 else try { (if (textureDecoder == null) decode(t) else textureDecoder.invoke(t))?.let { pics.add(it); pics.lastIndex } ?: -1 } catch (_: RuntimeException) { -1 } catch (_: OutOfMemoryError) { -1 } }
             if (i < 0) return
             spans.add(Span(first, ni, i, tint)); chunks.add(Chunk(base, n, uv))
         }
@@ -122,6 +123,9 @@ internal class OwnGpuArt private constructor(private val uv:IntArray,private val
     fun free(){if(vao[0]!=0)G3.glDeleteVertexArrays(1,vao,0);G.glDeleteBuffers(1,uv,0);G.glDeleteTextures(ids.size,ids,0)}
     companion object {
         fun upload(cpu:OwnArtwork):OwnGpuArt? {
+            // Errors already left by another layer must not make a successful artwork upload fall back to corner colours.
+            // Bound the drain: if this context keeps reporting errors, do not attempt an upload.
+            if (!clearPendingOwnArtErrors { G.glGetError() }) return null
             val state=IntArray(9);val out=OwnGpuArt(IntArray(1),IntArray(cpu.pics.size),cpu.spans);var keep=false
             G.glGetIntegerv(G.GL_ACTIVE_TEXTURE,state,0);G.glActiveTexture(G.GL_TEXTURE0);G.glGetIntegerv(G.GL_TEXTURE_BINDING_2D,state,1)
             G.glGetIntegerv(G.GL_ARRAY_BUFFER_BINDING,state,2);G.glGetIntegerv(G3.GL_PIXEL_UNPACK_BUFFER_BINDING,state,3)
@@ -145,4 +149,10 @@ internal class OwnGpuArt private constructor(private val uv:IntArray,private val
             }
         }
     }
+}
+
+/** At most nine polls before touching GL state, allowing eight stale errors and one clean check. */
+internal fun clearPendingOwnArtErrors(readError: () -> Int): Boolean {
+    repeat(9) { if (readError() == G.GL_NO_ERROR) return true }
+    return false
 }

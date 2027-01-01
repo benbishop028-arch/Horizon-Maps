@@ -343,14 +343,12 @@ internal class StreetModels(private val ctx: android.content.Context) {
     /** The full 3D car or arrow: [body] and [parts] are the app's model files, or [body] your own model's file (a full path, no [parts]); [turn] in degrees; [carPx]: screen pixels for each metre of a car (0: the arrow), see [CarGrow]. */
     class Car(val body: String, val parts: String, val colour: Int, val tint: Boolean, val pxPerUnit: Double, val glowBody: Double, val glowParts: Double, val turn: Double = 0.0, val carPx: Double = 0.0)
     /** Your own model: 0 being read, 1 ready, 2 couldn't be read. Told to [onOwn] (any thread). */
-    @Volatile var ownState = 0; private set
+    val ownState: Int get() = ownRead.status
     @Volatile var onOwn: ((Int) -> Unit)? = null
     /** Asks for the map to be drawn again (your own model is ready). */
     @Volatile var repaint: (() -> Unit)? = null
     // your own model as read (kept, so it can be sent to the graphics again after the map's drawing restarts), and which file it is
-    private class ReadyOwn(val key: String, val model: BigMesh)
-    @Volatile private var ownReady: ReadyOwn? = null
-    @Volatile private var ownReading = ""
+    private val ownRead = OwnReadSlot<BigMesh>()
     private var gpuOwnKey: String? = null
     private var artProg: OwnArtShader? = null
     private var triedArt = false
@@ -528,9 +526,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
             gpuOwnKey = key
         }
         if (meshes.containsKey(key)) return meshes[key]
-        val loaded = ownReady
-        if (loaded != null && loaded.key == key) {
-            val m = loaded.model
+        val m = ownRead.ready(key)
+        if (m != null) {
             val out = try {
                 val ids = IntArray(2); GLES20.glGenBuffers(2, ids, 0)
                 val vb = ByteBuffer.allocateDirect(m.v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); vb.put(m.v); vb.position(0)
@@ -544,15 +541,15 @@ internal class StreetModels(private val ctx: android.content.Context) {
             return out
         }
         // (read once per file, off the drawing thread; the flat arrow shows meanwhile)
-        if (ownReading != key) {
-            synchronized(this) { ownReading = key; ownReady = null }; ownState = 0; onOwn?.invoke(0)
+        ownRead.begin(key)?.let { ticket ->
+            onOwn?.invoke(0)
             Thread({
                 val r = try { loadOwn(f.readBytes()) } catch (e: Throwable) { null }
-                synchronized(this@StreetModels) {
-                if (ownReading != key) return@Thread
-                if (r != null) { ownReady = ReadyOwn(key, r); ownState = 1 } else { ownReady = null; ownState = 2; note = "your 3D model couldn't be read here" }
+                val accepted = ownRead.complete(ticket, r) { state ->
+                    if (state == 2) note = "your 3D model couldn't be read here"
+                    onOwn?.invoke(state)
                 }
-                onOwn?.invoke(ownState); repaint?.invoke()
+                if (accepted) repaint?.invoke()
             }, "own-model").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start()
         }
         return null
@@ -612,7 +609,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
         val c = car; val hasMe = !meLat.isNaN()
         // On the GL thread only. Leaving the custom model frees its GPU buffers and textures.
         if (c == null || !c.body.startsWith("/")) {
-            if (ownReading.isNotEmpty()) { synchronized(this) { ownReading = ""; ownReady = null } }
+            if (ownRead.hasSelection) ownRead.invalidate(keepReady = false)
             gpuOwnKey?.let { key -> meshes.remove(key)?.let(::releaseMesh); gpuOwnKey = null }
         }
         if (!withFurniture && !(withCar && c != null && hasMe)) return
@@ -719,6 +716,9 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
     /** The GL things were lost with the map's drawing context: forget them (without deleting), so they're made again. */
     fun forget() {
+        // GPU names belong to the old context. A completed CPU model can be uploaded again without decoding.
+        // A pending read is cancelled, including when the same file is requested again after recreation.
+        ownRead.invalidate(keepReady = true)
         prog = 0; tried = false; meshes.clear(); carVbo = 0; artProg = null; triedArt = false; gpuOwnKey = null
         for (k in 0 until KINDS) { instVbo[k] = 0; instVer[k] = -1; instN[k] = 0 }
     }
@@ -735,7 +735,37 @@ internal class StreetModels(private val ctx: android.content.Context) {
             for (k in 0 until KINDS) if (instVbo[k] != 0) GLES20.glDeleteBuffers(1, intArrayOf(instVbo[k]), 0)
             if (carVbo != 0) GLES20.glDeleteBuffers(1, intArrayOf(carVbo), 0)
         } catch (e: Throwable) { }
-        synchronized(this) { ownReading = ""; ownReady = null }; forget()
+        forget()
+    }
+}
+
+/** One decoded custom model, separate from its GPU resources. Tickets also distinguish two readings of the same file. */
+internal class OwnReadSlot<T : Any> {
+    data class Ticket(val key: String, val generation: Long)
+    private data class Entry<T>(val ticket: Ticket? = null, val model: T? = null, val status: Int = 0)
+    @Volatile private var entry = Entry<T>()
+    private var generation = 0L // guarded by this slot's monitor
+    val status: Int get() = entry.status
+    val hasSelection: Boolean get() = entry.ticket != null
+    fun ready(key: String): T? = entry.let { if (it.ticket?.key == key) it.model else null }
+
+    @Synchronized fun begin(key: String): Ticket? {
+        if (entry.ticket?.key == key) return null // already reading, ready, or failed for this file
+        val ticket = Ticket(key, ++generation)
+        entry = Entry(ticket = ticket)
+        return ticket
+    }
+
+    @Synchronized fun complete(ticket: Ticket, model: T?, onResult: (Int) -> Unit): Boolean {
+        if (entry.ticket != ticket || entry.status != 0) return false
+        val status = if (model == null) 2 else 1
+        entry = Entry(ticket, model, status)
+        onResult(status) // keep notifications ordered with invalidate/begin, even when reselecting the same file
+        return true
+    }
+
+    @Synchronized fun invalidate(keepReady: Boolean) {
+        if (!keepReady || entry.model == null) entry = Entry()
     }
 }
 
