@@ -276,6 +276,8 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     androidx.compose.runtime.LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
     val poiSize = prefs.s(PreferenceKeys.CAR_POI_SIZE, prefs.s(PreferenceKeys.POI_SIZE, "normal"))
     androidx.compose.runtime.LaunchedEffect(poiSize) { com.headunit.launcher.MapLibreEngine.setPoiSize(poiSize) }
+    val poiShops = prefs.b(PreferenceKeys.POI_SHOPS, true); val litWindows = prefs.b(PreferenceKeys.LIT_WINDOWS, true)
+    androidx.compose.runtime.LaunchedEffect(poiShops, litWindows) { com.headunit.launcher.MapLibreEngine.setExtras(poiShops, litWindows) }
     // the map source, traffic and key are read when the style is applied: apply it again in the car's current day / night
     val style = prefs.mapSource()
     val traffic = prefs.b(PreferenceKeys.TRAFFIC, true)

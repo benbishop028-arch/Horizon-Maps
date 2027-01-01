@@ -107,6 +107,12 @@ object MapLibreEngine {
         MapExtras.parkingAll = park; MapExtras.fuelAll = fuel; MapExtras.evAll = ev
         poiVersion.intValue++
     }
+    /** Settings › Shops and places, and Lit windows at night. */
+    fun setExtras(shops: Boolean, litWindows: Boolean) {
+        if (shops == MapExtras.shopsAll && litWindows == MapExtras.litWindows) return
+        MapExtras.shopsAll = shops; MapExtras.litWindows = litWindows
+        poiVersion.intValue++
+    }
     /** On a route: fewer places on the map (see MapExtras.quiet). */
     fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
     /** Settings › Places on the map › Place icon size. */

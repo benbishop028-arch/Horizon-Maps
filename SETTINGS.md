@@ -102,6 +102,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 **3D**
 - **Hill shading**: soft shading on hillsides, so valleys and ridges show.
 - **3D buildings**, and **3D buildings see-through**: how see-through they are all the time. (On a route, the ones right beside it turn see-through by themselves.)
+- **Lit windows at night**: lights in the windows of 3D buildings after dark.
 - **Sloped roofs**: houses near you have sloped roofs instead of flat ones.
 - **3D landmarks**: detailed models of well-known buildings, bridges and stadiums.
 - **Trees in parks**: 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit.
@@ -142,6 +143,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Number-plate cameras**: Flock and other automatic number-plate cameras from OpenStreetMap. Map only, no alerts.
 
 **Places on the map**
+- **Shops and places**: names and icons of shops, cafés and other places. Off leaves stations, bus stops, hospitals and parks.
 - **Petrol stations**, **Chargers** and **Car parks**: clear icons that stay on while you drive, on every screen.
 - **Place icon size** (*Small*, *Normal* or *Large*): how big the icons for petrol, chargers, car parks, shops and other places are.
 

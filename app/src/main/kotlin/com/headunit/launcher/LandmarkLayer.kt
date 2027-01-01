@@ -3249,7 +3249,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             val wn = ((night - 0.3f) / 0.4f).coerceIn(0f, 1f)
             val lit = wn * wn * (3f - 2f * wn)
             GLES20.glUniform1f(bWinD, if (showWindows) 1f - lit else 0f)   // (and plain glass by day)
-            GLES20.glUniform1f(bWin, if (showWindows) lit else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night); GLES20.glUniform1f(bEdge, 0.34f * night)
+            GLES20.glUniform1f(bWin, if (showWindows && MapExtras.litWindows) lit else 0f); GLES20.glUniform1f(bWinK, 0.75f * night * night); GLES20.glUniform1f(bEdge, 0.34f * night)
             GLES20.glUniform1f(bGk, (1.0 / (ppm0 * pxDens) / Math.max(wc, 1e-6)).toFloat())
             GLES20.glUniform1f(bShs, shs); GLES20.glUniform1i(bShTex, 3); GLES20.glUniform1f(bShTx, if (shSize > 0) 1f / shSize else 0f); GLES20.glUniform1f(bShB, shBias)
             val aos = if (shs > 0f && aoFbo != 0) Math.min(1f, shs * 2.5f) else 0f

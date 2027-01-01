@@ -293,6 +293,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
     val poiSize = prefs.s(PreferenceKeys.POI_SIZE, "normal")
     androidx.compose.runtime.LaunchedEffect(poiSize) { com.headunit.launcher.MapLibreEngine.setPoiSize(poiSize) }
+    val poiShops = prefs.b(PreferenceKeys.POI_SHOPS, true); val litWindows = prefs.b(PreferenceKeys.LIT_WINDOWS, true)
+    androidx.compose.runtime.LaunchedEffect(poiShops, litWindows) { com.headunit.launcher.MapLibreEngine.setExtras(poiShops, litWindows) }
     // (Horizon Plus: Plus starting or ending, loads the right map)
     val plusOn = com.headunit.launcher.Plus.active
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)

@@ -262,6 +262,10 @@ internal object PreferenceKeys {
     const val POI_FUEL = "poifuel"
     const val POI_EV = "poiev"
     const val POI_PARK = "poipark"
+    /** Names and icons of shops, cafés and other places, apart from stations, hospitals and parks (#920). */
+    const val POI_SHOPS = "poishops"
+    /** Lights in the windows of 3D buildings after dark (#920). */
+    const val LIT_WINDOWS = "litwindows"
     /** Driving a GPX track and off it: "route" (a new route, as on any trip) or "back" (the way back to the track, no new route, #885). */
     const val GPX_LEFT = "gpxleft"
     /** How big the place icons are on the map: "small" (as they were before #806), "normal" or "large". */

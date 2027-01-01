@@ -561,6 +561,7 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
             sub = L.t("How solid the 3D buildings are, all the time. Solid is how they look now."), reset = 0f,
             ends = L.t("Solid") to L.t("Very see-through")) { prefs.put(PreferenceKeys.BUILDING_SEE, it) }
         if (prefs.b("buildings3d", true)) SToggle(prefs, L.t("Sloped roofs"), PreferenceKeys.ROOFS, true, L.t("Houses near you have sloped roofs instead of flat ones"))
+        if (prefs.b("buildings3d", true)) SToggle(prefs, L.t("Lit windows at night"), PreferenceKeys.LIT_WINDOWS, true, L.t("Lights in the windows of 3D buildings"))
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), L.t("Detailed models of well-known buildings, bridges and stadiums"))
         SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         if (prefs.b("trees", com.headunit.launcher.DeviceClass.strong())) SToggle(prefs, L.t("Seasonal decorations"), PreferenceKeys.SEASONAL, true, L.t("Snow, lights and presents at Christmas, pumpkins at Halloween, eggs at Easter, autumn leaves and blossom"))
@@ -654,6 +655,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
     }
     // (the map's own shop labels rest while you drive; these three stay, as their own clear icons, desko1973 #577)
     SGroup(L.t("Places on the map"), footer = L.t("Clear icons that stay on while you drive, on every screen")) {
+        SToggle(prefs, L.t("Shops and places"), PreferenceKeys.POI_SHOPS, true, L.t("Names and icons of shops, cafés and other places. Stations, hospitals and parks stay"))
         SToggle(prefs, L.t("Petrol stations"), PreferenceKeys.POI_FUEL, true)
         SToggle(prefs, L.t("Chargers"), PreferenceKeys.POI_EV, true)
         SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
