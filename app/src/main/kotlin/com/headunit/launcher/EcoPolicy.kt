@@ -33,7 +33,8 @@ internal object EcoPolicy {
         val (mine, net) = rs.partition { it.mine.isNotBlank() }
         val top = net.firstOrNull() ?: return rs
         val quick = net.filter { !it.eco }.minByOrNull { it.time }
-        if (mine.isNotEmpty()) return mine + (net.firstOrNull { it.eco }?.let { listOfNotNull(quick, it) } ?: net.take(2))
+        // (the toll-free route can be the eco one, and the quickest too: then another one fills the place)
+        if (mine.isNotEmpty()) return mine + (net.firstOrNull { isEco(it) }?.let { (listOfNotNull(quick, it) + net).distinct() } ?: net).take(2)
         return net - (net.drop(1).filter { !it.noToll && !it.eco && it !== quick }.maxByOrNull { it.time } ?: top)
     }
 

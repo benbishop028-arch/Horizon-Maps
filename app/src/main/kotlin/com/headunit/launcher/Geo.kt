@@ -661,7 +661,7 @@ object TomTomRest {
                 if (freeDep == dep) free else emptyList()
             }
             // (any failure, or an answer for another moment: the routes stay as they are)
-            val (r, rDep) = try { extra?.get(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { null } ?: return out
+            val (r, rDep) = try { extra?.get(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { null } finally { extra?.cancel(true) } ?: return out
             return if (r == null || rDep != dep) out else EcoPolicy.merge(out, r)
         }
         if (rects.isEmpty()) return ask(null)
@@ -794,6 +794,7 @@ object TomTomRest {
         var shieldRefused = false
         var applied = false
         for ((idx, u) in attempts.withIndex()) {
+            if (eco && Thread.currentThread().isInterrupted) break   // (nobody waits for the eco route any more: no more of the daily limit for it)
             try {
                 body = if (avoidJson != null && u.startsWith(CLASSIC)) post(u, avoidJson, connectMs, readMs)
                 else get(u, connectMs, readMs)

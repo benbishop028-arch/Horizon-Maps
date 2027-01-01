@@ -4852,7 +4852,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         tripFrom = fix?.pos
         tripBase = route?.baseTime ?: 0.0
         // the other screen (phone or car) follows onto the same trip
-        if (!trying) dest?.let { d -> try { RouteSync.started(this, d, via) } catch (e: Exception) { } }
+        if (!trying) dest?.let { d -> try { RouteSync.started(this, d, via, ecoKind()) } catch (e: Exception) { } }
         said.clear(); lastIdx = 0; initialRouteSnapPending = true; zoomOffset = 0.0
         navStartMs = System.currentTimeMillis(); navStartDist = tripDist
         try { startDriven() } catch (e: Exception) { }
@@ -9502,6 +9502,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (i >= 0) { faster = null; switchToAlt(i); return }
         routeFracBase = routeFrac.coerceIn(0f, 1f)
         routes = listOf(fr.route); active = 0
+        RouteSync.switched(ecoKind())
         said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
         faster = null
         // (the grey alternatives were worked out from the old route: an offer from them that a refresh has since replaced lands
@@ -9553,6 +9554,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val old = route; val oldProg = curProgress
         routeFracBase = routeFrac.coerceIn(0f, 1f)
         routes = listOf(a.route); active = 0
+        RouteSync.switched(ecoKind())
         // Seed matching at the car's actual location and direction instead of route index zero.
         val atCar = fix?.let { f -> RouteMatcher.snap(a.route, f.pos, 0, if (f.speed > 2.5) f.heading else goodHead) }
         lastIdx = atCar?.segmentIndex ?: 0
@@ -10730,6 +10732,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun loadEcoBefore() {
         try { val o = org.json.JSONObject(prefs.s(PreferenceKeys.RESUME, "{}")); otherBefore = o.optBoolean("f"); ecoBefore = o.optBoolean("g") } catch (e: Exception) { }
     }
+    /** On the eco route, or on another one picked instead of it; null when there was none to choose. */
+    private fun ecoKind(): Boolean? = EcoPolicy.isEco(route).takeIf { it || ecoPlanned }
     private fun ecoAlso() = if (ecoOn) TomTomRest.Eco.ALSO else TomTomRest.Eco.NO
     /** Rerouting and fresh traffic stay on the eco route when that's the one being driven. */
     private fun ecoOnly(r: Route?) = if (EcoPolicy.isEco(r)) TomTomRest.Eco.ONLY else TomTomRest.Eco.NO
@@ -11591,11 +11595,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun shadow() = quiet() && !showingMap
 
     /** Joins a trip started on the other screen (the phone or the car): the same destination and stops, straight into guidance. */
-    fun followRoute(to: Place, stops: List<Place>) {
+    fun followRoute(to: Place, stops: List<Place>, eco: Boolean?) {
         val d = dest
         if (d != null && Geo.dist(d.pos, to.pos) < 30.0 && route != null) {
             // already showing this route's choice (a place shared to both screens): set off with it
-            if (previewing) beginNavigation()
+            if (previewing) {
+                if (eco != null && eco != EcoPolicy.isEco(route)) selectRoute(EcoPolicy.pick(routes, eco))
+                beginNavigation()
+            }
             return
         }
         scope.launch {
@@ -11603,7 +11610,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             var n = 0
             while (fix == null && n < 40) { delay(500); n++ }
             via = stops
-            startRoute(to, keepVia = true, startNow = true)
+            startRoute(to, keepVia = true, startNow = true, stay = eco)
         }
     }
 

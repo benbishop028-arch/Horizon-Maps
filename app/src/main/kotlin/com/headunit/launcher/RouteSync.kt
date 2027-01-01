@@ -16,6 +16,8 @@ object RouteSync {
     /** The trip under way (destination and stops), so an engine that starts later joins it. */
     @Volatile var current: Pair<Place, List<Place>>? = null
         private set
+    /** Whether that trip is on the eco route (null: there was none to choose), so the other screen takes the same kind. */
+    @Volatile private var eco: Boolean? = null
 
     /** True while an Android Auto screen is connected (for the phone's "navigating on your car" screen). */
     var carOn by androidx.compose.runtime.mutableStateOf(false)
@@ -40,7 +42,7 @@ object RouteSync {
         synchronized(engines) { engines.add(e) }
         noteCar()
         val cur = current
-        if (cur != null && e.route == null) apply { e.followRoute(cur.first, cur.second) }
+        if (cur != null && e.route == null) apply { e.followRoute(cur.first, cur.second, eco) }
     }
 
     fun unregister(e: NavEngine) {
@@ -69,12 +71,15 @@ object RouteSync {
         try { block() } finally { applying = false }
     }
 
-    /** [from] has started guidance to [dest]: the others follow. */
-    fun started(from: NavEngine, dest: Place, via: List<Place>) {
+    /** [from] has started guidance to [dest], on the [eco] route or not: the others follow. */
+    fun started(from: NavEngine, dest: Place, via: List<Place>, eco: Boolean?) {
         if (applying) return
-        current = dest to via
-        for (e in others(from)) apply { e.followRoute(dest, via) }
+        this.eco = eco; current = dest to via
+        for (e in others(from)) apply { e.followRoute(dest, via, eco) }
     }
+
+    /** Another route was taken on the way: a screen that joins later takes that kind (one already guiding stays on its own). */
+    fun switched(eco: Boolean?) { this.eco = eco }
 
     /** The trip is over with no app left open to say so (see [CloseOnUnplug]). */
     fun forget() { current = null }

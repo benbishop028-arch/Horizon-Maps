@@ -47,6 +47,13 @@ class EcoPolicyTest {
         assertEquals(listOf(mine, a, b), EcoPolicy.three(listOf(mine, a, b, quick)))
         // (your own route, a simpler one, the quickest and eco: the quickest stays)
         assertEquals(listOf(mine, quick, eco), EcoPolicy.three(listOf(mine, a, quick, eco)))
+        // (the toll-free route is TomTom's eco one too: it stays, and when it's also the quickest another one fills the place)
+        val both = road(14.6, 40).also { it.noToll = true }
+        EcoPolicy.merge(listOf(quick, both), road(14.6, 40))
+        assertEquals(listOf(mine, quick, both), EcoPolicy.three(listOf(mine, a, quick, both)))
+        val best = road(14.7, 10).also { it.noToll = true }
+        EcoPolicy.merge(listOf(a, best), road(14.7, 10))
+        assertEquals(listOf(mine, best, a), EcoPolicy.three(listOf(mine, a, b, best)))
         // while driving: two others, eco one of them
         assertEquals(listOf(quick, eco), EcoPolicy.two(listOf(b, quick, eco)))
         assertEquals(listOf(a, b), EcoPolicy.two(listOf(a, b, quick)))
