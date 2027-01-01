@@ -1147,7 +1147,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun shutdown() {
         // (first: the glide runs on the screen's own refresh, not in the scope cancelled below, so it has to be told, #734)
         closed = true
-        RouteSync.unregister(this)
+        RouteSync.unregister(this); CarBluetooth.stop(this)
         stopLocation(); simJob?.cancel(); tts?.shutdown(); try { clearVia() } catch (e: Exception) { }
         // everything this engine had running (its timers and lookups) stops with it: the car screen makes a new
         // engine each time the phone is plugged in, and the old one must not keep going in the background
@@ -8689,7 +8689,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Another of your vehicles picked on the route choice: the routes are worked out again for its size (#876). */
     fun useVehicle(id: String) {
-        if (!Garage.use(prefs, id)) return
+        if (Garage.use(prefs, id)) vehicleChanged()
+    }
+    fun vehicleChanged() {
         if (previewing) dest?.let { holdMode(); startRoute(it, departMin, keepVia = true) }
     }
 

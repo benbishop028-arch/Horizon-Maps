@@ -12,6 +12,8 @@ internal object Garage {
     class Saved(val id: String, val name: String, val set: Map<String, String>) {
         val lorry: Boolean get() = set[PreferenceKeys.VEHICLE] == "lorry"
         val full: Boolean get() = FULL in set
+        val bt: String get() = set[BT].orEmpty()
+        val btName: String get() = set[BT_NAME].orEmpty()
         fun num(key: String, def: Int): Int = set[key]?.toIntOrNull() ?: def
     }
     /** What belongs to a vehicle. */
@@ -26,6 +28,9 @@ internal object Garage {
         PreferenceKeys.LOCATOR, PreferenceKeys.MODEL_SHAPE, PreferenceKeys.CAR_MODEL, PreferenceKeys.CAR_COLOUR, PreferenceKeys.ARROW_COLOUR, PreferenceKeys.OWN_MODEL, PreferenceKeys.OWN_MODEL_SIZE, PreferenceKeys.MODEL_TURN)
     /** In a saved vehicle: it has [MORE] too, so one that's missing was never set. */
     private const val FULL = "full"
+    /** And the car's Bluetooth it's linked to ([CarBluetooth]): its address, and the name it's shown by. Not one of the settings. */
+    private const val BT = "bt"
+    private const val BT_NAME = "btname"
     const val MOST = 12
 
     fun read(text: String): List<Saved> = try {
@@ -33,7 +38,7 @@ internal object Garage {
         (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
             val s = o.optJSONObject("set") ?: JSONObject()
-            Saved(o.optString("id").ifBlank { return@mapNotNull null }, o.optString("name"), (KEYS + MORE + FULL).filter { s.has(it) }.associateWith { s.optString(it) })
+            Saved(o.optString("id").ifBlank { return@mapNotNull null }, o.optString("name"), (KEYS + MORE + FULL + BT + BT_NAME).filter { s.has(it) }.associateWith { s.optString(it) })
         }
     } catch (e: Exception) { emptyList() }
 
@@ -44,7 +49,7 @@ internal object Garage {
         val t = prefs.s(PreferenceKeys.VEHICLES, "")
         if (t.isBlank()) return emptyList()
         val now = inUse(prefs)
-        return read(t).map { if (it.id == now) Saved(it.id, it.name, live(prefs)) else it }
+        return read(t).map { if (it.id == now) Saved(it.id, it.name, live(prefs) + it.set.filterKeys { k -> k == BT || k == BT_NAME }) else it }
     }
     /** The 3D model files still wanted by one of them ([OwnModel.stamp]). */
     fun models(prefs: Prefs): Set<String> = read(prefs.s(PreferenceKeys.VEHICLES, "")).mapNotNull { it.set[PreferenceKeys.OWN_MODEL]?.substringBefore('|') }.toSet()
@@ -74,6 +79,13 @@ internal object Garage {
         val v = Saved(((l.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0) + 1).toString(), name, live(prefs) + (PreferenceKeys.VEHICLE to if (lorry) "lorry" else "car"))
         prefs.put(PreferenceKeys.VEHICLES, write(l + v))
         bringOut(prefs, v)
+    }
+
+    /** Vehicle [id] linked to the Bluetooth device [address], and no other with it; blank takes the link away. */
+    fun link(prefs: Prefs, id: String, address: String, name: String) = prefs.put(PreferenceKeys.VEHICLES, write(linked(all(prefs), id, address, name)))
+    fun linked(l: List<Saved>, id: String, address: String, name: String): List<Saved> = l.map { v ->
+        if (v.id == id) Saved(v.id, v.name, v.set - BT - BT_NAME + (if (address.isBlank()) emptyMap() else mapOf(BT to address, BT_NAME to name.take(60))))
+        else if (address.isNotBlank() && v.bt.equals(address, true)) Saved(v.id, v.name, v.set - BT - BT_NAME) else v
     }
 
     fun rename(prefs: Prefs, id: String, name: String) = prefs.put(PreferenceKeys.VEHICLES, write(all(prefs).map { if (it.id == id) Saved(id, name, it.set) else it }))

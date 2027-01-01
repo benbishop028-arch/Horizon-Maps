@@ -477,6 +477,7 @@ class CarNavSession : Session() {
         engine.isCar = true
         engine.carHidden = !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         ClusterLink.engine = engine
+        com.headunit.launcher.CarBluetooth.start(app, engine) { m -> try { androidx.car.app.CarToast.makeText(carContext, m, androidx.car.app.CarToast.LENGTH_LONG).show() } catch (x: Exception) { } }
         // (the app's own short messages don't show on the car screen: a tapped number-plate camera says what it is with Android Auto's)
         map.onAlprTap = { who -> try { androidx.car.app.CarToast.makeText(carContext, L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (e: Exception) { } }
         // one of your own reports tapped: what it is, with Remove / Keep

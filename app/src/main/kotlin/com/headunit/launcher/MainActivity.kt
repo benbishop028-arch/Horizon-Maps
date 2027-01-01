@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         // (the car disconnected a while ago with "Close the app when Android Auto disconnects" on: that trip is over)
         CloseOnUnplug.phoneOpens(prefs)
         engine = NavEngine(applicationContext, prefs, map)
+        CarBluetooth.start(applicationContext, engine)
         SessionWatch.speed = { try { engine.fix?.speed ?: 0.0 } catch (e: Throwable) { 0.0 } }
         SessionWatch.perf = { try { engine.perfLine } catch (e: Throwable) { "" } }
         SessionWatch.resumed(applicationContext)

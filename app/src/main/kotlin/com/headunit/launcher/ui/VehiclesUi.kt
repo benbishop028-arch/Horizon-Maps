@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalShipping
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.headunit.launcher.CarBluetooth
 import com.headunit.launcher.Garage
 import com.headunit.launcher.L
 import com.headunit.launcher.NavEngine
@@ -63,13 +65,17 @@ internal fun VehiclesGroup(prefs: Prefs) {
     val list = saved.ifEmpty { listOf(Garage.Saved("", L.t("My vehicle"), (Garage.KEYS + PreferenceKeys.FUEL_TYPE).associateWith { prefs.s(it, "") }.filterValues { it.isNotBlank() })) }
     var edit by remember { mutableStateOf<Garage.Saved?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var link by remember { mutableStateOf<Garage.Saved?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val bluetooth = remember { CarBluetooth.offered(ctx) }
     SGroup(L.t("Your vehicles"), footer = if (saved.size > 1) L.t("Each keeps its own size, fuel, efficiency, battery and arrow") else null) {
         Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (v in list) {
                 val on = saved.isEmpty() || v.id == now
                 val shape = RoundedCornerShape(16.dp)
-                Row(Modifier.fillMaxWidth().clip(shape).background(if (on) c.accent.copy(alpha = 0.13f) else c.tile).then(if (on) Modifier.border(2.dp, c.accent, shape) else Modifier)
-                    .pressClick { if (!on) Garage.use(prefs, v.id) }.padding(start = 14.dp, end = 6.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.fillMaxWidth().clip(shape).background(if (on) c.accent.copy(alpha = 0.13f) else c.tile).then(if (on) Modifier.border(2.dp, c.accent, shape) else Modifier)
+                    .pressClick { if (!on) Garage.use(prefs, v.id) }.padding(start = 14.dp, end = 6.dp)) {
+                  Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(vehicleIcon(v.lorry), null, tint = if (on) c.accent else c.text, modifier = Modifier.size(26.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(v.name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -79,6 +85,12 @@ internal fun VehiclesGroup(prefs: Prefs) {
                     if (saved.isNotEmpty()) Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).pressClick { edit = v }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Edit, L.t("Rename"), tint = c.sub, modifier = Modifier.size(22.dp))
                     }
+                  }
+                  // (the car it's switched to by: a row of its own to tap, across the whole tile, SirColeslaw #909)
+                  if (bluetooth && saved.isNotEmpty()) Row(Modifier.padding(start = 38.dp, end = 8.dp, bottom = 6.dp).clip(RoundedCornerShape(10.dp)).pressClick { link = v }.heightIn(min = 44.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                      Icon(Icons.Rounded.Bluetooth, null, tint = c.accent, modifier = Modifier.size(18.dp))
+                      Text(v.btName.ifBlank { L.t("Link to a car's Bluetooth") }, color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                  }
                 }
             }
             if (saved.size < Garage.MOST) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).pressClick { adding = true }.padding(horizontal = 14.dp).heightIn(min = 54.dp),
@@ -91,9 +103,38 @@ internal fun VehiclesGroup(prefs: Prefs) {
     if (adding) VehicleDialog(L.t("Add a vehicle"), "", kind = true, onSave = { n, lorry ->
         Garage.add(prefs, n.ifBlank { L.t(if (lorry) "Lorry" else "Car") }, lorry, L.t("My vehicle")); adding = false
     }, onRemove = null) { adding = false }
+    link?.let { v -> BluetoothDialog(v.bt, onPick = { d -> Garage.link(prefs, v.id, d?.address.orEmpty(), d?.name.orEmpty()); CarBluetooth.refresh(); link = null }) { link = null } }
     edit?.let { v ->
         VehicleDialog(L.t("Rename"), v.name, kind = false, onSave = { n, _ -> Garage.rename(prefs, v.id, n.ifBlank { v.name }); edit = null },
             onRemove = if (saved.size > 1) ({ Garage.remove(prefs, v.id); edit = null }) else null) { edit = null }
+    }
+}
+
+/** The phone's paired devices, one to tap. Android's permission is asked for here, with why, and nowhere else. */
+@Composable
+private fun BluetoothDialog(now: String, onPick: (CarBluetooth.Device?) -> Unit, onClose: () -> Unit) {
+    val c = LocalVw.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var ok by remember { mutableStateOf(CarBluetooth.allowed(ctx)) }
+    var refused by remember { mutableStateOf(false) }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok = it; refused = !it }
+    val devices = remember(ok) { CarBluetooth.paired(ctx) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LookDialogTitle(L.t("Link to a car's Bluetooth"), Icons.Rounded.Bluetooth)
+            Text(L.t(if (refused) "Not allowed. You can change it in Android's settings for this app" else if (!ok) "Needs Android's Nearby devices permission, only to see when your phone connects to the car"
+                else if (devices.isEmpty()) "No paired devices found. Pair your phone with the car first" else "Your phone's paired devices. Pick the car's"), color = c.sub, fontSize = 15.sp)
+            for (d in devices) {
+                val on = d.address.equals(now, true)
+                Text(d.name, color = if (on) onAccent() else c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) c.accent else c.tile).pressClick { onPick(d) }.padding(horizontal = 16.dp, vertical = 14.dp))
+            }
+            if (!ok && !refused) LookDialogButtons(L.t("Allow"), { try { ask.launch(CarBluetooth.permission) } catch (e: Exception) { refused = true } }, others = listOf(L.t("Not now") to onClose))
+            else {
+                if (now.isNotBlank()) LookTextButton(L.t("Don't link")) { onPick(null) }
+                LookTextButton(L.t("Cancel"), onClose)
+            }
+        }
     }
 }
 

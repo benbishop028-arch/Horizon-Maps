@@ -268,7 +268,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Pause the music for the voice", "Stop the music while the directions are spoken, instead of lowering it", "Voice not working?", 8),
     SettingRef("Lower the music for alerts", "Off plays the beeps and spoken alerts over your music without turning it down", "Voice not working?", 8),
     SettingRef("Play the voice like the chimes", "If the music is lowered for the beeps but not for the spoken directions", "Voice not working?", 8),
-    SettingRef("Your vehicles", "Save more than one, each with its own size and weight, and switch between them", "Your vehicles", 5),
+    SettingRef("Your vehicles", "Save more than one, each with its own size and weight, and switch between them, by hand or by the car's Bluetooth", "Your vehicles", 5),
     SettingRef("Vehicle", "Car or lorry: routes for a lorry's height, width, length and weight", "Vehicle", 5),
     SettingRef("Hazardous goods", "Lorry routes that avoid roads closed to hazardous loads", "Vehicle", 5),
     SettingRef("Tunnel code (ADR)", "The code on your transport papers. Online routes keep out of tunnels closed to it", "Vehicle", 5),

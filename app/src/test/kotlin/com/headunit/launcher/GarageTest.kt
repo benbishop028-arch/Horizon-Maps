@@ -21,4 +21,21 @@ class GarageTest {
         assertEquals((Garage.KEYS + Garage.MORE).size, (Garage.KEYS + Garage.MORE).toSet().size)
     }
     @Test fun aDamagedListIsNoList() { assertTrue(Garage.read("{not a list").isEmpty()); assertTrue(Garage.read("").isEmpty()); assertTrue(Garage.read("[1,{\"name\":\"x\"}]").isEmpty()) }
+
+    // ---- the car's Bluetooth (#909)
+    private val two = listOf(Garage.Saved("1", "Golf", mapOf(PreferenceKeys.VEHICLE to "car")), Garage.Saved("2", "Kona", mapOf(PreferenceKeys.VEHICLE to "car")))
+    @Test fun aLinkIsSavedAndOneCarHasOneVehicle() {
+        val a = Garage.read(Garage.write(Garage.linked(two, "1", "AA:BB", "VW BT")))
+        assertEquals("AA:BB", a[0].bt); assertEquals("VW BT", a[0].btName); assertEquals("", a[1].bt)
+        val b = Garage.linked(a, "2", "aa:bb", "VW BT"); assertEquals("", b[0].bt); assertEquals("aa:bb", b[1].bt)
+        assertEquals("", Garage.linked(b, "2", "", "")[1].btName)
+    }
+    @Test fun itSwitchesOnlyWhenItShould() {
+        val l = Garage.linked(two, "2", "AA:BB", "Kona")
+        assertEquals("2", CarBluetooth.pick(l, "1", "aa:bb", false, "")?.id)
+        assertNull(CarBluetooth.pick(l, "2", "AA:BB", false, ""))      // in use already
+        assertNull(CarBluetooth.pick(l, "1", "AA:BB", true, ""))       // driving a route
+        assertNull(CarBluetooth.pick(l, "1", "AA:BB", false, "AA:BB")) // undone
+        assertNull(CarBluetooth.pick(l, "1", "CC:DD", false, "")); assertNull(CarBluetooth.pick(l, "1", "", false, ""))
+    }
 }
