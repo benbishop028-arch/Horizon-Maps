@@ -8625,7 +8625,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val h = here ?: return false
         if (HereSearch.from(h.place)) return if (keepable(h.place)) places.toggleFavourite(h.place) else false
         val name = h.place.name.takeIf { it != "Dropped pin" && it != L.t("Dropped pin") } ?: h.road.ifBlank { L.t("Saved place") }
-        return places.toggleFavourite(Place(name, h.area, h.place.pos))
+        return places.toggleFavourite(Place(name, h.area, h.place.pos, pinPos = h.place.pinPos))
     }
 
     /** From the What's here card: go there, or add it as a stop when driving a route. */
@@ -8680,7 +8680,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         here = null
         val dropped = h.place.name == L.t("Dropped pin")
         val name = if (dropped) h.road.ifBlank { L.t("This spot") } else (HereSearch.keep(h.place) ?: h.place).name
-        startFrom = Place(name, h.area, h.place.pos)
+        startFrom = Place(name, h.area, h.place.pos, pinPos = h.place.pinPos)
         onPosition(Fix(h.place.pos, fix?.heading ?: 0.0, 0.0, 0.0), true)
         try { recenter() } catch (e: Exception) { }
     }

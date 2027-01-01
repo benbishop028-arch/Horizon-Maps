@@ -204,7 +204,7 @@ class PlaceStore(private val prefs: Prefs) {
         if (favs.any { !same(it, p) && same(it, to) }) return false
         val line = HereSearch.kept(to)?.let { it + ", " + L.t("Approximate") } ?: listOf(to.name, to.sub.replace(L.t(" · offline"), "")).filter { it.isNotBlank() }.joinToString(", ")
         // (a contact stays marked as one, so their name is never looked up online)
-        writeList("places_fav", favs.map { if (same(it, p)) Place(it.name, line, to.pos, if (ContactPlaces.isContact(it)) it.web else "") else it })
+        writeList("places_fav", favs.map { if (same(it, p)) Place(it.name, line, to.pos, if (ContactPlaces.isContact(it)) it.web else "", pinPos = to.pinPos) else it })
         return true
     }
 

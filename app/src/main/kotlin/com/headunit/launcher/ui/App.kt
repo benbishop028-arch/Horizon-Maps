@@ -705,7 +705,7 @@ internal fun SavedPlacesOnMap(engine: com.headunit.launcher.NavEngine, taps: Boo
     } }
     val savedShown = remember(savedOnMap, atPlaces) { savedOnMap.filterIndexed { i, _ -> i !in atPlaces } }
     LaunchedEffect(savedShown, favsSmall, savedScale) {
-        map.setFavourites(savedShown.map { it.first.pos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
+        map.setFavourites(savedShown.map { it.first.pinPos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
     }
     val savedNow = androidx.compose.runtime.rememberUpdatedState(savedShown)
     if (taps) androidx.compose.runtime.DisposableEffect(map) {
