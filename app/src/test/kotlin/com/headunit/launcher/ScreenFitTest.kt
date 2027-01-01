@@ -2,6 +2,7 @@ package com.headunit.launcher
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -395,5 +396,12 @@ class ScreenFitTest {
         assertEquals(ScreenFit.carArrowShift(wide, false), ScreenFit.carMiddleShift(wide, false, whole), 0.001)
         // the search bar along the top isn't in the way
         assertEquals(0.0, ScreenFit.carMiddleShift(listOf(floatArrayOf(0.1f, 0f, 0.9f, 0.1f)), false, whole), 0.001)
+    }
+
+    /** A long road name goes on two lines where it has no room (#899). */
+    @Test fun aLongNameIsCutNearItsMiddle() {
+        assertEquals("Burgemeester" to "van Haarenlaan", ScreenFit.nameInTwo("Burgemeester van Haarenlaan"))
+        assertEquals("Karl-Schwed-" to "Gasse Nord", ScreenFit.nameInTwo("Karl-Schwed-Gasse Nord"))
+        for (n in listOf("High Street", "Burgemeesterslaan", "A very")) assertNull(ScreenFit.nameInTwo(n))
     }
 }

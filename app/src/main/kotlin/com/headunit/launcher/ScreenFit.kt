@@ -420,6 +420,18 @@ internal object ScreenFit {
         return if (kotlin.math.abs(to - x) > w * 0.4f) Float.NaN else to
     }
 
+    /**
+     * A road name cut in two at the space nearest its middle, for where it has no room on one line (mronion212 #899), or null when it can't be:
+     * one word, or so short that it wouldn't help.
+     */
+    fun nameInTwo(name: String): Pair<String, String>? {
+        if (name.length < 12) return null
+        val mid = name.length / 2
+        val at = name.indices.filter { name[it] == ' ' || name[it] == '-' && it < name.length - 1 }.minByOrNull { kotlin.math.abs(it - mid) } ?: return null
+        val a = name.substring(0, if (name[at] == ' ') at else at + 1).trim(); val b = name.substring(at + 1).trim()
+        return if (a.length < 3 || b.length < 3) null else a to b
+    }
+
     /** About how wide Android Auto's row of buttons with these [titles] is, in its dp (measured: 457 for Start, Demo, Next route, Cancel). */
     fun stripWidth(titles: List<String>): Float = titles.sumOf { it.length * 10 + 60 } + 12f
 

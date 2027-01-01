@@ -6202,8 +6202,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
             // (faded rather than switched, and only when the answer changes, so it doesn't blink as a light comes and goes at the edge)
             // (Android Auto's cards along the bottom: it moves over a little, or steps aside, rather than being half covered)
-            val nx = com.headunit.launcher.ScreenFit.nameClear(roadView.translationX, roadView.translationY, rw.toFloat(), rh.toFloat(), covers, 3,
-                mapView.width.toFloat(), mapView.height.toFloat(), 6f * dens)
+            fun clear(w: Float, h: Float) = com.headunit.launcher.ScreenFit.nameClear(pt.x - w / 2f, roadView.translationY, w, h, covers, 3, mapView.width.toFloat(), mapView.height.toFloat(), 6f * dens)
+            val nx = clear(rw.toFloat(), rh.toFloat())
+            // (no room for it on one line: on two, before giving up; back on one as soon as that fits again, #899)
+            val other = roadOther
+            if (other != null) {
+                val ow = other.width / 2 * roadNameScale; val oh = other.height / 2 * roadNameScale
+                if (if (roadInTwo) !clear(ow + 12f * dens, oh).isNaN() else nx.isNaN() && !clear(ow, oh).isNaN()) { swapRoadLines(); return placeLocator() }
+            }
             if (!nx.isNaN()) roadView.translationX = nx
             val roadHide = nx.isNaN() || signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)
             if (roadHide != roadHidden) { roadHidden = roadHide; roadView.animate().cancel(); roadView.animate().alpha(if (roadHide) 0f else 1f).setDuration(180L).start() }
@@ -6394,7 +6400,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** The road you're on, in a Google-style pill: deep blue, fully rounded, bold white text, a soft shadow. Drawn at 2x (shown at half). */
-    private fun roadBitmap(name: String, white: Boolean = roadWhite): Bitmap {
+    private fun roadBitmap(name: String, white: Boolean = roadWhite, inTwo: Pair<String, String>? = null): Bitmap {
         val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = if (white) 0xFF111111.toInt() else 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
         // (a second line, after a line break, is the town or district, smaller: after the name it cut long names short, desko1973 #574)
         val txt = if (name.isBlank()) " " else name.substringBefore('\n')
@@ -6402,11 +6408,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = if (white) 0xFF3C4043.toInt() else 0xE6FFFFFF.toInt() }
         val maxText = 640f
         fun fit(t: String, p: Paint) = if (p.measureText(t) > maxText) android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), maxText, android.text.TextUtils.TruncateAt.END).toString() else t
-        val shown = fit(txt, tp)
+        val shown = fit(inTwo?.first ?: txt, tp); val more = if (inTwo == null) "" else fit(inTwo.second, tp)
         val shownSub = if (sub.isBlank()) "" else fit(sub, sp)
-        val w = maxOf(tp.measureText(shown), if (shownSub.isEmpty()) 0f else sp.measureText(shownSub)) + 64f
-        val hgt = if (shownSub.isEmpty()) 80f else 118f
-        val rad = if (shownSub.isEmpty()) hgt / 2 else 40f
+        val w = maxOf(tp.measureText(shown), tp.measureText(more), if (shownSub.isEmpty()) 0f else sp.measureText(shownSub)) + 64f
+        val moreH = if (more.isEmpty()) 0f else 46f
+        val hgt = (if (shownSub.isEmpty()) 80f else 118f) + moreH
+        val rad = if (shownSub.isEmpty() && more.isEmpty()) hgt / 2 else 40f
         val bmp = Bitmap.createBitmap((w + 16f).toInt(), (hgt + 18f).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val rect = android.graphics.RectF(8f, 6f, 8f + w, 6f + hgt)
@@ -6420,13 +6427,32 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             })
             c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
         }
-        if (shownSub.isEmpty()) c.drawText(shown, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
+        if (shownSub.isEmpty() && more.isEmpty()) c.drawText(shown, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
         else {
             // (two lines: each centred in the pill)
             c.drawText(shown, rect.left + (rect.width() - tp.measureText(shown)) / 2, rect.top + 52f, tp)
-            c.drawText(shownSub, rect.left + (rect.width() - sp.measureText(shownSub)) / 2, rect.top + 96f, sp)
+            if (more.isNotEmpty()) c.drawText(more, rect.left + (rect.width() - tp.measureText(more)) / 2, rect.top + 52f + moreH, tp)
+            if (shownSub.isNotEmpty()) c.drawText(shownSub, rect.left + (rect.width() - sp.measureText(shownSub)) / 2, rect.top + 96f + moreH, sp)
         }
         return bmp
+    }
+
+    /** The name's other picture, ready for [placeLocator]: on two lines while one is shown, on one while two are. Null when it can't be split. */
+    private var roadOther: Bitmap? = null
+    private var roadInTwo = false
+    private fun drawRoadName() {
+        try {
+            roadOther = null; roadInTwo = false
+            if (roadName.isBlank()) return
+            roadView.setImageBitmap(roadBitmap(roadName))
+            // (only Android Auto has cards it has to keep clear of)
+            if (onCar) com.headunit.launcher.ScreenFit.nameInTwo(roadName.substringBefore('\n'))?.let { roadOther = roadBitmap(roadName, inTwo = it) }
+        } catch (e: Exception) { }
+    }
+    private fun swapRoadLines() {
+        val next = roadOther ?: return
+        roadOther = (roadView.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        roadView.setImageBitmap(next); roadInTwo = !roadInTwo
     }
 
     /** The road name in white with black writing, instead of blue (Settings > Road name colour). */
@@ -6434,7 +6460,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setRoadNameWhite(on: Boolean) {
         if (on == roadWhite) return
         roadWhite = on
-        try { if (roadName.isNotBlank()) roadView.setImageBitmap(roadBitmap(roadName)) } catch (e: Exception) { }
+        drawRoadName()
         placeLocator()
     }
 
@@ -6492,7 +6518,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (name == roadName) return
         roadName = name
         // a view over the map: a new name used to be a new map picture, which made the map lay out all its labels again
-        try { if (name.isNotBlank()) roadView.setImageBitmap(roadBitmap(name)) } catch (e: Exception) { }
+        drawRoadName()
         placeLocator()
     }
 
