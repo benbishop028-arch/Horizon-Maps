@@ -53,6 +53,9 @@ internal object EcoPolicy {
     /** Whether staying on [r] means staying on the eco route: the eco one, or the toll-free one when TomTom's eco route is that road too. */
     fun isEco(r: Route?): Boolean = r != null && (r.eco || r.noToll && r.ecoSame && r.ecoRoad == Road.SAME)
 
+    /** Whether [r] gets the eco leaf: the eco route, or one that is TomTom's eco route as well. */
+    fun leaf(r: Route?): Boolean = r != null && (r.eco || r.ecoSame)
+
     /** Which of [rs] that is. */
     fun pick(rs: List<Route>, eco: Boolean): Int = rs.indexOfFirst { if (eco) it.eco || it.ecoSame else !isEco(it) }.coerceAtLeast(0)
 

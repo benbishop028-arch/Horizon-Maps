@@ -9640,7 +9640,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     private fun showLiveAlts(l: List<LiveAlt>) {
-        map.setLiveAlts(l.map { it.line() }, l.map { it.bubble }, l.map { it.diffMin }, l.map { it.traffic }, l.map { it.batDiff }); syncPicked()
+        map.setLiveAlts(l.map { it.line() }, l.map { it.bubble }, l.map { it.diffMin }, l.map { it.traffic }, l.map { it.batDiff }, l.map { EcoPolicy.leaf(it.route) }); syncPicked()
     }
 
     private fun clearLiveAlts() { if (liveAlts.isNotEmpty()) liveAlts = emptyList(); map.setLiveAlts(emptyList(), emptyList(), emptyList(), emptyList()); pickAlt(null) }

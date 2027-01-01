@@ -1337,7 +1337,10 @@ private fun FasterCard(engine: NavEngine, modifier: Modifier) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(24.dp))
         }
         Column(Modifier.weight(1f, fill = false)) {
-            Text(L.t("Faster route found"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(L.t("Faster route found"), Modifier.weight(1f, fill = false), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (com.headunit.launcher.EcoPolicy.leaf(fr.route)) EcoLeaf(18.dp)
+            }
             Text(L.t("Saves about {0} min", fr.savedMin) + (fr.batDiff?.let { " · " + com.headunit.launcher.EvText.diff(it) } ?: ""), color = Good, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
         }
         Box(Modifier.carTap("faster-yes") { engine.acceptFaster() }) { ImmPill(L.t("Switch"), {}, filled = true) }
@@ -1792,7 +1795,11 @@ private fun CarRoutePreview(engine: NavEngine) {
                     val label = routeChoiceLabel(rs, i, engine::evUsePct)
                     Column(Modifier.fillMaxWidth().inset(if (low) 16.dp else 20.dp, if (sel) c.accent else null).then(if (sel) Modifier.border(2.dp, c.accent, shape) else Modifier)
                         .carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = if (low) 12.dp else 14.dp, vertical = if (low) 5.dp else 7.dp)) {
-                        if (!low) Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val eco = isEcoChoice(rs, r)
+                        if (!low) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(label.uppercase(), Modifier.weight(1f, fill = false), color = if (sel) c.accent else c.sub, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (eco) EcoLeaf(18.dp, null)
+                        }
                         val at = fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong())); val dist = Geo.fmtDist(r.len, engine.imperial)
                         val use = engine.evUseText(r)
                         if (use != null) EvTimeRow(Geo.fmtDur(r.shownTime), if (low) 19.sp else 22.sp, "$dist · $use · $at", 15.sp)
@@ -1801,7 +1808,10 @@ private fun CarRoutePreview(engine: NavEngine) {
                             Text(if (low) "$dist · $at" else L.t("{0} · arrive {1}", dist, at), color = c.sub, fontSize = 15.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
                         }
-                        Text(if (low) "$label · $way" else way, color = if (low && sel && delayMin < 1 && mine == null) c.accent else wayTint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (low) "$label · $way" else way, Modifier.weight(1f, fill = false), color = if (low && sel && delayMin < 1 && mine == null) c.accent else wayTint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (low && eco) EcoLeaf(16.dp, null)
+                        }
                         // toll roads: which routes have them, and how much longer the toll-free one takes, as in the app
                         if (r.noToll) {
                             val extra = Math.round((r.shownTime - rs.minOf { it.shownTime }) / 60.0).toInt()

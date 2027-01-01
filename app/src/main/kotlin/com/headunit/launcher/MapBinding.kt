@@ -5085,11 +5085,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var liveDiffs: List<Int> = emptyList()
     private var liveTraffic: List<Int> = emptyList()
     private var liveBat: List<Int?> = emptyList()
+    private var liveEco: List<Boolean> = emptyList()
     private val bubImgs = HashSet<String>()
 
     /** The card on another route ([AltCard]). */
-    private fun bubbleBitmap(diff: Int, traffic: Int, picked: Boolean, bat: Int?): Bitmap =
-        AltCard.draw(mapView.resources.displayMetrics.density * 2f, !nightStyle, diff, traffic, picked, bat).also {
+    private fun bubbleBitmap(diff: Int, traffic: Int, picked: Boolean, bat: Int?, eco: Boolean): Bitmap =
+        AltCard.draw(mapView.resources.displayMetrics.density * 2f, !nightStyle, diff, traffic, picked, bat,
+            if (eco) androidx.core.content.ContextCompat.getDrawable(mapView.context, R.drawable.ic_eco_leaf) else null).also {
             // marked with the map's own screen density: left unmarked it took the phone's, so on the car screen (a lower density) the
             // card came out about a third of its size and couldn't be read (desko1973, #240)
             it.density = mapView.resources.displayMetrics.densityDpi
@@ -5100,8 +5102,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
 
     /** The other ways to go, in grey, with a bubble on each saying how it compares. Empty lists clear them. */
-    fun setLiveAlts(lines: List<List<LL>>, bubbles: List<LL>, diffs: List<Int>, traffic: List<Int> = emptyList(), bat: List<Int?> = emptyList()) {
-        liveLines = lines; liveBubs = bubbles; liveDiffs = diffs; liveTraffic = traffic; liveBat = bat; cardSpots = emptyList()
+    fun setLiveAlts(lines: List<List<LL>>, bubbles: List<LL>, diffs: List<Int>, traffic: List<Int> = emptyList(), bat: List<Int?> = emptyList(), eco: List<Boolean> = emptyList()) {
+        liveLines = lines; liveBubs = bubbles; liveDiffs = diffs; liveTraffic = traffic; liveBat = bat; liveEco = eco; cardSpots = emptyList()
         cardRouteFor = null; main0.post { pushLive(); placeAltCards(true) }
     }
 
@@ -5168,7 +5170,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             else y - tall > h * 0.06f && y < h * 0.84f && (if (cardsMirrored) x - half > btn && x + half < w * 0.6f else x - half > w * 0.4f && x + half < w - btn)
         }
         val before = lines.mapIndexed { k, l -> cardSpots.getOrNull(k)?.let { c -> l.indices.minByOrNull { Geo.dist(l[it], c) } } ?: -1 }
-        val half = lines.indices.map { AltCard.width(liveDiffs.getOrElse(it) { 0 }, liveTraffic.getOrElse(it) { 2 }, liveBat.getOrNull(it)) / 2f * grown }
+        val half = lines.indices.map { AltCard.width(liveDiffs.getOrElse(it) { 0 }, liveTraffic.getOrElse(it) { 2 }, liveBat.getOrNull(it), liveEco.getOrElse(it) { false }) / 2f * grown }
         val spots = AltCard.places(shape, all.subList(from, all.size), half, AltCard.H * grown, area, before).mapIndexed { k, i -> if (i < 0) null else lines[k][i] }
         val moved = spots.size != cardSpots.size || spots.indices.any { k ->
             val a = spots[k]; val b = cardSpots.getOrNull(k)
@@ -5228,8 +5230,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val diff = liveDiffs.getOrElse(i) { 0 }
                 val tr = liveTraffic.getOrElse(i) { 2 }
                 val bat = liveBat.getOrNull(i)
-                val nm = "dl-bub-$diff-$tr-$bat-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"
-                if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr, i == pickedLive, bat))
+                val eco = liveEco.getOrElse(i) { false }
+                val nm = "dl-bub-$diff-$tr-$bat-$eco-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"
+                if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr, i == pickedLive, bat, eco))
                 fb += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("i", i); it.addStringProperty("img", nm) }
                 shown += i to p
             }

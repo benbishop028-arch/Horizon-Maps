@@ -175,7 +175,12 @@ private fun sameChoice(a: com.headunit.launcher.Route, b: com.headunit.launcher.
 internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i -> sameChoice(rs[i], rs[j]) } }
 
 /** The eco route is [r], or so alike that it isn't shown by itself. */
-internal fun isEcoChoice(rs: List<com.headunit.launcher.Route>, r: com.headunit.launcher.Route) = r.eco || r.ecoSame || rs.any { it.eco && sameChoice(r, it) }
+internal fun isEcoChoice(rs: List<com.headunit.launcher.Route>, r: com.headunit.launcher.Route) = com.headunit.launcher.EcoPolicy.leaf(r) || rs.any { it.eco && sameChoice(r, it) }
+
+/** The green leaf beside an eco route. [desc]: null where "Eco" is written beside it too. */
+@Composable
+internal fun EcoLeaf(size: androidx.compose.ui.unit.Dp, desc: String? = L.t("Eco")) =
+    Icon(androidx.compose.ui.res.painterResource(com.headunit.launcher.R.drawable.ic_eco_leaf), desc, tint = Color.Unspecified, modifier = Modifier.padding(start = 4.dp).size(size))
 
 /** What route [i] is called in the route choice, in the app and on the car screen. "Shortest" only when it really is shorter (by 200 m
  *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. [usePct]: the percent
@@ -489,8 +494,11 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val routeBody: @Composable (Int, Boolean) -> Unit = { i, compact ->
         val r = rs[i]
         val sel = i == engine.active
-        Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(routeLabel(i).uppercase(), Modifier.weight(1f, fill = false), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (isEcoChoice(rs, r)) EcoLeaf(16.dp, null)
+        }
         val dist = Geo.fmtDist(r.len, engine.imperial); val at = fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong()))
         val distLine = L.t("{0} · arrive {1}", dist, at)
         // electric: the battery it takes beside the distance, and the arrival time beside the way (narrow cards) or after it (rows)
@@ -561,7 +569,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(routeLabel(i).substringBefore(" · ").uppercase(), Modifier.weight(1f, fill = false), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         // (a leaf, as "Fastest · Eco" doesn't fit)
-                        if (isEcoChoice(rs, r)) Icon(androidx.compose.ui.res.painterResource(com.headunit.launcher.R.drawable.ic_eco_leaf), L.t("Eco"), tint = Color.Unspecified, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                        if (isEcoChoice(rs, r)) EcoLeaf(14.dp)
                     }
                     val time = Geo.fmtDur(r.shownTime)
                     Text(time, color = c.text, fontSize = if (shown.size > 2 && time.length > 7) 16.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)

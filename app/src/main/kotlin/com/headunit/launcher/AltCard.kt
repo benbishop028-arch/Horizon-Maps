@@ -58,11 +58,14 @@ internal object AltCard {
     }
 
     /** How wide a card is, in units. */
-    fun width(diff: Int, traffic: Int, bat: Int? = null): Float {
+    fun width(diff: Int, traffic: Int, bat: Int? = null, eco: Boolean = false): Float {
         val p = Paint().apply { textSize = 14.5f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
-        val a = p.measureText(heading(diff)); p.textSize = 11.5f; p.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        val a = p.measureText(heading(diff)) + (if (eco) LEAF else 0f); p.textSize = 11.5f; p.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         return 41f + maxOf(a, p.measureText(under(traffic, bat))) + 21f
     }
+
+    /** The room the eco route's leaf takes after the heading, in units: the leaf and the gap before it. */
+    private const val LEAF = 19f
 
     // (in the app's language: these were always English, so on a Polish unit the card said "1 min slower, Similar traffic", desko1973, #297)
     private fun heading(diff: Int) = if (diff < 0) L.t("{0} min faster", -diff) else if (diff > 0) L.t("{0} min slower", diff) else L.t("Same time")
@@ -72,9 +75,9 @@ internal object AltCard {
     /**
      * The card on another route, in the look of the app's own cards: a round badge (green and pointing down for quicker, amber and up
      * for slower, grey for the same), "4 min slower" beside it and how its traffic (or, [bat], its battery use) compares under that. The one tapped once has a
-     * yellow edge, as its line. [d]: pixels per unit.
+     * yellow edge, as its line. [leaf]: the eco route's, after the heading. [d]: pixels per unit.
      */
-    fun draw(d: Float, day: Boolean, diff: Int, traffic: Int, picked: Boolean, bat: Int? = null): Bitmap {
+    fun draw(d: Float, day: Boolean, diff: Int, traffic: Int, picked: Boolean, bat: Int? = null, leaf: android.graphics.drawable.Drawable? = null): Bitmap {
         val top = heading(diff); val sub = under(traffic, bat)
         fun fill(col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
         val tp = fill(if (day) 0xFF14171C.toInt() else 0xFFF3F5F9.toInt()).apply { textSize = 14.5f * d; typeface = android.graphics.Typeface.DEFAULT_BOLD }
@@ -84,7 +87,7 @@ internal object AltCard {
             else -> if (day) 0xFF59616D.toInt() else 0xFFA9B1BF.toInt()
         }).apply { textSize = 11.5f * d; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
         val m = 4f * d; val bh = 42f * d; val tail = 7f * d; val left = 41f * d
-        val w = left + maxOf(tp.measureText(top), sp.measureText(sub)) + 13f * d
+        val w = left + maxOf(tp.measureText(top) + (if (leaf != null) LEAF * d else 0f), sp.measureText(sub)) + 13f * d
         val b = Bitmap.createBitmap((w + m * 2).toInt(), (bh + tail + m * 2).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(b); c.translate(m, m)
         val body = Path().apply { addRoundRect(RectF(0f, 0f, w, bh), 15f * d, 15f * d, Path.Direction.CW) }
@@ -103,7 +106,9 @@ internal object AltCard {
             val s = if (diff < 0) 1f else -1f
             c.drawPath(Path().apply { moveTo(cx - 5f * d, cy + (o - 2.3f * s) * d); lineTo(cx, cy + (o + 2.3f * s) * d); lineTo(cx + 5f * d, cy + (o - 2.3f * s) * d) }, ink)
         }
-        c.drawText(top, left, (if (sub.isBlank()) 26f else 19f) * d, tp)
+        val base = (if (sub.isBlank()) 26f else 19f) * d
+        c.drawText(top, left, base, tp)
+        if (leaf != null) { val x = left + tp.measureText(top) + 4f * d; leaf.setBounds(x.toInt(), (base - 13f * d).toInt(), (x + 15f * d).toInt(), (base + 2f * d).toInt()); leaf.draw(c) }
         if (sub.isNotBlank()) c.drawText(sub, left, 33.5f * d, sp)
         return b
     }

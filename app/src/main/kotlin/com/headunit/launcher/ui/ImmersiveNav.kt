@@ -3851,7 +3851,7 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
             title = Geo.fmtDur(eta.secs), titleCol = c.text,
             line2 = L.t("Arrive {0} · {1}", eta.arrive, Geo.fmtDist(eta.dist, engine.imperial)),
             line3 = L.t("Your route") + (if (eta.delayMin >= 2) L.t(" · {0} min in traffic", eta.delayMin) else ""), selected = true,
-            tap = if (car) "alt-mine" else null,
+            tap = if (car) "alt-mine" else null, eco = com.headunit.launcher.EcoPolicy.leaf(engine.route),
         ) { engine.closeAlternatives() }
         for ((i, a) in alts.withIndex()) {
             val secs = (eta?.secs ?: 0.0) + a.diffMin * 60.0
@@ -3870,7 +3870,7 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
                 diff = diff, diffCol = if (a.diffMin < 0) Good else if (a.diffMin > 0) Warn else c.sub,
                 line2 = L.t("Arrive {0} · {1}", arrive, Geo.fmtDist(dist, engine.imperial)),
                 line3 = if (via != null) { if (traffic.isNotBlank()) L.t("Via {0} · ", via) + traffic else L.t("via {0}", via).replaceFirstChar { it.uppercase() } } else traffic, selected = false,
-                tap = if (car) "alt-$i" else null, picked = picked != null && picked === a,
+                tap = if (car) "alt-$i" else null, picked = picked != null && picked === a, eco = com.headunit.launcher.EcoPolicy.leaf(a.route),
                 onSwitch = if (car) null else ({ engine.switchToAlt(i) }),
             ) { engine.tapAlt(i) }
         }
@@ -3885,7 +3885,7 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
 
 @Composable
 private fun RouteRow(title: String, titleCol: Color, line2: String, line3: String, selected: Boolean, tap: String? = null, picked: Boolean = false,
-                     onSwitch: (() -> Unit)? = null, diff: String? = null, diffCol: Color = Color.Unspecified, onClick: () -> Unit) {
+                     onSwitch: (() -> Unit)? = null, diff: String? = null, diffCol: Color = Color.Unspecified, eco: Boolean = false, onClick: () -> Unit) {
     val c = LocalVw.current
     Row(
         // (the one look: each route a tile; yours edged in blue, one tapped once tinted yellow as its line on the map, until it's
@@ -3900,7 +3900,10 @@ private fun RouteRow(title: String, titleCol: Color, line2: String, line3: Strin
         Box(Modifier.width(4.dp).height(46.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) c.accent else if (picked) PickedAlt else c.line))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = titleCol, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = titleCol, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (eco) EcoLeaf(18.dp)
+            }
             // (a line of its own: after the time it was cut to "31 min · 6 min" beside the Switch button)
             if (diff != null) Text(diff, color = diffCol, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(line2, color = c.text, fontSize = 14.sp, maxLines = 1)
