@@ -56,20 +56,20 @@ object BuildingMesh {
     const val NO_WINDOWS = 15
 
     /**
-     * A storage tank or silo, told by its outline, as the map tiles don't say: round, with ten corners or more, and not as tall as a round
+     * A storage tank or silo, told by its outline, as the map tiles don't say: round, with eight corners or more (the tiles leave corners out), and not as tall as a round
      * tower block (#829).
      */
     internal fun tank(b: Bld): Boolean {
         if (b.height > 30.0 || b.rings.size != 1) return false
         val r = b.rings[0]; var n = r.size / 2
         if (n > 1 && r[0] == r[2 * n - 2] && r[1] == r[2 * n - 1]) n--
-        if (n < 10) return false
+        if (n < 8) return false
         // (the middle of its box, not of its corners, which can be closer together on one side)
         var x0 = r[0]; var x1 = x0; var y0 = r[1]; var y1 = y0
         for (i in 0 until n) { x0 = Math.min(x0, r[2 * i]); x1 = Math.max(x1, r[2 * i]); y0 = Math.min(y0, r[2 * i + 1]); y1 = Math.max(y1, r[2 * i + 1]) }
         val cx = (x0 + x1) / 2.0; val cy = (y0 + y1) / 2.0; val rad = (x1 - x0 + y1 - y0) / 4.0
-        // (the tiles round corners to whole units, about half a metre)
-        val off = Math.max(1.5, rad * 0.05); val side = rad * 0.9
+        // (the tiles round corners to whole units, about half a metre, and a tank left with few corners is further from round)
+        val off = Math.max(1.5, rad * (if (n < 12) 0.09 else 0.05)); val side = rad * 0.9
         for (i in 0 until n) {
             if (Math.abs(Math.hypot(r[2 * i] - cx, r[2 * i + 1] - cy) - rad) > off) return false
             val j = (i + 1) % n

@@ -52,8 +52,8 @@ class BuildingBlocksTest {
 
     /** Round tanks and silos have no windows (#829); houses, blocks, ovals and round towers keep theirs. */
     @Test fun tanksHaveNoWindows() {
-        for (n in listOf(10, 16, 24)) for (r in listOf(12.0, 40.0, 100.0)) { assertTrue("$n $r", BuildingMesh.tank(round(n, r))); assertEquals(BuildingMesh.NO_WINDOWS, shade(round(n, r))) }
-        for (b in listOf(house(100, 100), round(8, 30.0), round(20, 40.0, h = 60.0), round(20, 40.0, squash = 0.7))) assertFalse(BuildingMesh.tank(b))
+        for (n in listOf(8, 10, 16, 24)) for (r in listOf(12.0, 40.0, 100.0)) { assertTrue("$n $r", BuildingMesh.tank(round(n, r))); assertEquals(BuildingMesh.NO_WINDOWS, shade(round(n, r))) }
+        for (b in listOf(house(100, 100), round(6, 30.0), round(20, 40.0, h = 60.0), round(20, 40.0, squash = 0.7))) assertFalse(BuildingMesh.tank(b))
         for (b in town) assertTrue(shade(b) < BuildingMesh.NO_WINDOWS)
     }
 }
