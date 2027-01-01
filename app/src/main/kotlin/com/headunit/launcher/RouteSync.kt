@@ -75,8 +75,8 @@ object RouteSync {
     fun started(from: NavEngine, dest: Place, via: List<Place>, eco: Boolean?, join: Boolean = false) {
         if (applying) return
         // (the driver may have switched routes while the joining screen was planning, so the choice of the one being driven stands)
-        val late = join && others(from).any { o -> o.route != null && !o.previewing && o.dest?.let { Geo.dist(it.pos, dest.pos) < 30.0 } == true }
-        if (!late) this.eco = eco
+        val othersDrive = others(from).any { o -> o.route != null && !o.previewing && o.dest?.let { Geo.dist(it.pos, dest.pos) < 30.0 } == true }
+        this.eco = EcoPolicy.shared(this.eco, eco, join, othersDrive)
         current = dest to via
         for (e in others(from)) apply { e.followRoute(dest, via, eco) }
     }

@@ -190,11 +190,13 @@ internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int, use
     val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
     val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
     val r = rs[i]
-    if (r.eco && i != fastest) {
+    // (as good as the same as the fastest: that one isn't shown by itself then, so this card says both)
+    val both = i == fastest || r.eco && sameChoice(r, rs[fastest])
+    if (r.eco && !both) {
         val own = usePct(r); val top = usePct(rs[fastest])
         return L.t("Eco") + if (own != null && top != null && own < top) " · " + com.headunit.launcher.EvText.diff(own - top) else ""
     }
-    if (isEcoChoice(rs, r)) return (if (i == fastest) L.t("Fastest") else routeName(rs, i, fastest, shortest, shorter)) + " · " + L.t("Eco")
+    if (isEcoChoice(rs, r)) return (if (both) L.t("Fastest") else routeName(rs, i, fastest, shortest, shorter)) + " · " + L.t("Eco")
     return routeName(rs, i, fastest, shortest, shorter)
 }
 

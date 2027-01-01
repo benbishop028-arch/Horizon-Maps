@@ -4553,8 +4553,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // (and stays on the eco route when that's the one being driven, now or before a restart, or when Eco was only just switched on; and off it when another one was picked)
         // (the trip on the "Resume trip" card)
         if (to === resume) loadEcoBefore()
-        val stayEco = stay ?: EcoPolicy.stay(startNow && !previewing && route != null, EcoPolicy.isEco(route), ecoOn, ecoPlanned, ecoBefore, otherBefore)
-        otherBefore = false; ecoBefore = false; ecoPlanned = ecoOn
+        val stayEco = stay ?: EcoPolicy.stay(startNow && !previewing && route != null, ecoTrip, ecoOn, ecoPlanned, ecoBefore)
+        ecoBefore = null; ecoPlanned = ecoOn
         // (a new destination ends driving a GPX track; re-planning the same trip keeps it)
         if (!fromTrack && !keepVia) stopTrackDrive()
         syncRoutePrefs(fix?.pos ?: map.center(), to.pos, newTrip = !keepVia)
@@ -4640,7 +4640,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 stopSim()
                 if (TomTomRest.avoidDropped && !usedOffline) toast(L.t("Couldn't find a way round the areas you're avoiding, so the route goes through them"), 5000)
                 // (with the street's point, so a reroute on the way ends there too)
-                dest = endingAt(to, target); routes = rs
+                dest = endingAt(to, target); routes = rs; ecoTrip = stayEco
                 // Save the full set of stops as soon as route planning succeeds: drivers may preview it repeatedly before setting off.
                 rememberMultiStopJourney()
                 clearRouteLimitIfNeeded()
@@ -4851,8 +4851,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // where this trip started, for "Route back" when you arrive
         tripFrom = fix?.pos
         tripBase = route?.baseTime ?: 0.0
+        ecoTrip = EcoPolicy.trip(route, routes, ecoTrip)
         // the other screen (phone or car) follows onto the same trip
-        if (!trying) dest?.let { d -> try { RouteSync.started(this, d, via, ecoKind(), join) } catch (e: Exception) { } }
+        if (!trying) dest?.let { d -> try { RouteSync.started(this, d, via, ecoTrip, join) } catch (e: Exception) { } }
         said.clear(); lastIdx = 0; initialRouteSnapPending = true; zoomOffset = 0.0
         navStartMs = System.currentTimeMillis(); navStartDist = tripDist
         try { startDriven() } catch (e: Exception) { }
@@ -5029,7 +5030,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!hasOnline || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
         try {
-            val online = mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true, eco = ecoOnly(route))).take(1)
+            val online = mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true, eco = ecoOnly(ecoTrip == true))).take(1)
             // (on a road the online routes don't know, each new route began on some other road they do know, hundreds of metres from
             // the car, and it re-planned over and over: the downloaded map's route is used while it has the road you're on)
             val off = startGap(from, online)
@@ -5159,7 +5160,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         map.setHazards(emptyList()); try { pushHazards(0.0) } catch (e: Exception) { }
         clearRouteLimitIfNeeded(); routeFracBase = 0f
         via = emptyList(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
-        evUseJob?.cancel(); evUse = emptyMap(); ecoChoice = emptyList()
+        evUseJob?.cancel(); evUse = emptyMap(); ecoChoice = emptyList(); ecoTrip = null
         routes = emptyList(); active = 0; dest = null; turn = null; eta = null; lastIdx = 0; previewing = false; routeFrac = 0f; onRoad = ""
         try { refreshRoad() } catch (e: Exception) { }
         departMin = 0; departAtMs = 0L
@@ -9173,7 +9174,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try {
                 syncRoutePrefs(f.pos, d.pos)
                 // (both route services when there are keys for both, so there are more ways to choose from)
-                val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false, eco = if (EcoPolicy.isEco(cur)) TomTomRest.Eco.ALSO else ecoAlso()) }
+                val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false, eco = if (ecoTrip == true) TomTomRest.Eco.ALSO else ecoAlso()) }
                 if (route !== cur) return@launch
                 if (rs.size < 2) return@launch
                 // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
@@ -9453,7 +9454,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         scope.launch {
             try {
                 syncRoutePrefs(f.pos, d.pos)
-                val rs = try { withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true, eco = ecoOnly(cur)) } }
+                val rs = try { withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true, eco = ecoOnly(EcoPolicy.isEco(cur))) } }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
                 if (route !== cur) return@launch
                 val fresh = rs.firstOrNull() ?: return@launch
@@ -9501,8 +9502,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val i = liveAlts.indexOfFirst { it.route === fr.route }
         if (i >= 0) { faster = null; switchToAlt(i); return }
         routeFracBase = routeFrac.coerceIn(0f, 1f)
+        ecoTrip = EcoPolicy.trip(fr.route, listOfNotNull(route, fr.route), ecoTrip)
         routes = listOf(fr.route); active = 0
-        RouteSync.switched(ecoKind())
+        RouteSync.switched(ecoTrip)
         said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
         faster = null
         // (the grey alternatives were worked out from the old route: an offer from them that a refresh has since replaced lands
@@ -9542,7 +9544,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (!o.has("t")) o.put("t", now)
             val a = org.json.JSONArray()
             for (v in stops) a.put(PlacePin.write(v))
-            o.put("v", a).put("f", ecoPlanned && !EcoPolicy.isEco(route)).put("g", EcoPolicy.isEco(route))
+            o.put("v", a).put("eco", ecoTrip as Any?)   // (null takes it out)
             prefs.put(PreferenceKeys.RESUME, o.toString())
         } catch (e: Exception) { }
     }
@@ -9553,8 +9555,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         altListOpen = false
         val old = route; val oldProg = curProgress
         routeFracBase = routeFrac.coerceIn(0f, 1f)
+        ecoTrip = EcoPolicy.trip(a.route, listOfNotNull(old, a.route), ecoTrip)
         routes = listOf(a.route); active = 0
-        RouteSync.switched(ecoKind())
+        RouteSync.switched(ecoTrip)
         // Seed matching at the car's actual location and direction instead of route index zero.
         val atCar = fix?.let { f -> RouteMatcher.snap(a.route, f.pos, 0, if (f.speed > 2.5) f.heading else goodHead) }
         lastIdx = atCar?.segmentIndex ?: 0
@@ -10721,22 +10724,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     val isEv: Boolean get() = prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
     /** Settings › Routes › Eco routes: the most economical route is offered too. */
     val ecoOn: Boolean get() = prefs.b(PreferenceKeys.ROUTE_ECO, false)
-    /** The trip was planned with an eco route in the choice / another one, or the eco one, was being driven when the app was restarted. */
+    /** The trip was planned with Eco routes on. */
     private var ecoPlanned = false
-    private var otherBefore = false
-    private var ecoBefore = false
+    /** The kind of trip being driven ([EcoPolicy.trip]): kept for the whole trip, also over a stretch planned offline, where no route is the eco one. */
+    @Volatile private var ecoTrip: Boolean? = null
+    /** The same, of the trip being driven when the app was restarted. */
+    private var ecoBefore: Boolean? = null
     /** Every route of the last plan, before the choice is made of them: late battery figures can bring one back. */
     private var ecoChoice: List<Route> = emptyList()
     /** The route on the route choice was tapped (or is the one driven before), not just the first. */
     private var routePicked = false
     private fun loadEcoBefore() {
-        try { val o = org.json.JSONObject(prefs.s(PreferenceKeys.RESUME, "{}")); otherBefore = o.optBoolean("f"); ecoBefore = o.optBoolean("g") } catch (e: Exception) { }
+        try { val o = org.json.JSONObject(prefs.s(PreferenceKeys.RESUME, "{}")); ecoBefore = if (o.has("eco")) o.optBoolean("eco") else null } catch (e: Exception) { }
     }
-    /** On the eco route, or on another one picked instead of it; null when there was none to choose. */
-    private fun ecoKind(): Boolean? = EcoPolicy.isEco(route).takeIf { it || ecoPlanned }
     private fun ecoAlso() = if (ecoOn) TomTomRest.Eco.ALSO else TomTomRest.Eco.NO
     /** Rerouting and fresh traffic stay on the eco route when that's the one being driven. */
-    private fun ecoOnly(r: Route?) = if (EcoPolicy.isEco(r)) TomTomRest.Eco.ONLY else TomTomRest.Eco.NO
+    private fun ecoOnly(eco: Boolean) = if (eco) TomTomRest.Eco.ONLY else TomTomRest.Eco.NO
     /** An electric car whose battery use has been learned from its drives (the trip card says so). */
     val evHasLearned: Boolean get() = isEv && prefs.s(PreferenceKeys.EV_SAMPLES, "").isNotEmpty()
     /** Usable battery (kWh), from Settings > Fuel (60 if not set). */
@@ -10811,7 +10814,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     private fun evDiff(kwh: Map<Route, Double>, r: Route, yours: Route): Int? {
-        return EvText.pct((kwh[r] ?: return null) - (kwh[yours] ?: return null), evBatteryKwh())
+        // (each rounded first, as on the route choice, so both say the same)
+        return EvText.pct(kwh[r] ?: return null, evBatteryKwh()) - EvText.pct(kwh[yours] ?: return null, evBatteryKwh())
     }
 
     /**
@@ -11600,7 +11604,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (d != null && Geo.dist(d.pos, to.pos) < 30.0 && route != null) {
             // already showing this route's choice (a place shared to both screens): set off with it
             if (previewing) {
-                if (eco != null && eco != EcoPolicy.isEco(route)) selectRoute(EcoPolicy.pick(routes, eco))
+                if (eco != null) { ecoTrip = eco; if (eco != EcoPolicy.isEco(route)) selectRoute(EcoPolicy.pick(routes, eco)) }
                 beginNavigation()
             }
             return

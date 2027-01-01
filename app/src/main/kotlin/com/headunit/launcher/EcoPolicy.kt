@@ -57,10 +57,23 @@ internal object EcoPolicy {
     }
 
     /** A trip planned again: true stays on the eco route, false on another one, null leaves it to the order of the choice. [underway]: while
-     *  driving it; otherwise [ecoBefore] and [otherBefore] say what was driven before a restart. */
-    fun stay(underway: Boolean, onEco: Boolean, ecoOn: Boolean, ecoPlanned: Boolean, ecoBefore: Boolean, otherBefore: Boolean): Boolean? =
-        if (underway) { if (onEco || (ecoOn && !ecoPlanned)) true else if (ecoPlanned) false else null }
-        else if (ecoBefore) true else if (otherBefore) false else null
+     *  driving it, [trip] is its kind ([trip]); otherwise [before] is the kind driven before a restart. */
+    fun stay(underway: Boolean, trip: Boolean?, ecoOn: Boolean, ecoPlanned: Boolean, before: Boolean?): Boolean? =
+        if (!underway) before else if (ecoOn && !ecoPlanned) true else trip
+
+    /**
+     * The kind of trip once [r] is taken out of [offered]: true the eco route, false another one instead of it, null neither. It stays what it
+     * [was] when there was no eco route to choose (planned offline, or refused), and on a route that is the eco one as well.
+     */
+    fun trip(r: Route?, offered: List<Route>, was: Boolean?): Boolean? =
+        if (isEco(r)) true
+        else if (offered.none { leaf(it) }) was
+        else if (!leaf(r)) false
+        // (marked only because the eco route saves no battery: nothing to stay on)
+        else if (r?.ecoRoad == Road.SAME || was == false) was else null
+
+    /** The kind both screens share once one sets off on [own]: one that only joined ([join]) a trip already being driven doesn't change it. */
+    fun shared(now: Boolean?, own: Boolean?, join: Boolean, othersDrive: Boolean): Boolean? = if (join && othersDrive) now else own
 
     /** Whether staying on [r] means staying on the eco route: the eco one, or the toll-free one when TomTom's eco route is that road too. */
     fun isEco(r: Route?): Boolean = r != null && (r.eco || r.noToll && r.ecoSame && r.ecoRoad == Road.SAME)

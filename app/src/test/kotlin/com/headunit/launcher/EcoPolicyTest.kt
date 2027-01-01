@@ -1,6 +1,7 @@
 package com.headunit.launcher
 
 import com.headunit.launcher.ui.routeChoiceLabel
+import com.headunit.launcher.ui.routesToShow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,15 +95,14 @@ class EcoPolicyTest {
     }
 
     @Test fun aTripPlannedAgainStaysOnItsKindOfRoute() {
-        fun driving(onEco: Boolean, ecoOn: Boolean, planned: Boolean) = EcoPolicy.stay(true, onEco, ecoOn, planned, false, false)
-        assertEquals(true, driving(onEco = true, ecoOn = true, planned = true))
-        assertEquals(false, driving(onEco = false, ecoOn = true, planned = true))
-        assertEquals(true, driving(onEco = false, ecoOn = true, planned = false))   // Eco only just switched on
-        assertEquals(null, driving(onEco = false, ecoOn = false, planned = false))
+        fun driving(trip: Boolean?, ecoOn: Boolean, planned: Boolean) = EcoPolicy.stay(true, trip, ecoOn, planned, null)
+        assertEquals(true, driving(true, ecoOn = true, planned = true))
+        assertEquals(false, driving(false, ecoOn = true, planned = true))
+        assertEquals(null, driving(null, ecoOn = true, planned = true))
+        assertEquals(true, driving(null, ecoOn = true, planned = false))   // Eco only just switched on
+        assertEquals(null, driving(null, ecoOn = false, planned = false))
         // after a restart, and a new trip
-        assertEquals(true, EcoPolicy.stay(false, false, true, false, ecoBefore = true, otherBefore = false))
-        assertEquals(false, EcoPolicy.stay(false, false, true, false, ecoBefore = false, otherBefore = true))
-        assertEquals(null, EcoPolicy.stay(false, false, true, true, ecoBefore = false, otherBefore = false))
+        for (before in listOf(true, false, null)) assertEquals(before, EcoPolicy.stay(false, null, true, false, before))
         val a = road(14.0, 20); val eco = road(14.1, 25).also { it.eco = true }
         assertEquals(0, EcoPolicy.pick(listOf(eco, a), true)); assertEquals(1, EcoPolicy.pick(listOf(eco, a), false))
         // the toll-free route that is the eco one too counts as eco; the fastest marked with it doesn't
@@ -111,6 +111,36 @@ class EcoPolicyTest {
         assertTrue(EcoPolicy.isEco(free)); assertEquals(1, EcoPolicy.pick(listOf(free, a), false))
         EcoPolicy.worth(rs, mapOf(a to 20.0, free to 21.0), 100.0)
         assertTrue(a.ecoSame); assertFalse(EcoPolicy.isEco(a) || EcoPolicy.isEco(free))
+    }
+
+    @Test fun theKindOfTripLastsTheWholeTrip() {
+        val a = road(14.0, 20); val eco = road(14.1, 25).also { it.eco = true }
+        for (was in listOf(true, false, null)) {
+            assertEquals(true, EcoPolicy.trip(eco, listOf(eco, a), was))
+            assertEquals(false, EcoPolicy.trip(a, listOf(eco, a), was))
+            // planned offline: no eco route to choose, so nothing was turned down
+            assertEquals(was, EcoPolicy.trip(a, listOf(a), was))
+        }
+        // "Fastest · Eco" isn't turning eco down either
+        val both = EcoPolicy.merge(listOf(road(14.0, 20), road(14.1, 22)), road(14.0, 20))
+        for (was in listOf(true, false, null)) assertEquals(was, EcoPolicy.trip(both[0], both, was))
+        // only marked as the eco route saves no battery: nothing to stay on
+        val quick = road(14.0, 20).also { it.ecoSame = true }
+        assertEquals(null, EcoPolicy.trip(quick, listOf(quick, a), true))
+    }
+
+    @Test fun aScreenThatJoinsLateDoesntChangeTheSharedKind() {
+        assertEquals(false, EcoPolicy.shared(now = false, own = true, join = true, othersDrive = true))
+        assertEquals(true, EcoPolicy.shared(now = false, own = true, join = false, othersDrive = true))   // started by the driver
+        assertEquals(true, EcoPolicy.shared(now = false, own = true, join = true, othersDrive = false))
+    }
+
+    @Test fun anEcoRouteJustLikeTheFastestSaysBoth() {
+        // (the same minutes, distance and way, so only the first card is shown)
+        val eco = road(14.1, 20).let { Route(it.pts, it.cum, emptyList(), it.len, it.time + 10, 0.0) }.also { it.eco = true }
+        val rs = listOf(eco, road(14.0, 20), road(14.2, 30))
+        assertEquals(listOf(0, 2), routesToShow(rs))
+        assertEquals("Fastest · Eco", routeChoiceLabel(rs, 0))
     }
 
     @Test fun theSameRoadIsNoSecondCard() {

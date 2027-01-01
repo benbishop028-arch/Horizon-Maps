@@ -5086,7 +5086,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var liveTraffic: List<Int> = emptyList()
     private var liveBat: List<Int?> = emptyList()
     private var liveEco: List<Boolean> = emptyList()
-    private val bubImgs = HashSet<String>()
+    /** What each card's picture shows now: one picture a card, drawn over when it changes (one for every text shown used more and more memory). */
+    private val bubImgs = HashMap<Int, String>()
 
     /** The card on another route ([AltCard]). */
     private fun bubbleBitmap(diff: Int, traffic: Int, picked: Boolean, bat: Int?, eco: Boolean): Bitmap =
@@ -5231,9 +5232,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val tr = liveTraffic.getOrElse(i) { 2 }
                 val bat = liveBat.getOrNull(i)
                 val eco = liveEco.getOrElse(i) { false }
-                val nm = "dl-bub-$diff-$tr-$bat-$eco-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"
-                if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr, i == pickedLive, bat, eco))
-                fb += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("i", i); it.addStringProperty("img", nm) }
+                val look = "$diff-$tr-$bat-$eco-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"
+                val nm = "dl-bub-$i"
+                if (bubImgs.put(i, look) != look) addImg(st, nm, bubbleBitmap(diff, tr, i == pickedLive, bat, eco))
+                fb += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("i", i); it.addStringProperty("img", nm)
+                    // (not read by the layer: makes the cards be laid out again for a picture of another width)
+                    it.addStringProperty("look", look) }
                 shown += i to p
             }
             shownCards = shown
