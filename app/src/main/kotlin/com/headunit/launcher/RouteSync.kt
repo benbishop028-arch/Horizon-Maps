@@ -74,7 +74,10 @@ object RouteSync {
     /** [from] has started guidance to [dest], on the [eco] route or not: the others follow. */
     fun started(from: NavEngine, dest: Place, via: List<Place>, eco: Boolean?) {
         if (applying) return
-        this.eco = eco; current = dest to via
+        // (a screen joining a trip another is driving: the driver may have switched routes while it was planning, so that one's choice stands)
+        val joins = others(from).any { o -> o.route != null && !o.previewing && o.dest?.let { Geo.dist(it.pos, dest.pos) < 30.0 } == true }
+        if (!joins) this.eco = eco
+        current = dest to via
         for (e in others(from)) apply { e.followRoute(dest, via, eco) }
     }
 
