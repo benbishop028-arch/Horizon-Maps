@@ -544,9 +544,41 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
+    /** The clean air zones near this trip when Avoid zones is on (not the ones it starts or ends in), set by [syncRoutePrefs]. */
+    @Volatile private var zonesToAvoid: List<Zones.Zone> = emptyList()
+
+    /**
+     * Avoid zones: TomTom's own list doesn't have every zone the map has. When the best route still goes into one, it's asked for
+     * again with a box round each zone it enters, and the new routes are kept if the best one enters fewer. If that request fails,
+     * can't find a way round, or loses the departure time, the first routes stand. The extra request keeps what it found out to
+     * itself ([TomTomRest.Outcome]), so it never changes what the trip reads about the first one, or about a newer trip's.
+     */
+    private fun keepOutOfZones(rs: List<Route>, ask: (List<Pair<LL, LL>>, TomTomRest.Outcome) -> List<Route>): List<Route> {
+        val zones = zonesToAvoid
+        val top = rs.firstOrNull() ?: return rs
+        if (zones.isEmpty()) return rs
+        // (TomTom couldn't keep out of the roads you asked to avoid or the closures: no more boxes will help)
+        if (TomTomRest.avoidDropped) return rs
+        val base = TomTomRest.avoidRects
+        val hit = Zones.touched(top, zones).size
+        if (hit == 0) return rs
+        val boxes = Zones.boxesFor(top, zones, base.size)
+        if (boxes.isEmpty()) return rs
+        val departed = TomTomRest.departApplied
+        val said = TomTomRest.Outcome()
+        // (no signal, a refusal: the first routes are still good)
+        val again = try { ask(base + boxes, said) } catch (e: Exception) { return rs }
+        // (the boxes had to be left out, or a route for now came back in place of one timed for the departure you asked for)
+        if (said.avoidDropped || said.departApplied != departed) return rs
+        val best = again.firstOrNull() ?: return rs
+        return if (Zones.touched(best, zones).size < hit) again else rs
+    }
+
     /** Routes from TomTom. */
     private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
-        TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
+        TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).let { rs ->
+            keepOutOfZones(rs) { rects, said -> TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick, rects, said) }
+        }.also { rs ->
             for (r in rs) r.from = "tomtom"
             if (Vehicle.lorry) for (r in rs) r.lorry = "full"
         }
@@ -3945,14 +3977,20 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         OfflineRouter.curbSide = prefs.b(PreferenceKeys.ARRIVE_SIDE, true)
-        if (prefs.b(PreferenceKeys.AVOIDZONES, false)) {
+        // Clean air zones: TomTom is told to keep out of them itself (avoid=lowEmissionZones), and a box goes round only the zones its
+        // route still enters by the map's own list, in a second request ([keepOutOfZones]). A box round every zone near the trip went
+        // over TomTom's ten on long trips, so most were never avoided. The offline router still takes them all, as it has no limit
+        val zonesOn = prefs.b(PreferenceKeys.AVOIDZONES, false)
+        val zones = ArrayList<Zones.Zone>()
+        if (zonesOn) {
             for (z in Zones.near(Zones.all(ctx), listOfNotNull(from, to) + via.map { it.pos })) {
                 if ((from != null && Zones.inside(z, from)) || (to != null && Zones.inside(z, to))) continue
                 if (z.maxLat - z.minLat > 1.2 || z.maxLon - z.minLon > 1.8) continue
-                rects += LL(z.minLat, z.minLon) to LL(z.maxLat, z.maxLon)
+                zones += z
                 rings.addAll(z.rings)
             }
         }
+        zonesToAvoid = zones
         TomTomRest.avoidRects = rects.take(10)
         // a lorry: every route source plans for its size and weight (Vehicle)
         Vehicle.load(prefs)
@@ -3964,6 +4002,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (prefs.b(PreferenceKeys.AVOID_FERRY, false)) "ferries" else null,
             if (prefs.b(PreferenceKeys.AVOID_TRAIN, false)) "carTrains" else null,
             if (prefs.b(PreferenceKeys.AVOID_UNPAVED, true)) "unpavedRoads" else null,
+            if (zonesOn) "lowEmissionZones" else null,
         )
         Vehicle.avoid = TomTomRest.avoid
         TomTomRest.routeType = if (prefs.b(PreferenceKeys.ROUTE_ECO, false)) "eco" else "fastest"
