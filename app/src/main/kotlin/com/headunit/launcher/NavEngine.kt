@@ -1771,6 +1771,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix (unless the car's are slow:
         // then the phone's GPS positions are used, never its rough network ones)
         val now = System.currentTimeMillis()
+        // (noted even while the car's own GPS is used: it's what a false one is told by)
+        if (l.provider == LocationManager.NETWORK_PROVIDER) gpsGuard.network(LL(l.latitude, l.longitude), if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0, android.os.SystemClock.elapsedRealtime())
         // the phone's GPS stands in for a slow car feed only when it's a good fix that agrees with where the car says it is (a phone on
         // a hot dashboard, or one with a rough fix, used to pull the arrow off the road, Dotancom #489)
         val phoneGps = l.provider == LocationManager.GPS_PROVIDER && l.hasAccuracy() && l.accuracy <= 25f &&
@@ -1798,8 +1800,29 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
 
     private var startSavedAt = 0L
+    /** The GPS is giving positions that can't be true, and how often that began since the app opened (for the problem report). */
+    private var gpsDoubted = false
+    var gpsDoubts = 0
+        private set
+
+    private val gpsGuard = GpsGuard()
+    /** False for a GPS position that can't be true ([GpsGuard]). Another app standing in for the GPS on purpose is let through. */
+    private fun believed(l: Location): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime(); val at = LL(l.latitude, l.longitude)
+        if (l.provider == LocationManager.NETWORK_PROVIDER) return true
+        @Suppress("DEPRECATION") if (l.isFromMockProvider) return true
+        return gpsGuard.ok(at, now)
+    }
 
     private fun handleLocation(l: Location, first: Boolean) {
+        if (!first && !believed(l)) {
+            if (!gpsDoubted) { gpsDoubted = true; gpsDoubts++; android.util.Log.w("NavEngine", "GPS position not believed") }
+            // (the false one got in before the network's came: go by that at once)
+            val near = gpsGuard.network(android.os.SystemClock.elapsedRealtime())
+            if (near != null && (fix == null || Geo.dist(fix!!.pos, near) > 20_000.0)) { goodGpsAt = 0L; lastGpsTime = 0L }
+            return
+        }
+        if (gpsDoubted && !first && l.provider != LocationManager.NETWORK_PROVIDER) gpsDoubted = false
         if (!isCar) try { BgLog.fix(route != null && !previewing) } catch (e: Throwable) { }
         try { handleLocationInner(l, first) } catch (e: Exception) { android.util.Log.w("NavEngine", "location handling failed", e) }
         if (walk != null && !isCar) try { walkTick(LL(l.latitude, l.longitude)) } catch (e: Exception) { }
@@ -2334,6 +2357,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (mapCheckNote.isNotBlank()) appendLine(mapCheckNote)
             // what Android Auto checks before listing the app (Play as installer, the system installer as initiating)
             appendLine("Install record: ${Updater.installRecord(ctx)}")
+            if (gpsDoubts > 0) appendLine("GPS positions that couldn't be true (jammed or false GPS): $gpsDoubts time${if (gpsDoubts == 1) "" else "s"}" + if (gpsDoubted) ", now" else "")
             if (lastPlanTiming.isNotBlank()) appendLine("Last route planned in: $lastPlanTiming")
             try { (if (isCar) this@NavEngine else com.headunit.launcher.car.ClusterLink.engine)?.carScreenLine()?.takeIf { it.isNotBlank() }?.let { appendLine("Car screen: $it") } } catch (e: Throwable) { }
             if (limitInfo.isNotBlank()) appendLine("Speed limit last shown: $limitInfo")
