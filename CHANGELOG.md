@@ -17,6 +17,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Tram stops: they have their own teal icon on the map, so they no longer look like train stations (thanks to em-pi-three, #911)
 - Road name on phones: bigger to start with, so it's easier to read at a glance. If you've set your own size, it stays (Settings › Layout & buttons › Road name size) (thanks to mronion212, #899)
 - Android Auto map credit: the blue "i" under the trip card is gone. The map makers' names are in small text instead, where nothing covers them (thanks to mronion212, #918)
+- Orange Report button on Android Auto: once Android Auto's own buttons fade, Report is the same orange as on the phone, on wide touch screens. In Android Auto's own row it's still black or white, as Android Auto decides that (thanks to joebGer19 and bug67, #916, #907)
 
 ### Fixed
 - Avoiding clean air zones on long trips: the route kept out of only some of them, so it could still go through one, with the warning saying so. TomTom now keeps out of them itself, and if its route still goes into one, the app asks once more for a way round it (thanks to jhahvhi, #914)

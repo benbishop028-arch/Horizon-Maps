@@ -354,8 +354,8 @@ object CarButtons {
      */
     var side by androidx.compose.runtime.mutableStateOf(false)
     var single by androidx.compose.runtime.mutableStateOf(false)
-    /** The app draws the Report button that stays, under the speed in the corner, so Android Auto's own fades with the others (#886). */
-    var reportUnder by androidx.compose.runtime.mutableStateOf(false)
+    /** The app draws the Report button that stays, so Android Auto's own fades with the others (#886, #916). */
+    var ownReport by androidx.compose.runtime.mutableStateOf(false)
     /** About how wide Android Auto's row is when its buttons have words on them, in its dp (0: pictures only, which fit beside the cards). */
     var rowDp by androidx.compose.runtime.mutableFloatStateOf(0f)
 }
@@ -523,9 +523,9 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val sideWanted = mir && aaTouch && !round && !tile && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true)
         LaunchedEffect(sideWanted) { CarButtons.side = sideWanted }
         val sideRow = sideWanted && CarButtons.single
-        // (speed top right: Report goes under it once Android Auto's buttons have faded, TheHairforce #886)
-        val reportUnder = com.headunit.launcher.ScreenFit.reportUnderSpeed(carSpeedPos == "top", engine.prefs.b(PreferenceKeys.CAR_REPORT_KEEP, true), aaTouch, portrait, mir, round)
-        LaunchedEffect(reportUnder) { CarButtons.reportUnder = reportUnder }
+        // (Report in the app's own orange once Android Auto's buttons have faded, joebGer19 #916; under the speed when that's top right, TheHairforce #886)
+        val ownReport = com.headunit.launcher.ScreenFit.ownReport(engine.prefs.b(PreferenceKeys.CAR_REPORT_KEEP, true), aaTouch, portrait, mir, round)
+        LaunchedEffect(ownReport) { CarButtons.ownReport = ownReport }
         val aaBtn = com.headunit.launcher.ScreenFit.AA_BUTTONS * LocalAaDpPx.current
         val mirLeft by androidx.compose.animation.core.animateDpAsState(if (!mir) 0.dp else with(dens) {
             val r = if (a == null) 0f else com.headunit.launcher.ScreenFit.speedRight(wPx, a.right.toFloat(), a.top.toFloat(), CarButtons.stableRight.toFloat(), LocalAaDpPx.current, stripUp, CarButtons.tileEdge)
@@ -612,7 +612,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // hide its buttons, unless Android Auto says that the top is free)
         val rowHidden = splitView && !stripTimed && (aaTouch || a!!.top < aaBtn * 0.5f)
         val besideW = if (!rowHidden || mir || round || tall || folded || !guiding || arriving || covered || CarReportCard.open || !(overRow || (portrait && a!!.top >= aaBtn))) 0f
-            else com.headunit.launcher.ScreenFit.besideButtons((maxWidth - left - tileR - edge).value, if (CarButtons.stays) 1 else 0, with(dens) { aaBtn.toDp() }.value)
+            else com.headunit.launcher.ScreenFit.besideButtons((maxWidth - left - tileR - edge).value, if (CarButtons.stays || ownReport) 1 else 0, with(dens) { aaBtn.toDp() }.value)
         val turnTopTarget = if (besideW > 0f) with(dens) { com.headunit.launcher.ScreenFit.cardsTop((a?.top ?: 0).toFloat(), LocalAaDpPx.current, false).toDp() } + edge else topTarget
         val turnTopW = if (besideW > 0f) minOf(turnCardW, besideW.dp) else turnCardW
         val turnTop by androidx.compose.animation.core.animateDpAsState(turnTopTarget, tween(300), label = "carTurnTop")
@@ -1185,8 +1185,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 // (right up in the corner of the screen, or of the tile in split screen: the visible area Android Auto reports
                 // still leaves room for its buttons there, folded away or not, so it isn't gone by here)
                 val cornerGap = with(dens) { 12f.toDp() } + 2.dp
-                // (split screen, Report under the speed: only up while Android Auto's buttons are hidden, so right in the corner of the app's part)
-                val speedMod = if (speedCorner && reportUnder && splitView) Modifier.align(Alignment.TopEnd).padding(end = freeR + 6.dp, start = 34.dp, bottom = bottom,
+                // (split screen, with the app's own Report: only up while Android Auto's buttons are hidden, so right in the corner of the app's part)
+                val speedMod = if (speedCorner && ownReport && splitView) Modifier.align(Alignment.TopEnd).padding(end = freeR + 6.dp, start = 34.dp, bottom = bottom,
                         top = with(dens) { com.headunit.launcher.ScreenFit.cardsTop((a?.top ?: 0).toFloat(), aaPx, false).toDp() } + 6.dp)
                     else if (speedCorner) Modifier.align(al(Alignment.TopEnd)).pads(end = if (mir) maxOf(insL, cornerGap) else if (splitView) insR + 6.dp else cornerGap, top = maxOf(if (splitView) insT + 6.dp else cornerGap, sideEnd), start = 34.dp, bottom = bottom)
                     else if (speedTopRight) Modifier.align(al(Alignment.TopEnd)).pads(end = speedEnd, top = if (mir) maxOf(insT + edge, sideEnd) else top + 72.dp, start = 34.dp, bottom = bottom)
@@ -1217,6 +1217,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         // (your arrow goes above it)
                         .onGloballyPositioned { engine.bottomCover = ((vT + vH - it.boundsInRoot().top) / vH).coerceIn(0f, 0.6f).toDouble(); cover(5, it.boundsInRoot()) }
                 ) { CoverGone(engine, 5); CompositionLocalProvider(LocalDensity provides Density(dens.density * tripScale, dens.fontScale)) { TripCard(engine, actions, alertAlone = alertAlone, fill = false, oneLine = small, buttonsShown = !tile, bar = !slim) } }
+                // Report on its own in that corner, with the speed somewhere else (#916)
+                if (ownReport && !speedCorner && !stripShown && !engine.altListOpen && !CarReportCard.open && engine.simMode == 0 && !placesOpen && !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open))
+                    Box(Modifier.align(Alignment.TopEnd).padding(end = if (splitView) freeR + 6.dp else cornerGap,
+                        top = if (splitView) with(dens) { com.headunit.launcher.ScreenFit.cardsTop((a?.top ?: 0).toFloat(), aaPx, false).toDp() } + 6.dp else cornerGap).onGloballyPositioned { cover(6, it.boundsInRoot()) }) {
+                        CoverGone(engine, 6)
+                        OwnReport(actions, (if (tile) 44.dp else 52.dp) * buttonScale)
+                    }
                 // (in the top corner it makes way for Android Auto's buttons, and for the routes box, which opens there)
                 if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && !mir && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onSizeChanged { speedHPx = it.height }.onGloballyPositioned { cover(4, it.boundsInRoot()) }.onSizeChanged { val up = speedTopRight || speedCorner; speedW = if (up) 0 else it.width; farSpeedH = if (up) 0 else it.height; farSpeedW = it.width }) {
                     CoverGone(engine, 4)
@@ -1228,7 +1235,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         LocalSpeedRoom provides SpeedRoom(limitsOnTop, { if (!lying) speedUpW = it }, { limitsW = it }),
                         // (Horizon: squeezed above the trip card, it lies down, so it keeps off the turn card)
                         LocalDockSpeed provides (if (lying) 2 else 0)) { ImmSpeed(engine) }
-                    if (speedCorner && reportUnder && engine.simMode == 0 && !CarReportCard.open) ReportUnderSpeed(actions, (if (tile) 44.dp else 52.dp) * buttonScale)
+                    if (speedCorner && ownReport && engine.simMode == 0 && !CarReportCard.open) OwnReport(actions, (if (tile) 44.dp else 52.dp) * buttonScale)
                     }
                 }
             }
@@ -1679,11 +1686,11 @@ private fun SideButtons(engine: NavEngine, actions: CarActions, guiding: Boolean
     }
 }
 
-/** Report under the speed in the top right corner, where Android Auto's own would stay up (#886). */
+/** Report as on the phone, white on orange, where Android Auto's own would stay up in black or white (#886, #916). */
 @Composable
-private fun ReportUnderSpeed(actions: CarActions, size: Dp) {
-    Box(Modifier.size(size).panel(6.dp, androidx.compose.foundation.shape.CircleShape, LocalVw.current.surface).carTap("speed-report") { actions.report() }, contentAlignment = Alignment.Center) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.headunit.launcher.R.drawable.ic_car_report), null, tint = DockAmberBtn, modifier = Modifier.size(size * 0.52f))
+private fun OwnReport(actions: CarActions, size: Dp) {
+    Box(Modifier.size(size).panel(6.dp, androidx.compose.foundation.shape.CircleShape, Color(0xFFF28C28)).carTap("own-report") { actions.report() }, contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.headunit.launcher.R.drawable.ic_car_report), null, tint = Color.White, modifier = Modifier.size(size * 0.52f))
     }
 }
 

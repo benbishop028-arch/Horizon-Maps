@@ -946,7 +946,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         val t = e.turn; val eta = e.eta
         // Android Auto's buttons only change with the state (rebuilding them every second while the distance counts down made the
         // host redo its layout for nothing); the turn and distance go to the car's displays through updateTrip
-        val sig = "${playCar && e.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)}|${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}|${com.headunit.launcher.ui.CarButtons.side}|${com.headunit.launcher.ui.CarButtons.reportUnder}"
+        val sig = "${playCar && e.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)}|${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}|${com.headunit.launcher.ui.CarButtons.side}|${com.headunit.launcher.ui.CarButtons.ownReport}"
         if (sig != lastSig) { lastSig = sig; invalidate() }
         val tsig = "${t?.maneuver}|${t?.street}|${t?.landmark}|${t?.exit}|${t?.dist?.let { Math.round(it / 10) }}|${eta?.secs?.let { Math.round(it / 30) }}|${eta?.dist?.let { Math.round(it / 100) }}|${System.identityHashCode(t?.lanes)}"
         if (guiding && t != null && eta != null && tsig != lastTrip) {
@@ -978,7 +978,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
     /** Report doesn't fade with Android Auto's other buttons (#768), where the car's Android Auto can do that. */
     private fun Action.Builder.stayUp(): Action.Builder {
         // (not where the app draws it itself, under the speed in the corner, #886)
-        if (!com.headunit.launcher.ui.CarButtons.reportUnder && carContext.carAppApiLevel >= 5 && holder.engine?.prefs?.b(PreferenceKeys.CAR_REPORT_KEEP, true) != false) {
+        if (!com.headunit.launcher.ui.CarButtons.ownReport && carContext.carAppApiLevel >= 5 && holder.engine?.prefs?.b(PreferenceKeys.CAR_REPORT_KEEP, true) != false) {
             setFlags(Action.FLAG_IS_PERSISTENT)
             com.headunit.launcher.ui.CarButtons.stays = true
         }

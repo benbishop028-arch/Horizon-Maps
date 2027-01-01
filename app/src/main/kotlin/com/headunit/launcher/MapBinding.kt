@@ -1405,7 +1405,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val cardBoost: Double get() = if (!onCar) 1.0 else if (carTall) 1.35 else 1.95
     private val carTall: Boolean by lazy { try { val dm = ctx.resources.displayMetrics; dm.heightPixels > dm.widthPixels } catch (e: Throwable) { false } }
     /** The car screen's cards as parts of the screen (left, top, right, bottom): the turn card and what is along the bottom. */
-    val covers = Array(6) { FloatArray(4) }
+    val covers = Array(7) { FloatArray(4) }
     private val limBoost: Double get() = if (onCar) minOf(limScale * 1.5, maxOf(limScale, 2.5)) else limScale
     /** How much bigger the 3D traffic lights are drawn than the rest of the street furniture (a little over it at 100%: they were easy to miss). */
     private val lightK: Double get() = 1.15 * lightScale * carBoost

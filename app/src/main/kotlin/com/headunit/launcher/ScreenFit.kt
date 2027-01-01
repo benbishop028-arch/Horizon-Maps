@@ -356,12 +356,12 @@ internal object ScreenFit {
     fun cardsTop(top: Float, aaPx: Float, up: Boolean): Float = if (!up && aaPx > 0f && top >= AA_BUTTONS * aaPx) top - AA_BUTTONS * aaPx else top
 
     /**
-     * The speedometer in the top right corner with Report under it, drawn by the app (#886), instead of Android Auto's own Report staying up in that
-     * corner with the speed under it. Only where a tap on the map reaches the app ([touch]), and where that corner is free: not on an upright or
+     * Report drawn by the app in its own orange once Android Auto's buttons have faded (#916), in the top right corner or under the speedometer
+     * there (#886), instead of Android Auto's own staying up, which it makes black or white. Only where a tap on the map reaches the app ([touch]), and where that corner is free: not on an upright or
      * round screen, nor with the cards on the right ([mirrored]), where Report is on the app's own strip already.
      */
-    fun reportUnderSpeed(speedAtTop: Boolean, keepReport: Boolean, touch: Boolean, upright: Boolean, mirrored: Boolean, round: Boolean): Boolean =
-        speedAtTop && keepReport && touch && !upright && !mirrored && !round
+    fun ownReport(keepReport: Boolean, touch: Boolean, upright: Boolean, mirrored: Boolean, round: Boolean): Boolean =
+        keepReport && touch && !upright && !mirrored && !round
 
     /**
      * Split screen (#883): how wide the turn card can be beside Android Auto's buttons, right at the top of the map, in the cards' units; 0 when

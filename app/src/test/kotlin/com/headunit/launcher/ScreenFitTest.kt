@@ -364,14 +364,13 @@ class ScreenFitTest {
         assertEquals(0f, ScreenFit.besideButtons(414f, 3, 76f), 0.1f)
     }
 
-    @Test fun `Report goes under the speed only with the speed top right on a wide touch screen, #886`() {
-        assertTrue(ScreenFit.reportUnderSpeed(true, true, true, false, false, false))
-        assertFalse(ScreenFit.reportUnderSpeed(false, true, true, false, false, false))
-        assertFalse(ScreenFit.reportUnderSpeed(true, false, true, false, false, false))
-        assertFalse(ScreenFit.reportUnderSpeed(true, true, false, false, false, false))
-        assertFalse(ScreenFit.reportUnderSpeed(true, true, true, true, false, false))
-        assertFalse(ScreenFit.reportUnderSpeed(true, true, true, false, true, false))
-        assertFalse(ScreenFit.reportUnderSpeed(true, true, true, false, false, true))
+    @Test fun `the app draws Report itself only on a wide touch screen with the cards on the left, #886 #916`() {
+        assertTrue(ScreenFit.ownReport(true, true, false, false, false))
+        assertFalse(ScreenFit.ownReport(false, true, false, false, false))
+        assertFalse(ScreenFit.ownReport(true, false, false, false, false))
+        assertFalse(ScreenFit.ownReport(true, true, true, false, false))
+        assertFalse(ScreenFit.ownReport(true, true, false, true, false))
+        assertFalse(ScreenFit.ownReport(true, true, false, false, true))
     }
 
     /** The tall narrow part of a split car screen, where the cards stack: the arrow goes in the middle (#875). */
