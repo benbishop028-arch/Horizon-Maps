@@ -174,6 +174,9 @@ private fun sameChoice(a: com.headunit.launcher.Route, b: com.headunit.launcher.
 /** Which of the routes to show: two the same (the same minutes, the same distance give or take 1%, the same way) are shown once. */
 internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i -> sameChoice(rs[i], rs[j]) } }
 
+/** The eco route is [r], or so alike that it isn't shown by itself. */
+internal fun isEcoChoice(rs: List<com.headunit.launcher.Route>, r: com.headunit.launcher.Route) = r.eco || r.ecoSame || rs.any { it.eco && sameChoice(r, it) }
+
 /** What route [i] is called in the route choice, in the app and on the car screen. "Shortest" only when it really is shorter (by 200 m
  *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. [usePct]: the percent
  *  of an electric car's battery each takes, once it's known: the eco route says how much less than the fastest that is, when it is less. */
@@ -186,8 +189,7 @@ internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int, use
         val own = usePct(r); val top = usePct(rs[fastest])
         return L.t("Eco") + if (own != null && top != null && own < top) " · " + com.headunit.launcher.EvText.diff(own - top) else ""
     }
-    // (the eco route is this one, or so alike that it isn't shown by itself)
-    if (r.eco || r.ecoSame || rs.any { it.eco && sameChoice(r, it) }) return (if (i == fastest) L.t("Fastest") else routeName(rs, i, fastest, shortest, shorter)) + " · " + L.t("Eco")
+    if (isEcoChoice(rs, r)) return (if (i == fastest) L.t("Fastest") else routeName(rs, i, fastest, shortest, shorter)) + " · " + L.t("Eco")
     return routeName(rs, i, fastest, shortest, shorter)
 }
 
@@ -556,7 +558,11 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                 Column(Modifier.weight(1f).fillMaxHeight().inset(16.dp, if (sel) c.accent else null).then(if (sel) Modifier.border(2.dp, c.accent, RoundedCornerShape(16.dp)) else Modifier)
                     .clickable { engine.selectRoute(i) }.padding(horizontal = 10.dp, vertical = 8.dp)) {
                     @Composable fun small(t: String, col: Color, lines: Int = 1) = Text(t, color = col, fontSize = 12.sp, lineHeight = 15.sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
-                    Text(routeLabel(i).substringBefore(" · ").uppercase(), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(routeLabel(i).substringBefore(" · ").uppercase(), Modifier.weight(1f, fill = false), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        // (a leaf, as "Fastest · Eco" doesn't fit)
+                        if (isEcoChoice(rs, r)) Icon(androidx.compose.ui.res.painterResource(com.headunit.launcher.R.drawable.ic_eco_leaf), L.t("Eco"), tint = Color.Unspecified, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                    }
                     val time = Geo.fmtDur(r.shownTime)
                     Text(time, color = c.text, fontSize = if (shown.size > 2 && time.length > 7) 16.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     val use = engine.evUseText(r); val at = if (use != null) arrive(i) + " · " else ""
