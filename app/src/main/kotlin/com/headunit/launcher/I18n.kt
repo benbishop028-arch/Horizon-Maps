@@ -18,6 +18,8 @@ object L {
         "tr" to "Türkçe", "sr" to "Srpski", "mk" to "Македонски", "ar" to "العربية", "he" to "עברית", "ur" to "اردو", "sv" to "Svenska", "bs" to "Bosanski", "kn" to "ಕನ್ನಡ", "mr" to "मराठी", "nb" to "Norsk bokmål", "ru" to "Русский", "uk" to "Українська", "vi" to "Tiếng Việt", "ml" to "മലയാളം", "ta" to "தமிழ்", "ko" to "한국어", "ca" to "Català", "sq" to "Shqip", "gl" to "Galego", "lt" to "Lietuvių", "fil" to "Filipino", "te" to "తెలుగు", "esar" to "Español (Argentina)", "esmx" to "Español (México)", "ptbr" to "Português (Brasil)")
 
     /** The languages to pick from: [supported], with English in its British and American wording. */
+    /** The voice's: also other voices for a language whose words are the same. */
+    val voiceChoices: List<Pair<String, String>> get() = choices.flatMap { if (it.first == "nl") listOf(it, "nlbe" to "Nederlands (België)") else listOf(it) }
     val choices: List<Pair<String, String>> get() = listOf("en" to "English (UK)", "enus" to "English (US)") + supported.drop(1)
 
     /** American wording for the app's English ("traffic circle" for "roundabout"); [lang] is "en" either way. */
@@ -48,7 +50,7 @@ object L {
     @Volatile private var phrases = Phrases("en", emptyMap())
 
     // the voice's own language (Settings > Language > Voice language, #672): inside [voiced] everything here answers in it
-    private class Voice(val code: String, val us: Boolean)
+    private class Voice(val code: String, val us: Boolean, val accent: Locale? = null)
     @Volatile private var voice: Voice? = null
     private val speaking = ThreadLocal<Voice?>()
     /** Its words, kept beside the app's: swapping one table for the other at every direction would build it again each time. */
@@ -64,7 +66,8 @@ object L {
 
     /** Sets the voice's language: a code, or "" for the app's. */
     fun setVoice(setting: String) {
-        voice = if (setting.isBlank()) null else Voice(pick(setting), pickUs(setting))
+        // (Belgian Dutch: the same words, its own voice, #900)
+        voice = if (setting.isBlank()) null else if (setting == "nlbe") Voice("nl", false, Locale("nl", "BE")) else Voice(pick(setting), pickUs(setting))
         if (voice == null) voicePhrases = Phrases("en", emptyMap())
         // the words ready before the first direction, off the main thread: building them holds up a slow head unit's start
         if (voice != null) Thread { try { voiced { loaded(lang) } } catch (e: Throwable) { } }.apply { isDaemon = true; name = "voice-words" }.start()
@@ -139,7 +142,8 @@ object L {
      * code (yue): asking for Chinese (Hong Kong) gets Mandarin, so for Hong Kong Cantonese is asked for first (GitHub #83).
      */
     // (Macedonian: few phones have a Macedonian voice, so the Bulgarian or Serbian one reads it then, both close and in Cyrillic, #432)
-    val voiceLocales: List<Locale> get() = if (lang == "zhhk") listOf(Locale("yue", "HK"), Locale.forLanguageTag("yue-Hant-HK"), Locale("zh", "HK"))
+    val voiceLocales: List<Locale> get() = (speaking.get()?.accent?.let { listOf(it) } ?: emptyList()) + usualLocales
+    private val usualLocales: List<Locale> get() = if (lang == "zhhk") listOf(Locale("yue", "HK"), Locale.forLanguageTag("yue-Hant-HK"), Locale("zh", "HK"))
         else if (lang == "mk") listOf(Locale("mk", "MK"), Locale("bg", "BG"), Locale("sr", "RS")) else listOf(locale)
 
 

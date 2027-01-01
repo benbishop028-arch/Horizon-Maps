@@ -1926,7 +1926,7 @@ private fun BasicsSection(prefs: Prefs, engine: NavEngine) {
         }
         // the voice in a language of its own (#672)
         val speak = prefs.s(PreferenceKeys.VOICE_LANG, "")
-        val voices = listOf("" to L.t("Same as the app")) + L.choices
+        val voices = listOf("" to L.t("Same as the app")) + L.voiceChoices
         var pickVoice by rememberSaveable { mutableStateOf(false) }
         SItem(L.t("Voice language"), (voices.firstOrNull { it.first == speak } ?: voices[0]).second, onClick = { pickVoice = !pickVoice }) {
             Icon(if (pickVoice) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = LocalVw.current.sub)

@@ -4,6 +4,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Belgian Dutch voice: pick "Nederlands (België)" as the voice language in Settings › Language to hear directions in a Belgian voice, if your phone has one (thanks to Dixet, #900)
+
 ### Fixed
 - Avoiding clean air zones on long trips: the route kept out of only some of them, so it could still go through one, with the warning saying so. TomTom now keeps out of them itself, and if its route still goes into one, the app asks once more for a way round it (thanks to jhahvhi, #914)
 - Saved places in the right spot: Home, Work and favourites now sit on the place itself on the map, not on the road beside it. One saved in an older version may need its address choosing once more (thanks to mronion212, #919)
