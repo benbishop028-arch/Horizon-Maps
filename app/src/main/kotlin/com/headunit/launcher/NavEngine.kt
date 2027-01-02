@@ -6702,7 +6702,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!moving || ticks < autoFps) { paceLow = 0; return }
         val ratio = renders.toDouble() / ticks
         // (at 60 even one frame in ten missed is seen as a judder, and it stayed there: a steady 30 is smoother)
-        val tooFew = if (autoFps > 30) 0.93 else 0.8
+        // (going by what it's really drawing: held at 30 by heat or battery saver, a few missed don't count against 60)
+        val tooFew = if (minOf(autoFps, glideFps) > 30) 0.93 else 0.8
         if (ratio < tooFew) {
             paceHigh = 0
             if (++paceLow >= 2 && autoFps > 20) {
