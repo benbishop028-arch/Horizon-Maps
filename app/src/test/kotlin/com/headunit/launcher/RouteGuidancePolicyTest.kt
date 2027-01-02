@@ -45,4 +45,13 @@ class RouteGuidancePolicyTest {
         val steps = listOf(step("FOLLOW").copy(sign = "A5 Berlin"), step("FOLLOW").copy(exitNo = "12"), step("ARRIVE"))
         assertEquals(steps, RouteGuidancePolicy.guidanceSteps(steps, isMyRoute = false))
     }
+
+    /** A roundabout's instruction stays until you've left it (#932), and never into the next one. */
+    @Test fun roundaboutHeldToItsExit() {
+        assertEquals(188.0, RouteGuidancePolicy.roundaboutEnd(100.0, 180.0, 60.0, 900.0), 0.01)
+        assertEquals(160.0, RouteGuidancePolicy.roundaboutEnd(100.0, 0.0, 60.0, 900.0), 0.01)
+        assertEquals(125.0, RouteGuidancePolicy.roundaboutEnd(100.0, 0.0, 0.0, 900.0), 0.01)
+        assertEquals(140.0, RouteGuidancePolicy.roundaboutEnd(100.0, 180.0, 60.0, 150.0), 0.01)
+        assertEquals(350.0, RouteGuidancePolicy.roundaboutEnd(100.0, 600.0, 0.0, 900.0), 0.01)
+    }
 }

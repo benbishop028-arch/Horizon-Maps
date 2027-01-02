@@ -30,6 +30,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Storage tanks: more round tanks and silos are shown without windows, including big ones the map data draws with only a few corners (thanks to bug67, #903)
 - Keyboard opening by itself: it no longer comes back after you've picked a result, and waits for a tap on the search box when you add a place or change its address (thanks to desko1973, #802)
 - Long road names on Android Auto: a name too long to fit beside the cards now goes on two lines instead of disappearing (thanks to mronion212, #899)
+- Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
 
 ## 1.0.1561 — 31 Dec 2026
 
