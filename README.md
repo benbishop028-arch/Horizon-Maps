@@ -41,7 +41,7 @@ Free sat nav for Android car head units, that also runs on Android Auto. No ads,
 - A warning before low emission and clean air zones in many countries, and routes that avoid them
 - Lorry (HGV) routes: enter your lorry's height, width, length and weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
 - Electric car planning: battery level, charge at arrival (allowing for speed, cold and hills) and charging stops, and Charging in place of the petrol button on the map page
-- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Slovenia, Germany and parts of Australia, plus E85 (the UK, Germany and Australia need a free key of your own)
+- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Slovenia, Malaysia, Germany and parts of Australia, plus E85 (the UK, Germany and Australia need a free key of your own)
 - One-tap stops along the route: fuel, charging, groceries, coffee, food, services and toilets
 - Report police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads, on the head unit, phone or Android Auto, and share them with other Horizon drivers (you choose)
 - Voice guidance with or without road names, km/h or mph, 12 or 24-hour clock

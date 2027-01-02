@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
@@ -168,6 +169,7 @@ internal fun OffTrackCard(engine: NavEngine, o: com.headunit.launcher.OffTrack, 
 /** Parked at one of the trip's stops, in the turn card's place: which stop it is, where you go next, and Carry on (#877). */
 @Composable
 internal fun StopPauseCard(engine: NavEngine, s: com.headunit.launcher.StopPause, car: Boolean, tight: Boolean) {
+    if (s.fuel.isNotEmpty()) { FuelStopCard(engine, s, car, tight); return }
     val c = LocalVw.current
     // (the time to the next stop, or to the end when there are no more)
     val secs by remember { androidx.compose.runtime.derivedStateOf { if (engine.via.isNotEmpty()) engine.stopEtas.firstOrNull()?.secs else engine.eta?.secs } }
@@ -185,6 +187,31 @@ internal fun StopPauseCard(engine: NavEngine, s: com.headunit.launcher.StopPause
         Box(Modifier.fillMaxWidth().height(if (tight) 46.dp else 50.dp).clip(RoundedCornerShape(25.dp)).background(c.accent).then(if (car) Modifier.carTap("stop-go", go) else Modifier.pressClick(go)),
             contentAlignment = Alignment.Center) {
             Text(L.t("Carry on"), color = onAccent(), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/** The same at a fuel station: its prices, to check against the pump, and a close button (ZarulOfficial, #928). */
+@Composable
+private fun FuelStopCard(engine: NavEngine, s: com.headunit.launcher.StopPause, car: Boolean, tight: Boolean) {
+    val c = LocalVw.current
+    Column(Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface.copy(alpha = 1f)).padding(start = 16.dp, end = 10.dp, top = if (tight) 8.dp else 12.dp, bottom = if (tight) 12.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (tight) 8.dp else 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Rounded.LocalGasStation, null, tint = Color(0xFFEA4335), modifier = Modifier.size(if (tight) 30.dp else 34.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.name, color = c.text, fontSize = if (tight) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t("You're here"), color = c.sub, fontSize = if (tight) 15.sp else 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val shut: () -> Unit = { engine.carryOn() }
+            Box(Modifier.size(48.dp).clip(CircleShape).then(if (car) Modifier.carTap("stop-go", shut) else Modifier.pressClick(shut)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.size(26.dp))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((name, price) in s.fuel) Column(Modifier.weight(1f)) {
+                Text(name, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(price, color = c.text, fontSize = if (tight) 19.sp else 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }

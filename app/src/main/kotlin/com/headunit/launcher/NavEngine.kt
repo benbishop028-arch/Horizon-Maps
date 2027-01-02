@@ -6311,14 +6311,44 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!stopWatch.step(p.pos, p.speed, android.os.SystemClock.elapsedRealtime())) return
         val s = lastPassed.lastOrNull()
         if (stopWatch.paused && s != null) {
-            stopPause = StopPause(lastPassed.size, lastPassed.size + via.size + 1, s.name, (via.firstOrNull() ?: d).name)
+            stopPause = StopPause(lastPassed.size, lastPassed.size + via.size + 1, s.name, (via.firstOrNull() ?: d).name, stopFuel)
             map.faintRoute(true)
         } else stopOver()
+    }
+    private var stopFuel: List<Pair<String, String>> = emptyList()
+    private var stopFuelJob: Job? = null
+    /** The stop [s] has been reached: if it's a fuel station with known prices, they show while you're there (ZarulOfficial, #928). */
+    private fun askStopFuel(s: Place) {
+        stopFuel = emptyList(); stopFuelJob?.cancel()
+        if (isEv) return
+        stopFuelJob = scope.launch {
+            val l = withContext(Dispatchers.IO) { try { fuelPricesAt(s) } catch (e: Exception) { emptyList() } }
+            if (l.isEmpty() || lastPassed.lastOrNull() != s || stopTrip == null) return@launch
+            stopFuel = l; stopWatch.fuel = true
+            stopPause?.let { stopPause = StopPause(it.n, it.of, it.name, it.next, l) }
+        }
+    }
+    /** Up to three prices at the fuel station [s], yours among them; empty when it isn't one or they aren't known. Network work: off the main thread. */
+    private fun fuelPricesAt(s: Place): List<Pair<String, String>> {
+        val p = s.pos; val cc = detectedCountry.uppercase(); val own = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
+        // (Malaysia's are the same everywhere, so whether it is a fuel station has to be looked up)
+        if (cc == "MY") return if (!online() || HereSearch.from(s) || PlaceInfo.lookup(p, s.name)?.kind != "fuel") emptyList() else EuFuel.malaysia()?.let { MyFuel.at(it, p) } ?: emptyList()
+        val kinds = (if (own == "LPG" || own == "E85") listOf(own) else emptyList()) + listOf("E10", "E5", "B7")
+        val found = ArrayList<Pair<String, String>>()
+        val uk = if (FuelFinder.configured(prefs)) FuelFinder.stations(ctx).filter { Geo.dist(it.pos, p) < 120.0 }.minByOrNull { Geo.dist(it.pos, p) } else null
+        for (k in kinds) {
+            val t = if (uk != null) FuelFinder.priceOf(ctx, uk.id, k)?.let { fmtFuelPrice(it.pence, "p") }
+                else if (cc == "GB" || !EuFuel.supported(cc, prefs) || !EuFuel.hasFuel(cc, k) || !online()) null
+                else EuFuel.near(cc, prefs, p, 1, k).filter { Geo.dist(it.pos, p) < 150.0 }.minByOrNull { Geo.dist(it.pos, p) }?.let { fmtFuelPrice(it.cents, EuFuel.unit(cc)) }
+            // (where there's only one petrol, Super has the same price: once is enough)
+            if (t != null && !(k == "E5" && own != "E5" && found.any { it.second == t })) found += FuelFinder.fuelName(k) to t
+        }
+        return found.take(3)
     }
     /** Carry on, by the card's button or by driving off. */
     fun carryOn() = stopOver()
     private fun stopOver() {
-        stopWatch.clear(); stopTrip = null
+        stopWatch.clear(); stopTrip = null; stopFuel = emptyList(); stopFuelJob?.cancel()
         if (stopPause != null) { stopPause = null; map.faintRoute(false) }
     }
 
@@ -8611,6 +8641,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             }
         }
         val cc = detectedCountry.uppercase()
+        // (one price for the whole of Malaysia, so all its fuels: #926)
+        if (cc == "MY") return if (!online()) "" else EuFuel.malaysia()?.let { v -> MyFuel.at(v, p).joinToString(" · ") { it.first + " " + it.second } } ?: ""
         if (cc == "GB" || !EuFuel.supported(cc, prefs) || !EuFuel.hasFuel(cc, fuel) || !online()) return ""
         val st = EuFuel.near(cc, prefs, p, 1, fuel).filter { Geo.dist(it.pos, p) < 150.0 }.minByOrNull { Geo.dist(it.pos, p) } ?: return ""
         return L.t(FuelFinder.fuelName(fuel)) + " " + fmtFuelPrice(st.cents, EuFuel.unit(cc))
@@ -9745,7 +9777,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             if (via.isNotEmpty()) {
                 val near = fix?.let { f -> Geo.dist(f.pos, via[0].pos) < 80 } == true
                 val passed = !busy && stopOffsFor(r, progress).let { o -> o.isNotEmpty() && stopNear.getOrElse(0) { 1e9 } < 400.0 && progress > o[0] + 25.0 }
-                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); val was = via; lastPassed = lastPassed + via[0]; if (simMode == 0) { stopWatch.reached(via[0].pos); stopTrip = dest?.pos }; via = via.drop(1); tripMoved(was) }
+                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); val was = via; lastPassed = lastPassed + via[0]; if (simMode == 0) { stopWatch.reached(via[0].pos); stopTrip = dest?.pos; askStopFuel(via[0]) }; via = via.drop(1); tripMoved(was) }
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress

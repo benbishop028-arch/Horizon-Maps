@@ -17,12 +17,26 @@ import java.net.URLEncoder
  *  - Portugal: DGEG's price service (precoscombustiveis.dgeg.gov.pt), no key needed. One list per fuel for the whole country,
  *    fetched every 3 hours at most and kept on the device ([PtFuel]).
  *  - Slovenia: goriva.si, the government's own price service, no key needed (em-pi-three, #912).
+ *  - Malaysia: one price for every station, set each week (data.gov.my), no key needed ([MyFuel]).
  * (Croatia's, mzoe-gor.hr, has given the prices of 22 October 2026 ever since, so it isn't used.)
  * Prices come back in cents a litre. Everything here is network work: call it off the main thread. Any failure gives an empty
  * list, so the app simply falls back to its normal station search without prices.
  */
 object EuFuel {
     class Station(val name: String, val sub: String, val pos: LL, val cents: Double)
+
+    // ---- Malaysia: one price for the whole country ([MyFuel]) ----
+    private var myAt = 0L; private var myPrices: MyFuel.Prices? = null
+    private val myLock = Any()
+    /** This week's prices in Malaysia, asked for a few times a day at most; null when they can't be had. Network work. */
+    internal fun malaysia(): MyFuel.Prices? = synchronized(myLock) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (myAt == 0L || now - myAt > (if (myPrices == null) 10 * 60_000L else MyFuel.KEEP_MS)) {
+            myAt = now
+            try { MyFuel.read(get(MyFuel.URL))?.let { myPrices = it } } catch (e: Exception) { }
+        }
+        myPrices
+    }
 
     /** Countries with a price service here (Germany only once a Tankerkönig key is in). */
     fun supported(country: String, prefs: Prefs): Boolean = when (country.uppercase()) {
