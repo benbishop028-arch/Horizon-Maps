@@ -682,6 +682,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             if (!(guiding && hasTurn) || arriving) engine.setCover(0, 0f, 0f, 0f, 0f)
         }
 
+        // the road name under your arrow goes on the same line as the bottom of these cards (#935, #899); not on an upright screen, where they go right across
+        androidx.compose.runtime.SideEffect { engine.map.setNameLine(if (!portrait && !round && colShown && guiding) hPx - with(dens) { bottom.toPx() } else Float.NaN) }
         // the map's credits (and HERE's): under the cards, and clear of them and of what Android Auto itself covers
         CarMapCredit(engine, floatArrayOf(vL / wPx, vT / hPx, (vL + vW) / wPx, (vT + vH) / hPx)) {
             engine.map.covers.toList() + (0..2).map { i -> val p = engine.panelAt(i); floatArrayOf((vL + p[0] * vW) / wPx, (vT + p[1] * vH) / hPx, (vL + p[2] * vW) / wPx, (vT + p[3] * vH) / hPx) }
@@ -1221,9 +1223,11 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         .onGloballyPositioned { engine.bottomCover = ((vT + vH - it.boundsInRoot().top) / vH).coerceIn(0f, 0.6f).toDouble(); cover(5, it.boundsInRoot()) }
                 ) { CoverGone(engine, 5); CompositionLocalProvider(LocalDensity provides Density(dens.density * tripScale, dens.fontScale)) { TripCard(engine, actions, alertAlone = alertAlone, fill = false, oneLine = small, buttonsShown = !tile, bar = !slim) } }
                 // Report on its own in that corner, with the speed somewhere else (#916)
+                // (level with the turn card when that's only a little lower, mronion212 #935)
+                val ownCorner = if (splitView) with(dens) { com.headunit.launcher.ScreenFit.cardsTop((a?.top ?: 0).toFloat(), aaPx, false).toDp() } + 6.dp else cornerGap
+                val ownTop = com.headunit.launcher.ScreenFit.levelWith(ownCorner.value, if (showTurn) turnTop.value else Float.NaN).dp
                 if (ownReport && !speedCorner && !stripShown && !engine.altListOpen && !CarReportCard.open && engine.simMode == 0 && !placesOpen && !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open))
-                    Box(Modifier.align(Alignment.TopEnd).padding(end = if (splitView) freeR + 6.dp else cornerGap,
-                        top = if (splitView) with(dens) { com.headunit.launcher.ScreenFit.cardsTop((a?.top ?: 0).toFloat(), aaPx, false).toDp() } + 6.dp else cornerGap).onGloballyPositioned { cover(6, it.boundsInRoot()) }) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(end = if (splitView) freeR + 6.dp else cornerGap, top = ownTop).onGloballyPositioned { cover(6, it.boundsInRoot()) }) {
                         CoverGone(engine, 6)
                         val sz = (if (tile) 44.dp else 52.dp) * buttonScale
                         // (the sound under it while there's a route, where that leaves the speed below it room, em-pi-three #940)
@@ -1706,10 +1710,6 @@ private fun OwnReport(actions: CarActions, size: Dp) {
     }
 }
 
-/** Report's orange, clear on both the light and the dark cards. */
-private val DockAmberBtn = Color(0xFFF08C00)
-
-private fun NavEngine.soundIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 3)) {
 /** And the sound, under it during a route: each tap goes on to the next ([NavEngine.cycleSound], #940). */
 @Composable
 private fun OwnSound(engine: NavEngine, size: Dp) {
@@ -1719,6 +1719,10 @@ private fun OwnSound(engine: NavEngine, size: Dp) {
     }
 }
 
+/** Report's orange, clear on both the light and the dark cards. */
+private val DockAmberBtn = Color(0xFFF08C00)
+
+private fun NavEngine.soundIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 3)) {
     0 -> androidx.compose.material.icons.Icons.Rounded.VolumeUp
     1 -> androidx.compose.material.icons.Icons.Rounded.NotificationsActive
     3 -> androidx.compose.material.icons.Icons.Rounded.MusicNote

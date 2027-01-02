@@ -363,6 +363,20 @@ internal object ScreenFit {
     fun ownReport(keepReport: Boolean, touch: Boolean, upright: Boolean, mirrored: Boolean, round: Boolean): Boolean =
         keepReport && touch && !upright && !mirrored && !round
 
+    /** Where something starts from the top ([own]) so that it's level with a card at [card], when that is only a little lower; NaN: no card. */
+    fun levelWith(own: Float, card: Float, most: Float = 34f): Float = if (card > own && card - own <= most) card else own
+
+    /**
+     * Where the road name under your arrow starts from the top, with its bottom on [line], the cards' bottom edge: one line or two, and whatever the
+     * size of the arrow or 3D model, it stays put. [under]: just below your arrow, where it goes when it would be on top of it on that line, or
+     * so far under it that it could be another road's. [was]: on the line already, so it doesn't change its mind over a pixel. NaN: not on the line.
+     */
+    fun nameOnLine(line: Float, h: Float, under: Float, screen: Float, slack: Float, was: Boolean): Float {
+        if (line.isNaN() || screen <= 0f) return Float.NaN
+        val y = line - h; val gap = y - under
+        return if (gap >= (if (was) -slack else 0f) && gap <= screen * (if (was) 0.26f else 0.22f)) y else Float.NaN
+    }
+
     /**
      * Split screen (#883): how wide the turn card can be beside Android Auto's buttons, right at the top of the map, in the cards' units; 0 when
      * it has to stay under them. [room]: the width the card has under the row, [buttons]: how many are up, [unit]: how wide one is.

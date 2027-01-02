@@ -6198,11 +6198,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         else flatArrow?.let { drawnBelowCentre(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale * Math.cos(Math.toRadians(tilt)).toFloat() } ?: 0f
             // (a car grown with the road pushes it down, but not off the bottom of the screen; never higher than under a car of the usual size)
             val usual = pt.y + maxOf(discHalf, below) + 3f * dens
-            roadView.translationY = if (grow <= 1f) usual else maxOf(usual, minOf(pt.y + maxOf(discHalf, below * grow) + 3f * dens, mapView.height - (viewInset?.bottom ?: 0) - rh - 4f * dens))
+            val underIt = if (grow <= 1f) usual else maxOf(usual, minOf(pt.y + maxOf(discHalf, below * grow) + 3f * dens, mapView.height - (viewInset?.bottom ?: 0) - rh - 4f * dens))
             // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
             // (faded rather than switched, and only when the answer changes, so it doesn't blink as a light comes and goes at the edge)
             // (Android Auto's cards along the bottom: it moves over a little, or steps aside, rather than being half covered)
-            fun clear(w: Float, h: Float) = com.headunit.launcher.ScreenFit.nameClear(pt.x - w / 2f, roadView.translationY, w, h, covers, 3, mapView.width.toFloat(), mapView.height.toFloat(), 6f * dens)
+            // (on the car's screen with its bottom level with the cards, wherever that leaves it clear of your arrow, #935)
+            val onLine = com.headunit.launcher.ScreenFit.nameOnLine(nameLine, rh.toFloat(), underIt, mapView.height.toFloat(), 6f * dens, nameOnLine)
+            nameOnLine = !onLine.isNaN()
+            roadView.translationY = if (nameOnLine) onLine else underIt
+            fun clear(w: Float, h: Float) = com.headunit.launcher.ScreenFit.nameClear(pt.x - w / 2f, if (nameOnLine) nameLine - h else roadView.translationY, w, h, covers, 3, mapView.width.toFloat(), mapView.height.toFloat(), 6f * dens)
             val nx = clear(rw.toFloat(), rh.toFloat())
             // (no room for it on one line: on two, before giving up; back on one as soon as that fits again, #899)
             val other = roadOther
@@ -6478,6 +6482,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * Hides the road name pill under the locator while the screen shows the road elsewhere (the "road · Heading NW" pill at the
      * bottom when driving with no route): the two used to sit on top of each other.
      */
+    /** The car screen's cards end here, in pixels from the top (NaN: no such line): the road name's bottom goes on it ([ScreenFit.nameOnLine]). */
+    @Volatile private var nameLine = Float.NaN
+    private var nameOnLine = false
+    fun setNameLine(y: Float) {
+        if (y == nameLine || y.isNaN() && nameLine.isNaN()) return
+        nameLine = y
+        main0.post { try { placeLocator() } catch (e: Throwable) { } }
+    }
     @Volatile private var roadNameHidden = false
     fun setRoadNameHidden(h: Boolean) {
         if (h == roadNameHidden) return

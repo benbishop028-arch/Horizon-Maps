@@ -14,6 +14,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### Improved
 - Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)
 - Average speed checks: the app now warns about them with no route set too, as you come up to one, drive in and when your average is too high. They need to be on OpenStreetMap (thanks to Jacko98-98, #946, and RichRatsch on Reddit)
+- Android Auto cards line up: the turn card starts level with the Report button, and the road name ends level with the trip card and your speed, whatever the size of your arrow or 3D model (thanks to mronion212, #935 and #899)
 
 ### Fixed
 - Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
