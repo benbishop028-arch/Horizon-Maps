@@ -8330,8 +8330,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val lastAt = SharedReportSync.triedAt
             val moved = SharedReportSync.triedPos?.let { Geo.dist(it, p.pos) } ?: Double.MAX_VALUE
             val every = SharedReportLogic.refreshEvery(p.speed, r != null)
-            val newLook = look != null && sharedLookAsked.let { it == null || Geo.dist(it, look) > 10_000.0 }
-            if (now - lastAt > every || (moved > 6_000.0 && now - lastAt > 45_000L) || (newLook && now - lastAt > 10_000L)) {
+            // (not for what the map is only flying over on its way)
+            val newLook = look != null && !MapLibreEngine.sweeping() && sharedLookAsked.let { it == null || Geo.dist(it, look) > 10_000.0 }
+            if (now - lastAt > every || (moved > 6_000.0 && now - lastAt > 45_000L) || (newLook && now - lastAt > 2_000L)) {
                 SharedReportSync.triedAt = now; SharedReportSync.triedPos = p.pos; sharedLookAsked = look
                 val ahead = if (r != null) SharedReportLogic.routeAhead(r.pts, r.cum, hzProgress) else listOf(p.pos)
                 sharedBusy = true

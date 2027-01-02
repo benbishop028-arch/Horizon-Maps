@@ -298,7 +298,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
      *  tilted is mostly haze, and fills the screen out to the horizon with map to load and label: the stalls on a fast zoom out). */
     fun tiltCap(zoom: Double): Double = tiltCap(zoom, DeviceClass.quick())
     /** Told when the camera sets off on a long sweep (how many ms it takes), and when it's over (0). */
-    var onSweep: ((Long) -> Unit)? = null
+    /** A sweep across the map started (how long it takes, and where it ends when that's far off: latitude, longitude, zoom) or ended (0). */
+    var onSweep: ((Long, DoubleArray?) -> Unit)? = null
 
     /** A finger zoomed out past the tilt allowed there: flattened to it (from the map's camera listener). */
     fun keepTiltInBounds() {
@@ -339,6 +340,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         } catch (e: Throwable) { null }
     }
 
+    /** A move further than this (metres) is to another place: nothing is loaded for what it passes over, on any device. */
+    private val FAR_SWEEP = 4000.0
     override fun moveTo(lat: Double?, lon: Double?, zoom: Double?, bearing: Double?, tilt: Double?, pad: DoubleArray?, anchorX: Float, anchorY: Float, ms: Long, end: ((Boolean) -> Unit)?) {
         if (elsewhere { moveTo(lat, lon, zoom, bearing, tilt, pad, anchorX, anchorY, ms, end) }) return
         byCode = true
@@ -364,10 +367,13 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             } else {
                 // (stopped first, so an earlier sweep's ending comes before this one starts)
                 map.cancelTransitions()
-                if (ms >= 600L) onSweep?.invoke(ms)
+                // (to somewhere else altogether, a place searched for say, not just along the road)
+                val t = cp.target; val from = map.cameraPosition.target
+                val to = if (t != null && from != null && LandmarkIndex.metres(from.latitude, from.longitude, t.latitude, t.longitude) > FAR_SWEEP) doubleArrayOf(t.latitude, t.longitude, cp.zoom) else null
+                if (ms >= 600L || to != null) onSweep?.invoke(ms, to)
                 map.easeCamera(u, ms.toInt().coerceAtLeast(1), object : MapLibreMap.CancelableCallback {
-                    override fun onCancel() { onSweep?.invoke(0L); end?.invoke(true) }
-                    override fun onFinish() { onSweep?.invoke(0L); end?.invoke(false) }
+                    override fun onCancel() { onSweep?.invoke(0L, null); end?.invoke(true) }
+                    override fun onFinish() { onSweep?.invoke(0L, null); end?.invoke(false) }
                 })
             }
         } catch (e: Throwable) { end?.invoke(true) } finally { byCode = false }

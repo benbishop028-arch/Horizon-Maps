@@ -192,6 +192,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         if (due > 0L) { retryLater(due); return }
         t.busy = true
         net.execute {
+            // (the map has gone somewhere else since: not fetched, so what's wanted now doesn't wait for it)
+            if (t.dead) { t.busy = false; return@execute }
             var ok = false
             fun keep(b: ByteArray) {
                 f.parentFile?.mkdirs()

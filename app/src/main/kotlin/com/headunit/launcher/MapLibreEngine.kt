@@ -1367,8 +1367,14 @@ object MapLibreEngine {
                     nl.onZoomShift = { overlay.mapZoomShift = it }
                     // (a sweep across the map: on anything but a fast phone drawn at an even 30 a second, rather than as many as it can
                     // manage with gaps between, and with no buildings, trees, lanes or roads read for the places it passes over)
-                    nl.onSweep = { ms ->
-                        if (ms > 0L) { if (!DeviceClass.quick()) { sweepUntil = android.os.SystemClock.uptimeMillis() + ms + 400L; try { view.setMaximumFps(30) } catch (e: Throwable) { } } }
+                    nl.onSweep = { ms, to ->
+                        if (ms > 0L) {
+                            // (far off: on a fast phone too. It asked for the buildings and trees of everywhere on the way, hundreds of squares, and
+                            // the place itself then waited behind them for up to a minute; now its own are asked for as the map sets off)
+                            if (to != null || !DeviceClass.quick()) sweepUntil = android.os.SystemClock.uptimeMillis() + ms + 400L
+                            if (!DeviceClass.quick()) try { view.setMaximumFps(30) } catch (e: Throwable) { }
+                            if (to != null) overlay.headingFor(to[0], to[1], to[2])
+                        }
                         else if (sweepUntil != 0L) { sweepUntil = 0L; try { view.setMaximumFps(120) } catch (e: Throwable) { } }
                     }
                     // rain or snow: drawn by the 3D layer; while it falls the map is redrawn all the time: about 60 times a second on a fast

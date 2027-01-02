@@ -43,6 +43,8 @@ object OsmScenery {
     private var busy = false
     private val exec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "osm-scenery").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
 
+    private const val MOST_WAITING = 20
+
     private fun key(i: Int, j: Int) = "${i}_$j"
 
     /** The squares covering the box that are already to hand; a missing one is fetched in the background and [ready] called when it is. */
@@ -77,7 +79,9 @@ object OsmScenery {
             if (existing != null) { existing.callbacks += ready; return }
             val task = Fetch(i, j, k, mutableListOf(ready))
             pending[k] = task
-            queued.addLast(task)
+            // (the newest first: where the map is now doesn't wait for everywhere it has been. The oldest still waiting are let go)
+            queued.addFirst(task)
+            while (queued.size > MOST_WAITING) pending.remove(queued.removeLast().key)
             if (!busy) { busy = true; startWorker = true }
         }
         if (startWorker) runNext(ctx)
