@@ -1,1 +1,0 @@
-/home/user/Horizon-Maps/app/build/intermediates/cxx/RelWithDebInfo/2x5ay1z1/obj/arm64-v8a
