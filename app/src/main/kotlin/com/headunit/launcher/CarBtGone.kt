@@ -43,7 +43,10 @@ internal object CarBtGone {
         val linked = try { Garage.all(prefs).map { it.bt }.filter { it.isNotBlank() } } catch (e: Exception) { emptyList() }
         fun isCar(d: BluetoothDevice?): Boolean = d != null && (linked.any { it.equals(d.address, true) } || carKind(try { d.bluetoothClass?.deviceClass } catch (e: Exception) { null }))
         fun label(d: BluetoothDevice): String = try { d.name?.takeIf { it.isNotBlank() } } catch (e: Exception) { null } ?: "no name"
+        // every device taken for the car, and the ones of them connected now (a car can have more than one, such as a stereo and a
+        // hands-free kit: the car has only gone once none of them is left)
         val cars = HashSet<String>()
+        val on = HashSet<String>()
         var stopped = false
         var projection = false
         var pending: Runnable? = null
@@ -65,14 +68,17 @@ internal object CarBtGone {
                 when (i.action) {
                     BluetoothDevice.ACTION_ACL_CONNECTED -> if (isCar(d)) {
                         if (cars.add(d.address) || pending != null) CarLinkLog.note(app, "$who: car's Bluetooth connected (${label(d)})")
+                        on.add(d.address)
                         pending?.let { main.removeCallbacks(it) }; pending = null
                     }
                     BluetoothDevice.ACTION_ACL_DISCONNECTED -> if (d.address in cars) {
+                        on.remove(d.address)
+                        if (on.isNotEmpty()) { CarLinkLog.note(app, "$who: car's Bluetooth dropped (${label(d)}), another of the car's is still connected"); return }
                         CarLinkLog.note(app, "$who: car's Bluetooth dropped (${label(d)})")
                         pending?.let { main.removeCallbacks(it) }
                         val r = Runnable {
                             pending = null
-                            if (stopped) return@Runnable
+                            if (stopped || on.isNotEmpty()) return@Runnable
                             // (wired Android Auto carries on without Bluetooth: the car hasn't gone while Android Auto says it's there)
                             if (projection) { CarLinkLog.note(app, "$who: Android Auto still connected: staying open"); return@Runnable }
                             CarLinkLog.note(app, "$who: car's Bluetooth gone ${WAIT / 1000} s: closing")
@@ -97,9 +103,9 @@ internal object CarBtGone {
         if (adapter != null) for (p in listOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP)) try {
             adapter.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    val on = try { proxy.connectedDevices } catch (e: Exception) { emptyList() }
+                    val now = try { proxy.connectedDevices } catch (e: Exception) { emptyList() }
                     try { adapter.closeProfileProxy(profile, proxy) } catch (e: Exception) { }
-                    main.post { if (!stopped) for (d in on) if (isCar(d) && cars.add(d.address)) CarLinkLog.note(app, "$who: car's Bluetooth is ${label(d)}") }
+                    main.post { if (!stopped) for (d in now) if (isCar(d)) { on.add(d.address); if (cars.add(d.address)) CarLinkLog.note(app, "$who: car's Bluetooth is ${label(d)}") } }
                 }
                 override fun onServiceDisconnected(profile: Int) { }
             }, p)
