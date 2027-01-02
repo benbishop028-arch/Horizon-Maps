@@ -335,7 +335,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Arrive on your side of the road**: brings you to the kerb side of your destination, so you don't cross the traffic (offline routes).
 
 **Starting a route**
-- **Auto-start route countdown** and **Auto-start countdown**: start navigation by itself after a countdown.
+- **Auto-start route countdown** and **Auto-start countdown**: start navigation by itself after a countdown. **Start by itself after a voice request** does the same for a place you asked for by voice.
 - **Fly along a new route**: a 3-second 3D fly-through before the overview (tap the map to skip). Starts on for fast phones only.
 - **Fly over route button**: on the route options, a 3D flight along the whole drive.
 

@@ -297,6 +297,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Auto-start route countdown", "", "Starting a route", 5),
     SettingRef("Auto-start countdown", "", "Starting a route", 5),
     SettingRef("Fly along a new route", "A 3-second 3D fly-through before the overview. Tap the map to skip", "Starting a route", 5),
+    SettingRef("Start by itself after a voice request", "A place you ask for by voice starts after the countdown too", "Starting a route", 5),
     SettingRef("Fly over route button", "3D flight along the drive", "Starting a route", 5),
     SettingRef("Add a place", "", "Your places", 10),
     SettingRef("Import Google Maps", "Choose a Saved Places.json file from Google Takeout. The places go in a Google Maps group here", "Your places", 10),

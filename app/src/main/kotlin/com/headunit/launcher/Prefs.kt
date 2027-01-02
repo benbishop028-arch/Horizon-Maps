@@ -213,6 +213,8 @@ internal object PreferenceKeys {
     const val AMBMAP = "ambmap"
     const val AMBREACT = "ambreact"
     const val ARRIVALFX = "arrivalfx"
+    /** A place asked for by voice starts by itself after the countdown too, instead of waiting for a tap (JoCarBin #923). */
+    const val VOICE_AUTO_START = "voiceautostart"
     const val AVGZONES = "avgzones"
     const val AVOID_FERRY = "avoid_ferry"
     /** Keep off car trains (the Channel Tunnel shuttle, the Swiss and Austrian Alpine ones): Resul9704, #176 */
