@@ -1303,7 +1303,9 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // (drawn smaller when it's taller than the screen: on a short car screen it ran off the bottom, squashing "Nearest
         // parking" and losing the buttons. It's measured at its own height, and the scale that makes that fit is used)
         if (arr != null) {
-            var arrH by remember { mutableStateOf(0f) }
+            // (only ever grows while one summary is up: drawn smaller, its lines had more room and fewer of them wrapped, so it measured shorter,
+            // was drawn bigger, wrapped again, and flickered between the two, #937)
+            var arrH by remember(arr, maxWidth) { mutableStateOf(0f) }
             // (an average speed check still being driven keeps its line, under the card: it went with the turn card, #486)
             val avgStrip = engine.avgInfo?.let { !it.ahead } == true
             val room = (maxHeight - top - bottom - (if (avgStrip) 64.dp else 0.dp)).coerceAtLeast(1.dp)
@@ -1315,7 +1317,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 CompositionLocalProvider(LocalDensity provides Density(dens.density * fit, dens.fontScale)) {
                   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // (its height in this screen's dp at full size, whatever scale it's drawn at now)
-                    ArrivalCard(engine, arr, Modifier.wrapContentHeight(unbounded = true, align = Alignment.Top).onSizeChanged { val h = it.height / dens.density / fit; if (kotlin.math.abs(h - arrH) > arrH * 0.02f) arrH = h }, compact = small)
+                    ArrivalCard(engine, arr, Modifier.wrapContentHeight(unbounded = true, align = Alignment.Top).onSizeChanged { val h = it.height / dens.density / fit; if (h > arrH * 1.02f) arrH = h }, compact = small)
                     if (avgStrip) AvgCheckStrip(engine)
                   }
                 }
