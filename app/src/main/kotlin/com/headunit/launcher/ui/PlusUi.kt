@@ -56,6 +56,7 @@ import com.headunit.launcher.HereDevice
 import com.headunit.launcher.L
 import com.headunit.launcher.Plus
 import com.headunit.launcher.PlusBilling
+import com.headunit.launcher.PlusModels
 
 // Horizon Plus (Play edition only, once the key server is set up): the subscribe screen, the setup choice between Plus and
 // the free OpenStreetMap version, and the banner at the top of Settings. The page is laid out as the mockup agreed on 29 December.
@@ -112,6 +113,7 @@ internal fun PlusDialog(onClose: () -> Unit) {
             PlusRow(Icons.Rounded.EvStation, PlusGreen, L.t("Live chargers"), L.t("How many are free now, on supported networks"))
             PlusRow(Icons.Rounded.ShareLocation, PlusTeal, L.t("Live trip sharing"), L.t("A link with your position and arrival time"))
             PlusRow(Icons.Rounded.Palette, PlusGrey, L.t("More cars and map themes"), L.t("{0} extra 3D cars and {1} extra themes", 8, 6))
+            PlusRow(Icons.Rounded.AutoAwesome, PlusGrey, L.t("4 exclusive 3D models"), PlusModels.models.joinToString(" · ") { L.t(it.name) })
         }
     }
     val free: @Composable () -> Unit = {
@@ -227,6 +229,7 @@ internal fun PlusInSetup() {
         PlusRow(Icons.Rounded.EvStation, PlusGreen, L.t("Live chargers"), L.t("How many are free now, on supported networks"))
         PlusRow(Icons.Rounded.ShareLocation, PlusTeal, L.t("Live trip sharing"), L.t("A link with your position and arrival time"))
         PlusRow(Icons.Rounded.Palette, PlusGrey, L.t("More cars and map themes"), L.t("{0} extra 3D cars and {1} extra themes", 8, 6))
+        PlusRow(Icons.Rounded.AutoAwesome, PlusGrey, L.t("4 exclusive 3D models"), PlusModels.models.joinToString(" · ") { L.t(it.name) })
     } } }
     if (!here) Text(L.t("Live traffic") + " · " + L.t("Better address search") + ": " + L.t("On phones and Android Auto. Not on car head units"), color = c.sub, fontSize = 13.sp)
 }

@@ -955,6 +955,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nLeftOver.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusAdds.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusPage.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nPlusModels.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPlusSetup.rows(code))
         for (code in m.keys) addOwn(m, code, I18nReportTap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nTrip.rows(code))

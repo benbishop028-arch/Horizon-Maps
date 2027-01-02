@@ -352,6 +352,8 @@ internal class StreetModels(private val ctx: android.content.Context) {
     private var gpuOwnKey: String? = null
     private var artProg: OwnArtShader? = null
     private var triedArt = false
+    val locatorVisibility = LocatorVisibility()
+    @Volatile var onLocatorVisibility: (() -> Unit)? = null
     @Volatile var car: Car? = null
     /** The latitude your car or arrow is at (0 before the first position). */
     val atLat: Double get() = meLat.let { if (it.isNaN()) 0.0 else it }
@@ -455,7 +457,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
     /** A model (its files joined: the first plain, the rest glowing; or one tinted file), uploaded once. */
     private fun mesh(key: String, files: Array<String>, tinted: Boolean): GlMesh? {
-        if (files.size == 1 && files[0].startsWith("/")) return ownGl(files[0])
+        if (files.size == 1 && PlusModels.singleFile(files[0])) return ownGl(files[0])
         if (meshes.containsKey(key)) return meshes[key]
         var out: GlMesh? = null
         try {
@@ -519,8 +521,9 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
     /** Your own model on the graphics: read in the background the first time (null until it's ready, or if it can't be read). */
     private fun ownGl(path: String): GlMesh? {
-        val f = java.io.File(path)
-        val key = path + "@" + f.lastModified()
+        val asset = PlusModels.assetPath(path)
+        val f = if (asset == null) java.io.File(path) else null
+        val key = if (f != null) path + "@" + f.lastModified() else path
         if (gpuOwnKey != key) {
             gpuOwnKey?.let { old -> meshes.remove(old)?.let(::releaseMesh) }
             gpuOwnKey = key
@@ -544,7 +547,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
         ownRead.begin(key)?.let { ticket ->
             onOwn?.invoke(0)
             Thread({
-                val r = try { loadOwn(f.readBytes()) } catch (e: Throwable) { null }
+                val r = try { loadOwn(if (asset != null) ctx.assets.open(asset).use { it.readBytes() } else f!!.readBytes()) } catch (e: Throwable) { null }
                 val accepted = ownRead.complete(ticket, r) { state ->
                     if (state == 2) note = "your 3D model couldn't be read here"
                     onOwn?.invoke(state)
@@ -608,7 +611,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
              light: FloatArray, sun: FloatArray, shade: FloatArray, night: Float, haze: FloatArray, fog: FloatArray) {
         val c = car; val hasMe = !meLat.isNaN()
         // On the GL thread only. Leaving the custom model frees its GPU buffers and textures.
-        if (c == null || !c.body.startsWith("/")) {
+        if (c == null || !PlusModels.singleFile(c.body)) {
             if (ownRead.hasSelection) ownRead.invalidate(keepReady = false)
             gpuOwnKey?.let { key -> meshes.remove(key)?.let(::releaseMesh); gpuOwnKey = null }
         }
@@ -690,7 +693,10 @@ internal class StreetModels(private val ctx: android.content.Context) {
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carVbo); GLES20.glVertexAttribPointer(aInst, 4, GLES20.GL_FLOAT, false, 16, 0)
                 drawMesh(m, 1)
             }
-            (if (c.body.startsWith("/")) ownGl(c.body) else mesh(c.body + "#t", arrayOf(c.body), true))?.let { m ->
+            val locator = locatorVisibility.ticket(c.body)
+            val bodyMesh = if (PlusModels.singleFile(c.body)) ownGl(c.body) else mesh(c.body + "#t", arrayOf(c.body), true)
+            if (locatorVisibility.report(locator, bodyMesh != null)) onLocatorVisibility?.invoke()
+            bodyMesh?.let { m ->
                 val col = c.colour
                 GLES20.glUniform4f(uTint, ((col shr 16) and 255) / 255f, ((col shr 8) and 255) / 255f, (col and 255) / 255f, if (c.tint) 1f else 0f)
                 val gb = Math.min(1f, c.glowBody.toFloat() + 0.35f * night)
@@ -716,6 +722,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
 
     /** The GL things were lost with the map's drawing context: forget them (without deleting), so they're made again. */
     fun forget() {
+        if (locatorVisibility.contextLost()) onLocatorVisibility?.invoke()
         // GPU names belong to the old context. A completed CPU model can be uploaded again without decoding.
         // A pending read is cancelled, including when the same file is requested again after recreation.
         ownRead.invalidate(keepReady = true)

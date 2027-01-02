@@ -197,7 +197,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             else if (modelOn && (e.sourceId ?: "").startsWith("dl-me-m")) main0.post {
                 // your own model: only it is given up (until another file is picked), and the car picture shows; a built-in one: the
                 // picture of the same shape for the rest of this run
-                if (modelShape == "own") { ownFailed = true; ownFailedStamp = ownStamp; ownFailReason = (e.message ?: "").take(120); onOwnModelFailed?.invoke(ownFailReason) } else modelBroken = true
+                if (singleFileModel) { ownFailed = true; ownFailedStamp = ownStamp; ownFailReason = (e.message ?: "").take(120); if (modelShape == "own") onOwnModelFailed?.invoke(ownFailReason) } else modelBroken = true
                 modelWanted = false; reinstall()
             }
             // the 3D beacon model couldn't be loaded: the flat pictures of them instead (until the app is restarted)
@@ -482,7 +482,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
     /** For the feedback report: what's drawing your arrow. */
     val arrowNote: String get() = when {
-        modelShape == "own" && ownFailed -> "your 3D model wouldn't load (car picture instead)" + (if (ownFailReason.isNotBlank()) ": $ownFailReason" else "")
+        singleFileModel && ownFailed -> "your 3D model wouldn't load (car picture instead)" + (if (ownFailReason.isNotBlank()) ": $ownFailReason" else "")
         modelOn -> "3D model ($modelShape)"
         modelWanted -> "3D model ($modelShape) waiting"
         else -> "picture ($locatorStyle)"
@@ -1144,7 +1144,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Your arrow, car or picture seen from straight above, pointing up, for the driver's display's flat map. Slow for a car: not on the main thread. */
     fun fromAbove(night: Boolean): Bitmap {
         val style = locatorStyle; val col = locatorColor
-        if (style == "car" && !(modelWanted && modelShape == "own")) {
+        if (style == "car" && !(modelWanted && singleFileModel)) {
             // (only the middle: the picture has room round it for the car to turn)
             val full = carSprite(col, 0.0, 0.0)
             return Bitmap.createBitmap(full, 30, 30, full.width - 60, full.height - 60)
@@ -1887,7 +1887,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // left a gap, and the light seemed to hover in front of it)
             // (not your own model: its shape is unknown, so a car-shaped box cut out of the light didn't match it and left an odd
             // dark patch round it, GitHub #152. Its beam starts at its nose instead, like the flat arrow's)
-            val carModel = modelOn && carLike && modelShape != "own"
+            val carModel = modelOn && carLike && !singleFileModel
             val start = if (carOnTop) ahead * 0.15 else if (carModel) ahead * 0.45 else ahead
             bv.mask = if (carModel) try { modelMask(p, h) } catch (e: Throwable) { null } else null
             val nose = if (start > 0.0) Furniture.offset(p, h, start) else p
@@ -5469,19 +5469,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val parts = color.split('|')
             modelGlow = parts.getOrNull(2) != "0"
             // (your own model, but its file has gone: the car)
-            modelShape = when (parts.getOrNull(0)) { "car" -> "car"; "own" -> if (OwnModel.file(ctx) != null) "own" else "car"; else -> "arrow" }
+            val shape = PlusModels.effectiveShape(parts.getOrNull(0) ?: "arrow")
+            modelShape = when (shape) { "car" -> "car"; "own" -> if (OwnModel.file(ctx) != null) "own" else "car"; else -> PlusModels.get(shape)?.id ?: "arrow" }
             modelColour = parts.getOrNull(1)?.takeIf { it.startsWith("#") } ?: (if (modelShape != "arrow") "#F4F5F7" else "#F2F2F6")
-            ownTurn = parts.getOrNull(3)?.toDoubleOrNull() ?: 0.0
-            ownStamp = parts.getOrNull(4) ?: ""
-            if (modelShape == "own") ownSide = OwnModel.side(ctx, Prefs(ctx))
+            ownTurn = if (modelShape == "own") parts.getOrNull(3)?.toDoubleOrNull() ?: 0.0 else 0.0
+            ownStamp = if (modelShape == "own") parts.getOrNull(4) ?: "" else PlusModels.get(modelShape)?.id ?: ""
+            ownSide = if (modelShape == "own") OwnModel.side(ctx, Prefs(ctx)) else PlusModels.get(modelShape)?.side ?: 4.4
         }
         // (your own model that wouldn't load isn't tried again until a different file is picked)
-        if (modelShape == "own" && ownStamp != ownFailedStamp) ownFailed = false
-        modelWanted = wantModel && !modelBroken && !(modelShape == "own" && ownFailed)
+        if (singleFileModel && ownStamp != ownFailedStamp) ownFailed = false
+        modelWanted = wantModel && !modelBroken && !(singleFileModel && ownFailed)
         // your own picture, but none saved (or it was deleted): the 3D arrow
         val noPic = styleName == "custom" && !java.io.File(ctx.filesDir, "locator.png").exists()
         // (your own model has no picture of its own: where it can't be drawn, the car picture stands in)
-        locatorStyle = when { wantModel -> if (modelShape == "own") "car" else modelShape; noPic -> "arrow"; else -> styleName }
+        locatorStyle = when { wantModel -> if (singleFileModel) "car" else modelShape; noPic -> "arrow"; else -> styleName }
         locatorColor = when { wantModel -> modelColour; noPic -> "#F2F2F6"; else -> color }
         if (style == null) return
         try { (layer("dl-me-halo") as? CircleLayer)?.circleOpacity(if (newArrowLook()) 0.0 else 0.25) } catch (e: Throwable) { }
@@ -5573,6 +5574,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var ownFailedStamp = ""
     /** The arrow or a car-sized model (the built-in car or your own). */
     private val carLike: Boolean get() = modelShape != "arrow"
+    private val singleFileModel: Boolean get() = modelShape == "own" || modelShape.startsWith("plus_")
     /** Settings > Your arrow > Glow: a soft blue glow on the ground round the model, and the model fully lit. */
     private var modelGlow = true
     /** The 3D model is on the map now (it's then drawn instead of the picture). */
@@ -5582,14 +5584,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Screen pixels per model unit (the model is built in the same units as the picture's shape). */
     // (your own model is brought to the built-in car's length first, whatever scale it was made at)
-    private fun modelPxPerUnit(): Double = arrowScale * (if (carLike) 300.0 / 4.4 * 0.6 * 0.28 * (if (modelShape == "own") 4.4 / ownSide.coerceIn(1e-4, 1e6) else 1.0) else 300.0 * 0.42 * 0.31)
+    private fun modelPxPerUnit(): Double = arrowScale * (if (carLike) 300.0 / 4.4 * 0.6 * 0.28 * (if (singleFileModel) 4.4 / ownSide.coerceIn(1e-4, 1e6) else 1.0) else 300.0 * 0.42 * 0.31)
 
     /**
      * Screen pixels per "car unit" (a metre of the built-in car, which is 4.4 long). Your own model is sized by its own units, which
      * can be anything (millimetres, centimetres, or tiny units): the glow, the headlight beam and the car's outline are sized in car
      * units, so they fit round your model the same as round the built-in car (Matattack99: the glow filled nearly the whole screen).
      */
-    private fun modelPxPerCarUnit(): Double = modelPxPerUnit() * (if (modelShape == "own") ownSide.coerceIn(1e-4, 1e6) / 4.4 else 1.0)
+    private fun modelPxPerCarUnit(): Double = modelPxPerUnit() * (if (singleFileModel) ownSide.coerceIn(1e-4, 1e6) / 4.4 else 1.0)
 
     /** The glow's radius (map pixels): round the model, in step with its size on screen. */
     private fun modelGlowRadius(): Double = modelPxPerCarUnit() / max(0.1, pixelRatioUsed.toDouble()) * (if (carLike) 2.2 else 1.45)
@@ -5621,12 +5623,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         "car" -> carUri("body") to carUri("parts")
         "own" -> (OwnModel.uri(ctx) ?: carUri("body")).let { it to it }
         // (the new arrow: its middle, which your colour replaces, then the ring, side and outline)
-        else -> { val dn = if (nightStyle) "night" else "day"; "asset://models/arrow_fill_$dn.glb" to "asset://models/arrow_base_$dn.glb" }
+        else -> PlusModels.get(modelShape)?.uri?.let { it to it } ?: run { val dn = if (nightStyle) "night" else "day"; "asset://models/arrow_fill_$dn.glb" to "asset://models/arrow_base_$dn.glb" }
     }
 
     private fun installModel(st: Style) {
         val car = carLike
-        val own = modelShape == "own"
+        val own = singleFileModel
         val p = me
         val (uriA, uriB) = modelUris()
         try {
@@ -5677,7 +5679,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             st.setStyleSourceProperty("dl-me-mb", "models", modelSourceValue(uriB, p, meHeading))
             if (modelGlow && (first || prev == null || Math.abs(prev.lat - p.lat) > 1e-8 || Math.abs(prev.lon - p.lon) > 1e-8))
                 srcM("dl-me-glow")?.featureCollection(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)))))
-            if (first) { layer("dl-me-model-a")?.visibility(vis(true)); layer("dl-me-model-b")?.visibility(vis(modelShape != "own")) }
+            if (first) { layer("dl-me-model-a")?.visibility(vis(true)); layer("dl-me-model-b")?.visibility(vis(!singleFileModel)) }
         } catch (e: Throwable) { }
     }
 
@@ -7737,9 +7739,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val car = carLike
             fun file(part: String) = if (carModel == "saloon" || carModel !in CAR_MODELS) "car_$part" else "car_${part}_$carModel"
             // (your own model goes as its file, keeping its own colours)
-            if (modelShape == "own") {
-                val f = OwnModel.file(ctx)
-                if (f == null) m.car("own", "own", 0, false, 0.0, 0.0, 0.0) else m.car(f.absolutePath, "", -1, false, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, 0.2, ownTurn, modelPxPerCarUnit())
+            if (singleFileModel) {
+                val path = if (modelShape == "own") OwnModel.file(ctx)?.absolutePath else PlusModels.get(modelShape)?.uri
+                if (path == null) m.car("own", "own", 0, false, 0.0, 0.0, 0.0) else m.car(path, "", -1, false, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, 0.2, ownTurn, modelPxPerCarUnit())
                 return
             }
             val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); else -> { val dn = if (nightStyle) "night" else "day"; "arrow_fill_$dn" to "arrow_base_$dn" } }
