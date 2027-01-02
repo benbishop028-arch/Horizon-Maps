@@ -280,6 +280,18 @@ class HereTrafficTest {
         assertEquals(listOf(20f, 1940f), at(true, floatArrayOf(0f, 0f, 1f, 1f)).toList())
     }
 
+    @Test fun `the car's credit never covers the road name`() {
+        val whole = floatArrayOf(0f, 0f, 1f, 1f)
+        val trip = floatArrayOf(0f, 0.6f, 0.3f, 1f); val name = floatArrayOf(0.5f, 0.75f, 0.7f, 0.97f); val turn = floatArrayOf(0f, 0f, 0.3f, 0.4f)
+        fun at(vararg c: FloatArray) = com.headunit.launcher.ui.creditPlace(1000f, 500f, 280f, 25f, 10f, whole, c.toList(), true, top = true).toList()
+        fun clear(p: List<Float>, vararg c: FloatArray) = com.headunit.launcher.ui.creditClear(p[0], p[1], 280f, 25f, 1000f, 500f, 10f, whole, c.toList())
+        // no name: beside the trip card; a name in the middle: beside that
+        assertEquals(listOf(310f, 465f), at(trip, turn)); assertFalse(clear(at(trip, turn), trip, turn, name))
+        assertEquals(listOf(710f, 465f), at(trip, turn, name)); assertTrue(clear(at(trip, turn, name), trip, turn, name))
+        // the speed in the corner too: no room along the bottom, so along the top rather than over the route
+        assertEquals(listOf(310f, 10f), at(trip, turn, name, floatArrayOf(0.85f, 0.7f, 1f, 1f)))
+    }
+
     private val codes = ("nl de fr es esar esmx it pt ptbr pl th ja id bg sl ro eu zh zhhk zhs el cs fi sk da hr bs sr ms hu tr ar he ur sv kn mr nb ru uk vi ml ta te ko ca mk sq").split(" ")
     @Test fun `its words are in every language`() {
         for (c in codes) { val r = I18nHere.rows(c); assertEquals(c, 8, r.size); assertTrue(c, r.all { it.second.isNotBlank() && it.second != it.first }) }

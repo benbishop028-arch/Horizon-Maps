@@ -13,21 +13,26 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Prices at a fuel stop: pull up at a fuel station on your trip and its card shows what each fuel costs there, until you drive off or close it. Only where the app knows the prices (thanks to ZarulOfficial, #928 and #927)
 - Malaysia's fuel prices: RON95, RON97 and diesel, updated each week, on a fuel station's card and when you stop at one. Diesel in Sabah and Sarawak has its own price (thanks to ZarulOfficial, #926)
 - Motorcycle: a third kind of vehicle beside Car and Lorry (Settings › Routes & vehicle), with a 3D motorcycle as your arrow on the map. Routes are the same as a car's, and it can be one of your saved vehicles (thanks to David, by email)
+- Battery level on Android Auto: with an electric car, set how full the battery is now while choosing a route, as on the phone (thanks to marcpapi-dotcom, #948)
 
 ### Improved
 - Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)
 - Average speed checks: the app now warns about them with no route set too, as you come up to one, drive in and when your average is too high. They need to be on OpenStreetMap (thanks to Jacko98-98, #946, and RichRatsch on Reddit)
+- Smoother map on a route: finding the 3D buildings that hide your route takes far less work, and on fast phones the map settles at a steady speed sooner when it can't keep up with the fastest one (thanks to SonicBjork)
 - Android Auto cards line up: the turn card starts level with the Report button, and the road name ends level with the trip card and your speed, whatever the size of your arrow or 3D model (thanks to mronion212, #935 and #899)
 - Recent places as you search: tap "Where to?" on a phone held upright and Home, Work and your last places are listed straight away, making way for results as you type (thanks to em-pi-three, #942)
-- Smoother map on a route: finding the 3D buildings that hide your route takes far less work, and on fast phones the map settles at a steady speed sooner when it can't keep up with the fastest one (thanks to SonicBjork)
+- Places far away load sooner: when you open a place from search, its 3D buildings, trees and other drivers' reports come first. They used to wait behind everywhere the map flew over on the way, which could take about a minute
 
 ### Fixed
+- Android Auto: the map's credit no longer covers the name of the road you're on (thanks to woutervandenbroek12-bit, #949)
+- Estimated speed limits in Botswana: smaller country roads now say 80 instead of 120 (thanks to iam-malc, #857)
 - Other drivers' reports: they now show wherever you move the map to, not only within about 30 km of you
 - Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
 - Arriving on Android Auto: the summary with your distance and time no longer flickers (thanks to em-pi-three, #937)
 - Fuel & charging: numbers such as 5,4 or 5.0 can be typed normally, with a comma or a point (thanks to mronion212, #939)
 - Search as a button: tapping it shows your recent places first, and the keyboard waits until you tap the search bar. Closing the keyboard no longer closes everything (thanks to Jacko98-98, #944, and mariogrc on Reddit)
 - Fuel prices in Spain: when the ministry's usual address is out of order, the app tries its other one (thanks to Zriel88, #931)
+- Route line on the street: the blue line follows the streets as the map draws them, instead of running beside them or through houses where the two maps don't match. Where the app can't be sure which street it is, the line stays as it was. You can turn it off with "Line on the street" in Settings (thanks to CroniX-Business and ZarulOfficial, #783)
 
 ## 1.0.1563 — 2 Jan 2027
 

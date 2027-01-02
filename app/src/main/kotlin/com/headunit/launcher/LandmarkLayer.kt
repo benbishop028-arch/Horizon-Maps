@@ -392,6 +392,9 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
         haze[0] = lk[MapLight.HAZE]; haze[1] = lk[MapLight.HAZE + 1]; haze[2] = lk[MapLight.HAZE + 2]
     }
 
+    /** The map sets off for a place far away: its buildings are asked for already, so they're there, or nearly, when it arrives. */
+    fun headingFor(lat: Double, lon: Double, zoom: Double) { if (showBuildings) buildings.update(lat, lon, zoom) }
+
     /** [pad]: how far the camera's padding moves the middle of the view (see [padShare]; the map on the main screen keeps your arrow low). */
     fun setCamera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double, pad: DoubleArray? = null) {
         val px = pad?.getOrNull(0) ?: 0.0; val py = pad?.getOrNull(1) ?: 0.0

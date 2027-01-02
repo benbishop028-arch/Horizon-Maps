@@ -582,6 +582,8 @@ internal object PreferenceKeys {
      *  your own ("yes"/"no"; unset: not asked yet), the types you've switched off, the random ID sent to the server, and the
      *  server's country rules as last received. */
     const val SHARED_SHOW = "sharedshow"
+    /** The route line on the streets as the map draws them ([RoadLine]); on unless switched off. */
+    const val ROAD_LINE = "road_line"
     const val SHARED_SEND = "sharedsend"
     const val SHARED_OFF = "sharedoff"
     const val SHARED_INSTALL = "sharedinstall"

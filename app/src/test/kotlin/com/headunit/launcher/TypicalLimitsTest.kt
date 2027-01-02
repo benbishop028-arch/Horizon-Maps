@@ -19,6 +19,8 @@ class TypicalLimitsTest {
         }
     }
 
+    @Test fun botswanasSmallerRoadsAreSlowerThanItsMainOnes() { assertEquals(120, at("BW", "primary")); assertEquals(80, at("BW", "tertiary")); assertEquals(60, at("BW", "tertiary", lit = true)) }
+
     @Test fun slipRoadsAreTheSameEverywhere() {
         assertEquals(60, at("ZA", "motorway", link = true)); assertEquals(50, at("NL", "tertiary", link = true))
     }
