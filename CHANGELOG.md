@@ -13,6 +13,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Prices at a fuel stop: pull up at a fuel station on your trip and its card shows what each fuel costs there, until you drive off or close it. Only where the app knows the prices (thanks to ZarulOfficial, #928 and #927)
 - Malaysia's fuel prices: RON95, RON97 and diesel, updated each week, on a fuel station's card and when you stop at one. Diesel in Sabah and Sarawak has its own price (thanks to ZarulOfficial, #926)
 - Motorcycle: a third kind of vehicle beside Car and Lorry (Settings › Routes & vehicle), with a 3D motorcycle as your arrow on the map. Routes are the same as a car's, and it can be one of your saved vehicles (thanks to David, by email)
+- Battery level on Android Auto: with an electric car, set how full the battery is now while choosing a route, as on the phone (thanks to marcpapi-dotcom, #948)
 
 ### Improved
 - Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)
