@@ -17,7 +17,8 @@ object TypicalLimits {
             for (c in codes.split(' ')) put(c, s)
         }
         put("ZA", 120, 100, 100, 60, 60)
-        put("BW", 120, 120, 120, 60, 60)
+        // (no general limit in the open by law; smaller roads are mostly signed 60 or 80, iam-malc #857)
+        put("BW", 120, 120, 80, 60, 60)
         put("AU", 110, 100, 100, 50, 50)
         put("NZ", 100, 100, 100, 50, 50)
         put("CA", 100, 80, 80, 50, 50)

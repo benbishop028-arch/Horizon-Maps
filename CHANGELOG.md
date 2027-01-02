@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### Fixed
 - Android Auto: the map's credit no longer covers the name of the road you're on (thanks to woutervandenbroek12-bit, #949)
+- Estimated speed limits in Botswana: smaller country roads now say 80 instead of 120 (thanks to iam-malc, #857)
 - Other drivers' reports: they now show wherever you move the map to, not only within about 30 km of you
 - Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
 - Arriving on Android Auto: the summary with your distance and time no longer flickers (thanks to em-pi-three, #937)
