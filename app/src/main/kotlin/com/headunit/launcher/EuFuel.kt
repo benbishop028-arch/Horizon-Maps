@@ -304,7 +304,8 @@ object EuFuel {
         val f = java.io.File(dir, "es_fuel.tsv")
         val now = System.currentTimeMillis()
         if ((!f.exists() || now - f.lastModified() > 3 * 3600_000L) && now - esFailAt > 30 * 60_000L) {
-            try { spainFetch(f) } catch (e: Exception) { esFailAt = now }
+            // (the ministry has two addresses for the same list, and either can be out of order: "Service Unavailable" in January 2027, #931)
+            if (ES_HOSTS.none { h -> try { spainFetch(h, f); true } catch (e: Exception) { false } }) esFailAt = now
         }
         if (!f.exists()) return null
         if (esList != null && esListAt == f.lastModified()) return esList
@@ -325,8 +326,9 @@ object EuFuel {
     }
 
     /** Reads the ministry's JSON a station at a time (decimal commas; an empty price means not sold) into a new file, swapped in whole. */
-    private fun spainFetch(out: java.io.File) {
-        val c = URL("https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/")
+    private val ES_HOSTS = listOf("sedeaplicaciones.minetur.gob.es", "energia.serviciosmin.gob.es")
+    private fun spainFetch(host: String, out: java.io.File) {
+        val c = URL("https://$host/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/")
             .also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 10_000; c.readTimeout = 45_000
         c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME}")

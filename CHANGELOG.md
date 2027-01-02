@@ -35,6 +35,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Arriving on Android Auto: the summary with your distance and time no longer flickers (thanks to em-pi-three, #937)
 - Fuel & charging: numbers such as 5,4 or 5.0 can be typed normally, with a comma or a point (thanks to mronion212, #939)
 - Search as a button: tapping it shows your recent places first, and the keyboard waits until you tap the search bar. Closing the keyboard no longer closes everything (thanks to Jacko98-98, #944, and mariogrc on Reddit)
+- Fuel prices in Spain: when the ministry's usual address is out of order, the app tries its other one (thanks to Zriel88, #931)
 
 ## 1.0.1561 — 31 Dec 2026
 
