@@ -29,7 +29,13 @@ object PlusBilling {
         if (!Plus.offered || client != null) return
         prefs = p
         val c = BillingClient.newBuilder(ctx.applicationContext)
-            .setListener { result, purchases -> if (result.responseCode == BillingClient.BillingResponseCode.OK) handle(purchases.orEmpty()) }
+            .setListener { result, purchases ->
+                when (result.responseCode) {
+                    BillingClient.BillingResponseCode.OK -> handle(purchases.orEmpty())
+                    // (bought already, on another device or while the app was closed)
+                    BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> refresh()
+                }
+            }
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .enableAutoServiceReconnection()
             .build()
@@ -42,6 +48,19 @@ object PlusBilling {
             override fun onBillingServiceDisconnected() {}
         })
     }
+
+    /**
+     * Asks Play again: what this person has, and the prices if they're still missing (the app may have started with no signal). When the
+     * app comes back to the front, and with [now] while the subscribe page is open. It reconnects to Play by itself if need be.
+     */
+    fun look(now: Boolean = false) {
+        if (client == null) return
+        val t = android.os.SystemClock.elapsedRealtime()
+        if (Plus.offers.isEmpty() && (now || t - offersAt > 60_000L)) { offersAt = t; loadOffers() }
+        if (t - lookedAt > (if (now) 60_000L else 10 * 60_000L)) { lookedAt = t; refresh() }
+    }
+    private var offersAt = 0L
+    private var lookedAt = 0L
 
     /** Asks Play which subscriptions this person has. */
     fun refresh() {
@@ -56,8 +75,13 @@ object PlusBilling {
         val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(
             QueryProductDetailsParams.Product.newBuilder().setProductId(PRODUCT).setProductType(BillingClient.ProductType.SUBS).build())).build()
         c.queryProductDetailsAsync(params) { result, details ->
+            // (no answer from Play isn't "not on sale": it's asked again)
+            if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                main.post { if (Plus.offers.isEmpty()) Plus.problem = L.t("Couldn't reach Google Play. Trying again…") }
+                return@queryProductDetailsAsync
+            }
             val pd = details.productDetailsList.firstOrNull()
-            if (result.responseCode != BillingClient.BillingResponseCode.OK || pd == null) {
+            if (pd == null) {
                 main.post { Plus.problem = L.t("Plus isn't on sale yet") }
                 return@queryProductDetailsAsync
             }

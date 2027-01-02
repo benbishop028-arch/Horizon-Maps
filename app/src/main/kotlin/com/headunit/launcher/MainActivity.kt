@@ -394,6 +394,7 @@ class MainActivity : ComponentActivity() {
         if (!::engine.isInitialized) return
         // back in front: look for a new version and new map data
         engine.onOpened()
+        try { PlusBilling.look() } catch (e: Throwable) { }   // (bought or ended on another device)
         // after the permission dialog closes, wait a beat so the UI is settled before starting GPS
         if (hasLocation()) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed && engine.appVisible) engine.cameBack() }, 400)
         if (idleStopped) {

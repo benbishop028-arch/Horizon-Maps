@@ -69,11 +69,14 @@ private fun android.content.Context.activity(): android.app.Activity? {
     return null
 }
 
-/** Works out whether this is a phone or a car's screen, for what Plus has here. */
+/** Works out whether this is a phone or a car's screen, for what Plus has here, and asks Google Play for the prices until they're in. */
 @Composable
 private fun KnowDevice() {
     val ctx = LocalContext.current.applicationContext
-    androidx.compose.runtime.LaunchedEffect(Unit) { try { HereDevice.check(ctx, com.headunit.launcher.Prefs(ctx)) } catch (e: Exception) { } }
+    androidx.compose.runtime.LaunchedEffect(Unit) { try { HereDevice.check(ctx, com.headunit.launcher.Prefs(ctx)) } catch (e: Exception) { }
+        PlusBilling.look(now = true)
+        while (Plus.offers.isEmpty()) { kotlinx.coroutines.delay(10_000); PlusBilling.look(now = true) }
+    }
 }
 
 /** Google Play's own page for managing (or cancelling) the subscription. */
