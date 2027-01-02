@@ -19,6 +19,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Average speed checks: the app now warns about them with no route set too, as you come up to one, drive in and when your average is too high. They need to be on OpenStreetMap (thanks to Jacko98-98, #946, and RichRatsch on Reddit)
 - Android Auto cards line up: the turn card starts level with the Report button, and the road name ends level with the trip card and your speed, whatever the size of your arrow or 3D model (thanks to mronion212, #935 and #899)
 - Recent places as you search: tap "Where to?" on a phone held upright and Home, Work and your last places are listed straight away, making way for results as you type (thanks to em-pi-three, #942)
+- Smoother map on a route: finding the 3D buildings that hide your route takes far less work, and on fast phones the map settles at a steady speed sooner when it can't keep up with the fastest one (thanks to SonicBjork)
 
 ### Fixed
 - Other drivers' reports: they now show wherever you move the map to, not only within about 30 km of you

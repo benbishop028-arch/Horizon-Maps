@@ -137,7 +137,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
     @Volatile var seeAhead = 0
     // (the buildings see-through now, furthest first; the points along the route they were picked by; and when they were last picked)
     private class Seen(val t: BuildingTiles.Tile, val part: Int, val b: BuildingMesh.Blocks, val block: Int, val i: Int) { var far = 0.0 }
-    private val seen = ArrayList<Seen>(); private var seePts = DoubleArray(0); private var seeAt = FloatArray(0); private var seePicked = 0L; private var seeLast = 0L
+    private val seen = ArrayList<Seen>(); private var seePts = DoubleArray(0); private var seeAt = FloatArray(0); private var seeSpans = FloatArray(0); private var seePicked = 0L; private var seeLast = 0L
     private var seePtsOf: List<LL>? = null; private var seePtsFrom = -1
     /** How wide the route is drawn, edge and all, zoom by zoom (as [MapLibreNav] draws it): no shadow falls on it. */
     @Volatile var routeWide: List<Pair<Double, Double>> = emptyList()
@@ -3199,6 +3199,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                 val px = (seePts[2 * i] - x) * kx; val py = (seePts[2 * i + 1] - y) * kx
                 if (Math.abs(px) < r && Math.abs(py) < r) { seeAt[2 * n] = px.toFloat(); seeAt[2 * n + 1] = py.toFloat(); n++ }
             }
+            seeSpans = SeePast.spans(seeAt, n, seeSpans)
             return n
         }
         // finds what stands in front of the route: five times a second is plenty, with what it finds turning see-through smoothly in between
@@ -3223,11 +3224,11 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
                     val b = t.blocks.getOrNull(part) ?: continue; val o = b.one
                     for (k in 0 until b.n) {
                         val x = 5 * k
-                        if (!SeePast.hides(b.box[x], b.box[x + 1], b.box[x + 2], b.box[x + 3], b.box[x + 4], seeAt, n, e[0], e[1], e[2])) continue
+                        if (!SeePast.hides(b.box[x], b.box[x + 1], b.box[x + 2], b.box[x + 3], b.box[x + 4], seeAt, n, seeSpans, e[0], e[1], e[2])) continue
                         val mx = (b.box[x] + b.box[x + 2]) / 2; val my = (b.box[x + 1] + b.box[x + 3]) / 2; var under = false
                         for (q in 0 until cn) if (mx > cut[4 * q] && mx < cut[4 * q + 2] && my > cut[4 * q + 1] && my < cut[4 * q + 3]) { under = true; break }
                         if (under) continue
-                        for (j in o.from[k] until o.from[k + 1]) if (SeePast.hides(o.shape, j * SeePast.STEP, seeAt, n, e[0], e[1], e[2])) {
+                        for (j in o.from[k] until o.from[k + 1]) if (SeePast.hides(o.shape, j * SeePast.STEP, seeAt, n, seeSpans, e[0], e[1], e[2])) {
                             o.hid[j] = now
                             if (o.see[j] == 0f && seen.size < 400) { o.see[j] = 0.001f; o.busy[k]++; seen.add(Seen(t, part, b, k, j)) }
                         }
@@ -3306,7 +3307,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             fun away(t: BuildingTiles.Tile) = Math.hypot((t.lon + 180.0) / 360.0 - cx, mercY(t.lat) - cy)
             if (shown.size > 1) shown.sortBy { away(it) }
             if (!past) {
-                if (pickNow && seeOn) { pick(shown, null); pick(shownFar, shown) }
+                if (pickNow && seeOn) PerfStats.timed("buildings hiding the route") { pick(shown, null); pick(shownFar, shown) }
                 var i = 0
                 while (i < seen.size) {
                     val q = seen[i]; val o = q.b.one
@@ -3544,7 +3545,7 @@ class LandmarkLayer(ctx: Context, private val onLoaded: (Int) -> Unit) {
             for (m in near) {
                 if (pickNow && seeOn && m.top > 1f && place(m)) {
                     val n = routeNear(m.mx, m.my, m.lat, Math.max(m.rx, m.ry) + 1000.0); val e = if (n > 0) SeePast.eye(mv) else null
-                    if (e != null && SeePast.hides(m.bx - m.rx, m.by - m.ry, m.bx + m.rx, m.by + m.ry, m.top, seeAt, n, e[0], e[1], e[2])) m.hid = now
+                    if (e != null && SeePast.hides(m.bx - m.rx, m.by - m.ry, m.bx + m.rx, m.by + m.ry, m.top, seeAt, n, seeSpans, e[0], e[1], e[2])) m.hid = now
                 }
                 val to = if (seeOn && m.hid > 0L && now - m.hid <= SeePast.HOLD) 1f else 0f
                 if (m.see != to) { fading = true; m.see = if (to > 0f) Math.min(1f, m.see + seeStep) else Math.max(0f, m.see - seeStep) }

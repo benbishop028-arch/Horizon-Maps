@@ -63,10 +63,56 @@ object SeePast {
     fun hides(x0: Float, y0: Float, x1: Float, y1: Float, top: Float, at: FloatArray, n: Int, ex: Double, ey: Double, eh: Double): Boolean =
         crosses((x0 + x1) / 2.0, (y0 + y1) / 2.0, 1.0, 0.0, (x1 - x0) / 2.0, (y1 - y0) / 2.0, top.toDouble(), at, n, ex, ey, eh)
 
-    private fun crosses(cx: Double, cy: Double, ux: Double, uy: Double, hl: Double, hw: Double, top: Double, at: FloatArray, n: Int, ex: Double, ey: Double, eh: Double): Boolean {
+    /** How many points in a row share one box in [spans]. */
+    private const val RUN = 8
+
+    /**
+     * The box round every [RUN] of the first [n] points [at], into [out] (x0, y0, x1, y1 each; made larger if needed): most buildings are
+     * nowhere near most of the route, and are then ruled out a run at a time instead of point by point.
+     */
+    fun spans(at: FloatArray, n: Int, out: FloatArray): FloatArray {
+        val runs = (n + RUN - 1) / RUN
+        val b = if (out.size >= runs * 4) out else FloatArray(runs * 4)
+        for (r in 0 until runs) {
+            var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+            for (k in r * RUN until Math.min(n, (r + 1) * RUN)) {
+                val x = at[2 * k]; val y = at[2 * k + 1]
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+            }
+            b[4 * r] = x0; b[4 * r + 1] = y0; b[4 * r + 2] = x1; b[4 * r + 3] = y1
+        }
+        return b
+    }
+
+    /** [hides], with the points' [spans]: the same answer, sooner. */
+    fun hides(s: FloatArray, o: Int, at: FloatArray, n: Int, spans: FloatArray, ex: Double, ey: Double, eh: Double): Boolean =
+        crosses(s[o].toDouble(), s[o + 1].toDouble(), s[o + 2].toDouble(), s[o + 3].toDouble(), s[o + 4].toDouble(), s[o + 5].toDouble(), s[o + 6].toDouble(), at, n, ex, ey, eh, spans)
+
+    /** The same for a plain box. */
+    fun hides(x0: Float, y0: Float, x1: Float, y1: Float, top: Float, at: FloatArray, n: Int, spans: FloatArray, ex: Double, ey: Double, eh: Double): Boolean =
+        crosses((x0 + x1) / 2.0, (y0 + y1) / 2.0, 1.0, 0.0, (x1 - x0) / 2.0, (y1 - y0) / 2.0, top.toDouble(), at, n, ex, ey, eh, spans)
+
+    private fun crosses(cx: Double, cy: Double, ux: Double, uy: Double, hl: Double, hw: Double, top: Double, at: FloatArray, n: Int, ex: Double, ey: Double, eh: Double, spans: FloatArray? = null): Boolean {
         val far = Math.min(1.0, top / eh)   // (how far up the line of sight the building's top is)
+        if (spans == null) return crossesAny(cx, cy, ux, uy, hl, hw, far, at, 0, n, ex, ey)
+        // (the building's reach along each axis, a centimetre over)
+        val rx = Math.abs(ux) * hl + Math.abs(uy) * hw + 0.01; val ry = Math.abs(uy) * hl + Math.abs(ux) * hw + 0.01
+        var from = 0; var i = 0
+        while (from < n) {
+            // (the lines from these points, up to the height of the building's top, all lie between the points' box and that box moved
+            // that far towards the eye)
+            val x0 = spans[i].toDouble(); val y0 = spans[i + 1].toDouble(); val x1 = spans[i + 2].toDouble(); val y1 = spans[i + 3].toDouble()
+            if (cx + rx >= Math.min(x0, x0 + (ex - x0) * far) && cx - rx <= Math.max(x1, x1 + (ex - x1) * far) &&
+                cy + ry >= Math.min(y0, y0 + (ey - y0) * far) && cy - ry <= Math.max(y1, y1 + (ey - y1) * far) &&
+                crossesAny(cx, cy, ux, uy, hl, hw, far, at, from, Math.min(n, from + RUN), ex, ey)) return true
+            from += RUN; i += 4
+        }
+        return false
+    }
+
+    private fun crossesAny(cx: Double, cy: Double, ux: Double, uy: Double, hl: Double, hw: Double, far: Double, at: FloatArray, from: Int, to: Int, ex: Double, ey: Double): Boolean {
         val eu = (ex - cx) * ux + (ey - cy) * uy; val ev = (ey - cy) * ux - (ex - cx) * uy
-        for (k in 0 until n) {
+        for (k in from until to) {
             val px = at[2 * k] - cx; val py = at[2 * k + 1] - cy
             val u = px * ux + py * uy; val v = py * ux - px * uy
             // the part of the line inside the box, both ways

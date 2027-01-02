@@ -2340,6 +2340,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             appendLine("Arrow: " + map.arrowNote)
             appendLine("Frame rate: ${prefs.s(PreferenceKeys.MAP_FPS, "auto")} · map sharpness: ${prefs.mapSharpness()}% · map detail: ${prefs.mapDetail()} · steering wheel: ${if (mirrored) "left (traffic on the right)" else "right (traffic on the left)"}")
             if (perfLine.isNotBlank()) appendLine("Performance: $perfLine")
+            // (Android runs a debuggable build far slower, so its speeds say little about the real app's)
+            if (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) appendLine("Debug build: runs much slower than a normal one")
             appendLine(PerfStats.report())
             try { appendLine(com.headunit.launcher.ui.NightWatch.line() + " · theme " + prefs.s(PreferenceKeys.THEME, "auto")) } catch (e: Exception) { }
             if (heatLevel >= 0) appendLine("Heat: ${listOf("cool", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(heatLevel) { "$heatLevel" }}" + " · cool running: " + prefs.s(PreferenceKeys.CAR_COOL, "off") + (if (coolOn) " (on now)" else ""))
@@ -6698,7 +6700,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val moving = following && !previewing && camReady && gSpeed > 2.0
         if (!moving || ticks < autoFps) { paceLow = 0; return }
         val ratio = renders.toDouble() / ticks
-        if (ratio < 0.8) {
+        // (at 60 even one frame in ten missed is seen as a judder, and it stayed there: a steady 30 is smoother)
+        val tooFew = if (autoFps > 30) 0.93 else 0.8
+        if (ratio < tooFew) {
             paceHigh = 0
             if (++paceLow >= 2 && autoFps > 20) {
                 if (autoFps > 30) auto60Not = frameNs + 300_000_000_000L
