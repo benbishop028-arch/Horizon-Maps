@@ -44,6 +44,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Switch vehicle by the car's Bluetooth: link a saved vehicle to a car once, and the app switches to it when your phone connects, with an Undo button. Never in the middle of a route (Settings › Routes & vehicle › Your vehicles) (thanks to SirColeslaw, #909)
 
 ### Improved
+- Custom 3D models: supported embedded pictures keep their details on the map rather than being reduced to flat colours (thanks to mronion212, #933)
 - Motorway exits announced sooner: at motorway speed the exit is now first called out 2 miles (3 km) ahead, then your lane at about a mile (thanks to shoman94, #835)
 - Saved vehicles remember more: each one now keeps its own fuel or electric settings, battery, and arrow or 3D model, as well as its size. Choose each vehicle once and set it up to start (thanks to SirColeslaw and desko1973, #909, #901)
 - Tram stops: they have their own teal icon on the map, so they no longer look like train stations (thanks to em-pi-three, #911)
