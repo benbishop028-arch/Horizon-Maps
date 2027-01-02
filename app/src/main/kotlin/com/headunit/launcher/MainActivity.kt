@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
     // (a walk or a ride too: its GPS and voice went quiet as soon as the phone went in a pocket)
     private fun guiding() = (engine.route != null && !engine.previewing) || engine.simMode != 0 || engine.walk != null
 
-    /** Settings > Android Auto > Close the app when Android Auto disconnects: the car screen calls this when it's unplugged. */
+    /** Settings > Turn & trip cards > Close the app when the car disconnects: the car screen calls this when it's unplugged. */
     private val closeOnUnplug: () -> Unit = { runOnUiThread { if (!isFinishing) closeApp() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
             val la = sp.getOrNull(0)?.toDoubleOrNull(); val lo = sp.getOrNull(1)?.toDoubleOrNull(); val br = sp.getOrNull(2)?.toDoubleOrNull()
             if (la != null && lo != null) map.startAt(LL(la, lo), br?.takeIf { it >= 0 })
         } catch (e: Throwable) { }
-        // (the car disconnected a while ago with "Close the app when Android Auto disconnects" on: that trip is over)
+        // (the car disconnected a while ago with "Close the app when the car disconnects" on: that trip is over)
         CloseOnUnplug.phoneOpens(prefs)
         engine = NavEngine(applicationContext, prefs, map)
         CarBluetooth.start(applicationContext, engine)
@@ -433,9 +433,24 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    /** Stops watching the car's Bluetooth (null: not watching). */
+    private var btStop: (() -> Unit)? = null
+
     override fun onStart() {
         super.onStart()
         if (::engine.isInitialized) { engine.appVisible = true; SessionWatch.resumed(applicationContext) }
+        // Settings › Turn & trip cards › Close the app when the car disconnects: driving with the app on the phone, it closes when the
+        // car's Bluetooth goes too (SonicBjork). While Android Auto has the car screen, the car screen does this itself
+        if (btStop == null) watchCarBt()
+        if (btSetting == null) btSetting = CarBtGone.onSetting { watchCarBt() }
+    }
+
+    private var btSetting: (() -> Unit)? = null
+    private fun watchCarBt() {
+        try { btStop?.invoke() } catch (e: Exception) { }
+        btStop = if (!::engine.isInitialized) null else try {
+            CarBtGone.watch(applicationContext, "phone") { if (!RouteSync.carConnected() && !isFinishing) closeApp() }
+        } catch (e: Exception) { null }
     }
 
     override fun onStop() {
@@ -453,6 +468,9 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (RouteSync.closePhoneApp === closeOnUnplug) RouteSync.closePhoneApp = null
+        btSetting?.invoke(); btSetting = null
+        try { btStop?.invoke() } catch (e: Exception) { }
+        btStop = null
         if (!::engine.isInitialized) return
         // (these outlive the screen, and kept its engine and map in memory)
         SessionWatch.speed = { 0.0 }; SessionWatch.perf = { "" }

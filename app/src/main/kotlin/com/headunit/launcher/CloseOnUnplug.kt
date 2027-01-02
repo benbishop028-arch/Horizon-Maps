@@ -8,7 +8,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 
 /**
- * Settings › Android Auto › "Close the app when Android Auto disconnects" (SonicBjork, #705). The car screen also goes when another app is
+ * Settings › Turn & trip cards › "Close the app when the car disconnects" (SonicBjork, #705). The car screen also goes when another app is
  * opened on it, so Android is asked whether the car itself has gone, and wireless Android Auto gets [WAIT] ms to come back after a dropout.
  * All of it on the main thread.
  */
