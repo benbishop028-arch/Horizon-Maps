@@ -180,6 +180,10 @@ internal object PreferenceKeys {
     const val LIMIT_SOUNDS = "limitsounds"
     /** Says "Slow down" after the beep for going over the limit (Dotancom #345). */
     const val SAY_SLOW_DOWN = "sayslowdown"
+    /** How much further over than the beep it's said, in your units: 0 with the beep (read-my-comments on Reddit). */
+    const val SLOW_DOWN_MORE = "slowdownmore"
+    /** The speed alert's own loudness, as a percentage; not set, it's [CHIME_VOL]'s. */
+    const val SPEED_ALERT_VOL = "speedalertvol"
     /** Says "Slow down" when the driver's chosen top speed is reached (#345). */
     const val SAY_TOP_SPEED = "saytopspeed"
     /** The sound of the over-the-limit and top-speed alerts: "double" (the usual beep), "siren" or "buzz" (ILDEMONICO, #335). */
@@ -209,12 +213,12 @@ internal object PreferenceKeys {
     const val WHATS_NEW_SHOWN = "whatsnew_shown"
     const val AUTO_START_ROUTE = "autostartroute"
     const val AUTO_START_SECONDS = "autostartseconds"
+    /** A place asked for by voice starts by itself after the countdown too, instead of waiting for a tap (JoCarBin #923). */
+    const val VOICE_AUTO_START = "voiceautostart"
     // Additional legacy keys centralised without changing their persisted names.
     const val AMBMAP = "ambmap"
     const val AMBREACT = "ambreact"
     const val ARRIVALFX = "arrivalfx"
-    /** A place asked for by voice starts by itself after the countdown too, instead of waiting for a tap (JoCarBin #923). */
-    const val VOICE_AUTO_START = "voiceautostart"
     const val AVGZONES = "avgzones"
     const val AVOID_FERRY = "avoid_ferry"
     /** Keep off car trains (the Channel Tunnel shuttle, the Swiss and Austrian Alpine ones): Resul9704, #176 */

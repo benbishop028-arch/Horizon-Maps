@@ -451,6 +451,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var lastBeep = 0L
     /** The over-the-limit chime can sound (it has once since you went over), and the limit it was for. */
     private var beepArmed = true
+    private val slowDown = SlowDown()
     private var topArmed = true
     private var beepLim: Double? = null
     private var breakNext = 7200L
@@ -1977,7 +1978,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** A sample beep, at the chime volume just set (Settings). */
     fun testChime() { if (soundMode != 2) guidanceBeep(false) }
-    fun testSpeedAlert(kind: String) { if (soundMode != 2) guidanceBeep(true, kind) }
+    fun testSpeedAlert(kind: String) { if (soundMode != 2) guidanceBeep(true, kind, speedAlertVol) }
+    private val speedAlertVol: Int get() = prefs.i(PreferenceKeys.SPEED_ALERT_VOL, chimeVol)
+    private val chimeVol: Int get() = prefs.i(PreferenceKeys.CHIME_VOL, 70)
     /** A short line said as the voice is turned up, so the new level can be heard. */
     fun testVoice() { if (soundMode != 2) speak(L.voiced { L.t("You have arrived") }, true) }
 
@@ -1998,7 +2001,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The over-the-limit and top-speed alert, in the sound chosen in Settings › Alerts › Speed alert sound (ILDEMONICO, #335). */
     private fun speedChime() {
         if (soundMode == 2 || quiet() || carHiddenQuiet()) return
-        guidanceBeep(true, prefs.s(PreferenceKeys.SPEED_ALERT_SOUND, "double"))
+        guidanceBeep(true, prefs.s(PreferenceKeys.SPEED_ALERT_SOUND, "double"), speedAlertVol)
     }
 
     // the speed alert's other sounds: a rising three-note siren, or a low double buzz, clearly unlike the camera and hazard beeps
@@ -2045,7 +2048,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var beepBusy = false
 
     /** A beep on the voice's channel (navigation, or media if chosen), with the music lowered for it. */
-    private fun guidanceBeep(double: Boolean, kind: String = "double") {
+    private fun guidanceBeep(double: Boolean, kind: String = "double", vol: Int = chimeVol) {
         if (beepBusy) return
         if (walk != null && !isCar) return
         beepBusy = true
@@ -2066,7 +2069,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 phoneSpeaker()?.let { d -> try { t.setPreferredDevice(d) } catch (e: Exception) { } }
                 t.write(pcm, 0, pcm.size)
                 // Settings > Sound & voice > Chime volume: compared with the spoken directions on the same channel
-                try { t.setVolume((prefs.i(PreferenceKeys.CHIME_VOL, 70).coerceIn(5, 100) / 100f)) } catch (e: Exception) { }
+                try { t.setVolume(vol.coerceIn(5, 100) / 100f) } catch (e: Exception) { }
                 t.play()
                 delay(pcm.size * 1000L / 22050 + 250)
             } catch (e: Exception) {
@@ -4197,11 +4200,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The stops saved in a GPX file, as numbered pins (#710). */
     private fun trackPins(t: GpxTrack?) = map.setTrackPins(t?.stops?.map { it.pos to it.name } ?: emptyList())
 
+    /** To a stop of the track on the map, by the usual roads (#924). */
+    fun goToTrackStop(s: GpxStop) { closeTrack(); startRoute(Place(s.name, "", s.pos)) }
     fun closeTrack() {
         shownTrack = null
         map.setTrack(drivingTrack?.pts ?: emptyList(), faint = drivingTrack != null); trackPins(drivingTrack)
-    /** To a stop of the track on the map, by the usual roads (#924). */
-    fun goToTrackStop(s: GpxStop) { closeTrack(); startRoute(Place(s.name, "", s.pos)) }
         if (route == null) recenter()
     }
 
@@ -5593,6 +5596,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     (if (flashOver) v > lim + margin - 0.5 else v > lim + margin)
                 if (fl != flashOver) flashOver = fl
             }
+            val slowMore = if (prefs.b(PreferenceKeys.SAY_SLOW_DOWN, false)) prefs.s(PreferenceKeys.SLOW_DOWN_MORE, "0").toIntOrNull() ?: 0 else 0
             // one chime on going over, like other navigation apps, not one every 9 s for as long as you're over (TheDMAl #327).
             // It's ready again once you're back at the limit, or the limit changes
             if (lim == null || v <= lim || lim != beepLim) { beepArmed = true; beepLim = lim }
@@ -5600,7 +5604,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 lastBeep = now; beepArmed = false
                 speedChime()
                 // Settings › Alerts › Say "Slow down": the words after the beep, for those who find a beep alone easy to ignore (#345)
-                if (prefs.b(PreferenceKeys.SAY_SLOW_DOWN, false)) scope.launch { delay(450); speak(L.voiced { L.t("Slow down") }, true) }
+                if (prefs.b(PreferenceKeys.SAY_SLOW_DOWN, false) && slowMore == 0) scope.launch { delay(450); speak(L.voiced { L.t("Slow down") }, true) }
+            }
+            // (or only once you're further over than that)
+            if (slowDown.due(v, lim.takeIf { over }, tol, slowMore * (if (imperial) 0.44704 else 0.27778)) && soundMode != 2 && prefs.b(PreferenceKeys.LIMIT_SOUNDS, true)) {
+                val wait = if (now - lastBeep < 700) 450L else 0L
+                scope.launch { delay(wait); speak(L.voiced { L.t("Slow down") }, true) }
             }
             // a top speed of your own (Settings › Alerts › Top speed): a beep and "Slow down" once as you reach it, again after you've
             // dropped 5 below it, whatever the limit says

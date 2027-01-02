@@ -1014,9 +1014,21 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
             SChoice(L.t("Outside towns"), listOf("5", "10", "15", "20").map { it to it + unit }, prefs.s(PreferenceKeys.FLASH_OUT, "15"), def = "15") { prefs.put(PreferenceKeys.FLASH_OUT, it) }
         }
         SToggle(prefs, L.t("Speed limit sounds"), PreferenceKeys.LIMIT_SOUNDS, true, L.t("The beep when you go over the limit and the beep or voice when it changes. Off keeps them quiet while cameras, hazards and other alerts still sound"))
-        SToggle(prefs, L.t("Say \"Slow down\""), PreferenceKeys.SAY_SLOW_DOWN, false, L.t("The words \"Slow down\" after the beep when you go over the limit, instead of a beep alone"))
+        run {
+            val u = if (engine.imperial) " mph" else " km/h"
+            SChoice(L.t("Say \"Slow down\""), listOf("off" to L.t("Off"), "0" to L.t("With the beep"), "5" to "+5$u", "10" to "+10$u"),
+                if (prefs.b(PreferenceKeys.SAY_SLOW_DOWN, false)) prefs.s(PreferenceKeys.SLOW_DOWN_MORE, "0") else "off",
+                L.t("With the beep, or only when you're further over the limit than that"), def = "off") {
+                prefs.put(PreferenceKeys.SAY_SLOW_DOWN, it != "off"); if (it != "off") prefs.put(PreferenceKeys.SLOW_DOWN_MORE, it)
+            }
+        }
         SChoice(L.t("Speed alert sound"), listOf("double" to L.t("Double beep"), "siren" to L.t("Siren"), "buzz" to L.t("Low buzz")), prefs.s(PreferenceKeys.SPEED_ALERT_SOUND, "double"),
             L.t("The sound for going over the limit or the top speed, so it can't be mistaken for the camera and hazard beeps"), def = "double") { prefs.put(PreferenceKeys.SPEED_ALERT_SOUND, it); engine.testSpeedAlert(it) }
+        val chimeVol = prefs.i(PreferenceKeys.CHIME_VOL, 70).coerceIn(5, 100).toFloat()
+        SSlider(L.t("Speed alert volume"), prefs.i(PreferenceKeys.SPEED_ALERT_VOL, chimeVol.toInt()).coerceIn(5, 100).toFloat(), 5f..100f, "%", reset = chimeVol) {
+            if (it == chimeVol.toInt()) prefs.remove(PreferenceKeys.SPEED_ALERT_VOL) else prefs.put(PreferenceKeys.SPEED_ALERT_VOL, it)
+            engine.testSpeedAlert(prefs.s(PreferenceKeys.SPEED_ALERT_SOUND, "double"))
+        }
         SToggle(prefs, L.t("Speed alert in the background"), PreferenceKeys.BG_SPEED_ALERT, false, L.t("Keeps the speed alert going while another app is in front, even with no route. Uses more battery and shows a notification"))
         SChoice(L.t("Top speed alert"), (if (engine.imperial) listOf("0", "60", "70", "80", "90") else listOf("0", "90", "100", "110", "120", "130", "140")).map { it to (if (it == "0") L.t("Off") else it + if (engine.imperial) " mph" else " km/h") },
             prefs.s(PreferenceKeys.ALERT_TOP_SPEED, "0"), L.t("A beep when you reach this speed, whatever the limit is"), def = "0") { prefs.put(PreferenceKeys.ALERT_TOP_SPEED, it) }

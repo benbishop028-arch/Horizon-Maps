@@ -222,8 +222,8 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Warn when over the limit**, and by how much (**Warn when over by**).
 - **Flash the sign when over**: the limit sign flashes while you're over by more than this. **Measure as** mph, km/h or % of the limit, set separately **In towns** and **Outside towns**.
 - **Speed limit sounds**: the beep when you go over and the sound when the limit changes. Off keeps them quiet while other alerts still sound.
-- **Say "Slow down"**: after the beep when you go over the limit.
-- **Speed alert sound**: double beep, siren or low buzz, so it can't be mistaken for camera and hazard beeps.
+- **Say "Slow down"**: with the beep when you go over the limit, or only when you're 5 or 10 further over than that.
+- **Speed alert sound**: double beep, siren or low buzz, so it can't be mistaken for camera and hazard beeps. **Speed alert volume** sets how loud it is.
 - **Speed alert in the background**: keeps the speed alert going while another app is in front, even with no route (uses more battery).
 - **Top speed alert**: a beep when you reach a speed you choose, whatever the limit. **Say "Slow down" at top speed** adds the words.
 
