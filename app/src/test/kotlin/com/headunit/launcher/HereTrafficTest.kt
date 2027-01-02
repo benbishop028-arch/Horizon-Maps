@@ -264,9 +264,9 @@ class HereTrafficTest {
 
     // ---- the credit
     @Test fun `the car's map always names its makers`() {
-        assertEquals("© OpenMapTiles © OpenStreetMap", com.headunit.launcher.ui.carCredit(false, true, false))
-        assertTrue("Sentinel-2" in com.headunit.launcher.ui.carCredit(true, false, false)); assertTrue("TomTom" in com.headunit.launcher.ui.carCredit(true, true, false))
-        assertTrue(com.headunit.launcher.ui.carCredit(false, false, true).endsWith(HereTraffic.CREDIT))
+        assertEquals(listOf("© OpenMapTiles © OpenStreetMap"), com.headunit.launcher.ui.carCredit(false, true, false))
+        assertTrue(com.headunit.launcher.ui.carCredit(true, false, false).any { "Sentinel-2" in it }); assertTrue(com.headunit.launcher.ui.carCredit(true, true, false).any { "TomTom" in it })
+        assertTrue(com.headunit.launcher.ui.carCredit(false, false, true).last() == HereTraffic.CREDIT)
     }
     @Test fun `the credit keeps clear of the cards`() {
         val whole = floatArrayOf(0f, 0f, 1f, 1f)
@@ -283,13 +283,13 @@ class HereTrafficTest {
     @Test fun `the car's credit never covers the road name`() {
         val whole = floatArrayOf(0f, 0f, 1f, 1f)
         val trip = floatArrayOf(0f, 0.6f, 0.3f, 1f); val name = floatArrayOf(0.5f, 0.75f, 0.7f, 0.97f); val turn = floatArrayOf(0f, 0f, 0.3f, 0.4f)
-        fun at(vararg c: FloatArray) = com.headunit.launcher.ui.creditPlace(1000f, 500f, 280f, 25f, 10f, whole, c.toList(), true, top = true).toList()
+        fun at(vararg c: FloatArray) = com.headunit.launcher.ui.creditBottom(1000f, 500f, 280f, 25f, 10f, whole, c.toList())?.toList()
         fun clear(p: List<Float>, vararg c: FloatArray) = com.headunit.launcher.ui.creditClear(p[0], p[1], 280f, 25f, 1000f, 500f, 10f, whole, c.toList())
         // no name: beside the trip card; a name in the middle: beside that
-        assertEquals(listOf(310f, 465f), at(trip, turn)); assertFalse(clear(at(trip, turn), trip, turn, name))
-        assertEquals(listOf(710f, 465f), at(trip, turn, name)); assertTrue(clear(at(trip, turn, name), trip, turn, name))
-        // the speed in the corner too: no room along the bottom, so along the top rather than over the route
-        assertEquals(listOf(310f, 10f), at(trip, turn, name, floatArrayOf(0.85f, 0.7f, 1f, 1f)))
+        assertEquals(listOf(310f, 465f), at(trip, turn)); assertFalse(clear(at(trip, turn)!!, trip, turn, name))
+        assertEquals(listOf(710f, 465f), at(trip, turn, name)); assertTrue(clear(at(trip, turn, name)!!, trip, turn, name))
+        // the speed in the corner too: no room along the bottom, so it waits rather than going to the middle of the map
+        assertEquals(null, at(trip, turn, name, floatArrayOf(0.85f, 0.7f, 1f, 1f)))
     }
 
     /** As on a real car screen: with the traffic's maker added it no longer fitted between the trip card and the road name, but does in two lines. */
