@@ -686,7 +686,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         androidx.compose.runtime.SideEffect { engine.map.setNameLine(if (!portrait && !round && colShown && guiding) hPx - with(dens) { bottom.toPx() } else Float.NaN) }
         // the map's credits (and HERE's): under the cards, and clear of them and of what Android Auto itself covers
         CarMapCredit(engine, floatArrayOf(vL / wPx, vT / hPx, (vL + vW) / wPx, (vT + vH) / hPx)) {
-            engine.map.covers.toList() + (0..2).map { i -> val p = engine.panelAt(i); floatArrayOf((vL + p[0] * vW) / wPx, (vT + p[1] * vH) / hPx, (vL + p[2] * vW) / wPx, (vT + p[3] * vH) / hPx) }
+            engine.map.covers.toList() + listOf(engine.map.nameBox()) + (0..2).map { i -> val p = engine.panelAt(i); floatArrayOf((vL + p[0] * vW) / wPx, (vT + p[1] * vH) / hPx, (vL + p[2] * vW) / wPx, (vT + p[3] * vH) / hPx) }
         }
 
         // the turn card, top left (as in the app)

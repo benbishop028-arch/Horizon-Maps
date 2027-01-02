@@ -6485,6 +6485,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The car screen's cards end here, in pixels from the top (NaN: no such line): the road name's bottom goes on it ([ScreenFit.nameOnLine]). */
     @Volatile private var nameLine = Float.NaN
     private var nameOnLine = false
+    /**
+     * Where the road name and your arrow above it are now, as parts of the screen (left, top, right, bottom), for what has to keep clear of
+     * them (the map's credit on the car's screen, #949). All zero while no name shows. Main thread.
+     */
+    fun nameBox(): FloatArray {
+        val v = roadView; val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
+        val lp = v.layoutParams
+        if (v.visibility != android.view.View.VISIBLE || roadHidden || lp == null || lp.width <= 0 || w <= 0f || h <= 0f) return FloatArray(4)
+        val up = 60f * mapView.resources.displayMetrics.density
+        return floatArrayOf(v.translationX / w, (v.translationY - up) / h, (v.translationX + lp.width) / w, (v.translationY + lp.height) / h)
+    }
+
     fun setNameLine(y: Float) {
         if (y == nameLine || y.isNaN() && nameLine.isNaN()) return
         nameLine = y
