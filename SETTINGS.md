@@ -171,6 +171,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Route line colour** and **Alternative route line colour**.
 - **Route line at night**: **Bright**, or **Softer** or **Dark** to take the glare off a dark map. Works with every colour; the day map stays the same.
 - **3D flags**: a tall flag at your destination and smaller ones at stops.
+- **Line on the street**: draws the route line on the streets as the map shows them, where the two maps are a little apart. If the line is ever on a wrong road, turn it off. Driving routes only.
 - **Turn arrow on the route**: a white arrow through the next junction or roundabout.
 - **Chevrons along the route**, **Route glow** (a soft glow round the line; off is lighter work) and **Flowing light along the route**.
 

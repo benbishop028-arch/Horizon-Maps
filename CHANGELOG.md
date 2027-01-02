@@ -31,6 +31,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Fuel & charging: numbers such as 5,4 or 5.0 can be typed normally, with a comma or a point (thanks to mronion212, #939)
 - Search as a button: tapping it shows your recent places first, and the keyboard waits until you tap the search bar. Closing the keyboard no longer closes everything (thanks to Jacko98-98, #944, and mariogrc on Reddit)
 - Fuel prices in Spain: when the ministry's usual address is out of order, the app tries its other one (thanks to Zriel88, #931)
+- Route line on the street: the blue line follows the streets as the map draws them, instead of running beside them or through houses where the two maps don't match. Where the app can't be sure which street it is, the line stays as it was. You can turn it off with "Line on the street" in Settings (thanks to CroniX-Business and ZarulOfficial, #783)
 
 ## 1.0.1563 — 2 Jan 2027
 
