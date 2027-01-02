@@ -86,6 +86,7 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
@@ -167,19 +168,65 @@ internal fun viaOf(r: com.headunit.launcher.Route): String {
     return best
 }
 
+private fun sameChoice(a: com.headunit.launcher.Route, b: com.headunit.launcher.Route) =
+    Math.round(a.shownTime / 60.0) == Math.round(b.shownTime / 60.0) && Math.abs(a.len - b.len) <= a.len * 0.01 && viaOf(a) == viaOf(b)
+
 /** Which of the routes to show: two the same (the same minutes, the same distance give or take 1%, the same way) are shown once. */
-internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i ->
-    Math.round(rs[i].shownTime / 60.0) == Math.round(rs[j].shownTime / 60.0) && Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
+internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i -> sameChoice(rs[i], rs[j]) } }
+
+/** The eco route is [r], or so alike that it isn't shown by itself. */
+internal fun isEcoChoice(rs: List<com.headunit.launcher.Route>, r: com.headunit.launcher.Route) = com.headunit.launcher.EcoPolicy.leaf(r) || rs.any { it.eco && sameChoice(r, it) }
+
+/** The green leaf beside an eco route. [desc]: null where "Eco" is written beside it too. */
+@Composable
+internal fun EcoLeaf(size: androidx.compose.ui.unit.Dp, desc: String? = L.t("Eco")) =
+    Icon(androidx.compose.ui.res.painterResource(com.headunit.launcher.R.drawable.ic_eco_leaf), desc, tint = Color.Unspecified, modifier = Modifier.padding(start = 4.dp).size(size))
 
 /** What route [i] is called in the route choice, in the app and on the car screen. "Shortest" only when it really is shorter (by 200 m
- *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. */
-internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int): String {
+ *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. [usePct]: the percent
+ *  of an electric car's battery each takes, once it's known: the eco route says how much less than the fastest that is, when it is less. */
+internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int, usePct: (com.headunit.launcher.Route) -> Int? = { null }): String {
     val fastest = rs.indices.minByOrNull { rs[it].shownTime } ?: 0
     val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
     val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
     val r = rs[i]
+    // (as good as the same as the fastest: that one isn't shown by itself then, so this card says both)
+    val both = i == fastest || r.eco && sameChoice(r, rs[fastest])
+    if (r.eco && !both) {
+        val own = usePct(r); val top = usePct(rs[fastest])
+        return L.t("Eco") + if (own != null && top != null && own < top) " · " + com.headunit.launcher.EvText.diff(own - top) else ""
+    }
+    if (isEcoChoice(rs, r)) return (if (both) L.t("Fastest") else routeName(rs, i, fastest, shortest, shorter)) + " · " + L.t("Eco")
+    return routeName(rs, i, fastest, shortest, shorter)
+}
+
+private fun routeName(rs: List<com.headunit.launcher.Route>, i: Int, fastest: Int, shortest: Int, shorter: Boolean): String {
+    val r = rs[i]
     return if (r.mine.isNotBlank()) L.t("Your route") else if (i == fastest) (if (shortest == fastest && rs.size > 1) L.t("Fastest") + " · " + L.t("Shortest") else L.t("Fastest"))
         else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
+}
+
+/** Electric: what you'd arrive with on route [r], on its card (the app's and the car screen's), when the battery's level is known. */
+@Composable
+internal fun BatteryLine(engine: NavEngine, r: com.headunit.launcher.Route, size: androidx.compose.ui.unit.TextUnit) {
+    val (text, low) = engine.evArriveLine(r) ?: return
+    val c = LocalVw.current
+    val col = if (low == 0) c.text else delayTint(if (low == 1) 1 else 10, c.surface)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+        Icon(Icons.Rounded.BatteryStd, null, tint = if (low == 0) c.sub else col, modifier = Modifier.size(14.dp))
+        Text(text, color = col, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+/** Electric: a route's time and, beside it, its distance, battery and arrival ([rest]): under it where they don't fit, so none is cut off. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun EvTimeRow(time: String, timeSize: androidx.compose.ui.unit.TextUnit, rest: String, size: androidx.compose.ui.unit.TextUnit) {
+    val c = LocalVw.current
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(time, color = c.text, fontSize = timeSize, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.CenterVertically))
+        Text(rest, color = c.sub, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically))
+    }
 }
 
 /** The start or the destination on the route choice: a tap picks another. [onClear]: a cross in place of the arrow. */
@@ -344,7 +391,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val ppl = pricePence(engine.prefs.s(if (ev) "evppk" else "fuelppl", ""), ev, engine.prefs)
     val costText = if (mpg != null && ppl != null && selRoute != null)
         (if (ev) L.t("Charging about ") else L.t("Fuel about ")) + formatMoney(engine.prefs, 
-            if (ev) selRoute.len / 1609.344 / mpg * ppl / 100.0 else selRoute.len / 1609.344 / mpg * 4.54609 * ppl / 100.0) else null
+            if (ev) (engine.evUse[selRoute] ?: (selRoute.len / 1609.344 / mpg)) * ppl / 100.0 else selRoute.len / 1609.344 / mpg * 4.54609 * ppl / 100.0) else null
     if (driving) AvoidingRow(engine); ZonesRow(engine)
     if (driving && engine.routeWx.isNotEmpty()) {
         val fahr = isImperial(engine.prefs)
@@ -432,7 +479,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         }
         Text(L.t("Arrive with at least"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, end = 4.dp))
         for (m in listOf(10, 20, 30)) Pill("$m%", minArr == m, { engine.prefs.put(PreferenceKeys.EV_MIN_ARRIVE, m); engine.refreshEvPlan() })
-        val eco = engine.prefs.b(PreferenceKeys.ROUTE_ECO, false)
+        val eco = engine.ecoOn
         Pill(if (eco) L.t("Eco route ✓") else L.t("Eco route"), eco, { engine.prefs.put(PreferenceKeys.ROUTE_ECO, !eco); engine.rerouteForSettings() })
     }
     if (driving) FuelSuggestionRow(engine)
@@ -443,21 +490,28 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         RoundBtn(Icons.Rounded.MoreHoriz, { openPart = if (openPart == "more") "" else "more" }, size = 46.dp, active = openPart == "more")
     }
     val shown = remember(rs, engine.choiceTick) { routesToShow(rs) }
-    fun routeLabel(i: Int): String = routeChoiceLabel(rs, i)
+    fun routeLabel(i: Int): String = routeChoiceLabel(rs, i, engine::evUsePct)
     // one route's figures: the time, distance and arrival, the stops, the way or the traffic, tolls, fuel and lorry limits.
     // [compact]: a row in the upright panel, with the time and distance on one line
     val routeBody: @Composable (Int, Boolean) -> Unit = { i, compact ->
         val r = rs[i]
         val sel = i == engine.active
-        Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong())))
-        if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(routeLabel(i).uppercase(), Modifier.weight(1f, fill = false), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (isEcoChoice(rs, r)) EcoLeaf(16.dp, null)
+        }
+        val dist = Geo.fmtDist(r.len, engine.imperial); val at = fmt.format(java.util.Date(baseMs + (r.shownTime * 1000).toLong()))
+        val distLine = L.t("{0} · arrive {1}", dist, at)
+        // electric: the battery it takes beside the distance, and the arrival time beside the way (narrow cards) or after it (rows)
+        val use = engine.evUseText(r)
+        if (compact && use != null) EvTimeRow(Geo.fmtDur(r.shownTime), 20.sp, "$dist · $use · $at", 13.sp)
+        else if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
         } else {
             Text(Geo.fmtDur(r.shownTime), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (use != null) "$dist · $use" else distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Show each intermediate stop's own distance and arrival time for this route option (#405).
         val stopEtas = remember(r, engine.via, baseMs) { engine.previewStopEtas(r, baseMs) }
@@ -469,20 +523,21 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val delayMin = Math.round(r.shownDelay / 60.0).toInt()
         val mine = mineLine(rs, r)
         Text(
-            mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays"),
-            color = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            (if (use != null && !compact) "$at · " else "") + (mine ?: if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) "via $via" else L.t("No delays")),
+            color = if (mine != null) delayTint(0, c.surface) else if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 13.sp, maxLines = if (use != null && !compact) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
         // toll roads: which routes have them, and how much longer the toll-free one takes (Luís Pedro Antunes)
         if (r.noToll) {
             val extra = Math.round((r.shownTime - rs[fastest].shownTime) / 60.0).toInt()
             Text(if (extra >= 1) L.t("No tolls · +{0} min", extra) else L.t("No tolls"), color = delayTint(0, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else tollLine(engine.prefs, rs, r)?.let { Text(it, color = delayTint(1, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        BatteryLine(engine, r, 13.sp)
         // roughly what this route costs in fuel (or charging), from Settings › Fuel (pc4096)
         if (mpg != null && ppl != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(13.dp))
             // (≈ in place of "Fuel about": the pump or plug icon already says what it is, GitHub #272)
             Text("≈ " + formatMoney(engine.prefs,
-                if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
+                if (ev) (engine.evUse[r] ?: (r.len / 1609.344 / mpg)) * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0),
                 color = c.text.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
         }
         LorryBadge(r)
@@ -502,27 +557,39 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         fun arrive(i: Int) = fmt.format(java.util.Date(baseMs + (rs[i].shownTime * 1000).toLong()))
         // (a long distance or "7:43 pm": on two lines, for all of them alike)
         val long = shown.size > 2 && shown.any { dist(it).length + arrive(it).length > 11 }
+        // electric: the battery it takes goes beside the distance and the arrival time beside the way, or, where that's too wide, the battery
+        // on a line of its own, for all of them alike
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val room = with(androidx.compose.ui.platform.LocalDensity.current) { ((conf.screenWidthDp - 64 - 7 * (shown.size - 1)) / shown.size - 20).dp.toPx() }
+        val wide = shown.any { i -> engine.evUseText(rs[i])?.let { measurer.measure(dist(i) + " · " + it, androidx.compose.ui.text.TextStyle(fontSize = 12.sp)).size.width > room } == true }
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             for (i in shown) {
                 val r = rs[i]; val sel = i == engine.active
                 Column(Modifier.weight(1f).fillMaxHeight().inset(16.dp, if (sel) c.accent else null).then(if (sel) Modifier.border(2.dp, c.accent, RoundedCornerShape(16.dp)) else Modifier)
                     .clickable { engine.selectRoute(i) }.padding(horizontal = 10.dp, vertical = 8.dp)) {
                     @Composable fun small(t: String, col: Color, lines: Int = 1) = Text(t, color = col, fontSize = 12.sp, lineHeight = 15.sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
-                    Text(routeLabel(i).substringBefore(" · ").uppercase(), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(routeLabel(i).substringBefore(" · ").uppercase(), Modifier.weight(1f, fill = false), color = if (sel) c.accent else c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        // (a leaf, as "Fastest · Eco" doesn't fit)
+                        if (isEcoChoice(rs, r)) EcoLeaf(14.dp)
+                    }
                     val time = Geo.fmtDur(r.shownTime)
                     Text(time, color = c.text, fontSize = if (shown.size > 2 && time.length > 7) 16.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    if (long) { small(dist(i), c.sub); small(arrive(i), c.sub) } else small(dist(i) + " · " + arrive(i), c.sub)
+                    val use = engine.evUseText(r); val at = if (use != null) arrive(i) + " · " else ""
+                    if (use != null) { if (wide) { small(dist(i), c.sub); small(use, c.sub) } else small(dist(i) + " · " + use, c.sub) }
+                    else if (long) { small(dist(i), c.sub); small(arrive(i), c.sub) } else small(dist(i) + " · " + arrive(i), c.sub)
                     val delayMin = Math.round(r.shownDelay / 60.0).toInt(); val mine = mineLine(rs, r); val via = viaOf(r)
-                    if (mine != null) small(mine, delayTint(0, c.surface), 2)
-                    else if (delayMin >= 1) small(L.t("+{0} min traffic", delayMin), delayTint(delayMin, c.surface), 2)
-                    else small(if (via.isNotEmpty()) "via $via" else L.t("No delays"), c.sub)
+                    if (mine != null) small(at + mine, delayTint(0, c.surface), 2)
+                    else if (delayMin >= 1) small(at + L.t("+{0} min traffic", delayMin), delayTint(delayMin, c.surface), 2)
+                    else small(at + if (via.isNotEmpty()) "via $via" else L.t("No delays"), c.sub)
                     if (r.noToll) {
                         val extra = Math.round((r.shownTime - rs[fastest].shownTime) / 60.0).toInt()
                         if (extra >= 1) small(L.t("+{0} min", extra), delayTint(0, c.surface))
                     } else tollLine(engine.prefs, rs, r)?.let { small(it, delayTint(1, c.surface), 2) }
+                    BatteryLine(engine, r, 12.sp)
                     if (mpg != null && ppl != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.padding(end = 3.dp).size(12.dp))
-                        small("≈ " + formatMoney(engine.prefs, if (ev) r.len / 1609.344 / mpg * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0), c.sub)
+                        small("≈ " + formatMoney(engine.prefs, if (ev) (engine.evUse[r] ?: (r.len / 1609.344 / mpg)) * ppl / 100.0 else r.len / 1609.344 / mpg * 4.54609 * ppl / 100.0), c.sub)
                     }
                 }
             }

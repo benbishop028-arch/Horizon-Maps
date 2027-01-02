@@ -214,10 +214,10 @@ object EvModel {
         return if (x.all { it.isFinite() }) x else null
     }
 
-    /** What TomTom's eco route for an electric car is told (the same figures as our own estimate uses). */
+    /** What TomTom's eco route for an electric car is told (the same figures as our own estimate uses; it refuses less at 130 km/h than at 90). */
     fun tomTom(p: Params, tempC: Double?, nowKwh: Double, battKwh: Double): String = String.format(Locale.US,
         "&vehicleEngineType=electric&constantSpeedConsumptionInkWhPerHundredkm=50,%.1f:90,%.1f:130,%.1f&auxiliaryPowerInkW=%.2f" +
             "&vehicleWeight=%d&uphillEfficiency=%.2f&downhillEfficiency=%.2f" +
             "&currentChargeInkWh=%.1f&maxChargeInkWh=%.1f",
-        p.c50 * 100.0, p.c90 * 100.0, p.c130 * 100.0, heatKw(tempC, p), MASS_KG.toInt(), UP_EFF, DOWN_EFF, nowKwh, battKwh)
+        p.c50 * 100.0, p.c90 * 100.0, maxOf(p.c130, p.c90) * 100.0, heatKw(tempC, p), MASS_KG.toInt(), UP_EFF, DOWN_EFF, nowKwh, battKwh)
 }

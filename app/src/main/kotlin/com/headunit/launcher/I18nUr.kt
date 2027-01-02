@@ -757,7 +757,6 @@ object I18nUr {
         "A zone you start or finish in can't be avoided" to "جس زون میں آپ شروع یا ختم کریں اس سے بچا نہیں جا سکتا",
         "Choosing a route" to "راستے کا انتخاب",
         "Eco routes" to "کفایتی راستے",
-        "Fuel-efficient instead of fastest" to "تیز ترین کے بجائے ایندھن بچانے والے",
         "Offer faster routes" to "تیز راستے تجویز کریں",
         "Keep other routes on the map" to "دوسرے راستے نقشے پر رکھیں",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "+/− منٹ والی سرمئی لکیریں جنہیں آپ کسی بھی وقت ٹیپ کر سکتے ہیں۔ بند ہو تو اس کے بجائے \"تیز راستہ مل گیا\" کارڈ دکھتا ہے",

@@ -758,7 +758,6 @@ object I18nSr {
         "A zone you start or finish in can't be avoided" to "Zona u kojoj počinjete ili završavate ne može se izbeći",
         "Choosing a route" to "Izbor rute",
         "Eco routes" to "Eko rute",
-        "Fuel-efficient instead of fastest" to "Štedljive umesto najbržih",
         "Offer faster routes" to "Nudi brže rute",
         "Keep other routes on the map" to "Zadrži druge rute na mapi",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "Sive linije sa +/− minuta koje možete dodirnuti bilo kada. Isključeno umesto toga prikazuje karticu „Pronađena je brža ruta\"",

@@ -821,7 +821,6 @@ object I18nRestCa {
         "A zone you start or finish in can't be avoided" to "Una zona on comences o acabes no es pot evitar",
         "Choosing a route" to "Tria de la ruta",
         "Eco routes" to "Rutes eco",
-        "Fuel-efficient instead of fastest" to "Les de menys consum en lloc de les més ràpides",
         "Prefer simpler routes" to "Prefereix rutes més senzilles",
         "When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest" to "Quan una ruta només triga un minut més però té molts menys girs, es tria primer (marcada Més senzilla). Desactivat tria sempre la més ràpida",
         "Offer faster routes" to "Ofereix rutes més ràpides",

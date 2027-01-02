@@ -1,0 +1,6 @@
+<!-- The eco route's leaf beside its name: one plain leaf with its stem, the same on every phone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#5DB84A" android:pathData="M20.5,3.5C11,3.5 4.5,7.5 4.5,14c0,3.3 2.2,5.5 5.5,5.5C16.5,19.5 20.5,13 20.5,3.5z" />
+    <path android:strokeColor="#2F7D32" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M3,21C7,16.5 11,12.5 15.5,8.5" />
+</vector>

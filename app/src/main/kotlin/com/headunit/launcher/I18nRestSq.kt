@@ -821,7 +821,6 @@ object I18nRestSq {
         "A zone you start or finish in can't be avoided" to "Zona ku nisni ose mbaroni nuk mund të shmanget",
         "Choosing a route" to "Zgjedhja e rrugës",
         "Eco routes" to "Rrugë eko",
-        "Fuel-efficient instead of fastest" to "Me më pak karburant në vend të më të shpejtave",
         "Prefer simpler routes" to "Parapëlqe rrugë më të thjeshta",
         "When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest" to "Kur një rrugë është vetëm rreth një minutë më e ngadaltë por me shumë më pak kthesa, zgjidhet e para (shënohet Më e thjeshta). Fikur zgjedh gjithmonë më të shpejtën",
         "Offer faster routes" to "Ofro rrugë më të shpejta",

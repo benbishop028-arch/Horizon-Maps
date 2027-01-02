@@ -206,7 +206,13 @@ internal fun FasterStrip(engine: NavEngine, modifier: Modifier = Modifier, edge:
     Column(modifier.background(Good.copy(alpha = 0.16f)).padding(start = edge, end = edge, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(24.dp))
-            Text(L.t("Faster route found"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(L.t("Faster route found"), Modifier.weight(1f, fill = false), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (com.headunit.launcher.EcoPolicy.leaf(fr.route)) EcoLeaf(16.dp)
+                }
+                fr.batDiff?.let { Text(com.headunit.launcher.EvText.diff(it), color = c.sub, fontSize = if (readable) legible(14f) else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
             Text("−" + Geo.fmtDur(fr.savedMin * 60.0), color = Good, fontSize = if (readable) legible(17f) else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -757,7 +757,6 @@ object I18nD {
         "A zone you start or finish in can't be avoided" to listOf("Зона, в която започвате или завършвате, не може да се избегне"),
         "Choosing a route" to listOf("Избор на маршрут"),
         "Eco routes" to listOf("Еко маршрути"),
-        "Fuel-efficient instead of fastest" to listOf("Икономия на гориво вместо най-бърз"),
         "Offer faster routes" to listOf("Предлагай по-бързи маршрути"),
         "Keep other routes on the map" to listOf("Дръж другите маршрути на картата"),
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to listOf("Сиви линии с +/− минути, които можете да докоснете по всяко време. Изключено показва карта „Намерен е по-бърз маршрут“"),

@@ -669,7 +669,6 @@ object I18nLt {
         "Fuel station" to "Degalinė",
         "Fuel stations" to "Degalinės",
         "Fuel use (litres per 100 km)" to "Degalų sąnaudos (litrai 100 km)",
-        "Fuel-efficient instead of fastest" to "Taupiausias, o ne greičiausias",
         "FuelCheck API key (Australia)" to "„FuelCheck“ API raktas (Australija)",
         "FuelCheck API secret" to "„FuelCheck“ API paslaptis",
         "Full" to "Visas",

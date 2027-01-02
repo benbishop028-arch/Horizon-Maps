@@ -328,7 +328,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Avoid Clean Air Zones and ULEZ**: a zone you start or finish in can't be avoided.
 
 **Choosing a route**
-- **Eco routes**: fuel-efficient instead of fastest.
+- **Eco routes**: adds the most economical route to the choices, next to the fastest. It comes first, so it's the one that starts by itself; tap another to take that. Off unless you turn it on. For an electric car it only comes first when it takes no more than 2 minutes longer for each percent of battery it saves.
 - **Prefer simpler routes**: a route only a minute or so slower with far fewer turns is picked first (labelled *Simplest*).
 - **Prefer main roads**: main roads rather than residential streets and lanes, even if a few minutes slower. With this and *Prefer simpler routes* both off, the quickest route always comes first.
 - **Offer faster routes**: tells you when a faster route turns up on the way.
@@ -383,7 +383,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Fuel prices outside the UK**: free and with no key in France, Austria, Italy, Spain, Portugal and Slovenia. Germany needs a free **Tankerkönig key**; New South Wales and Tasmania a **FuelCheck API key** and **FuelCheck API secret**.
 
 **Your electric car**
-- **Battery estimate on the trip card**: roughly how much battery you'll arrive with, allowing for speed, cold and hills. It shows once the car shares its battery level over Android Auto, or you've set **Battery now** on the route screen. It's an estimate, not a reading from the car.
+- **Battery estimate on the trip card**: roughly how much battery you'll arrive with, allowing for speed, cold and hills. The route choice shows it for every route, with how much each one takes. It shows once the car shares its battery level over Android Auto, or you've set **Battery now** on the route screen. It's an estimate, not a reading from the car.
 - **Learn from your driving**: on Android Auto, learns how your car really uses its battery, when the car shares its battery level. *What your car has learned* shows the figures, with **Forget what it learned**.
 - **Show petrol stations too**: off, *Charging* takes the place of the Fuel button.
 - **Charger speed**: hide chargers slower than 22, 50 or 150 kW (chargers of unknown speed still show).

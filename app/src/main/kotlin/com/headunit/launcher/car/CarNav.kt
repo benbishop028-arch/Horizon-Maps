@@ -1532,7 +1532,9 @@ class AltRoutesScreen(carContext: CarContext, private val holder: CarHolder) : S
             // (the first named road after it leaves your route)
             val split = a.route.cum.getOrNull(a.divIdx) ?: 0.0
             val via = a.route.steps.firstOrNull { it.off > split && it.street.isNotBlank() }?.street
-            list.addItem(Row.Builder().setTitle(diff).apply { if (via != null) addText(L.t("Via {0}", via)) }
+            list.addItem(Row.Builder().setTitle(diff).apply {
+                if (com.headunit.launcher.EcoPolicy.leaf(a.route)) setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, com.headunit.launcher.R.drawable.ic_eco_leaf)).build())
+                a.batDiff?.let { addText(com.headunit.launcher.EvText.diff(it)) }; if (via != null) addText(L.t("Via {0}", via)) }
                 .setOnClickListener { e?.switchToAlt(i); screenManager.pop() }.build())
         }
         return CarPanel.beside(this, holder, b.setSingleList(list.build()).build())

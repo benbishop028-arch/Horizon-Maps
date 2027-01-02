@@ -757,7 +757,6 @@ object I18nTr {
         "A zone you start or finish in can't be avoided" to "Başladığınız veya bitirdiğiniz bir bölgeden kaçınılamaz",
         "Choosing a route" to "Rota seçimi",
         "Eco routes" to "Eko rotalar",
-        "Fuel-efficient instead of fastest" to "En hızlı yerine yakıt tasarruflu",
         "Offer faster routes" to "Daha hızlı rotalar öner",
         "Keep other routes on the map" to "Diğer rotaları haritada tut",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "İstediğiniz zaman dokunabileceğiniz +/− dakikalı gri çizgiler. Kapalıyken bunun yerine \"Daha hızlı rota bulundu\" kartı gösterilir",

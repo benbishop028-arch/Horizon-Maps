@@ -757,7 +757,6 @@ object I18nE {
         "A zone you start or finish in can't be avoided" to listOf("Območju, v katerem začnete ali končate, se ni mogoče izogniti"),
         "Choosing a route" to listOf("Izbira poti"),
         "Eco routes" to listOf("Varčne poti"),
-        "Fuel-efficient instead of fastest" to listOf("Varčna s gorivom namesto najhitrejše"),
         "Offer faster routes" to listOf("Ponudi hitrejše poti"),
         "Keep other routes on the map" to listOf("Ohrani druge poti na zemljevidu"),
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to listOf("Sive črte z +/− minutami, ki jih lahko kadar koli tapnete. Izklopljeno namesto tega pokaže kartico »Najdena hitrejša pot«"),

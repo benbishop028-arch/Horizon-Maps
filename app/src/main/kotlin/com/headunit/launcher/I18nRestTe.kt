@@ -821,7 +821,6 @@ object I18nRestTe {
         "A zone you start or finish in can't be avoided" to "మీరు మొదలుపెట్టే లేదా ముగించే జోన్‌ను తప్పించలేము",
         "Choosing a route" to "మార్గం ఎంపిక",
         "Eco routes" to "ఎకో మార్గాలు",
-        "Fuel-efficient instead of fastest" to "అతి వేగమైన దానికి బదులు ఇంధనం ఆదా చేసేవి",
         "Prefer simpler routes" to "సులభమైన మార్గాలకు ప్రాధాన్యం",
         "When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest" to "ఒక మార్గం సుమారు నిమిషమే ఎక్కువై, మలుపులు చాలా తక్కువగా ఉంటే దాన్ని ముందు ఎంచుకుంటుంది (అతి సులభం అని గుర్తు). ఆఫ్ చేస్తే ఎప్పుడూ అతి వేగమైనది",
         "Offer faster routes" to "వేగమైన మార్గాలు సూచించు",

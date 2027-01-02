@@ -1,0 +1,62 @@
+package com.headunit.launcher
+
+/** The eco route and the battery each route takes, on the route choice and while driving, in every language. */
+internal object I18nEvRoutes {
+    private val en = listOf("Eco", "Adds the most economical route to the choices", "needs charging", "{0}% less battery", "{0}% more battery", "Same battery use")
+
+    private val t: Map<String, List<String>> get() = mapOf(
+        "nl" to listOf("Eco", "Voegt de zuinigste route toe aan de keuzes", "moet laden", "{0}% minder accu", "{0}% meer accu", "Zelfde accuverbruik"),
+        "de" to listOf("Eco", "Zeigt zusätzlich die sparsamste Route zur Auswahl", "Laden nötig", "{0} % weniger Akku", "{0} % mehr Akku", "Gleicher Akkuverbrauch"),
+        "fr" to listOf("Éco", "Ajoute l'itinéraire le plus économique aux choix", "recharge nécessaire", "{0} % de batterie en moins", "{0} % de batterie en plus", "Même consommation de batterie"),
+        "es" to listOf("Eco", "Añade la ruta más económica a las opciones", "hay que cargar", "{0} % menos de batería", "{0} % más de batería", "Mismo consumo de batería"),
+        "it" to listOf("Eco", "Aggiunge il percorso più economico alle scelte", "serve una ricarica", "{0}% di batteria in meno", "{0}% di batteria in più", "Stesso consumo di batteria"),
+        "pt" to listOf("Eco", "Acrescenta o percurso mais económico às opções", "é preciso carregar", "menos {0}% de bateria", "mais {0}% de bateria", "Mesmo consumo de bateria"),
+        "ptbr" to listOf("Eco", "Adiciona a rota mais econômica às opções", "precisa recarregar", "{0}% menos bateria", "{0}% mais bateria", "Mesmo consumo de bateria"),
+        "pl" to listOf("Eko", "Dodaje do wyboru najbardziej ekonomiczną trasę", "wymaga ładowania", "{0}% mniej baterii", "{0}% więcej baterii", "Takie samo zużycie baterii"),
+        "th" to listOf("ประหยัด", "เพิ่มเส้นทางที่ประหยัดที่สุดในตัวเลือก", "ต้องชาร์จ", "ใช้แบตเตอรี่น้อยลง {0}%", "ใช้แบตเตอรี่มากขึ้น {0}%", "ใช้แบตเตอรี่เท่ากัน"),
+        "ja" to listOf("エコ", "最も経済的なルートを選択肢に追加します", "充電が必要", "バッテリー消費 {0}% 減", "バッテリー消費 {0}% 増", "バッテリー消費は同じ"),
+        "id" to listOf("Eko", "Menambahkan rute paling hemat ke pilihan", "perlu mengisi daya", "baterai {0}% lebih hemat", "baterai {0}% lebih boros", "Pemakaian baterai sama"),
+        "bg" to listOf("Еко", "Добавя най-икономичния маршрут към избора", "нужно е зареждане", "{0}% по-малко батерия", "{0}% повече батерия", "Същият разход на батерия"),
+        "sl" to listOf("Eko", "Med izbire doda najvarčnejšo pot", "potrebno polnjenje", "{0} % manj baterije", "{0} % več baterije", "Enaka poraba baterije"),
+        "ro" to listOf("Eco", "Adaugă la opțiuni traseul cel mai economic", "necesită încărcare", "cu {0}% mai puțină baterie", "cu {0}% mai multă baterie", "Același consum de baterie"),
+        "eu" to listOf("Eko", "Ibilbiderik ekonomikoena gehitzen du aukeretan", "kargatu behar da", "%{0} bateria gutxiago", "%{0} bateria gehiago", "Bateria-kontsumo bera"),
+        "zh" to listOf("節能", "在選項中加入最省電省油的路線", "需要充電", "電量少用 {0}%", "電量多用 {0}%", "耗電相同"),
+        "zhhk" to listOf("慳電", "喺選項加入最慳電慳油嘅路線", "需要充電", "電量少用 {0}%", "電量多用 {0}%", "耗電一樣"),
+        "zhs" to listOf("节能", "在选项中加入最节能的路线", "需要充电", "电量少用 {0}%", "电量多用 {0}%", "耗电相同"),
+        "el" to listOf("Οικονομική", "Προσθέτει την πιο οικονομική διαδρομή στις επιλογές", "χρειάζεται φόρτιση", "{0}% λιγότερη μπαταρία", "{0}% περισσότερη μπαταρία", "Ίδια κατανάλωση μπαταρίας"),
+        "cs" to listOf("Eko", "Přidá k výběru nejúspornější trasu", "nutné nabíjení", "o {0} % méně baterie", "o {0} % více baterie", "Stejná spotřeba baterie"),
+        "fi" to listOf("Eko", "Lisää vaihtoehtoihin taloudellisimman reitin", "vaatii latauksen", "{0} % vähemmän akkua", "{0} % enemmän akkua", "Sama akun kulutus"),
+        "sk" to listOf("Eko", "Pridá k výberu najúspornejšiu trasu", "treba nabíjať", "o {0} % menej batérie", "o {0} % viac batérie", "Rovnaká spotreba batérie"),
+        "da" to listOf("Øko", "Føjer den mest økonomiske rute til valgmulighederne", "kræver opladning", "{0} % mindre batteri", "{0} % mere batteri", "Samme batteriforbrug"),
+        "hr" to listOf("Eko", "Dodaje najštedljiviju rutu među izbore", "potrebno punjenje", "{0} % manje baterije", "{0} % više baterije", "Ista potrošnja baterije"),
+        "bs" to listOf("Eko", "Dodaje najštedljiviju rutu među izbore", "potrebno punjenje", "{0}% manje baterije", "{0}% više baterije", "Ista potrošnja baterije"),
+        "sr" to listOf("Еко", "Додаје најштедљивију руту међу изборе", "потребно пуњење", "{0}% мање батерије", "{0}% више батерије", "Иста потрошња батерије"),
+        "ms" to listOf("Eko", "Menambah laluan paling jimat pada pilihan", "perlu dicas", "bateri kurang {0}%", "bateri lebih {0}%", "Penggunaan bateri sama"),
+        "hu" to listOf("Öko", "A legtakarékosabb útvonalat is felveszi a választékba", "töltés szükséges", "{0}%-kal kevesebb akku", "{0}%-kal több akku", "Azonos akkuhasználat"),
+        "tr" to listOf("Eko", "Seçeneklere en ekonomik rotayı ekler", "şarj gerekli", "%{0} daha az pil", "%{0} daha fazla pil", "Aynı pil kullanımı"),
+        "ar" to listOf("اقتصادي", "يضيف المسار الأكثر توفيرًا إلى الخيارات", "يحتاج إلى شحن", "بطارية أقل بنسبة {0}%", "بطارية أكثر بنسبة {0}%", "نفس استهلاك البطارية"),
+        "he" to listOf("חסכוני", "מוסיף את המסלול החסכוני ביותר לאפשרויות", "נדרשת טעינה", "{0}% פחות סוללה", "{0}% יותר סוללה", "אותה צריכת סוללה"),
+        "ur" to listOf("ایکو", "انتخاب میں سب سے کفایتی راستہ شامل کرتا ہے", "چارجنگ درکار", "{0}% کم بیٹری", "{0}% زیادہ بیٹری", "بیٹری کا یکساں استعمال"),
+        "sv" to listOf("Eko", "Lägger till den mest ekonomiska rutten bland valen", "behöver laddas", "{0} % mindre batteri", "{0} % mer batteri", "Samma batteriförbrukning"),
+        "kn" to listOf("ಇಕೋ", "ಆಯ್ಕೆಗಳಿಗೆ ಅತ್ಯಂತ ಮಿತವ್ಯಯದ ಮಾರ್ಗವನ್ನು ಸೇರಿಸುತ್ತದೆ", "ಚಾರ್ಜಿಂಗ್ ಅಗತ್ಯ", "{0}% ಕಡಿಮೆ ಬ್ಯಾಟರಿ", "{0}% ಹೆಚ್ಚು ಬ್ಯಾಟರಿ", "ಅದೇ ಬ್ಯಾಟರಿ ಬಳಕೆ"),
+        "mr" to listOf("इको", "पर्यायांमध्ये सर्वात किफायतशीर मार्ग जोडते", "चार्जिंग आवश्यक", "{0}% कमी बॅटरी", "{0}% जास्त बॅटरी", "बॅटरीचा समान वापर"),
+        "nb" to listOf("Øko", "Legger til den mest økonomiske ruten blant valgene", "må lades", "{0} % mindre batteri", "{0} % mer batteri", "Samme batteriforbruk"),
+        "ru" to listOf("Эко", "Добавляет к вариантам самый экономичный маршрут", "нужна зарядка", "на {0}% меньше заряда", "на {0}% больше заряда", "Такой же расход заряда"),
+        "uk" to listOf("Еко", "Додає до варіантів найекономніший маршрут", "потрібне заряджання", "на {0}% менше заряду", "на {0}% більше заряду", "Така сама витрата заряду"),
+        "vi" to listOf("Tiết kiệm", "Thêm tuyến đường tiết kiệm nhất vào các lựa chọn", "cần sạc", "tốn ít hơn {0}% pin", "tốn thêm {0}% pin", "Mức dùng pin như nhau"),
+        "ml" to listOf("ഇക്കോ", "തിരഞ്ഞെടുപ്പുകളിൽ ഏറ്റവും ലാഭകരമായ റൂട്ട് ചേർക്കുന്നു", "ചാർജിംഗ് വേണം", "{0}% കുറവ് ബാറ്ററി", "{0}% കൂടുതൽ ബാറ്ററി", "ഒരേ ബാറ്ററി ഉപയോഗം"),
+        "ta" to listOf("சிக்கனம்", "தேர்வுகளில் மிகச் சிக்கனமான வழியைச் சேர்க்கும்", "சார்ஜ் தேவை", "{0}% குறைவான பேட்டரி", "{0}% அதிக பேட்டரி", "அதே பேட்டரி பயன்பாடு"),
+        "te" to listOf("ఎకో", "ఎంపికలకు అత్యంత పొదుపైన మార్గాన్ని జోడిస్తుంది", "ఛార్జింగ్ అవసరం", "{0}% తక్కువ బ్యాటరీ", "{0}% ఎక్కువ బ్యాటరీ", "అదే బ్యాటరీ వినియోగం"),
+        "ko" to listOf("에코", "선택지에 가장 경제적인 경로를 추가합니다", "충전 필요", "배터리 {0}% 덜 사용", "배터리 {0}% 더 사용", "배터리 사용량 같음"),
+        "ca" to listOf("Eco", "Afegeix la ruta més econòmica a les opcions", "cal carregar", "{0}% menys de bateria", "{0}% més de bateria", "Mateix consum de bateria"),
+        "mk" to listOf("Еко", "Ја додава најштедливата рута во изборот", "потребно полнење", "{0}% помалку батерија", "{0}% повеќе батерија", "Иста потрошувачка на батерија"),
+        "sq" to listOf("Eko", "Shton rrugën më ekonomike te zgjedhjet", "duhet karikim", "{0}% më pak bateri", "{0}% më shumë bateri", "I njëjti konsum baterie"),
+        "esar" to listOf("Eco", "Añade la ruta más económica a las opciones", "hay que cargar", "{0} % menos de batería", "{0} % más de batería", "Mismo consumo de batería"),
+        "esmx" to listOf("Eco", "Añade la ruta más económica a las opciones", "hay que cargar", "{0} % menos de batería", "{0} % más de batería", "Mismo consumo de batería"),
+        "gl" to listOf("Eco", "Engade a ruta máis económica ás opcións", "hai que cargar", "{0} % menos de batería", "{0} % máis de batería", "Mesmo consumo de batería"),
+        "lt" to listOf("Eko", "Prie pasirinkimų prideda taupiausią maršrutą", "reikia įkrauti", "{0} % mažiau baterijos", "{0} % daugiau baterijos", "Tokios pat baterijos sąnaudos"),
+        "fil" to listOf("Eco", "Idinaragdag sa mga pagpipilian ang pinakamatipid na ruta", "kailangang mag-charge", "{0}% mas kaunting baterya", "{0}% mas maraming baterya", "Parehong konsumo ng baterya"),
+    )
+
+    fun rows(code: String): List<Pair<String, String>> = t[code]?.let { en.zip(it) } ?: emptyList()
+}

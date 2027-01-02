@@ -757,7 +757,6 @@ object I18nMr {
         "A zone you start or finish in can't be avoided" to "तुम्ही जिथून सुरू करता किंवा जिथे संपवता ते क्षेत्र टाळता येत नाही",
         "Choosing a route" to "मार्ग निवडणे",
         "Eco routes" to "इको मार्ग",
-        "Fuel-efficient instead of fastest" to "सर्वात वेगवानऐवजी इंधन बचत",
         "Offer faster routes" to "वेगवान मार्ग सुचवा",
         "Keep other routes on the map" to "इतर मार्ग नकाशावर ठेवा",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "+/− मिनिटांसह करड्या रेषा, कधीही टॅप करता येतात. बंद केल्यास त्याऐवजी \"वेगवान मार्ग सापडला\" कार्ड दाखवते",

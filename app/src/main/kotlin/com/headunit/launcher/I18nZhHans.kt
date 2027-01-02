@@ -757,7 +757,6 @@ object I18nZhHans {
         "A zone you start or finish in can't be avoided" to "起点或终点所在的区域无法避开",
         "Choosing a route" to "选择路线",
         "Eco routes" to "节能路线",
-        "Fuel-efficient instead of fastest" to "省油优先而非最快",
         "Offer faster routes" to "推荐更快的路线",
         "Keep other routes on the map" to "在地图上保留其他路线",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "带有+/−分钟的灰色线路，随时可点按。关闭则改为显示“找到更快的路线”卡片",

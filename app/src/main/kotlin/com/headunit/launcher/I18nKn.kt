@@ -757,7 +757,6 @@ object I18nKn {
         "A zone you start or finish in can't be avoided" to "ನೀವು ಪ್ರಾರಂಭಿಸುವ ಅಥವಾ ಮುಗಿಸುವ ವಲಯವನ್ನು ತಪ್ಪಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ",
         "Choosing a route" to "ಮಾರ್ಗ ಆರಿಸುವುದು",
         "Eco routes" to "ಇಕೋ ಮಾರ್ಗಗಳು",
-        "Fuel-efficient instead of fastest" to "ಅತಿ ವೇಗದ ಬದಲು ಇಂಧನ ಉಳಿತಾಯ",
         "Offer faster routes" to "ವೇಗದ ಮಾರ್ಗಗಳನ್ನು ಸೂಚಿಸಿ",
         "Keep other routes on the map" to "ಇತರ ಮಾರ್ಗಗಳನ್ನು ನಕ್ಷೆಯಲ್ಲಿ ಇರಿಸಿ",
         "Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead" to "ಯಾವಾಗ ಬೇಕಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಬಹುದಾದ +/− ನಿಮಿಷಗಳೊಂದಿಗೆ ಬೂದು ಗೆರೆಗಳು. ಆಫ್ ಆದರೆ ಬದಲಿಗೆ \"ವೇಗದ ಮಾರ್ಗ ಸಿಕ್ಕಿದೆ\" ಕಾರ್ಡ್ ತೋರಿಸುತ್ತದೆ",
