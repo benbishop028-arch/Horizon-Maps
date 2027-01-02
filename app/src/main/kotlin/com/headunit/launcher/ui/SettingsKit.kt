@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -395,14 +396,25 @@ internal fun SField(value: String, onChange: (String) -> Unit, placeholder: Stri
     )
 }
 
+/** A typed number with a point for its decimals and plain digits, however it's written where you live: "5,4" is 5.4 (it was read as 54, #939). */
+internal fun numberTyped(t: String): String {
+    val d = buildString { for (ch in t) when { ch.isDigit() -> append(Character.digit(ch, 10)); ch == '.' || ch == ',' || ch == '٫' -> append('.') } }
+    val i = d.indexOf('.')
+    return if (i < 0) d else d.substring(0, i + 1) + d.substring(i + 1).replace(".", "")
+}
+
 /** A setting that is a text box under its title. */
 @Composable
 internal fun SFieldItem(title: String, value: String, sub: String? = null, placeholder: String = "", password: Boolean = false, number: Boolean = false, onChange: (String) -> Unit) {
     if (elsewhere(title)) return
-    var v by remember(title, value) { mutableStateOf(value) }
-    SRow(Modifier.padding(bottom = 12.dp)) {
+    var v by remember(title) { mutableStateOf(value) }
+    // (a number is kept as you type it until you leave the box: written back each time in its saved form, "5.0" came out as "5." or blank
+    // and the cursor jumped, #939)
+    var typing by remember(title) { mutableStateOf(false) }
+    LaunchedEffect(value, typing) { if (!typing || !number) v = value }
+    SRow(Modifier.padding(bottom = 12.dp).onFocusChanged { typing = it.hasFocus }) {
         SItem(title, sub)
-        SField(v, { v = it; onChange(it) }, placeholder, password, number, width = 460.dp, fill = true)
+        SField(v, { v = it; onChange(if (number) numberTyped(it) else it) }, placeholder, password, number, width = 460.dp, fill = true)
     }
 }
 

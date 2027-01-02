@@ -32,6 +32,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Long road names on Android Auto: a name too long to fit beside the cards now goes on two lines instead of disappearing (thanks to mronion212, #899)
 - Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
 - Arriving on Android Auto: the summary with your distance and time no longer flickers (thanks to em-pi-three, #937)
+- Fuel & charging: numbers such as 5,4 or 5.0 can be typed normally, with a comma or a point (thanks to mronion212, #939)
 
 ## 1.0.1561 — 31 Dec 2026
 
