@@ -6,6 +6,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ### New
 - Start by itself after a voice request: a place you ask for by voice can start after the countdown too, instead of waiting for a tap. Off unless you switch it on (Settings › Routes & vehicle › Starting a route) (thanks to JoCarBin, #923)
+- GPX tracks: tap one of a track's named points to go straight there, or to join the track there and follow the rest (thanks to JoCarBin, #924)
 
 ### Improved
 - Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)

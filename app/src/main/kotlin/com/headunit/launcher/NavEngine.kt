@@ -4200,21 +4200,29 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun closeTrack() {
         shownTrack = null
         map.setTrack(drivingTrack?.pts ?: emptyList(), faint = drivingTrack != null); trackPins(drivingTrack)
+    /** To a stop of the track on the map, by the usual roads (#924). */
+    fun goToTrackStop(s: GpxStop) { closeTrack(); startRoute(Place(s.name, "", s.pos)) }
         if (route == null) recenter()
     }
 
     /**
      * Drives a GPX track: a route to its end that goes through points along it, with the usual spoken turns. Started on the
-     * track (within 300 m of it) it carries on from there; away from it, it goes to the track's start first.
+     * track (within 300 m of it) it carries on from there; away from it, it goes to the track's start first. With [join], a point on
+     * the track (one of its stops), it goes there and follows the rest (JoCarBin #924).
      */
-    fun driveTrack(id: String) {
+    fun driveTrack(id: String, join: LL? = null) {
         scope.launch {
             val t = withContext(Dispatchers.IO) { GpxStore.read(ctx, id) } ?: shownTrack?.takeIf { it.id == id }
             if (t == null || t.pts.size < 2) { toast(L.t("Couldn't read that track"), 3500); return@launch }
             val here = fix?.pos ?: map.center()
             var pts = GpxStore.viaPoints(t.pts)
             var line = t.pts
-            if (here != null) {
+            if (join != null) {
+                val at = t.pts.indices.minByOrNull { Geo.dist(t.pts[it], join) } ?: 0
+                line = t.pts.drop(at)
+                val rest = pts.filter { v -> t.pts.indexOf(v) > at + 3 }
+                pts = if (line.size < 3) emptyList() else if (here != null && Geo.dist(line.first(), here) < 300.0) rest else listOf(line.first()) + rest
+            } else if (here != null) {
                 var bi = 0; var bd = Double.MAX_VALUE
                 for ((i, q) in t.pts.withIndex()) { val d = Geo.dist(q, here); if (d < bd) { bd = d; bi = i } }
                 if (bd < 300.0) line = t.pts.drop(bi)

@@ -211,14 +211,23 @@ internal fun TrackCard(engine: NavEngine, t: GpxTrack) {
             Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.size(22.dp))
         }
     }
-    // the stops saved in the file, with how far along the track each is (#710)
-    if (t.stops.isNotEmpty()) androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = 112.dp)) {
+    // the stops saved in the file, with how far along the track each is (#710); a tap on one goes there, or joins the track there (#924)
+    var picked by remember(t.id) { mutableStateOf(-1) }
+    if (t.stops.isNotEmpty()) androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = if (picked >= 0) 168.dp else 126.dp)) {
         items(t.stops.size) { i ->
             val s = t.stops[i]
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFFF8A00)), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                Text(s.name, color = c.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(Geo.fmtDist(s.off, engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
+            val on = picked == i
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) c.tile else Color.Transparent)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).pressClick { picked = if (on) -1 else i }.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFFF8A00)), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    Text(s.name, color = c.text, fontSize = 15.sp, maxLines = if (on) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(Geo.fmtDist(s.off, engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
+                }
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                if (on) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SButton(L.t("Go here"), primary = true) { engine.goToTrackStop(s) }
+                    SButton(L.t("Follow from here")) { engine.driveTrack(t.id, s.pos) }
+                }
             }
         }
     }
