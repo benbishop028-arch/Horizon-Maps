@@ -86,6 +86,8 @@ object MapExtras {
     @Volatile var evAll = true
     /** Settings › Places on the map › Shops and places. Off: only [STAY], with petrol, chargers and car parks by their own switches. */
     @Volatile var shopsAll = true
+    /** Settings › Fuel & charging › Your brands › Only these: the words a petrol station's name must have one of to be on the map; empty shows them all (#880). */
+    @Volatile var fuelOnly: List<String> = emptyList()
     /** Settings › 3D › Lit windows at night. */
     @Volatile var litWindows = true
     private val STAY = listOf("railway", "bus", "airport", "ferry_terminal", "harbor", "hospital", "park", "garden", "nature_reserve", "parking", "fuel")
@@ -150,6 +152,9 @@ object MapExtras {
         val when0 = a("case", park, a(">=", z, if (allParks) 15 else 16),
             fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), a(">=", z, fromZoom()))
         val rule = a("all", named, when0)
+        // (whole words: "bp" isn't in "bpost")
+        if (fuelOnly.isNotEmpty()) { val wide = a("concat", " ", nm, " ")
+            rule.put(JSONArray().put("any").put(a("!", fuel)).also { o -> for (w in fuelOnly) o.put(a("in", " $w ", wide)) }) }
         if (few) rule.put(a("any", a("in", cls, a("literal", JSONArray(QUIET_KEEP))), fuel, ev, a("==", a("get", "subclass"), "supermarket")))
         // ("hospital" covers clinics and the like too in the map's data: only real hospitals stay)
         if (!shops) rule.put(a("all", a("in", cls, a("literal", JSONArray(STAY))), a("any", a("!=", cls, "hospital"), a("==", a("get", "subclass"), "hospital"))))

@@ -113,6 +113,8 @@ object MapLibreEngine {
         MapExtras.shopsAll = shops; MapExtras.litWindows = litWindows
         poiVersion.intValue++
     }
+    /** Settings › Fuel & charging › Your brands › Only these: the other petrol stations come off the map (see MapExtras.fuelOnly). */
+    fun setFuelOnly(words: List<String>) { if (words != MapExtras.fuelOnly) { MapExtras.fuelOnly = words; poiVersion.intValue++ } }
     /** On a route: fewer places on the map (see MapExtras.quiet). */
     fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
     /** Settings › Places on the map › Place icon size. */

@@ -6369,6 +6369,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun fuelNames(): List<String> = if (isEv) emptyList() else FuelBrands.names(prefs.s(PreferenceKeys.FUEL_BRANDS, ""))
     private fun fuelOnly() = prefs.s(PreferenceKeys.FUEL_BRANDS_MODE, "first") == "only"
     private fun fuelWanted(): List<String> = FuelBrands.wanted(fuelNames(), detectedCountry)
+    /** What a petrol station on the map must have in its name, with Only these chosen; empty: all are drawn (#880). Accents both ways: the map keeps them. */
+    fun fuelOnMap(brands: String, only: Boolean): List<String> = if (!only || isEv) emptyList() else FuelBrands.names(brands).let { n -> (FuelBrands.wanted(n, detectedCountry) + n.map { it.lowercase() }).distinct() }
     /** "Shell, Esso" while the fuel list or the stops along the route show only those; blank otherwise. */
     fun fuelBrandText(): String = fuelNames().joinToString(", ")
     /** Every station found, while the list shows only your brands: what Show all brings back for this one search. */

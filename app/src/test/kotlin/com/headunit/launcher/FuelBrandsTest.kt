@@ -16,5 +16,6 @@ class FuelBrandsTest {
     @Test fun oldAndNewNames() {
         assertTrue(hit("Total", "TotalEnergies Access")); assertTrue(hit("TotalEnergies", "Total")); assertTrue(hit("Circle K", "CircleK Breda"))
         assertTrue(hit("Total", "Circle K", cc = "NL")); assertFalse(hit("Total", "Circle K", cc = "IE"))
+        assertTrue(hit("Circle K", "TotalEnergies", cc = "NL")); assertFalse(hit("Circle K", "TotalEnergies", cc = "IE"))
     }
 }

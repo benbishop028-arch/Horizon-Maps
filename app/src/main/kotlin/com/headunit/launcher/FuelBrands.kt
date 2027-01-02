@@ -13,7 +13,7 @@ internal object FuelBrands {
     /** What one of [names] goes by at the pumps. TotalEnergies was Total, and in the Netherlands most of its stations are Circle K now. */
     private fun also(n: String, country: String): List<String> = when (n) {
         "total", "totalenergies", "total energies" -> listOf("total", "totalenergies", "total energies") + (if (country == "NL") listOf("circle k", "circlek") else emptyList())
-        "circle k", "circlek" -> listOf("circle k", "circlek")
+        "circle k", "circlek" -> listOf("circle k", "circlek") + (if (country == "NL") listOf("total", "totalenergies", "total energies") else emptyList())
         else -> listOf(n)
     }
 

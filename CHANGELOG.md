@@ -22,6 +22,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto map credit: the blue "i" under the trip card is gone. The map makers' names are in small text instead, where nothing covers them (thanks to mronion212, #918)
 - Orange Report button on Android Auto: once Android Auto's own buttons fade, Report is the same orange as on the phone, on wide touch screens. In Android Auto's own row it's still black or white, as Android Auto decides that (thanks to joebGer19 and bug67, #916, #907)
 - Fuel brands from a list: tick the ones you want instead of typing them, or search for and add another (Settings › Fuel & charging › Fuel brands) (thanks to mronion212, #880)
+- Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)
 
 ### Fixed
 - Avoiding clean air zones on long trips: the route kept out of only some of them, so it could still go through one, with the warning saying so. TomTom now keeps out of them itself, and if its route still goes into one, the app asks once more for a way round it (thanks to jhahvhi, #914)

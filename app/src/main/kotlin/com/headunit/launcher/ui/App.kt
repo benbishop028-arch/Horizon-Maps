@@ -292,6 +292,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
     val poiSize = prefs.s(PreferenceKeys.POI_SIZE, "normal")
     androidx.compose.runtime.LaunchedEffect(poiSize) { com.headunit.launcher.MapLibreEngine.setPoiSize(poiSize) }
+    val fuelNames = prefs.s(PreferenceKeys.FUEL_BRANDS, ""); val fuelOnly = prefs.s(PreferenceKeys.FUEL_BRANDS_MODE, "first") == "only"
+    androidx.compose.runtime.LaunchedEffect(fuelNames, fuelOnly, prefs.s(PreferenceKeys.FUEL_TYPE, "E10"), engine.detectedCountry) { com.headunit.launcher.MapLibreEngine.setFuelOnly(engine.fuelOnMap(fuelNames, fuelOnly)) }
     val poiShops = prefs.b(PreferenceKeys.POI_SHOPS, true); val litWindows = prefs.b(PreferenceKeys.LIT_WINDOWS, true)
     androidx.compose.runtime.LaunchedEffect(poiShops, litWindows) { com.headunit.launcher.MapLibreEngine.setExtras(poiShops, litWindows) }
     // (Horizon Plus: Plus starting or ending, loads the right map)
