@@ -1214,6 +1214,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     val layoutMirrored: Boolean get() = if (isCar) carMirrored else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> mirrored }
     /** The same for the Android Auto screen, which has its own choice (Settings › Android Auto › Card positions). */
     val carMirrored: Boolean get() = when (prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left")) { "left" -> false; "right" -> true; else -> driverOnRight(prefs.s(PreferenceKeys.DRIVE, ""), detectedCountry) }
+    /** The car screen with its cards on the right, but the search bar in the free corner on the left (Android Auto's row is in the way). */
+    @Volatile var carBarLeft = false
 
     /** The speed limit sign to draw: the white "SPEED LIMIT" board in the US, "MAXIMUM" in Canada, the red roundel elsewhere. */
     /** UK road numbers as little signs on the turn card (karthikeyansr): in the UK, the Isle of Man and the Channel Islands. */
@@ -7578,11 +7580,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val between = AppLook.dock && !portraitLayout && (isCar || bottomCover <= 0.0) && !previewing && pipPad < 0.0
         // (only the search bar up: it's along the top, not beside your arrow)
         // (an upright part of a split screen: the cards are above and below, not beside it, so the middle, #875)
+        // (with the search bar on the other side from the cards, it's the only one to keep clear of)
+        val onRight = layoutMirrored && !(isCar && carBarLeft); val beside = if (isCar && carBarLeft) listOf(panels[0]) else panels.asList()
         tLeft = if (between && isCar && map.freeUpright()) 0.0
                 // (Settings › Android Auto › Keep the arrow in the middle, #896)
-                else if (between && isCar && prefs.b(PreferenceKeys.CAR_ARROW_MIDDLE, false)) ScreenFit.carMiddleShift(panels.asList(), layoutMirrored, map.freeAcross())
+                else if (between && isCar && prefs.b(PreferenceKeys.CAR_ARROW_MIDDLE, false)) ScreenFit.carMiddleShift(beside, onRight, map.freeAcross())
                 else if (between && isCar && !navigating && recentsFolded && panels[0][3] - panels[0][1] < 0.35f) ScreenFit.carFoldedShift(layoutMirrored, map.freeAcross())
-                else if (between && isCar) ScreenFit.carArrowShift(panels.asList(), layoutMirrored)
+                else if (between && isCar) ScreenFit.carArrowShift(beside, onRight)
                 else if (between) ScreenFit.arrowShift(panels.asList(), layoutMirrored,
                     // (Keep the arrow to the side: it stays put when they fold)
                     folded = recentsFolded && !navigating && !prefs.b(PreferenceKeys.ARROW_SIDE, false))
@@ -7632,7 +7636,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // (on the car screen only the route choice of a tall screen lies across the bottom)
             if (if (isCar) previewing && w >= 0.65 else w >= 0.5) {
                 if ((p[1] + p[3]) / 2.0 < 0.5) t = max(t, p[3].toDouble()) else b = max(b, 1.0 - p[1])
-            } else if (if (isCar) !layoutMirrored else (p[0] + p[2]) / 2.0 < 0.5) l = max(l, p[2].toDouble()) else r = max(r, 1.0 - p[0])
+            } else if (if (isCar) !layoutMirrored || (carBarLeft && p === panels[0]) else (p[0] + p[2]) / 2.0 < 0.5) l = max(l, p[2].toDouble()) else r = max(r, 1.0 - p[0])
         }
         // (a little room round the edges, and never less than a third of the map either way)
         fun side(v: Double) = (v + 0.03).coerceIn(0.05, 0.6)

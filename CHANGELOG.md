@@ -18,6 +18,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Smoother map on a route: finding the 3D buildings that hide your route takes far less work (thanks to SonicBjork, #950)
 
 ### Fixed
+- Search bar on Android Auto: with the cards on the right it could hang in the middle of the map. It now sits in the top left corner, level with Android Auto's buttons
 - Subscribing to Horizon Plus (Google Play version): if the app was opened with no signal, the page said Plus wasn't on sale until the app was restarted. It now keeps trying and shows the prices once it has a connection
 - Fuel and electricity prices: outside Britain the box now asks for euros or dollars, such as 1.899, instead of cents. A price you typed before still counts the same (thanks to catman-hugo, #954)
 - Close the app when the car disconnects: it now works on phones where Android Auto never says the car has gone, by watching the car's Bluetooth too, and when you drive with just the phone. It has moved from Settings › Android Auto to Settings › Turn & trip cards › Arriving, and is still off unless you turn it on (thanks to SonicBjork, #951)
