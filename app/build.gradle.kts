@@ -53,7 +53,10 @@ android {
     buildTypes {
         // Local test builds install beside the released app (com.headunit.nav.public.dev) under their own name, so the
         // real one needn't be uninstalled to try a change on a phone or the Desktop Head Unit.
+        // (not debuggable unless asked for with -Pdebuggable: Android ignores the compiled code of a debuggable app, and on a phone
+        // with no just-in-time compiler, as GrapheneOS, all of it is then interpreted, which made the map choppy on a test drive)
         debug {
+            isDebuggable = project.hasProperty("debuggable")
             applicationIdSuffix = ".dev"
             resValue("string", "app_name", "Horizon Nav Dev")
         }
