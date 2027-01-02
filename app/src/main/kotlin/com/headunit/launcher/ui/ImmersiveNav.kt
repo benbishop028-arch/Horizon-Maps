@@ -542,9 +542,10 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // out of the search bar, back to the main screen: the back arrow in the bar, the Back button, a touch on the map with nothing
         // typed, or the keyboard closed (anything typed and its results stay then, so a long list can be read; Back clears them)
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-        val leaveSearch = { searchLeft = true; searchIn = false; focus.asked = false; focusManager.clearFocus(); if (q.isEmpty()) searchOpen = false }
-        val exitSearch: () -> Unit = { q = ""; engine.results = emptyList(); leaveSearch() }
-        BackHandler(enabled = searchIn || q.isNotEmpty() && engine.results.isNotEmpty()) { exitSearch() }
+        // (the keyboard closing only ends the typing: with Search as a button, your recent places stay until Back, a touch on the map or 20 s, #944)
+        val leaveSearch = { searchLeft = true; searchIn = false; focus.asked = false; focusManager.clearFocus() }
+        val exitSearch: () -> Unit = { q = ""; engine.results = emptyList(); leaveSearch(); searchOpen = false }
+        BackHandler(enabled = searchIn || q.isNotEmpty() && engine.results.isNotEmpty() || searchBtn && searchOpen && !routing && !previewing) { exitSearch() }
         val typingUp = typingNow(searchIn) { leaveSearch() }
         val imeNow = WindowInsets.ime; val imeDens = LocalDensity.current
         if (searchFocused) {
@@ -556,10 +557,10 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 }
             }
         }
-        if (searchIn) {
+        if (searchIn || searchOpen) {
             LaunchedEffect(Unit) {
                 val was = engine.mapTouches
-                androidx.compose.runtime.snapshotFlow { engine.mapTouches }.collect { if (it != was && q.isEmpty()) leaveSearch() }
+                androidx.compose.runtime.snapshotFlow { engine.mapTouches }.collect { if (it != was && q.isEmpty()) { leaveSearch(); searchOpen = false } }
             }
         }
         val searchBar: @Composable () -> Unit = {
@@ -576,9 +577,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 foldOpen = if (narrow) null else landOpen && !engine.homeTucked,
                 onFold = if (narrow) null else ({ if (landOpen && !engine.homeTucked) landOpen = false else { landOpen = true; engine.homeTucked = false } }))
         }
-        LaunchedEffect(searchOpen, searchBusy) { if (searchOpen && !searchBusy) { delay(20_000); searchOpen = false } }
+        LaunchedEffect(searchOpen, searchBusy, searchIn) { if (searchOpen && !searchBusy && !searchIn) { delay(20_000); searchOpen = false } }
         LaunchedEffect(routing) { if (routing) { searchOpen = false; engine.homeTucked = false } }
-        LaunchedEffect(searchOpen) { if (searchOpen && !typingLocked) { delay(350); focus.enter() } }
+        // (opened with its button, the keyboard waits for a tap on the search bar: it covered the recent places straight away, #944. On a wide
+        // screen they're in the panel under the bar)
+        LaunchedEffect(searchOpen) { if (searchOpen && !narrow) { engine.homeTucked = false; landOpen = true } }
         // (Report on a remote or keyboard, #828)
         LaunchedEffect(engine.reportWanted) {
             if (engine.reportWanted == 0) return@LaunchedEffect
