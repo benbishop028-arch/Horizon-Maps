@@ -202,6 +202,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Light up your destination**: the building glows, its entrance is marked and a dotted line shows the walk from the parking.
 - **Parking near your destination**: about a mile before you arrive, car parks close by with the walk from each.
 - **Route back**: one tap on the arrival card for the way back.
+- **Close the app when the car disconnects**: when the car's Bluetooth or Android Auto has been gone for about 10 seconds, the app on the phone closes and any trip ends. Needs Android's Nearby devices permission to notice the Bluetooth. Off unless you turn it on.
 
 **Other screens**
 - **Next turn in the notification**: the arrow, distance and road in the app's notification, for car launchers, watches and other screens.

@@ -397,31 +397,60 @@ class CarNavSession : Session() {
         surface.onAreaDoubt = { try { screen.invalidate() } catch (e: Exception) { } }
         surface.onTapped = { try { screen.invalidate() } catch (e: Exception) { } }
         try { carContext.getCarService(AppManager::class.java).setSurfaceCallback(surface) } catch (e: Exception) { }
+        val app = carContext.applicationContext
+        CarLinkLog.note(app, "car screen started")
+        // Everything the car screen had running stops here, once: when Android Auto ends the car screen, or (Settings › Turn & trip cards ›
+        // Close the app when the car disconnects) when the car's Bluetooth has gone, on phones where Android Auto never ends it
+        var tornDown = false
+        var btStop: (() -> Unit)? = null; var btSetting: (() -> Unit)? = null
+        fun tearDown() {
+            if (tornDown) return
+            tornDown = true
+            btSetting?.invoke(); btSetting = null
+            try { btStop?.invoke() } catch (e: Exception) { }
+            btStop = null
+            screen.stop()
+            sunHandler.removeCallbacks(sunTick)
+            try { closePlaces(); voice.finish(""); com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false } catch (e: Exception) { }
+            stopCarData()
+            try { carContext.applicationContext.unregisterComponentCallbacks(phoneThemeWatch) } catch (e: Exception) { }
+            pendingNavWaitToken++
+            pendingNavWait?.interrupt()
+            pendingNavWait = null
+            // unplugged: the car's engine stops, but a trip the phone is also following carries on there (with its voice back)
+            if (ClusterLink.engine === holder.engine) { ClusterLink.engine = null; ClusterLink.dark = null }
+            // (switched off close to the destination: you've arrived, so the trip ends here and on the phone too)
+            try { holder.engine?.let { if (it.closeToEnd()) it.endRoute() } } catch (e: Exception) { }
+            try { holder.engine?.shutdown() } catch (e: Exception) { }
+            try { if (!com.headunit.launcher.RouteSync.anyGuiding()) NavService.stop(carContext.applicationContext) } catch (e: Exception) { }
+            // (Settings › Turn & trip cards: the app on the phone closes too, once the car has really gone)
+            try { com.headunit.launcher.CloseOnUnplug.carScreenGone(carContext.applicationContext) } catch (e: Exception) { }
+            CarTicks.tick = null
+            surface.release()
+            holder.engine = null; holder.map = null
+        }
+        fun watchCarBt() {
+            try { btStop?.invoke() } catch (e: Exception) { }
+            btStop = if (tornDown) null else try {
+                com.headunit.launcher.CarBtGone.watch(app, "car screen") {
+                    tearDown()
+                    // (and asks Android Auto to end the car screen properly, if it's still listening)
+                    try { carContext.finishCarApp() } catch (e: Exception) { }
+                }
+            } catch (e: Exception) { null }
+        }
+        watchCarBt()
+        btSetting = com.headunit.launcher.CarBtGone.onSetting { watchCarBt() }
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             // (Horizon's screen in front on the car, or another app over it: with no route it keeps quiet behind another app)
             override fun onStart(owner: LifecycleOwner) { holder.engine?.carHidden = false }
             override fun onStop(owner: LifecycleOwner) { holder.engine?.carHidden = true }
             override fun onResume(owner: LifecycleOwner) { startCarData() }
             override fun onDestroy(owner: LifecycleOwner) {
-                screen.stop()
-                sunHandler.removeCallbacks(sunTick)
-                try { closePlaces(); voice.finish(""); com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false } catch (e: Exception) { }
-                stopCarData()
-                try { carContext.applicationContext.unregisterComponentCallbacks(phoneThemeWatch) } catch (e: Exception) { }
-                pendingNavWaitToken++
-                pendingNavWait?.interrupt()
-                pendingNavWait = null
-                // unplugged: the car's engine stops, but a trip the phone is also following carries on there (with its voice back)
-                if (ClusterLink.engine === holder.engine) { ClusterLink.engine = null; ClusterLink.dark = null }
-                // (switched off close to the destination: you've arrived, so the trip ends here and on the phone too)
-                try { holder.engine?.let { if (it.closeToEnd()) it.endRoute() } } catch (e: Exception) { }
-                try { holder.engine?.shutdown() } catch (e: Exception) { }
-                try { if (!com.headunit.launcher.RouteSync.anyGuiding()) NavService.stop(carContext.applicationContext) } catch (e: Exception) { }
-                // (Settings › Android Auto: the app on the phone closes too, once the car has really gone)
-                try { com.headunit.launcher.CloseOnUnplug.carScreenGone(carContext.applicationContext) } catch (e: Exception) { }
-                CarTicks.tick = null
-                surface.release()
-                holder.engine = null; holder.map = null
+                CarLinkLog.note(app, "car screen ended")
+                // (Android Auto drew on this screen again after the Bluetooth closed it: what that started stops too)
+                if (holder.engine != null) tornDown = false
+                tearDown()
             }
         })
         try { carContext.applicationContext.registerComponentCallbacks(phoneThemeWatch) } catch (e: Exception) { }
